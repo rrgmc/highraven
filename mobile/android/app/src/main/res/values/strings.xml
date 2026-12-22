@@ -53,6 +53,7 @@
     <string name="remove_text">This device forgets the collector and its sessions. The collector goes on, and you can pair again.</string>
     <string name="remove_yes">Remove</string>
     <string name="removed_not_told">%s did not answer. It lists this device until you remove it there, under Paired Machines….</string>
+    <string name="not_removed">%s could not be removed, as this device could not store the change. Look that it has space left.</string>
 
     <!-- Pairing -->
     <string name="pair_title">Pair with a collector</string>

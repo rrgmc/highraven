@@ -99,7 +99,11 @@ internal fun PairScreen(
                 is PairingState.Failed -> {
                     Heading(stringResource(R.string.pair_failed_title))
                     Explanation(failureText(state.why, state.target))
-                    Button(onClick = actions::again) { Text(stringResource(R.string.pair_again)) }
+                    // A code that was read is still good, unless its key is the trouble.
+                    val isCodeGood = state.target.fingerprint != null && state.why != PairingFailure.WrongKey
+                    Button(onClick = { if (isCodeGood) actions.connect(state.target) else actions.again() }) {
+                        Text(stringResource(R.string.pair_again))
+                    }
                     QuietButton(stringResource(R.string.close), actions::close)
                 }
                 PairingState.None, is PairingState.NeedsPermission ->

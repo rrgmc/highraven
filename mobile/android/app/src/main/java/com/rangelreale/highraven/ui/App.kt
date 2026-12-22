@@ -22,6 +22,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.rangelreale.highraven.HighRaven
 import com.rangelreale.highraven.PairingState
 import com.rangelreale.highraven.R
+import com.rangelreale.highraven.Removal
 import com.rangelreale.highraven.connection.Address
 import com.rangelreale.highraven.connection.PairingTarget
 import com.rangelreale.highraven.meaning.PairingLink
@@ -120,13 +121,16 @@ fun App(app: HighRaven, link: String?, onLinkTaken: () -> Unit) {
             onShow = { scope.launch { app.collectors.show(it.fingerprint) } },
             onRemove = { collector ->
                 scope.launch {
-                    if (!app.remove(collector.fingerprint).await()) {
-                        messages.showSnackbar(
-                            resources.getString(R.string.removed_not_told, collector.name),
-                            withDismissAction = true,
-                            duration = SnackbarDuration.Indefinite, // the only word of what is left to do
-                        )
+                    val words = when (app.remove(collector.fingerprint).await()) {
+                        Removal.Done -> return@launch
+                        Removal.NotTold -> R.string.removed_not_told
+                        Removal.NotStored -> R.string.not_removed
                     }
+                    messages.showSnackbar(
+                        resources.getString(words, collector.name),
+                        withDismissAction = true,
+                        duration = SnackbarDuration.Indefinite, // the only word of what is left to do
+                    )
                 }
             },
             onPair = { over = Over.Pair },

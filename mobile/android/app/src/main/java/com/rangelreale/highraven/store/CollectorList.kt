@@ -12,6 +12,7 @@ import com.rangelreale.highraven.meaning.obj
 import com.rangelreale.highraven.meaning.objects
 import com.rangelreale.highraven.meaning.text
 import java.io.File
+import java.io.IOException
 import java.util.Base64
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -87,7 +88,7 @@ class CollectorList(private val file: File, private val seal: TokenSeal) {
         entries = entries - replaced.toSet()
     }
 
-    suspend fun show(fingerprint: Fingerprint) = change { shown = fingerprint }
+    suspend fun show(fingerprint: Fingerprint) = change(isVital = false) { shown = fingerprint }
 
     /** It may be at these too now. They come first, and the older ones stay behind them. */
     suspend fun addAddresses(fingerprint: Fingerprint, addresses: List<Address>) = changeOne(fingerprint) {
@@ -100,14 +101,17 @@ class CollectorList(private val file: File, private val seal: TokenSeal) {
         entries = entries.filter { it.collector.fingerprint != fingerprint }
     }
 
-    private suspend fun changeOne(fingerprint: Fingerprint, how: (PairedCollector) -> PairedCollector) = change {
+    private suspend fun changeOne(fingerprint: Fingerprint, how: (PairedCollector) -> PairedCollector) = change(isVital = false) {
         entries = entries.map {
             if (it.collector.fingerprint == fingerprint) Entry(how(it.collector), it.sealed) else it
         }
     }
 
-    /** Either all of it happens, or it throws and nothing has changed. */
-    private suspend fun change(save: Boolean = true, how: () -> Unit) = withContext(Dispatchers.IO) {
+    /**
+     * What is vital happens as a whole, or it throws and nothing has changed. The rest counts at
+     * once, and is lost with the process when the disk took no change.
+     */
+    private suspend fun change(save: Boolean = true, isVital: Boolean = true, how: () -> Unit) = withContext(Dispatchers.IO) {
         mutex.withLock {
             val before = entries to shown
             try {
@@ -115,9 +119,11 @@ class CollectorList(private val file: File, private val seal: TokenSeal) {
                 if (entries.none { it.collector.fingerprint == shown }) shown = entries.firstOrNull()?.collector?.fingerprint
                 if (save) writeWhole(file, toJson().toString())
             } catch (error: Exception) {
-                entries = before.first
-                shown = before.second
-                throw error
+                if (isVital || error !is IOException) {
+                    entries = before.first
+                    shown = before.second
+                    throw error
+                }
             }
             val all = entries.map { it.collector }
             told.value = Collectors(all, all.find { it.fingerprint == shown }, isLoaded = true)

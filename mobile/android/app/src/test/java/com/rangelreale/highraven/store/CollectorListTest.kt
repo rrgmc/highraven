@@ -144,7 +144,7 @@ class CollectorListTest {
     }
 
     @Test
-    fun aFailedWriteChangesNothing() {
+    fun aFailedWriteChangesNothingVital() {
         val list = open()
         runBlocking { list.add(newlyPaired("1", "Home")) }
         val before = list.state.value
@@ -152,6 +152,10 @@ class CollectorListTest {
         file.mkdirs()
         File(file, "in the way").writeText("")
         assertThrows(IOException::class.java) { runBlocking { list.add(newlyPaired("2", "Desk")) } }
+        assertThrows(IOException::class.java) { runBlocking { list.remove(fingerprint("1")) } }
         assertEquals(before, list.state.value)
+        // What the collector says still counts, for as long as the app runs.
+        runBlocking { list.end(fingerprint("1"), Ended.Removed) }
+        assertEquals(Ended.Removed, list.state.value.shown?.ended)
     }
 }
