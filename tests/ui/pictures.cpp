@@ -573,7 +573,7 @@ struct Pictures {
         // The other panels, with room.
         DashboardStore &store = window.store();
         LayoutNode layout = *store.layout(window.current());
-        LayoutNode hours = layout.children[1].children[2];
+        LayoutNode hours = layout.children[1].children[1];
         LayoutNode activity = layout.children[1].children[0];
         layout.children = {activity, hours};
         layout.sizes = {1, 1};

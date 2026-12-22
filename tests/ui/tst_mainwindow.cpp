@@ -63,8 +63,7 @@ private slots:
         const LayoutNode &layout = window->store().dashboards().front().layout;
         QCOMPARE(layout.kind, LayoutNode::Kind::Split);
         QCOMPARE(layout.children[0].panel->type, QStringLiteral("sessions"));
-        QCOMPARE(layout.children[1].titles,
-                 (std::vector<QString>{"Activity", "Notifications", "Hours"}));
+        QCOMPARE(layout.children[1].titles, (std::vector<QString>{"Activity", "Hours"}));
         QVERIFY(!window->locks().isUnlocked(window->current()));
         // The second start finds it.
         const QStringList ids = window->openTabs();
@@ -132,8 +131,7 @@ private slots:
         QCOMPARE(made.name, QStringLiteral("Sessions 2"));
         QCOMPARE(made.layout.kind, LayoutNode::Kind::Split);
         QCOMPARE(made.layout.children[0].panel->type, QStringLiteral("sessions"));
-        QCOMPARE(made.layout.children[1].titles,
-                 (std::vector<QString>{"Activity", "Notifications", "Hours"}));
+        QCOMPARE(made.layout.children[1].titles, (std::vector<QString>{"Activity", "Hours"}));
         QVERIFY(!window->locks().isUnlocked(second));
 
         // Also in the menu of the tabs, and each one has panels of its own.
