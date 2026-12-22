@@ -24,11 +24,15 @@ import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -126,6 +130,24 @@ class LiveBoardTest {
         stream.event("reset")
         board.titles("All new")
         assertFalse("${collector.asked}", collector.asked.any { "forges/access" in it })
+    }
+
+    @Test
+    fun asksForOneSessionAndItsTimeline() = test {
+        pair()
+        val board = board()
+        assertEquals(FoundSession.NoAnswer, board.session("claude:1"))
+        assertNull(board.history("claude:1"))
+        board.setLookedAt(true)
+        val stream = connected(board)
+        assertEquals("One, asked for", (board.session("claude:1") as FoundSession.Here).session.title)
+        assertEquals(FoundSession.Unknown, board.session("claude:9"))
+        assertEquals("7", board.history("claude:1")?.page?.more)
+        assertNull(board.history("claude:9"))
+
+        val news = async(start = CoroutineStart.UNDISPATCHED) { board.activity.first() }
+        stream.event("activity")
+        withTimeout(LIMIT) { news.await() }
     }
 
     /** A change that comes while the list is on its way counts after it. */

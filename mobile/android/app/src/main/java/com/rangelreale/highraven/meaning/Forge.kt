@@ -217,6 +217,22 @@ data class RepoStatus(
 }
 
 /**
+ * Whether a check failed that is the session's: not one of a pull request that is over, nor of a
+ * commit on the default branch.
+ */
+val List<RepoStatus>.hasFailingChecks: Boolean
+    get() = any { repo ->
+        (repo.commit != null && !repo.commit.isOnDefaultBranch && repo.commit.checks.hasFailed) ||
+            repo.pulls.any { it.isOpen && it.checks.hasFailed } ||
+            repo.tags.any { it.checks.hasFailed }
+    }
+
+private val Checks?.hasFailed: Boolean get() = this != null && failed > 0
+
+/** They go on, or have yet to start. */
+val Checks.isRunning: Boolean get() = running + queued > 0
+
+/**
  * A token for GitHub or GitLab that the collector cannot use now, so that what the sessions show of
  * its repositories is old.
  */

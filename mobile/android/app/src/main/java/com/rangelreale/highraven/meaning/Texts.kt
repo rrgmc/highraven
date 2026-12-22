@@ -11,6 +11,7 @@ import java.time.ZoneId
  */
 object Texts {
     const val UNCATEGORIZED = "Uncategorized"
+    private const val MAY_NEED_YOU = "May need you"
 
     fun state(state: SessionState): String = when (state) {
         SessionState.Idle, SessionState.Ready -> "Idle" // a finished turn asked nothing
@@ -21,6 +22,12 @@ object Texts {
         SessionState.Ended -> "Ended"
         SessionState.Unknown -> "Unknown"
     }
+
+    /** The state that its agent reported, or that it is a guess. */
+    fun state(session: Session): String = if (session.mayNeedInput) MAY_NEED_YOU else state(session.state)
+
+    fun state(entry: Activity): String =
+        if (entry.isInferred && entry.state == SessionState.NeedsInput) MAY_NEED_YOU else state(entry.state)
 
     fun status(kind: StatusKind): String = when (kind) {
         StatusKind.NeedsYou -> "Needs you"
@@ -39,7 +46,7 @@ object Texts {
     /** The status, or the state in place of "Needs you" and "Working", which say less. */
     fun badge(session: Session): String = when (session.status.kind) {
         StatusKind.NeedsYou, StatusKind.Working ->
-            if (session.mayNeedInput) "May need you" else state(session.state)
+            state(session)
         else -> status(session.status.kind)
     }
 
@@ -73,6 +80,48 @@ object Texts {
             else -> add("waits on CI of ${pullNumber(waitPr)}")
         }
     }.joinToString(", ")
+
+    /** What happened, in a few words: "Started", "was working". */
+    fun activity(entry: Activity): String = when (entry.kind) {
+        ActivityKind.Start -> when (entry.detail) {
+            "resume" -> "Resumed"
+            "clear" -> "Started after a clear"
+            else -> "Started"
+        }
+        ActivityKind.End -> "Ended"
+        ActivityKind.Stuck -> "Possibly stuck"
+        ActivityKind.Summary -> if (entry.summarySource == SummarySource.Manual) "Summary, on request" else "Summary"
+        ActivityKind.Notice -> when (entry.detail) {
+            "needs_input" -> "Notified: needs input"
+            "may_need_input" -> "Notified: may need input"
+            "error" -> "Notified: error"
+            "stuck" -> "Notified: possibly stuck"
+            "ci_failed" -> "Notified: CI failed"
+            "pr_merged" -> "Notified: merged"
+            else -> "Notified"
+        }
+        ActivityKind.State -> activityReason(entry).ifEmpty { entry.from?.let { "was ${lowerCase(state(it))}" }.orEmpty() }
+    }
+
+    /** Of a change of state, what there is to say besides the two states: "waits on CI". Mostly empty. */
+    fun activityReason(entry: Activity): String = when (entry.detail) {
+        "cap" -> "gave up waiting on CI"
+        "merged" -> "the wait on CI is over: merged"
+        "closed" -> "the wait on CI is over: closed"
+        "failed" -> "the wait on CI is over: a check failed"
+        "conflict" -> "the wait on CI is over: a conflict"
+        "changes_requested" -> "the wait on CI is over: changes requested"
+        "quiet" -> "its work in the background went quiet"
+        else -> background(entry.subagents, entry.waitPr, entry.background).ifEmpty {
+            when {
+                entry.from != entry.state -> ""
+                // It was a guess until the agent said so itself.
+                entry.state == SessionState.NeedsInput -> "it says so now"
+                // The same state again: it moved after being possibly stuck.
+                else -> "going on"
+            }
+        }
+    }
 
     /** "Claude Code" */
     fun agent(agent: String): String = when (agent) {
@@ -168,6 +217,9 @@ object Texts {
     )
     private val ShortMonths =
         listOf("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sept", "Oct", "Nov", "Dec")
+
+    // Kotlin's own does not ask the system for its language.
+    private fun lowerCase(text: String) = text.lowercase()
 
     private fun twoDigits(number: Int) = number.toString().padStart(2, '0')
 
