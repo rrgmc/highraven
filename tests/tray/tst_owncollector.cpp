@@ -100,6 +100,7 @@ private slots:
     void firstStartIsOnce();
     void startsNoneWhenOff();
     void startsAndStopsForTheRole();
+    void saysWhatASecondaryIsFor();
     void restarts();
     void becomesThePrimary();
     void stopsAtTheEndOfTheSession();
@@ -400,6 +401,25 @@ void OwnCollectorTest::startsAndStopsForTheRole()
     collector.stopNow();
     QCOMPARE(collector.starter().state(), State::Off);
     QVERIFY(!isProgramRunning(paths, App::Collector));
+}
+
+// It waits for its primary to be away, and is no collector that anybody else uses.
+void OwnCollectorTest::saysWhatASecondaryIsFor()
+{
+    const TestFolder folder;
+    const AppPaths paths(folder.path());
+    const LeftOver left{paths};
+    writeConfig(paths, R"({"role": "secondary", "port": 0, "primary": {"name": "Home",)"
+                       R"( "fingerprint": ")" +
+                           QByteArray(64, 'a') + R"("}})");
+    OwnCollector collector(paths, quickOptions());
+    QTRY_COMPARE_WITH_TIMEOUT(collector.starter().state(), State::Running, kLimitMs);
+    QTRY_VERIFY_WITH_TIMEOUT(!collector.starter().status().isEmpty(), kLimitMs);
+    const TrayView view = collector.view();
+    QVERIFY2(view.lines.contains(u"Stands in for Home when it cannot be reached"_s),
+             qPrintable(view.lines.join(u'|')));
+    QVERIFY2(!hasLine(view, "running"_L1), qPrintable(view.lines.join(u'|')));
+    collector.stopNow();
 }
 
 void OwnCollectorTest::restarts()

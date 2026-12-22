@@ -52,6 +52,7 @@ public:
         std::function<void()> stop;
         // In place of stopText, looked at again whenever the menu opens.
         std::function<QString()> changingStopText = {};
+        QString version = {}; // behind the name, in the menu alone: the tool tip has little room
     };
     struct Timing {
         // At sign-in the taskbar may only be starting.
