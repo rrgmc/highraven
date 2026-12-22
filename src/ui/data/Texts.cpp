@@ -130,7 +130,7 @@ QString status(const Session &session)
     using Kind = SessionStatus::Kind;
     const Kind kind = session.status.kind;
     return kind == Kind::NeedsYou || kind == Kind::Working ? state(session)
-                                                          : status(session.status);
+                                                           : status(session.status);
 }
 
 QString state(const Activity &entry)

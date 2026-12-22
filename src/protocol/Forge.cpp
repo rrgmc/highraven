@@ -93,7 +93,8 @@ bool PullStatus::isOpen() const
 
 bool PullStatus::mayGetChecks() const
 {
-    const bool hasAny = checks && checks->passed + checks->failed + checks->running + checks->queued > 0;
+    const bool hasAny =
+        checks && checks->passed + checks->failed + checks->running + checks->queued > 0;
     return isOpen() && !hasAny && isSet(headSince) && polledAt - headSince < kChecksStart;
 }
 

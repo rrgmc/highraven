@@ -49,7 +49,7 @@ struct PullStatus {
     bool draft = false;
     QString headBranch;
     QString headSha;
-    Time headSince{}; // the first poll that found it at that commit
+    Time headSince{};  // the first poll that found it at that commit
     QString review;    // "approved", "changes_requested" or "review_required"
     QString mergeable; // "mergeable", "conflicting" or "unknown"
     int mergeQueue = 0;
