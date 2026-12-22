@@ -108,6 +108,8 @@ class FakeCollector(val key: HeldCertificate = newKey(), port: Int = 0, tls: Lis
                 beforeSessions()
                 json(200, now)
             }
+            "/sessions/claude:1" -> json(200, """{"id": "claude:1", "title": "One, asked for", "state": "working"}""")
+            "/sessions/claude:1/history" -> json(200, """{"entries": [{"cursor": "7", "kind": "start"}], "more": "7"}""")
             "/categories" -> json(200, """{"categories": [{"id": 3, "name": "Client work", "colour": "#aa0000"}], "projects": {}}""")
             "/accounts" -> json(200, """{"accounts": [{"id": "a1", "agent": "claude", "name": "work", "places": []}]}""")
             "/forges" -> json(200, """{"troubles": [{"host": "github.com", "kind": "github", "trouble": "rejected"}]}""")
