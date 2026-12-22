@@ -25,6 +25,8 @@ function(add_tls_test test)
 endfunction()
 
 add_tls_test(tst_collectoridentity)
+# The test of our own calls to OpenSSL, so no leak in there is left out (tools/linux/lsan.supp).
+set_property(TEST tst_collectoridentity APPEND PROPERTY ENVIRONMENT "LSAN_OPTIONS=")
 add_tls_test(tst_pinnedclient)
 add_tls_test(tst_machinepairer)
 

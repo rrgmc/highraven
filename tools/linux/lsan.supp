@@ -1,0 +1,9 @@
+# Reports of the address sanitizer's leak check that are no leak of ours. Look at them again with
+# every Qt upgrade.
+
+# OpenSSL keeps random generators and the last errors for each thread, and frees them as the thread
+# ends. Qt does not wait for the very end of the thread of QNetworkAccessManager, so a command that
+# exits right after its one request may leave them (Qt 6.10.3, OpenSSL 3.5). No narrower name works:
+# the system's libcrypto has no frame pointers, so a report ends in it and never says who called.
+# The test of our own calls to OpenSSL, tst_collectoridentity, does without this file.
+leak:libcrypto.so
