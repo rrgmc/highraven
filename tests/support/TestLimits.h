@@ -61,4 +61,8 @@ void end(quintptr process);
 void release(quintptr process);
 } // namespace held
 
+// One per system: runs the watch for ctest's limit in a thread of its own, which gets no signal
+// that is for the test.
+void startWatch(void (*watch)());
+
 } // namespace highraven::testing
