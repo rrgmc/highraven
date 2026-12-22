@@ -1,11 +1,15 @@
 # Managed by personal-rules (v0.22.0); /personal-rules:check compares it with the template.
 name: CI
 
-# Pull request runs are titled "PR #<number>: <title>"; an empty run-name keeps GitHub's default.
+# Pull request runs are titled "PR #<number>: <title>", and the merge queue's "Merge queue: " and the
+# message of the merge, which names the pull request; an empty run-name keeps GitHub's default.
 run-name: >-
   ${{ github.event_name == 'pull_request'
   && format('PR #{0}: {1}', github.event.pull_request.number, github.event.pull_request.title)
-  || (github.event_name == 'schedule' || inputs.refresh) && 'Cache refresh'
+  || github.event_name == 'merge_group'
+  && format('Merge queue: {0}', github.event.merge_group.head_commit.message)
+  || github.event_name == 'schedule' && 'Daily, every system'
+  || github.event_name == 'workflow_dispatch' && format('Every system, by hand: {0}', github.ref_name)
   || '' }}
 
 on:
@@ -15,21 +19,15 @@ on:
   # adding or removing one re-runs CI.
   pull_request:
     types: [opened, synchronize, reopened, labeled, unlabeled]
-  # The merge queue's runs, when the repository turns the queue on; they run every platform.
+  # The merge queue's runs: Linux, and the platforms whose own files changed.
   merge_group:
-  # The release runs this workflow on the tag, with every platform, before it publishes.
-  workflow_call:
-  # Once a day: the macOS build that pushes to master leave to the merge queue, which keeps master's
-  # macOS compiler cache fresh for the queue and the pull requests; it builds nothing when no code
-  # reached master in the last 26 hours. By hand: gh workflow run ci.yml --ref master -f refresh=true
+  # Once a day: every platform on master, as nothing before it tests Windows and macOS when only shared
+  # code changed. It blocks nobody: what it finds takes one pull request to fix. It also keeps their
+  # compiler caches fresh. It builds nothing when no code reached master in the last 26 hours.
   schedule:
     - cron: '23 5 * * *'
+  # Every platform, whatever changed. Before a release's tag: gh workflow run ci.yml --ref master
   workflow_dispatch:
-    inputs:
-      refresh:
-        description: Only refresh the caches of the platforms pushes after the merge queue skip
-        type: boolean
-        default: false
 
 permissions:
   contents: read
@@ -42,15 +40,17 @@ concurrency:
 
 jobs:
   # docs, version or code, and which parts changed: docs-only and version-only changes skip builds.
-  # Tiered CI: a pull request builds only the platforms whose own code changed, usually none, as the
-  # merge queue tests what will be merged on every platform. Releases and the label ci:full also run
-  # every platform; pushes to master all but macOS, which the queue built (changes.yml,
-  # `skip-after-queue`), and the daily refresh only macOS. `ci-mode: full` in
-  # .github/personal-rules.yml runs every platform every time (/personal-rules:ci-mode full).
+  # Linux first: pull requests and the merge queue build Linux, and Windows or macOS only when their
+  # own files changed (`platforms` below) or files that hold conditions for every platform (the group
+  # `every-system`). A push to master builds Linux. The daily run, a run by hand and the label ci:full
+  # build every platform. `ci-mode: full` in .github/personal-rules.yml does so on every pull request
+  # and in the merge queue.
   changes:
     uses: RangelReale/personal-ai-rules/.github/workflows/changes.yml@v0.22.0
     with:
-      refresh: ${{ github.event_name == 'schedule' || inputs.refresh == true }}
+      # A push to master skips these, and the daily run builds them.
+      skip-after-queue: windows macos
+      refresh: ${{ github.event_name == 'schedule' }}
       version-files: CMakeLists.txt
       # What no build or test reads. The installers and the archives are only made and tried by the
       # release. packaging/linux/desktop has a test. No run of this workflow uses release.yml either.
@@ -80,6 +80,9 @@ jobs:
         sanitizers: tests/programs tests/support
         sanitizers: tools/linux/ scripts/setup.sh CMakePresets.json cmake/HighRavenTargets.cmake
         sanitizers: .github/workflows/sanitizers.yml
+        every-system: CMakeLists.txt CMakePresets.json .gitattributes .github/workflows/ci.yml
+        every-system: cmake/HighRavenQt.cmake cmake/HighRavenEcAppLog.cmake cmake/PatchEcAppLog.cmake
+        every-system: cmake/HighRavenTargets.cmake cmake/HighRavenPrecompiled.*
       # Code only some platforms compile: changing it runs them on a pull request, as the computer
       # it was written on may not build it. The _posix files are both Linux's and macOS's.
       # The cases that the C++ and the Android tests share run both: a platform with a component's name
@@ -89,34 +92,24 @@ jobs:
         linux: *_linux.* *_posix.* tests/cases/
         windows: *_windows.* resources/*.ico scripts/*.ps1
         macos: *_mac.* *_posix.* resources/*.icns scripts/setup.sh
-      # These hold conditions for every platform.
-      full-paths: CMakeLists.txt cmake/HighRavenQt.cmake cmake/HighRavenEcAppLog.cmake cmake/PatchEcAppLog.cmake cmake/HighRavenTargets.cmake cmake/HighRavenPrecompiled.*
 
   build:
     needs: changes
-    # A quick run with no platform to build would be an empty matrix, which fails. A pull request
-    # that runs the sanitizers (the condition of the sanitizers job below, on a pull request) also
-    # builds linux-ci: they build in their own container with another gcc and settings, which miss
-    # warnings that gcc 13 raises at -O3. So `platforms` gains "linux": ["linux"] when it was [],
-    # else ["linux","<the others>"] (a second "linux" does nothing, as cpp-ci.yml only asks whether
-    # an entry's platform is in the list). Windows and macOS stay as changes.yml chose them.
-    if: >-
-      needs.changes.outputs.main == 'true'
-      && (needs.changes.outputs.full == 'true' || needs.changes.outputs.platforms != '[]'
-          || github.event_name == 'pull_request'
-             && (contains(fromJSON(needs.changes.outputs.groups), 'sanitizers')
-                 || contains(github.event.pull_request.labels.*.name, 'ci:sanitizers')))
+    if: needs.changes.outputs.main == 'true'
     uses: RangelReale/personal-ai-rules/.github/workflows/cpp-ci.yml@v0.22.0
     with:
-      full: ${{ needs.changes.outputs.full }}  # all platforms only when it matters
-      # Otherwise those whose own code changed, and Linux when the sanitizers run (see above).
+      # changes.yml says `full` for every run of the merge queue and for a change to any workflow, so
+      # those two events ask the group instead. The label ci:full turns every group on.
+      full: >-
+        ${{ (github.event_name == 'pull_request' || github.event_name == 'merge_group')
+            && contains(fromJSON(needs.changes.outputs.groups), 'every-system')
+            || github.event_name != 'pull_request' && github.event_name != 'merge_group'
+            && needs.changes.outputs.full == 'true' }}
+      # Otherwise Linux, and the others that changes.yml chose. A second "linux" does nothing, as
+      # cpp-ci.yml only asks whether an entry's platform is in the list.
       platforms: >-
-        ${{ github.event_name == 'pull_request'
-            && (contains(fromJSON(needs.changes.outputs.groups), 'sanitizers')
-                || contains(github.event.pull_request.labels.*.name, 'ci:sanitizers'))
-            && (needs.changes.outputs.platforms == '[]' && '["linux"]'
-                || format('["linux","{0}"]', join(fromJSON(needs.changes.outputs.platforms), '","')))
-            || needs.changes.outputs.platforms }}
+        ${{ needs.changes.outputs.platforms == '[]' && '["linux"]'
+            || format('["linux","{0}"]', join(fromJSON(needs.changes.outputs.platforms), '","')) }}
       # Not windows-2022, as the release: some of its images lack the unzip that installs ccache.
       # Windows has the slowest compiler, so it precompiles headers, with a ccache and settings of its
       # own (scripts/ci-ccache.ps1). Linux and macOS do not, so they find a forgotten include. The
@@ -128,9 +121,8 @@ jobs:
       # Linux and Windows use it on master too: only master saves the compiler cache, so the sooner it
       # is done, the more of it the others find. `cache` lets both runners of a system share one. The
       # two of Windows cannot, as they keep the repository on different drives.
-      # A push to master leaves macOS out (changes.yml): the merge queue has built and tested the same
-      # commit, and a macOS minute costs ten of Linux. The daily refresh run builds only macOS on master
-      # with the standard runner, so it saves the cache (macos-26-macos-ci) that the others restore.
+      # The daily run saves the caches of Windows and macOS, so macOS uses the standard runner there,
+      # as its minutes cost ten of Linux's.
       matrix: >-
         [
           {"os": "${{ (github.event_name == 'merge_group' || github.event_name == 'pull_request' || github.ref == 'refs/heads/master') && vars.LARGE_LINUX_RUNNER == 'on' && 'linux-8core' || 'ubuntu-24.04' }}",
@@ -148,10 +140,9 @@ jobs:
         libgl-dev libopengl-dev libxkbcommon0 fonts-dejavu-core
 
   # The address and the thread sanitizers, on Linux, on a pull request that changes the group above
-  # or has the label ci:sanitizers (ci:full also turns the group on); such a pull request also
-  # builds linux-ci (see build), so keep the two conditions alike. On a push to master that changes the group too, which keeps their compiler
-  # cache for the pull requests. Never in the merge queue; master also runs them daily. Their result
-  # counts in CI result.
+  # or has the label ci:sanitizers (ci:full also turns the group on), and on a push to master that
+  # changes the group, which keeps their compiler cache for the pull requests. Never in the merge
+  # queue; master also runs them daily. Their result counts in CI result.
   sanitizers:
     needs: changes
     if: >-
