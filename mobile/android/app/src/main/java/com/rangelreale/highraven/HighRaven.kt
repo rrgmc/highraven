@@ -14,6 +14,7 @@ import com.rangelreale.highraven.store.CollectorList
 import com.rangelreale.highraven.store.KeystoreKeys
 import com.rangelreale.highraven.store.LastCopies
 import com.rangelreale.highraven.store.TokenSeal
+import com.rangelreale.highraven.store.ViewList
 import com.rangelreale.highraven.system.LocalNetwork
 import com.rangelreale.highraven.system.networkChanges
 import kotlin.time.Duration.Companion.seconds
@@ -37,6 +38,10 @@ class HighRaven : Application() {
         private set
     lateinit var localNetwork: LocalNetwork
         private set
+    lateinit var views: ViewList
+        private set
+    lateinit var session: SessionDesk
+        private set
     private lateinit var copies: LastCopies
 
     override fun onCreate() {
@@ -48,6 +53,9 @@ class HighRaven : Application() {
         copies = LastCopies(folder.resolve("copies")) { collectors.state.value[it] != null }
         board = LiveBoard(scope, collectors, copies, networkChanges(this), localNetwork::mayReach)
         pairing = PairingDesk(scope, collectors, localNetwork::mayReach, ::deviceName)
+        views = ViewList(folder.resolve("views.json"), getString(R.string.view_by_project))
+        session = SessionDesk(scope, board)
+        scope.launch { views.load() }
         scope.launch {
             collectors.load()
             withContext(Dispatchers.IO) { copies.sweep() }

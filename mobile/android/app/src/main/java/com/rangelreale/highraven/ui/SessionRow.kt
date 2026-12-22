@@ -1,0 +1,235 @@
+package com.rangelreale.highraven.ui
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
+import com.rangelreale.highraven.R
+import com.rangelreale.highraven.meaning.Checks
+import com.rangelreale.highraven.meaning.GroupLevel
+import com.rangelreale.highraven.meaning.PullStatus
+import com.rangelreale.highraven.meaning.Session
+import com.rangelreale.highraven.meaning.SessionListSettings
+import com.rangelreale.highraven.meaning.SessionState
+import com.rangelreale.highraven.meaning.StatusKind
+import com.rangelreale.highraven.meaning.Texts
+import com.rangelreale.highraven.meaning.Tokens
+import com.rangelreale.highraven.meaning.completed
+import com.rangelreale.highraven.meaning.current
+import com.rangelreale.highraven.meaning.hasFailingChecks
+import com.rangelreale.highraven.meaning.repoBrief
+import com.rangelreale.highraven.meaning.secondsLeft
+import java.time.Instant
+
+/** A session in a view: what the desktop's row has, in lines of their own (docs/mobile.md, "A session's row"). */
+@Composable
+internal fun SessionRow(session: Session, settings: SessionListSettings, now: Instant, onOpen: () -> Unit, modifier: Modifier = Modifier) {
+    val isFaded = session.isStale || session.state == SessionState.Ended
+    val quiet = MaterialTheme.colorScheme.onSurfaceVariant
+    Column(
+        modifier
+            .fillMaxWidth()
+            .clickable(onClickLabel = stringResource(R.string.open_details), onClick = onOpen)
+            .edge(edgeOf(session))
+            .padding(horizontal = 16.dp, vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            BadgeLine(Modifier.weight(1f)) {
+                StatusBadge(session)
+                session.statusAfterWork?.let { AfterWorkBadge(it) }
+                AttentionBadges(session)
+                if (settings.tasks) UnfinishedBadge(session)
+            }
+            Age(session.lastEventAt, now)
+        }
+        Text(
+            titleOf(session),
+            color = if (isFaded) quiet else MaterialTheme.colorScheme.onSurface,
+            style = MaterialTheme.typography.titleSmall,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Doing(session, settings, now)
+        Place(session, settings)
+        if (settings.repositories) RepoBriefLine(session, now)
+    }
+}
+
+/** A colour at the row's beginning, for what the badges say too. */
+@Composable
+private fun edgeOf(session: Session): Color? = when {
+    session.state == SessionState.Error || session.status.kind == StatusKind.PullBlocked -> Tone.Bad.shades.mark
+    // Not while a failed check waits beside the work: the session may fix it.
+    session.forge.hasFailingChecks && session.statusAfterWork?.kind != StatusKind.PullBlocked -> Tone.Bad.shades.mark
+    session.state == SessionState.NeedsInput -> Tone.Attention.shades.mark
+    else -> null
+}
+
+private fun Modifier.edge(colour: Color?): Modifier = if (colour == null) this else drawBehind {
+    val width = 4.dp.toPx()
+    val left = if (layoutDirection == LayoutDirection.Ltr) 0f else size.width - width
+    drawRect(colour, Offset(left, 0f), Size(width, size.height))
+}
+
+@Composable
+internal fun Age(then: Instant?, now: Instant) {
+    if (then == null) return
+    val text = Texts.age(then, now)
+    val spoken = if (isJustNow(then, now)) stringResource(R.string.since_just_now) else stringResource(R.string.ago_spoken, text)
+    Text(
+        text,
+        Modifier.semantics { contentDescription = spoken },
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        style = MaterialTheme.typography.labelMedium,
+    )
+}
+
+/** The question, else the step that it works on, else the summary. */
+@Composable
+private fun Doing(session: Session, settings: SessionListSettings, now: Instant) {
+    val question = session.needs?.message.orEmpty()
+    val quiet = MaterialTheme.colorScheme.onSurfaceVariant
+    val step = if (settings.tasks) stepText(session, now) else null
+    val (text, colour) = when {
+        question.isNotEmpty() && session.state == SessionState.NeedsInput -> question to MaterialTheme.colorScheme.onSurface
+        question.isNotEmpty() && session.asksMeanwhile -> question to quiet
+        step != null -> step to quiet
+        settings.summaries && session.summary.isNotEmpty() -> session.summary to quiet
+        else -> return
+    }
+    Text(text, color = colour, style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+}
+
+/** "2/4 Share the database · 3 min". Null when it works on no step that is known. */
+@Composable
+internal fun stepText(session: Session, now: Instant): String? {
+    // In another state the list says where it stopped, not what goes on.
+    val step = session.tasks.current?.takeIf { session.state == SessionState.Working } ?: return null
+    val text = "${session.tasks.completed}/${session.tasks.size} ${step.text}"
+    if (session.tasksMayBeOutOfDate) return stringResource(R.string.step_out_of_date, text)
+    return if (step.startedAt == null) text else "$text · ${Texts.age(step.startedAt, now)}"
+}
+
+/** Where it is, but for what its groups say already, and how full its context is. */
+@Composable
+private fun Place(session: Session, settings: SessionListSettings) {
+    fun unless(level: GroupLevel, text: String) = text.takeIf { it.isNotEmpty() && level !in settings.group }
+    val fields = listOfNotNull(
+        unless(GroupLevel.Project, session.project),
+        unless(GroupLevel.Machine, session.machine),
+        unless(GroupLevel.Account, session.account),
+    ).joinToString(" · ")
+    val category = session.category.takeIf { it.id != 0L && GroupLevel.Category !in settings.group }
+    val tokens = session.tokens?.takeIf { it.context > 0 }
+    if (fields.isEmpty() && category == null && tokens == null) return
+    BadgeLine {
+        if (fields.isNotEmpty()) SmallText(fields)
+        if (category != null) CategoryMark(category.name, category.colour)
+        if (tokens != null) ContextSize(tokens)
+    }
+}
+
+@Composable
+internal fun SmallText(text: String, modifier: Modifier = Modifier, maxLines: Int = 1) = Text(
+    text,
+    modifier,
+    color = MaterialTheme.colorScheme.onSurfaceVariant,
+    style = MaterialTheme.typography.bodySmall,
+    maxLines = maxLines,
+    overflow = TextOverflow.Ellipsis,
+)
+
+/** My own colour, which can be any, so the name stands beside it and not on it. */
+@Composable
+internal fun CategoryMark(name: String, colour: String) =
+    Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Dot(colourFrom(colour) ?: Tone.Neutral.shades.mark)
+        SmallText(name)
+    }
+
+internal fun toneOf(tokens: Tokens): Tone {
+    val percent = if (tokens.window > 0) tokens.context * 100 / tokens.window else 0
+    return if (percent >= 90) Tone.Bad else if (percent >= 80) Tone.Attention else Tone.Neutral
+}
+
+@Composable
+private fun ContextSize(tokens: Tokens) {
+    val count = Texts.tokens(tokens.context)
+    val text = if (tokens.window > 0) "$count · ${Texts.percent(tokens.context, tokens.window)}" else count
+    val spoken = stringResource(R.string.context_spoken, text)
+    when (val tone = toneOf(tokens)) {
+        Tone.Neutral -> SmallText(text, Modifier.semantics { contentDescription = spoken })
+        else -> Badge(text, tone, form = BadgeForm.Outlined, spoken = spoken)
+    }
+}
+
+/** "shop · search  #12 open  3 passed  +2" */
+@Composable
+private fun RepoBriefLine(session: Session, now: Instant) {
+    val brief = session.repoBrief ?: return
+    BadgeLine(Modifier.heightIn(min = 20.dp)) {
+        SmallText(listOf(brief.line.name, brief.line.branch).filter { it.isNotEmpty() }.joinToString(" · "))
+        val pull = brief.pull
+        if (pull != null) {
+            PullBadge(pull)
+            if (pull.isOpen) pull.checks?.let { ChecksBrief(it, pull.polledAt, now) }
+        } else {
+            brief.line.status?.commit?.let { commit -> commit.checks?.let { ChecksBrief(it, commit.polledAt, now) } }
+        }
+        if (brief.others > 0) {
+            val spoken = pluralStringResource(R.plurals.pull_others_spoken, brief.others, brief.others)
+            SmallText(stringResource(R.string.pull_others, brief.others), Modifier.semantics { contentDescription = spoken })
+        }
+    }
+}
+
+@Composable
+internal fun PullBadge(pull: PullStatus) = Badge("#${pull.number} ${pullStateText(pull)}", toneOf(pull))
+
+@Composable
+internal fun pullStateText(pull: PullStatus): String = stringResource(
+    when {
+        pull.status == "no_access" -> R.string.no_access
+        pull.isOpen -> if (pull.isDraft) R.string.pull_draft else R.string.pull_open
+        pull.state == "merged" -> R.string.pull_merged
+        pull.state == "closed" -> R.string.pull_closed
+        else -> R.string.pull_unread
+    },
+)
+
+/** The bar, what is wrong or goes on, and the time left. */
+@Composable
+internal fun ChecksBrief(checks: Checks, polledAt: Instant?, now: Instant) {
+    val text = listOfNotNull(
+        checks.failed.takeIf { it > 0 }?.let { stringResource(R.string.checks_failed, it) },
+        checks.running.takeIf { it > 0 }?.let { stringResource(R.string.checks_running, it) },
+        checks.queued.takeIf { it > 0 }?.let { stringResource(R.string.checks_queued, it) },
+        checks.secondsLeft(polledAt, now)?.let { stringResource(R.string.checks_left, Texts.checksLeft(it)) },
+    ).ifEmpty { listOfNotNull(checks.passed.takeIf { it > 0 }?.let { stringResource(R.string.checks_passed, it) }) }
+    if (text.isEmpty()) return
+    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+        ChecksBar(checks, Modifier.width(48.dp))
+        SmallText(text.joinToString(", "))
+    }
+}

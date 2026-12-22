@@ -40,6 +40,7 @@ data class Timeline(
     val isCut: Boolean get() = more.isEmpty() && history.isStartCut
 
     fun rows(zone: ZoneId): List<Row> = buildList {
+        val days = mutableSetOf<LocalDate>()
         var day: LocalDate? = null
         // The newest is first, so what came after an entry is before it here.
         var end: Activity? = null
@@ -47,7 +48,8 @@ data class Timeline(
             val its = entry.time?.atZone(zone)?.toLocalDate()
             if (its != null && its != day) {
                 day = its
-                add(Row.Day(its))
+                // A clock that was set back can bring a day twice.
+                add(Row.Day(its, if (days.add(its)) "d:$its" else "d:$its ${entry.cursor}"))
             }
             val until = end?.time
             val lasted = if (entry.kind == ActivityKind.State && until != null && entry.time != null) {
@@ -61,12 +63,17 @@ data class Timeline(
     }
 
     sealed interface Row {
-        data class Day(val day: LocalDate) : Row
+        /** The same for as long as the row stands for the same thing, and no other row has it. */
+        val key: String
+
+        data class Day(val day: LocalDate, override val key: String) : Row
         data class Entry(
             val entry: Activity,
             /** How many seconds that state lasted. Null while it goes on, and for what is no state. */
             val lasted: Long?,
-        ) : Row
+        ) : Row {
+            override val key: String get() = "e:" + entry.cursor
+        }
     }
 }
 
