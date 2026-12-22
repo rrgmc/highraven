@@ -1,0 +1,250 @@
+package com.rangelreale.highraven.ui
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertHasClickAction
+import androidx.compose.ui.test.assertHasNoClickAction
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasScrollToNodeAction
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performTextInput
+import com.rangelreale.highraven.OpenSession
+import com.rangelreale.highraven.OpenSession.Found
+import com.rangelreale.highraven.SessionTarget
+import com.rangelreale.highraven.live.BoardState
+import com.rangelreale.highraven.live.Link
+import com.rangelreale.highraven.live.SampleBoard
+import com.rangelreale.highraven.live.Trouble
+import com.rangelreale.highraven.meaning.Session
+import com.rangelreale.highraven.meaning.SessionHistory
+import com.rangelreale.highraven.meaning.SessionListSettings
+import com.rangelreale.highraven.meaning.Timeline
+import com.rangelreale.highraven.meaning.Views
+import com.rangelreale.highraven.meaning.jsonObjectOf
+import com.rangelreale.highraven.store.BoardData
+import com.rangelreale.highraven.store.ViewList
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(qualifiers = "w411dp-h891dp")
+class ScreensTest {
+    @get:Rule
+    val compose = createComposeRule()
+
+    private var board by mutableStateOf(SampleBoard.connected)
+    private val opened = mutableListOf<String>()
+
+    private fun session(json: String) = Session.fromJson(checkNotNull(jsonObjectOf(json)))
+
+    private fun having(vararg sessions: Session) = SampleBoard.connected.copy(data = BoardData(sessions.toList()))
+
+    private fun show(content: @Composable () -> Unit) = compose.setContent {
+        CompositionLocalProvider(LocalClock provides { SampleBoard.now }) { HighRavenTheme(content) }
+    }
+
+    private fun showShell(place: Place = Place.Now) {
+        var views by mutableStateOf(Views(listOf(ViewList.firstView("By project"))))
+        val actions = ShellActions(
+            onOpen = { opened += it.id },
+            onFold = { _, path, isFolded ->
+                views = views.copy(
+                    views = views.views.map {
+                        val settings = SessionListSettings.fromJson(it.settings)
+                        it.copy(settings = settings.withCollapsed(path, isFolded).toJson())
+                    },
+                )
+            },
+        )
+        show { Shell(board, actions, views = views, look = remember { Look(place) }) }
+    }
+
+    private fun text(text: String) = compose.onNodeWithText(text, substring = true, useUnmergedTree = true)
+
+    private fun scrollTo(text: String) {
+        compose.onAllNodes(hasScrollToNodeAction())[0].performScrollToNode(hasText(text, substring = true))
+        text(text).assertIsDisplayed()
+    }
+
+    @Test
+    fun nowHasTheCardsTheWorkAndTheIdleOnes() {
+        showShell()
+        text("1 depends on you").assertIsDisplayed()
+        text("Should the search also look in old orders?").assertIsDisplayed()
+        text("since").assertIsDisplayed()
+        text("1/2 Share the database").assertIsDisplayed()
+        text("Write the install steps").assertDoesNotExist()
+        text("Idle: 1").performClick()
+        text("Write the install steps").assertIsDisplayed()
+        text("Speed up the tests").performClick()
+        assertEquals(listOf("claude:2"), opened)
+    }
+
+    @Test
+    fun nowSaysNothingOnlyWhenItKnows() {
+        val none = having(session("""{"id": "claude:1", "title": "One", "state": "working"}"""))
+        board = none
+        showShell()
+        text("Nothing depends on you").assertIsDisplayed()
+        board = none.copy(link = Link.Trying(SampleBoard.now, Trouble.NoAnswer), dataAt = SampleBoard.now.minusSeconds(600))
+        text("Nothing depends on you").assertDoesNotExist()
+        text("It may be different now").assertIsDisplayed()
+        text("has not answered since").assertIsDisplayed()
+        text("One").assertIsDisplayed()
+    }
+
+    /** IDs come from other computers, and one that is there twice would end the list. */
+    @Test
+    fun strangeIdsAreNoTrouble() {
+        board = having(
+            session("""{"id": "h:mine", "title": "One", "state": "error"}"""),
+            session("""{"id": "/project=example%2Fshop", "title": "Two", "project": "example/shop", "state": "error"}"""),
+            session("""{"id": "top", "title": "Three", "state": "working"}"""),
+        )
+        showShell()
+        text("One").assertIsDisplayed()
+        text("Views").performClick()
+        text("Two").assertIsDisplayed()
+    }
+
+    @Test
+    fun aGroupFolds() {
+        showShell(Place.Views)
+        text("example/shop").assertIsDisplayed()
+        text("1 needs input").assertIsDisplayed()
+        text("Add a search field").assertIsDisplayed()
+        text("example/shop").performClick()
+        text("Add a search field").assertDoesNotExist()
+        text("Write the install steps").assertIsDisplayed()
+        compose.onNode(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Folded"))
+            .assertIsDisplayed()
+    }
+
+    @Test
+    fun theSearchIsForBothPlaces() {
+        showShell()
+        compose.onNodeWithContentDescription("Search").performClick()
+        compose.onNode(hasSetTextAction()).performTextInput("install")
+        text("Add a search field").assertDoesNotExist()
+        // It is idle, which is not hidden while one searches.
+        text("Write the install steps").assertIsDisplayed()
+        text("None that depends on you has").assertIsDisplayed()
+        text("Views").performClick()
+        text("Write the install steps").assertIsDisplayed()
+        text("Speed up the tests").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Close the search").performClick()
+        text("Speed up the tests").assertIsDisplayed()
+    }
+
+    private fun details(session: Session?, found: Found = Found.Here, state: BoardState = board, timeline: Timeline? = null) = show {
+        SessionScreen(state, OpenSession(SessionTarget("claude:1"), found, session, SampleBoard.now, timeline), "Office", SessionActions())
+    }
+
+    private val full = session(
+        """
+        {"id": "claude:1", "agent": "claude", "title": "Add a search field", "state": "ready", "project": "example/shop",
+         "machine": "laptop", "account": "work", "state_since": "2026-12-01T11:52:00Z", "started_at": "2026-12-01T09:00:00Z",
+         "status": {"kind": "pr_blocked", "reason": "checks_failed", "pull": "https://github.com/example/shop/pull/8"},
+         "summary": "The field is there.", "summary_at": "2026-12-01T11:50:00Z", "worked_seconds": 3600,
+         "tasks": [{"text": "Draw it", "status": "completed"}, {"text": "Test it", "status": "failed"}],
+         "tokens": {"model": "opus", "context": 170000, "window": 200000, "input": 1200},
+         "repos": [{"dir": ".", "repo": "github.com/example/shop", "branch": "search"}],
+         "forge": [{"dir": ".", "repo": "github.com/example/shop", "pulls": [
+           {"url": "https://github.com/example/shop/pull/8", "number": 8, "title": "A search field", "state": "open",
+            "checks": {"total": 3, "passed": 1, "failed": 2, "failing": [
+              {"name": "Linux", "url": "https://ci.example.com/1"},
+              {"name": "Evil", "url": "https://me:secret@ci.example.com/2"}]}}]}]}
+        """,
+    )
+
+    @Test
+    fun theDetailsHaveEverything() {
+        val history = checkNotNull(
+            jsonObjectOf(
+                """{"entries": [{"cursor": "2", "time": "2026-12-01T11:52:00Z", "kind": "state", "state": "ready", "from": "working"},
+                    {"cursor": "1", "time": "2026-12-01T09:00:00Z", "kind": "start", "detail": "resume"}], "more": "1"}""",
+            ),
+        )
+        details(full, timeline = Timeline().withNewest(SessionHistory.fromJson(history)))
+        text("Add a search field").assertIsDisplayed()
+        text("A check of #8 failed.").assertIsDisplayed()
+        for (part in listOf("Tasks: 1 of 2 done", "The field is there.", "1 passed, 2 failed", "Working time", "170k of 200k", "laptop", "was working", "Resumed", "Show older")) {
+            scrollTo(part)
+        }
+    }
+
+    /** What another computer sent is opened only when it is a plain page. */
+    @Test
+    fun aFailedCheckOpensOnlyWhenItMay() {
+        details(full)
+        scrollTo("Failed: Linux")
+        compose.onNodeWithText("Failed: Linux").assertHasClickAction()
+        scrollTo("Failed: Evil")
+        compose.onNodeWithText("Failed: Evil").assertHasNoClickAction()
+    }
+
+    @Test
+    fun aSessionThatIsGoneStays() {
+        details(full, Found.Unknown)
+        text("does not know this session any more").assertIsDisplayed()
+        text("The field is there.").assertIsDisplayed()
+    }
+
+    @Test
+    fun aSessionThatWasNeverThereSaysSo() {
+        details(null, Found.Unknown)
+        text("Home does not know this session").assertIsDisplayed()
+    }
+
+    @Test
+    fun aSessionOfAnotherCollectorOffersIt() {
+        details(null, Found.OtherCollector)
+        compose.onNodeWithText("Show Office").assertHasClickAction()
+    }
+
+    @Test
+    fun aQuestionLeadsToWhereItIsAnswered() {
+        val asks = """"id": "claude:1", "agent": "claude", "state": "needs_input", "needs": {"reason": "question", "message": "Which name?"}"""
+        board = having(session("{$asks, \"open\": {\"web\": \"https://claude.ai/code/session_01AB\"}}"))
+        showShell()
+        compose.onNodeWithText("Open in Claude").assertHasClickAction()
+        board = having(session("{$asks}"))
+        compose.onAllNodesWithText("Open in Claude").assertCountEquals(0)
+    }
+
+    /** At 200% the words need more lines, and none may push the buttons off the screen. */
+    @Test
+    @Config(fontScale = 2f)
+    fun aCardFitsWithLargeText() {
+        val long = "A very long title that goes on and on, ".repeat(8)
+        board = having(
+            session(
+                """{"id": "claude:1", "agent": "claude", "title": "$long", "state": "needs_input", "project": "example/${"x".repeat(90)}",
+                    "needs": {"reason": "question", "message": "${"Which one of the many? ".repeat(30)}"},
+                    "open": {"web": "https://claude.ai/code/session_01AB"}}""",
+            ),
+        )
+        showShell()
+        compose.onNodeWithText("Open in Claude").assertIsDisplayed()
+        assertTrue(opened.isEmpty())
+    }
+}

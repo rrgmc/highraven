@@ -3,6 +3,7 @@ package com.rangelreale.highraven.live
 import com.rangelreale.highraven.meaning.Fingerprint
 import com.rangelreale.highraven.meaning.NamedCollector
 import com.rangelreale.highraven.meaning.Notice
+import com.rangelreale.highraven.meaning.Session
 import com.rangelreale.highraven.meaning.SessionHistory
 import com.rangelreale.highraven.store.BoardData
 import java.time.Instant
@@ -19,6 +20,9 @@ interface Board {
     /** The shown collector's, as they come. One can come again after a lost connection. */
     val notices: Flow<Notice>
 
+    /** Each time that something was added to the timelines, of any session. */
+    val activity: Flow<Unit>
+
     /** Does not wait for the next try, as after a permission was given. */
     fun tryNow()
 
@@ -27,6 +31,19 @@ interface Board {
      * before it. Null when the collector does not answer now, or has no such session.
      */
     suspend fun history(sessionId: String, before: String = ""): SessionHistory?
+
+    /** One session as the collector has it now, also an archived one, which [state] does not have. */
+    suspend fun session(sessionId: String): FoundSession
+}
+
+sealed interface FoundSession {
+    data class Here(val session: Session) : FoundSession
+
+    /** The collector knows none with that ID. */
+    data object Unknown : FoundSession
+
+    /** It does not answer now. */
+    data object NoAnswer : FoundSession
 }
 
 data class BoardState(

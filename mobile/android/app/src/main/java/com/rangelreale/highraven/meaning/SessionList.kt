@@ -52,11 +52,13 @@ fun sessionListOf(
     categories: Categories,
     settings: SessionListSettings,
     now: Instant,
+    /** After the filter, and never saved with a view. */
+    search: SessionSearch = SessionSearch(),
 ): SessionList {
     val shown = sessions
         .filter {
             (settings.archived || !it.isArchived) && (settings.ended || it.state != SessionState.Ended) &&
-                settings.filter.matches(it, now)
+                settings.filter.matches(it, now) && search.matches(it)
         }
         .sortedWith(orderOf(settings, now))
     val categoryRanks = categories.categories.withIndex().associate { (index, category) -> category.id to index }

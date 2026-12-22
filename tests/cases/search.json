@@ -1,0 +1,195 @@
+{
+  "about": "Whether a session is found by what was typed in the search.",
+  "cases": [
+    {
+      "name": "nothing typed",
+      "input": {"search": "", "session": {"id": "claude:a", "title": "Add a search field"}},
+      "expected": true
+    },
+    {
+      "name": "only spaces",
+      "input": {"search": "   ", "session": {"id": "claude:a", "title": "Add a search field"}},
+      "expected": true
+    },
+    {
+      "name": "a word of the title",
+      "input": {"search": "search", "session": {"id": "claude:a", "title": "Add a search field"}},
+      "expected": true
+    },
+    {
+      "name": "a part of a word",
+      "input": {"search": "earc", "session": {"id": "claude:a", "title": "Add a search field"}},
+      "expected": true
+    },
+    {
+      "name": "in any case",
+      "input": {"search": "SEARCH", "session": {"id": "claude:a", "title": "Add a search field"}},
+      "expected": true
+    },
+    {
+      "name": "spaces around it",
+      "input": {"search": "  search ", "session": {"id": "claude:a", "title": "Add a search field"}},
+      "expected": true
+    },
+    {
+      "name": "each word, in any order",
+      "input": {"search": "field add", "session": {"id": "claude:a", "title": "Add a search field"}},
+      "expected": true
+    },
+    {
+      "name": "one of the words is not there",
+      "input": {"search": "search button", "session": {"id": "claude:a", "title": "Add a search field"}},
+      "expected": false
+    },
+    {
+      "name": "words in different fields",
+      "input": {"search": "laptop search", "session": {"id": "claude:a", "title": "Add a search field", "machine": "laptop"}},
+      "expected": true
+    },
+    {
+      "name": "the project",
+      "input": {"search": "example/shop", "session": {"id": "claude:a", "project": "example/shop"}},
+      "expected": true
+    },
+    {"name": "the account", "input": {"search": "work", "session": {"id": "claude:a", "account": "work"}}, "expected": true},
+    {"name": "the agent", "input": {"search": "codex", "session": {"id": "claude:a", "agent": "codex"}}, "expected": true},
+    {
+      "name": "the category",
+      "input": {"search": "client", "session": {"id": "claude:a", "category": {"id": 3, "name": "Client work"}}},
+      "expected": true
+    },
+    {
+      "name": "the summary",
+      "input": {"search": "tests", "session": {"id": "claude:a", "summary": "The tests are missing."}},
+      "expected": true
+    },
+    {
+      "name": "the folder",
+      "input": {"search": "/home/me", "session": {"id": "claude:a", "cwd": "/home/me/shop"}},
+      "expected": true
+    },
+    {
+      "name": "the question",
+      "input": {
+        "search": "which name",
+        "session": {"id": "claude:a", "state": "needs_input", "needs": {"reason": "question", "message": "Which name is better?"}}
+      },
+      "expected": true
+    },
+    {
+      "name": "the status as it is written",
+      "input": {"search": "ready to", "session": {"id": "claude:a", "state": "ready", "status": {"kind": "ready_to_merge"}}},
+      "expected": true
+    },
+    {
+      "name": "a guessed wait as it is written",
+      "input": {
+        "search": "may need",
+        "session": {"id": "claude:a", "state": "needs_input", "state_confidence": "inferred", "status": {"kind": "needs_you"}}
+      },
+      "expected": true
+    },
+    {
+      "name": "the status as it is not written",
+      "input": {"search": "needs_you", "session": {"id": "claude:a", "state": "needs_input", "status": {"kind": "needs_you"}}},
+      "expected": false
+    },
+    {
+      "name": "a repository",
+      "input": {
+        "search": "github.com/example",
+        "session": {"id": "claude:a", "repos": [{"dir": ".", "repo": "github.com/example/shop", "branch": "main"}]}
+      },
+      "expected": true
+    },
+    {
+      "name": "a branch",
+      "input": {
+        "search": "fix-login",
+        "session": {"id": "claude:a", "repos": [{"dir": ".", "repo": "github.com/example/shop", "branch": "fix-login"}]}
+      },
+      "expected": true
+    },
+    {
+      "name": "a pull request's address",
+      "input": {
+        "search": "example/shop/pull",
+        "session": {"id": "claude:a", "pulls": [{"url": "https://github.com/example/shop/pull/123", "repo": "github.com/example/shop", "number": 123}]}
+      },
+      "expected": true
+    },
+    {
+      "name": "a pull request's title",
+      "input": {
+        "search": "old orders",
+        "session": {"id": "claude:a", "forge": [{"repo": "github.com/example/shop", "pulls": [{"url": "https://github.com/example/shop/pull/123", "number": 123, "title": "Search in old orders"}]}]}
+      },
+      "expected": true
+    },
+    {
+      "name": "a pull request's number",
+      "input": {
+        "search": "#123",
+        "session": {"id": "claude:a", "pulls": [{"url": "https://github.com/example/shop/pull/123", "repo": "github.com/example/shop", "number": 123}]}
+      },
+      "expected": true
+    },
+    {
+      "name": "a merge request's number",
+      "input": {
+        "search": "!123",
+        "session": {"id": "claude:a", "pulls": [{"url": "https://gitlab.com/example/shop/-/merge_requests/123", "repo": "gitlab.com/example/shop", "number": 123}]}
+      },
+      "expected": true
+    },
+    {
+      "name": "a number that only the forge tells",
+      "input": {
+        "search": "#123",
+        "session": {"id": "claude:a", "forge": [{"repo": "github.com/example/shop", "pulls": [{"url": "https://github.com/example/shop/pull/123", "number": 123}]}]}
+      },
+      "expected": true
+    },
+    {
+      "name": "a part of the number",
+      "input": {
+        "search": "#12",
+        "session": {"id": "claude:a", "pulls": [{"url": "https://github.com/example/shop/pull/123", "repo": "github.com/example/shop", "number": 123}]}
+      },
+      "expected": false
+    },
+    {
+      "name": "a marked number is no text",
+      "input": {"search": "#123", "session": {"id": "claude:a", "title": "See #123 again"}},
+      "expected": false
+    },
+    {
+      "name": "a bare number is a text too",
+      "input": {"search": "123", "session": {"id": "claude:a", "title": "Port 1234"}},
+      "expected": true
+    },
+    {
+      "name": "a bare number of a pull request",
+      "input": {
+        "search": "123",
+        "session": {"id": "claude:a", "pulls": [{"url": "https://github.com/example/shop/pull/123", "repo": "github.com/example/shop", "number": 123}]}
+      },
+      "expected": true
+    },
+    {
+      "name": "a mark without a number is a text",
+      "input": {"search": "#next", "session": {"id": "claude:a", "title": "Look at #next"}},
+      "expected": true
+    },
+    {
+      "name": "a mark alone is a text",
+      "input": {"search": "#", "session": {"id": "claude:a", "title": "Add a search field"}},
+      "expected": false
+    },
+    {
+      "name": "zero is no pull request",
+      "input": {"search": "#0", "session": {"id": "claude:a", "title": "Take #0 out"}},
+      "expected": true
+    }
+  ]
+}
