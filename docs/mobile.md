@@ -149,13 +149,13 @@ The menu has **Archive** and **Category**, the two [changes a viewer may make](#
 
 The desktop finds collectors by [UDP broadcast](collector.md#discovery). On iOS that needs an entitlement that Apple grants on request, so neither app uses it.
 
-1. **Pair a machine…** on the primary also shows a QR code while pairing is open. `highraven-collector pair` draws it in the terminal.
+1. **Pair a machine…** on the primary also shows a QR code while pairing is open and no machine asks. `highraven-collector pair` draws it in the terminal. Both are built.
 2. The app scans it, and now knows the collector's addresses, port, name and fingerprint. It accepts only that key, from the first connection on.
 3. Both show the same six digits. **Allow** there and **They match** here finish it, with the [messages of today](protocol.md#the-messages).
 
 - **The code holds no secret.** A photo of it lets nobody in: pairing must be open, and the collector's user must say yes.
 - **The digits stay.** The code proves the collector to the phone. The digits prove the phone to the collector's user, or someone else on the network could ask at that moment and be allowed by mistake.
-- The code is a link, `highraven:pair?…`, so the phone's own camera can open the app with it.
+- The code is a link, [`highraven:pair?…`](protocol.md#the-pairing-link), so the phone's own camera can open the app with it.
 - **A collector with a new address** is found by scanning its code again: the app knows the fingerprint, and only takes the new address. A fixed address, or a name in the network's DNS, avoids that. A `.local` name does not: an Android phone [did not resolve it](platforms.md#android), so the code carries addresses.
 - **Without a camera, or from a container** that does not know its address outside, the address is typed. Then the digits prove both sides, as between two computers.
 
@@ -273,7 +273,7 @@ Throwaway apps in `probes/v0`, on the real devices, against a real collector. Mo
 ### V1 Primary
 
 1. **The viewer** (built): `kind` in pairing, `viewer_token`, its right in `Access` and in the table of routes, `?only=notices`, the machine's kind in the database and in **Paired machines…**, and its place outside the lists for a new primary. `tst_api` goes through every request with this token too.
-2. **The QR code** in the pairing dialog and in the terminal of `pair`, with a small library for it (MIT, its license in `licenses/`). It names the addresses that the collector listens on.
+2. **The QR code** (built) in the pairing dialog and in the terminal of `pair`, with a small library for it (MIT, its license in `licenses/`). It holds [a link](protocol.md#the-pairing-link) with the addresses at which another device reaches the collector.
 3. **[Only when away](#only-when-away)** for viewers and ntfy, and the link in ntfy's `click`.
 4. **The shared cases** in `tests/cases`, taken from what the C++ does today: reading a session, filter, groups and order, the status and what depends on me, the short texts, which links may be opened, and the pairing number. The C++ tests run them. **Built:** seven files, whose format and rules are in [their README](../tests/cases/README.md).
 

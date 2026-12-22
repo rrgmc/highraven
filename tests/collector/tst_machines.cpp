@@ -1,6 +1,9 @@
 #include "TestServer.h"
+#include "collector/MachineCommands.h"
 #include "protocol/Json.h"
+#include "qrcode/QrCode.h"
 #include "secure/MachinePairer.h"
+#include "secure/PairingLink.h"
 #include "support/Wait.h"
 
 #include <QSignalSpy>
@@ -47,6 +50,8 @@ private slots:
     void letsAMachineLeave();
     void letsOnlyTheOwnerOpenPairing();
     void pairsThroughTheApi();
+    void linksWhileItIsOpen();
+    void drawsTheCodeInATerminal();
     void answersHealthzByTheToken();
     void keepsTheRevisionOfItsSuccessors();
     void keepsItsPrimarysMachines();
@@ -327,6 +332,51 @@ void MachinesTest::pairsThroughTheApi()
     QCOMPARE(server.machines.list().last().name, u"tablet"_s);
     QVERIFY(server.machines.accessOf("Bearer " + collector.tokens.ui, false).everything);
     QCOMPARE(PairingState::fromJson(asOwner("GET", u"/pairing"_s).json).whyClosed, u"paired"_s);
+}
+
+// docs/protocol.md, "The pairing link".
+void MachinesTest::linksWhileItIsOpen()
+{
+    TestServer server;
+    QString link = u"highraven:pair?first"_s;
+    server.pairing.setLinkSource([&link] { return link; });
+    const auto asOwner = [&server](const QByteArray &method) {
+        QNetworkRequest request = server.request(u"/pairing"_s);
+        request.setRawHeader("Authorization", "Bearer " + kOwnerToken.toUtf8());
+        return PairingState::fromJson(server.send(method, request, {}).json);
+    };
+    QCOMPARE(asOwner("GET").link, QString());
+    QCOMPARE(asOwner("POST").link, link);
+    QCOMPARE(asOwner("GET").link, link);
+    QCOMPARE(asOwner("DELETE").link, QString());
+    QCOMPARE(asOwner("GET").link, QString());
+    link = u"highraven:pair?second"_s; // the computer has another address meanwhile
+    QCOMPARE(asOwner("POST").link, link);
+}
+
+void MachinesTest::drawsTheCodeInATerminal()
+{
+    const PairingLink place{{QHostAddress(u"192.0.2.10"_s), QHostAddress(u"198.51.100.4"_s)},
+                            47611,
+                            u"Home"_s,
+                            TestServer::identity().fingerprint()};
+    const QString link = place.toString();
+    QCOMPARE(pairingCodeLines(link, std::nullopt), QStringList()); // a pipe or a file
+    QCOMPARE(pairingCodeLines(QString(), std::nullopt), QStringList());
+
+    const auto code = QrCode::of(link.toUtf8());
+    QVERIFY(code);
+    QVERIFY(code->fullSize() <= 80); // the usual window
+    const QStringList drawn = pairingCodeLines(link, code->fullSize());
+    QCOMPARE(drawn.sliced(1), code->terminalLines());
+    QVERIFY(drawn.first().contains("phone or tablet"_L1));
+
+    const QStringList narrow = pairingCodeLines(link, code->fullSize() - 1);
+    QCOMPARE(narrow.size(), 1);
+    QVERIFY(narrow.first().contains("192.0.2.10 or 198.51.100.4, port 47611"_L1));
+    const QStringList none = pairingCodeLines(QString(), 80);
+    QCOMPARE(none.size(), 1);
+    QVERIFY(none.first().contains("type it there"_L1));
 }
 
 void MachinesTest::answersHealthzByTheToken()
