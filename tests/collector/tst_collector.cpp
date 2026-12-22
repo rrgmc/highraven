@@ -65,6 +65,7 @@ private slots:
     void sendsToNtfyOnlyWhenAway();
     void sendsToNtfyWhatARestartLeftUndecided();
     void sendsToNtfyAtOnceUnlessToldOtherwise();
+    void linksForNtfyOnlyWhileAViewerIsPaired();
 
 private:
     // That of a secondary of "Home", listening on `listen` when it takes other computers.
@@ -790,10 +791,13 @@ namespace
 // What an ntfy server on this computer got, by the titles.
 struct Phone {
     FakeServer server{[this](const FakeRequest &request) {
-        titles << QJsonDocument::fromJson(request.body)["title"_L1].toString();
+        const QJsonDocument body = QJsonDocument::fromJson(request.body);
+        titles << body["title"_L1].toString();
+        links << body["click"_L1].toString();
         return FakeReply{200, "{}", {}};
     }};
     QStringList titles;
+    QStringList links; // empty for a notice without one
 };
 
 QByteArray sendingTo(const Phone &phone, const QByteArray &notify)
@@ -889,6 +893,34 @@ void CollectorTest::sendsToNtfyAtOnceUnlessToldOtherwise()
     QCOMPARE(collector.start(), InstanceLock::Result::Taken);
     tell(collector, u"it"_s);
     QTRY_COMPARE(phone.titles, QStringList{u"Needs input: it"_s});
+}
+
+// docs/collector.md, "ntfy": without the app, a tap opens ntfy as it always did.
+void CollectorTest::linksForNtfyOnlyWhileAViewerIsPaired()
+{
+    Phone phone;
+    configure(sendingTo(phone, {}));
+    Collector collector(*m_paths, options(kNever, kNever));
+    QCOMPARE(collector.start(), InstanceLock::Result::Taken);
+    Machines &machines = collector.machines();
+    machines.add({u"desk"_s, TokenHash::of("hrr_desk"), TokenHash::of("hru_desk"), false});
+    tell(collector, u"no phone"_s);
+    QTRY_COMPARE(phone.links, QStringList{QString()});
+
+    PairedMachine viewer;
+    viewer.name = u"phone"_s;
+    viewer.viewerToken = TokenHash::of("hrv_phone");
+    machines.add(viewer);
+    tell(collector, u"paired"_s);
+    const QString link = u"highraven:session/claude:s1"_s;
+    QTRY_COMPARE(phone.links, (QStringList{QString(), link}));
+
+    const QList<Machine> paired = machines.list();
+    const auto it = std::ranges::find_if(paired, &Machine::isViewer);
+    QVERIFY(it != paired.end());
+    QVERIFY(machines.remove(it->id));
+    tell(collector, u"removed"_s);
+    QTRY_COMPARE(phone.links, (QStringList{QString(), link, QString()}));
 }
 
 HIGHRAVEN_TLS_TEST_MAIN(CollectorTest)

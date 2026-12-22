@@ -281,6 +281,12 @@ bool Machines::hasLocal() const
         m_rows, [](const auto &row) { return row.isLocal && !isSet(row.removedAt); });
 }
 
+bool Machines::hasViewer() const
+{
+    return std::ranges::any_of(
+        m_rows, [](const auto &row) { return row.isViewer && !isSet(row.removedAt); });
+}
+
 void Machines::growRevision()
 {
     const qint64 revision = nextRevision();

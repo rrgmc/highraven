@@ -212,7 +212,7 @@ A setting in the app, off at first. A foreground service keeps [a stream of the 
 
 ### ntfy
 
-The way to notify an iPhone or iPad whose app is closed. It stays [as it is](collector.md#ntfy): sent by the collector, off until an address is set, and never with the question. It has the link `highraven:session/<id>` in `click` (built), so a tap opens the session in our app. The ID is percent-encoded but for its `:`. When the shown collector does not know the session, the app says so and names the collector.
+The way to notify an iPhone or iPad whose app is closed. It stays [as it is](collector.md#ntfy): sent by the collector, off until an address is set, and never with the question. It has the link `highraven:session/<id>` in `click` (built), so a tap opens the session in our app, but only while a viewer is paired with the collector: without the app, a tap opens ntfy as before. The ID is percent-encoded but for its `:`. When the shown collector does not know the session, the app says so and names the collector.
 
 - **An ntfy server of one's own needs ntfy.sh** to wake an iPhone or iPad at once (`upstream-base-url`). What goes there is a request to look, with the message's ID and no text. Without it, notices can come hours late. The install steps have to say so.
 - A phone with both the service and ntfy gets each notice twice. Set up one of them.

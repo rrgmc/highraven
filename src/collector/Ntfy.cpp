@@ -42,29 +42,28 @@ Ntfy::~Ntfy()
     }
 }
 
-QJsonObject Ntfy::message(const Notice &notice, const QString &topic)
+QJsonObject Ntfy::message(const Notice &notice, const QString &topic, Tap tap)
 {
     QJsonObject message{{"topic"_L1, topic},
                         {"title"_L1, noticeTitle(notice)},
                         {"message"_L1, noticePlace(notice)},
                         {"tags"_L1, QJsonArray{notice.kind}},
                         {"priority"_L1, notice.kind == "needs_input"_L1 ? 4 : 3}};
-    // What a tap opens: the session in the phone's own High Raven.
-    if (!notice.sessionId.isEmpty()) {
+    if (tap == Tap::OpensTheSession && !notice.sessionId.isEmpty()) {
         const QByteArray session = QUrl::toPercentEncoding(notice.sessionId, ":");
         message.insert("click"_L1, QString::fromLatin1("highraven:session/" + session));
     }
     return message;
 }
 
-void Ntfy::send(const Notice &notice)
+void Ntfy::send(const Notice &notice, Tap tap)
 {
     if (m_waiting.size() >= kMaxWaiting) {
-        const Notice oldest = m_waiting.dequeue();
+        const Notice oldest = m_waiting.dequeue().notice;
         qWarning("ntfy: too many notices wait, so the oldest is dropped");
         emit done(oldest.id, false);
     }
-    m_waiting.enqueue(notice);
+    m_waiting.enqueue({notice, tap});
     next();
 }
 
@@ -72,7 +71,7 @@ void Ntfy::next()
 {
     if (m_reply || m_waiting.isEmpty())
         return;
-    const Notice notice = m_waiting.dequeue();
+    const auto [notice, tap] = m_waiting.dequeue();
     // To the server's root with the topic in the body, so that a title needs no encoding.
     QNetworkRequest request(m_address.server);
     request.setHeader(QNetworkRequest::ContentTypeHeader, u"application/json"_s);
@@ -82,18 +81,20 @@ void Ntfy::next()
         request.setRawHeader("Authorization", "Bearer " + m_address.token.toUtf8());
     request.setTransferTimeout(m_limit);
     m_reply = m_network.post(
-        request, QJsonDocument(message(notice, m_address.topic)).toJson(QJsonDocument::Compact));
-    connect(m_reply, &QNetworkReply::finished, this, [this, reply = m_reply.data(), notice] {
-        m_reply = nullptr;
-        reply->deleteLater();
-        const int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
-        const bool arrived = status >= 200 && status < 300;
-        if (!arrived)
-            qWarning("ntfy: notice %lld did not arrive: %s", static_cast<long long>(notice.id),
-                     qPrintable(status ? u"status %1"_s.arg(status) : reply->errorString()));
-        next();
-        emit done(notice.id, arrived);
-    });
+        request,
+        QJsonDocument(message(notice, m_address.topic, tap)).toJson(QJsonDocument::Compact));
+    connect(
+        m_reply, &QNetworkReply::finished, this, [this, reply = m_reply.data(), id = notice.id] {
+            m_reply = nullptr;
+            reply->deleteLater();
+            const int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+            const bool arrived = status >= 200 && status < 300;
+            if (!arrived)
+                qWarning("ntfy: notice %lld did not arrive: %s", static_cast<long long>(id),
+                         qPrintable(status ? u"status %1"_s.arg(status) : reply->errorString()));
+            next();
+            emit done(id, arrived);
+        });
 }
 
 } // namespace highraven

@@ -499,8 +499,11 @@ void Collector::sendToPhone()
         return;
     try {
         const QList<Notice> news = m_board->phoneNoticesAfter(m_sentToPhone);
+        // Asked each time, as a viewer can be paired or removed at any moment.
+        const Ntfy::Tap tap =
+            m_machines->hasViewer() ? Ntfy::Tap::OpensTheSession : Ntfy::Tap::OpensNtfy;
         for (const Notice &notice : news) {
-            m_ntfy->send(notice);
+            m_ntfy->send(notice, tap);
             m_sentToPhone = notice.id;
         }
     } catch (const StoreError &error) {
