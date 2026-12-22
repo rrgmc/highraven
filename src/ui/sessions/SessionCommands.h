@@ -1,10 +1,13 @@
 #pragma once
 
 #include "ui/data/CollectorData.h"
+#include "ui/data/SessionListModel.h"
 #include "ui/sessions/OpenPlan.h"
 
 #include <QCoreApplication>
 #include <QUrl>
+
+#include <vector>
 
 class QMenu;
 class QWidget;
@@ -23,6 +26,9 @@ public:
     static void addCategory(QMenu *menu, CollectorData &data,
                             const QList<SessionPointer> &sessions);
     static void addProjectCategory(QMenu *menu, CollectorData &data, const QString &project);
+    // "Customize Pill", with an entry for each of these (docs/pills.md), which must be fields that
+    // have a pill. Adds nothing for a collector that is too old to keep looks.
+    static void addLooks(QMenu *menu, CollectorData &data, const std::vector<SessionField> &fields);
     // "Open in Claude", where the session's question can be answered, and "Show the Terminal". Adds
     // nothing for a session that cannot be opened from this computer.
     static void addOpen(QMenu *menu, CollectorData &data, const Session &session);

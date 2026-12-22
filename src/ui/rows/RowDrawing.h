@@ -98,6 +98,7 @@ struct RowPart {
     Look look = Look::Plain;
     QColor colour;                           // in place of the look's
     icons::Icon icon = icons::Icon::Unknown; // of an icon or a pill
+    QString chosenIcon;                      // of the icon set, in place of `icon`
     Symbol symbol = Symbol::Circle;          // of a dot
     bool isItalic = false;
     bool isGuess = false;   // a badge that is only a broken outline, or a dot that is a ring
@@ -142,6 +143,14 @@ inline const QColor machine{0x14, 0xa0, 0x92};
 inline const QColor account{0xa8, 0x55, 0xf7};
 } // namespace rowcolours
 
+// What a pill shows. With no text it is its icon alone.
+struct PillFace {
+    QString text;
+    icons::Icon icon = icons::Icon::Unknown;
+    QString chosenIcon; // of the icon set (docs/pills.md), in place of `icon` where it is known
+    QColor colour;
+};
+
 // Places parts in a line, from both ends. A part that has no room is left out, or cut.
 class RowLine
 {
@@ -161,13 +170,13 @@ public:
     RowPart *outlineBadge(const QString &text, const QColor &colour);
     int outlineBadgeWidth(const QString &text) const;
     // Quieter than a badge: it names something, and says nothing of how it goes.
-    RowPart *pill(const QString &text, icons::Icon icon, const QColor &colour, int maxWidth = -1);
+    RowPart *pill(const PillFace &face, int maxWidth = -1);
     RowPart *dot(const QColor &colour, Symbol symbol = Symbol::Circle, int size = kDot);
     RowPart *icon(icons::Icon icon, Look look);
     RowPart *shape(RowPart::Kind kind, int width, int height);
     int badgeWidth(const QString &text) const;
-    int pillWidth(const QString &text) const;
-    int leastPillWidth() const; // of one that is cut: "exa…" says nothing
+    int pillWidth(const QString &text) const; // with no text, of an icon alone
+    int leastPillWidth() const;               // of one that is cut: "exa…" says nothing
     int textWidth(const QString &text, Look look) const { return m_style.width(text, look); }
 
     // From the right.
@@ -176,14 +185,14 @@ public:
     RowPart *column(const QString &text, Look look, int width);
     RowPart *columnShape(RowPart::Kind kind, int width, int height);
     // A pill that starts where its column does, and is cut to it.
-    RowPart *pillInColumn(const QString &text, icons::Icon icon, const QColor &colour, int width);
+    RowPart *pillInColumn(const PillFace &face, int width);
 
     static constexpr int kGap = 8;
     static constexpr int kDot = 8;
 
 private:
     RowPart *place(RowPart part, int width, int height, bool fromRight = false);
-    RowPart pillPart(const QString &text, icons::Icon icon, const QColor &colour) const;
+    RowPart pillPart(const PillFace &face) const;
     int pillHeight() const;
     RowPart *placeBadge(const QString &text, const QColor &colour, bool fromRight);
 
