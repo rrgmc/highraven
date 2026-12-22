@@ -195,8 +195,8 @@ class LiveBoardTest {
         // The next connection still wants them, and then nobody does.
         board.setLookedAt(false)
         board.state.waitFor { it.link == Link.Closed }
-        val onDisk = checkNotNull(copies.read(collector.fingerprint)).data
-        assertEquals(listOf("Two") to null, onDisk.sessions.map { it.title } to onDisk.archived)
+        waitUntil("the copy is written") { copies.read(collector.fingerprint)?.data?.sessions?.map { it.title } == listOf("Two") }
+        assertNull(copies.read(collector.fingerprint)?.data?.archived)
         board.setLookedAt(true)
         val next = connected(board)
         assertEquals("archived=1", collector.sessionQueries.last())
