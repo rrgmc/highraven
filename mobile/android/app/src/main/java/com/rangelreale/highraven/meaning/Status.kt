@@ -90,9 +90,9 @@ data class SessionStatus(
  */
 val Session.dependsOnMe: Boolean
     get() = (isStuck && state != SessionState.Ended) || when (status.kind) {
-        StatusKind.NeedsYou, StatusKind.PullBlocked, StatusKind.ReadyToMerge, StatusKind.YourTurn,
-        StatusKind.NotLanded,
-        -> true
+        StatusKind.NeedsYou, StatusKind.PullBlocked, StatusKind.ReadyToMerge, StatusKind.NotLanded -> true
+        // How a pull request stands, and nothing to do now.
+        StatusKind.YourTurn,
         StatusKind.Merged, StatusKind.Waiting, StatusKind.Working, StatusKind.Idle, StatusKind.Ended,
         StatusKind.Unknown,
         -> false

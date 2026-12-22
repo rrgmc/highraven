@@ -91,7 +91,7 @@ internal fun NowScreen(state: BoardState, search: SessionSearch, onOpen: (Sessio
             item("h:idle") { IdleTitle(shown.idle.size, isUnfolded, canFold = search.isEmpty) { showsIdle = !showsIdle } }
             if (isUnfolded) {
                 items(shown.idle, { "s:" + it.id }, { "row" }) { session ->
-                    ShortRow(session, { onOpen(session) }, Modifier.animateItem()) { Texts.age(session.stateSince, now) }
+                    ShortRow(session, { onOpen(session) }, Modifier.animateItem()) { idleText(session, now) }
                 }
             }
         }
@@ -182,6 +182,12 @@ private fun workingText(session: Session, now: Instant): String {
     val background = Texts.background(session.subagents, session.waitPr, session.background)
         .takeIf { session.state == SessionState.Background }.orEmpty()
     return listOf(background.ifEmpty { Texts.state(session) }, age).filter { it.isNotEmpty() }.joinToString(" · ")
+}
+
+/** How long, after how its pull request stands when that is a draft or has no checks. */
+private fun idleText(session: Session, now: Instant): String {
+    val pull = Texts.status(session.status).takeIf { session.status.kind == StatusKind.YourTurn && session.status.pull.isNotEmpty() }
+    return listOfNotNull(pull, Texts.age(session.stateSince, now)).filter { it.isNotEmpty() }.joinToString(" · ")
 }
 
 @Composable

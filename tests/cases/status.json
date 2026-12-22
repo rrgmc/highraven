@@ -33,7 +33,7 @@
           "status": {"kind": "your_turn", "reason": "draft", "pull": "https://github.com/example/shop/pull/8"}
         }
       },
-      "expected": {"status": {"kind": "your_turn", "reason": "draft", "pull": "https://github.com/example/shop/pull/8"}, "depends_on_me": true}
+      "expected": {"status": {"kind": "your_turn", "reason": "draft", "pull": "https://github.com/example/shop/pull/8"}, "depends_on_me": false}
     },
     {
       "name": "the collector says not_landed",
@@ -81,7 +81,7 @@
       "name": "your_turn of an older collector",
       "why": "Until its M19 it said so of every finished turn.",
       "input": {"session": {"id": "claude:s1", "state": "ready", "status": {"kind": "your_turn"}}},
-      "expected": {"status": {"kind": "your_turn"}, "depends_on_me": true}
+      "expected": {"status": {"kind": "your_turn"}, "depends_on_me": false}
     },
     {
       "name": "a reason of a newer collector is none",
@@ -890,7 +890,7 @@
           ]
         }
       },
-      "expected": {"status": {"kind": "your_turn", "reason": "draft", "pull": "https://github.com/example/shop/pull/8"}, "depends_on_me": true}
+      "expected": {"status": {"kind": "your_turn", "reason": "draft", "pull": "https://github.com/example/shop/pull/8"}, "depends_on_me": false}
     },
     {
       "name": "a draft whose checks run",
@@ -957,7 +957,7 @@
           ]
         }
       },
-      "expected": {"status": {"kind": "your_turn", "reason": "open", "pull": "https://github.com/example/shop/pull/8"}, "depends_on_me": true}
+      "expected": {"status": {"kind": "your_turn", "reason": "open", "pull": "https://github.com/example/shop/pull/8"}, "depends_on_me": false}
     },
     {
       "name": "all checks were skipped",
@@ -994,7 +994,7 @@
           ]
         }
       },
-      "expected": {"status": {"kind": "your_turn", "reason": "open", "pull": "https://github.com/example/shop/pull/8"}, "depends_on_me": true}
+      "expected": {"status": {"kind": "your_turn", "reason": "open", "pull": "https://github.com/example/shop/pull/8"}, "depends_on_me": false}
     },
     {
       "name": "no checks yet, right after a push",
@@ -1074,7 +1074,7 @@
           ]
         }
       },
-      "expected": {"status": {"kind": "your_turn", "reason": "open", "pull": "https://github.com/example/shop/pull/8"}, "depends_on_me": true}
+      "expected": {"status": {"kind": "your_turn", "reason": "open", "pull": "https://github.com/example/shop/pull/8"}, "depends_on_me": false}
     },
     {
       "name": "what is mine to do comes first",

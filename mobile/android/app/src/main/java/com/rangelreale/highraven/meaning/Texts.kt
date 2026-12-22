@@ -45,9 +45,10 @@ object Texts {
 
     /** Of one session. It only says how the pull request stands, and asks for nothing. */
     fun status(status: SessionStatus): String = when {
-        status.kind == StatusKind.YourTurn && status.reason == StatusReason.Draft -> "Draft PR"
-        status.kind == StatusKind.YourTurn && status.reason == StatusReason.Open -> "PR has no checks"
-        else -> status(status.kind)
+        status.kind != StatusKind.YourTurn -> status(status.kind)
+        status.reason == StatusReason.Draft -> "Draft PR"
+        status.reason == StatusReason.Open -> "PR has no checks"
+        else -> state(SessionState.Idle) // a finished turn, as an older collector says it
     }
 
     /** The status, or the state in place of "Needs you" and "Working", which say less. */

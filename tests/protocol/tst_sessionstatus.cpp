@@ -336,7 +336,8 @@ void SessionStatusTest::waitsBesideTheWork()
     QCOMPARE(besideAQuestion.status.kind, Kind::NeedsYou);
     QCOMPARE(besideAQuestion.afterWork.has_value(), isTrouble);
 
-    // Stopped: the trouble waits for a minute, then it is the status, and depends on me.
+    // Stopped: the trouble waits for a minute, then it is the status, and depends on me unless
+    // it is only a draft.
     Session stops = base;
     stops.stateSince = kPrompt;
     const SessionStatuses inGrace = statusesOf(stops, kPrompt + 59s, 1min);
@@ -346,7 +347,7 @@ void SessionStatusTest::waitsBesideTheWork()
     QCOMPARE(inGrace.status.kind, isTrouble ? Kind::Idle : kind);
     QCOMPARE(inGrace.afterWork.has_value(), isTrouble);
     stops.status = after.status;
-    QCOMPARE(dependsOnMe(stops), isTrouble);
+    QCOMPARE(dependsOnMe(stops), isTrouble && kind != Kind::YourTurn);
     stops.status = inGrace.status;
     QVERIFY(!dependsOnMe(stops));
     // With no grace it is the status at once, as before M20.
@@ -433,9 +434,9 @@ void SessionStatusTest::dependsOnMeOrNot()
     reviewed.review = u"review_required"_s;
     PullStatus queued = pull(7);
     queued.mergeQueue = 1;
-    for (const PullStatus &mine : {pull(7), draft, unchecked, blocked})
+    for (const PullStatus &mine : {pull(7), blocked})
         QVERIFY(depends(stopped({mine})));
-    for (const PullStatus &theirs : {reviewed, queued, pull(7, u"merged"_s)})
+    for (const PullStatus &theirs : {draft, unchecked, reviewed, queued, pull(7, u"merged"_s)})
         QVERIFY(!depends(stopped({theirs})));
     QVERIFY(depends(withoutPull()));
 }

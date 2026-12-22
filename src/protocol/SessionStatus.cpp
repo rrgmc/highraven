@@ -280,9 +280,9 @@ bool dependsOnMe(const Session &session)
     case Kind::NeedsYou:
     case Kind::PullBlocked:
     case Kind::ReadyToMerge:
-    case Kind::YourTurn:
     case Kind::NotLanded:
         return true;
+    case Kind::YourTurn: // how a pull request stands, and nothing to do now
     case Kind::Merged:
     case Kind::Waiting:
     case Kind::Working:

@@ -11,7 +11,7 @@ data class NowList(
     val dependOnMe: List<Session>,
     /** At work first, then what waits for a merge queue, checks or a review. */
     val working: List<Session>,
-    /** Also one of which nothing is known yet. */
+    /** Also one with a draft or a pull request without checks, or of which nothing is known yet. */
     val idle: List<Session>,
 )
 
@@ -22,7 +22,7 @@ fun nowListOf(sessions: Collection<Session>): NowList {
         mine.sortedWith(compareBy<Session> { it.cardRank }.then(LongestFirst)),
         others.filter { it.status.kind == StatusKind.Working || it.status.kind == StatusKind.Waiting }
             .sortedWith(compareBy<Session> { it.status.kind == StatusKind.Waiting }.then(LongestFirst)),
-        others.filter { it.status.kind == StatusKind.Idle || it.status.kind == StatusKind.Unknown }
+        others.filter { it.status.kind in setOf(StatusKind.Idle, StatusKind.YourTurn, StatusKind.Unknown) }
             .sortedWith(compareByDescending<Session> { it.stateSince.orOldest() }.thenBy { it.id }),
     )
 }
