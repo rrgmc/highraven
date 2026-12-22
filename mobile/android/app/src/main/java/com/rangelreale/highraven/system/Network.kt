@@ -7,6 +7,10 @@ import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 
+/** Whether there is one at all, with a way to the outside or without. */
+fun hasNetwork(context: Context): Boolean =
+    context.getSystemService(ConnectivityManager::class.java).activeNetwork != null
+
 /** Each time that the device goes over to another network, or has one again. */
 fun networkChanges(context: Context): Flow<Unit> = callbackFlow {
     val manager = context.getSystemService(ConnectivityManager::class.java)

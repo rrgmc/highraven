@@ -71,6 +71,7 @@ class ProtocolTest {
                 5_000_000_000, "pr_blocked", Instant.parse("2026-12-18T10:30:00Z"), "claude:s1", "Add a cart",
                 "example/shop", "laptop", "Which one?", "question",
                 SessionStatus(StatusKind.PullBlocked, StatusReason.Conflict, "https://github.com/example/shop/pull/8"),
+                "e1",
             ),
             notice,
         )

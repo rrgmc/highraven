@@ -38,10 +38,9 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun take(intent: Intent) {
-        val session = intent.getStringExtra(SESSION)
-            ?: intent.dataString?.takeIf { intent.action == Intent.ACTION_VIEW }?.let(::sessionOfLink)
-        if (!session.isNullOrEmpty()) {
-            target = SessionTarget(session, intent.getStringExtra(COLLECTOR))
+        val session = targetOf(intent)
+        if (session != null) {
+            target = session
         } else if (intent.action == Intent.ACTION_VIEW) {
             link = intent.dataString
         }
@@ -50,6 +49,18 @@ class MainActivity : ComponentActivity() {
     companion object {
         private const val SESSION = "com.rangelreale.highraven.SESSION"
         private const val COLLECTOR = "com.rangelreale.highraven.COLLECTOR"
+        private const val LONGEST_ID = 500
+
+        /**
+         * The session that an intent asks for. Every app may send one here, so it is a wish and no more:
+         * the details look up whether there is such a session.
+         */
+        internal fun targetOf(intent: Intent): SessionTarget? {
+            val session = intent.getStringExtra(SESSION)
+                ?: intent.dataString?.takeIf { intent.action == Intent.ACTION_VIEW }?.let(::sessionOfLink)
+            if (session.isNullOrEmpty() || session.length > LONGEST_ID || session.any(Char::isISOControl)) return null
+            return SessionTarget(session, intent.getStringExtra(COLLECTOR))
+        }
 
         /**
          * Opens a session's details, from where Back leads to Now. When another collector than

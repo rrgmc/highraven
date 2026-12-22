@@ -180,8 +180,9 @@ class PinnedClient private constructor(private val trust: OneKey) {
         token: Token,
         lastId: String = "",
         silence: Duration = LONGEST_SILENCE,
+        query: Map<String, String> = emptyMap(),
     ): Flow<StreamPart> = callbackFlow {
-        val request = request(address, path, emptyMap(), token).header("Accept", "text/event-stream")
+        val request = request(address, path, query, token).header("Accept", "text/event-stream")
         if (lastId.isNotEmpty()) request.header("Last-Event-ID", lastId)
         val call = http.newBuilder().readTimeout(silence.inWholeMilliseconds, TimeUnit.MILLISECONDS).build()
             .newCall(request.build())
