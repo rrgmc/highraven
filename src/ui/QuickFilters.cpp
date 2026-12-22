@@ -9,11 +9,15 @@
 #include "ui/style/PopupFrame.h"
 
 #include <QHBoxLayout>
+#include <QHideEvent>
 #include <QLabel>
 #include <QMouseEvent>
 #include <QPointer>
+#include <QResizeEvent>
 #include <QScreen>
 #include <QScrollArea>
+#include <QShowEvent>
+#include <QStyle>
 #include <QStyleOptionToolButton>
 #include <QToolButton>
 #include <QVBoxLayout>

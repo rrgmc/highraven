@@ -10,6 +10,8 @@
 #include "ui/layout/LockState.h"
 
 #include <QColor>
+#include <QJsonArray>
+#include <QJsonObject>
 #include <QLabel>
 #include <QPointer>
 #include <QPushButton>
