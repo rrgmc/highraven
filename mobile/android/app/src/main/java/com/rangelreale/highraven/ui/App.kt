@@ -129,7 +129,10 @@ fun App(app: HighRaven, link: String?, onLinkTaken: () -> Unit, target: SessionT
         }
     }
 
-    BackHandler(enabled = over == Over.Nothing && look.isSearching) { look.search = null }
+    // Back from the board: the search first, then to the place where the app opens.
+    BackHandler(enabled = over == Over.Nothing && (look.isSearching || look.place != Place.Now)) {
+        if (look.isSearching) look.search = null else look.place = Place.Now
+    }
     // While the token is stored there is nothing to go back to.
     BackHandler(enabled = over != Over.Nothing) {
         when (over) {
