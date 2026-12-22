@@ -52,6 +52,7 @@ MessageView::MessageView(const QIcon &icon, const QString &title, const QString 
 
     auto *heading = new QLabel(title, m_column);
     heading->setObjectName(QStringLiteral("messageTitle"));
+    heading->setTextFormat(Qt::PlainText);
     heading->setAlignment(Qt::AlignCenter);
     heading->setWordWrap(true);
     QFont bold = heading->font();

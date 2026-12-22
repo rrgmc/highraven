@@ -35,6 +35,14 @@ QString documents()
     return QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation);
 }
 
+// The error can quote the file, so it is never taken for markup.
+void warn(QWidget *parent, const QString &title, const QString &text)
+{
+    QMessageBox box(QMessageBox::Warning, title, text, QMessageBox::Ok, parent);
+    box.setTextFormat(Qt::PlainText);
+    box.exec();
+}
+
 } // namespace
 
 bool write(const DashboardStore &store, const QString &dashboard, const QString &file,
@@ -79,8 +87,8 @@ void exportTo(const DashboardStore &store, const QString &dashboard, QWidget *pa
         filter());
     QString error;
     if (!file.isEmpty() && !write(store, dashboard, file, &error))
-        QMessageBox::warning(parent, tr("Export dashboard"),
-                             tr("The dashboard could not be exported: %1").arg(error));
+        warn(parent, tr("Export dashboard"),
+             tr("The dashboard could not be exported: %1").arg(error));
 }
 
 QString importFrom(DashboardStore &store, QWidget *parent)
@@ -92,8 +100,7 @@ QString importFrom(DashboardStore &store, QWidget *parent)
     QString error;
     const QString id = read(store, file, &error);
     if (id.isEmpty())
-        QMessageBox::warning(parent, tr("Import dashboard"),
-                             tr("The file could not be imported: %1").arg(error));
+        warn(parent, tr("Import dashboard"), tr("The file could not be imported: %1").arg(error));
     return id;
 }
 
