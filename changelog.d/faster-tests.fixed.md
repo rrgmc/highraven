@@ -1,1 +1,0 @@
-- A computer finds a collector that has moved to another address within seconds, also when the first answer to its search is lost. It could take more than a minute.

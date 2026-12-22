@@ -4,6 +4,29 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.0.0] - 2026-12-22
+
+### Added
+
+- An app for **Android** 14 or newer, `highraven-<version>-android.apk` beside the installers. It pairs with a collector by its QR code or its address, shows what waits for you, what works and what is idle, lists every session in views of your own, each a tab with its filter, groups and order, and has the details and the timeline of each. A view can also show the activity, with a line for each turn, the last notifications with what each session asked, or the hours of a day with the working time of its sessions. It can archive a session and set its category. It notifies you while it is open and, when you turn that on, also while it is closed. A tap on a notification, also on one of ntfy, opens the session.
+- Notices can go to ntfy **only when I am away**: **Send it to phones and ntfy** on the page **Notifications** of the collector's settings, or `"phones": "away"` in the `notify` part of its `config.json`. ntfy then gets a notice only when no computer was used in the last 5 minutes, which is a setting too (`"away_after"`). It needs notices to show on the computer I use, and stays off until chosen.
+- While a phone or tablet is paired, a notice sent to ntfy has a link to its session, `highraven:session/…`, for the phone apps to come. Without one, ntfy gets what it always got.
+- A session that waits on a question shows the names of the answers to choose from, in its row, its tooltip and its details, and says when it asks several questions at once.
+- A session with a plan for you to approve says "Plan to approve", in the lists and in the notification.
+- Quick filters in the toolbar: choose projects, machines, accounts, categories or statuses to narrow every panel at once. They change nothing in the panels' own filters, and end when High Raven closes.
+- A dashboard can have a filter of its own, for all of its panels: the funnel beside the lock. A panel can do without it.
+- **Show the Terminal** brings the terminal window of a running session to the front, with its tab, from the details, the menu of its row, or a middle click when the session has no app to open. It works on the computer of the session, on Windows so far, with Windows Terminal and the classic console. When it is not sure which tab is the right one, only the window comes to the front, and High Raven says so.
+
+### Changed
+
+- The pills of a session's agent, project, machine and account have a pale tint and darker text, so they are easier to read.
+- Session lists are grouped by project alone, unless you chose other groups. The machine shows on each session's line.
+- The standard dashboard has no Notifications panel any more: the bell shows them. Dashboards that you have stay as they are.
+
+### Fixed
+
+- A computer finds a collector that has moved to another address within seconds, also when the first answer to its search is lost. It could take more than a minute.
+
 ## [0.6.0] - 2026-12-22
 
 ### Changed
