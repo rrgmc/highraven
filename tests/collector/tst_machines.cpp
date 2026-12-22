@@ -224,6 +224,15 @@ void MachinesTest::keepsOneEntryForItsOwnMachine()
     QCOMPARE(removed.size(), 1);
     QVERIFY(machines.accessOf("Bearer u-here", true).wasRemoved);
     QVERIFY(machines.accessOf("Bearer u-again", true).everything);
+
+    // Also when it was paired over the network meanwhile, as another computer.
+    machines.add(paired(u"as another"_s));
+    PairedMachine own = paired(u"own"_s, true);
+    own.replacedToken = "u-as another";
+    machines.add(own);
+    QCOMPARE(namesOf(machines), (QStringList{u"desktop"_s, u"own"_s}));
+    QVERIFY(machines.accessOf("Bearer u-as another", true).wasRemoved);
+    QVERIFY(machines.accessOf("Bearer u-desktop", true).everything);
 }
 
 void MachinesTest::notesWhenTheyWereHeardFrom()
