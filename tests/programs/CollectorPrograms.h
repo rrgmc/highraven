@@ -101,7 +101,13 @@ public:
     }
     bool stop()
     {
-        const bool done = m_program->stop() && m_program->process().exitCode() == 0;
+        const bool hasEnded = m_program->stop();
+        const bool done = hasEnded && m_program->process().exitCode() == 0;
+        if (!done) // or nobody learns why, as with what a sanitizer found
+            qWarning("The collector %s:\n%s",
+                     hasEnded ? qPrintable(u"ended with %1"_s.arg(m_program->process().exitCode()))
+                              : "did not end",
+                     m_program->errorOutput().constData());
         m_program.reset();
         return done;
     }
