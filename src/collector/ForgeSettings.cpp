@@ -3,10 +3,12 @@
 #include "collector/Board.h"
 #include "collector/CollectorConfig.h"
 #include "collector/ForgePoller.h"
+#include "forge/HostGuard.h"
 #include "platform/core/PrivateWrite.h"
 
 #include <QJsonDocument>
 #include <QLoggingCategory>
+#include <QUrl>
 
 #include <algorithm>
 
@@ -38,6 +40,26 @@ qsizetype indexOf(const QList<ForgeEntry> &entries, const QString &id)
     return it - entries.begin();
 }
 
+// Marks an entry that another computer adds, or refuses it. `known` are those of before.
+void takeFromOther(ForgeEntry &entry, const QList<ForgeEntry> &known)
+{
+    // Where the collector's own user sends a token, another may go too.
+    const auto goesThere = [&entry](const ForgeEntry &one) {
+        return !one.isByOther && one.goesWhere(entry);
+    };
+    if (std::ranges::any_of(known, goesThere))
+        return;
+    for (const QUrl &url : {QUrl(u"https://"_s + entry.host), QUrl(entry.api)}) {
+        if (isOffLimits(url)) {
+            throw RequestError(
+                RequestError::Kind::Invalid,
+                u"\"%1\" is an address of the collector's own computer, or one that only it can "
+                "reach: a token for it can only be added on that computer"_s.arg(url.host()));
+        }
+    }
+    entry.isByOther = true;
+}
+
 } // namespace
 
 ForgeSettings::ForgeSettings(const AppPaths &paths, ForgePoller &poller)
@@ -50,12 +72,12 @@ QList<ForgeToken> ForgeSettings::tokens() const
     return m_poller.tokens();
 }
 
-QJsonArray ForgeSettings::copies() const
+ForgeConfig ForgeSettings::read() const
 {
     // What the file says now, as the poller uses it.
     QString error;
     const auto file = CollectorConfig::read(m_paths, error);
-    const auto config =
+    auto config =
         file ? ForgeConfig::fromJson(file->value(kForges), error) : std::optional<ForgeConfig>();
     if (!config) {
         qWarning("cannot give the tokens: %s", qPrintable(error));
@@ -63,38 +85,59 @@ QJsonArray ForgeSettings::copies() const
                            u"the collector's config.json has a mistake in it, which has to be put "
                            "right there first: the collector's log names it"_s);
     }
+    config->markByOthers(m_poller.byOthers());
+    return *config;
+}
+
+QJsonArray ForgeSettings::copies() const
+{
     QJsonArray entries;
-    for (const ForgeEntry &entry : config->entries())
+    const ForgeConfig config = read();
+    for (const ForgeEntry &entry : config.entries())
         entries.append(entry.toJson());
     return entries;
 }
 
-void ForgeSettings::add(const QJsonObject &json)
+QJsonArray ForgeSettings::placesOfOthers() const
 {
-    const ForgeEntry entry = entryOf(json);
-    edit([&entry](QJsonArray &array, const QList<ForgeEntry> &) {
+    QJsonArray places;
+    const ForgeConfig config = read();
+    for (qsizetype i = 0; i < config.entries().size(); ++i) {
+        if (config.entries().at(i).isByOther)
+            places.append(i);
+    }
+    return places;
+}
+
+void ForgeSettings::add(const QJsonObject &json, bool isFromOther)
+{
+    ForgeEntry entry = entryOf(json);
+    edit([&entry, isFromOther](QJsonArray &array, const QList<ForgeEntry> &entries) {
+        if (isFromOther)
+            takeFromOther(entry, entries);
         array.append(entry.toJson());
-        return entry.id();
+        return entry;
     });
 }
 
-void ForgeSettings::change(const QString &id, const QJsonObject &json)
+void ForgeSettings::change(const QString &id, const QJsonObject &json, bool isFromOther)
 {
-    edit([&id, &json](QJsonArray &array, const QList<ForgeEntry> &entries) {
+    edit([&id, &json, isFromOther](QJsonArray &array, const QList<ForgeEntry> &entries) {
         const qsizetype index = indexOf(entries, id);
         const ForgeEntry &before = entries.at(index);
         const bool keepsToken = !json.contains("token"_L1);
         QJsonObject whole = json;
         if (keepsToken)
             whole.insert("token"_L1, QString::fromLatin1(before.token));
-        const ForgeEntry entry = entryOf(whole);
-        if (keepsToken &&
-            (entry.host != before.host || entry.kind != before.kind || entry.api != before.api)) {
+        ForgeEntry entry = entryOf(whole);
+        if (keepsToken && !entry.goesWhere(before)) {
             throw RequestError(RequestError::Kind::Invalid,
                                u"another host or address needs the \"token\" again"_s);
         }
+        if (isFromOther)
+            takeFromOther(entry, entries);
         array.replace(index, entry.toJson());
-        return entry.id();
+        return entry;
     });
 }
 
@@ -102,7 +145,7 @@ void ForgeSettings::remove(const QString &id)
 {
     edit([&id](QJsonArray &array, const QList<ForgeEntry> &entries) {
         array.removeAt(indexOf(entries, id));
-        return QString();
+        return std::nullopt;
     });
 }
 
@@ -111,7 +154,7 @@ void ForgeSettings::edit(const Edit &edit)
     // What the file says now counts: it can have been edited by hand since the start.
     QString error;
     auto file = CollectorConfig::read(m_paths, error);
-    const auto before =
+    auto before =
         file ? ForgeConfig::fromJson(file->value(kForges), error) : std::optional<ForgeConfig>();
     if (!before) {
         // The message can hold paths of this machine.
@@ -121,10 +164,23 @@ void ForgeSettings::edit(const Edit &edit)
                            "right there first: the collector's log names it"_s);
     }
     QJsonArray array = file->value(kForges).toArray();
-    const QString tryNow = edit(array, before->entries());
+    before->markByOthers(m_poller.byOthers());
+    const std::optional<ForgeEntry> edited = edit(array, before->entries());
     const auto after = ForgeConfig::fromJson(array, error);
     if (!after)
         throw RequestError(RequestError::Kind::Conflict, error);
+
+    // Before the file has them, so that none is ever there without its mark.
+    QSet<QString> byOthers;
+    for (const ForgeEntry &entry : before->entries()) {
+        if (entry.isByOther)
+            byOthers.insert(entry.digest());
+    }
+    if (edited && edited->isByOther)
+        byOthers.insert(edited->digest());
+    else if (edited)
+        byOthers.remove(edited->digest());
+    m_poller.setByOthers(byOthers);
 
     if (array.isEmpty())
         file->remove(kForges);
@@ -136,7 +192,7 @@ void ForgeSettings::edit(const Edit &edit)
         throw RequestError(RequestError::Kind::Failed,
                            u"the collector cannot write its config.json"_s);
     }
-    m_poller.setConfig(*after, tryNow);
+    m_poller.setConfig(*after, edited ? edited->id() : QString());
 }
 
 } // namespace highraven

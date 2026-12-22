@@ -28,6 +28,9 @@ struct CopiedSettings {
     QJsonObject rules;
     QJsonObject notify;
     QJsonArray forges; // the entries as config.json has them, with their tokens
+    // Which of them another computer than the primary's own added, by their digests: this one asks
+    // nothing off limits for them either (ForgeEntry::isByOther).
+    QSet<QString> forgesOfOthers;
 
     // Gives nothing for a set with a mistake in it, and says what in `error`.
     static std::optional<CopiedSettings> fromJson(const QJsonObject &json, QString &error);

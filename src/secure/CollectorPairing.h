@@ -26,6 +26,9 @@ struct PairedMachine {
     TokenHash collectorToken{};
     // A viewer's only token (docs/protocol.md, "A viewer's token"). Null for a machine.
     TokenHash viewerToken{};
+    // The UI's token that the collector's own machine had until now, whose entry this one takes the
+    // place of, also when that was made as another computer's. Empty for none.
+    QByteArray replacedToken{};
 
     bool isViewer() const { return !viewerToken.isNull(); }
 };

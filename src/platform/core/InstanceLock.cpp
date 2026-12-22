@@ -2,6 +2,7 @@
 
 #include "platform/core/PrivateFiles.h"
 
+#include <QFile>
 #include <QThread>
 
 namespace highraven
@@ -45,6 +46,12 @@ InstanceLock::Result InstanceLock::take()
         result = takeFile();
     }
     return result;
+}
+
+bool InstanceLock::isTaken(const AppPaths &paths, App app)
+{
+    InstanceLock lock(paths, app);
+    return QFile::exists(lock.m_file) && lock.takeFile() == Result::AlreadyRunning;
 }
 
 } // namespace highraven

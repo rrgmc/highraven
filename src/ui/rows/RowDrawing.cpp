@@ -282,14 +282,32 @@ RowPart *RowLine::pill(const QString &text, icons::Icon icon, const QColor &colo
     const int width = std::min(whole, maxWidth < 0 ? room() : std::min(room(), maxWidth));
     if (width < whole && width < leastPillWidth())
         return nullptr;
+    return place(pillPart(text, icon, colour), width, pillHeight());
+}
+
+RowPart *RowLine::pillInColumn(const QString &text, icons::Icon icon, const QColor &colour,
+                               int width)
+{
+    RowPart *part = place(pillPart(text, icon, colour), width, pillHeight(), true);
+    if (part)
+        part->rect.setWidth(std::min(width, pillWidth(text)));
+    return part;
+}
+
+RowPart RowLine::pillPart(const QString &text, icons::Icon icon, const QColor &colour) const
+{
     RowPart part;
     part.kind = RowPart::Kind::Pill;
     part.text = text;
     part.look = Look::Small;
     part.colour = colour;
     part.icon = icon;
-    return place(std::move(part), width,
-                 std::min(m_height, m_style.metrics(Look::Small).height() + 2));
+    return part;
+}
+
+int RowLine::pillHeight() const
+{
+    return std::min(m_height, m_style.metrics(Look::Small).height() + 2);
 }
 
 RowPart *RowLine::dot(const QColor &colour)

@@ -1,5 +1,6 @@
 #include "tray/CollectorStarter.h"
 
+#include "platform/channel/Channel.h"
 #include "platform/channel/ProgramChannel.h"
 #include "platform/channel/StopProgram.h"
 #include "platform/core/ProcessWatch.h"
@@ -29,6 +30,8 @@ namespace
 {
 
 constexpr auto kAnswerTime = 3s;
+// Only while many others ask it too: this one waits for it in the thread of the windows.
+constexpr auto kConnectTime = 200ms;
 // One that was found and has not answered yet is looked at less often: trying its lock waits.
 constexpr auto kFoundLookEvery = 1s;
 // Between two requests to stop, to one that does not listen yet.
@@ -89,27 +92,16 @@ class Request : public QObject
 public:
     using Answer = std::function<void(const std::optional<QJsonObject> &)>;
 
-    Request(const QString &name, const QJsonObject &request, Answer answer, QObject *parent)
+    Request(const AppPaths &paths, const QJsonObject &request, Answer answer, QObject *parent)
         : QObject(parent),
           m_answer(std::move(answer)),
           m_line(QJsonDocument(request).toJson(QJsonDocument::Compact) + '\n')
     {
-        connect(&m_socket, &QLocalSocket::connected, this, [this] { m_socket.write(m_line); });
-        connect(&m_socket, &QLocalSocket::readyRead, this, &Request::read);
-        // The answer may be waiting to be read.
-        connect(&m_socket, &QLocalSocket::disconnected, this, [this] {
-            read();
-            end(std::nullopt);
-        });
-        connect(&m_socket, &QLocalSocket::errorOccurred, this, [this] {
-            read();
-            end(std::nullopt);
-        });
         m_limit.setSingleShot(true);
         m_limit.callOnTimeout(this, [this] { end(std::nullopt); });
         m_limit.start(kAnswerTime);
         // Later, so that no answer comes from inside the constructor.
-        QTimer::singleShot(0, this, [this, name] { m_socket.connectToServer(name); });
+        QTimer::singleShot(0, this, [this, paths] { connectTo(paths); });
     }
     // Deleted with its parent before the answer: the socket, closed as it goes, says so after the
     // timer has gone, and the parent is going too. Nothing is told then.
@@ -120,10 +112,34 @@ public:
     }
 
 private:
+    void connectTo(const AppPaths &paths)
+    {
+        if (!connectToProgram(m_socket, paths, App::Collector, kConnectTime)) {
+            end(std::nullopt);
+            return;
+        }
+        connect(&m_socket, &QLocalSocket::readyRead, this, &Request::read);
+        // The answer may be waiting to be read.
+        connect(&m_socket, &QLocalSocket::disconnected, this, [this] {
+            read();
+            end(std::nullopt);
+        });
+        connect(&m_socket, &QLocalSocket::errorOccurred, this, [this] {
+            read();
+            end(std::nullopt);
+        });
+        m_socket.write(m_line);
+    }
+
     void read()
     {
-        if (!m_answer || !m_socket.canReadLine())
+        if (!m_answer)
             return;
+        if (!m_socket.canReadLine()) {
+            if (m_socket.bytesAvailable() > kLongestAnswer)
+                end(std::nullopt);
+            return;
+        }
         const QJsonDocument answer = QJsonDocument::fromJson(m_socket.readLine());
         end(answer.isObject() ? std::optional(answer.object()) : std::nullopt);
     }
@@ -543,7 +559,7 @@ void CollectorStarter::ask(const QJsonObject &request,
 {
     m_asking = true;
     new Request(
-        m_paths.socketName(App::Collector), request,
+        m_paths, request,
         [this, generation = m_generation,
          answer = std::move(answer)](const std::optional<QJsonObject> &said) {
             if (generation != m_generation)
