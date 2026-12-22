@@ -47,6 +47,7 @@ public:
         QHash<QString, Time> told; // see setTold()
         Marks marks;
         bool isOtherComputers = false; // see setOtherComputers()
+        qint64 owner = 0;              // see setOwner()
     };
 
     // Several changes that are made together or not at all. Without commit() they are undone.
@@ -78,6 +79,8 @@ public:
     // The session had an event from another computer's token, not from the collector's own
     // computer. It stays so.
     void setOtherComputers(const QString &id);
+    // The machine that the session belongs to, by its ID.
+    void setOwner(const QString &id, qint64 machine);
     // The number of a change of marks, one more than the last one given.
     qint64 nextMarkNumber();
     // The last one given; 0 before the first.

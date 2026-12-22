@@ -51,6 +51,7 @@ private slots:
     void theSameEventTwiceChangesNothing();
     void aKnownEventMakesNoSession();
     void goesOnFromAnEmptySession();
+    void theFirstMachineGetsAnOldSession();
     void aClockAheadCountsAsNow();
     void keepsTheOrderOfAClockAhead();
     void lateEventsTakeTheirPlace();
@@ -149,6 +150,31 @@ void BoardTest::goesOnFromAnEmptySession()
     running.run(u"INSERT INTO sessions (id, archived) VALUES ('claude:s1', 1)"_s);
     running->apply({s.turn(kNoon)});
     QCOMPARE(ids(running->sessions(false)), QStringList{s.key()});
+}
+
+// One from before sessions had an owner.
+void BoardTest::theFirstMachineGetsAnOldSession()
+{
+    Script s(u"s1"_s);
+    TestBoard board;
+    const Event first = s.turn(kNoon);
+    board->apply({first});
+    const EventSender laptop{.machine = 1, .name = u"laptop"_s, .others = {{2, u"desktop"_s}}};
+    const EventSender desktop{.machine = 2, .name = u"desktop"_s, .others = {{1, u"laptop"_s}}};
+    // What is there already says nothing of whose it is.
+    QVERIFY(board->apply({first}, desktop).isEmpty());
+    QVERIFY(board->apply({s.turnEnd(kNoon + 1s)}, laptop).isEmpty());
+    const auto refused = board->apply({s.turn(kNoon + 2s)}, desktop);
+    QCOMPARE(refused.keys(), QList<qsizetype>{0});
+    QVERIFY(refused.first().contains(u"\"laptop\""_s));
+    board.reopen();
+    QCOMPARE(board->apply({s.turn(kNoon + 3s)}, desktop).size(), 1);
+    QCOMPARE(board->session(s.key()).state, State::Ready);
+    // The collector's own end of a wait takes no session.
+    board->apply({s.turnEnd(kNoon + 4s, u"https://github.com/example/shop/pull/1"_s)}, laptop);
+    board->endCiWait(s.key(), {}, u"merged"_s);
+    QCOMPARE(board->apply({s.turn(kNoon + 5s)}, desktop).size(), 1);
+    QVERIFY(board->apply({s.turn(kNoon + 5s)}, laptop).isEmpty());
 }
 
 void BoardTest::aClockAheadCountsAsNow()

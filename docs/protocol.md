@@ -44,6 +44,16 @@ The envelope uses [CloudEvents](https://cloudevents.io/) attribute names, withou
 - **The account** is [an ID that the watcher makes](watcher.md#accounts), opaque to everyone else and the same for one account on every machine. It can be missing: then what the session had counts. An event may have `account` in its place, a label, from a watcher of 0.3 or older. In a session and in the feed `account` is the name that the collector shows, left out while there is none, and a session has `account_id` and `account_place` too.
 - **The title** is the custom one when the session has it (`title_source` `custom`), else the first line of its first prompt (`prompt`), at most 80 characters. A custom title always wins; a prompt title is used only while the session has none.
 
+### Whose a session is
+
+The collector goes by the token that an event came with, not by what the event says of itself:
+
+- **A session belongs to the machine that sent the first of its events,** also when that is only a summary. While that machine is paired, an event for it with another machine's token is refused, one of `refused` in the answer. The rest of the request counts, and the watcher drops the event and logs why.
+- **It is free again when its machine is not paired any more.** The next machine that sends for it gets it. So a computer that was removed and pairs again goes on with its running sessions, whatever its name is then, as does one that moved to a new primary. A session from before the collector kept this belongs to nobody at first.
+- **A machine that is paired under the same name** may go on with it too: that is the same computer, paired again without having been removed. If it has another name by then, remove the old entry. Only the sessions of the collector's own computer are never another one's, as that has one entry however often it pairs.
+- **`machine` is the machine's to say,** as its user can change the name in the watcher's `config.json` after pairing, and the UI on it knows its own sessions by it. But the name of another paired machine is not taken: the event then counts with the name that its own machine was paired under.
+- **[The owner's token](#the-collectors-own-machine) is no machine's.** What it sends counts for every session, and gives it to nobody. So does what the collector finds out itself, such as the end of a wait on CI.
+
 ### How it is known
 
 | Field | What |
@@ -304,7 +314,7 @@ HTTPS with JSON bodies, checked against the collector's [fingerprint](design.md#
 
 | Request | What |
 |---|---|
-| `POST /events` | `{"events": […]}`, oldest first, applied in one transaction; answers which were refused, and why: `{"refused": [{"index", "id", "error"}]}` |
+| `POST /events` | `{"events": […]}`, oldest first, applied in one transaction; answers which were refused, such as those for [another machine's session](#whose-a-session-is), and why: `{"refused": [{"index", "id", "error"}]}` |
 | `GET /sessions` | every session with all its fields, as a flat list: the UI groups it. Archived ones too with `?archived=1` |
 | `GET /sessions/{id}` | one session, for the details window |
 | `GET /sessions/{id}/history?before=…&limit=…` | its timeline, in pages, and how it spent each day |

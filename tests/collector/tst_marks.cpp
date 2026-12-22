@@ -216,6 +216,7 @@ void MarksTest::doesWhatAMarkDidAtItsTime()
     QVERIFY(board->session(s.key()).archived);
 
     // Archived before an event that came since: that event brought it back.
+    board.setTime(kNoon + 3h);
     board->apply({s.start(kNoon + 3h)});
     QVERIFY(!board->session(s.key()).archived);
     board->takeSecondaryMarks({archive(s, true, kNoon + 2h + 30min)}, kLaptop);
@@ -261,7 +262,8 @@ void MarksTest::keepsOtherComputersOfTheSameName()
     Script other(u"s2"_s);
     TestBoard secondary;
     secondary->apply({own.turn(kNoon)});
-    secondary->apply({other.turn(kNoon)}, true);
+    const EventSender elsewhere{.machine = 2, .name = kLaptop, .isOtherComputer = true};
+    secondary->apply({other.turn(kNoon)}, elsewhere);
     // Its own computer cannot take a session back from another one.
     secondary->apply({other.turn(kNoon + 1s), own.turn(kNoon + 1s)});
     secondary.setTime(kNoon + 1min);
@@ -279,7 +281,7 @@ void MarksTest::keepsOtherComputersOfTheSameName()
 
     // An event of another computer for a session that was the own computer's: neither then.
     secondary.setTime(kNoon + 4min);
-    secondary->apply({own.turn(kNoon + 3min)}, true);
+    secondary->apply({own.turn(kNoon + 3min)}, elsewhere);
     secondary->setArchived(own.key(), true);
     QVERIFY(secondary->pendingMarks(kLaptop).isEmpty());
     secondary.reopen();

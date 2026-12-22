@@ -260,6 +260,12 @@ const QList<QStringList> &migrations()
         {
             u"ALTER TABLE notices ADD COLUMN phones TEXT NOT NULL DEFAULT ''"_s,
         },
+        // 14. The machine that a session belongs to, by its ID in `machines`: only its events are
+        // taken while it is paired (docs/protocol.md, "Whose a session is"). 0 for none, as for
+        // every session of before: the first machine that sends for it gets it.
+        {
+            u"ALTER TABLE sessions ADD COLUMN owner INTEGER NOT NULL DEFAULT 0"_s,
+        },
     };
     return steps;
 }

@@ -77,6 +77,18 @@ bool endedEmpty(const Session &session, Time unarchivedAt)
            unarchivedAt < session.lastEventAt;
 }
 
+// The name of the machine in an event of `sender`. It is the machine's own to say, as its user can
+// change it after pairing and its UI knows its sessions by it, but for the name of another one.
+QString machineNameIn(const Event &event, const EventSender &sender)
+{
+    const auto isSaid = [said = toShownName(event.machine)](const QString &name) {
+        return name.compare(said, Qt::CaseInsensitive) == 0;
+    };
+    const bool isAnothers = sender.machine != 0 && !isSaid(sender.name) &&
+                            std::any_of(sender.others.begin(), sender.others.end(), isSaid);
+    return isAnothers ? sender.name : event.machine;
+}
+
 } // namespace
 
 // Where an entry is in the feed. Two entries of the same time are ordered by session and number, so
@@ -150,6 +162,7 @@ void Board::load()
         member.categoryId = session.categoryId;
         member.marks = session.marks;
         member.isOtherComputers = session.isOtherComputers;
+        member.owner = session.owner;
         member.told = session.told;
         if (!session.base.isEmpty())
             member.timeline = SessionTimeline::fromBase(session.base);
@@ -236,22 +249,31 @@ SessionTimeline Board::rebuilt(const QString &id) const
     return timeline;
 }
 
-void Board::apply(const QList<Event> &events, bool isFromOtherComputer)
+QMap<qsizetype, QString> Board::apply(const QList<Event> &events, const EventSender &sender)
 {
+    QMap<qsizetype, QString> refused;
     std::map<QString, std::vector<Event>> added;
     QSet<QString> unarchived;
     QSet<QString> ofOthers; // that were not so before
+    QSet<QString> taken;    // that belong to the sender from now on
     {
         Store::Transaction transaction(m_store);
         QSet<QString> known;
         const Time time = now();
-        for (const Event &sent : events) {
-            const Event event = dated(sent, time);
+        for (qsizetype i = 0; i < events.size(); ++i) {
+            Event event = dated(events.at(i), time);
+            event.machine = machineNameIn(event, sender);
             // The log has forgotten that time, and with it whether it ever had this event.
             if (event.time < m_logStart)
                 continue;
             const QString id = event.sessionKey();
             const auto member = m_members.find(id);
+            const qint64 owner = member == m_members.end() ? 0 : member->second.owner;
+            if (const auto other = sender.others.find(owner); other != sender.others.end()) {
+                refused.insert(i, u"the session is of \"%1\", which is paired with this collector "
+                                  "too"_s.arg(*other));
+                continue;
+            }
             if (member == m_members.end() && !known.contains(id)) {
                 // It is another session's: this one would stay without any event.
                 if (m_store.hasEvent(event.id))
@@ -262,7 +284,7 @@ void Board::apply(const QList<Event> &events, bool isFromOtherComputer)
             }
             // Whether the event is new or not: an event of the session's own computer comes only
             // from there.
-            if (isFromOtherComputer && !ofOthers.contains(id) &&
+            if (sender.isOtherComputer && !ofOthers.contains(id) &&
                 (member == m_members.end() || !member->second.isOtherComputers)) {
                 m_store.setOtherComputers(id);
                 ofOthers.insert(id);
@@ -270,6 +292,10 @@ void Board::apply(const QList<Event> &events, bool isFromOtherComputer)
             if (!m_store.addEvent(event))
                 continue;
             added[id].push_back(event);
+            if (sender.machine != 0 && owner != sender.machine && !taken.contains(id)) {
+                m_store.setOwner(id, sender.machine);
+                taken.insert(id);
+            }
             // Something new from the session itself brings it back from the archive.
             if (!isAside(event) && (member == m_members.end() ||
                                     (event.time > member->second.timeline.session().lastEventAt &&
@@ -288,7 +314,7 @@ void Board::apply(const QList<Event> &events, bool isFromOtherComputer)
             member->second.isOtherComputers = true;
     }
     if (added.empty())
-        return;
+        return refused;
 
     const Time time = now();
     QSet<QString> changed;
@@ -299,6 +325,8 @@ void Board::apply(const QList<Event> &events, bool isFromOtherComputer)
             member.archived = true;
         if (ofOthers.contains(id))
             member.isOtherComputers = true;
+        if (taken.contains(id))
+            member.owner = sender.machine;
         if (unarchived.contains(id))
             member.archived = false;
         sessionEvents = inOrder(std::move(sessionEvents));
@@ -314,6 +342,7 @@ void Board::apply(const QList<Event> &events, bool isFromOtherComputer)
     }
     emit sessionsChanged(changed);
     emit activityChanged();
+    return refused;
 }
 
 // The event as it is logged. One from a clock that is far ahead counts with the time it arrived, or
