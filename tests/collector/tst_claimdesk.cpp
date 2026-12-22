@@ -52,6 +52,7 @@ private slots:
     void whoCannotTellShowsItToo();
     void nobodyShowsWhatWasShown_data();
     void nobodyShowsWhatWasShown();
+    void theWinnerKeepsItsYes();
     void tooLate();
     void theNextOneWhenTheWinnerIsGone();
     void aLateOneWhenNobodyHasWon();
@@ -140,6 +141,20 @@ void ClaimDeskTest::nobodyShowsWhatWasShown()
     QVERIFY(isNotToShow(ask(kLaptop, 1s)));
     QVERIFY(isNotToShow(ask(kServer, std::nullopt)));
     m_now += 5s;
+    QVERIFY(isNotToShow(ask(kLaptop, 1s)));
+}
+
+// What another machine says does not take it away.
+void ClaimDeskTest::theWinnerKeepsItsYes()
+{
+    ask(kLaptop, 1s);
+    ask(kDesktop, 60s);
+    m_now += 1500ms;
+    QVERIFY(isToShow(ask(kLaptop, 1s)));
+    QVERIFY(isNotToShow(m_desk->claim(kNotice, {kServer, std::nullopt, true})));
+    QVERIFY(isToShow(ask(kLaptop, 1s))); // the first answer was lost
+    QVERIFY(isNotToShow(ask(kDesktop, 60s)));
+    QVERIFY(isNotToShow(m_desk->claim(kNotice, {kLaptop, std::nullopt, true})));
     QVERIFY(isNotToShow(ask(kLaptop, 1s)));
 }
 
