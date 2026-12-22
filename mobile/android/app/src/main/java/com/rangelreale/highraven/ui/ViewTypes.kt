@@ -78,4 +78,4 @@ internal class ViewTypes(vararg types: ViewType) {
 }
 
 /** A type that needs more than the sessions gets the board. */
-internal fun viewTypesOf(board: Board) = ViewTypes(SessionsType(board))
+internal fun viewTypesOf(board: Board) = ViewTypes(SessionsType(board), ActivityType(board), NotificationsType(board))

@@ -151,6 +151,28 @@
     <string name="type_sessions">Sessions</string>
     <string name="type_sessions_about">The sessions of every computer, in groups</string>
 
+    <!-- The views of the activity and of the notifications -->
+    <string name="type_activity">Activity</string>
+    <string name="type_activity_about">What happened, the newest first</string>
+    <string name="type_notifications">Notifications</string>
+    <string name="type_notifications_about">The last notifications, with what each session asked</string>
+    <string name="form_feed">Filter and view</string>
+    <string name="form_machine">Show the machine</string>
+    <string name="form_account">Show the account</string>
+    <string name="feed_no_activity">Nothing happened yet</string>
+    <string name="feed_no_notifications">No notifications yet</string>
+    <string name="feed_filtered">Nothing to show</string>
+    <string name="feed_filtered_text">The filter of this view lets nothing through.</string>
+    <string name="feed_failed">%s did not say what happened.</string>
+    <string name="feed_not_new">This may be out of date: %s did not say what is new.</string>
+    <string name="feed_no_older">What is older could not be loaded.</string>
+    <string name="feed_offline">This list shows once %s answers.</string>
+    <string name="feed_offline_older">What is older shows once %s answers.</string>
+    <string name="feed_full">The list ends here. With a filter it reaches further back.</string>
+    <string name="feed_start">The log begins on %s.</string>
+    <string name="feed_no_search">The search does not reach this list. It shows everything.</string>
+    <string name="feed_guess">%s, a guess</string>
+
     <!-- The form of a view. Its words are those of the desktop -->
     <string name="form_sessions">Filter and groups</string>
     <string name="form_filter">Filter</string>
