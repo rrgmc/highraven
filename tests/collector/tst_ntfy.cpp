@@ -91,6 +91,7 @@ class NtfyTest : public QObject
 private slots:
     void publishes();
     void neverSendsTheQuestion();
+    void linksToTheSession();
     void goesOnAfterAFailure();
     void givesUpOnOneThatDoesNotAnswer();
     void sendsOneAtATime();
@@ -127,6 +128,22 @@ void NtfyTest::neverSendsTheQuestion()
 {
     const QByteArray sent = QJsonDocument(Ntfy::message(aNotice(1), u"t"_s)).toJson();
     QVERIFY2(!sent.contains("password"), sent);
+}
+
+// The one thing that it adds to what was always sent.
+void NtfyTest::linksToTheSession()
+{
+    Notice notice = aNotice(1);
+    const QJsonObject before = Ntfy::message(notice, u"t"_s);
+    QCOMPARE(QStringList(before.keys()),
+             (QStringList{u"message"_s, u"priority"_s, u"tags"_s, u"title"_s, u"topic"_s}));
+    notice.sessionId = u"claude:0a1b-2c3d"_s;
+    QJsonObject message = Ntfy::message(notice, u"t"_s);
+    QCOMPARE(message.take("click"_L1).toString(), u"highraven:session/claude:0a1b-2c3d"_s);
+    QCOMPARE(message, before);
+    notice.sessionId = u"claude:a b?c"_s; // and is a link whatever the agent calls it
+    QCOMPARE(Ntfy::message(notice, u"t"_s)["click"_L1].toString(),
+             u"highraven:session/claude:a%20b%3Fc"_s);
 }
 
 void NtfyTest::goesOnAfterAFailure()

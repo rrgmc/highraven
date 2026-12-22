@@ -9,6 +9,7 @@
 #include <QLoggingCategory>
 #include <QNetworkProxy>
 #include <QNetworkReply>
+#include <QUrl>
 
 namespace highraven
 {
@@ -43,11 +44,17 @@ Ntfy::~Ntfy()
 
 QJsonObject Ntfy::message(const Notice &notice, const QString &topic)
 {
-    return {{"topic"_L1, topic},
-            {"title"_L1, noticeTitle(notice)},
-            {"message"_L1, noticePlace(notice)},
-            {"tags"_L1, QJsonArray{notice.kind}},
-            {"priority"_L1, notice.kind == "needs_input"_L1 ? 4 : 3}};
+    QJsonObject message{{"topic"_L1, topic},
+                        {"title"_L1, noticeTitle(notice)},
+                        {"message"_L1, noticePlace(notice)},
+                        {"tags"_L1, QJsonArray{notice.kind}},
+                        {"priority"_L1, notice.kind == "needs_input"_L1 ? 4 : 3}};
+    // What a tap opens: the session in the phone's own High Raven.
+    if (!notice.sessionId.isEmpty()) {
+        const QByteArray session = QUrl::toPercentEncoding(notice.sessionId, ":");
+        message.insert("click"_L1, QString::fromLatin1("highraven:session/" + session));
+    }
+    return message;
 }
 
 void Ntfy::send(const Notice &notice)
