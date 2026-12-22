@@ -275,8 +275,9 @@ struct Pictures {
         program.look = [] {
             return TrayView{
                 .health = TrayView::Health::Good,
-                .lines = {"home: connected",
-                          "Sessions kept on this computer: running, 2 other computers report to it"}};
+                .lines = {
+                    "home: connected",
+                    "Sessions kept on this computer: running, 2 other computers report to it"}};
         };
         program.commands = {{.text = "&Connect to a Collector...", .run = [] {}},
                             {.text = "&Pair a Machine...", .run = [] {}},
@@ -287,9 +288,10 @@ struct Pictures {
         program.look = [] {
             return TrayView{
                 .health = TrayView::Health::Trouble,
-                .lines = {"home: not reached, 3 events wait",
-                          "Keeping the sessions on this computer stopped, and starts again in 1 min",
-                          "config.json: \"port\" is not a port"}};
+                .lines = {
+                    "home: not reached, 3 events wait",
+                    "Keeping the sessions on this computer stopped, and starts again in 1 min",
+                    "config.json: \"port\" is not a port"}};
         };
         program.commands = {{.text = "&Connect to a Collector...", .run = [] {}},
                             {.text = "&Settings...", .run = [] {}}};
@@ -392,7 +394,7 @@ struct Pictures {
     // The panels and the details window, over a collector with invented sessions.
     void sessions() const
     {
-        testing::TestServer server({}, QTimeZone::systemTimeZone());
+        testing::TestServer server(LiveStream::Timing(), QTimeZone::systemTimeZone());
         const Time now = currentTime();
         server.board.setTime(now);
         server.board->addCategory("Client work", "#3b82f6");
