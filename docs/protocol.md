@@ -552,7 +552,7 @@ A mark is `{"session", "at"}` with `"archived": true` or `false`, or with `"cate
 
 ### A viewer's token
 
-A **viewer** is a phone or tablet ([mobile.md](mobile.md)): it shows the board and reports nothing. It pairs [as a machine does](#pairing), with `"kind": "viewer"`, and gets one token, `hrv_…`. The app itself is not built yet.
+A **viewer** is a phone or tablet ([mobile.md](mobile.md)): it shows the board and reports nothing. It pairs [as a machine does](#pairing), with `"kind": "viewer"`, and gets one token, `hrv_…`. The Android app pairs and follows. What it shows of the board comes with [its next step](mobile.md#v2-android-the-first-apk).
 
 | A viewer may | |
 |---|---|
