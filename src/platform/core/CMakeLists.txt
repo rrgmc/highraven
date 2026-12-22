@@ -40,6 +40,7 @@ target_link_libraries(highraven_platform_core
 
 if(WIN32)
     target_sources(highraven_platform_core PRIVATE
+        AccessList_windows.cpp AccessList_windows.h
         Administrator_windows.cpp
         Autostart_windows.cpp
         Console_windows.cpp

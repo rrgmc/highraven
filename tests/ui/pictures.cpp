@@ -257,6 +257,7 @@ struct Pictures {
         Tray::Program program;
         program.app = App::Watcher;
         program.name = "High Raven Collector";
+        program.version = "1.2.3";
         program.look = [] {
             return TrayView{.health = TrayView::Health::Waiting,
                             .lines = {"home: connected", "laptop: not reached, 12 events wait"}};
@@ -287,6 +288,13 @@ struct Pictures {
         program.stopText = "S&top Collector";
         Tray app(program, none, Tray::Timing());
         take(app.menu(), "tray-menu-app");
+        program.look = [] {
+            return TrayView{.health = TrayView::Health::Good,
+                            .lines = {"home: connected", "laptop: connected",
+                                      "Stands in for home when it cannot be reached"}};
+        };
+        Tray standby(program, none, Tray::Timing());
+        take(standby.menu(), "tray-menu-secondary");
         program.look = [] {
             return TrayView{
                 .health = TrayView::Health::Trouble,
@@ -471,6 +479,11 @@ struct Pictures {
                             {"repositories", false},
                             {"pulls", true}});
         take(window, "sessions-pulls-beside");
+        // Less and less room for the numbers, and then for the pills.
+        for (const int width : {1220, 1070, 950}) {
+            window.resize(width, 700);
+            take(window, QStringLiteral("sessions-%1").arg(width));
+        }
         window.resize(560, 800);
         take(window, "sessions-pulls-beside-narrow");
         window.resize(1500, 900);

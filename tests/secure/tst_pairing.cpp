@@ -682,8 +682,14 @@ void PairingTest::pairsItsOwnMachineWithTheSecret()
         QCOMPARE(m_stored.size(), i);
         QVERIFY(m_stored.last().isLocal);
         QVERIFY(m_stored.last().uiToken.matches(tokens->ui));
+        QVERIFY(m_stored.last().replacedToken.isEmpty());
     }
     QVERIFY(!m_collector->isOpen(m_now));
+    // One that was paired over the network says which entry the new one takes the place of.
+    QJsonObject again = message;
+    again.insert(QStringLiteral("replaces"), QStringLiteral("hru_old"));
+    QCOMPARE(m_collector->handle(again, true, m_now).status, 200);
+    QCOMPARE(m_stored.last().replacedToken, QByteArray("hru_old"));
     m_canStore = false;
     QCOMPARE(m_collector->handle(message, true, m_now).status, 500);
 }

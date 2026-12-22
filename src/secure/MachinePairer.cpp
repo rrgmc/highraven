@@ -51,7 +51,7 @@ void MachinePairer::start(const QString &host, quint16 port,
     });
 }
 
-void MachinePairer::startLocally(const QString &collectorFolder)
+void MachinePairer::startLocally(const QString &collectorFolder, const QByteArray &replacedToken)
 {
     Q_ASSERT(m_state == State::New);
     QString error;
@@ -64,10 +64,12 @@ void MachinePairer::startLocally(const QString &collectorFolder)
         return;
     }
     connectTo(u"127.0.0.1"_s, file->port, std::make_unique<PinnedClient>(file->fingerprint));
-    const QJsonObject message{{"step"_L1, "local"_L1},
-                              {"version"_L1, kPairingVersion},
-                              {"name"_L1, m_machineName},
-                              {"secret"_L1, toHex(file->secret)}};
+    QJsonObject message{{"step"_L1, "local"_L1},
+                        {"version"_L1, kPairingVersion},
+                        {"name"_L1, m_machineName},
+                        {"secret"_L1, toHex(file->secret)}};
+    if (!replacedToken.isEmpty())
+        message.insert("replaces"_L1, QString::fromLatin1(replacedToken));
     post(message, [this](const PinnedAnswer &answer) {
         if (answer.result != PinnedAnswer::Result::Answered || answer.status != 200) {
             failWith(answer);

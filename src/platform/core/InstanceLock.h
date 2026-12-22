@@ -28,6 +28,9 @@ public:
     // Makes the app's private folder when it is missing, and tries the lock, for 50 ms at most: a
     // hook that looks whether Watcher runs can hold it for a moment.
     Result take();
+    // Whether somebody has it, by one try that waits for nothing and makes no folder. It can be a
+    // hook that only looks.
+    static bool isTaken(const AppPaths &paths, App app);
     // Also done by the destructor.
     void release();
 

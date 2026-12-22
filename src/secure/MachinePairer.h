@@ -57,8 +57,10 @@ public:
     // Without, for an address typed by hand, the key is whatever is there. Either way only the
     // number proves it.
     void start(const QString &host, quint16 port, const std::optional<Fingerprint> &claimed);
-    // With the collector of this machine, whose folder this is. Needs no number and no user.
-    void startLocally(const QString &collectorFolder);
+    // With the collector of this machine, whose folder this is. Needs no number and no user. The
+    // entry of `replacedToken`, the UI's token until now, leaves the collector's list for the new
+    // one.
+    void startLocally(const QString &collectorFolder, const QByteArray &replacedToken = {});
 
     // The user says that the collector shows the same number. The tokens are asked for only after
     // this and the collector's own Allow, whichever comes first.

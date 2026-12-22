@@ -18,7 +18,7 @@ std::optional<QString> plainPath(const QString &path)
 {
     // Not with QDir, which takes some of these beginnings away unseen.
     const QString clean = QString(path).replace(u'\\', u'/');
-    if (clean.startsWith(QLatin1StringView("//./")) || clean.startsWith(QLatin1StringView("/??/")))
+    if (clean.startsWith(QLatin1StringView("//./")) || clean.startsWith(QLatin1StringView("/?\?/")))
         return std::nullopt;
     if (!clean.startsWith(QLatin1StringView("//?/")))
         return clean;

@@ -94,7 +94,9 @@ qint64 Machines::store(const PairedMachine &machine, const std::function<void()>
     Store::Transaction transaction(m_database);
     if (machine.isLocal) {
         for (const MachineStore::Row &old : std::as_const(m_rows)) {
-            if (old.isLocal && !isSet(old.removedAt)) {
+            // Paired once more over the network, it was made another computer's.
+            if ((old.isLocal || old.uiToken.matches(machine.replacedToken)) &&
+                !isSet(old.removedAt)) {
                 m_store.remove(old.id, now);
                 replaced.append(old.id);
             }
