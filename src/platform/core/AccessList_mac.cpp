@@ -1,5 +1,6 @@
 #include "platform/core/AccessList_posix.h"
 
+#include <fcntl.h>
 #include <sys/acl.h>
 #include <sys/stat.h>
 
