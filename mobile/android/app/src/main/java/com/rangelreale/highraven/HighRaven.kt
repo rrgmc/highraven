@@ -1,0 +1,90 @@
+package com.rangelreale.highraven
+
+import android.app.Application
+import android.os.Build
+import android.provider.Settings
+import androidx.lifecycle.DefaultLifecycleObserver
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.ProcessLifecycleOwner
+import com.rangelreale.highraven.connection.PinnedClient
+import com.rangelreale.highraven.connection.removeThisDevice
+import com.rangelreale.highraven.live.LiveBoard
+import com.rangelreale.highraven.meaning.Fingerprint
+import com.rangelreale.highraven.store.CollectorList
+import com.rangelreale.highraven.store.KeystoreKeys
+import com.rangelreale.highraven.store.LastCopies
+import com.rangelreale.highraven.store.TokenSeal
+import com.rangelreale.highraven.system.LocalNetwork
+import com.rangelreale.highraven.system.networkChanges
+import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.async
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+/** The parts that live as long as the app's process, whatever screen shows. */
+class HighRaven : Application() {
+    private val scope: CoroutineScope = MainScope()
+
+    lateinit var collectors: CollectorList
+        private set
+    lateinit var board: LiveBoard
+        private set
+    lateinit var pairing: PairingDesk
+        private set
+    lateinit var localNetwork: LocalNetwork
+        private set
+    private lateinit var copies: LastCopies
+
+    override fun onCreate() {
+        super.onCreate()
+        // The system leaves this folder out of every backup, whatever the manifest says.
+        val folder = noBackupFilesDir
+        localNetwork = LocalNetwork(this)
+        collectors = CollectorList(folder.resolve("collectors.json"), TokenSeal(KeystoreKeys()))
+        copies = LastCopies(folder.resolve("copies")) { collectors.state.value[it] != null }
+        board = LiveBoard(scope, collectors, copies, networkChanges(this), localNetwork::mayReach)
+        pairing = PairingDesk(scope, collectors, localNetwork::mayReach, ::deviceName)
+        scope.launch {
+            collectors.load()
+            withContext(Dispatchers.IO) { copies.sweep() }
+        }
+        ProcessLifecycleOwner.get().lifecycle.addObserver(
+            object : DefaultLifecycleObserver {
+                override fun onStart(owner: LifecycleOwner) = board.setLookedAt(true)
+
+                // The system ends the connections of an app some seconds after one leaves it.
+                override fun onStop(owner: LifecycleOwner) = board.setLookedAt(false)
+            },
+        )
+    }
+
+    /**
+     * Forgets a collector, its token and its sessions at once, whether or not it answers, and then
+     * tells it. False when it could not be told, so that it still lists this device. It goes on when
+     * the screen that asked for it is gone.
+     */
+    fun remove(fingerprint: Fingerprint): Deferred<Boolean> = scope.async {
+        val collector = collectors.state.value[fingerprint] ?: return@async true
+        collectors.remove(fingerprint)
+        withContext(Dispatchers.IO) { copies.sweep() }
+        val token = collector.token
+        if (collector.ended != null) return@async true
+        if (token == null) return@async false
+        val client = PinnedClient(fingerprint)
+        withContext(Dispatchers.Default) {
+            try {
+                collector.addresses.any { client.removeThisDevice(it, token, 5.seconds) }
+            } finally {
+                client.close()
+            }
+        }
+    }
+
+    /** What the collector's user sees beside the number, and in the list later. */
+    private fun deviceName(): String =
+        Settings.Global.getString(contentResolver, Settings.Global.DEVICE_NAME)?.takeIf { it.isNotBlank() } ?: Build.MODEL
+}

@@ -1,0 +1,165 @@
+package com.rangelreale.highraven.ui
+
+import android.Manifest
+import android.content.pm.PackageManager
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.LocalActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.rangelreale.highraven.HighRaven
+import com.rangelreale.highraven.PairingState
+import com.rangelreale.highraven.R
+import com.rangelreale.highraven.connection.Address
+import com.rangelreale.highraven.connection.PairingTarget
+import com.rangelreale.highraven.meaning.PairingLink
+import com.rangelreale.highraven.meaning.ReadLink
+import com.rangelreale.highraven.meaning.readPairingLink
+import kotlinx.coroutines.launch
+
+/** What is over the board, if anything. */
+private enum class Over { Nothing, Collectors, Pair, Scan, Network }
+
+/** Every screen, and the ways between them. */
+@Composable
+fun App(app: HighRaven, link: String?, onLinkTaken: () -> Unit) {
+    val context = LocalContext.current
+    val resources = LocalResources.current
+    val activity = LocalActivity.current
+    val scope = rememberCoroutineScope()
+    val messages = remember { SnackbarHostState() }
+    val board by app.board.state.collectAsStateWithLifecycle()
+    val collectors by app.collectors.state.collectAsStateWithLifecycle()
+    val pairing by app.pairing.state.collectAsStateWithLifecycle()
+
+    var over by rememberSaveable { mutableStateOf(Over.Nothing) }
+    var offered by rememberSaveable { mutableStateOf<String?>(null) }
+    var isCameraRefused by rememberSaveable { mutableStateOf(false) }
+
+    fun mayUseCamera() = context.checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
+    val askForCamera = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { isGranted ->
+        isCameraRefused = !isGranted
+        over = if (isGranted) Over.Scan else Over.Pair
+    }
+    fun openCamera() = if (mayUseCamera()) over = Over.Scan else askForCamera.launch(Manifest.permission.CAMERA)
+
+    LaunchedEffect(link) {
+        if (link == null) return@LaunchedEffect
+        onLinkTaken()
+        // Another app sent it, so it only offers. One that is no pairing link just opens the app.
+        when (readPairingLink(link)) {
+            is ReadLink.Read -> {
+                app.pairing.close()
+                offered = link
+                over = Over.Pair
+            }
+            ReadLink.OtherVersion -> messages.showSnackbar(resources.getString(R.string.scan_other_version))
+            ReadLink.NotALink -> Unit
+        }
+    }
+
+    val actions = object : PairActions {
+        override fun scan() {
+            offered = null
+            openCamera()
+        }
+
+        override fun connect(target: PairingTarget) = app.pairing.start(target)
+        override fun confirm() = app.pairing.confirm()
+        override fun deny() = app.pairing.deny()
+
+        override fun close() {
+            app.pairing.close()
+            offered = null
+            over = Over.Nothing
+        }
+
+        override fun again() {
+            app.pairing.close()
+            offered = null
+        }
+    }
+
+    // While the token is stored there is nothing to go back to.
+    BackHandler(enabled = over != Over.Nothing) {
+        when (over) {
+            Over.Pair -> actions.close()
+            Over.Scan -> over = Over.Pair
+            else -> over = Over.Nothing
+        }
+    }
+
+    when (over) {
+        Over.Nothing -> Shell(
+            board,
+            ShellActions(
+                onCollectors = { over = Over.Collectors },
+                onPair = { over = Over.Pair },
+                onScan = {
+                    over = Over.Pair
+                    openCamera()
+                },
+                onAllow = { over = Over.Network },
+            ),
+            messages,
+        )
+        Over.Collectors -> CollectorsScreen(
+            collectors,
+            onShow = { scope.launch { app.collectors.show(it.fingerprint) } },
+            onRemove = { collector ->
+                scope.launch {
+                    if (!app.remove(collector.fingerprint).await()) {
+                        messages.showSnackbar(resources.getString(R.string.removed_not_told, collector.name))
+                    }
+                }
+            },
+            onPair = { over = Over.Pair },
+            onBack = { over = Over.Nothing },
+            messages = messages,
+        )
+        Over.Scan -> ScanScreen(
+            onRead = {
+                over = Over.Pair
+                app.pairing.start(it.toTarget())
+            },
+            onBack = { over = Over.Pair },
+        )
+        Over.Network -> LocalNetworkGate(
+            app.localNetwork,
+            onAllowed = {
+                over = Over.Nothing
+                app.board.tryNow()
+            },
+            onCancel = { over = Over.Nothing },
+        )
+        Over.Pair -> {
+            val waiting = pairing as? PairingState.NeedsPermission
+            if (waiting != null) {
+                LocalNetworkGate(app.localNetwork, { app.pairing.start(waiting.target) }, actions::again)
+            } else {
+                PairScreen(
+                    pairing,
+                    actions,
+                    offered?.let { (readPairingLink(it) as? ReadLink.Read)?.link?.toTarget() },
+                    isCameraRefused && !mayUseCamera(),
+                    rememberOpenSettings(),
+                )
+            }
+        }
+    }
+    // Set by the system when it took the app away while it was on a screen of its own.
+    LaunchedEffect(activity) { if (over == Over.Scan && !mayUseCamera()) over = Over.Pair }
+}
+
+private fun PairingLink.toTarget() = PairingTarget(hosts.map { Address(it, port) }, fingerprint, name)
