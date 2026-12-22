@@ -39,6 +39,7 @@
 #include "ui/NotificationsButton.h"
 #include "ui/SettingsDialog.h"
 #include "ui/dashboard/DashboardDialog.h"
+#include "ui/dashboard/DashboardFilterDialog.h"
 #include "ui/dashboard/DashboardPage.h"
 #include "ui/dashboard/DashboardStore.h"
 #include "ui/dashboard/DashboardsDialog.h"
@@ -441,6 +442,7 @@ struct Pictures {
         server.board->setForges(nullptr);
         window.resize(1500, 900);
         take(window, "sessions-wide");
+        quickFilters(window, panels);
         {
             const std::unique_ptr<PanelWidget> told(
                 panels.registry.type("notifications").createWidget(nullptr));
@@ -600,6 +602,36 @@ struct Pictures {
         wait([&] { return !panels.data.isLive(); });
         take(window, "offline");
         window.close();
+    }
+
+    // The quick filters of the toolbar, and the filter of a dashboard.
+    void quickFilters(MainWindow &window, testing::RealPanels &panels) const
+    {
+        const QSize before = window.size();
+        window.findChild<QToolButton *>("quickFilter-project")->click();
+        if (auto *popup = window.findChild<QWidget *>("quickFilterPopup")) {
+            take(*popup, "quick-filter-projects");
+            popup->close();
+        }
+        SessionFilter filter;
+        filter.project.include = {"example/shop"};
+        filter.status.exclude = {"ended"};
+        panels.data.setQuickFilter(filter);
+        window.store().setFilter(window.current(),
+                                 {{"agent", QJsonObject{{"include", QJsonArray{"claude"}}}}});
+        take(window, "quick-filters");
+        window.resize(800, 600);
+        take(window, "quick-filters-narrow");
+        window.resize(before);
+        filter.project.include = {"nothing"};
+        panels.data.setQuickFilter(filter);
+        take(window, "quick-filters-empty");
+        panels.data.setQuickFilter({});
+        window.store().setFilter(window.current(), {});
+
+        DashboardFilterDialog dialog(panels.data, filter, &window);
+        dialog.show();
+        take(dialog, "dashboard-filter");
     }
 
     // Two Hours panels of the same day: as they count today, and with the waits and without the

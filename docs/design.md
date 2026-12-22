@@ -244,7 +244,22 @@ Both may decide that the same session needs me.
 
 ### The toolbar
 
-Under the tabs, every window has a second row: **Pause Updates** (or Resume), **Accounts** and, while the tray is used, **Settings**, then the search at its end. **View > Toolbar** hides it in every window, and `ui/state.json` keeps the choice. On macOS its buttons show only their icons, as the title bar's do; the names are their tooltips.
+Under the tabs, every window has a second row: **Pause Updates** (or Resume), **Accounts** and, while the tray is used, **Settings**, then the [quick filters](#quick-filters), and the search at its end. **View > Toolbar** hides it in every window, and `ui/state.json` keeps the choice. On macOS its buttons show only their icons, as the title bar's do; the names are their tooltips.
+
+### Quick filters
+
+- **A button for each of project, machine, account, category and status** (and agent, once there is more than one) opens the values of that field, as in [a panel's form](#panel-settings): a click goes from "any" to "only this" to "not this", and counts at once. The button then says what is chosen, and a cross after the last one clears them all.
+- **They narrow every panel of every dashboard,** Activity, Notifications and Hours included, on top of what each panel and its dashboard filter. A session shows only when all of them let it in. The list under the bell always shows everything.
+- **They change no panel's settings,** saved or not, and are never saved: like the search they are for the program, show in every window, and end with it.
+- **A list that they empty says so,** with their values, and the tooltip of a panel's filter button names all the filters that count in it.
+- Where the window is narrow the buttons lose their names, those with nothing chosen first, and then the search gets shorter. On macOS only what is chosen has a text.
+
+### The filter of a dashboard
+
+- **A dashboard can have a filter of its own,** for all of its panels: the funnel beside the lock, or **Dashboard > Dashboard Filter…**, opens the same form. It is saved with the dashboard at once, and an export has it.
+- **It adds to each panel's filter,** as the quick filters do: fields narrow each other, and where both ask for values of one field, only those of both show.
+- **A panel can do without it:** "Follow the dashboard's filter too", in the panel's form, is on at first. Off, only the panel's own filter and the quick filters count. It is one of the panel's settings, so it is for now until it is saved.
+- The panel's header names only the panel's own filter; the dashboard's is in the tooltips of the funnel and of the panel's filter button.
 
 ### Searching
 
@@ -415,7 +430,7 @@ Built in the desktop UI. On phones it comes with [M12](milestones.md#m12-phone-a
 ### Data in the UI
 
 - One live connection and one copy of the sessions serve every panel. Panels filter, group and order that copy themselves, so ten panels cost the collector the same as one.
-- Activity and Notifications are loaded in pages, so their filter is applied by the collector, through the API.
+- Activity and Notifications are loaded in pages, so their filter is applied by the collector, through the API. It is sent as one, made of the panel's, the dashboard's and the quick filters (`SessionFilter::narrowedBy()`).
 - With no collector reachable, the panels keep what they last showed, marked with its time. What would change something is disabled until it answers.
 - **Pause Updates**, in the collector button's menu and under View, is for a time without a network. The UI closes its connection, tries none, searches for no collector and asks about none, and the panels say that they are paused and since when. **Resume Updates** loads everything again, and which collectors answer is found out anew, as after a start. A pause ends with the program. No notification shows meanwhile; afterwards those of the last 10 minutes do. It is the UI's alone: the watcher goes on, and keeps the events for later.
 - **Hidden panels do no work.** A panel in another tab, or on another dashboard, is brought up to date when it is shown.
@@ -426,11 +441,12 @@ Built in the desktop UI. On phones it comes with [M12](milestones.md#m12-phone-a
 
 ### Storage
 
-Each dashboard is a JSON file in the app's own folder, `ui/dashboards/<id>.json`: ID, name, colour, order and layout. Open tabs, detached dashboards, window positions (one set per monitor setup) and the current dashboard are kept apart from it, in `ui/state.json`, so an exported dashboard is only the dashboard. Importing gives it new IDs. Panel settings that are not saved are in neither file, nor in an export. Keys that a version does not know are written back, and a file that it cannot read is left alone and mentioned in the window.
+Each dashboard is a JSON file in the app's own folder, `ui/dashboards/<id>.json`: ID, name, colour, order, filter and layout. Open tabs, detached dashboards, window positions (one set per monitor setup) and the current dashboard are kept apart from it, in `ui/state.json`, so an exported dashboard is only the dashboard. Importing gives it new IDs. Panel settings that are not saved are in neither file, nor in an export. Keys that a version does not know are written back, and a file that it cannot read is left alone and mentioned in the window.
 
 ```jsonc
 {
   "version": 1, "id": "…", "name": "Work", "colour": "#4a7bd0", "order": 0,
+  "filter": { "account": { "include": ["office"] } }, // of all its panels; left out when empty
   "layout": {
     "type": "split", "dir": "h", "sizes": [2, 1],
     "children": [
@@ -438,7 +454,8 @@ Each dashboard is a JSON file in the app's own folder, `ui/dashboards/<id>.json`
           "id": "…", "type": "sessions", "title": "", "colour": "#ec4899",
           "settings": {
             "filter": { "state": { "exclude": ["ended"] }, "category": { "include": ["Work"] } },
-            "group": ["project", "machine"], "order": "needs_input", "summaries": true } } },
+            "dashboard_filter": false, // only in a panel that does without the dashboard's
+            "group": ["project"], "order": "needs_input", "summaries": true } } },
       { "type": "tabs", "current": 0, "tabs": [
           { "title": "Activity", "node": { "type": "cell", "panel": { "id": "…", "type": "activity", "settings": {} } } },
           { "title": "Hours", "node": { "type": "cell", "panel": { "id": "…", "type": "hours", "settings": {} } } }

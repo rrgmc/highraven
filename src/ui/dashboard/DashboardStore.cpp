@@ -150,6 +150,16 @@ void DashboardStore::setDetails(const QString &id, const QString &name, const QS
     emit detailsChanged(id);
 }
 
+void DashboardStore::setFilter(const QString &id, const QJsonObject &filter)
+{
+    Dashboard *dashboard = findForChange(id);
+    if (!dashboard || dashboard->filter == filter)
+        return;
+    dashboard->filter = filter;
+    changed(id);
+    emit filterChanged(id);
+}
+
 void DashboardStore::reorder(const QStringList &ids)
 {
     std::vector<std::size_t> places;

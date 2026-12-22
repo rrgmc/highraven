@@ -34,7 +34,8 @@ DashboardPage::DashboardPage(const DashboardServices &services, const QString &d
     : QWidget(parent),
       m_services(services),
       m_dashboard(dashboard),
-      m_factory(std::make_unique<PanelCellFactory>(services.store, services.registry, dashboard)),
+      m_factory(std::make_unique<PanelCellFactory>(services.store, services.registry, services.data,
+                                                   dashboard)),
       m_view(new LayoutView(m_factory.get(), this))
 {
     auto *layout = new QVBoxLayout(this);

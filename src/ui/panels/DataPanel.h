@@ -39,6 +39,7 @@ public:
     QWidget *headerWidget() override;
     void addMenuActions(QMenu *menu) override;
     void setSaved(const QJsonObject &settings) override;
+    void setOuterFilters(const QJsonObject &dashboard, const QJsonObject &quick) override;
 
 protected:
     // Once, from the constructor. The panel shows it.
@@ -53,7 +54,14 @@ protected:
     virtual void editSettings() = 0;
     // The same for a panel with a filter and, beside the project, these columns to choose from.
     void editFilter(FilterSettings settings, const QList<GroupLevel> &columns);
-    virtual SessionFilter filter() const = 0;
+    virtual SessionFilter filter() const = 0; // the panel's own
+    virtual bool usesDashboardFilter() const = 0;
+    // The dashboard's, unless the panel does without it, and the quick filters.
+    SessionFilter outerFilter() const;
+    // All of them together: what the panel shows.
+    SessionFilter wholeFilter() const { return filter().narrowedBy(outerFilter()); }
+    // One of those around it changed: shows what they let in.
+    virtual void applyFilter() = 0;
     // Whether what it shows is what is saved.
     virtual bool isSaved() const = 0;
     enum class Keep { UntilTheEnd, Saved };
@@ -84,8 +92,13 @@ protected:
 
 private:
     QString note() const; // for the line above the list
+    QString filterToolTip() const;
+    // For an empty list, when filters that the header does not name have emptied it.
+    Message filteredAway() const;
 
     PanelServices m_services;
+    SessionFilter m_dashboardFilter;
+    SessionFilter m_quickFilter;
     QPointer<QToolButton> m_filterButton;
     NoteBar *m_note = nullptr;
     QVBoxLayout *m_top = nullptr;

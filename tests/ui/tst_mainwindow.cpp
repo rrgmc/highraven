@@ -172,10 +172,10 @@ private slots:
         QVERIFY(popup && popup->isVisible());
         popup->findChild<QAbstractButton *>("panelType_alpha")->click();
         const auto count = [&] { return layout::cellPaths(*window->store().layout(id)).size(); };
-        QCOMPARE(count(), std::size_t(5));
+        QCOMPARE(count(), std::size_t(4));
         QVERIFY(undo->isEnabled());
         QTest::keySequence(window.get(), QKeySequence::Undo);
-        QCOMPARE(count(), std::size_t(4));
+        QCOMPARE(count(), std::size_t(3));
         QVERIFY(window->findChild<QToolButton *>("redoButton")->isEnabled());
 
         // Undo is part of editing.
@@ -183,7 +183,7 @@ private slots:
         QTest::keyClick(window.get(), Qt::Key_F2);
         QVERIFY(!window->locks().isUnlocked(id));
         QTest::keySequence(window.get(), QKeySequence::Undo);
-        QCOMPARE(count(), std::size_t(5));
+        QCOMPARE(count(), std::size_t(4));
         // Locked again at the next start.
         window->locks().setUnlocked(id, true);
         start();
