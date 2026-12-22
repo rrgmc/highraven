@@ -13,6 +13,7 @@
 #include <QPushButton>
 #include <QShowEvent>
 #include <QTreeWidget>
+#include <QUrl>
 #include <QVBoxLayout>
 
 #include <algorithm>
@@ -253,8 +254,9 @@ void ForgeTokensDialog::remove()
             .arg(token.host));
     auto *yes = question->addButton(tr("Remove"), QMessageBox::DestructiveRole);
     question->setDefaultButton(QMessageBox::Cancel);
-    connect(yes, &QAbstractButton::clicked, this,
-            [this, id = token.id] { ask("DELETE", "/forges/tokens/" + id.toUtf8()); });
+    connect(yes, &QAbstractButton::clicked, this, [this, id = token.id] {
+        ask("DELETE", "/forges/tokens/" + QUrl::toPercentEncoding(id));
+    });
     question->open();
 }
 

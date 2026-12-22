@@ -25,6 +25,7 @@
 #include <QApplication>
 #include <QCheckBox>
 #include <QComboBox>
+#include <QDesktopServices>
 #include <QDialogButtonBox>
 #include <QImage>
 #include <QLabel>
@@ -35,6 +36,7 @@
 #include <QPushButton>
 #include <QSignalSpy>
 #include <QTreeWidget>
+#include <QUrl>
 
 #include <memory>
 #include <optional>
@@ -121,12 +123,17 @@ private slots:
     void copiesCategories();
     void tokens();
     void mistakesInAToken();
+    void opensOnlyThePageOfAHost_data();
+    void opensOnlyThePageOfAHost();
     void aTokensHostIsNoMarkup();
     void noPairingElsewhere();
     void whichOneIsMain();
     void addressesByHand();
     void takesOneOff();
     void goWhileTheyAsk();
+
+public slots:
+    void takeUrl(const QUrl &url) { m_opened = url; }
 
 private:
     // A data folder of its own for each collector, whose ports no other test can have.
@@ -150,6 +157,7 @@ private:
 
     std::unique_ptr<TestFolder> m_folder;
     std::unique_ptr<AppPaths> m_paths;
+    QUrl m_opened;
 };
 
 void CollectorDialogsTest::init()
@@ -992,6 +1000,38 @@ void CollectorDialogsTest::mistakesInAToken()
     ForgeTokenDialog editing(nullptr, some, {all, some});
     editing.findChild<QLineEdit *>(u"host"_s)->setText(u"forge.example"_s);
     QVERIFY(problem(editing).contains("enter the token again"_L1));
+}
+
+void CollectorDialogsTest::opensOnlyThePageOfAHost_data()
+{
+    QTest::addColumn<QString>("host");
+    QTest::addColumn<QString>("page"); // none when it is refused
+    const QString path = u"/settings/personal-access-tokens/new"_s;
+    QTest::newRow("host") << u"github.com"_s << u"https://github.com"_s + path;
+    QTest::newRow("port") << u"forge.example:8443"_s << u"https://forge.example:8443"_s + path;
+    QTest::newRow("pasted") << u"https://forge.example/a?b#c"_s
+                            << u"https://forge.example"_s + path;
+    QTest::newRow("IPv6") << u"[2001:db8::7]:8443"_s << u"https://[2001:db8::7]:8443"_s + path;
+    QTest::newRow("user") << u"github.com@evil.example"_s << QString();
+    QTest::newRow("pasted user") << u"https://github.com@evil.example/"_s << QString();
+    QTest::newRow("path") << u"evil.example/github.com"_s << QString();
+    QTest::newRow("query") << u"evil.example?github.com"_s << QString();
+    QTest::newRow("fragment") << u"evil.example#github.com"_s << QString();
+    QTest::newRow("backslash") << u"evil.example\\github.com"_s << QString();
+}
+
+void CollectorDialogsTest::opensOnlyThePageOfAHost()
+{
+    QFETCH(const QString, host);
+    QFETCH(const QString, page);
+    m_opened.clear();
+    QDesktopServices::setUrlHandler(u"https"_s, this, "takeUrl");
+    const auto restore = qScopeGuard([] { QDesktopServices::unsetUrlHandler(u"https"_s); });
+    ForgeTokenDialog dialog(nullptr, {}, {});
+    dialog.findChild<QLineEdit *>(u"host"_s)->setText(host);
+    button(dialog, u"createToken"_s)->click();
+    QCOMPARE(m_opened.toString(), page);
+    QCOMPARE(textOf(dialog, u"problem"_s).contains("is not a host"_L1), page.isEmpty());
 }
 
 void CollectorDialogsTest::aTokensHostIsNoMarkup()
