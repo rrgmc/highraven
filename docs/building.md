@@ -13,7 +13,7 @@ cmake --build --preset macos
 ctest --preset macos
 ```
 
-With [go-task](https://taskfile.dev), `task test` does all of it, and `task run` starts a test copy that keeps its files in the build folder. `task linux` builds and tests in a Linux container, and `task linux-package` makes the Linux archives in one.
+With [go-task](https://taskfile.dev), `task test` does all of it, and `task run` starts a test copy that keeps its files in the build folder. `task linux` builds and tests in a Linux container for the computer's own processor, and `task linux-package` makes the Linux archives in one.
 
 ## The Android app
 
