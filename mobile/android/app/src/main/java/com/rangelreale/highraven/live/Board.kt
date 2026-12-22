@@ -1,6 +1,8 @@
 package com.rangelreale.highraven.live
 
 import com.rangelreale.highraven.meaning.Fingerprint
+import com.rangelreale.highraven.meaning.HoursDay
+import com.rangelreale.highraven.meaning.HoursRequest
 import com.rangelreale.highraven.meaning.NamedCollector
 import com.rangelreale.highraven.meaning.Notice
 import com.rangelreale.highraven.meaning.Session
@@ -32,6 +34,9 @@ interface Board {
      */
     suspend fun history(sessionId: String, before: String = ""): SessionHistory?
 
+    /** A day's hours, as the collector works them out now. */
+    suspend fun hours(request: HoursRequest): HoursAnswer
+
     /** One session as the collector has it now, also an archived one, which [state] does not have. */
     suspend fun session(sessionId: String): FoundSession
 
@@ -43,6 +48,16 @@ interface Board {
      * session elsewhere. [state] changes when the collector tells of it, before or after this answers.
      */
     suspend fun change(collector: Fingerprint, sessionId: String, change: SessionChange): ChangeAnswer
+}
+
+sealed interface HoursAnswer {
+    data class Here(val day: HoursDay) : HoursAnswer
+
+    /** It answers, but not with this. */
+    data object Refused : HoursAnswer
+
+    /** It does not answer now. */
+    data object NoAnswer : HoursAnswer
 }
 
 sealed interface FoundSession {

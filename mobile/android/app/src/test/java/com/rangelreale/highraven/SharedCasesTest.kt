@@ -1,6 +1,8 @@
 package com.rangelreale.highraven
 
 import com.rangelreale.highraven.meaning.CheckLinkCasesTest
+import com.rangelreale.highraven.meaning.HoursCasesTest
+import com.rangelreale.highraven.meaning.HoursSettingsCasesTest
 import com.rangelreale.highraven.meaning.LinkCasesTest
 import com.rangelreale.highraven.meaning.NowCasesTest
 import com.rangelreale.highraven.meaning.PairingCasesTest
@@ -27,6 +29,8 @@ class SharedCasesTest {
     @Test
     fun everyFileHasItsTest() {
         val tests = mapOf(
+            "hours.json" to HoursCasesTest.cases(),
+            "hours_settings.json" to HoursSettingsCasesTest.cases(),
             "link.json" to LinkCasesTest.cases(),
             "mobile/check_link.json" to CheckLinkCasesTest.cases(),
             "mobile/now.json" to NowCasesTest.cases(),

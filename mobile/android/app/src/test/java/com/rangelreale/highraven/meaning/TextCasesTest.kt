@@ -50,6 +50,7 @@ class TextCasesTest(private val case: SharedCase) {
             "activity_reason" to Text("entry") { Texts.activityReason(Activity.fromJson(it.obj("entry"))) },
             "agent" to Text("agent") { Texts.agent(it.text("agent")) },
             "app" to Text("agent") { Texts.app(it.text("agent")) },
+            "counted" to Text("count") { Texts.counted(HoursCount.fromJson(it.obj("count"))) },
         )
 
         private fun JsonObject.now() = checkNotNull(time("now"))

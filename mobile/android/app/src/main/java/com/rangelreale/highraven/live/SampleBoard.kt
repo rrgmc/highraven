@@ -2,6 +2,8 @@ package com.rangelreale.highraven.live
 
 import com.rangelreale.highraven.meaning.ActivityPage
 import com.rangelreale.highraven.meaning.Fingerprint
+import com.rangelreale.highraven.meaning.HoursDay
+import com.rangelreale.highraven.meaning.HoursRequest
 import com.rangelreale.highraven.meaning.SessionHistory
 import com.rangelreale.highraven.meaning.jsonObjectOf
 import com.rangelreale.highraven.meaning.sessionsFrom
@@ -27,6 +29,10 @@ class SampleBoard(start: BoardState = connected) : Board {
         state.value.data.sessions.find { it.id == id }?.let(FoundSession::Here) ?: FoundSession.Unknown
     }
 
+    /** What [hours] answers. */
+    @Volatile
+    var days: suspend (request: HoursRequest) -> HoursAnswer = { HoursAnswer.Here(someHours) }
+
     /** What [change] answers. It changes [state] itself where the collector would tell of it. */
     @Volatile
     var changes: suspend (sessionId: String, change: SessionChange) -> ChangeAnswer = { _, _ -> ChangeAnswer.Done }
@@ -34,6 +40,8 @@ class SampleBoard(start: BoardState = connected) : Board {
     override fun tryNow() = Unit
 
     override suspend fun history(sessionId: String, before: String) = histories(sessionId, before)
+
+    override suspend fun hours(request: HoursRequest) = days(request)
 
     override suspend fun session(sessionId: String) = sessions(sessionId)
 
@@ -64,6 +72,33 @@ class SampleBoard(start: BoardState = connected) : Board {
                       {"id": "codex:3", "agent": "codex", "machine": "desk", "project": "example/docs",
                        "title": "Write the install steps", "state": "ready", "state_since": "2026-12-01T10:15:00Z",
                        "last_event_at": "2026-12-01T10:15:00Z"}
+                    ]}
+                    """,
+                ),
+            ),
+        )
+
+        /** Of the day of [now], until then. */
+        val someHours = HoursDay.fromJson(
+            checkNotNull(
+                jsonObjectOf(
+                    """
+                    {"day": "2026-12-01", "today": "2026-12-01", "first_day": "2026-11-24", "hours": [
+                      {"start": "2026-12-01T12:00:00Z", "end": "2026-12-01T13:00:00Z", "current": true, "needs_input": 1,
+                       "counted_seconds": 0, "lines": [], "sessions": []},
+                      {"start": "2026-12-01T11:00:00Z", "end": "2026-12-01T12:00:00Z", "needs_input": 1, "ended": 2,
+                       "worked_seconds": 4500, "counted_seconds": 4500,
+                       "lines": [{"session": "claude:1", "title": "Add a search field", "project": "example/shop", "machine": "laptop",
+                         "summary": "The field finds old orders too", "summary_at": "2026-12-01T11:40:00Z", "state": "needs_input"}],
+                       "sessions": [
+                         {"session": "claude:2", "title": "Speed up the tests", "project": "example/shop", "machine": "desk",
+                          "worked_seconds": 3000, "background_seconds": 1200, "idle_seconds": 600, "counted_seconds": 3000},
+                         {"session": "claude:1", "title": "Add a search field", "project": "example/shop", "machine": "laptop",
+                          "worked_seconds": 1500, "waiting_seconds": 480, "counted_seconds": 1500}]},
+                      {"start": "2026-12-01T10:00:00Z", "end": "2026-12-01T11:00:00Z", "stuck": 1,
+                       "worked_seconds": 900, "counted_seconds": 900, "lines": [],
+                       "sessions": [{"session": "codex:3", "title": "Write the install steps", "project": "example/docs",
+                         "machine": "desk", "worked_seconds": 900, "counted_seconds": 900}]}
                     ]}
                     """,
                 ),

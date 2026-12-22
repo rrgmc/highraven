@@ -8,7 +8,10 @@ import com.rangelreale.highraven.connection.Address
 import com.rangelreale.highraven.connection.NewlyPaired
 import com.rangelreale.highraven.connection.Token
 import com.rangelreale.highraven.fingerprintOf
+import com.rangelreale.highraven.meaning.HoursCount
+import com.rangelreale.highraven.meaning.HoursRequest
 import com.rangelreale.highraven.meaning.NamedCollector
+import com.rangelreale.highraven.meaning.SessionFilter
 import com.rangelreale.highraven.newKey
 import com.rangelreale.highraven.store.CollectorList
 import com.rangelreale.highraven.store.Ended
@@ -18,11 +21,13 @@ import com.rangelreale.highraven.store.TokenSeal
 import com.rangelreale.highraven.waitFor
 import com.rangelreale.highraven.waitUntil
 import java.io.File
+import java.time.LocalDate
 import java.util.concurrent.TimeUnit
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
+import kotlin.time.toJavaDuration
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
@@ -98,6 +103,36 @@ class LiveBoardTest {
         state.waitFor { state -> state.data.sessions.map { it.title } == titles.toList() }
 
     private fun test(work: suspend CoroutineScope.() -> Unit) = runBlocking(Dispatchers.Default) { work() }
+
+    @Test
+    fun givesTheHoursOfADay() = test {
+        pair()
+        val board = board()
+        val request = HoursRequest(
+            LocalDate.of(2026, 12, 18),
+            // Its name has what an address could take for its own.
+            SessionFilter(category = SessionFilter.Field(include = listOf("R&D + 50% = ü #1")), maxAge = 2.hours.toJavaDuration()),
+            HoursCount(waiting = true),
+        )
+        assertEquals(HoursAnswer.NoAnswer, board.hours(request))
+        board.setLookedAt(true)
+        connected(board)
+        val answer = board.hours(request) as HoursAnswer.Here
+        assertEquals(LocalDate.of(2026, 12, 18), answer.day.today)
+        assertEquals(
+            mapOf(
+                "day" to "2026-12-18",
+                "filter" to """{"category":{"include":["R&D + 50% = ü #1"]},"max_age_seconds":7200}""",
+                "count" to """{"waiting":true,"background":true,"longest_wait_seconds":1800,"least_seconds":60,"list":"worked"}""",
+            ),
+            collector.hourQueries.single(),
+        )
+        board.hours(HoursRequest(null, SessionFilter(), HoursCount()))
+        assertEquals("today, and all sessions, are not named", setOf("count"), collector.hourQueries.last().keys)
+        collector.hours = { refusal(400, "malformed") }
+        assertEquals(HoursAnswer.Refused, board.hours(request))
+        assertTrue(board.state.value.isLive)
+    }
 
     @Test
     fun loadsEverythingAtResetAndFollows() = test {

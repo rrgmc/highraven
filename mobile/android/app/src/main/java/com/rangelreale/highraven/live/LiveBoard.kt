@@ -9,6 +9,8 @@ import com.rangelreale.highraven.connection.StreamPart
 import com.rangelreale.highraven.connection.Token
 import com.rangelreale.highraven.meaning.Categories
 import com.rangelreale.highraven.meaning.Fingerprint
+import com.rangelreale.highraven.meaning.HoursDay
+import com.rangelreale.highraven.meaning.HoursRequest
 import com.rangelreale.highraven.meaning.NamedCollector
 import com.rangelreale.highraven.meaning.Refusal
 import com.rangelreale.highraven.meaning.Session
@@ -145,6 +147,15 @@ class LiveBoard(
         val path = listOf("sessions", sessionId, "history")
         val answer = now.client.send("GET", now.address, path, query, token = now.token, limit = timing.answer)
         return (answer as? Answer.Ok)?.let { SessionHistory.fromJson(it.json) }
+    }
+
+    override suspend fun hours(request: HoursRequest): HoursAnswer {
+        val now = connection ?: return HoursAnswer.NoAnswer
+        return when (val answer = now.client.send("GET", now.address, listOf("hours"), request.query, token = now.token, limit = timing.answer)) {
+            is Answer.Ok -> HoursAnswer.Here(HoursDay.fromJson(answer.json))
+            is Answer.Refused, Answer.Nonsense -> HoursAnswer.Refused
+            Answer.Unreachable, Answer.WrongKey -> HoursAnswer.NoAnswer
+        }
     }
 
     override suspend fun session(sessionId: String): FoundSession {
