@@ -178,7 +178,7 @@ void CollectorMoverTest::letHomeBeSilent()
     QTRY_COMPARE_WITH_TIMEOUT(m_watch->main()->state(), CollectorLink::State::Silent, kLong);
     // Nothing is asked before the main collector counts it silent.
     m_mover->lookNow();
-    QVERIFY(!waitUntil([this] { return !m_mover->offers().isEmpty(); }, 300ms));
+    QVERIFY(staysFalse([this] { return !m_mover->offers().isEmpty(); }, 300ms));
     *m_now += 11s;
     m_mover->lookNow();
 }
@@ -269,7 +269,7 @@ void CollectorMoverTest::offersNoSecondaryThatWasTakenBack()
     letHomeBeSilent();
     QSignalSpy looked(m_mover.get(), &CollectorMover::looked);
     m_mover->lookAt({u"127.0.0.1"_s, laptop->port()});
-    QVERIFY(!waitUntil([this] { return !m_mover->offers().isEmpty(); }, 1s));
+    QVERIFY(staysFalse([this] { return !m_mover->offers().isEmpty(); }, 1s));
     QVERIFY(m_mover->offers().isEmpty());
 }
 

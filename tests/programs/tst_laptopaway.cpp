@@ -9,7 +9,6 @@
 #include <QElapsedTimer>
 #include <QJsonArray>
 #include <QJsonObject>
-#include <QTest>
 
 #include <cstdio>
 
@@ -20,7 +19,7 @@ using namespace Qt::StringLiterals;
 // Once the limit is over it says why, with what Reporter says of itself and has logged.
 #define WAIT_UNTIL(condition, limit)                                                               \
     do {                                                                                           \
-        if (!QTest::qWaitFor([&] { return condition; }, limit)) {                                  \
+        if (!waitUntil([&] { return condition; }, limit)) {                                        \
             step(("in vain: " #condition "\n" + storyOf(*m_watched)).constData());                 \
             QFAIL("waited in vain for " #condition);                                               \
         }                                                                                          \

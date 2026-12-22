@@ -267,7 +267,9 @@ void CollectorWatchTest::staysWhileItsStreamLives()
         answer.reset();
         PinnedClient visitor(link.id()); // each with a connection of its own
         visitor.setAddress(u"127.0.0.1"_s, home.port());
-        connect(visitor.send("GET", "/healthz", {}, 2s), &PinnedReply::finished, this,
+        // A busy machine can take seconds to turn one away: Unreachable, where a wait for an
+        // answer would end in TimedOut.
+        connect(visitor.send("GET", "/healthz", {}, scaled(10s)), &PinnedReply::finished, this,
                 [&answer](const PinnedAnswer &given) { answer = given; });
         QTRY_VERIFY(answer);
     } while (answer->result == PinnedAnswer::Result::Answered && !deadline.hasExpired());
@@ -461,7 +463,7 @@ void CollectorWatchTest::keepsTheSecondariesOfEachCollector()
     QVERIFY(ui.start());
     QTRY_VERIFY_WITH_TIMEOUT(ui.current() && ui.current()->isAnswering(), kLong);
     QCOMPARE(ui.current()->announcedSuccessors(), machines.successorsRevision());
-    QVERIFY(!waitUntil([&kept] { return kept().revision > 0; }, 300ms));
+    QVERIFY(staysFalse([&kept] { return kept().revision > 0; }, 300ms));
 
     CollectorWatch reporter(*m_paths, TokenKind::Reporter, quick());
     QVERIFY(reporter.start());

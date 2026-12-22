@@ -276,7 +276,7 @@ void TestLayoutView::splitterMoveReportsAfterDelay()
     emit outer->splitterMoved(total / 4, 1);
     QCOMPARE(edited.count(), 0);
 
-    QVERIFY(edited.wait(2000));
+    QVERIFY(testing::waitForSignal(edited));
     QCOMPARE(edited.count(), 1);
     const auto tree = edited.at(0).at(0).value<LayoutNode>();
     QCOMPARE(tree.sizes.size(), std::size_t(2));
@@ -457,7 +457,7 @@ void TestLayoutView::movedTabKeepsPathsInStep()
     const int total = before[0] + before[1];
     inner->setSizes({total / 4, total - total / 4});
     emit inner->splitterMoved(total / 4, 1);
-    QVERIFY(edited.wait(2000));
+    QVERIFY(testing::waitForSignal(edited));
     const auto tree = edited.last().at(0).value<LayoutNode>();
     QVERIFY(qAbs(layout::nodeAt(tree, {2})->sizes[0] - 0.25) < 0.02);
 }

@@ -5,6 +5,9 @@ option(HIGHRAVEN_WARNINGS_AS_ERRORS "Treat compiler warnings as errors" ON)
 # them, and a build without them finds a file that forgets an include. Not tried on macOS.
 option(HIGHRAVEN_PRECOMPILE "Compile with precompiled Qt and standard headers" ${WIN32})
 set(HIGHRAVEN_SANITIZE "" CACHE STRING "Sanitizers for gcc and clang: address,undefined or thread")
+set(HIGHRAVEN_TEST_TIME_SCALE "" CACHE STRING
+    "A whole number that multiplies the time each test may take and its waits; empty: 5 with the \
+thread sanitizer, else 1")
 
 function(highraven_compile_options target)
     if(MSVC)
@@ -136,9 +139,9 @@ function(highraven_add_program target)
     highraven_windows_resources(${target} ICON "${icon}" DESCRIPTION "${arg_DESCRIPTION}")
 endfunction()
 
-# highraven_test_environment(<test>)
+# highraven_test_environment(<test> [<limit>])
 # What a test needs to find Qt, show no window, and stay out of the user's own home folder and
-# system settings.
+# system settings. `limit` is ctest's for the whole test, in seconds before scaling: 120 if not given.
 function(highraven_test_environment test)
     set(home ${CMAKE_BINARY_DIR}/test-home/${test})
     file(MAKE_DIRECTORY ${home})
@@ -152,22 +155,36 @@ function(highraven_test_environment test)
         set_property(TEST ${test} APPEND PROPERTY
             ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:${HIGHRAVEN_QT_DIR}/bin")
     endif()
-    # With the thread sanitizer every Qt program takes 2 s to start on macOS, and some tests start
-    # dozens.
-    set(limit 120)
-    if(HIGHRAVEN_SANITIZE MATCHES "thread")
-        set(limit 600)
+    # ctest's limit for the whole test, which the test is told so that its waits end before it
+    # (tests/support/TestLimits.h), and the scale of the limits of those waits.
+    set(scale ${HIGHRAVEN_TEST_TIME_SCALE})
+    if(NOT scale)
+        # With the thread sanitizer every Qt program takes 2 s to start on macOS, and some tests
+        # start dozens.
+        if(HIGHRAVEN_SANITIZE MATCHES "thread")
+            set(scale 5)
+        else()
+            set(scale 1)
+        endif()
     endif()
+    set(limit 120)
+    if(ARGC GREATER 1)
+        set(limit ${ARGV1})
+    endif()
+    math(EXPR limit "${limit} * ${scale}")
     set_tests_properties(${test} PROPERTIES TIMEOUT ${limit})
+    set_property(TEST ${test} APPEND PROPERTY ENVIRONMENT
+        "HIGHRAVEN_TEST_LIMIT=${limit}" "HIGHRAVEN_TEST_TIME_SCALE=${scale}")
 endfunction()
 
-# highraven_add_test(<test> SOURCES <sources>... LIBRARIES <libraries>...)
-# A Qt Test program, run by ctest.
+# highraven_add_test(<test> [LIMIT <seconds>] SOURCES <sources>... LIBRARIES <libraries>...)
+# A Qt Test program, run by ctest. LIMIT is ctest's limit for it (highraven_test_environment).
 function(highraven_add_test test)
-    cmake_parse_arguments(PARSE_ARGV 1 arg "" "" "SOURCES;LIBRARIES")
+    cmake_parse_arguments(PARSE_ARGV 1 arg "" "LIMIT" "SOURCES;LIBRARIES")
     qt_add_executable(${test} ${arg_SOURCES})
-    target_link_libraries(${test} PRIVATE ${arg_LIBRARIES} Qt6::Test)
-    # For support/Wait.h, which every test that waits includes in place of <QTest>.
+    target_link_libraries(${test} PRIVATE ${arg_LIBRARIES} highraven_test_limits Qt6::Test)
+    # For support/Wait.h, which every test that waits includes in place of <QTest>, and the limits
+    # of its waits.
     target_include_directories(${test} PRIVATE ${PROJECT_SOURCE_DIR}/tests)
     # Two macros with the folders of each test, which no two tests could share a precompiled header
     # with. Without them QFINDTESTDATA looks beside the test's source file.
@@ -175,5 +192,5 @@ function(highraven_add_test test)
     highraven_compile_options(${test})
     # TAP: the plain logger prints nothing to a pipe on Windows.
     add_test(NAME ${test} COMMAND ${test} -o -,tap)
-    highraven_test_environment(${test})
+    highraven_test_environment(${test} ${arg_LIMIT})
 endfunction()

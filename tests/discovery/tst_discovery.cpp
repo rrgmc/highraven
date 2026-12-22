@@ -74,7 +74,7 @@ Outcome seek(quint16 port, std::chrono::milliseconds wait = 600ms,
                          outcome = {found, error, true};
                      });
     seeker.start();
-    if (!QTest::qWaitFor([&] { return outcome.isFinished; }, 10'000))
+    if (!testing::waitUntil([&] { return outcome.isFinished; }))
         qWarning("the seeker did not finish");
     return outcome;
 }
@@ -221,10 +221,11 @@ void DiscoveryTest::canBeCancelledAndStartedAgain()
     QVERIFY(seeker.isRunning());
     seeker.cancel();
     QVERIFY(!seeker.isRunning());
-    QVERIFY(!finished.wait(500)); // nothing comes any more
+    QVERIFY(
+        testing::staysFalse([&] { return !finished.isEmpty(); }, 500ms)); // nothing comes any more
     seeker.start();
     seeker.start(); // anew, not twice
-    QVERIFY(finished.wait());
+    QVERIFY(testing::waitForSignal(finished));
     QCOMPARE(finished.count(), 1);
     QCOMPARE(finished.first().first().value<QList<FoundCollector>>().size(), 1);
 }
@@ -271,7 +272,7 @@ void DiscoveryTest::answersOnlyTheRequest()
         sender.writeDatagram(request, kHere, responder.port());
     QTRY_VERIFY(sender.hasPendingDatagrams());
     QVERIFY(DiscoveryAnswer::parse(sender.receiveDatagram().data()));
-    QVERIFY(!QTest::qWaitFor([&] { return sender.hasPendingDatagrams(); }, 200));
+    QVERIFY(testing::staysFalse([&] { return sender.hasPendingDatagrams(); }, 200ms));
 }
 
 void DiscoveryTest::goesOnAfterASenderLeft()

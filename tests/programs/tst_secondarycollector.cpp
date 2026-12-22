@@ -15,7 +15,6 @@
 #include <QJsonObject>
 #include <QSqlDatabase>
 #include <QSqlQuery>
-#include <QTest>
 
 #include <algorithm>
 #include <chrono>
@@ -164,7 +163,7 @@ QJsonObject fileOf(const CollectorProgram &collector)
 // Once the limit is over it says why.
 #define WAIT_UNTIL(condition, limit)                                                               \
     do {                                                                                           \
-        if (!QTest::qWaitFor([&] { return condition; }, limit)) {                                  \
+        if (!waitUntil([&] { return condition; }, limit)) {                                        \
             step(("in vain: " #condition "\n" + QJsonDocument(laptop.status()).toJson())           \
                      .constData());                                                                \
             QFAIL("waited in vain for " #condition);                                               \

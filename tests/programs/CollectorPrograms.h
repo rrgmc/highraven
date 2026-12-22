@@ -10,6 +10,7 @@
 #include "support/AskCollector.h"
 #include "support/Program.h"
 #include "support/TestFolder.h"
+#include "support/Wait.h"
 
 #include <QDir>
 #include <QElapsedTimer>
@@ -22,7 +23,6 @@
 #include <QRegularExpression>
 #include <QSqlDatabase>
 #include <QSqlQuery>
-#include <QTest>
 
 #include <algorithm>
 #include <memory>
@@ -169,6 +169,7 @@ public:
     {
         if (isRunning())
             killProcess(status()["pid"_L1].toInteger());
+        forgetProgram(m_reporter);
     }
 
     QString name() const { return m_name; }
@@ -191,10 +192,18 @@ public:
         InstanceLock lock(paths(), App::Reporter);
         return lock.take() == InstanceLock::Result::AlreadyRunning;
     }
+    // Reporter, which "start" starts on its own, is ended with the test from the first time that it
+    // says who it is.
     QJsonObject status() const
     {
-        return askProgram(paths(), App::Reporter, {{"do"_L1, "status"_L1}}, 2s)
-            .value_or(QJsonObject());
+        QJsonObject status = askProgram(paths(), App::Reporter, {{"do"_L1, "status"_L1}}, 2s)
+                                 .value_or(QJsonObject());
+        if (const qint64 id = status["pid"_L1].toInteger(); id > 0 && id != m_reporter) {
+            forgetProgram(m_reporter);
+            m_reporter = id;
+            endWithTheTest(id);
+        }
+        return status;
     }
     // What Reporter says of the collector with this name.
     QJsonObject collector(const QString &name) const
@@ -229,6 +238,7 @@ public:
 private:
     const TestFolder m_folder{u"data"_s};
     const QString m_name;
+    mutable qint64 m_reporter = 0;
 };
 
 // What the user types. On Unix QProcess only keeps it until that program has its turn, so waiting

@@ -28,17 +28,6 @@ constexpr int kCrowd = 300;
 // under load, 100 of them took up to 9 s.
 constexpr int kHooks = 100;
 
-// Every wait of the test ends by this, so that a test too slow says what was missing before ctest
-// stops it without a word: ctest's limit for it (HIGHRAVEN_TEST_LIMIT, in seconds), less the time
-// to give up. Not with QTRY_*: when one fails, Qt waits twice its time again, to tell how long it
-// would have taken.
-QDeadlineTimer testDeadline()
-{
-    bool given = false;
-    const int limit = qEnvironmentVariableIntValue("HIGHRAVEN_TEST_LIMIT", &given);
-    return QDeadlineTimer(std::chrono::seconds(given ? limit : 120) - 20s);
-}
-
 // Hands the requests on at once, and the answers only after `delay`.
 class SlowAnswers : public QObject
 {
@@ -109,11 +98,11 @@ private slots:
 
 private:
     void startIntake();
-    std::chrono::milliseconds timeLeft() const;
     bool waitForEvents(qsizetype count);
     void checkAllCameOnce(int count);
     QString whatCame(int count) const;
 
+    // Every wait of the test ends by this, so that a test too slow says what was missing.
     const QDeadlineTimer m_deadline = testDeadline();
     std::unique_ptr<HookCopy> m_copy;
     std::unique_ptr<RecordingSink> m_sink;
@@ -142,15 +131,9 @@ void NothingLostTest::startIntake()
     QVERIFY2(m_intake->start(&error), qPrintable(error));
 }
 
-std::chrono::milliseconds NothingLostTest::timeLeft() const
-{
-    return std::chrono::duration_cast<std::chrono::milliseconds>(
-        m_deadline.remainingTimeAsDuration());
-}
-
 bool NothingLostTest::waitForEvents(qsizetype count)
 {
-    return waitUntil([&] { return m_sink->events.size() >= count; }, timeLeft());
+    return waitUntil([&] { return m_sink->events.size() >= count; }, kUntilTheDeadline);
 }
 
 // Of events 0 to `count`, how many came, which did not and which came twice, and what the spool
@@ -185,7 +168,7 @@ void NothingLostTest::checkAllCameOnce(int count)
 {
     const bool came =
         waitUntil([&] { return m_sink->events.size() >= count && m_copy->spoolFiles().isEmpty(); },
-                  timeLeft());
+                  kUntilTheDeadline);
     QVERIFY2(came, qPrintable(whatCame(count)));
     QTest::qWait(500); // two more looks at the spool, for one that comes twice
     QList<int> numbers = m_sink->numbers();

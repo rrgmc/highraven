@@ -144,8 +144,8 @@ QList<FoundCollector> seekHere(const AppPaths &paths)
     seeker.setWait(std::chrono::milliseconds(300));
     QSignalSpy finished(&seeker, &CollectorSeeker::finished);
     seeker.start();
-    return finished.wait() ? finished.first().first().value<QList<FoundCollector>>()
-                           : QList<FoundCollector>();
+    return waitForSignal(finished) ? finished.first().first().value<QList<FoundCollector>>()
+                                   : QList<FoundCollector>();
 }
 
 } // namespace
@@ -438,8 +438,8 @@ void CollectorTest::answersDiscoveryOnLoopback()
         seeker.setWait(std::chrono::milliseconds(300));
         QSignalSpy finished(&seeker, &CollectorSeeker::finished);
         seeker.start();
-        return finished.wait() ? finished.first().first().value<QList<FoundCollector>>()
-                               : QList<FoundCollector>();
+        return waitForSignal(finished) ? finished.first().first().value<QList<FoundCollector>>()
+                                       : QList<FoundCollector>();
     };
     QList<FoundCollector> found = seek();
     QCOMPARE(found.size(), 1);

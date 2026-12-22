@@ -830,12 +830,15 @@ void CollectorDialogsTest::tokens()
     QTRY_COMPARE(found->topLevelItemCount(), 0);
     QVERIFY(stored().isEmpty());
 
-    // One that another computer has removed meanwhile goes at once, not at the next look.
+    // One that another computer has removed meanwhile goes at once, not at the next look, 5 s on.
     dialog.showTokens({{u"gone"_s, u"github.com"_s, u"github"_s, {}, {}, u"works"_s, {}}});
     found->setCurrentItem(found->topLevelItem(0));
     answerNext(u"confirmRemove"_s, QMessageBox::DestructiveRole);
+    QElapsedTimer took;
+    took.start();
     remove->click();
-    QTRY_COMPARE_WITH_TIMEOUT(found->topLevelItemCount(), 0, 3000);
+    QTRY_COMPARE(found->topLevelItemCount(), 0);
+    QCOMPARE_LT(took.elapsed(), 3000);
 }
 
 void CollectorDialogsTest::mistakesInAToken()

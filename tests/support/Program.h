@@ -38,6 +38,7 @@ private:
     bool askToStop(); // one per system
 
     QProcess m_process;
+    qint64 m_id = 0; // of the last start
     QByteArray m_output;
     QByteArray m_errorOutput;
 };
