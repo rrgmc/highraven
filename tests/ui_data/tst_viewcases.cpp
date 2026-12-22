@@ -83,8 +83,7 @@ private slots:
 
 void ViewCasesTest::filtersGroupsAndOrders_data()
 {
-    QVERIFY(addSharedCases(u"view.json"_s, {u"now"_s, u"sessions"_s, u"settings"_s},
-                           {u"categories"_s}));
+    addSharedCases(u"view.json"_s, {u"now"_s, u"sessions"_s, u"settings"_s}, {u"categories"_s});
 }
 
 void ViewCasesTest::filtersGroupsAndOrders()
@@ -112,24 +111,24 @@ void ViewCasesTest::filtersGroupsAndOrders()
 
 void ViewCasesTest::writesShortTexts_data()
 {
-    QVERIFY(addSharedCases(u"text.json"_s, u"text"_s,
-                           {{u"tokens"_s, {u"count"_s}},
-                            {u"percent"_s, {u"part"_s, u"all"_s}},
-                            {u"age"_s, {u"then"_s, u"now"_s}},
-                            {u"duration"_s, {u"seconds"_s}},
-                            {u"silence"_s, {u"seconds"_s}},
-                            {u"checks_left"_s, {u"seconds"_s}},
-                            {u"max_age"_s, {u"seconds"_s}},
-                            {u"clock"_s, {u"time"_s, u"utc_offset"_s}},
-                            {u"moment"_s, {u"time"_s, u"now"_s, u"utc_offset"_s}},
-                            {u"day"_s, {u"day"_s, u"today"_s}},
-                            {u"state"_s, {u"state"_s}},
-                            {u"status"_s, {u"kind"_s}},
-                            {u"reason"_s, {u"status"_s}},
-                            {u"badge"_s, {u"session"_s}},
-                            {u"background"_s, {u"subagents"_s, u"wait_pr"_s, u"background"_s}},
-                            {u"agent"_s, {u"agent"_s}},
-                            {u"app"_s, {u"agent"_s}}}));
+    addSharedCases(u"text.json"_s, u"text"_s,
+                   {{u"tokens"_s, {u"count"_s}},
+                    {u"percent"_s, {u"part"_s, u"all"_s}},
+                    {u"age"_s, {u"then"_s, u"now"_s}},
+                    {u"duration"_s, {u"seconds"_s}},
+                    {u"silence"_s, {u"seconds"_s}},
+                    {u"checks_left"_s, {u"seconds"_s}},
+                    {u"max_age"_s, {u"seconds"_s}},
+                    {u"clock"_s, {u"time"_s, u"utc_offset"_s}},
+                    {u"moment"_s, {u"time"_s, u"now"_s, u"utc_offset"_s}},
+                    {u"day"_s, {u"day"_s, u"today"_s}},
+                    {u"state"_s, {u"state"_s}},
+                    {u"status"_s, {u"kind"_s}},
+                    {u"reason"_s, {u"status"_s}},
+                    {u"badge"_s, {u"session"_s}},
+                    {u"background"_s, {u"subagents"_s, u"wait_pr"_s, u"background"_s}},
+                    {u"agent"_s, {u"agent"_s}},
+                    {u"app"_s, {u"agent"_s}}});
 }
 
 void ViewCasesTest::writesShortTexts()

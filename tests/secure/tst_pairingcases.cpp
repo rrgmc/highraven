@@ -16,9 +16,8 @@ class PairingCasesTest : public QObject
 private slots:
     void makesTheNumber_data()
     {
-        QVERIFY(addSharedCases(u"pairing.json"_s,
-                               {u"fingerprint"_s, u"collector_name"_s, u"machine_name"_s,
-                                u"proof"_s, u"machine_random"_s, u"collector_random"_s}));
+        addSharedCases(u"pairing.json"_s, {u"fingerprint"_s, u"collector_name"_s, u"machine_name"_s,
+                                           u"proof"_s, u"machine_random"_s, u"collector_random"_s});
     }
     void makesTheNumber()
     {

@@ -8,17 +8,17 @@
 
 // The cases that every language runs, from the files of tests/cases (its README.md has the format).
 //
-//     void reads_data() { QVERIFY(addSharedCases("session.json", {"session"})); }
+//     void reads_data() { addSharedCases("session.json", {"session"}); }
 //     void reads() { COMPARE_WITH_CASE(resultOf(caseInput())); }
 namespace highraven::testing
 {
 
-// A row for each case of the file, for a test's _data function. False, with the reason as the
-// test's failure, when the file is not as it should be. `keys` are those of each input: every one
-// has to be there, but for those in `optional`, and no other.
-bool addSharedCases(const QString &file, const QStringList &keys, const QStringList &optional = {});
+// A row for each case of the file, for a test's _data function. The test fails when the file is not
+// as it should be. `keys` are those of each input: every one has to be there, but for those in
+// `optional`, and no other.
+void addSharedCases(const QString &file, const QStringList &keys, const QStringList &optional = {});
 // The same for a file whose inputs have keys that depend on the value of one of them.
-bool addSharedCases(const QString &file, const QString &selector,
+void addSharedCases(const QString &file, const QString &selector,
                     const QHash<QString, QStringList> &keysByValue);
 
 // Of the row that runs now.

@@ -41,7 +41,7 @@ class ProtocolCasesTest : public QObject
     Q_OBJECT
 
 private slots:
-    void readsASession_data() { QVERIFY(addSharedCases(u"session.json"_s, {u"session"_s})); }
+    void readsASession_data() { addSharedCases(u"session.json"_s, {u"session"_s}); }
     // What is expected names only the fields that the case is about.
     void readsASession()
     {
@@ -54,7 +54,7 @@ private slots:
         COMPARE_WITH_CASE(named);
     }
 
-    void knowsWhoseMoveItIs_data() { QVERIFY(addSharedCases(u"status.json"_s, {u"session"_s})); }
+    void knowsWhoseMoveItIs_data() { addSharedCases(u"status.json"_s, {u"session"_s}); }
     void knowsWhoseMoveItIs()
     {
         const Session session = sessionOf(caseInput());
@@ -65,10 +65,7 @@ private slots:
         COMPARE_WITH_CASE(said);
     }
 
-    void followsTheTasks_data()
-    {
-        QVERIFY(addSharedCases(u"tasks.json"_s, {u"session"_s, u"now"_s}));
-    }
+    void followsTheTasks_data() { addSharedCases(u"tasks.json"_s, {u"session"_s, u"now"_s}); }
     void followsTheTasks()
     {
         const Session session = sessionOf(caseInput());
@@ -86,12 +83,12 @@ private slots:
     void opensOnlyKnownLinks_data()
     {
         const QStringList link{u"link"_s};
-        QVERIFY(addSharedCases(u"link.json"_s, u"kind"_s,
-                               {{u"web"_s, link},
-                                {u"app"_s, link},
-                                {u"local"_s, link},
-                                {u"pull_request"_s, link},
-                                {u"tag"_s, link}}));
+        addSharedCases(u"link.json"_s, u"kind"_s,
+                       {{u"web"_s, link},
+                        {u"app"_s, link},
+                        {u"local"_s, link},
+                        {u"pull_request"_s, link},
+                        {u"tag"_s, link}});
     }
     void opensOnlyKnownLinks()
     {

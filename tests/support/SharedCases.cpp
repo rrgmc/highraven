@@ -83,25 +83,24 @@ QString addRows(const QString &name, const Check &check)
     return {};
 }
 
-bool add(const QString &name, const Check &check)
+void add(const QString &name, const Check &check)
 {
     const QString wrong = addRows(name, check);
-    return QTest::qVerify(wrong.isEmpty(), "addSharedCases()",
-                          qUtf8Printable(u"tests/cases/%1: %2"_s.arg(name, wrong)), __FILE__,
-                          __LINE__);
+    QTest::qVerify(wrong.isEmpty(), "addSharedCases()",
+                   qUtf8Printable(u"tests/cases/%1: %2"_s.arg(name, wrong)), __FILE__, __LINE__);
 }
 
 } // namespace
 
-bool addSharedCases(const QString &file, const QStringList &keys, const QStringList &optional)
+void addSharedCases(const QString &file, const QStringList &keys, const QStringList &optional)
 {
-    return add(file, [&](const QJsonObject &input) { return wrongKeys(input, keys, optional); });
+    add(file, [&](const QJsonObject &input) { return wrongKeys(input, keys, optional); });
 }
 
-bool addSharedCases(const QString &file, const QString &selector,
+void addSharedCases(const QString &file, const QString &selector,
                     const QHash<QString, QStringList> &keysByValue)
 {
-    return add(file, [&](const QJsonObject &input) {
+    add(file, [&](const QJsonObject &input) {
         const QString value = input.value(selector).toString();
         if (!keysByValue.contains(value))
             return u"no \"%1\" is called \"%2\""_s.arg(selector, value);
@@ -121,36 +120,45 @@ QJsonValue caseExpected()
     return expected;
 }
 
-QString differenceFrom(const QJsonValue &expected, const QJsonValue &actual)
+namespace
+{
+
+// Its place first, which is empty for the two themselves: ".count: 2, expected 3".
+QString findDifference(const QJsonValue &expected, const QJsonValue &actual)
 {
     if (expected == actual)
         return {};
-    const auto inside = [](const QString &place, const QString &difference) {
-        const bool isDeeper = difference.startsWith(u'[');
-        const bool isHere = difference.startsWith(u':');
-        return place + (isDeeper || isHere ? QString() : u"."_s) + difference;
-    };
     if (expected.isObject() && actual.isObject()) {
         const QJsonObject wanted = expected.toObject();
         const QJsonObject found = actual.toObject();
         QStringList keys = wanted.keys() + found.keys();
         keys.sort();
         for (const QString &key : std::as_const(keys)) {
-            const QString difference = differenceFrom(wanted.value(key), found.value(key));
+            const QString difference = findDifference(wanted.value(key), found.value(key));
             if (!difference.isEmpty())
-                return inside(key, difference);
+                return u'.' + key + difference;
         }
     }
     if (expected.isArray() && actual.isArray()) {
         const QJsonArray wanted = expected.toArray();
         const QJsonArray found = actual.toArray();
         for (qsizetype i = 0; i < std::max(wanted.size(), found.size()); ++i) {
-            const QString difference = differenceFrom(wanted.at(i), found.at(i));
+            const QString difference = findDifference(wanted.at(i), found.at(i));
             if (!difference.isEmpty())
-                return inside(u"[%1]"_s.arg(i), difference);
+                return u"[%1]"_s.arg(i) + difference;
         }
     }
     return u": %1, expected %2"_s.arg(textOf(actual), textOf(expected));
+}
+
+} // namespace
+
+QString differenceFrom(const QJsonValue &expected, const QJsonValue &actual)
+{
+    const QString difference = findDifference(expected, actual);
+    return difference.startsWith(u':')   ? difference.sliced(2)
+           : difference.startsWith(u'.') ? difference.sliced(1)
+                                         : difference;
 }
 
 } // namespace highraven::testing
