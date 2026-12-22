@@ -536,4 +536,4 @@ This was a search for the name, not legal advice.
 - Importing data from another tool: a collector starts empty.
 - Panels from different collectors side by side.
 - Controlling sessions: the apps only watch.
-- Cloud sessions, which do not read the machine's hook settings.
+- Cloud sessions, which do not read the machine's hook settings. [M21](milestones.md#m21-sessions-elsewhere) says what could be shown of them.
