@@ -38,6 +38,11 @@ public:
 
     // Adds it last, and gives its ID: a new one when it has none or it is taken.
     QString add(Dashboard dashboard);
+    // A copy with everything that it has, also what its panels show for now, right after it and
+    // with a number after its name. Gives its ID, or nothing for an unknown one.
+    QString duplicate(const QString &id);
+    // The name, with a number after it when a dashboard has it already.
+    QString freeName(const QString &name) const;
     // Deletes it with its file.
     void remove(const QString &id);
     void setDetails(const QString &id, const QString &name, const QString &colour);

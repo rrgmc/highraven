@@ -196,6 +196,7 @@
     <string name="form_tasks">Show the step a session works on</string>
     <string name="form_summaries">Show summaries</string>
     <string name="form_repositories">Show repositories and branches</string>
+    <string name="form_pulls">Show pull requests and checks</string>
     <string name="form_ended">Show ended sessions</string>
     <string name="form_archived">Show archived sessions</string>
     <string name="form_choose">Choose another</string>

@@ -210,6 +210,52 @@ private slots:
         QVERIFY(!error.isEmpty());
     }
 
+    void duplicates()
+    {
+        QString copy;
+        {
+            DashboardStore store(folder);
+            store.load();
+            Dashboard work = dashboard("Work", splitOf({panelCell("a"), panelCell("b")}));
+            work.colour = "#4a7bd0";
+            work.filter = {{"account", QJsonObject{{"include", QJsonArray{"office"}}}}};
+            const QString id = store.add(work);
+            store.add(dashboard("Other"));
+            store.add(dashboard("Last"));
+            Panel changed = *layout::findPanel(*store.layout(id), "a");
+            changed.settings = {{"later", 1}};
+            changed.unsaved = QJsonObject{{"later", 2}};
+            store.setPanel(id, changed);
+
+            copy = store.duplicate(id);
+            QCOMPARE(names(store), (QStringList{"Work", "Work 2", "Other", "Last"}));
+            const Dashboard made = *store.find(copy);
+            QCOMPARE(made.colour, work.colour);
+            QCOMPARE(made.filter, work.filter);
+            const QStringList ids = panelIds(made.layout);
+            QCOMPARE(ids.size(), 2);
+            QVERIFY(!ids.contains("a") && !ids.contains("b"));
+            const Panel *panel = layout::findPanel(made.layout, ids[0]);
+            QCOMPARE(panel->settings, changed.settings);
+            QCOMPARE(panel->unsaved, changed.unsaved); // it shows the same
+
+            store.duplicate(copy);
+            QCOMPARE(names(store), (QStringList{"Work", "Work 2", "Work 3", "Other", "Last"}));
+            store.duplicate(store.dashboards().back().id);
+            QCOMPARE(names(store).last(), QStringLiteral("Last 2"));
+            QCOMPARE(store.duplicate("gone"), QString());
+
+            // Each has its own panels and filter.
+            store.setFilter(copy, {});
+            QCOMPARE(store.find(id)->filter, work.filter);
+        }
+        DashboardStore again(folder);
+        again.load();
+        QCOMPARE(names(again),
+                 (QStringList{"Work", "Work 2", "Work 3", "Other", "Last", "Last 2"}));
+        QCOMPARE(again.find(copy)->name, QStringLiteral("Work 2"));
+    }
+
     void undo()
     {
         DashboardStore store(folder);

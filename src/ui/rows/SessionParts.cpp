@@ -54,14 +54,16 @@ bool isRunning(const std::optional<Checks> &checks)
     return checks && checks->running + checks->queued > 0;
 }
 
-// Not merged or closed. One that no forge told of can be open. A tag whose checks run is a release
-// that goes on.
+// Merged or closed. One that no forge told of can be open.
+bool isOver(const PullStatus &pull)
+{
+    return pull.state == "merged"_L1 || pull.state == "closed"_L1;
+}
+
+// A tag whose checks run is a release that goes on.
 bool hasLivePull(const RepoLine &line)
 {
-    return std::ranges::any_of(line.pulls,
-                               [](const PullStatus &pull) {
-                                   return pull.state != "merged"_L1 && pull.state != "closed"_L1;
-                               }) ||
+    return std::ranges::any_of(line.pulls, [](const PullStatus &pull) { return !isOver(pull); }) ||
            (line.status && std::ranges::any_of(line.status->tags, [](const TagStatus &tag) {
                 return isRunning(tag.checks);
             }));
@@ -131,6 +133,8 @@ std::vector<RepoLine> linesOf(const Session &session, SessionParts::Repos which)
     if (which == SessionParts::Repos::Active) {
         std::erase_if(lines,
                       [](const RepoLine &line) { return !line.isActive && !hasLivePull(line); });
+    } else if (which == SessionParts::Repos::Places) {
+        std::erase_if(lines, [](const RepoLine &line) { return !line.isActive; });
     }
     return lines;
 }
@@ -265,6 +269,93 @@ void addChecks(RowLine &line, const std::optional<Checks> &checks, Time polledAt
     }
 }
 
+// The first `most` of them, as far as they fit, and how many more there are.
+void addChips(RowLine &line, const QList<PullStatus> &pulls, qsizetype most, Time now)
+{
+    for (qsizetype i = 0; i < pulls.size(); ++i) {
+        const PullStatus &pull = pulls.at(i);
+        const QString number = "#"_L1 + QString::number(pull.number);
+        const QString rest = u"+%1"_s.arg(pulls.size() - i);
+        // When not all fit, the last thing in the line says how many do not.
+        const int forRest = i + 1 < pulls.size() ? line.badgeWidth(u"+99"_s) + RowLine::kGap : 0;
+        if (i >= most || line.room() < line.badgeWidth(number) + forRest) {
+            if (RowPart *more = line.text(rest, Look::SmallDim)) {
+                QStringList left;
+                for (const PullStatus &other : pulls.sliced(i))
+                    left << toolTipOf(other);
+                more->toolTip = left.join(u'\n');
+            }
+            break;
+        }
+        line.reserve(forRest);
+        if (RowPart *chip = line.badge(number, colourOf(pull))) {
+            chip->toolTip = toolTipOf(pull);
+            chip->link = linkTo(pull.url);
+        }
+        const QList<Chip> notes = notesOf(pull);
+        for (const Chip &note : notes) {
+            if (RowPart *text = line.text(note.text, Look::Small))
+                text->colour = note.colour;
+        }
+        if (pull.isOpen())
+            addChecks(line, pull.checks, pull.polledAt, now);
+        line.reserve(-forRest);
+    }
+}
+
+void addTagChip(RowLine &line, const TagStatus &tag, Time now)
+{
+    if (RowPart *chip = line.badge(tag.name, colourOf(tag))) {
+        chip->toolTip = toolTipOf(tag);
+        chip->link = tagLinkTo(tag.url);
+    }
+    addChecks(line, tag.checks, tag.polledAt, now);
+}
+
+// Whether a tag of the session names that commit, so that both have the same checks.
+bool isTagged(const RepoStatus &status)
+{
+    return status.commit && std::ranges::any_of(status.tags, [&](const TagStatus &tag) {
+               return tag.sha == status.commit->sha;
+           });
+}
+
+void addRepoState(RowLine &line, const RepoLine &repo)
+{
+    if (!repo.status)
+        return;
+    const QString &status = repo.status->status;
+    if (status == "not_pushed"_L1)
+        line.text(SessionParts::tr("not pushed"), Look::SmallFaint);
+    else if (status == "no_access"_L1)
+        line.text(SessionParts::tr("no access"), Look::SmallFaint);
+    else if (status == "token_failing"_L1)
+        line.text(SessionParts::tr("token rejected"), Look::SmallFaint);
+}
+
+// What the forges say of a repository, after its name.
+void addForge(RowLine &line, const RepoLine &repo, Time now)
+{
+    addChips(line, repo.pulls, repo.pulls.size(), now);
+    if (!repo.status)
+        return;
+    // A release's tag, with the checks that it set off.
+    for (const TagStatus &tag : repo.status->tags) {
+        if (line.room() < line.badgeWidth(tag.name))
+            break;
+        addTagChip(line, tag, now);
+    }
+    if (repo.status->commit && !isTagged(*repo.status))
+        addChecks(line, repo.status->commit->checks, repo.status->commit->polledAt, now);
+    addRepoState(line, repo);
+}
+
+// Checks that are worth a place with no pull request to belong to: those that all passed are not.
+bool isNews(const std::optional<Checks> &checks)
+{
+    return checks && (isRunning(checks) || checks->failed > 0);
+}
+
 } // namespace
 
 int SessionParts::repoLines(const Session &session, Repos which)
@@ -286,67 +377,53 @@ void SessionParts::addRepoLine(RowLine &line, const Session &session, Repos whic
 {
     const std::vector<RepoLine> lines = linesOf(session, which);
     const RepoLine &repo = lines.at(size_t(index));
+    const bool isAlone = which == Repos::Places || (repo.pulls.isEmpty() && !hasTags(repo));
     const int nameRoom = std::max(80, line.room() * 2 / 5);
     if (RowPart *name =
             line.text(repo.branch.isEmpty() ? repo.name : repo.name + u" · "_s + repo.branch,
-                      Look::SmallDim, repo.pulls.isEmpty() && !hasTags(repo) ? -1 : nameRoom))
+                      Look::SmallDim, isAlone ? -1 : nameRoom))
         name->toolTip = repo.branch.isEmpty() ? repo.toolTip : repo.toolTip + "\n"_L1 + repo.branch;
 
-    for (qsizetype i = 0; i < repo.pulls.size(); ++i) {
-        const PullStatus &pull = repo.pulls.at(i);
-        const QString number = "#"_L1 + QString::number(pull.number);
-        const QString rest = u"+%1"_s.arg(repo.pulls.size() - i);
-        // When not all fit, the last thing in the line says how many do not.
-        const int forRest =
-            i + 1 < repo.pulls.size() ? line.badgeWidth(u"+99"_s) + RowLine::kGap : 0;
-        if (line.room() < line.badgeWidth(number) + forRest) {
-            if (RowPart *more = line.text(rest, Look::SmallDim)) {
-                QStringList left;
-                for (const PullStatus &other : repo.pulls.sliced(i))
-                    left << toolTipOf(other);
-                more->toolTip = left.join(u'\n');
-            }
-            break;
-        }
-        line.reserve(forRest);
-        if (RowPart *chip = line.badge(number, colourOf(pull))) {
-            chip->toolTip = toolTipOf(pull);
-            chip->link = linkTo(pull.url);
-        }
-        const QList<Chip> notes = notesOf(pull);
-        for (const Chip &note : notes) {
-            if (RowPart *text = line.text(note.text, Look::Small))
-                text->colour = note.colour;
-        }
-        if (pull.isOpen())
-            addChecks(line, pull.checks, pull.polledAt, now);
-        line.reserve(-forRest);
-    }
-    if (!repo.status)
+    if (which == Repos::Places)
+        addRepoState(line, repo);
+    else
+        addForge(line, repo, now);
+}
+
+void SessionParts::addPulls(RowLine &line, const Session &session, Time now)
+{
+    if (session.forge.isEmpty() && session.pulls.isEmpty())
         return;
-    // A release's tag, with the checks that it set off.
-    for (const TagStatus &tag : repo.status->tags) {
-        if (line.room() < line.badgeWidth(tag.name))
-            break;
-        if (RowPart *chip = line.badge(tag.name, colourOf(tag))) {
-            chip->toolTip = toolTipOf(tag);
-            chip->link = tagLinkTo(tag.url);
-        }
-        addChecks(line, tag.checks, tag.polledAt, now);
+    const std::vector<RepoLine> lines = linesOf(session, Repos::Active);
+    QList<PullStatus> live;
+    QList<PullStatus> over;
+    for (const RepoLine &repo : lines) {
+        for (const PullStatus &pull : repo.pulls)
+            (isOver(pull) ? over : live).append(pull);
     }
-    const bool isTagged =
-        repo.status->commit && std::ranges::any_of(repo.status->tags, [&](const TagStatus &tag) {
-            return tag.sha == repo.status->commit->sha;
-        });
-    if (repo.status->commit && !isTagged)
-        addChecks(line, repo.status->commit->checks, repo.status->commit->polledAt, now);
-    const QString &status = repo.status->status;
-    if (status == "not_pushed"_L1)
-        line.text(tr("not pushed"), Look::SmallFaint);
-    else if (status == "no_access"_L1)
-        line.text(tr("no access"), Look::SmallFaint);
-    else if (status == "token_failing"_L1)
-        line.text(tr("token rejected"), Look::SmallFaint);
+    addChips(line, live + over, std::max(live.size(), qsizetype(1)), now);
+    for (const RepoLine &repo : lines) {
+        if (!repo.status)
+            continue;
+        for (const TagStatus &tag : repo.status->tags) {
+            if (isNews(tag.checks) && line.room() >= line.badgeWidth(tag.name))
+                addTagChip(line, tag, now);
+        }
+        const std::optional<CommitStatus> &commit = repo.status->commit;
+        if (commit && isNews(commit->checks) && !isTagged(*repo.status))
+            addChecks(line, commit->checks, commit->polledAt, now);
+    }
+}
+
+int SessionParts::pullsWidth(const Session &session, Time now, const RowStyle &style)
+{
+    if (session.forge.isEmpty() && session.pulls.isEmpty())
+        return 0;
+    constexpr int kPlenty = 10000;
+    RowDrawing measured;
+    RowLine line(measured, style, 0, kPlenty, 0, style.lineHeight());
+    addPulls(line, session, now);
+    return kPlenty - line.room();
 }
 
 std::vector<SessionParts::Tag> SessionParts::tagsOf(const Session &session)

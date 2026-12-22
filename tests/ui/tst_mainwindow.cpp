@@ -151,6 +151,57 @@ private slots:
         QVERIFY(third->layout.children[0].panel->id != made.layout.children[0].panel->id);
     }
 
+    // From the menu, from a tab's menu, from the list, and from a window of its own.
+    void duplicating()
+    {
+        start();
+        const QString first = window->current();
+        const QString last = window->store().add(named("Last", panelCell("a")));
+        window->openDashboard(last);
+        window->openDashboard(first);
+        const auto nameAt = [&](int index) {
+            return window->store().find(window->openTabs().value(index))->name;
+        };
+        const QString name = nameAt(0);
+        auto *duplicate = window->findChild<QAction *>("duplicateDashboard");
+        QVERIFY(duplicate->isEnabled());
+        duplicate->trigger();
+        QCOMPARE(window->openTabs().size(), 3);
+        QCOMPARE(window->current(), window->openTabs().at(1)); // beside the first one
+        QCOMPARE(nameAt(1), name + " 2");
+        QVERIFY(!window->locks().isUnlocked(window->current()));
+
+        // Of the tab under the mouse, not the current one.
+        const QPoint at = tabBar()->tabRect(2).center();
+        QContextMenuEvent event(QContextMenuEvent::Mouse, at, tabBar()->mapToGlobal(at));
+        QApplication::sendEvent(tabBar(), &event);
+        auto *menu = tabBar()->findChild<QMenu *>("dashboardTabMenu");
+        QVERIFY(menu);
+        for (QAction *action : menu->actions()) {
+            if (action->text() == duplicate->text())
+                action->trigger();
+        }
+        menu->close();
+        QTRY_COMPARE(window->openTabs().size(), 4);
+        QCOMPARE(nameAt(3), QStringLiteral("Last 2"));
+
+        QTimer::singleShot(0, this, [&] {
+            auto *list = window->findChild<DashboardsDialog *>();
+            QVERIFY(list);
+            list->findChild<QListWidget *>()->setCurrentRow(3);
+            list->findChild<QPushButton *>("duplicateButton")->click();
+        });
+        window->showDashboards();
+        QCOMPARE(window->openTabs().size(), 5);
+        QCOMPARE(nameAt(4), QStringLiteral("Last 3"));
+
+        window->detach(last);
+        QVERIFY(detachedWindow());
+        detachedWindow()->findChild<QAction *>("duplicateDashboard")->trigger();
+        QCOMPARE(window->detached(), QStringList{last});
+        QCOMPARE(window->store().find(window->current())->name, QStringLiteral("Last 4"));
+    }
+
     void editing()
     {
         start();

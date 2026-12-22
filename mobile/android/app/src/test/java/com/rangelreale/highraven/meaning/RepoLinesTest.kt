@@ -52,6 +52,26 @@ class RepoLinesTest {
     }
 
     @Test
+    fun aRowCanHaveOnlyTheRepositoryOrOnlyThePullRequest() {
+        assertEquals(several.repoBrief, several.repoBrief(repositories = true, pulls = true))
+        assertNull(several.repoBrief(repositories = false, pulls = false))
+        assertEquals(3, several.repoBrief(repositories = false, pulls = true)?.pull?.number)
+        val place = checkNotNull(several.repoBrief(repositories = true, pulls = false))
+        assertEquals(Triple("shop", null, 0), Triple(place.line.name, place.pull, place.others))
+
+        // A branch without a pull request: its checks only while they run or when they failed.
+        fun branch(checks: String) = session(
+            """
+            {"id": "a", "repos": [{"dir": ".", "repo": "github.com/example/shop", "branch": "main"}],
+             "forge": [{"dir": ".", "repo": "github.com/example/shop", "commit": {"sha": "a", "checks": $checks}}]}
+            """,
+        ).repoBrief(repositories = false, pulls = true)
+        assertEquals("shop", branch("""{"total": 2, "passed": 1, "running": 1}""")?.line?.name)
+        assertEquals("shop", branch("""{"total": 2, "passed": 1, "failed": 1}""")?.line?.name)
+        assertNull(branch("""{"total": 2, "passed": 2}"""))
+    }
+
+    @Test
     fun aRepositoryWithoutAPullRequestGivesWayToOneThatHasIt() {
         val session = session(
             """

@@ -146,6 +146,10 @@ void PanelSettingsDialog::showSettings()
         m_summaries = addSwitch(form, tr("Show summaries"), u"summaries"_s, m_settings.summaries);
         m_repositories = addSwitch(form, tr("Show repositories and branches"), u"repositories"_s,
                                    m_settings.repositories);
+        m_pulls =
+            addSwitch(form, tr("Show pull requests and checks"), u"pulls"_s, m_settings.pulls);
+        m_pulls->setToolTip(tr("Without the repositories and branches, they are beside the "
+                               "session's title."));
         m_ended = addSwitch(form, tr("Show ended sessions"), u"ended"_s, m_settings.ended);
         m_archived =
             addSwitch(form, tr("Show archived sessions"), u"archived"_s, m_settings.archived);
@@ -352,6 +356,7 @@ SessionListSettings PanelSettingsDialog::settings() const
         settings.tasks = m_tasks->isChecked();
         settings.summaries = m_summaries->isChecked();
         settings.repositories = m_repositories->isChecked();
+        settings.pulls = m_pulls->isChecked();
         settings.ended = m_ended->isChecked();
         settings.archived = m_archived->isChecked();
     }

@@ -96,6 +96,7 @@ private fun SessionsForm(
             SwitchRow(stringResource(R.string.form_tasks), settings.tasks) { isOn -> onChange { it.copy(tasks = isOn) } }
             SwitchRow(stringResource(R.string.form_summaries), settings.summaries) { isOn -> onChange { it.copy(summaries = isOn) } }
             SwitchRow(stringResource(R.string.form_repositories), settings.repositories) { isOn -> onChange { it.copy(repositories = isOn) } }
+            SwitchRow(stringResource(R.string.form_pulls), settings.pulls) { isOn -> onChange { it.copy(pulls = isOn) } }
             SwitchRow(stringResource(R.string.form_ended), settings.ended) { isOn -> onChange { it.copy(ended = isOn) } }
             SwitchRow(stringResource(R.string.form_archived), settings.archived) { isOn -> onChange { it.copy(archived = isOn) } }
         }

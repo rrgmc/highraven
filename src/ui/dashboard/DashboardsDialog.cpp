@@ -57,6 +57,10 @@ DashboardsDialog::DashboardsDialog(DashboardStore &store,
     add(tr("Open"), QStringLiteral("openButton"), true, open)->setDefault(true);
     add(tr("Edit..."), QStringLiteral("editButton"), true,
         [this] { DashboardDialog::edit(m_store, selected(), this); });
+    add(tr("Duplicate"), QStringLiteral("duplicateButton"), true, [this] {
+        if (const QString id = m_store.duplicate(selected()); !id.isEmpty())
+            emit openRequested(id);
+    });
     add(tr("Export..."), QStringLiteral("exportButton"), true,
         [this] { dashboardfiles::exportTo(m_store, selected(), this); });
     add(tr("Delete..."), QStringLiteral("deleteButton"), true, [this] { deleteSelected(); });

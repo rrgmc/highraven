@@ -466,6 +466,14 @@ struct Pictures {
         auto *panel = window.findChild<SessionListPanel *>();
         panel->setSettings({{"group", QJsonArray{"category", "state"}}, {"summaries", false}});
         take(window, "sessions-by-category");
+        panel->setSettings({{"group", QJsonArray()},
+                            {"summaries", false},
+                            {"repositories", false},
+                            {"pulls", true}});
+        take(window, "sessions-pulls-beside");
+        window.resize(560, 800);
+        take(window, "sessions-pulls-beside-narrow");
+        window.resize(1500, 900);
         panel->setSettings(
             {{"group", QJsonArray{"status"}}, {"order", "status"}, {"summaries", false}});
         take(window, "sessions-by-status");

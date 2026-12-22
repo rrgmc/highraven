@@ -30,6 +30,7 @@ signals:
     void newRequested();
     void newStandardRequested();
     void detailsRequested(int index); // also a double click
+    void duplicateRequested(int index);
     void detachRequested(int index);
     void exportRequested(int index);
     void listRequested();

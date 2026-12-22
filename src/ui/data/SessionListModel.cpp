@@ -170,6 +170,7 @@ private:
         row.showsTasks = m_settings.tasks;
         row.showsSummary = m_settings.summaries;
         row.showsRepositories = m_settings.repositories;
+        row.showsPulls = m_settings.pulls;
         row.category = category;
         return row;
     }

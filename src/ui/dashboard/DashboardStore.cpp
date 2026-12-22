@@ -123,6 +123,39 @@ QString DashboardStore::add(Dashboard dashboard)
     return id;
 }
 
+QString DashboardStore::duplicate(const QString &id)
+{
+    const Dashboard *original = find(id);
+    if (!original)
+        return {};
+    Dashboard copy = withNewIds(*original);
+    copy.name = freeName(copy.name);
+    QStringList after; // the copy, and those that were behind the original
+    for (auto it = m_dashboards.rbegin(); it->id != original->id; ++it)
+        after.prepend(it->id);
+    const QString made = add(std::move(copy));
+    after.prepend(made);
+    reorder(after);
+    return made;
+}
+
+QString DashboardStore::freeName(const QString &name) const
+{
+    const auto isFree = [this](const QString &wanted) {
+        return std::ranges::find(m_dashboards, wanted, &Dashboard::name) == m_dashboards.end();
+    };
+    if (isFree(name))
+        return name;
+    // After "Work 2" comes "Work 3", not "Work 2 2".
+    static const QRegularExpression ending(QStringLiteral(" [0-9]{1,3}\\z"));
+    const QString base = QString(name).remove(ending);
+    for (int number = 2;; ++number) {
+        const QString numbered = QStringLiteral("%1 %2").arg(base, QString::number(number));
+        if (isFree(numbered))
+            return numbered;
+    }
+}
+
 void DashboardStore::remove(const QString &id)
 {
     const auto found = std::ranges::find(m_dashboards, id, &Dashboard::id);

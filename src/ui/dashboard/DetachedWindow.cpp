@@ -46,6 +46,9 @@ DetachedWindow::DetachedWindow(const DashboardServices &services, DashboardPage 
     m_actions->fillDashboardMenu(dashboard);
     dashboard->addSeparator();
     dashboard->addAction(m_actions->details());
+    dashboard->addAction(m_actions->duplicate());
+    connect(m_actions, &DashboardActions::duplicateRequested, this,
+            &DetachedWindow::duplicateRequested);
     addMacWindowMenu(this);
 
     auto *tools = new ToolRow(this);

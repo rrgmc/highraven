@@ -30,7 +30,7 @@ class SettingsTest {
             json(
                 """
                 {"filter": {"mood": {"include": ["calm"]}, "project": {"include": ["shop"]}}, "group": ["project"],
-                 "order": "title", "size": {"rows": 3}, "tasks": true, "summaries": true, "repositories": true,
+                 "order": "title", "size": {"rows": 3}, "tasks": true, "summaries": true, "repositories": true, "pulls": true,
                  "ended": false, "archived": false}
                 """,
             ),
@@ -48,6 +48,13 @@ class SettingsTest {
         assertEquals(stored["group"] to stored["order"], folded["group"] to folded["order"])
         val changed = settings.copy(group = listOf(GroupLevel.Machine), order = SessionOrder.Title).toJson()
         assertEquals(json("""{"group": ["machine"], "order": "title"}""").toMap(), changed.filterKeys { it == "group" || it == "order" })
+    }
+
+    /** One saved before the pull requests had a switch keeps its look. */
+    @Test
+    fun thePullRequestsFollowTheRepositoriesUntilTheyAreSaid() {
+        fun pulls(stored: String) = SessionListSettings.fromJson(json(stored)).pulls
+        assertEquals(listOf(true, false, true), listOf("{}", """{"repositories": false}""", """{"repositories": false, "pulls": true}""").map(::pulls))
     }
 
     @Test
@@ -128,6 +135,6 @@ class SettingsTest {
 
     private companion object {
         const val DEFAULT_SWITCHES =
-            """{"tasks": true, "summaries": true, "repositories": true, "ended": true, "archived": false}"""
+            """{"tasks": true, "summaries": true, "repositories": true, "pulls": true, "ended": true, "archived": false}"""
     }
 }
