@@ -143,7 +143,7 @@ internal fun Shell(
                     return@Column
                 }
                 val search = remember(look.search) { SessionSearch(look.search.orEmpty()) }
-                places.SaveableStateProvider(place) {
+                places.SaveableStateProvider(place.name) { // by name, as in App
                     when (place) {
                         Place.Now -> NowScreen(state, search, actions.onOpen)
                         // Null for a moment, as the app starts.

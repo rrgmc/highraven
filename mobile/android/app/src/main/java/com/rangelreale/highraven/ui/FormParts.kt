@@ -120,7 +120,8 @@ private fun Values(field: FilterField, values: List<FilterValue>, filter: Sessio
         style = MaterialTheme.typography.titleSmall,
     )
     if (values.isEmpty()) SmallText(stringResource(R.string.form_none_yet))
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    // With large text a chip is higher than what a finger needs, and leaves no room by itself.
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         values.forEach {
             ValueChip(textOf(field, it.value), dotOf(field, it.value, categories), filter.choiceOf(field, it.value), it.isGone) { onTap(it.value) }
         }
