@@ -1,0 +1,776 @@
+{
+  "about": "How a session of GET /sessions and of the live stream is read. `expected` names only the fields that the case is about, as the wire writes them, and null for one that has nothing.",
+  "cases": [
+    {
+      "name": "every key",
+      "input": {
+        "session": {
+          "id": "claude:s1",
+          "agent": "claude",
+          "agent_version": "2.1.0",
+          "machine": "laptop",
+          "account": "work",
+          "account_id": "0a1b",
+          "account_place": "~/.claude-work",
+          "project": "example/shop",
+          "cwd": "/code/shop",
+          "title": "Add a cart",
+          "title_source": "prompt",
+          "state": "needs_input",
+          "state_since": "2026-12-18T10:30:00.000Z",
+          "state_event": "Stop",
+          "state_origin": "timer",
+          "state_confidence": "inferred",
+          "state_event_at": "2026-12-18T10:29:40.000Z",
+          "needs": {"reason": "approval", "message": "Run the migration?", "tool": "Bash", "subagent_id": "a1", "can_wait": true},
+          "subagents": 2,
+          "wait_pr": "ci",
+          "background": true,
+          "wait_since": "2026-12-18T10:29:00.000Z",
+          "started_at": "2026-12-18T10:00:00.000Z",
+          "last_event_at": "2026-12-18T10:30:00.000Z",
+          "last_prompt_at": "2026-12-18T10:20:00.000Z",
+          "summary": "Adding a cart",
+          "summary_at": "2026-12-18T10:25:00.000Z",
+          "summary_source": "auto",
+          "repos": [
+            {
+              "dir": ".",
+              "repo": "github.com/example/shop",
+              "branch": "cart",
+              "head_sha": "b1b1",
+              "touched_at": "2026-12-18T10:28:00.000Z",
+              "worktree": true,
+              "first_sha": "a1a1"
+            }
+          ],
+          "pulls": [
+            {
+              "url": "https://github.com/example/shop/pull/4",
+              "repo": "github.com/example/shop",
+              "number": 4,
+              "linked_at": "2026-12-18T10:22:00.000Z"
+            }
+          ],
+          "tags": [{"repo": "github.com/example/shop", "name": "v1.2.0", "linked_at": "2026-12-18T10:23:00.000Z"}],
+          "forge": [
+            {
+              "dir": ".",
+              "repo": "github.com/example/shop",
+              "pulls": [
+                {
+                  "url": "https://github.com/example/shop/pull/4",
+                  "number": 4,
+                  "title": "Add a cart",
+                  "state": "open",
+                  "draft": true,
+                  "head_branch": "cart",
+                  "head_sha": "b1b1",
+                  "review": "approved",
+                  "mergeable": "mergeable",
+                  "merge_queue": 2,
+                  "checks": {
+                    "state": "failed",
+                    "total": 6,
+                    "passed": 2,
+                    "failed": 1,
+                    "running": 1,
+                    "queued": 1,
+                    "skipped": 1,
+                    "failing": [{"name": "lint", "url": "https://ci.example.com/run/1"}],
+                    "eta_seconds": 180
+                  },
+                  "polled_at": "2026-12-18T10:29:00.000Z"
+                }
+              ],
+              "commit": {
+                "sha": "b1b1",
+                "default": true,
+                "checks": {"state": "passed", "total": 1, "passed": 1},
+                "polled_at": "2026-12-18T10:29:00.000Z"
+              },
+              "tags": [
+                {
+                  "name": "v1.2.0",
+                  "url": "https://github.com/example/shop/releases/tag/v1.2.0",
+                  "sha": "c1c1",
+                  "checks": {"state": "running", "total": 2, "passed": 1, "running": 1},
+                  "polled_at": "2026-12-18T10:29:00.000Z"
+                }
+              ]
+            }
+          ],
+          "tokens": {"model": "large", "context": 252000, "window": 1000000, "input": 1200, "cache_write": 3400, "cache_read": 5600, "output": 7800},
+          "open": {
+            "web": "https://claude.ai/code/session_01AB",
+            "app": "claude://claude.ai/code/session_01AB",
+            "local": "claude://claude.ai/epitaxy/local_1a-2b"
+          },
+          "tasks": [
+            {"text": "Look", "status": "completed"},
+            {"text": "Build", "status": "in_progress", "started_at": "2026-12-18T10:27:00.000Z"},
+            {"text": "Test", "status": "pending"},
+            {"text": "Ask", "status": "failed"}
+          ],
+          "tasks_at": "2026-12-18T10:27:00.000Z",
+          "tasks_since": "2026-12-18T10:20:00.000Z",
+          "compacted_at": "2026-12-18T10:26:00.000Z",
+          "unreadable": ["tokens"],
+          "status": {"kind": "needs_you"},
+          "status_after_work": {"kind": "pr_blocked", "reason": "checks_failed", "pull": "https://github.com/example/shop/pull/4"},
+          "stuck": true,
+          "stale": true,
+          "archived": true,
+          "category": {"id": 3, "name": "Work", "colour": "#0d6efd", "source": "manual"},
+          "worked_seconds": 600,
+          "waiting_seconds": 60,
+          "idle_seconds": 6,
+          "background_seconds": 30
+        }
+      },
+      "expected": {
+        "id": "claude:s1",
+        "agent": "claude",
+        "agent_version": "2.1.0",
+        "machine": "laptop",
+        "account": "work",
+        "account_id": "0a1b",
+        "account_place": "~/.claude-work",
+        "project": "example/shop",
+        "cwd": "/code/shop",
+        "title": "Add a cart",
+        "title_source": "prompt",
+        "state": "needs_input",
+        "state_since": "2026-12-18T10:30:00.000Z",
+        "state_event": "Stop",
+        "state_origin": "timer",
+        "state_confidence": "inferred",
+        "state_event_at": "2026-12-18T10:29:40.000Z",
+        "needs": {"reason": "approval", "message": "Run the migration?", "tool": "Bash", "subagent_id": "a1", "can_wait": true},
+        "subagents": 2,
+        "wait_pr": "ci",
+        "background": true,
+        "wait_since": "2026-12-18T10:29:00.000Z",
+        "started_at": "2026-12-18T10:00:00.000Z",
+        "last_event_at": "2026-12-18T10:30:00.000Z",
+        "last_prompt_at": "2026-12-18T10:20:00.000Z",
+        "summary": "Adding a cart",
+        "summary_at": "2026-12-18T10:25:00.000Z",
+        "summary_source": "auto",
+        "repos": [
+          {
+            "dir": ".",
+            "repo": "github.com/example/shop",
+            "branch": "cart",
+            "head_sha": "b1b1",
+            "touched_at": "2026-12-18T10:28:00.000Z",
+            "worktree": true,
+            "first_sha": "a1a1"
+          }
+        ],
+        "pulls": [
+          {"url": "https://github.com/example/shop/pull/4", "repo": "github.com/example/shop", "number": 4, "linked_at": "2026-12-18T10:22:00.000Z"}
+        ],
+        "tags": [{"repo": "github.com/example/shop", "name": "v1.2.0", "linked_at": "2026-12-18T10:23:00.000Z"}],
+        "forge": [
+          {
+            "dir": ".",
+            "repo": "github.com/example/shop",
+            "pulls": [
+              {
+                "url": "https://github.com/example/shop/pull/4",
+                "number": 4,
+                "title": "Add a cart",
+                "state": "open",
+                "draft": true,
+                "head_branch": "cart",
+                "head_sha": "b1b1",
+                "review": "approved",
+                "mergeable": "mergeable",
+                "merge_queue": 2,
+                "checks": {
+                  "state": "failed",
+                  "total": 6,
+                  "passed": 2,
+                  "failed": 1,
+                  "running": 1,
+                  "queued": 1,
+                  "skipped": 1,
+                  "failing": [{"name": "lint", "url": "https://ci.example.com/run/1"}],
+                  "eta_seconds": 180
+                },
+                "polled_at": "2026-12-18T10:29:00.000Z"
+              }
+            ],
+            "commit": {
+              "sha": "b1b1",
+              "default": true,
+              "checks": {"state": "passed", "total": 1, "passed": 1},
+              "polled_at": "2026-12-18T10:29:00.000Z"
+            },
+            "tags": [
+              {
+                "name": "v1.2.0",
+                "url": "https://github.com/example/shop/releases/tag/v1.2.0",
+                "sha": "c1c1",
+                "checks": {"state": "running", "total": 2, "passed": 1, "running": 1},
+                "polled_at": "2026-12-18T10:29:00.000Z"
+              }
+            ]
+          }
+        ],
+        "tokens": {"model": "large", "context": 252000, "window": 1000000, "input": 1200, "cache_write": 3400, "cache_read": 5600, "output": 7800},
+        "open": {
+          "web": "https://claude.ai/code/session_01AB",
+          "app": "claude://claude.ai/code/session_01AB",
+          "local": "claude://claude.ai/epitaxy/local_1a-2b"
+        },
+        "tasks": [
+          {"text": "Look", "status": "completed"},
+          {"text": "Build", "status": "in_progress", "started_at": "2026-12-18T10:27:00.000Z"},
+          {"text": "Test", "status": "pending"},
+          {"text": "Ask", "status": "failed"}
+        ],
+        "tasks_at": "2026-12-18T10:27:00.000Z",
+        "tasks_since": "2026-12-18T10:20:00.000Z",
+        "compacted_at": "2026-12-18T10:26:00.000Z",
+        "unreadable": ["tokens"],
+        "status": {"kind": "needs_you"},
+        "status_after_work": {"kind": "pr_blocked", "reason": "checks_failed", "pull": "https://github.com/example/shop/pull/4"},
+        "stuck": true,
+        "stale": true,
+        "archived": true,
+        "category": {"id": 3, "name": "Work", "colour": "#0d6efd", "source": "manual"},
+        "worked_seconds": 600,
+        "waiting_seconds": 60,
+        "idle_seconds": 6,
+        "background_seconds": 30
+      }
+    },
+    {
+      "name": "missing keys are nothing",
+      "input": {"session": {"id": "claude:s1"}},
+      "expected": {
+        "id": "claude:s1",
+        "title": null,
+        "project": null,
+        "machine": null,
+        "account": null,
+        "state": "unknown",
+        "state_since": null,
+        "last_event_at": null,
+        "needs": null,
+        "subagents": null,
+        "background": null,
+        "wait_pr": null,
+        "summary": null,
+        "repos": null,
+        "pulls": null,
+        "tags": null,
+        "forge": null,
+        "tokens": null,
+        "open": null,
+        "tasks": null,
+        "status_after_work": null,
+        "stuck": null,
+        "stale": null,
+        "archived": null,
+        "category": {"id": 0, "source": "none"},
+        "worked_seconds": null
+      }
+    },
+    {
+      "name": "null is as if the key were missing",
+      "input": {
+        "session": {
+          "id": "claude:s1",
+          "title": null,
+          "state": null,
+          "last_event_at": null,
+          "needs": null,
+          "repos": null,
+          "tokens": null,
+          "open": null,
+          "stuck": null,
+          "category": null,
+          "worked_seconds": null
+        }
+      },
+      "expected": {
+        "id": "claude:s1",
+        "title": null,
+        "state": "unknown",
+        "last_event_at": null,
+        "needs": null,
+        "repos": null,
+        "tokens": null,
+        "open": null,
+        "stuck": null,
+        "category": {"id": 0, "source": "none"},
+        "worked_seconds": null
+      }
+    },
+    {
+      "name": "a value of another type is as if the key were missing",
+      "why": "One odd value must not lose the session, or the whole list.",
+      "input": {
+        "session": {
+          "id": "claude:s1",
+          "title": 5,
+          "state": ["working"],
+          "subagents": "two",
+          "stuck": "yes",
+          "needs": "an answer",
+          "repos": {"dir": "."},
+          "tasks": "none",
+          "worked_seconds": "60"
+        }
+      },
+      "expected": {
+        "id": "claude:s1",
+        "title": null,
+        "state": "unknown",
+        "subagents": null,
+        "stuck": null,
+        "needs": null,
+        "repos": null,
+        "tasks": null,
+        "worked_seconds": null
+      }
+    },
+    {
+      "name": "unknown keys change nothing",
+      "input": {
+        "session": {
+          "id": "claude:s1",
+          "state": "working",
+          "mood": "calm",
+          "title": "Add a cart",
+          "weather": {"state": "ended"},
+          "repos": [{"dir": ".", "branch": "cart", "colour": "blue"}],
+          "category": {"id": 3, "name": "Work", "colour": "#0d6efd", "source": "project", "icon": "case"}
+        }
+      },
+      "expected": {
+        "id": "claude:s1",
+        "state": "working",
+        "title": "Add a cart",
+        "repos": [{"dir": ".", "branch": "cart"}],
+        "category": {"id": 3, "name": "Work", "colour": "#0d6efd", "source": "project"}
+      }
+    },
+    {
+      "name": "a state of a newer collector is unknown",
+      "input": {"session": {"id": "claude:s1", "state": "dreaming"}},
+      "expected": {"state": "unknown"}
+    },
+    {"name": "states are compared letter by letter", "input": {"session": {"id": "claude:s1", "state": "Working"}}, "expected": {"state": "unknown"}},
+    {
+      "name": "other words of a newer collector",
+      "input": {
+        "session": {
+          "id": "claude:s1",
+          "state": "needs_input",
+          "state_confidence": "sure",
+          "title_source": "dream",
+          "summary": "Adding a cart",
+          "summary_source": "dream",
+          "needs": {"reason": "claude:elicitation"},
+          "tasks": [{"text": "Build", "status": "paused"}],
+          "category": {"id": 3, "name": "Work", "colour": "#0d6efd", "source": "moon"}
+        }
+      },
+      "expected": {
+        "state": "needs_input",
+        "state_confidence": null,
+        "title_source": null,
+        "summary": "Adding a cart",
+        "summary_source": null,
+        "needs": {"reason": "claude:elicitation"},
+        "tasks": [{"text": "Build", "status": "pending"}],
+        "category": {"id": 3, "name": "Work", "colour": "#0d6efd", "source": "none"}
+      }
+    },
+    {
+      "name": "a wait without a reason has another one",
+      "input": {"session": {"id": "claude:s1", "state": "needs_input", "needs": {}}},
+      "expected": {"needs": {"reason": "other"}}
+    },
+    {
+      "name": "a question is one line",
+      "input": {
+        "session": {
+          "id": "claude:s1",
+          "state": "needs_input",
+          "needs": {"reason": "question", "message": "  Which one?\n\n\t- the first\r\n - the second \u0007"}
+        }
+      },
+      "expected": {"needs": {"reason": "question", "message": "Which one? - the first - the second"}}
+    },
+    {
+      "name": "a question of 300 characters is whole",
+      "input": {
+        "session": {
+          "id": "claude:s1",
+          "needs": {
+            "reason": "question",
+            "message": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          }
+        }
+      },
+      "expected": {
+        "needs": {
+          "reason": "question",
+          "message": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        }
+      }
+    },
+    {
+      "name": "a longer question is cut to 300",
+      "input": {
+        "session": {
+          "id": "claude:s1",
+          "needs": {
+            "reason": "question",
+            "message": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          }
+        }
+      },
+      "expected": {
+        "needs": {
+          "reason": "question",
+          "message": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa…"
+        }
+      }
+    },
+    {
+      "name": "an emoji counts as one character",
+      "why": "It takes two places in the texts of Kotlin and C++.",
+      "input": {
+        "session": {
+          "id": "claude:s1",
+          "needs": {
+            "reason": "question",
+            "message": "🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          }
+        }
+      },
+      "expected": {
+        "needs": {
+          "reason": "question",
+          "message": "🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉🦉aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        }
+      }
+    },
+    {
+      "name": "an emoji is not cut in half",
+      "input": {
+        "session": {
+          "id": "claude:s1",
+          "needs": {
+            "reason": "question",
+            "message": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa🦉🦉🦉"
+          }
+        }
+      },
+      "expected": {
+        "needs": {
+          "reason": "question",
+          "message": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa🦉…"
+        }
+      }
+    },
+    {
+      "name": "times in other forms",
+      "input": {
+        "session": {
+          "id": "claude:s1",
+          "state_since": "2026-12-18T10:30:00Z",
+          "started_at": "2026-12-18T10:30:00.5Z",
+          "last_event_at": "2026-12-18T10:30:00.123987Z",
+          "last_prompt_at": "2026-12-18T10:30:00+02:00",
+          "summary_at": "2026-12-31T22:15:00.000-03:30"
+        }
+      },
+      "expected": {
+        "state_since": "2026-12-18T10:30:00.000Z",
+        "started_at": "2026-12-18T10:30:00.500Z",
+        "last_event_at": "2026-12-18T10:30:00.123Z",
+        "last_prompt_at": "2026-12-18T08:30:00.000Z",
+        "summary_at": "2027-01-01T01:45:00.000Z"
+      }
+    },
+    {
+      "name": "what is not a time is nothing",
+      "input": {
+        "session": {
+          "id": "claude:s1",
+          "state_since": "yesterday",
+          "started_at": "2026-12-18",
+          "last_event_at": "2026-02-30T10:30:00Z",
+          "last_prompt_at": "2026-12-18T10:30:00",
+          "summary_at": "2026-12-18T24:00:00Z",
+          "wait_since": 1766053800
+        }
+      },
+      "expected": {"state_since": null, "started_at": null, "last_event_at": null, "last_prompt_at": null, "summary_at": null, "wait_since": null}
+    },
+    {
+      "name": "a task without a text is left out",
+      "input": {
+        "session": {
+          "id": "claude:s1",
+          "tasks": [{"text": " \n", "status": "completed"}, {"status": "pending"}, {"text": "Build  the\ncart", "status": "pending"}],
+          "tasks_at": "2026-12-18T11:55:00.000Z"
+        }
+      },
+      "expected": {"tasks": [{"text": "Build the cart", "status": "pending"}], "tasks_at": "2026-12-18T11:55:00.000Z"}
+    },
+    {
+      "name": "only the task in progress has a start",
+      "input": {
+        "session": {
+          "id": "claude:s1",
+          "tasks": [
+            {"text": "Look", "status": "completed", "started_at": "2026-12-18T11:51:00.000Z"},
+            {"text": "Build", "status": "in_progress", "started_at": "2026-12-18T11:55:00.000Z"},
+            {"text": "Test", "status": "pending", "started_at": "2026-12-18T11:55:00.000Z"}
+          ]
+        }
+      },
+      "expected": {
+        "tasks": [
+          {"text": "Look", "status": "completed"},
+          {"text": "Build", "status": "in_progress", "started_at": "2026-12-18T11:55:00.000Z"},
+          {"text": "Test", "status": "pending"}
+        ]
+      }
+    },
+    {
+      "name": "a task of over 160 characters is cut",
+      "input": {
+        "session": {
+          "id": "claude:s1",
+          "tasks": [
+            {
+              "text": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+              "status": "pending"
+            }
+          ]
+        }
+      },
+      "expected": {
+        "tasks": [
+          {
+            "text": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb…",
+            "status": "pending"
+          }
+        ]
+      }
+    },
+    {
+      "name": "at most 30 tasks",
+      "input": {
+        "session": {
+          "id": "claude:s1",
+          "tasks": [
+            {"text": "Step 1", "status": "pending"},
+            {"text": "Step 2", "status": "pending"},
+            {"text": "Step 3", "status": "pending"},
+            {"text": "Step 4", "status": "pending"},
+            {"text": "Step 5", "status": "pending"},
+            {"text": "Step 6", "status": "pending"},
+            {"text": "Step 7", "status": "pending"},
+            {"text": "Step 8", "status": "pending"},
+            {"text": "Step 9", "status": "pending"},
+            {"text": "Step 10", "status": "pending"},
+            {"text": "Step 11", "status": "pending"},
+            {"text": "Step 12", "status": "pending"},
+            {"text": "Step 13", "status": "pending"},
+            {"text": "Step 14", "status": "pending"},
+            {"text": "Step 15", "status": "pending"},
+            {"text": "Step 16", "status": "pending"},
+            {"text": "Step 17", "status": "pending"},
+            {"text": "Step 18", "status": "pending"},
+            {"text": "Step 19", "status": "pending"},
+            {"text": "Step 20", "status": "pending"},
+            {"text": "Step 21", "status": "pending"},
+            {"text": "Step 22", "status": "pending"},
+            {"text": "Step 23", "status": "pending"},
+            {"text": "Step 24", "status": "pending"},
+            {"text": "Step 25", "status": "pending"},
+            {"text": "Step 26", "status": "pending"},
+            {"text": "Step 27", "status": "pending"},
+            {"text": "Step 28", "status": "pending"},
+            {"text": "Step 29", "status": "pending"},
+            {"text": "Step 30", "status": "pending"},
+            {"text": "Step 31", "status": "pending"}
+          ]
+        }
+      },
+      "expected": {
+        "tasks": [
+          {"text": "Step 1", "status": "pending"},
+          {"text": "Step 2", "status": "pending"},
+          {"text": "Step 3", "status": "pending"},
+          {"text": "Step 4", "status": "pending"},
+          {"text": "Step 5", "status": "pending"},
+          {"text": "Step 6", "status": "pending"},
+          {"text": "Step 7", "status": "pending"},
+          {"text": "Step 8", "status": "pending"},
+          {"text": "Step 9", "status": "pending"},
+          {"text": "Step 10", "status": "pending"},
+          {"text": "Step 11", "status": "pending"},
+          {"text": "Step 12", "status": "pending"},
+          {"text": "Step 13", "status": "pending"},
+          {"text": "Step 14", "status": "pending"},
+          {"text": "Step 15", "status": "pending"},
+          {"text": "Step 16", "status": "pending"},
+          {"text": "Step 17", "status": "pending"},
+          {"text": "Step 18", "status": "pending"},
+          {"text": "Step 19", "status": "pending"},
+          {"text": "Step 20", "status": "pending"},
+          {"text": "Step 21", "status": "pending"},
+          {"text": "Step 22", "status": "pending"},
+          {"text": "Step 23", "status": "pending"},
+          {"text": "Step 24", "status": "pending"},
+          {"text": "Step 25", "status": "pending"},
+          {"text": "Step 26", "status": "pending"},
+          {"text": "Step 27", "status": "pending"},
+          {"text": "Step 28", "status": "pending"},
+          {"text": "Step 29", "status": "pending"},
+          {"text": "Step 30", "status": "pending"}
+        ]
+      }
+    },
+    {
+      "name": "the times of a list are nothing without it",
+      "input": {"session": {"id": "claude:s1", "tasks": [], "tasks_at": "2026-12-18T11:55:00.000Z", "tasks_since": "2026-12-18T11:51:00.000Z"}},
+      "expected": {"tasks": null, "tasks_at": null, "tasks_since": null}
+    },
+    {
+      "name": "a tag with an odd name is left out",
+      "input": {
+        "session": {
+          "id": "claude:s1",
+          "tags": [
+            {"repo": "github.com/example/shop", "name": "v1.2.0"},
+            {"repo": "github.com/example/shop", "name": "../v1"},
+            {"repo": "github.com/example/shop", "name": "v1 beta"},
+            {"repo": "github.com/example/shop", "name": "-v1"},
+            {"repo": "github.com/example/shop", "name": "v1.lock"},
+            {"repo": "github.com/shop", "name": "v1"},
+            {"repo": "github.com/../shop", "name": "v1"},
+            {"repo": "github.com/example/shop", "name": "release/v2+1"}
+          ]
+        }
+      },
+      "expected": {"tags": [{"repo": "github.com/example/shop", "name": "v1.2.0"}, {"repo": "github.com/example/shop", "name": "release/v2+1"}]}
+    },
+    {
+      "name": "a link of an unknown form is dropped alone",
+      "why": "link.json has every form.",
+      "input": {
+        "session": {
+          "id": "claude:s1",
+          "open": {"web": "https://claude.ai/code/session_01AB", "app": "claude://claude.ai/new?q=hello", "local": "file:///etc/passwd"}
+        }
+      },
+      "expected": {"open": {"web": "https://claude.ai/code/session_01AB"}}
+    },
+    {
+      "name": "counts below zero are zero",
+      "input": {
+        "session": {
+          "id": "claude:s1",
+          "tokens": {"model": "large", "context": -1, "output": 5},
+          "forge": [
+            {
+              "dir": ".",
+              "repo": "github.com/example/shop",
+              "pulls": [
+                {
+                  "url": "https://github.com/example/shop/pull/4",
+                  "number": 4,
+                  "state": "open",
+                  "merge_queue": -1,
+                  "checks": {"state": "passed", "passed": 3, "failed": -2}
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "expected": {
+        "tokens": {"model": "large", "output": 5},
+        "forge": [
+          {
+            "dir": ".",
+            "repo": "github.com/example/shop",
+            "pulls": [{"url": "https://github.com/example/shop/pull/4", "number": 4, "state": "open", "checks": {"state": "passed", "passed": 3}}]
+          }
+        ]
+      }
+    },
+    {
+      "name": "numbers over 32 bits",
+      "input": {"session": {"id": "claude:s1", "tokens": {"cache_read": 5000000000}, "worked_seconds": 3000000000}},
+      "expected": {"tokens": {"cache_read": 5000000000}, "worked_seconds": 3000000000}
+    },
+    {
+      "name": "checks that end now are not those of an unknown end",
+      "input": {
+        "session": {
+          "id": "claude:s1",
+          "forge": [
+            {
+              "repo": "github.com/example/shop",
+              "pulls": [
+                {
+                  "url": "https://github.com/example/shop/pull/4",
+                  "number": 4,
+                  "state": "open",
+                  "checks": {"state": "running", "running": 1, "eta_seconds": 0}
+                },
+                {"url": "https://github.com/example/shop/pull/5", "number": 5, "state": "open", "checks": {"state": "running", "running": 1}}
+              ]
+            }
+          ]
+        }
+      },
+      "expected": {
+        "forge": [
+          {
+            "repo": "github.com/example/shop",
+            "pulls": [
+              {
+                "url": "https://github.com/example/shop/pull/4",
+                "number": 4,
+                "state": "open",
+                "checks": {"state": "running", "running": 1, "eta_seconds": 0}
+              },
+              {"url": "https://github.com/example/shop/pull/5", "number": 5, "state": "open", "checks": {"state": "running", "running": 1}}
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "a category put there by hand can be none",
+      "input": {"session": {"id": "claude:s1", "category": {"id": 0, "source": "manual"}}},
+      "expected": {"category": {"id": 0, "source": "manual"}}
+    },
+    {
+      "name": "a second status of a newer collector is dropped",
+      "input": {
+        "session": {
+          "id": "claude:s1",
+          "state": "working",
+          "status": {"kind": "working"},
+          "status_after_work": {"kind": "dreaming", "pull": "https://github.com/example/shop/pull/4"}
+        }
+      },
+      "expected": {"status": {"kind": "working"}, "status_after_work": null}
+    }
+  ]
+}

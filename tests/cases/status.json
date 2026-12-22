@@ -1,0 +1,1796 @@
+{
+  "about": "Whose move it is, once the session is read: its status, the second one beside it when there is one, and whether it depends on me.",
+  "cases": [
+    {
+      "name": "the collector says needs_you",
+      "input": {"session": {"id": "claude:s1", "state": "needs_input", "status": {"kind": "needs_you"}}},
+      "expected": {"status": {"kind": "needs_you"}, "depends_on_me": true}
+    },
+    {
+      "name": "the collector says pr_blocked",
+      "input": {
+        "session": {
+          "id": "claude:s1",
+          "state": "ready",
+          "status": {"kind": "pr_blocked", "reason": "conflict", "pull": "https://github.com/example/shop/pull/8"}
+        }
+      },
+      "expected": {"status": {"kind": "pr_blocked", "reason": "conflict", "pull": "https://github.com/example/shop/pull/8"}, "depends_on_me": true}
+    },
+    {
+      "name": "the collector says ready_to_merge",
+      "input": {
+        "session": {"id": "claude:s1", "state": "ready", "status": {"kind": "ready_to_merge", "pull": "https://github.com/example/shop/pull/8"}}
+      },
+      "expected": {"status": {"kind": "ready_to_merge", "pull": "https://github.com/example/shop/pull/8"}, "depends_on_me": true}
+    },
+    {
+      "name": "the collector says your_turn",
+      "input": {
+        "session": {
+          "id": "claude:s1",
+          "state": "ready",
+          "status": {"kind": "your_turn", "reason": "draft", "pull": "https://github.com/example/shop/pull/8"}
+        }
+      },
+      "expected": {"status": {"kind": "your_turn", "reason": "draft", "pull": "https://github.com/example/shop/pull/8"}, "depends_on_me": true}
+    },
+    {
+      "name": "the collector says not_landed",
+      "input": {"session": {"id": "claude:s1", "state": "ready", "status": {"kind": "not_landed", "reason": "no_pr", "branch": "cart"}}},
+      "expected": {"status": {"kind": "not_landed", "reason": "no_pr", "branch": "cart"}, "depends_on_me": true}
+    },
+    {
+      "name": "the collector says merged",
+      "input": {"session": {"id": "claude:s1", "state": "ready", "status": {"kind": "merged", "pull": "https://github.com/example/shop/pull/8"}}},
+      "expected": {"status": {"kind": "merged", "pull": "https://github.com/example/shop/pull/8"}, "depends_on_me": false}
+    },
+    {
+      "name": "the collector says waiting",
+      "input": {
+        "session": {
+          "id": "claude:s1",
+          "state": "ready",
+          "status": {"kind": "waiting", "reason": "queue", "pull": "https://github.com/example/shop/pull/8"}
+        }
+      },
+      "expected": {"status": {"kind": "waiting", "reason": "queue", "pull": "https://github.com/example/shop/pull/8"}, "depends_on_me": false}
+    },
+    {
+      "name": "the collector says working",
+      "input": {"session": {"id": "claude:s1", "state": "working", "status": {"kind": "working"}}},
+      "expected": {"status": {"kind": "working"}, "depends_on_me": false}
+    },
+    {
+      "name": "the collector says idle",
+      "input": {"session": {"id": "claude:s1", "state": "ready", "status": {"kind": "idle"}}},
+      "expected": {"status": {"kind": "idle"}, "depends_on_me": false}
+    },
+    {
+      "name": "the collector says ended",
+      "input": {"session": {"id": "claude:s1", "state": "ended", "status": {"kind": "ended"}}},
+      "expected": {"status": {"kind": "ended"}, "depends_on_me": false}
+    },
+    {
+      "name": "the collector's word counts, not the rules here",
+      "why": "Its rules can be newer.",
+      "input": {"session": {"id": "claude:s1", "state": "working", "status": {"kind": "merged", "pull": "https://github.com/example/shop/pull/8"}}},
+      "expected": {"status": {"kind": "merged", "pull": "https://github.com/example/shop/pull/8"}, "depends_on_me": false}
+    },
+    {
+      "name": "your_turn of an older collector",
+      "why": "Until its M19 it said so of every finished turn.",
+      "input": {"session": {"id": "claude:s1", "state": "ready", "status": {"kind": "your_turn"}}},
+      "expected": {"status": {"kind": "your_turn"}, "depends_on_me": true}
+    },
+    {
+      "name": "a reason of a newer collector is none",
+      "input": {
+        "session": {
+          "id": "claude:s1",
+          "state": "ready",
+          "status": {"kind": "waiting", "reason": "moon", "pull": "https://github.com/example/shop/pull/8"}
+        }
+      },
+      "expected": {"status": {"kind": "waiting", "pull": "https://github.com/example/shop/pull/8"}, "depends_on_me": false}
+    },
+    {
+      "name": "a kind of a newer collector is worked out here",
+      "input": {
+        "session": {
+          "id": "claude:s1",
+          "state": "ready",
+          "last_prompt_at": "2026-12-18T11:30:00.000Z",
+          "repos": [
+            {
+              "dir": ".",
+              "repo": "github.com/example/shop",
+              "branch": "cart",
+              "head_sha": "b1",
+              "touched_at": "2026-12-18T11:30:00.000Z",
+              "worktree": true,
+              "first_sha": "a1"
+            }
+          ],
+          "forge": [
+            {
+              "dir": ".",
+              "repo": "github.com/example/shop",
+              "pulls": [
+                {
+                  "url": "https://github.com/example/shop/pull/8",
+                  "number": 8,
+                  "state": "open",
+                  "mergeable": "conflicting",
+                  "checks": {"state": "passed", "total": 3, "passed": 3}
+                }
+              ]
+            }
+          ],
+          "status": {"kind": "dreaming", "reason": "moon", "pull": "https://github.com/example/shop/pull/8"}
+        }
+      },
+      "expected": {"status": {"kind": "pr_blocked", "reason": "conflict", "pull": "https://github.com/example/shop/pull/8"}, "depends_on_me": true}
+    },
+    {
+      "name": "possibly stuck depends on me",
+      "input": {"session": {"id": "claude:s1", "state": "working", "stuck": true, "status": {"kind": "working"}}},
+      "expected": {"status": {"kind": "working"}, "depends_on_me": true}
+    },
+    {
+      "name": "possibly stuck in the background depends on me",
+      "input": {"session": {"id": "claude:s1", "state": "background", "subagents": 1, "stuck": true, "status": {"kind": "working"}}},
+      "expected": {"status": {"kind": "working"}, "depends_on_me": true}
+    },
+    {
+      "name": "an ended session is not stuck",
+      "input": {"session": {"id": "claude:s1", "state": "ended", "stuck": true, "status": {"kind": "ended"}}},
+      "expected": {"status": {"kind": "ended"}, "depends_on_me": false}
+    },
+    {
+      "name": "a guessed wait depends on me",
+      "input": {"session": {"id": "claude:s1", "state": "needs_input", "state_confidence": "inferred", "status": {"kind": "needs_you"}}},
+      "expected": {"status": {"kind": "needs_you"}, "depends_on_me": true}
+    },
+    {
+      "name": "stale alone does not depend on me",
+      "input": {"session": {"id": "claude:s1", "state": "ready", "stale": true, "status": {"kind": "idle"}}},
+      "expected": {"status": {"kind": "idle"}, "depends_on_me": false}
+    },
+    {
+      "name": "a trouble beside the work does not depend on me",
+      "input": {
+        "session": {
+          "id": "claude:s1",
+          "state": "working",
+          "status": {"kind": "working"},
+          "status_after_work": {"kind": "pr_blocked", "reason": "checks_failed", "pull": "https://github.com/example/shop/pull/8"}
+        }
+      },
+      "expected": {
+        "status": {"kind": "working"},
+        "status_after_work": {"kind": "pr_blocked", "reason": "checks_failed", "pull": "https://github.com/example/shop/pull/8"},
+        "depends_on_me": false
+      }
+    },
+    {
+      "name": "a trouble within a minute of the stop does not depend on me",
+      "input": {
+        "session": {
+          "id": "claude:s1",
+          "state": "ready",
+          "status": {"kind": "idle"},
+          "status_after_work": {"kind": "ready_to_merge", "pull": "https://github.com/example/shop/pull/8"}
+        }
+      },
+      "expected": {
+        "status": {"kind": "idle"},
+        "status_after_work": {"kind": "ready_to_merge", "pull": "https://github.com/example/shop/pull/8"},
+        "depends_on_me": false
+      }
+    },
+    {
+      "name": "a trouble beside a question",
+      "input": {
+        "session": {
+          "id": "claude:s1",
+          "state": "needs_input",
+          "status": {"kind": "needs_you"},
+          "status_after_work": {"kind": "your_turn", "reason": "draft", "pull": "https://github.com/example/shop/pull/8"}
+        }
+      },
+      "expected": {
+        "status": {"kind": "needs_you"},
+        "status_after_work": {"kind": "your_turn", "reason": "draft", "pull": "https://github.com/example/shop/pull/8"},
+        "depends_on_me": true
+      }
+    },
+    {
+      "name": "a blocked pull request beside its wait on CI",
+      "input": {
+        "session": {
+          "id": "claude:s1",
+          "state": "background",
+          "wait_pr": "https://github.com/example/shop/pull/8",
+          "status": {"kind": "waiting", "reason": "checks", "pull": "https://github.com/example/shop/pull/8"},
+          "status_after_work": {"kind": "pr_blocked", "reason": "checks_failed", "pull": "https://github.com/example/shop/pull/8"}
+        }
+      },
+      "expected": {
+        "status": {"kind": "waiting", "reason": "checks", "pull": "https://github.com/example/shop/pull/8"},
+        "status_after_work": {"kind": "pr_blocked", "reason": "checks_failed", "pull": "https://github.com/example/shop/pull/8"},
+        "depends_on_me": false
+      }
+    },
+    {
+      "name": "work without a pull request beside the work",
+      "input": {
+        "session": {
+          "id": "claude:s1",
+          "state": "working",
+          "status": {"kind": "working"},
+          "status_after_work": {"kind": "not_landed", "reason": "not_pushed", "branch": "cart"}
+        }
+      },
+      "expected": {
+        "status": {"kind": "working"},
+        "status_after_work": {"kind": "not_landed", "reason": "not_pushed", "branch": "cart"},
+        "depends_on_me": false
+      }
+    },
+    {
+      "name": "a second status of an unknown kind is none",
+      "input": {"session": {"id": "claude:s1", "state": "working", "status": {"kind": "working"}, "status_after_work": {"kind": "dreaming"}}},
+      "expected": {"status": {"kind": "working"}, "depends_on_me": false}
+    },
+    {
+      "name": "a second status is not worked out here",
+      "why": "An older collector sends none.",
+      "input": {
+        "session": {
+          "id": "claude:s1",
+          "state": "working",
+          "last_prompt_at": "2026-12-18T11:30:00.000Z",
+          "repos": [
+            {
+              "dir": ".",
+              "repo": "github.com/example/shop",
+              "branch": "cart",
+              "head_sha": "b1",
+              "touched_at": "2026-12-18T11:30:00.000Z",
+              "worktree": true,
+              "first_sha": "a1"
+            }
+          ],
+          "forge": [
+            {
+              "dir": ".",
+              "repo": "github.com/example/shop",
+              "pulls": [
+                {
+                  "url": "https://github.com/example/shop/pull/8",
+                  "number": 8,
+                  "state": "open",
+                  "mergeable": "conflicting",
+                  "checks": {"state": "passed", "total": 3, "passed": 3}
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "expected": {"status": {"kind": "working"}, "depends_on_me": false}
+    },
+    {
+      "name": "without a status: needs_input",
+      "input": {"session": {"id": "claude:s1", "state": "needs_input"}},
+      "expected": {"status": {"kind": "needs_you"}, "depends_on_me": true}
+    },
+    {
+      "name": "without a status: error",
+      "input": {"session": {"id": "claude:s1", "state": "error"}},
+      "expected": {"status": {"kind": "needs_you"}, "depends_on_me": true}
+    },
+    {
+      "name": "without a status: working",
+      "input": {"session": {"id": "claude:s1", "state": "working"}},
+      "expected": {"status": {"kind": "working"}, "depends_on_me": false}
+    },
+    {
+      "name": "without a status: background",
+      "input": {"session": {"id": "claude:s1", "state": "background"}},
+      "expected": {"status": {"kind": "working"}, "depends_on_me": false}
+    },
+    {
+      "name": "without a status: ready",
+      "input": {"session": {"id": "claude:s1", "state": "ready"}},
+      "expected": {"status": {"kind": "idle"}, "depends_on_me": false}
+    },
+    {
+      "name": "without a status: idle",
+      "input": {"session": {"id": "claude:s1", "state": "idle"}},
+      "expected": {"status": {"kind": "idle"}, "depends_on_me": false}
+    },
+    {
+      "name": "without a status: ended",
+      "input": {"session": {"id": "claude:s1", "state": "ended"}},
+      "expected": {"status": {"kind": "ended"}, "depends_on_me": false}
+    },
+    {
+      "name": "without a status: unknown",
+      "input": {"session": {"id": "claude:s1", "state": "unknown"}},
+      "expected": {"status": {"kind": "unknown"}, "depends_on_me": false}
+    },
+    {
+      "name": "without a status or a known state",
+      "input": {"session": {"id": "claude:s1", "state": "dreaming"}},
+      "expected": {"status": {"kind": "unknown"}, "depends_on_me": false}
+    },
+    {
+      "name": "merged says more than that it ended",
+      "input": {
+        "session": {
+          "id": "claude:s1",
+          "state": "ended",
+          "last_prompt_at": "2026-12-18T11:30:00.000Z",
+          "repos": [
+            {
+              "dir": ".",
+              "repo": "github.com/example/shop",
+              "branch": "cart",
+              "head_sha": "b1",
+              "touched_at": "2026-12-18T11:30:00.000Z",
+              "worktree": true,
+              "first_sha": "a1"
+            }
+          ],
+          "forge": [
+            {
+              "dir": ".",
+              "repo": "github.com/example/shop",
+              "pulls": [
+                {
+                  "url": "https://github.com/example/shop/pull/8",
+                  "number": 8,
+                  "state": "merged",
+                  "mergeable": "mergeable",
+                  "checks": {"state": "passed", "total": 3, "passed": 3}
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "expected": {"status": {"kind": "merged", "pull": "https://github.com/example/shop/pull/8"}, "depends_on_me": false}
+    },
+    {
+      "name": "merged says less than that it works again",
+      "input": {
+        "session": {
+          "id": "claude:s1",
+          "state": "working",
+          "last_prompt_at": "2026-12-18T11:30:00.000Z",
+          "repos": [
+            {
+              "dir": ".",
+              "repo": "github.com/example/shop",
+              "branch": "cart",
+              "head_sha": "b1",
+              "touched_at": "2026-12-18T11:30:00.000Z",
+              "worktree": true,
+              "first_sha": "a1"
+            }
+          ],
+          "forge": [
+            {
+              "dir": ".",
+              "repo": "github.com/example/shop",
+              "pulls": [
+                {
+                  "url": "https://github.com/example/shop/pull/8",
+                  "number": 8,
+                  "state": "merged",
+                  "mergeable": "mergeable",
+                  "checks": {"state": "passed", "total": 3, "passed": 3}
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "expected": {"status": {"kind": "working"}, "depends_on_me": false}
+    },
+    {
+      "name": "a question comes before a pull request",
+      "input": {
+        "session": {
+          "id": "claude:s1",
+          "state": "needs_input",
+          "last_prompt_at": "2026-12-18T11:30:00.000Z",
+          "repos": [
+            {
+              "dir": ".",
+              "repo": "github.com/example/shop",
+              "branch": "cart",
+              "head_sha": "b1",
+              "touched_at": "2026-12-18T11:30:00.000Z",
+              "worktree": true,
+              "first_sha": "a1"
+            }
+          ],
+          "forge": [
+            {
+              "dir": ".",
+              "repo": "github.com/example/shop",
+              "pulls": [
+                {
+                  "url": "https://github.com/example/shop/pull/8",
+                  "number": 8,
+                  "state": "open",
+                  "mergeable": "conflicting",
+                  "checks": {"state": "passed", "total": 3, "passed": 3}
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "expected": {"status": {"kind": "needs_you"}, "depends_on_me": true}
+    },
+    {
+      "name": "ready to merge",
+      "input": {
+        "session": {
+          "id": "claude:s1",
+          "state": "ready",
+          "last_prompt_at": "2026-12-18T11:30:00.000Z",
+          "repos": [
+            {
+              "dir": ".",
+              "repo": "github.com/example/shop",
+              "branch": "cart",
+              "head_sha": "b1",
+              "touched_at": "2026-12-18T11:30:00.000Z",
+              "worktree": true,
+              "first_sha": "a1"
+            }
+          ],
+          "forge": [
+            {
+              "dir": ".",
+              "repo": "github.com/example/shop",
+              "pulls": [
+                {
+                  "url": "https://github.com/example/shop/pull/8",
+                  "number": 8,
+                  "state": "open",
+                  "mergeable": "mergeable",
+                  "checks": {"state": "passed", "total": 3, "passed": 3}
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "expected": {"status": {"kind": "ready_to_merge", "pull": "https://github.com/example/shop/pull/8"}, "depends_on_me": true}
+    },
+    {
+      "name": "approved",
+      "input": {
+        "session": {
+          "id": "claude:s1",
+          "state": "ready",
+          "last_prompt_at": "2026-12-18T11:30:00.000Z",
+          "repos": [
+            {
+              "dir": ".",
+              "repo": "github.com/example/shop",
+              "branch": "cart",
+              "head_sha": "b1",
+              "touched_at": "2026-12-18T11:30:00.000Z",
+              "worktree": true,
+              "first_sha": "a1"
+            }
+          ],
+          "forge": [
+            {
+              "dir": ".",
+              "repo": "github.com/example/shop",
+              "pulls": [
+                {
+                  "url": "https://github.com/example/shop/pull/8",
+                  "number": 8,
+                  "state": "open",
+                  "mergeable": "mergeable",
+                  "checks": {"state": "passed", "total": 3, "passed": 3},
+                  "review": "approved"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "expected": {"status": {"kind": "ready_to_merge", "pull": "https://github.com/example/shop/pull/8"}, "depends_on_me": true}
+    },
+    {
+      "name": "a check failed while others run",
+      "input": {
+        "session": {
+          "id": "claude:s1",
+          "state": "ready",
+          "last_prompt_at": "2026-12-18T11:30:00.000Z",
+          "repos": [
+            {
+              "dir": ".",
+              "repo": "github.com/example/shop",
+              "branch": "cart",
+              "head_sha": "b1",
+              "touched_at": "2026-12-18T11:30:00.000Z",
+              "worktree": true,
+              "first_sha": "a1"
+            }
+          ],
+          "forge": [
+            {
+              "dir": ".",
+              "repo": "github.com/example/shop",
+              "pulls": [
+                {
+                  "url": "https://github.com/example/shop/pull/8",
+                  "number": 8,
+                  "state": "open",
+                  "mergeable": "mergeable",
+                  "checks": {"state": "failed", "total": 5, "passed": 3, "failed": 1, "running": 1}
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "expected": {
+        "status": {"kind": "pr_blocked", "reason": "checks_failed", "pull": "https://github.com/example/shop/pull/8"},
+        "depends_on_me": true
+      }
+    },
+    {
+      "name": "a conflict while checks run",
+      "input": {
+        "session": {
+          "id": "claude:s1",
+          "state": "ready",
+          "last_prompt_at": "2026-12-18T11:30:00.000Z",
+          "repos": [
+            {
+              "dir": ".",
+              "repo": "github.com/example/shop",
+              "branch": "cart",
+              "head_sha": "b1",
+              "touched_at": "2026-12-18T11:30:00.000Z",
+              "worktree": true,
+              "first_sha": "a1"
+            }
+          ],
+          "forge": [
+            {
+              "dir": ".",
+              "repo": "github.com/example/shop",
+              "pulls": [
+                {
+                  "url": "https://github.com/example/shop/pull/8",
+                  "number": 8,
+                  "state": "open",
+                  "mergeable": "conflicting",
+                  "checks": {"state": "running", "total": 4, "passed": 3, "running": 1}
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "expected": {"status": {"kind": "pr_blocked", "reason": "conflict", "pull": "https://github.com/example/shop/pull/8"}, "depends_on_me": true}
+    },
+    {
+      "name": "changes were requested",
+      "input": {
+        "session": {
+          "id": "claude:s1",
+          "state": "ready",
+          "last_prompt_at": "2026-12-18T11:30:00.000Z",
+          "repos": [
+            {
+              "dir": ".",
+              "repo": "github.com/example/shop",
+              "branch": "cart",
+              "head_sha": "b1",
+              "touched_at": "2026-12-18T11:30:00.000Z",
+              "worktree": true,
+              "first_sha": "a1"
+            }
+          ],
+          "forge": [
+            {
+              "dir": ".",
+              "repo": "github.com/example/shop",
+              "pulls": [
+                {
+                  "url": "https://github.com/example/shop/pull/8",
+                  "number": 8,
+                  "state": "open",
+                  "mergeable": "mergeable",
+                  "checks": {"state": "passed", "total": 3, "passed": 3},
+                  "review": "changes_requested"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "expected": {
+        "status": {"kind": "pr_blocked", "reason": "changes_requested", "pull": "https://github.com/example/shop/pull/8"},
+        "depends_on_me": true
+      }
+    },
+    {
+      "name": "in the merge queue nothing blocks",
+      "input": {
+        "session": {
+          "id": "claude:s1",
+          "state": "ready",
+          "last_prompt_at": "2026-12-18T11:30:00.000Z",
+          "repos": [
+            {
+              "dir": ".",
+              "repo": "github.com/example/shop",
+              "branch": "cart",
+              "head_sha": "b1",
+              "touched_at": "2026-12-18T11:30:00.000Z",
+              "worktree": true,
+              "first_sha": "a1"
+            }
+          ],
+          "forge": [
+            {
+              "dir": ".",
+              "repo": "github.com/example/shop",
+              "pulls": [
+                {
+                  "url": "https://github.com/example/shop/pull/8",
+                  "number": 8,
+                  "state": "open",
+                  "mergeable": "mergeable",
+                  "checks": {"state": "failed", "total": 4, "passed": 3, "failed": 1},
+                  "merge_queue": 1
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "expected": {"status": {"kind": "waiting", "reason": "queue", "pull": "https://github.com/example/shop/pull/8"}, "depends_on_me": false}
+    },
+    {
+      "name": "checks run before a review is missing",
+      "input": {
+        "session": {
+          "id": "claude:s1",
+          "state": "ready",
+          "last_prompt_at": "2026-12-18T11:30:00.000Z",
+          "repos": [
+            {
+              "dir": ".",
+              "repo": "github.com/example/shop",
+              "branch": "cart",
+              "head_sha": "b1",
+              "touched_at": "2026-12-18T11:30:00.000Z",
+              "worktree": true,
+              "first_sha": "a1"
+            }
+          ],
+          "forge": [
+            {
+              "dir": ".",
+              "repo": "github.com/example/shop",
+              "pulls": [
+                {
+                  "url": "https://github.com/example/shop/pull/8",
+                  "number": 8,
+                  "state": "open",
+                  "mergeable": "mergeable",
+                  "checks": {"state": "running", "total": 4, "passed": 3, "running": 1},
+                  "review": "review_required"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "expected": {"status": {"kind": "waiting", "reason": "checks", "pull": "https://github.com/example/shop/pull/8"}, "depends_on_me": false}
+    },
+    {
+      "name": "checks that did not start",
+      "input": {
+        "session": {
+          "id": "claude:s1",
+          "state": "ready",
+          "last_prompt_at": "2026-12-18T11:30:00.000Z",
+          "repos": [
+            {
+              "dir": ".",
+              "repo": "github.com/example/shop",
+              "branch": "cart",
+              "head_sha": "b1",
+              "touched_at": "2026-12-18T11:30:00.000Z",
+              "worktree": true,
+              "first_sha": "a1"
+            }
+          ],
+          "forge": [
+            {
+              "dir": ".",
+              "repo": "github.com/example/shop",
+              "pulls": [
+                {
+                  "url": "https://github.com/example/shop/pull/8",
+                  "number": 8,
+                  "state": "open",
+                  "mergeable": "mergeable",
+                  "checks": {"state": "queued", "total": 1, "queued": 1}
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "expected": {"status": {"kind": "waiting", "reason": "checks", "pull": "https://github.com/example/shop/pull/8"}, "depends_on_me": false}
+    },
+    {
+      "name": "a review is missing",
+      "input": {
+        "session": {
+          "id": "claude:s1",
+          "state": "ready",
+          "last_prompt_at": "2026-12-18T11:30:00.000Z",
+          "repos": [
+            {
+              "dir": ".",
+              "repo": "github.com/example/shop",
+              "branch": "cart",
+              "head_sha": "b1",
+              "touched_at": "2026-12-18T11:30:00.000Z",
+              "worktree": true,
+              "first_sha": "a1"
+            }
+          ],
+          "forge": [
+            {
+              "dir": ".",
+              "repo": "github.com/example/shop",
+              "pulls": [
+                {
+                  "url": "https://github.com/example/shop/pull/8",
+                  "number": 8,
+                  "state": "open",
+                  "mergeable": "mergeable",
+                  "checks": {"state": "passed", "total": 3, "passed": 3},
+                  "review": "review_required"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "expected": {"status": {"kind": "waiting", "reason": "review", "pull": "https://github.com/example/shop/pull/8"}, "depends_on_me": false}
+    },
+    {
+      "name": "the forge works it out",
+      "input": {
+        "session": {
+          "id": "claude:s1",
+          "state": "ready",
+          "last_prompt_at": "2026-12-18T11:30:00.000Z",
+          "repos": [
+            {
+              "dir": ".",
+              "repo": "github.com/example/shop",
+              "branch": "cart",
+              "head_sha": "b1",
+              "touched_at": "2026-12-18T11:30:00.000Z",
+              "worktree": true,
+              "first_sha": "a1"
+            }
+          ],
+          "forge": [
+            {
+              "dir": ".",
+              "repo": "github.com/example/shop",
+              "pulls": [
+                {
+                  "url": "https://github.com/example/shop/pull/8",
+                  "number": 8,
+                  "state": "open",
+                  "mergeable": "unknown",
+                  "checks": {"state": "passed", "total": 3, "passed": 3}
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "expected": {"status": {"kind": "waiting", "reason": "forge", "pull": "https://github.com/example/shop/pull/8"}, "depends_on_me": false}
+    },
+    {
+      "name": "the forge does not say whether it can be merged",
+      "input": {
+        "session": {
+          "id": "claude:s1",
+          "state": "ready",
+          "last_prompt_at": "2026-12-18T11:30:00.000Z",
+          "repos": [
+            {
+              "dir": ".",
+              "repo": "github.com/example/shop",
+              "branch": "cart",
+              "head_sha": "b1",
+              "touched_at": "2026-12-18T11:30:00.000Z",
+              "worktree": true,
+              "first_sha": "a1"
+            }
+          ],
+          "forge": [
+            {
+              "dir": ".",
+              "repo": "github.com/example/shop",
+              "pulls": [
+                {
+                  "url": "https://github.com/example/shop/pull/8",
+                  "number": 8,
+                  "state": "open",
+                  "checks": {"state": "passed", "total": 3, "passed": 3}
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "expected": {"status": {"kind": "waiting", "reason": "forge", "pull": "https://github.com/example/shop/pull/8"}, "depends_on_me": false}
+    },
+    {
+      "name": "a draft",
+      "input": {
+        "session": {
+          "id": "claude:s1",
+          "state": "ready",
+          "last_prompt_at": "2026-12-18T11:30:00.000Z",
+          "repos": [
+            {
+              "dir": ".",
+              "repo": "github.com/example/shop",
+              "branch": "cart",
+              "head_sha": "b1",
+              "touched_at": "2026-12-18T11:30:00.000Z",
+              "worktree": true,
+              "first_sha": "a1"
+            }
+          ],
+          "forge": [
+            {
+              "dir": ".",
+              "repo": "github.com/example/shop",
+              "pulls": [
+                {
+                  "url": "https://github.com/example/shop/pull/8",
+                  "number": 8,
+                  "state": "open",
+                  "mergeable": "mergeable",
+                  "checks": {"state": "passed", "total": 3, "passed": 3},
+                  "draft": true
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "expected": {"status": {"kind": "your_turn", "reason": "draft", "pull": "https://github.com/example/shop/pull/8"}, "depends_on_me": true}
+    },
+    {
+      "name": "a draft whose checks run",
+      "input": {
+        "session": {
+          "id": "claude:s1",
+          "state": "ready",
+          "last_prompt_at": "2026-12-18T11:30:00.000Z",
+          "repos": [
+            {
+              "dir": ".",
+              "repo": "github.com/example/shop",
+              "branch": "cart",
+              "head_sha": "b1",
+              "touched_at": "2026-12-18T11:30:00.000Z",
+              "worktree": true,
+              "first_sha": "a1"
+            }
+          ],
+          "forge": [
+            {
+              "dir": ".",
+              "repo": "github.com/example/shop",
+              "pulls": [
+                {
+                  "url": "https://github.com/example/shop/pull/8",
+                  "number": 8,
+                  "state": "open",
+                  "mergeable": "mergeable",
+                  "checks": {"state": "running", "total": 1, "running": 1},
+                  "draft": true
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "expected": {"status": {"kind": "waiting", "reason": "checks", "pull": "https://github.com/example/shop/pull/8"}, "depends_on_me": false}
+    },
+    {
+      "name": "no checks at all",
+      "input": {
+        "session": {
+          "id": "claude:s1",
+          "state": "ready",
+          "last_prompt_at": "2026-12-18T11:30:00.000Z",
+          "repos": [
+            {
+              "dir": ".",
+              "repo": "github.com/example/shop",
+              "branch": "cart",
+              "head_sha": "b1",
+              "touched_at": "2026-12-18T11:30:00.000Z",
+              "worktree": true,
+              "first_sha": "a1"
+            }
+          ],
+          "forge": [
+            {
+              "dir": ".",
+              "repo": "github.com/example/shop",
+              "pulls": [{"url": "https://github.com/example/shop/pull/8", "number": 8, "state": "open", "mergeable": "mergeable"}]
+            }
+          ]
+        }
+      },
+      "expected": {"status": {"kind": "your_turn", "reason": "open", "pull": "https://github.com/example/shop/pull/8"}, "depends_on_me": true}
+    },
+    {
+      "name": "all checks were skipped",
+      "input": {
+        "session": {
+          "id": "claude:s1",
+          "state": "ready",
+          "last_prompt_at": "2026-12-18T11:30:00.000Z",
+          "repos": [
+            {
+              "dir": ".",
+              "repo": "github.com/example/shop",
+              "branch": "cart",
+              "head_sha": "b1",
+              "touched_at": "2026-12-18T11:30:00.000Z",
+              "worktree": true,
+              "first_sha": "a1"
+            }
+          ],
+          "forge": [
+            {
+              "dir": ".",
+              "repo": "github.com/example/shop",
+              "pulls": [
+                {
+                  "url": "https://github.com/example/shop/pull/8",
+                  "number": 8,
+                  "state": "open",
+                  "mergeable": "mergeable",
+                  "checks": {"state": "passed", "total": 2, "skipped": 2}
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "expected": {"status": {"kind": "your_turn", "reason": "open", "pull": "https://github.com/example/shop/pull/8"}, "depends_on_me": true}
+    },
+    {
+      "name": "what is mine to do comes first",
+      "input": {
+        "session": {
+          "id": "claude:s1",
+          "state": "ready",
+          "last_prompt_at": "2026-12-18T11:30:00.000Z",
+          "repos": [
+            {
+              "dir": ".",
+              "repo": "github.com/example/shop",
+              "branch": "cart",
+              "head_sha": "b1",
+              "touched_at": "2026-12-18T11:30:00.000Z",
+              "worktree": true,
+              "first_sha": "a1"
+            }
+          ],
+          "forge": [
+            {
+              "dir": ".",
+              "repo": "github.com/example/shop",
+              "pulls": [
+                {
+                  "url": "https://github.com/example/shop/pull/8",
+                  "number": 8,
+                  "state": "open",
+                  "mergeable": "mergeable",
+                  "checks": {"state": "passed", "total": 3, "passed": 3},
+                  "merge_queue": 1
+                },
+                {
+                  "url": "https://github.com/example/shop/pull/7",
+                  "number": 7,
+                  "state": "open",
+                  "mergeable": "mergeable",
+                  "checks": {"state": "passed", "total": 3, "passed": 3}
+                },
+                {
+                  "url": "https://github.com/example/shop/pull/6",
+                  "number": 6,
+                  "state": "open",
+                  "mergeable": "conflicting",
+                  "checks": {"state": "passed", "total": 3, "passed": 3}
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "expected": {"status": {"kind": "pr_blocked", "reason": "conflict", "pull": "https://github.com/example/shop/pull/6"}, "depends_on_me": true}
+    },
+    {
+      "name": "ready comes before a draft",
+      "input": {
+        "session": {
+          "id": "claude:s1",
+          "state": "ready",
+          "last_prompt_at": "2026-12-18T11:30:00.000Z",
+          "repos": [
+            {
+              "dir": ".",
+              "repo": "github.com/example/shop",
+              "branch": "cart",
+              "head_sha": "b1",
+              "touched_at": "2026-12-18T11:30:00.000Z",
+              "worktree": true,
+              "first_sha": "a1"
+            }
+          ],
+          "forge": [
+            {
+              "dir": ".",
+              "repo": "github.com/example/shop",
+              "pulls": [
+                {
+                  "url": "https://github.com/example/shop/pull/8",
+                  "number": 8,
+                  "state": "open",
+                  "mergeable": "mergeable",
+                  "checks": {"state": "passed", "total": 3, "passed": 3},
+                  "draft": true
+                },
+                {
+                  "url": "https://github.com/example/shop/pull/7",
+                  "number": 7,
+                  "state": "open",
+                  "mergeable": "mergeable",
+                  "checks": {"state": "passed", "total": 3, "passed": 3}
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "expected": {"status": {"kind": "ready_to_merge", "pull": "https://github.com/example/shop/pull/7"}, "depends_on_me": true}
+    },
+    {
+      "name": "of two alike the first one counts",
+      "input": {
+        "session": {
+          "id": "claude:s1",
+          "state": "ready",
+          "last_prompt_at": "2026-12-18T11:30:00.000Z",
+          "repos": [
+            {
+              "dir": ".",
+              "repo": "github.com/example/shop",
+              "branch": "cart",
+              "head_sha": "b1",
+              "touched_at": "2026-12-18T11:30:00.000Z",
+              "worktree": true,
+              "first_sha": "a1"
+            }
+          ],
+          "forge": [
+            {
+              "dir": ".",
+              "repo": "github.com/example/shop",
+              "pulls": [
+                {
+                  "url": "https://github.com/example/shop/pull/8",
+                  "number": 8,
+                  "state": "open",
+                  "mergeable": "mergeable",
+                  "checks": {"state": "passed", "total": 3, "passed": 3}
+                },
+                {
+                  "url": "https://github.com/example/shop/pull/7",
+                  "number": 7,
+                  "state": "open",
+                  "mergeable": "mergeable",
+                  "checks": {"state": "passed", "total": 3, "passed": 3}
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "expected": {"status": {"kind": "ready_to_merge", "pull": "https://github.com/example/shop/pull/8"}, "depends_on_me": true}
+    },
+    {
+      "name": "an open one comes before a merged one",
+      "input": {
+        "session": {
+          "id": "claude:s1",
+          "state": "ready",
+          "last_prompt_at": "2026-12-18T11:30:00.000Z",
+          "repos": [
+            {
+              "dir": ".",
+              "repo": "github.com/example/shop",
+              "branch": "cart",
+              "head_sha": "b1",
+              "touched_at": "2026-12-18T11:30:00.000Z",
+              "worktree": true,
+              "first_sha": "a1"
+            }
+          ],
+          "forge": [
+            {
+              "dir": ".",
+              "repo": "github.com/example/shop",
+              "pulls": [
+                {
+                  "url": "https://github.com/example/shop/pull/9",
+                  "number": 9,
+                  "state": "open",
+                  "mergeable": "mergeable",
+                  "checks": {"state": "passed", "total": 3, "passed": 3}
+                },
+                {
+                  "url": "https://github.com/example/shop/pull/8",
+                  "number": 8,
+                  "state": "merged",
+                  "mergeable": "mergeable",
+                  "checks": {"state": "passed", "total": 3, "passed": 3}
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "expected": {"status": {"kind": "ready_to_merge", "pull": "https://github.com/example/shop/pull/9"}, "depends_on_me": true}
+    },
+    {
+      "name": "merged with another one closed",
+      "input": {
+        "session": {
+          "id": "claude:s1",
+          "state": "ready",
+          "last_prompt_at": "2026-12-18T11:30:00.000Z",
+          "repos": [
+            {
+              "dir": ".",
+              "repo": "github.com/example/shop",
+              "branch": "cart",
+              "head_sha": "b1",
+              "touched_at": "2026-12-18T11:30:00.000Z",
+              "worktree": true,
+              "first_sha": "a1"
+            }
+          ],
+          "forge": [
+            {
+              "dir": ".",
+              "repo": "github.com/example/shop",
+              "pulls": [
+                {
+                  "url": "https://github.com/example/shop/pull/8",
+                  "number": 8,
+                  "state": "merged",
+                  "mergeable": "mergeable",
+                  "checks": {"state": "passed", "total": 3, "passed": 3}
+                },
+                {
+                  "url": "https://github.com/example/shop/pull/6",
+                  "number": 6,
+                  "state": "closed",
+                  "mergeable": "mergeable",
+                  "checks": {"state": "passed", "total": 3, "passed": 3}
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "expected": {"status": {"kind": "merged", "pull": "https://github.com/example/shop/pull/8"}, "depends_on_me": false}
+    },
+    {
+      "name": "closed alone is idle",
+      "input": {
+        "session": {
+          "id": "claude:s1",
+          "state": "ready",
+          "last_prompt_at": "2026-12-18T11:30:00.000Z",
+          "repos": [
+            {
+              "dir": ".",
+              "repo": "github.com/example/shop",
+              "branch": "cart",
+              "head_sha": "b1",
+              "touched_at": "2026-12-18T11:30:00.000Z",
+              "worktree": true,
+              "first_sha": "a1"
+            }
+          ],
+          "forge": [
+            {
+              "dir": ".",
+              "repo": "github.com/example/shop",
+              "pulls": [
+                {
+                  "url": "https://github.com/example/shop/pull/6",
+                  "number": 6,
+                  "state": "closed",
+                  "mergeable": "mergeable",
+                  "checks": {"state": "passed", "total": 3, "passed": 3}
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "expected": {"status": {"kind": "idle"}, "depends_on_me": false}
+    },
+    {
+      "name": "merged, with a linked one that nobody asked for",
+      "input": {
+        "session": {
+          "id": "claude:s1",
+          "state": "ready",
+          "last_prompt_at": "2026-12-18T11:30:00.000Z",
+          "repos": [
+            {
+              "dir": ".",
+              "repo": "github.com/example/shop",
+              "branch": "cart",
+              "head_sha": "b1",
+              "touched_at": "2026-12-18T11:30:00.000Z",
+              "worktree": true,
+              "first_sha": "a1"
+            }
+          ],
+          "forge": [
+            {
+              "dir": ".",
+              "repo": "github.com/example/shop",
+              "pulls": [
+                {
+                  "url": "https://github.com/example/shop/pull/8",
+                  "number": 8,
+                  "state": "merged",
+                  "mergeable": "mergeable",
+                  "checks": {"state": "passed", "total": 3, "passed": 3}
+                }
+              ]
+            }
+          ],
+          "pulls": [{"url": "https://github.com/example/shop/pull/5", "repo": "github.com/example/shop", "number": 5}]
+        }
+      },
+      "expected": {"status": {"kind": "idle"}, "depends_on_me": false}
+    },
+    {
+      "name": "merged, with one that cannot be read",
+      "input": {
+        "session": {
+          "id": "claude:s1",
+          "state": "ready",
+          "last_prompt_at": "2026-12-18T11:30:00.000Z",
+          "repos": [
+            {
+              "dir": ".",
+              "repo": "github.com/example/shop",
+              "branch": "cart",
+              "head_sha": "b1",
+              "touched_at": "2026-12-18T11:30:00.000Z",
+              "worktree": true,
+              "first_sha": "a1"
+            }
+          ],
+          "forge": [
+            {
+              "dir": ".",
+              "repo": "github.com/example/shop",
+              "pulls": [
+                {
+                  "url": "https://github.com/example/shop/pull/8",
+                  "number": 8,
+                  "state": "merged",
+                  "mergeable": "mergeable",
+                  "checks": {"state": "passed", "total": 3, "passed": 3}
+                }
+              ]
+            },
+            {"repo": "github.com/example/site", "pulls": [{"url": "https://github.com/example/site/pull/5", "number": 5, "status": "no_access"}]}
+          ]
+        }
+      },
+      "expected": {"status": {"kind": "idle"}, "depends_on_me": false}
+    },
+    {
+      "name": "a pushed branch without a pull request",
+      "input": {
+        "session": {
+          "id": "claude:s1",
+          "state": "ready",
+          "last_prompt_at": "2026-12-18T11:30:00.000Z",
+          "repos": [
+            {
+              "dir": ".",
+              "repo": "github.com/example/shop",
+              "branch": "cart",
+              "head_sha": "b1",
+              "touched_at": "2026-12-18T11:30:00.000Z",
+              "worktree": true,
+              "first_sha": "a1"
+            }
+          ],
+          "forge": [{"dir": ".", "repo": "github.com/example/shop", "commit": {"sha": "b1"}}]
+        }
+      },
+      "expected": {"status": {"kind": "not_landed", "reason": "no_pr", "branch": "cart"}, "depends_on_me": true}
+    },
+    {
+      "name": "a branch that is not pushed",
+      "input": {
+        "session": {
+          "id": "claude:s1",
+          "state": "ready",
+          "last_prompt_at": "2026-12-18T11:30:00.000Z",
+          "repos": [
+            {
+              "dir": ".",
+              "repo": "github.com/example/shop",
+              "branch": "cart",
+              "head_sha": "b1",
+              "touched_at": "2026-12-18T11:30:00.000Z",
+              "worktree": true,
+              "first_sha": "a1"
+            }
+          ],
+          "forge": [{"dir": ".", "repo": "github.com/example/shop", "status": "not_pushed", "commit": {"sha": "b1", "status": "not_pushed"}}]
+        }
+      },
+      "expected": {"status": {"kind": "not_landed", "reason": "not_pushed", "branch": "cart"}, "depends_on_me": true}
+    },
+    {
+      "name": "a branch that cannot be read",
+      "input": {
+        "session": {
+          "id": "claude:s1",
+          "state": "ready",
+          "last_prompt_at": "2026-12-18T11:30:00.000Z",
+          "repos": [
+            {
+              "dir": ".",
+              "repo": "github.com/example/shop",
+              "branch": "cart",
+              "head_sha": "b1",
+              "touched_at": "2026-12-18T11:30:00.000Z",
+              "worktree": true,
+              "first_sha": "a1"
+            }
+          ],
+          "forge": [{"dir": ".", "repo": "github.com/example/shop", "status": "no_access", "commit": {"sha": "b1", "status": "no_access"}}]
+        }
+      },
+      "expected": {"status": {"kind": "idle"}, "depends_on_me": false}
+    },
+    {
+      "name": "a branch that was only made",
+      "input": {
+        "session": {
+          "id": "claude:s1",
+          "state": "ready",
+          "last_prompt_at": "2026-12-18T11:30:00.000Z",
+          "repos": [
+            {
+              "dir": ".",
+              "repo": "github.com/example/shop",
+              "branch": "cart",
+              "head_sha": "b1",
+              "touched_at": "2026-12-18T11:30:00.000Z",
+              "worktree": true,
+              "first_sha": "b1"
+            }
+          ],
+          "forge": [{"dir": ".", "repo": "github.com/example/shop", "commit": {"sha": "b1"}}]
+        }
+      },
+      "expected": {"status": {"kind": "idle"}, "depends_on_me": false}
+    },
+    {
+      "name": "a branch that was only made, and is not pushed",
+      "input": {
+        "session": {
+          "id": "claude:s1",
+          "state": "ready",
+          "last_prompt_at": "2026-12-18T11:30:00.000Z",
+          "repos": [
+            {
+              "dir": ".",
+              "repo": "github.com/example/shop",
+              "branch": "cart",
+              "head_sha": "b1",
+              "touched_at": "2026-12-18T11:30:00.000Z",
+              "worktree": true,
+              "first_sha": "b1"
+            }
+          ],
+          "forge": [{"dir": ".", "repo": "github.com/example/shop", "status": "not_pushed", "commit": {"sha": "b1", "status": "not_pushed"}}]
+        }
+      },
+      "expected": {"status": {"kind": "not_landed", "reason": "not_pushed", "branch": "cart"}, "depends_on_me": true}
+    },
+    {
+      "name": "a commit on the default branch",
+      "input": {
+        "session": {
+          "id": "claude:s1",
+          "state": "ready",
+          "last_prompt_at": "2026-12-18T11:30:00.000Z",
+          "repos": [
+            {
+              "dir": ".",
+              "repo": "github.com/example/shop",
+              "branch": "cart",
+              "head_sha": "b1",
+              "touched_at": "2026-12-18T11:30:00.000Z",
+              "worktree": true,
+              "first_sha": "a1"
+            }
+          ],
+          "forge": [{"dir": ".", "repo": "github.com/example/shop", "commit": {"sha": "b1", "default": true}}]
+        }
+      },
+      "expected": {"status": {"kind": "idle"}, "depends_on_me": false}
+    },
+    {
+      "name": "a detached head",
+      "input": {
+        "session": {
+          "id": "claude:s1",
+          "state": "ready",
+          "last_prompt_at": "2026-12-18T11:30:00.000Z",
+          "repos": [
+            {
+              "dir": ".",
+              "repo": "github.com/example/shop",
+              "head_sha": "b1",
+              "touched_at": "2026-12-18T11:30:00.000Z",
+              "worktree": true,
+              "first_sha": "a1"
+            }
+          ],
+          "forge": [{"dir": ".", "repo": "github.com/example/shop", "commit": {"sha": "b1"}}]
+        }
+      },
+      "expected": {"status": {"kind": "idle"}, "depends_on_me": false}
+    },
+    {
+      "name": "a checkout that was only read in",
+      "why": "It is no worktree, and was last touched an hour before the last prompt.",
+      "input": {
+        "session": {
+          "id": "claude:s1",
+          "state": "ready",
+          "last_prompt_at": "2026-12-18T11:30:00.000Z",
+          "repos": [
+            {"dir": "other", "repo": "github.com/example/shop", "branch": "main", "head_sha": "a1", "touched_at": "2026-12-18T11:30:00.000Z"},
+            {
+              "dir": ".",
+              "repo": "github.com/example/shop",
+              "branch": "cart",
+              "head_sha": "b1",
+              "touched_at": "2026-12-18T10:30:00.000Z",
+              "first_sha": "a1"
+            }
+          ],
+          "forge": [{"dir": ".", "repo": "github.com/example/shop", "commit": {"sha": "b1"}}]
+        }
+      },
+      "expected": {"status": {"kind": "idle"}, "depends_on_me": false}
+    },
+    {
+      "name": "a checkout that was worked in",
+      "input": {
+        "session": {
+          "id": "claude:s1",
+          "state": "ready",
+          "last_prompt_at": "2026-12-18T11:30:00.000Z",
+          "repos": [
+            {"dir": "other", "repo": "github.com/example/shop", "branch": "main", "head_sha": "a1", "touched_at": "2026-12-18T11:30:00.000Z"},
+            {
+              "dir": ".",
+              "repo": "github.com/example/shop",
+              "branch": "cart",
+              "head_sha": "b1",
+              "touched_at": "2026-12-18T11:31:00.000Z",
+              "first_sha": "a1"
+            }
+          ],
+          "forge": [{"dir": ".", "repo": "github.com/example/shop", "commit": {"sha": "b1"}}]
+        }
+      },
+      "expected": {"status": {"kind": "not_landed", "reason": "no_pr", "branch": "cart"}, "depends_on_me": true}
+    },
+    {
+      "name": "a touch counts for ten minutes",
+      "why": "The touch is told again only after ten minutes.",
+      "input": {
+        "session": {
+          "id": "claude:s1",
+          "state": "ready",
+          "last_prompt_at": "2026-12-18T11:30:00.000Z",
+          "repos": [
+            {"dir": "other", "repo": "github.com/example/shop", "branch": "main", "head_sha": "a1", "touched_at": "2026-12-18T11:30:00.000Z"},
+            {
+              "dir": ".",
+              "repo": "github.com/example/shop",
+              "branch": "cart",
+              "head_sha": "b1",
+              "touched_at": "2026-12-18T11:21:00.000Z",
+              "first_sha": "a1"
+            }
+          ],
+          "forge": [{"dir": ".", "repo": "github.com/example/shop", "commit": {"sha": "b1"}}]
+        }
+      },
+      "expected": {"status": {"kind": "not_landed", "reason": "no_pr", "branch": "cart"}, "depends_on_me": true}
+    },
+    {
+      "name": "a touch of ten minutes before the prompt does not count",
+      "input": {
+        "session": {
+          "id": "claude:s1",
+          "state": "ready",
+          "last_prompt_at": "2026-12-18T11:30:00.000Z",
+          "repos": [
+            {"dir": "other", "repo": "github.com/example/shop", "branch": "main", "head_sha": "a1", "touched_at": "2026-12-18T11:30:00.000Z"},
+            {
+              "dir": ".",
+              "repo": "github.com/example/shop",
+              "branch": "cart",
+              "head_sha": "b1",
+              "touched_at": "2026-12-18T11:20:00.000Z",
+              "first_sha": "a1"
+            }
+          ],
+          "forge": [{"dir": ".", "repo": "github.com/example/shop", "commit": {"sha": "b1"}}]
+        }
+      },
+      "expected": {"status": {"kind": "idle"}, "depends_on_me": false}
+    },
+    {
+      "name": "more work after the merge",
+      "input": {
+        "session": {
+          "id": "claude:s1",
+          "state": "ready",
+          "last_prompt_at": "2026-12-18T11:30:00.000Z",
+          "repos": [
+            {
+              "dir": ".",
+              "repo": "github.com/example/shop",
+              "branch": "cart",
+              "head_sha": "b1",
+              "touched_at": "2026-12-18T11:30:00.000Z",
+              "worktree": true,
+              "first_sha": "a1"
+            }
+          ],
+          "forge": [
+            {
+              "dir": ".",
+              "repo": "github.com/example/shop",
+              "status": "not_pushed",
+              "commit": {"sha": "b1", "status": "not_pushed"},
+              "pulls": [
+                {
+                  "url": "https://github.com/example/shop/pull/8",
+                  "number": 8,
+                  "state": "merged",
+                  "mergeable": "mergeable",
+                  "checks": {"state": "passed", "total": 3, "passed": 3}
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "expected": {"status": {"kind": "not_landed", "reason": "not_pushed", "branch": "cart"}, "depends_on_me": true}
+    },
+    {
+      "name": "it waits on CI for what is ready",
+      "why": "It armed the merge itself.",
+      "input": {
+        "session": {
+          "id": "claude:s1",
+          "state": "background",
+          "last_prompt_at": "2026-12-18T11:30:00.000Z",
+          "repos": [
+            {
+              "dir": ".",
+              "repo": "github.com/example/shop",
+              "branch": "cart",
+              "head_sha": "b1",
+              "touched_at": "2026-12-18T11:30:00.000Z",
+              "worktree": true,
+              "first_sha": "a1"
+            }
+          ],
+          "forge": [
+            {
+              "dir": ".",
+              "repo": "github.com/example/shop",
+              "pulls": [
+                {
+                  "url": "https://github.com/example/shop/pull/8",
+                  "number": 8,
+                  "state": "open",
+                  "mergeable": "mergeable",
+                  "checks": {"state": "passed", "total": 3, "passed": 3}
+                }
+              ]
+            }
+          ],
+          "wait_pr": "https://github.com/example/shop/pull/8"
+        }
+      },
+      "expected": {"status": {"kind": "waiting", "reason": "checks", "pull": "https://github.com/example/shop/pull/8"}, "depends_on_me": false}
+    },
+    {
+      "name": "it waits on CI and nothing is known",
+      "input": {"session": {"id": "claude:s1", "state": "background", "wait_pr": "ci"}},
+      "expected": {"status": {"kind": "waiting", "reason": "checks"}, "depends_on_me": false}
+    },
+    {
+      "name": "it waits on CI and the pull request is blocked",
+      "why": "The next answer of the forge ends the wait. Only a collector says the trouble beside it.",
+      "input": {
+        "session": {
+          "id": "claude:s1",
+          "state": "background",
+          "last_prompt_at": "2026-12-18T11:30:00.000Z",
+          "repos": [
+            {
+              "dir": ".",
+              "repo": "github.com/example/shop",
+              "branch": "cart",
+              "head_sha": "b1",
+              "touched_at": "2026-12-18T11:30:00.000Z",
+              "worktree": true,
+              "first_sha": "a1"
+            }
+          ],
+          "forge": [
+            {
+              "dir": ".",
+              "repo": "github.com/example/shop",
+              "pulls": [
+                {
+                  "url": "https://github.com/example/shop/pull/8",
+                  "number": 8,
+                  "state": "open",
+                  "mergeable": "conflicting",
+                  "checks": {"state": "passed", "total": 3, "passed": 3}
+                }
+              ]
+            }
+          ],
+          "wait_pr": "https://github.com/example/shop/pull/8"
+        }
+      },
+      "expected": {"status": {"kind": "waiting", "reason": "checks", "pull": "https://github.com/example/shop/pull/8"}, "depends_on_me": false}
+    },
+    {
+      "name": "it waits on CI beside a subagent",
+      "input": {
+        "session": {
+          "id": "claude:s1",
+          "state": "background",
+          "last_prompt_at": "2026-12-18T11:30:00.000Z",
+          "repos": [
+            {
+              "dir": ".",
+              "repo": "github.com/example/shop",
+              "branch": "cart",
+              "head_sha": "b1",
+              "touched_at": "2026-12-18T11:30:00.000Z",
+              "worktree": true,
+              "first_sha": "a1"
+            }
+          ],
+          "forge": [
+            {
+              "dir": ".",
+              "repo": "github.com/example/shop",
+              "pulls": [
+                {
+                  "url": "https://github.com/example/shop/pull/8",
+                  "number": 8,
+                  "state": "open",
+                  "mergeable": "mergeable",
+                  "checks": {"state": "passed", "total": 3, "passed": 3}
+                }
+              ]
+            }
+          ],
+          "wait_pr": "https://github.com/example/shop/pull/8",
+          "subagents": 1
+        }
+      },
+      "expected": {"status": {"kind": "working"}, "depends_on_me": false}
+    },
+    {
+      "name": "it waits on CI beside a task of its own",
+      "input": {
+        "session": {
+          "id": "claude:s1",
+          "state": "background",
+          "last_prompt_at": "2026-12-18T11:30:00.000Z",
+          "repos": [
+            {
+              "dir": ".",
+              "repo": "github.com/example/shop",
+              "branch": "cart",
+              "head_sha": "b1",
+              "touched_at": "2026-12-18T11:30:00.000Z",
+              "worktree": true,
+              "first_sha": "a1"
+            }
+          ],
+          "forge": [
+            {
+              "dir": ".",
+              "repo": "github.com/example/shop",
+              "pulls": [
+                {
+                  "url": "https://github.com/example/shop/pull/8",
+                  "number": 8,
+                  "state": "open",
+                  "mergeable": "mergeable",
+                  "checks": {"state": "passed", "total": 3, "passed": 3}
+                }
+              ]
+            }
+          ],
+          "wait_pr": "https://github.com/example/shop/pull/8",
+          "background": true
+        }
+      },
+      "expected": {"status": {"kind": "working"}, "depends_on_me": false}
+    }
+  ]
+}
