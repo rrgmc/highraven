@@ -26,14 +26,12 @@ The agent, project, machine and account of a session are [pills](design.md#a-ses
 
 **At the collector,** as [the names of accounts](collector.md#accounts) are, so that one choice shows on every computer and phone. A secondary copies them from its primary, and changes none.
 
-What is built:
+- **[`PUT /looks`](protocol.md#looks)** changes one look. They are one entry of the table `settings`, as they are few and always read together.
+- **A change reaches every window at once,** as `looks` in [the live stream](protocol.md#the-live-stream).
+- **Customize Pill** is in the menu of a session, of a group, and of the pills in the details window. A secondary shows it turned off, and says where looks are changed.
+- **The pills of a notification** (`NoticeStrip`, on Windows) have the looks of the collector that the windows show, also when another collector sent it.
 
-1. The icon set, the drawing, and the dialogs that choose a look, on the desktop.
-
-What is not:
-
-2. The collector's part: the table, the request that reads and changes looks, the shared settings and the copying to a secondary. Until then nothing in the app offers **Customize…**, and the pills drawn for a notification (`NoticeStrip`) get no looks.
-3. Android: showing the looks, and changing them, which a [viewer](mobile.md#what-a-viewer-may-do) may not do yet.
+**Not built:** Android. It does not show looks, and cannot change them: a [viewer](mobile.md#what-a-viewer-may-do) may read them only.
 
 ## The icon set
 

@@ -451,6 +451,7 @@ struct Pictures {
                 looks.set("account", of.account,
                           {"lucide:briefcase", PillLook::Shows::Text, of.account.left(1)});
         }
+        wait([&] { return panels.data.hasLooks(); }); // which would take these away
         panels.data.setLooks(looks);
         take(window, "sessions-looks");
         panels.data.setLooks({});

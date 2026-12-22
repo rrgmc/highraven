@@ -248,6 +248,16 @@ QWidget *SessionDetails::makeHeader()
     m_tags->setObjectName(u"sessionTags"_s);
     column->addWidget(m_tags);
     m_fields = new PartsWidget(header);
+    m_fields->setObjectName(u"sessionFields"_s);
+    m_fields->setContextMenuPolicy(Qt::CustomContextMenu);
+    connect(m_fields, &QWidget::customContextMenuRequested, this, [this](const QPoint &position) {
+        if (!m_known)
+            return;
+        QMenu menu(this);
+        SessionCommands::addLooks(&menu, m_data, FieldPills::fieldsOf(m_known->session));
+        if (!menu.isEmpty())
+            menu.exec(m_fields->mapToGlobal(position));
+    });
     column->addWidget(m_fields);
     m_header->addLayout(column, 1);
 
