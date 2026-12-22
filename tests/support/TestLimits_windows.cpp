@@ -2,6 +2,8 @@
 
 #include <windows.h>
 
+#include <thread>
+
 namespace highraven::testing::held
 {
 
@@ -25,3 +27,8 @@ void release(quintptr process)
 }
 
 } // namespace highraven::testing::held
+
+void highraven::testing::startWatch(void (*watch)())
+{
+    std::thread(watch).detach();
+}

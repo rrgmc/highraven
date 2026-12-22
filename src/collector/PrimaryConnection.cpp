@@ -33,6 +33,7 @@ PrimaryConnection::PrimaryConnection(const AppPaths &paths, const Fingerprint &p
       m_pause(timing.firstPause)
 {
     m_search.setWait(timing.link.searchFor);
+    m_search.setPauses(timing.link.firstSearchPause, timing.link.lastSearchPause);
     m_retry.setSingleShot(true);
     connect(&m_retry, &QTimer::timeout, this, &PrimaryConnection::listen);
     m_firstAnswer.setSingleShot(true);
