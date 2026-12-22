@@ -215,6 +215,45 @@ const QList<QStringList> &migrations()
             "    PRIMARY KEY (repo, name)"
             ")"_s,
         },
+        // 12 (M12). Viewers, the phones and tablets, beside the machines (docs/protocol.md, "A
+        // viewer's token"): `kind` is "machine" or "viewer", and a viewer has the hash of its one
+        // token in viewer_token and none in the other two. Those were NOT NULL, which only a new
+        // table changes. Every row of before is a machine, and keeps its ID. No row was ever
+        // deleted, so the next ID goes on from the last one too.
+        {
+            u"CREATE TABLE new_machines ("
+            "    id                      INTEGER PRIMARY KEY AUTOINCREMENT,"
+            "    kind                    TEXT NOT NULL,"
+            "    name                    TEXT NOT NULL,"
+            "    reporter_token          TEXT UNIQUE,"
+            "    ui_token                TEXT UNIQUE,"
+            "    viewer_token            TEXT UNIQUE,"
+            "    local                   INTEGER NOT NULL,"
+            "    paired_at               TEXT NOT NULL,"
+            "    last_heard              TEXT NOT NULL DEFAULT '',"
+            "    removed_at              TEXT NOT NULL DEFAULT '',"
+            "    secondary               TEXT NOT NULL DEFAULT '',"
+            "    collector_token         TEXT NOT NULL DEFAULT '',"
+            "    revoked_collector_token TEXT NOT NULL DEFAULT '',"
+            "    collector_name          TEXT NOT NULL DEFAULT '',"
+            "    collector_fingerprint   TEXT NOT NULL DEFAULT '',"
+            "    CHECK (CASE kind"
+            "        WHEN 'machine' THEN reporter_token IS NOT NULL AND ui_token IS NOT NULL"
+            "            AND viewer_token IS NULL"
+            "        WHEN 'viewer' THEN reporter_token IS NULL AND ui_token IS NULL"
+            "            AND viewer_token IS NOT NULL AND local = 0"
+            "        ELSE 0 END)"
+            ")"_s,
+            u"INSERT INTO new_machines (id, kind, name, reporter_token, ui_token, local,"
+            "    paired_at, last_heard, removed_at, secondary, collector_token,"
+            "    revoked_collector_token, collector_name, collector_fingerprint) "
+            "SELECT id, 'machine', name, reporter_token, ui_token, local,"
+            "    paired_at, last_heard, removed_at, secondary, collector_token,"
+            "    revoked_collector_token, collector_name, collector_fingerprint "
+            "FROM machines ORDER BY id"_s,
+            u"DROP TABLE machines"_s,
+            u"ALTER TABLE new_machines RENAME TO machines"_s,
+        },
     };
     return steps;
 }

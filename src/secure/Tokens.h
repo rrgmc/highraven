@@ -14,10 +14,11 @@ namespace highraven
 // which includes asking whether to show one, and the UI's reads and edits everything
 // (docs/protocol.md, "Tokens"). A machine whose collector is a secondary of that one has a third,
 // for its collector, which reads only what a secondary copies (docs/protocol.md, "A secondary's
-// token").
-enum class TokenKind { Watcher, Ui, Collector };
+// token"). A viewer, a phone or tablet, has one token alone, of a kind of its own
+// (docs/protocol.md, "A viewer's token").
+enum class TokenKind { Watcher, Ui, Collector, Viewer };
 
-// 32 secure random bytes as base64url text, after "hrr_", "hru_" or "hrc_" for the kind.
+// 32 secure random bytes as base64url text, after "hrr_", "hru_", "hrc_" or "hrv_" for the kind.
 QByteArray newToken(TokenKind kind, const RandomSource &random = secureRandom);
 
 // What a text says it is. Nothing when it does not have a token's form. Proves nothing: only the

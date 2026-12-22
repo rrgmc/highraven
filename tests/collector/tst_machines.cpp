@@ -37,6 +37,7 @@ class MachinesTest : public QObject
 private slots:
     void keepsThem();
     void givesEachTokenItsRights();
+    void keepsViewersApart();
     void takesTheOwnerFromHereOnly();
     void refusesARemovedOne();
     void keepsWhatMayBeASecondary();
@@ -90,6 +91,49 @@ void MachinesTest::givesEachTokenItsRights()
     for (const QByteArray &wrong : {QByteArray(), QByteArray("Bearer "), QByteArray("u-laptop"),
                                     QByteArray("Bearer u-laptop "), QByteArray("Basic u-laptop")})
         QVERIFY2(machines.accessOf(wrong, true).isNone(), wrong);
+}
+
+// docs/protocol.md, "A viewer's token": a right of its own, none of a machine's, and in no list for
+// a new primary.
+void MachinesTest::keepsViewersApart()
+{
+    TestBoard board;
+    const Successor home{u"Home"_s, Fingerprint::ofPublicKey("home")};
+    {
+        Machines machines(board.store(), noon);
+        machines.add(paired(u"laptop"_s));
+        const qint64 revision = machines.successorsRevision();
+        QSignalSpy successors(&machines, &Machines::successorsChanged);
+        for (const QString &name : {u"phone"_s, u"tablet"_s, u"old phone"_s}) {
+            PairedMachine viewer;
+            viewer.name = name;
+            viewer.viewerToken = TokenHash::of("v-" + name.toUtf8());
+            machines.add(viewer);
+        }
+        QVERIFY(machines.remove(4));
+        QCOMPARE(machines.successorsRevision(), revision);
+        QCOMPARE(successors.size(), 0);
+        QVERIFY(machines.isViewer(2));
+        QVERIFY(!machines.isViewer(1) && !machines.isViewer(4) && !machines.isViewer(9));
+        QVERIFY(!machines.askSecondary(2));
+        QVERIFY(!machines.allowSecondary(2, true));
+        QVERIFY(!machines.nameCollector(2, home));
+    }
+    Machines again(board.store(), noon);
+    QCOMPARE(namesOf(again), (QStringList{u"laptop"_s, u"phone"_s, u"tablet"_s}));
+    QVERIFY(!again.list().first().isViewer && again.list().at(1).isViewer);
+    QVERIFY(again.list().at(1).secondary.isEmpty() && !again.list().at(1).isLocal);
+    const Access phone = again.accessOf("Bearer v-phone", true);
+    QVERIFY(phone.view && !phone.isNone());
+    QVERIFY(!phone.sendEvents && !phone.readNotices && !phone.everything && !phone.openPairing &&
+            !phone.copySettings && !phone.claimNotices());
+    QCOMPARE(phone.machine, 2);
+    QVERIFY(phone.isOtherComputer);
+    QVERIFY(again.accessOf("Bearer v-old phone", false).wasRemoved);
+    QVERIFY(!again.accessOf("Bearer u-laptop", false).view);
+    QCOMPARE(again.list().at(1).lastHeard, kNoon);
+    QCOMPARE(again.successorMachines(home).machines.size(), 1);
+    QCOMPARE(again.successorMachines(home).machines.first().name, u"laptop"_s);
 }
 
 void MachinesTest::takesTheOwnerFromHereOnly()

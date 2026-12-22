@@ -40,8 +40,9 @@ public:
     // Starts with a `reset`, after which the client loads everything. `lastNotice` is the newest
     // notice that it has, when it said so: it gets the later ones of the last hour. The collector
     // of a secondary gets `settings` in its place, and nothing but `settings` and `successors`
-    // after it.
-    void add(HttpStream *stream, const Access &access, std::optional<qint64> lastNotice);
+    // after it. With `onlyNotices`, one that may read more gets `reset` and the notices alone.
+    void add(HttpStream *stream, const Access &access, std::optional<qint64> lastNotice,
+             bool onlyNotices = false);
     // The machine was removed: tells each of its streams, and ends them.
     void dismiss(qint64 machine);
     // The token of the machine's collector was taken back: tells each of the streams that it
@@ -53,6 +54,9 @@ public:
     void moveAway(const QJsonObject &data);
     // The shared settings have changed (collector/SettingsDesk.h).
     void tellSettings();
+    // The tokens for GitHub and GitLab have changed (collector/ForgeSettings.h): for the viewers
+    // alone, which may ask for them but read no settings. The others hear it as `settings`.
+    void tellForgeAccess();
     // The lists of successors and of machines have a new revision (collector/Machines.h): for the
     // collectors of secondaries alone, which ask for the machines again.
     void tellSuccessors();
@@ -76,8 +80,9 @@ signals:
 private:
     using Clock = std::chrono::steady_clock;
 
-    // What a client is told.
-    enum class Kind { Everything, Notices, Settings };
+    // What a client is told. Of a viewer, only what it may read (docs/protocol.md, "A viewer's
+    // token"): the board, as the UI, but not that the settings changed.
+    enum class Kind { Everything, Viewer, Notices, Settings };
 
     struct Client {
         HttpStream *stream = nullptr; // null once it is closed
@@ -91,21 +96,24 @@ private:
         bool activity = false;
         bool forges = false;
         bool settings = false;
+        bool forgeAccess = false;
         bool successors = false;
         QSet<QString> sessions;
 
         Clock::time_point written;
         Clock::time_point progressed;
 
+        // Whether it is told what changes on the board.
+        bool showsBoard() const { return kind == Kind::Everything || kind == Kind::Viewer; }
         bool hasNews() const
         {
-            return reset || notices || categories || activity || forges || settings || successors ||
-                   !sessions.isEmpty();
+            return reset || notices || categories || activity || forges || settings ||
+                   forgeAccess || successors || !sessions.isEmpty();
         }
     };
     using Clients = std::vector<std::shared_ptr<Client>>;
 
-    // Notes a change with every client that gets everything.
+    // Notes a change of the board with every client that shows it.
     template <typename Change>
     void note(Change change);
     // Ends the streams of the machine whose access `matches`, after `event`.

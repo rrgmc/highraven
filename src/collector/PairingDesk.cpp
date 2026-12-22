@@ -99,8 +99,8 @@ void PairingDesk::look()
     state.secondsLeft = static_cast<int>(
         std::chrono::ceil<std::chrono::seconds>(m_pairing.remaining(time)).count());
     if (const auto request = m_pairing.request(time))
-        state.request = {request->id, request->machine, request->number, request->isAllowed,
-                         request->asksSecondary};
+        state.request = {request->id,        request->machine,       request->number,
+                         request->isAllowed, request->asksSecondary, request->isViewer};
     if (!state.isOpen)
         state.whyClosed = toText(m_pairing.whyClosed());
     // A machine that was allowed may still collect its tokens after the five minutes.
