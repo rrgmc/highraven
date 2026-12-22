@@ -4,6 +4,9 @@ highraven_add_test(tst_protocolversion
 highraven_add_test(tst_event
     SOURCES tst_event.cpp
     LIBRARIES highraven_protocol)
+highraven_add_test(tst_pilllook
+    SOURCES tst_pilllook.cpp
+    LIBRARIES highraven_protocol)
 highraven_add_test(tst_session
     SOURCES tst_session.cpp
     LIBRARIES highraven_protocol)
