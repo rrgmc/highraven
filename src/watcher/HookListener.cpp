@@ -14,10 +14,10 @@ namespace
 
 constexpr int kMaxWaiting = 1024;
 constexpr qsizetype kMaxHeader = 16 * 1024;
-// The hook takes an input of 16 MB at most.
 // Read before the token is seen. More than a header has, as what is left unread would take our
 // answer with it.
 constexpr qint64 kMaxUnseen = 64 * 1024;
+// The hook takes an input of 16 MB at most.
 constexpr qsizetype kMaxBody = 17 * 1024 * 1024;
 // A hook gives up after 200 ms. Anything slower is not one.
 constexpr int kRequestTime = 10000;
