@@ -18,9 +18,12 @@ enum class ApiCaller {
     StreamReader,   // every token, each getting its part of the stream
     SettingsReader, // the UI's and the owner's, and a secondary's with the tokens for the forges
     Everything,     // the UI's and the owner's
-    Machine,        // the UI's of a machine, about the machine itself
-    Owner,          // the collector's own user
-    Secondary,      // the collector of a secondary alone: its marks (docs/one-app.md)
+    // A viewer's too, besides the UI's and the owner's (docs/protocol.md, "A viewer's token").
+    // Whatever does not say so is closed to viewers.
+    Viewer,
+    Machine,   // the UI's of a machine, about the machine itself
+    Owner,     // the collector's own user
+    Secondary, // the collector of a secondary alone: its marks (docs/one-app.md)
     // Watcher's, the UI's and the owner's: the secondaries that may take this one's place
     // (docs/protocol.md, "Moving to a new primary")
     SuccessorReader,

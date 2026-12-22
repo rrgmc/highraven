@@ -294,7 +294,7 @@ A turn often ends while GitHub works: the session turned on auto-merge, joined a
 
 ## API
 
-HTTPS with JSON bodies, checked against the collector's [fingerprint](design.md#identity-and-pairing). Every request carries the token (`Authorization: Bearer …`) and the protocol version (`Highraven-Protocol: 1`). `GET /healthz` needs neither, and answers `{"app": "highraven-collector", "version", "protocol", "name"}`; with a token it answers 401 to one that is not valid, so it tells a machine whether it is still paired. With the watcher's or the UI's token it also has `successors`, the revision of [the secondaries that may take its place](#what-the-old-primary-prepares).
+HTTPS with JSON bodies, checked against the collector's [fingerprint](design.md#identity-and-pairing). Every request carries the token (`Authorization: Bearer …`) and the protocol version (`Highraven-Protocol: 1`). `GET /healthz` needs neither, and answers `{"app": "highraven-collector", "version", "protocol", "name"}`; with a token it answers 401 to one that is not valid, so it tells a machine or a [viewer](#a-viewers-token) whether it is still paired. With the watcher's or the UI's token it also has `successors`, the revision of [the secondaries that may take its place](#what-the-old-primary-prepares).
 
 | Request | What |
 |---|---|
@@ -313,20 +313,20 @@ HTTPS with JSON bodies, checked against the collector's [fingerprint](design.md#
 | `POST /notices/{id}/claim` | [whether this machine shows the notice](#claiming-a-notice) |
 | `GET /forges` | the forge tokens that do not work now: `{"troubles": [{"host", "kind", "owners", "trouble", "until"}]}`. `trouble` is `rejected` or `rate_limited`, no `owners` means the host's fallback, and `until` is when it is tried again |
 | `GET`, `POST /forges/tokens`, `PUT`, `DELETE /forges/tokens/{id}` | [the tokens for GitHub and GitLab](#the-tokens-for-github-and-gitlab): what they are for, never the tokens themselves |
-| `GET /forges/access` | [the tokens themselves](#the-tokens-for-a-paired-computer), for the UI of a paired computer |
+| `GET /forges/access` | [the tokens themselves](#the-tokens-for-a-paired-computer), for the UI of a paired computer, and a viewer |
 | `GET`, `PUT /settings` | [the shared settings](#settings), with their revision |
 | `GET`, `PUT /settings/own` | [this collector's own settings](#its-own-settings): name, address, port and role |
-| `GET /stream` | the live stream |
+| `GET /stream` | [the live stream](#the-live-stream), or the notices alone with `?only=notices` |
 | `PUT /following` | [that the caller follows this collector](#following), `{"following": true}`, or no more with `false`. Answers 204 |
 | `POST /pair` | [pairing](#pairing), from the machine. It needs no token, and is refused unless pairing is open |
 | `POST /move` | [a computer moving](#a-computer-moving) here from the collector that this one took the place of. It needs no token: the old ones are the proof |
-| `GET /machines` | the paired machines: `{"machines": [{"id", "name", "local", "you", "paired_at", "last_heard", "secondary", "step_down", "took_place_at"}]}`, where `you` marks the one that asks, `secondary` is `asked` or `allowed` for [a secondary](#a-secondarys-token), and `step_down` is `asked` or `took_place` for one that asks this collector to [step down](#stepping-down), with `took_place_at` for the second. On a collector that [took another's place](#a-computer-moving), also `"waiting": [{"id", "name", "from"}]`: that one's machines that have not moved here yet |
-| `DELETE /machines/{id}` | revoke one. With `this` in place of the ID, the one that asks: what a machine sends when its user takes the collector off the list |
+| `GET /machines` | the paired machines and viewers: `{"machines": [{"id", "name", "kind", "local", "you", "paired_at", "last_heard", "secondary", "step_down", "took_place_at"}]}`, where `kind` is `viewer` for [a phone or tablet](#a-viewers-token) and left out for a computer, `you` marks the one that asks, `secondary` is `asked` or `allowed` for [a secondary](#a-secondarys-token), and `step_down` is `asked` or `took_place` for one that asks this collector to [step down](#stepping-down), with `took_place_at` for the second. On a collector that [took another's place](#a-computer-moving), also `"waiting": [{"id", "name", "from"}]`: that one's machines that have not moved here yet |
+| `DELETE /machines/{id}` | revoke one. With `this` in place of the ID, the one that asks: what a machine sends when its user takes the collector off the list. That is all a viewer may remove |
 | `DELETE /machines/waiting/{id}` | forget one that has not moved here, so that it cannot any more |
-| `GET`, `POST`, `DELETE /pairing`, `PUT /pairing/{id}` | pairing, from the collector's own user: look, open, close, and `{"allow": true}` for the request with that ID, with `"secondary": true` for the tick of [a secondary](#a-secondarys-token). Each answers with the state: whether it is open, for how long, why not, and the machine that asks with its number, and `secondary` when it asks to work as one |
+| `GET`, `POST`, `DELETE /pairing`, `PUT /pairing/{id}` | pairing, from the collector's own user: look, open, close, and `{"allow": true}` for the request with that ID, with `"secondary": true` for the tick of [a secondary](#a-secondarys-token). Each answers with the state: whether it is open, for how long, why not, and the machine that asks with its number, `"kind": "viewer"` for a phone or tablet, and `secondary` when it asks to work as one |
 | `POST`, `DELETE /machines/this/secondary` | [a secondary](#a-secondarys-token), from the machine: ask for its collector's token, or give it up |
 | `PUT /machines/this/collector` | [a secondary's collector names itself](#what-the-old-primary-prepares), with its token: `{"name", "fingerprint"}` |
-| `PUT /machines/{id}/secondary` | `{"allow": true}` or `false`, from the collector's own user: [let the machine work as a secondary](#a-secondarys-token), or take it back |
+| `PUT /machines/{id}/secondary` | `{"allow": true}` or `false`, from the collector's own user: [let the machine work as a secondary](#a-secondarys-token), or take it back. 409 for a viewer |
 | `POST /machines/this/primary` | [a secondary asks this collector to step down](#stepping-down), with its token: `{"since": null}`, or the time it took this one's place |
 | `PUT /machines/{id}/primary` | the owner's answer to that: `{"allow": true, "then": "secondary"}` or `"off"`, or `{"allow": false}`. Answers the machine as `GET /machines` has it |
 | `GET /marks?since=…`, `POST /marks` | [the marks](#marks) of the sessions of a secondary's computer, between it and its primary |
@@ -336,7 +336,7 @@ HTTPS with JSON bodies, checked against the collector's [fingerprint](design.md#
 - **Batches in one transaction** also settle a small race: when a queue delivers the event that began a wait and the one that ended it, the notification tick never sees the session between the two.
 - **A refused event is dropped by the watcher,** not queued again, so the collector refuses only what is malformed. Anything else is a failure to retry. An event older than the log is not refused either: it is taken and changes nothing.
 - **A newer protocol is never dropped:** a batch with one event of a higher `v` is answered 426 as a whole, and waits in the queue until the collector is upgraded.
-- **What a caller may do** comes from [its token](#tokens) alone, in one place, a table of every request that the router goes by: send events, read and claim notices, everything, or [what a secondary copies](#a-secondarys-token). `/pairing`, `/settings/own`, `PUT /machines/{id}/secondary` and a change of `ntfy` in `PUT /settings` take only [the owner's token](#the-collectors-own-machine). A path that is not in the table is answered 404 whatever the token.
+- **What a caller may do** comes from [its token](#tokens) alone, in one place, a table of every request that the router goes by: send events, read and claim notices, everything, [what a secondary copies](#a-secondarys-token), or [what a viewer does](#a-viewers-token). `/pairing`, `/settings/own`, `PUT /machines/{id}/secondary` and a change of `ntfy` in `PUT /settings` take only [the owner's token](#the-collectors-own-machine). A path that is not in the table is answered 404 whatever the token.
 - **A secondary whose switch for other computers is off** ([one-app.md](one-app.md#a-secondary-for-other-computers)) answers every token of another computer 503 `others_off`, `/healthz` too, before anything else: the tokens of its own computer, paired by [`local`](#the-collectors-own-machine), and the owner's go on. It listens on loopback alone then, so nothing from another computer should arrive, unless a port is forwarded. Not 401 or 403, which would tell the machine to look whether it was removed: it stays paired, and its events wait. `POST /pairing` is answered 409, as only its own computer pairs then, by itself.
 - **A secondary changes nothing that it copies** from its primary ([one-app.md](one-app.md#what-is-copied)), whoever asks, the owner too: every request but `GET` to `/categories`, `/projects/…`, `/accounts/…` and `/forges/tokens`, and a `PUT /settings` with `rules` or `notify`, is answered 409 `read_only`, with `primary`, its `name` and `fingerprint`, after the check of the token and before anything else. Nothing of it changes then. A session's archive and category are marks, not settings, and stay changeable, as do `ntfy` and [its own settings](#its-own-settings).
 - **A page goes on** from the `cursor` of its last entry, in `before`. `log_start` says how far back the log reaches, and `start_is_cut` that a session began before it.
@@ -417,13 +417,13 @@ Each request answers with all of them, as they are after it: `{"tokens": [{"id",
 
 ### The tokens for a paired computer
 
-`GET /forges/access` answers `{"forges": [{"host", "kind", "token", "owners", "api"}]}`, the entries as the config file has them. With them the UI asks GitHub and GitLab from its own computer, for what the user looks at now and the collector would poll too seldom.
+`GET /forges/access` answers `{"forges": [{"host", "kind", "token", "owners", "api"}]}`, the entries as the config file has them. With them the UI asks GitHub and GitLab from its own computer, for what the user looks at now and the collector would poll too seldom. A viewer may do the same.
 
-- **Who may ask:** the UI's token of a paired computer, and the owner's. The watcher's token does not open it.
-- **A secondary answers another computer 403.** Its tokens are a copy, and the primary's owner did not pair that computer. Its own computer's UI gets them.
-- **The UI keeps them in memory alone,** in no file and no log. It asks again when the stream says `settings`, and forgets them when the collector refuses it or another collector is shown.
+- **Who may ask:** the UI's token of a paired computer, the owner's, and [a viewer's](#a-viewers-token). The watcher's token does not open it.
+- **A secondary answers another computer 403,** and a viewer too. Its tokens are a copy, and the primary's owner did not pair that computer. Its own computer's UI gets them.
+- **The UI keeps them in memory alone,** in no file and no log. It asks again when the stream says `settings`, a viewer when it says `forge_access`, and forgets them when the collector refuses it or another collector is shown.
 - **A 404** is a collector too old to give them.
-- **A removed computer** cannot ask again, but may have kept what it got, so the question before removing it says to revoke the tokens at GitHub and GitLab when it is lost.
+- **A removed computer or viewer** cannot ask again, but may have kept what it got, so the question before removing it says to revoke the tokens at GitHub and GitLab when it is lost.
 - **A token that a forge rejects** is left alone for an hour, and one that is rate limited until the forge takes it again, as the collector does.
 
 ### Settings
@@ -494,9 +494,9 @@ A paired machine whose collector is to be [a secondary](one-app.md#becoming-a-se
 | `POST`, `DELETE /machines/this/secondary` | no | yes | no | no |
 | every other request | no | yes | yes | no |
 
-A request that its token does not open is answered 403 `forbidden`.
+A request that its token does not open is answered 403 `forbidden`. [A viewer's token](#a-viewers-token) has a table of its own.
 
-- **The tokens for GitHub and GitLab** leave the collector in one answer only: `GET /settings` to this token, as `forges`, each as the config file has it, with `host`, `kind`, `token`, and maybe `owners` and `api`. No other answer to any token holds them, as [before](#the-tokens-for-github-and-gitlab).
+- **The tokens for GitHub and GitLab** leave the collector in two answers only: `GET /settings` to this token, as `forges`, each as the config file has it, with `host`, `kind`, `token`, and maybe `owners` and `api`, and [`GET /forges/access`](#the-tokens-for-a-paired-computer), which this token does not open.
 - **A secondary is never copied from:** a collector that is a secondary itself answers every request that this token may make 409 `read_only`, naming its own primary, the stream too. Nor does it give the token: `POST /machines/this/secondary`, and the owner's `PUT /machines/{id}/secondary` with `{"allow": true}`, are answered 409 `read_only` too, with a message that says to ask the primary; giving it up and taking it back are answered as ever, for a token from before it was a secondary. A machine that asks with `"secondary": true` when pairing is paired as any other: the state of `/pairing` does not say `secondary`, and a tick in `PUT /pairing/{id}` gives nothing.
 
 How a machine gets it:
@@ -548,6 +548,26 @@ A mark is `{"session", "at"}` with `"archived": true` or `false`, or with `"cate
 - **A round begins** once the settings were asked for at the start of each stream, so that the categories are the primary's first; 2 s after a mark made on the secondary, so that a few clicks go together; and every 5 minutes while the stream is open, as the stream does not tell of the primary's marks. Never before the first copy from that primary: a category's ID would name another one there.
 - **Its sessions** are those whose `machine` is the computer's name as the primary has it, the one that it paired with: the watcher's `machine` in its `config.json`, beside the list of collectors, or else the system's name. The watcher names the sessions' machine so too. Never one that had an event with another computer's token, whatever its name.
 - **Every request has a limit of 30 s.** A round that fails leaves the marks as they were, for the next one: 401 makes it look whether the token was taken back, 404 is a primary too old for marks, and 409 `read_only` one that is a secondary itself. The collector's `status` has `marks`, with `synced_at`, when a round ended well last, and `error`, why the last one did not.
+
+### A viewer's token
+
+A **viewer** is a phone or tablet ([mobile.md](mobile.md)): it shows the board and reports nothing. It pairs [as a machine does](#pairing), with `"kind": "viewer"`, and gets one token, `hrv_…`. The app itself is not built yet.
+
+| A viewer may | |
+|---|---|
+| `GET /sessions`, `/sessions/{id}`, `/sessions/{id}/history`, `/categories`, `/accounts`, `/activity`, `/hours`, `/forges` | read the board |
+| `GET /stream`, and `GET /stream?only=notices` | [follow it](#the-live-stream), or its notices alone |
+| `PUT /following` | say that it [follows](#following) this collector |
+| `PUT /sessions/{id}/archived`, `PUT /sessions/{id}/category` | the two things that it may change |
+| `GET /forges/access` | [the tokens for GitHub and GitLab](#the-tokens-for-a-paired-computer), under the rules for a paired computer |
+| `DELETE /machines/this` | remove itself |
+
+**Every other request is answered 403 `forbidden`**, but `/healthz` and `/pair`, which need no token, and `POST /move`, for which its token is no proof. So it sends no events, claims no notice, sees and changes no settings, and neither sees, pairs nor removes other machines.
+
+- **It is a right of its own** (`view` in `Access`), not everything with exceptions: a new request is closed to viewers until the table of requests opens it.
+- **It never claims,** so it is never [the computer in use](collector.md#the-computer-in-use). It shows each notice that it gets, also one with `"claim": true`.
+- **It is no computer to move:** it is not in [the list of machines](#what-the-old-primary-prepares) that a secondary gets, and so in none of those that have not moved yet. Pairing or removing one leaves the revision of the lists as it is. It cannot be [a secondary](#a-secondarys-token) either: `secondary` in its `start` means nothing, and allowing it later is answered 409.
+- **When its collector is not the one any more,** it hears what a machine hears: 401 `moved` with the new primary, on the stream too, and it pairs again there, as it has no events to lose; 401 `removed`; and 503 `others_off` from [a secondary](one-app.md#a-secondary-for-other-computers) that takes no other computers for now, since a viewer never is the secondary's own computer.
 
 ### Claiming a notice
 
@@ -604,14 +624,15 @@ Server-sent events:
 | `categories` | all of them, as `GET /categories` gives them |
 | `activity` | empty: the feed has something new |
 | `forges` | the tokens that do not work now, as `GET /forges` gives them. Only when that changes |
-| `settings` | empty: [the shared settings](#settings) have changed |
+| `settings` | empty: [the shared settings](#settings) have changed. Not to a viewer |
+| `forge_access` | empty, and only to [a viewer](#a-viewers-token), which reads no settings: a token for GitHub or GitLab was added, changed or removed, so [the ones it has](#the-tokens-for-a-paired-computer) may be old |
 | `successors` | empty, and only to [a secondary's token](#a-secondarys-token): the list of [machines](#what-the-old-primary-prepares) has a new revision |
 | `notice` | one notice, with its ID as the event's |
 | `removed` | the machine was removed. The stream ends, and the client must not try again with this token |
 | `revoked` | only to [a secondary's token](#a-secondarys-token): it was taken back. The stream ends, and the client must not try again with this token |
 | `moved` | the collector [stepped down](#stepping-down), with `primary`, as the 401 `moved` has it. Not to a secondary's token. The stream ends, and the client must not try again with this token |
 
-A caller that may only read notices gets `reset` and `notice`. [A secondary's token](#a-secondarys-token) gets `settings` and `successors`, and nothing else: one `settings` first, in place of `reset`, and one of either at each change, then `revoked` or `removed` at the end.
+A caller that may only read notices gets `reset` and `notice`. So does any other that may read them and asks for **`GET /stream?only=notices`**, such as a phone's app while nobody looks at it. Another value of `only` is answered 400, and a secondary's token 403. [A viewer](#a-viewers-token) without it gets everything but `settings` and `successors`. [A secondary's token](#a-secondarys-token) gets `settings` and `successors`, and nothing else: one `settings` first, in place of `reset`, and one of either at each change, then `revoked` or `removed` at the end.
 
 Its rules:
 
@@ -626,8 +647,8 @@ Its rules:
 A program that shows a collector's board and its notices says that it follows it, so that a [secondary](one-app.md#when-it-works-and-when-it-is-quiet) asks GitHub and GitLab only while somebody does. A primary asks them always, followed or not.
 
 - **`PUT /following` with `{"following": true}`** counts for as long as a stream of the same token is open. When the last one closes, or the machine is removed, it is over. `{"following": false}` ends it earlier, and is harmless when it did not follow.
-- **The stream comes first:** without an open one of that token the answer is 409 `no_stream`, and nothing counts. So the UI sends it after the `reset` of each stream it opens, and it does not matter which stream of the token stays open.
-- **One token is one follower,** whatever number of streams it has open. The UI's token of a machine and the owner's may follow; the watcher's token, which reads only notices, gets 403.
+- **The stream comes first:** without an open one of that token the answer is 409 `no_stream`, and nothing counts. So the UI sends it after the `reset` of each stream it opens, and it does not matter which stream of the token stays open. One with `?only=notices` does not count: it goes on while nobody looks at the board.
+- **One token is one follower,** whatever number of streams it has open. The UI's token of a machine, the owner's and a viewer's may follow; the watcher's token, which reads only notices, gets 403.
 - **The UI follows the collector that it shows** ([the main collector](design.md#the-main-collector), or the one that stands in for it), and sends `false` to the last one when it moves to another, or is paused. A collector that is too old to know the path answers 404, which the UI ignores.
 - The collector's program channel gives the count in its status, `following`, and `asks_forges`: whether its poller asks GitHub and GitLab now.
 
@@ -651,10 +672,10 @@ Every message is a `POST /pair` with a JSON object, over HTTPS and with no token
 
 | `step` | From the machine | The collector's answer |
 |---|---|---|
-| `start` | `version` (1), `name`, `machine_key`, `commitment`, and `"secondary": true` when it asks to [work as a secondary](#a-secondarys-token) too | `id`, `name`, `random` (the collector's) |
+| `start` | `version` (1), `name`, `machine_key`, `commitment`, `"kind": "viewer"` from [a phone or tablet](#a-viewers-token), and `"secondary": true` when it asks to [work as a secondary](#a-secondarys-token) too | `id`, `name`, `random` (the collector's) |
 | `reveal` | `id`, `random` (the machine's) | `{"state": "waiting"}` |
 | `status` | `id`; about once a second | `{"state": "waiting"}` or `{"state": "allowed"}` |
-| `collect` | `id`, `proof` | `reporter_token`, `ui_token`, and `collector_token` when the owner ticked [secondary](#a-secondarys-token) |
+| `collect` | `id`, `proof` | `reporter_token`, `ui_token`, and `collector_token` when the owner ticked [secondary](#a-secondarys-token). To a viewer `viewer_token` alone |
 | `cancel` | `id` | `{}` |
 | `local` | `version`, `name`, `secret` | `name`, `reporter_token`, `ui_token` ([below](#the-collectors-own-machine)) |
 
@@ -667,11 +688,14 @@ Every message is a `POST /pair` with a JSON object, over HTTPS and with no token
 | Status | Code | When |
 |---|---|---|
 | 400 | `bad_request` | malformed, such as a name with control characters, or over 64 characters |
+| 400 | `unknown_kind` | a `kind` that is not `viewer`, or any in `local`. It costs no try |
 | 403 | `pairing_closed`, `forbidden` | the collector is not open for pairing; `local` from elsewhere, or with a wrong secret |
 | 409 | `pairing_busy`, `pairing_waiting` | it is pairing another machine; `collect` before Allow |
 | 410 | `pairing_over` | this pairing has ended. `reason` is `refused`, `expired`, `cancelled`, `failed` or `unknown` |
 | 426 | `protocol_version` | another version of pairing; `version` is the collector's |
 | 500 | `store` | the machine could not be stored, so it gets no tokens |
+
+**A caller without `kind` is a machine.** The collector's question says when a viewer asks, and the number and the two yeses are the same. The number does not cover the kind, and need not: a program in between that changes it has a key of its own, so the numbers differ already, and what the owner allows is the kind that the question named. A collector from before viewers ignores `kind` and gives a machine's two tokens, so a viewer that gets those removes itself with one of them (`DELETE /machines/this`), keeps neither, and says that the collector needs an upgrade.
 
 ### Why it is like this
 
@@ -721,7 +745,7 @@ The watcher and the UI pair with the collector beside them without any step. Eac
 
 ### Tokens
 
-- `hrr_` (the watcher's), `hru_` (the UI's) or `hrc_` (the collector's of [a secondary](#a-secondarys-token)), and 32 secure random bytes as 43 characters of base64url. The watcher's sends events, and reads and claims notices; the UI's reads and changes everything; the third reads what a secondary copies. What a token may do comes from the collector's list, never from its first letters. Removing a machine revokes all of them.
+- `hrr_` (the watcher's), `hru_` (the UI's) `hrc_` (the collector's of [a secondary](#a-secondarys-token)) or `hrv_` ([a viewer's](#a-viewers-token)), and 32 secure random bytes as 43 characters of base64url. The watcher's sends events, and reads and claims notices; the UI's reads and changes everything; the third reads what a secondary copies; the last shows the board. What a token may do comes from the collector's list, never from its first letters. Removing a machine revokes all of them.
 - The collector keeps `sha256:` and the hash in hexadecimal, never the token. A token is too long to guess, so it needs no salt and no slow hash. Hashes are compared in constant time.
 - On the machine, tokens are in files that only the user can read. They are never in a log or on a command line.
 

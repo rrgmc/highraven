@@ -3,6 +3,7 @@
 #include "protocol/Json.h"
 
 #include <QRegularExpression>
+#include <QUrl>
 
 #include <algorithm>
 
@@ -37,6 +38,14 @@ bool isRepoName(const QString &repo)
     const QStringList parts = repo.split(u'/');
     return std::none_of(parts.begin() + 1, parts.end(),
                         [](const QString &part) { return part == "."_L1 || part == ".."_L1; });
+}
+
+bool isTagPage(const QString &url)
+{
+    const QUrl link(url, QUrl::StrictMode);
+    return link.isValid() && (link.scheme() == "https"_L1 || link.scheme() == "http"_L1) &&
+           !link.host().isEmpty() && link.userInfo().isEmpty() && !link.hasQuery() &&
+           !link.hasFragment();
 }
 
 QJsonObject TagLink::toJson() const

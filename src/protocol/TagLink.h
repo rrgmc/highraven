@@ -30,5 +30,8 @@ bool isTagName(const QString &name);
 // "host/path" as a repository is named here: a host of letters, digits, . and - with an optional
 // :port, then at least two parts of letters, digits, _ . and -, none of them "." or "..".
 bool isRepoName(const QString &repo);
+// Whether a tag's page, which the collector makes from the repository's name, may be opened: a web
+// page, and nothing else.
+bool isTagPage(const QString &url);
 
 } // namespace highraven

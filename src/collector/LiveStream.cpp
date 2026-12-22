@@ -65,14 +65,17 @@ LiveStream::LiveStream(Board &board, const Timing &timing, QObject *parent)
     });
 }
 
-void LiveStream::add(HttpStream *stream, const Access &access, std::optional<qint64> lastNotice)
+void LiveStream::add(HttpStream *stream, const Access &access, std::optional<qint64> lastNotice,
+                     bool onlyNotices)
 {
     const auto client = std::make_shared<Client>();
     client->stream = stream;
     client->machine = access.machine;
-    client->kind = access.everything     ? Kind::Everything
-                   : access.copySettings ? Kind::Settings
-                                         : Kind::Notices;
+    client->kind = access.copySettings ? Kind::Settings
+                   : onlyNotices       ? Kind::Notices
+                   : access.everything ? Kind::Everything
+                   : access.view       ? Kind::Viewer
+                                       : Kind::Notices;
     if (client->kind == Kind::Settings) {
         // It asks for the settings at each of these, and wants nothing else.
         client->reset = client->notices = false;
@@ -138,8 +141,17 @@ void LiveStream::endFor(qint64 machine, const QByteArray &event,
 void LiveStream::tellSettings()
 {
     for (const auto &client : m_clients) {
-        if (client->kind != Kind::Notices)
+        if (client->kind == Kind::Everything || client->kind == Kind::Settings)
             client->settings = true;
+    }
+    gather();
+}
+
+void LiveStream::tellForgeAccess()
+{
+    for (const auto &client : m_clients) {
+        if (client->kind == Kind::Viewer)
+            client->forgeAccess = true;
     }
     gather();
 }
@@ -155,7 +167,7 @@ void LiveStream::tellSuccessors()
 
 bool LiveStream::follow(const Access &access, bool following)
 {
-    if (following && (!access.everything || !hasStream(access.machine)))
+    if (following && !((access.everything || access.view) && hasStream(access.machine)))
         return false;
     const bool changed = following != m_followers.contains(access.machine);
     if (following)
@@ -170,7 +182,7 @@ bool LiveStream::follow(const Access &access, bool following)
 bool LiveStream::hasStream(qint64 machine) const
 {
     return std::ranges::any_of(m_clients, [machine](const auto &client) {
-        return client->stream && client->kind == Kind::Everything && client->machine == machine;
+        return client->stream && client->showsBoard() && client->machine == machine;
     });
 }
 
@@ -207,7 +219,7 @@ template <typename Change>
 void LiveStream::note(Change change)
 {
     for (const auto &client : m_clients) {
-        if (client->kind == Kind::Everything)
+        if (client->showsBoard())
             change(*client);
     }
     gather();
@@ -239,6 +251,7 @@ void LiveStream::flushTo(Client &client, QHash<QString, QByteArray> &sessions)
     const bool activity = std::exchange(client.activity, false);
     const bool forges = std::exchange(client.forges, false);
     const bool settings = std::exchange(client.settings, false);
+    const bool forgeAccess = std::exchange(client.forgeAccess, false);
     const bool successors = std::exchange(client.successors, false);
     const QSet<QString> changed = std::exchange(client.sessions, {});
     QByteArray text;
@@ -263,6 +276,8 @@ void LiveStream::flushTo(Client &client, QHash<QString, QByteArray> &sessions)
             }
             if (settings)
                 text += message("settings", {});
+            if (forgeAccess)
+                text += message("forge_access", {});
             if (successors)
                 text += message("successors", {});
         }

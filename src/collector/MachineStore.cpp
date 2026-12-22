@@ -25,6 +25,16 @@ QString textOf(const TokenHash &hash)
     return hash.isNull() ? QString() : hash.toString();
 }
 
+// NULL for none, of which a UNIQUE column can hold many.
+QVariant valueOf(const TokenHash &hash)
+{
+    return hash.isNull() ? QVariant() : QVariant(hash.toString());
+}
+
+// The values of `kind`.
+const QString kMachine = u"machine"_s;
+const QString kViewer = u"viewer"_s;
+
 Time timeOf(const QSqlQuery &query, int column)
 {
     return timeFromText(query.value(column).toString());
@@ -61,12 +71,13 @@ QList<MachineStore::Row> MachineStore::load() const
     QSqlQuery query = m_store.run(
         u"SELECT id, name, reporter_token, ui_token, local, paired_at, last_heard, removed_at,"
         " secondary, collector_token, revoked_collector_token, collector_name,"
-        " collector_fingerprint FROM machines ORDER BY id"_s);
+        " collector_fingerprint, kind, viewer_token FROM machines ORDER BY id"_s);
     while (query.next()) {
         rows.append({query.value(0).toLongLong(), query.value(1).toString(), hashAt(query, 2),
                      hashAt(query, 3), query.value(4).toBool(), timeOf(query, 5), timeOf(query, 6),
                      timeOf(query, 7), query.value(8).toString(), hashAt(query, 9),
-                     hashAt(query, 10), collectorAt(query, 11)});
+                     hashAt(query, 10), collectorAt(query, 11),
+                     query.value(13).toString() == kViewer, hashAt(query, 14)});
     }
     return rows;
 }
@@ -76,11 +87,13 @@ qint64 MachineStore::add(const Row &row)
     return m_store
         .run(u"INSERT INTO machines (name, reporter_token, ui_token, local, paired_at, last_heard,"
              " secondary, collector_token, revoked_collector_token, collector_name,"
-             " collector_fingerprint) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"_s,
-             {row.name, row.watcherToken.toString(), row.uiToken.toString(), row.isLocal,
+             " collector_fingerprint, kind, viewer_token)"
+             " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"_s,
+             {row.name, valueOf(row.watcherToken), valueOf(row.uiToken), row.isLocal,
               timeToText(row.pairedAt), timeToText(row.lastHeard), row.secondary,
               textOf(row.collectorToken), textOf(row.revokedCollectorToken), nameOf(row.collector),
-              fingerprintOf(row.collector)})
+              fingerprintOf(row.collector), row.isViewer ? kViewer : kMachine,
+              valueOf(row.viewerToken)})
         .lastInsertId()
         .toLongLong();
 }

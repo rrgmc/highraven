@@ -275,8 +275,9 @@ struct Pictures {
         program.look = [] {
             return TrayView{
                 .health = TrayView::Health::Good,
-                .lines = {"home: connected",
-                          "Sessions kept on this computer: running, 2 other computers report to it"}};
+                .lines = {
+                    "home: connected",
+                    "Sessions kept on this computer: running, 2 other computers report to it"}};
         };
         program.commands = {{.text = "&Connect to a Collector...", .run = [] {}},
                             {.text = "&Pair a Machine...", .run = [] {}},
@@ -287,9 +288,10 @@ struct Pictures {
         program.look = [] {
             return TrayView{
                 .health = TrayView::Health::Trouble,
-                .lines = {"home: not reached, 3 events wait",
-                          "Keeping the sessions on this computer stopped, and starts again in 1 min",
-                          "config.json: \"port\" is not a port"}};
+                .lines = {
+                    "home: not reached, 3 events wait",
+                    "Keeping the sessions on this computer stopped, and starts again in 1 min",
+                    "config.json: \"port\" is not a port"}};
         };
         program.commands = {{.text = "&Connect to a Collector...", .run = [] {}},
                             {.text = "&Settings...", .run = [] {}}};
@@ -392,7 +394,7 @@ struct Pictures {
     // The panels and the details window, over a collector with invented sessions.
     void sessions() const
     {
-        testing::TestServer server({}, QTimeZone::systemTimeZone());
+        testing::TestServer server(LiveStream::Timing(), QTimeZone::systemTimeZone());
         const Time now = currentTime();
         server.board.setTime(now);
         server.board->addCategory("Client work", "#3b82f6");
@@ -831,15 +833,21 @@ struct Pictures {
             state.request = {"r1", laptop, "123456", false};
             pairing.showState(state);
             take(pairing, name("pair-machine-number"));
+            state.request = {"r2", "phone", "123456", false, false, true};
+            pairing.showState(state);
+            take(pairing, name("pair-viewer-number"));
             pairing.showState({false, 0, "paired", {}});
             take(pairing, name("pair-machine-done"));
             pairing.hide();
 
             const Time now = currentTime();
             MachinesDialog machines(nullptr, home, [] { return nullptr; });
+            Machine phone{4, "phone", false, false, now, now};
+            phone.isViewer = true;
             machines.showMachines({{1, "tower", true, true, now, now},
                                    {2, laptop, false, false, now, now - std::chrono::hours(30)},
-                                   {3, "server", false, false, now, kNoTime}});
+                                   {3, "server", false, false, now, kNoTime},
+                                   phone});
             machines.show();
             take(machines, name("machines"));
             // docs/protocol.md, "Stepping down": a secondary that asks, and the question.

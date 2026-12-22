@@ -14,22 +14,22 @@ const QList<ApiRoute> &apiRoutes()
         {"POST", u"/move"_s, Anyone},
         {"POST", u"/events"_s, EventSender},
         {"GET", u"/stream"_s, StreamReader},
-        {"PUT", u"/following"_s, Everything},
+        {"PUT", u"/following"_s, Viewer},
         {"GET", u"/notices"_s, NoticeReader},
         {"POST", u"/notices/{id}/claim"_s, NoticeClaimer},
-        {"GET", u"/activity"_s, Everything},
-        {"GET", u"/hours"_s, Everything},
-        {"GET", u"/sessions"_s, Everything},
-        {"GET", u"/sessions/{id}/history"_s, Everything},
-        {"PUT", u"/sessions/{id}/archived"_s, Everything},
-        {"PUT", u"/sessions/{id}/category"_s, Everything},
-        {"GET", u"/sessions/{id}"_s, Everything},
-        {"GET", u"/categories"_s, Everything},
+        {"GET", u"/activity"_s, Viewer},
+        {"GET", u"/hours"_s, Viewer},
+        {"GET", u"/sessions"_s, Viewer},
+        {"GET", u"/sessions/{id}/history"_s, Viewer},
+        {"PUT", u"/sessions/{id}/archived"_s, Viewer},
+        {"PUT", u"/sessions/{id}/category"_s, Viewer},
+        {"GET", u"/sessions/{id}"_s, Viewer},
+        {"GET", u"/categories"_s, Viewer},
         {"POST", u"/categories"_s, Everything},
         {"PUT", u"/categories/order"_s, Everything},
         {"PATCH", u"/categories/{id}"_s, Everything},
         {"DELETE", u"/categories/{id}"_s, Everything},
-        {"GET", u"/accounts"_s, Everything},
+        {"GET", u"/accounts"_s, Viewer},
         {"PUT", u"/accounts/{id}/name"_s, Everything},
         {"PUT", u"/projects/{project}/category"_s, Everything},
         {"GET", u"/machines"_s, Everything},
@@ -41,13 +41,15 @@ const QList<ApiRoute> &apiRoutes()
         {"POST", u"/machines/this/primary"_s, Secondary},
         {"PUT", u"/machines/{id}/primary"_s, Owner},
         {"DELETE", u"/machines/waiting/{id}"_s, Everything},
+        // Itself, which is all that a viewer may remove: before the next, which would take it.
+        {"DELETE", u"/machines/this"_s, Viewer},
         {"DELETE", u"/machines/{id}"_s, Everything},
         {"GET", u"/pairing"_s, Owner},
         {"POST", u"/pairing"_s, Owner},
         {"DELETE", u"/pairing"_s, Owner},
         {"PUT", u"/pairing/{id}"_s, Owner},
-        {"GET", u"/forges"_s, Everything},
-        {"GET", u"/forges/access"_s, Everything},
+        {"GET", u"/forges"_s, Viewer},
+        {"GET", u"/forges/access"_s, Viewer},
         {"GET", u"/forges/tokens"_s, Everything},
         {"POST", u"/forges/tokens"_s, Everything},
         {"PUT", u"/forges/tokens/{id}"_s, Everything},
@@ -96,11 +98,13 @@ bool mayCall(ApiCaller caller, const Access &access)
     case ApiCaller::NoticeClaimer:
         return access.claimNotices();
     case ApiCaller::StreamReader:
-        return access.readNotices || access.copySettings;
+        return access.readNotices || access.copySettings || access.view;
     case ApiCaller::SettingsReader:
         return access.everything || access.copySettings;
     case ApiCaller::Everything:
         return access.everything;
+    case ApiCaller::Viewer:
+        return access.everything || access.view;
     case ApiCaller::Machine:
         return access.everything && access.machine != 0;
     case ApiCaller::Owner:

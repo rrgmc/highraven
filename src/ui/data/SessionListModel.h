@@ -51,6 +51,19 @@ struct SessionRow {
     bool operator==(const SessionRow &) const = default;
 };
 
+// A whole list, and how many sessions are in it, also in its collapsed groups.
+struct SessionRows {
+    std::vector<SessionRow> rows;
+    int sessionCount = 0;
+    int needsInputCount = 0;
+};
+
+// The rule of the session list, for every app: which of the sessions show at `now`, in which groups
+// and in which order. The phone apps have their own version of it, and tests/cases/view.json
+// compares them.
+SessionRows rowsOf(const QHash<QString, SessionPointer> &sessions, const Categories &categories,
+                   const SessionListSettings &settings, const SessionSearch &search, Time now);
+
 // The sessions of a panel: filtered, grouped and ordered from the one copy that all panels share.
 // The groups are rows too, and what is in a collapsed one is left out.
 class SessionListModel : public RowModelOf<SessionRow>
