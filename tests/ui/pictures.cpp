@@ -57,7 +57,9 @@
 #include "ui/rows/RowListView.h"
 #include "ui/rows/SessionParts.h"
 #include "ui/sessions/AccountsDialog.h"
+#include "ui/sessions/IconPicker.h"
 #include "ui/sessions/PanelSettingsDialog.h"
+#include "ui/sessions/PillLookDialog.h"
 #include "ui/sessions/SessionDetails.h"
 #include "ui/style/AppStyle.h"
 #include "watcher/ClaudeHooks.h"
@@ -437,6 +439,31 @@ struct Pictures {
             return feed && feed->model()->rowCount() > 10;
         });
         take(window, "sessions");
+        PillLooks looks;
+        for (const SessionPointer &known : panels.data.sessions().values()) {
+            const Session &of = known->session;
+            looks.set("agent", of.agent, {"brand:" + of.agent, PillLook::Shows::Icon, {}});
+            looks.set("machine", of.machine,
+                      {of.machine.contains("laptop") ? "lucide:laptop" : "lucide:server",
+                       PillLook::Shows::Icon,
+                       {}});
+            if (!of.account.isEmpty())
+                looks.set("account", of.account,
+                          {"lucide:briefcase", PillLook::Shows::Text, of.account.left(1)});
+        }
+        wait([&] { return panels.data.hasLooks(); }); // which would take these away
+        panels.data.setLooks(looks);
+        take(window, "sessions-looks");
+        panels.data.setLooks({});
+        {
+            const SessionField laptop{GroupLevel::Machine, "Laptop-of-Somebody"};
+            PillLookDialog look(laptop, {"lucide:laptop", PillLook::Shows::Text, "Lap"}, &window);
+            look.show();
+            take(look, "pill-look");
+            IconPicker picker("lucide:laptop", &look);
+            picker.show();
+            take(picker, "icon-picker");
+        }
         testing::FakeForges forges;
         forges.trouble = {
             {"github.com", "github", {"example"}, "rejected", now + std::chrono::hours(1)},

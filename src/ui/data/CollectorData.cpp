@@ -61,6 +61,11 @@ CollectorData::CollectorData(CollectorChoice &choice, const CollectorClient::Tim
                 CollectorClient::cancel(std::exchange(m_forgesReply, nullptr)); // this is newer
                 setForgeTroubles(troubles);
             });
+    connect(&m_client, &CollectorClient::looksChanged, this, [this](const PillLooks &looks) {
+        CollectorClient::cancel(std::exchange(m_looksReply, nullptr)); // this is newer
+        m_hasLooks = true;
+        setLooks(looks);
+    });
     connect(&m_client, &CollectorClient::settingsChanged, this, &CollectorData::loadRole);
     connect(&m_client, &CollectorClient::stateChanged, this, [this] {
         if (m_client.state() != CollectorClient::State::Connected) {
@@ -182,6 +187,7 @@ void CollectorData::load()
         });
     loadForgeTroubles();
     loadRole();
+    loadLooks();
 }
 
 void CollectorData::loadRole()
@@ -204,6 +210,25 @@ void CollectorData::setCopiedFrom(const QString &primary)
 {
     if (std::exchange(m_copiedFrom, primary) != primary)
         emit copiedFromChanged();
+}
+
+void CollectorData::loadLooks()
+{
+    m_looksReply = m_client.get(u"/looks"_s, {}, this, [this](const auto &answer) {
+        m_looksReply = nullptr;
+        if (answer.ok() || answer.isNotFound()) { // older than looks
+            m_hasLooks = answer.ok();
+            setLooks(PillLooks::fromJson(answer.json.value("looks"_L1).toArray()));
+        } else {
+            qWarning("cannot load the looks of the pills: %s", qPrintable(answer.error));
+        }
+    });
+}
+
+void CollectorData::setLooks(const PillLooks &looks)
+{
+    if (std::exchange(m_looks, looks) != looks)
+        emit looksChanged();
 }
 
 void CollectorData::loadForgeTroubles()
@@ -231,6 +256,7 @@ void CollectorData::stopLoading()
     CollectorClient::cancel(std::exchange(m_categoriesReply, nullptr));
     CollectorClient::cancel(std::exchange(m_forgesReply, nullptr));
     CollectorClient::cancel(std::exchange(m_roleReply, nullptr));
+    CollectorClient::cancel(std::exchange(m_looksReply, nullptr));
     m_loadedSessions.reset();
     m_loadedCategories.reset();
     m_meanwhile.clear();
@@ -306,6 +332,8 @@ void CollectorData::forget()
     m_loadedAt = m_lostAt = kNoTime;
     setForgeTroubles({});
     setCopiedFrom({});
+    m_hasLooks = false;
+    setLooks({});
     emit reloaded();
     emit stateChanged();
 }
@@ -339,6 +367,11 @@ void CollectorData::setProjectCategory(const QString &project, std::optional<qin
 void CollectorData::setAccountName(const QString &account, const QString &name, const Done &done)
 {
     send("PUT", u"/accounts/%1/name"_s.arg(account), {{"name"_L1, name}}, done);
+}
+
+void CollectorData::setLook(const ChosenLook &chosen)
+{
+    send("PUT", u"/looks"_s, chosen.toJson());
 }
 
 } // namespace highraven

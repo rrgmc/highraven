@@ -2,6 +2,7 @@
 
 #include "protocol/Category.h"
 #include "protocol/ForgeTrouble.h"
+#include "protocol/PillLook.h"
 #include "protocol/Session.h"
 #include "protocol/SessionFilter.h"
 #include "ui/data/CollectorClient.h"
@@ -67,6 +68,10 @@ public:
     const Categories &categories() const { return m_categories; }
     // The categories that a filter asks for and this collector does not have.
     QStringList missingCategories(const SessionFilter &filter) const;
+    // How pills look (docs/pills.md).
+    const PillLooks &looks() const { return m_looks; }
+    // The collector is new enough to keep looks.
+    bool hasLooks() const { return m_hasLooks; }
     // The tokens for GitHub and GitLab that the collector cannot use now.
     const QList<ForgeTrouble> &forgeTroubles() const { return m_forgeTroubles; }
     // The collector is a secondary, which copies its settings from the primary of this name: the
@@ -99,15 +104,19 @@ public:
     void setProjectCategory(const QString &project, std::optional<qint64> category);
     // An empty name takes it away.
     void setAccountName(const QString &account, const QString &name, const Done &done);
+    // A plain look takes away what was chosen.
+    void setLook(const ChosenLook &chosen);
 
     // For the client, and for pictures of what no collector says yet.
     void put(const Session &session);
+    void setLooks(const PillLooks &looks);
 
 signals:
     // Anything can be different: after connecting, and for another collector.
     void reloaded();
     void sessionsChanged(const QSet<QString> &ids);
     void categoriesChanged();
+    void looksChanged();
     void activityChanged();
     void forgeTroublesChanged();
     void copiedFromChanged();
@@ -124,6 +133,7 @@ signals:
 private:
     void load();
     void loadForgeTroubles();
+    void loadLooks();
     void setForgeTroubles(const QList<ForgeTrouble> &troubles);
     void loadRole();
     void setCopiedFrom(const QString &primary);
@@ -144,6 +154,8 @@ private:
     SessionSearch m_search;
     SessionFilter m_quickFilter;
     Categories m_categories;
+    PillLooks m_looks;
+    bool m_hasLooks = false;
     QList<ForgeTrouble> m_forgeTroubles;
     Time m_loadedAt{};
     Time m_lostAt{};
@@ -154,6 +166,7 @@ private:
     QPointer<PinnedReply> m_categoriesReply;
     QPointer<PinnedReply> m_forgesReply; // on its own: the sessions do not wait for it
     QPointer<PinnedReply> m_roleReply;   // so is this
+    QPointer<PinnedReply> m_looksReply;  // and this
     QString m_copiedFrom;
     std::optional<QList<Session>> m_loadedSessions;
     std::optional<Categories> m_loadedCategories;
