@@ -13,6 +13,8 @@ using namespace Qt::StringLiterals;
 namespace
 {
 
+const QString kByOthers = u"forges_by_others"_s;
+
 QString toText(const QJsonObject &json)
 {
     return QString::fromUtf8(QJsonDocument(json).toJson(QJsonDocument::Compact));
@@ -120,6 +122,17 @@ bool ForgeStore::remember(const QString &sessionId, const QString &kind, const Q
                     "VALUES (?, ?, ?, ?)"_s,
                     {sessionId, kind, subject, timeToText(now)});
     return query.numRowsAffected() > 0;
+}
+
+QSet<QString> ForgeStore::byOthers() const
+{
+    const QStringList digests = m_store.setting(kByOthers).split(u' ', Qt::SkipEmptyParts);
+    return {digests.begin(), digests.end()};
+}
+
+void ForgeStore::setByOthers(const QSet<QString> &digests)
+{
+    m_store.setSetting(kByOthers, QStringList(digests.values()).join(u' '));
 }
 
 void ForgeStore::prune(Time before)

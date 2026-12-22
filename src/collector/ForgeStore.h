@@ -2,6 +2,9 @@
 
 #include "collector/ForgeTables.h"
 
+#include <QSet>
+#include <QString>
+
 namespace highraven
 {
 
@@ -20,6 +23,11 @@ public:
 
     // Notes that a session was told about `subject`. False when it was before.
     bool remember(const QString &sessionId, const QString &kind, const QString &subject, Time now);
+
+    // The digests of the entries that another computer than the collector's own added
+    // (ForgeEntry::isByOther).
+    QSet<QString> byOthers() const;
+    void setByOthers(const QSet<QString> &digests);
 
     // Deletes what nobody asked about since `before`.
     void prune(Time before);

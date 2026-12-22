@@ -64,6 +64,11 @@ public:
     // Goes on with these tokens, and asks with a new one at once. One that stays the same goes on
     // as it was, but for the one with the ID `tryNow`.
     void setConfig(const ForgeConfig &config, const QString &tryNow = {});
+    // Remembers which entries another computer added, by their digests: it asks nothing off limits
+    // for those (ForgeEntry::isByOther). Counts from the next setConfig() on, so that they are
+    // known before config.json has them. Throws a StoreError.
+    void setByOthers(const QSet<QString> &digests);
+    const QSet<QString> &byOthers() const { return m_byOthers; }
     void setRules(const NoticeRules &notices, std::chrono::milliseconds keep)
     {
         m_settings.notices = notices;
@@ -116,6 +121,7 @@ private:
     ForgeStore m_forgeStore;
     Settings m_settings;
     ForgeTables m_tables;
+    QSet<QString> m_byOthers;
     std::vector<Token> m_tokens; // by entry
     int m_lastKey = 0;
     std::map<int, Asked> m_asked; // the calls under way, by Token::key

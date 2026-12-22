@@ -81,6 +81,27 @@ HttpResponse tooNew()
                 426);
 }
 
+// Whose sessions are not the caller's: those of every other machine that is paired now, but for one
+// of the same name. That is this machine, paired again without having been removed, or another one
+// that its owner let in under this name. The collector's own computer has one entry, whatever its
+// name.
+EventSender senderOf(const Access &access, const QList<Machine> &machines)
+{
+    EventSender sender{access.machine, {}, access.isOtherComputer, {}};
+    if (access.machine == 0)
+        return sender;
+    const auto own = std::ranges::find(machines, access.machine, &Machine::id);
+    if (own != machines.end())
+        sender.name = own->name;
+    for (const Machine &other : machines) {
+        const bool canBeThisOne =
+            !other.isLocal && other.name.compare(sender.name, Qt::CaseInsensitive) == 0;
+        if (other.id != access.machine && !other.isViewer && !canBeThisOne)
+            sender.others.insert(other.id, other.name);
+    }
+    return sender;
+}
+
 HttpResponse unauthorized(const Access &access)
 {
     HttpResponse response =
@@ -634,7 +655,8 @@ HttpResponse Api::addEvents(const HttpRequest &request, const Access &access)
             return tooNew();
     }
     QList<Event> events;
-    QJsonArray refused;
+    QList<qsizetype> places; // of those in `sent`
+    QMap<qsizetype, QString> errors;
     for (qsizetype i = 0; i < sent.size(); ++i) {
         QString error;
         std::optional<Event> event = Event::fromJson(sent.at(i).toObject(), &error);
@@ -644,13 +666,21 @@ HttpResponse Api::addEvents(const HttpRequest &request, const Access &access)
         }
         if (event) {
             events.append(std::move(*event));
+            places.append(i);
             continue;
         }
-        QJsonObject refusal{{"index"_L1, i}, {"error"_L1, error}};
-        put(refusal, "id"_L1, sent.at(i)["id"_L1].toString());
+        errors.insert(i, error);
+    }
+    const QMap<qsizetype, QString> notTaken =
+        m_board.apply(events, senderOf(access, m_machines.list()));
+    for (auto it = notTaken.begin(); it != notTaken.end(); ++it)
+        errors.insert(places.at(it.key()), it.value());
+    QJsonArray refused;
+    for (auto it = errors.begin(); it != errors.end(); ++it) {
+        QJsonObject refusal{{"index"_L1, it.key()}, {"error"_L1, it.value()}};
+        put(refusal, "id"_L1, sent.at(it.key())["id"_L1].toString());
         refused.append(refusal);
     }
-    m_board.apply(events, access.isOtherComputer);
     return json({{"refused"_L1, refused}});
 }
 
@@ -1117,19 +1147,19 @@ HttpResponse Api::forgeRoute(const HttpRequest &request, const Access &access)
         m_stream.tellForgeAccess();
     };
     if (request.path == "/forges/tokens"_L1) {
-        return byMethod(request,
-                        {{"GET", [&] { return tokens(); }}, {"POST", [&] {
-                                                                 m_forges.add(bodyOf(request));
-                                                                 noteChange();
-                                                                 return tokens(201);
-                                                             }}});
+        return byMethod(request, {{"GET", [&] { return tokens(); }},
+                                  {"POST", [&] {
+                                       m_forges.add(bodyOf(request), access.isOtherComputer);
+                                       noteChange();
+                                       return tokens(201);
+                                   }}});
     }
     const auto id = between(request.path, "/forges/tokens/"_L1, ""_L1);
     if (!id)
         return noSuchPath();
     return byMethod(request, {{"PUT",
                                [&] {
-                                   m_forges.change(*id, bodyOf(request));
+                                   m_forges.change(*id, bodyOf(request), access.isOtherComputer);
                                    noteChange();
                                    return tokens();
                                }},
@@ -1148,8 +1178,11 @@ HttpResponse Api::settingsRoute(const HttpRequest &request, const Access &access
                                        QJsonObject settings = m_settings.shared().toJson();
                                        // Only to a secondary, and only here (docs/protocol.md,
                                        // "A secondary's token").
-                                       if (access.copySettings)
+                                       if (access.copySettings) {
                                            settings.insert("forges"_L1, m_forges.copies());
+                                           settings.insert("forges_of_others"_L1,
+                                                           m_forges.placesOfOthers());
+                                       }
                                        return json(settings);
                                    }},
                                   {"PUT", [&] {

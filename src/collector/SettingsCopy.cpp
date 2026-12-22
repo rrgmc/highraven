@@ -128,9 +128,18 @@ std::optional<CopiedSettings> CopiedSettings::fromJson(const QJsonObject &json, 
     const QJsonValue forges = json.value("forges"_L1);
     if (!forges.isArray())
         return fail(u"\"forges\" is not a list: the answer is not one for a secondary"_s);
-    if (!ForgeConfig::fromJson(forges, error))
+    const auto config = ForgeConfig::fromJson(forges, error);
+    if (!config)
         return std::nullopt;
     copy.forges = forges.toArray();
+    // A primary that is older says nothing of it.
+    const QJsonArray places = json.value("forges_of_others"_L1).toArray();
+    for (const QJsonValue &place : places) {
+        const qint64 index = place.toInteger(-1);
+        if (index < 0 || index >= config->entries().size())
+            return fail(u"\"forges_of_others\" names an entry that is not there"_s);
+        copy.forgesOfOthers.insert(config->entries().at(index).digest());
+    }
     return copy;
 }
 
@@ -173,8 +182,11 @@ bool SettingsCopy::take(const QJsonObject &json, Time now, QString &error)
         return false;
 
     const QByteArray oldContent = QJsonDocument(*file).toJson();
+    const QSet<QString> oldOfOthers = m_forges.byOthers();
     bool isWritten = false;
     try {
+        // Before the file has them. Those of before stay until it is written.
+        m_forges.setByOthers(oldOfOthers | copy->forgesOfOthers);
         m_board.takeCopy(copy->categories, copy->accountNames, m_primary.toString(), [&] {
             QString why;
             if (!ensurePrivateFolder(m_paths.dataFolder(App::Collector), &why) ||
@@ -197,7 +209,12 @@ bool SettingsCopy::take(const QJsonObject &json, Time now, QString &error)
     } catch (const StoreError &problem) {
         qWarning("the copied rules count after a restart: %s", qPrintable(problem.message()));
     }
-    if (after->forges.entries() != before->forges.entries())
+    try {
+        m_forges.setByOthers(copy->forgesOfOthers);
+    } catch (const StoreError &problem) {
+        qWarning("cannot store who added the copied tokens: %s", qPrintable(problem.message()));
+    }
+    if (after->forges.entries() != before->forges.entries() || oldOfOthers != m_forges.byOthers())
         m_forges.setConfig(after->forges);
     return true;
 }

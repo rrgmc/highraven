@@ -35,6 +35,7 @@ private slots:
     void givesOldMarksATime();
     void takesOldMachinesForMachines();
     void sendsOldNoticesToPhones();
+    void givesOldSessionsNoOwner();
     void keepsWhatTheForgesSaid();
 
 private:
@@ -317,6 +318,28 @@ void StoreTest::takesOldMachinesForMachines()
     phone.viewerToken = TokenHash::of("v3");
     QVERIFY_THROWS_EXCEPTION(StoreError, machines.add(phone));
     QVERIFY_THROWS_EXCEPTION(StoreError, machines.add({0, u"no tokens"_s, {}, {}}));
+}
+
+// The migration to version 14: the first machine that sends for an old session gets it.
+void StoreTest::givesOldSessionsNoOwner()
+{
+    for (const QStringList &step : migrations().first(13)) {
+        for (const QString &statement : step)
+            run(statement);
+    }
+    run(u"PRAGMA user_version = 13"_s);
+    run(u"INSERT INTO sessions (id, other_computer) VALUES ('claude:s1', 1)"_s);
+    {
+        Store store(file());
+        QCOMPARE(store.sessions().size(), 1);
+        QVERIFY(store.sessions().first().isOtherComputers);
+        QCOMPARE(store.sessions().first().owner, 0);
+        store.setOwner(u"claude:s1"_s, 3);
+        store.addSession(u"claude:s2"_s, false);
+    }
+    const Store store(file());
+    QCOMPARE(store.sessions().at(0).owner, 3);
+    QCOMPARE(store.sessions().at(1).owner, 0);
 }
 
 // The migration to version 13: every notice of before went to the phones.

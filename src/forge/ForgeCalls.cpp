@@ -33,7 +33,7 @@ public:
 protected:
     void run() override
     {
-        ForgeHttp http(m_limits);
+        ForgeHttp http(m_limits, m_entry.isByOther);
         if (m_isCheck) {
             answer = m_entry.kind == ForgeKind::GitHub ? checkGitHub(m_entry, http)
                                                        : checkGitLab(m_entry, http);

@@ -1,12 +1,14 @@
 #pragma once
 
 #include <QByteArray>
+#include <QHostInfo>
 #include <QHttpHeaders>
 #include <QNetworkAccessManager>
 #include <QNetworkRequest>
 #include <QString>
 
 #include <chrono>
+#include <functional>
 
 namespace highraven
 {
@@ -30,7 +32,16 @@ public:
         QString error;
     };
 
-    explicit ForgeHttp(const ForgeLimits &limits = {});
+    // Calls `found` in this thread, unless `receiver` is gone by then.
+    using Lookup = std::function<void(const QString &host, const QObject *receiver,
+                                      const std::function<void(const QHostInfo &)> &found)>;
+    static void lookUp(const QString &host, const QObject *receiver,
+                       const std::function<void(const QHostInfo &)> &found);
+
+    // With `isGuarded` it asks no address that is off limits (HostGuard.h), and `lookup` finds
+    // those of a name.
+    explicit ForgeHttp(const ForgeLimits &limits = {}, bool isGuarded = false,
+                       Lookup lookup = lookUp);
 
     Answer get(QNetworkRequest request);
     Answer post(QNetworkRequest request, const QByteArray &body);
@@ -39,9 +50,15 @@ public:
     bool isOver() const;
 
 private:
+    // Why the host of `url` may not be asked; empty when it may.
+    QString refusalOf(const QUrl &url) const;
+    // How long the next wait may be.
+    std::chrono::milliseconds limit() const;
     Answer send(QNetworkRequest &request, const QByteArray &method, const QByteArray &body);
 
     const ForgeLimits m_limits;
+    const bool m_isGuarded;
+    const Lookup m_lookup;
     const std::chrono::steady_clock::time_point m_end;
     QNetworkAccessManager m_network;
 };

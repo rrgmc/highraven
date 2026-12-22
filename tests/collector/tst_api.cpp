@@ -62,6 +62,10 @@ private slots:
     void wantsTheProtocolVersion();
     void takesEvents();
     void refusesOnlyWhatIsMalformed();
+    void keepsASessionToItsMachine();
+    void goesOnAfterPairingAgain();
+    void keepsAnothersName();
+    void takesAnyEventOfTheOwner();
     void refusesNothingOfANewerClient();
     void refusesOddBodies();
     void givesSessions();
@@ -81,6 +85,7 @@ private slots:
     void givesTheStatusAfterWork();
     void changesTheTokens();
     void refusesWrongTokens();
+    void keepsOthersFromItsOwnAddresses();
     void keepsTheRestOfTheConfig();
     void givesAndChangesTheSettings();
     void refusesWrongSettings();
@@ -192,6 +197,144 @@ void ApiTest::refusesOnlyWhatIsMalformed()
     QCOMPARE(refused.at(1)["index"_L1].toInt(), 3);
     QCOMPARE(refused.at(2)["error"_L1].toString(), u"only the collector ends a wait on CI"_s);
     QCOMPARE(server.board.store().eventCount(), 2);
+}
+
+namespace
+{
+
+const QByteArray kDesktopToken = "the desktop's";
+
+PairedMachine desktop(const QString &name = u"desktop"_s, const QByteArray &token = kDesktopToken)
+{
+    return {name, TokenHash::of(token), TokenHash::of("the UI's of " + token), false};
+}
+
+// The places of the events that were refused.
+QList<int> sendAs(TestServer &server, const QByteArray &token, const QList<Event> &events)
+{
+    QNetworkRequest request = server.request(u"/events"_s);
+    request.setRawHeader("Authorization", "Bearer " + token);
+    const auto answer = server.send("POST", request, QJsonDocument(batch(events)).toJson());
+    QList<int> places;
+    if (answer.status != 200)
+        return {-answer.status};
+    const QJsonArray refused = answer.json.value("refused"_L1).toArray();
+    for (const QJsonValue &one : refused) {
+        const int place = one["index"_L1].toInt(-1);
+        // With all that a watcher logs.
+        if (one["id"_L1].toString() != events.value(place).id ||
+            one["error"_L1].toString().isEmpty())
+            return {-1};
+        places.append(place);
+    }
+    return places;
+}
+
+const QList<int> kAllTaken;
+
+} // namespace
+
+// docs/protocol.md, "Whose a session is".
+void ApiTest::keepsASessionToItsMachine()
+{
+    Script s(u"s1"_s);
+    Script own(u"s2"_s);
+    Script noted(u"s3"_s);
+    TestServer server;
+    server.machines.add(desktop());
+    const QByteArray laptop = kWatcherToken.toUtf8();
+    QCOMPARE(sendAs(server, laptop, {s.turn(kNoon), noted.summary(kNoon, u"Adding a cart"_s)}),
+             kAllTaken);
+
+    // The rest of the batch counts. A session that is known only from a summary has an owner too.
+    QCOMPARE(sendAs(server, kDesktopToken,
+                    {s.end(kNoon + 1s), own.turn(kNoon), noted.summary(kNoon + 1s, u"Other"_s),
+                     s.summary(kNoon + 1s, u"Other"_s), own.turnEnd(kNoon + 1s)}),
+             (QList<int>{0, 2, 3}));
+    QCOMPARE(server.board->session(s.key()).state, SessionState::Working);
+    QVERIFY(server.board->session(s.key()).summary.isEmpty());
+    QCOMPARE(server.board->session(noted.key()).summary, u"Adding a cart"_s);
+    QCOMPARE(server.board->session(own.key()).state, SessionState::Ready);
+    QCOMPARE(server.board.store().eventCount(), 4);
+
+    // The UI's token of the same machine is that machine too.
+    QCOMPARE(sendAs(server, kToken.toUtf8(), {s.turnEnd(kNoon + 2s)}), kAllTaken);
+    QCOMPARE(server.board->session(s.key()).state, SessionState::Ready);
+}
+
+void ApiTest::goesOnAfterPairingAgain()
+{
+    Script s(u"s1"_s);
+    Script open(u"s2"_s);
+    TestServer server;
+    server.machines.add(desktop());
+    QCOMPARE(sendAs(server, kDesktopToken, {s.turn(kNoon)}), kAllTaken);
+
+    // Removed, and paired again under another name.
+    QVERIFY(server.machines.remove(2));
+    server.machines.add(desktop(u"work desktop"_s, "a second one"));
+    QCOMPARE(sendAs(server, "a second one", {s.turnEnd(kNoon + 1s)}), kAllTaken);
+    QCOMPARE(server.board->session(s.key()).state, SessionState::Ready);
+    // It is its own from now on.
+    QCOMPARE(sendAs(server, kWatcherToken.toUtf8(), {s.end(kNoon + 2s)}), QList<int>{0});
+
+    // Paired again without having been removed, as after its files were lost: by its name.
+    server.machines.add(desktop(u"Work desktop"_s, "a third one"));
+    QCOMPARE(sendAs(server, "a third one", {s.turn(kNoon + 3s)}), kAllTaken);
+    QCOMPARE(server.board->session(s.key()).state, SessionState::Working);
+
+    // But not in place of the collector's own computer.
+    server.machines.add({u"home"_s, TokenHash::of("hrr_home"), TokenHash::of("hru_home"), true});
+    server.machines.add(desktop(u"home"_s, "a fourth one"));
+    QCOMPARE(sendAs(server, "hrr_home", {open.turn(kNoon)}), kAllTaken);
+    QCOMPARE(sendAs(server, "a fourth one", {open.end(kNoon + 1s)}), QList<int>{0});
+    // Which has one entry: pairing again, it takes the place of the last.
+    server.machines.add({u"house"_s, TokenHash::of("hrr_house"), TokenHash::of("hru_house"), true});
+    QCOMPARE(sendAs(server, "hrr_house", {open.turnEnd(kNoon + 1s)}), kAllTaken);
+    QCOMPARE(server.board->session(open.key()).state, SessionState::Ready);
+}
+
+// A machine can be called otherwise after it was paired, but not as another one.
+void ApiTest::keepsAnothersName()
+{
+    Script s(u"s1"_s);
+    TestServer server;
+    server.machines.add(desktop());
+    const auto named = [&s](const QString &name) {
+        Event event = s.turn(kNoon);
+        event.machine = name;
+        return event;
+    };
+    const auto shownFor = [&](const QString &name) {
+        s = Script(name);
+        const QList<int> refused = sendAs(server, kDesktopToken, {named(name)});
+        return refused.isEmpty() ? server.board->session(s.key()).machine : u"refused"_s;
+    };
+    QCOMPARE(shownFor(u"desktop"_s), u"desktop"_s);
+    QCOMPARE(shownFor(u"attic"_s), u"attic"_s);
+    QCOMPARE(shownFor(u"laptop"_s), u"desktop"_s);
+    QCOMPARE(shownFor(u"LAPTOP"_s), u"desktop"_s);
+    // Two that were paired under one name both have it.
+    server.machines.add(desktop(u"laptop"_s, "another laptop's"));
+    s = Script(u"s1"_s);
+    QCOMPARE(sendAs(server, "another laptop's", {named(u"laptop"_s)}), kAllTaken);
+    QCOMPARE(server.board->session(s.key()).machine, u"laptop"_s);
+}
+
+// The collector's own user, who is no machine: that belongs to nobody, and may send for all.
+void ApiTest::takesAnyEventOfTheOwner()
+{
+    Script s(u"s1"_s);
+    Script open(u"s2"_s);
+    TestServer server;
+    server.machines.add(desktop());
+    const QByteArray owner = kOwnerToken.toUtf8();
+    QCOMPARE(sendAs(server, kDesktopToken, {s.turn(kNoon)}), kAllTaken);
+    QCOMPARE(sendAs(server, owner, {s.turnEnd(kNoon + 1s), open.turn(kNoon)}), kAllTaken);
+    QCOMPARE(server.board->session(s.key()).state, SessionState::Ready);
+    QCOMPARE(sendAs(server, kWatcherToken.toUtf8(), {s.end(kNoon + 2s), open.turnEnd(kNoon + 1s)}),
+             QList<int>{0});
+    QCOMPARE(sendAs(server, kDesktopToken, {open.end(kNoon + 2s)}), QList<int>{0});
 }
 
 // Its queue keeps them until this collector is upgraded too.
@@ -736,6 +879,67 @@ void ApiTest::refusesWrongTokens()
     QCOMPARE(server.get(u"/forges/other"_s).status, 404);
 }
 
+// docs/protocol.md, "The tokens for GitHub and GitLab".
+void ApiTest::keepsOthersFromItsOwnAddresses()
+{
+    TestServer server;
+    write(server, "{}");
+    server.machines.add({u"home"_s, TokenHash::of("hrr_home"), TokenHash::of("hru_home"), true});
+    const QString path = u"/forges/tokens"_s;
+    const auto sendWith = [&](const QByteArray &method, const QString &to, const QByteArray &token,
+                              const QJsonObject &body) {
+        QNetworkRequest request = server.request(to);
+        request.setRawHeader("Authorization", "Bearer " + token);
+        return server.send(method, request, QJsonDocument(body).toJson());
+    };
+    const auto gitLab = [](const QString &host, const QString &api = {}) {
+        QJsonObject entry{{"host"_L1, host}, {"kind"_L1, "gitlab"_L1}, {"token"_L1, "SECRET-3"_L1}};
+        if (!api.isEmpty())
+            entry.insert("api"_L1, api);
+        return entry;
+    };
+    const QByteArray other = kToken.toUtf8();
+
+    for (const QJsonObject &entry :
+         {gitLab(u"localhost:3000"_s), gitLab(u"127.0.0.1"_s), gitLab(u"[::1]:8443"_s),
+          gitLab(u"gitlab.example"_s, u"http://127.1:3000/api/v4"_s),
+          gitLab(u"gitlab.example"_s, u"http://2130706433/api/v4"_s),
+          gitLab(u"gitlab.example"_s, u"http://169.254.169.254/latest"_s),
+          gitLab(u"localhost"_s, u"https://gitlab.example/api/v4"_s)}) {
+        const auto answer = sendWith("POST", path, other, entry);
+        QCOMPARE(answer.status, 400);
+        QVERIFY(
+            answer.json["message"_L1].toString().contains("can only be added on that computer"_L1));
+    }
+    QVERIFY(!fileOf(server).contains("forges"_L1));
+
+    // The local network is no reason against one, nor is plain HTTP.
+    auto answer =
+        sendWith("POST", path, other, gitLab(u"gitlab.lan"_s, u"http://192.168.1.5:8080/api/v4"_s));
+    QCOMPARE(answer.status, 201);
+    const QString lan = answer.json["tokens"_L1][0]["id"_L1].toString();
+    QCOMPARE(sendWith("PUT", path + u'/' + lan, other,
+                      gitLab(u"gitlab.lan"_s, u"http://localhost:8080/api/v4"_s))
+                 .status,
+             400);
+    QCOMPARE(server.forges.byOthers().size(), 1);
+
+    // The collector's own computer may, by its own token and by its owner's.
+    QCOMPARE(sendWith("DELETE", path + u'/' + lan, other, {}).status, 200);
+    QCOMPARE(sendWith("POST", path, "hru_home", gitLab(u"127.0.0.1:1"_s)).status, 201);
+    answer = sendWith("POST", path, kOwnerToken.toUtf8(), gitLab(u"localhost:1"_s));
+    QCOMPARE(answer.status, 201);
+    QVERIFY(server.forges.byOthers().isEmpty());
+    // Another may change the token that goes there, but not let it go elsewhere on it.
+    const QString own = answer.json["tokens"_L1][1]["id"_L1].toString();
+    QJsonObject renewed = gitLab(u"localhost:1"_s);
+    renewed.insert("token"_L1, "SECRET-4"_L1);
+    QCOMPARE(sendWith("PUT", path + u'/' + own, other, renewed).status, 200);
+    QVERIFY(server.forges.byOthers().isEmpty());
+    QCOMPARE(sendWith("PUT", path + u'/' + own, other, gitLab(u"localhost:2"_s)).status, 400);
+    QCOMPARE(fileOf(server)["forges"_L1][1].toObject(), renewed);
+}
+
 void ApiTest::keepsTheRestOfTheConfig()
 {
     TestServer server;
@@ -1217,7 +1421,8 @@ void ApiTest::survivesADatabaseError()
 {
     Script s(u"s1"_s);
     TestServer server;
-    server.board.store().addSession(u"claude:s1"_s, true); // which the board does not know of
+    server.board.run(u"CREATE TRIGGER broken BEFORE INSERT ON sessions WHEN NEW.id = 'claude:s1' "
+                     "BEGIN SELECT RAISE(ABORT, 'broken'); END"_s);
     QTest::ignoreMessage(QtWarningMsg, QRegularExpression(u"^the database failed: "_s));
     const QJsonObject body = batch({s.turn(kNoon)});
     const auto answer = server.send("POST", u"/events"_s, body);
