@@ -60,7 +60,7 @@ class PinnedClientTest {
                 val before = collector.requests
                 assertEquals(Answer.WrongKey, PinnedClient(fingerprintOf(newKey())).health(collector.address))
                 assertEquals(before, collector.requests)
-                right.close() // a new connection, which may resume its own
+                right.close() // the next connection is a new one, or resumes its own
                 assertTrue(right.health(collector.address) is Answer.Ok)
             }
         }

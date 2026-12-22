@@ -5,7 +5,6 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material3.Button
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -52,7 +51,7 @@ internal fun LocalNetworkScreen(state: LocalNetworkState, onAsk: () -> Unit, onS
             } else {
                 Button(onClick = onAsk) { Text(stringResource(R.string.network_ask)) }
             }
-            TextButton(onClick = onCancel) { Text(stringResource(R.string.not_now)) }
+            QuietButton(stringResource(R.string.not_now), onCancel)
         }
     }
 }

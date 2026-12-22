@@ -24,7 +24,6 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -184,7 +183,7 @@ private fun LinkBanner(state: BoardState, name: String, actions: ShellActions) {
         Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
             Text(words, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, style = MaterialTheme.typography.bodyMedium)
             state.dataAt?.let { Text(stringResource(R.string.data_from, at(it)), style = MaterialTheme.typography.bodySmall) }
-            help?.let { (text, act) -> TextButton(onClick = act) { Text(stringResource(text)) } }
+            help?.let { (text, act) -> QuietButton(stringResource(text), act) }
         }
     }
 }

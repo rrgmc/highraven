@@ -6,6 +6,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -120,7 +121,11 @@ fun App(app: HighRaven, link: String?, onLinkTaken: () -> Unit) {
             onRemove = { collector ->
                 scope.launch {
                     if (!app.remove(collector.fingerprint).await()) {
-                        messages.showSnackbar(resources.getString(R.string.removed_not_told, collector.name))
+                        messages.showSnackbar(
+                            resources.getString(R.string.removed_not_told, collector.name),
+                            withDismissAction = true,
+                            duration = SnackbarDuration.Indefinite, // the only word of what is left to do
+                        )
                     }
                 }
             },
