@@ -2,6 +2,7 @@
 
 #include "dialogs/DialogParts.h"
 #include "dialogs/ForgeTokenDialog.h"
+#include "dialogs/PlainText.h"
 #include "protocol/Json.h"
 
 #include <QDateTime>
@@ -198,7 +199,7 @@ void ForgeTokensDialog::showTokens(const QList<ForgeToken> &tokens)
     for (const ForgeToken &token : tokens) {
         const QString name = nameOf(token, tokens);
         auto *item = new QTreeWidgetItem(m_list, {name, stateOf(token)});
-        item->setToolTip(0, name);
+        item->setToolTip(0, dialogs::plainToolTip(name));
         if (token.state == "works"_L1) {
             item->setToolTip(1, tr("The host accepted the token. A missing repository or "
                                    "permission shows as \"no access\" on a session."));

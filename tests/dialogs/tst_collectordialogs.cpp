@@ -17,6 +17,7 @@
 #include "secure/OwnerClient.h"
 #include "secure/PairingLink.h"
 #include "secure/Tls.h"
+#include "support/ShownText.h"
 #include "support/TestFolder.h"
 #include "support/Wait.h"
 
@@ -103,6 +104,7 @@ private slots:
     void pairsFromBothSides();
     void differentNumbers();
     void anAddress();
+    void aNameIsNoMarkup();
     void refusedThere();
     void nothingPairsByEnter();
     void pairsASecondary();
@@ -119,6 +121,7 @@ private slots:
     void copiesCategories();
     void tokens();
     void mistakesInAToken();
+    void aTokensHostIsNoMarkup();
     void noPairingElsewhere();
     void whichOneIsMain();
     void addressesByHand();
@@ -237,6 +240,19 @@ void CollectorDialogsTest::anAddress()
     next->click();
     QTRY_COMPARE(here.result(), int(QDialog::Accepted));
     QCOMPARE(list().collectors.first().byHand.size(), 1);
+}
+
+// Anybody on the network can answer the search, with any name.
+void CollectorDialogsTest::aNameIsNoMarkup()
+{
+    const QString name = u"<img src=\"//server.invalid/x\">"_s;
+    RunningCollector collector(folder(u"this"_s), name);
+    ConnectDialog here(*m_paths);
+    here.show();
+    const auto *found = here.findChild<QTreeWidget *>(u"collectors"_s);
+    QTRY_COMPARE(found->topLevelItemCount(), 1);
+    QCOMPARE(found->topLevelItem(0)->text(0), name);
+    QCOMPARE(shownBy(found->topLevelItem(0)->toolTip(0)), name);
 }
 
 void CollectorDialogsTest::refusedThere()
@@ -976,6 +992,26 @@ void CollectorDialogsTest::mistakesInAToken()
     ForgeTokenDialog editing(nullptr, some, {all, some});
     editing.findChild<QLineEdit *>(u"host"_s)->setText(u"forge.example"_s);
     QVERIFY(problem(editing).contains("enter the token again"_L1));
+}
+
+void CollectorDialogsTest::aTokensHostIsNoMarkup()
+{
+    const QString host = u"<img src=\"//server.invalid/x\">"_s;
+    ForgeTokensDialog dialog(nullptr, u"Home"_s);
+    dialog.show();
+    dialog.showTokens({{u"1"_s, host, u"github"_s, {}, {}, u"works"_s, {}}});
+    auto *found = dialog.findChild<QTreeWidget *>(u"tokens"_s);
+    QVERIFY(shownBy(found->topLevelItem(0)->toolTip(0)).startsWith(host));
+    found->setCurrentItem(found->topLevelItem(0));
+    button(dialog, u"removeToken"_s)->click();
+    auto *question = dialog.findChild<QMessageBox *>(u"confirmRemove"_s);
+    QVERIFY(question);
+    QVERIFY(question->informativeText().contains(host));
+    for (const QLabel *label : question->findChildren<QLabel *>()) {
+        if (!label->text().isEmpty())
+            QCOMPARE(label->textFormat(), Qt::PlainText);
+    }
+    question->reject();
 }
 
 void CollectorDialogsTest::noPairingElsewhere()

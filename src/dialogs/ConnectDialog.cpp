@@ -1,6 +1,7 @@
 #include "dialogs/ConnectDialog.h"
 
 #include "dialogs/DialogParts.h"
+#include "dialogs/PlainText.h"
 #include "paired/SecondaryRequest.h"
 
 #include <QCheckBox>
@@ -251,11 +252,11 @@ void ConnectDialog::showFound(const QList<CollectorPairer::Candidate> &candidate
                                      ? one.name
                                      : tr("%1, secondary of %2").arg(one.name, one.secondaryOf);
             auto *item = new QTreeWidgetItem(m_list, {name, state});
-            item->setToolTip(0, name);
+            item->setToolTip(0, dialogs::plainToolTip(name));
             QStringList places;
             for (const HostPort &place : one.places)
                 places.append(place.toString());
-            item->setToolTip(1, places.join(u'\n'));
+            item->setToolTip(1, dialogs::plainToolTip(places.join(u'\n')));
             if (one.id == before)
                 item->setSelected(true);
         }

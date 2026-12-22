@@ -1,6 +1,7 @@
 #include "ui/CollectorButton.h"
 
 #include "dialogs/DialogParts.h"
+#include "dialogs/PlainText.h"
 #include "ui/CollectorCommands.h"
 #include "ui/data/CollectorChoice.h"
 #include "ui/data/CollectorData.h"
@@ -108,7 +109,7 @@ void CollectorButton::refresh()
         for (const ForgeTrouble &trouble : m_data.forgeTroubles())
             lines << texts::forgeTrouble(trouble, currentTime());
     }
-    setToolTip(lines.join(u'\n'));
+    setToolTip(dialogs::plainToolTip(lines.join(u'\n')));
     setAccessibleName(lines.first() + ", "_L1 + lines.at(1));
 }
 

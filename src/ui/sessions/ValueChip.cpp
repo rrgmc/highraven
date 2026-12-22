@@ -1,5 +1,6 @@
 #include "ui/sessions/ValueChip.h"
 
+#include "dialogs/PlainText.h"
 #include "ui/rows/RowDrawing.h"
 #include "ui/style/Card.h"
 #include "ui/style/Colours.h"
@@ -65,10 +66,11 @@ void ValueChip::describe()
     setAccessibleName(description);
     if (m_isGone)
         description += QLatin1Char('\n') + tr("No session has it any more.");
-    setToolTip(description + QLatin1Char('\n') +
-               (m_choice == Choice::Any    ? tr("Click to show only these")
-                : m_choice == Choice::Only ? tr("Click to leave these out")
-                                           : tr("Click to filter by it no more")));
+    setToolTip(
+        dialogs::plainToolTip(description + QLatin1Char('\n') +
+                              (m_choice == Choice::Any    ? tr("Click to show only these")
+                               : m_choice == Choice::Only ? tr("Click to leave these out")
+                                                          : tr("Click to filter by it no more"))));
 }
 
 // With room for the mark in every state, so that a click moves nothing.

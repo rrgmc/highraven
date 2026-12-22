@@ -1,9 +1,12 @@
 // How the rows of the session list are drawn: their parts, their texts and their heights.
 #include "SessionPanelFixture.h"
+#include "support/ShownText.h"
 #include "ui/rows/RowDelegate.h"
 #include "ui/rows/SessionParts.h"
 
+#include <QHelpEvent>
 #include <QJsonArray>
+#include <QToolTip>
 
 #include <algorithm>
 
@@ -55,6 +58,31 @@ class SessionRowsTest : public SessionPanelFixture
     Q_OBJECT
 
 private slots:
+    // A title comes from another computer, and a tooltip looks for HTML.
+    void aTitleIsNoMarkup()
+    {
+        const QString title = "Fix <img src=\"//server.invalid/x\">  a < b &amp; c";
+        Event event = two->turn(live->now());
+        event.title = title;
+        event.titleSource = TitleSource::Custom;
+        live->board().apply({event});
+        start({{"group", QJsonArray()}});
+        const auto *delegate = qobject_cast<RowDelegate *>(list()->itemDelegate());
+        const QModelIndex index = indexOf(list(), title);
+        QVERIFY(index.isValid());
+        const QRect row = list()->visualRect(index);
+        const RowDrawing drawing =
+            delegate->arrange(index, row.width(), list()->width(), delegate->styleOf(*list()));
+        const auto part = std::ranges::find(drawing.parts, title, &RowPart::toolTip);
+        QVERIFY(part != drawing.parts.end());
+        const QPoint at = part->rect.translated(row.topLeft()).center();
+        QHelpEvent help(QEvent::ToolTip, at, list()->viewport()->mapToGlobal(at));
+        QCoreApplication::sendEvent(list()->viewport(), &help);
+        QVERIFY(QToolTip::isVisible());
+        QCOMPARE(shownBy(QToolTip::text()), title);
+        QToolTip::hideText();
+    }
+
     // What is only guessed looks otherwise, and what an agent cannot report has a dash.
     void guessesAndAgents()
     {

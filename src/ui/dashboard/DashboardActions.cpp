@@ -1,5 +1,6 @@
 #include "ui/dashboard/DashboardActions.h"
 
+#include "dialogs/PlainText.h"
 #include "ui/CollectorButton.h"
 #include "ui/NotificationsButton.h"
 #include "ui/dashboard/DashboardDialog.h"
@@ -182,9 +183,10 @@ void DashboardActions::update()
     const SessionFilter filter = SessionFilter::fromJson(shown ? shown->filter : QJsonObject());
     m_filter->setEnabled(m_page);
     m_filter->setIcon(icons::icon(filter.isEmpty() ? icons::Icon::Filter : icons::Icon::FilterOn));
-    m_filter->setToolTip(filter.isEmpty()
-                             ? tr("Filter every panel of this dashboard")
-                             : tr("Filter of this dashboard: %1").arg(texts::filter(filter)));
+    m_filter->setToolTip(
+        filter.isEmpty()
+            ? tr("Filter every panel of this dashboard")
+            : dialogs::plainToolTip(tr("Filter of this dashboard: %1").arg(texts::filter(filter))));
     m_details->setEnabled(m_page);
     m_duplicate->setEnabled(m_page);
     m_export->setEnabled(m_page);
