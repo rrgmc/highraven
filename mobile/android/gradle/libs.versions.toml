@@ -6,6 +6,8 @@ kotlin = "2.2.10"
 # The last ones that compile against Android 37.0: later ones ask for 37.1.
 composeBom = "2026.09.00"
 activityCompose = "1.12.4"
+# The last one that is built with Kotlin 2.2. Later ones ask for a newer Kotlin than the one above.
+kotlinxSerialization = "1.9.0"
 junit = "4.13.2"
 
 [libraries]
@@ -16,6 +18,7 @@ androidx-compose-ui = { module = "androidx.compose.ui:ui" }
 androidx-compose-ui-tooling = { module = "androidx.compose.ui:ui-tooling" }
 androidx-compose-ui-tooling-preview = { module = "androidx.compose.ui:ui-tooling-preview" }
 junit = { module = "junit:junit", version.ref = "junit" }
+kotlinx-serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "kotlinxSerialization" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }
