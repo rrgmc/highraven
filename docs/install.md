@@ -1,6 +1,6 @@
 # Installing High Raven
 
-The installers for Windows and macOS and the archives for Linux are the files of a [release](https://github.com/rrgmc/highraven/releases). The installer for macOS is signed and notarised, the one for Windows is not signed yet. For Linux there are [two archives](#linux-and-wsl), and the collector also comes as a [container](#the-collector-in-a-container). For a phone or tablet there is an [app for Android](#android) and [one for iPhone and iPad](#iphone-and-ipad), which you sign yourself.
+The installers for Windows and macOS and the archives for Linux are the files of a [release](https://github.com/rrgmc/highraven/releases). The installer for macOS is signed and notarised, the one for Windows is not signed yet. For Linux there are [two archives](#linux-and-wsl), and the collector also comes as a [container](#the-collector-in-a-container). For a phone or tablet there is an [app for Android](#android) and [one for iPhone and iPad](#iphone-and-ipad), which no release has yet and which you sign yourself.
 
 ## Windows
 
@@ -203,7 +203,7 @@ After the first pairing the app asks whether it may notify you. It then shows wh
 
 ## iPhone and iPad
 
-iOS or iPadOS 17 or newer. The app watches the sessions of a collector on another computer, and reports nothing itself. **Now** has what waits for you, what works and what is idle, and **Views** has the sessions by project. A tap on a session opens its details. In a wide window, as on an iPad, the list and the details are side by side. Releases up to 1.2.0 have no file for it.
+iOS or iPadOS 17 or newer. The app watches the sessions of a collector on another computer, and reports nothing itself. **Now** has what waits for you, what works and what is idle, and **Views** has the sessions by project. A tap on a session opens its details. In a wide window, as on an iPad, the list and the details are side by side. It is still being built, so no release has a file for it yet.
 
 It is not in the App Store. An iPhone or iPad only runs an app that was signed for it, so you sign this one with your own Apple account, on a Mac with Xcode. The account sets how long the app then runs:
 
@@ -225,6 +225,8 @@ The time starts when the **provisioning profile** is made. That is Apple's file 
 Then [pair it](#pairing-the-iphone-or-ipad). To install it again after 7 days, repeat step 4.
 
 ### The file of a release
+
+No release has this file yet. Until then, make it from the source with `mobile/ios/package.sh`, which puts it into `mobile/ios/build`.
 
 `highraven-<version>-ios-unsigned.ipa` has no signature, so it does not install as it is. Signing it needs two things on the Mac:
 
