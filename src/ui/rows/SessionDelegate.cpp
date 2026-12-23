@@ -366,8 +366,8 @@ void SessionDelegate::arrangeSession(RowDrawing &drawing, const SessionRow &row,
     }
     const auto progress = progressOf(row);
     if (progress) {
-        RowLine line = nextLine();
-        SessionParts::addProgress(line, session, *progress, now);
+        RowLine bar = nextLine();
+        SessionParts::addProgress(bar, session, *progress, now);
     }
     if (hasSummary(row, progress)) {
         RowLine summary = nextLine();
