@@ -438,13 +438,14 @@ Every session reads as one or the other: in the list, the panels, the counts of 
 |---|---|
 | a question or a permission prompt (`needs_input`, and a guessed wait) | working, `background` included |
 | an error | a turn that ended waiting on CI, and `waiting`: a merge queue, running checks, the forge still working it out |
-| a pull request that is blocked (`pr_blocked`) | a missing review (`waiting`, `review`): mostly someone else's, and the tool cannot tell that it is mine |
-| a pull request ready to merge | `merged`, and an ended session |
-| work left on a branch without a pull request (`not_landed`) | a finished turn with none of the above (`ready`): it asked nothing |
-| possibly stuck: only I can look | a session open with no prompt yet (`idle`) |
+| possibly stuck: only I can look | a missing review (`waiting`, `review`): mostly someone else's, and the tool cannot tell that it is mine |
+| | `merged`, and an ended session |
+| | a finished turn with none of the above (`ready`): it asked nothing |
+| | a session open with no prompt yet (`idle`) |
 | | a draft, or an open one with no check that passed (`your_turn`): it says how the pull request stands, and nothing has to be done now. It counted until December 2026 |
+| | a pull request that is blocked (`pr_blocked`) or ready to merge (`ready_to_merge`), and work left on a branch without one (`not_landed`): they ask for no decision, and can wait for as long as I like. They counted until December 2026. The phone apps list them as [Left to finish](mobile.md#now) |
 
-From M20, a pull request's trouble (blocked, ready to merge, `not_landed`) depends on me only once the session stopped and left it, a minute after the stop: while the session is at work it is a [second status](#the-second-status) beside "Working", which does not.
+**Only what waits for a decision of mine depends on me.** The status still says how a pull request or a branch stands, and its notices, colours, filters and groups are not changed by this. The rest of M19 and M20 was written while such a trouble still counted.
 
 ### Idle
 
@@ -534,7 +535,7 @@ A session is **at work** while its state is `working`, or `background` with a su
 **The look:**
 
 - **The second badge** follows the status's badge, with the same words ("PR blocked", "Ready to merge", "Your turn", "Not landed"): smaller, with an outline in their colour and no fill. Its outline is whole, as a broken one is "May need you". In a narrow panel it is a ring in its colour beside the state's dot.
-- **Its tooltip** says what it is and why it waits: "#123 has a conflict. The session is still at work and may fix it. If it is still there a minute after the session stops, it needs you."
+- **Its tooltip** says what it is and why it waits: "#123 has a conflict. The session is still at work and may fix it. If it is still there a minute after the session stops, it becomes the session's status."
 - **Once it is the status,** the tooltip says since when: "#123 has a conflict. The session stopped 3 min ago and left it."
 - **The red edge** of a blocked pull request is drawn only when it is the status. The "checks failing" badge is left out while the second badge says the same.
 - **The filter, the groups, the order and the tray** go by the status, not by the second one, since they say whose move it is. A session at work with a blocked pull request is in the group "Working". `dependsOnMe()` in `src/protocol/SessionStatus` goes by the status and stays as M19 built it, so the collector's `depend_on_you` and the tray's line ("2 sessions depend on you") do not count it.

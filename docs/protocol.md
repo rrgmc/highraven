@@ -190,7 +190,7 @@ A finished turn says little by itself: the work can be merged, stuck on a confli
 | `unknown` | the state is `unknown` |
 
 - `your_turn` is said only of a pull request. Before M19 it was also the status of a finished turn; an older collector still answers so, and an older UI shows "Idle" of an `idle` status from a newer one.
-- **What depends on me:** `needs_you`, `pr_blocked`, `ready_to_merge` and `not_landed`, and a session that is possibly stuck and not ended. The rest does not, `your_turn` included: it says how a pull request stands, not that I have to do something now. The tray counts these, as `depend_on_you` in the collector's status (M19). A pull request's trouble is the status, and so counts, only once the session stopped and left it ([below](#at-work-and-a-second-status)).
+- **What depends on me:** `needs_you`, and a session that is possibly stuck and not ended: they wait for a decision of mine. The rest does not, `pr_blocked`, `ready_to_merge`, `your_turn` and `not_landed` included: they say how a pull request or a branch stands, and can wait. The tray counts what depends on me, as `depend_on_you` in the collector's status (M19).
 - The words in brackets are its `reason`. A session has `"status": {"kind", "reason", "pull", "branch"}`, with the address of the pull request that it is about, or the branch. It is worked out for each answer and never stored, so its rules can change.
 - With several open pull requests, what is mine to do comes first: blocked, ready, then the rest.
 - While the session itself waits on CI, its status is `waiting` unless a pull request is blocked: it has armed the merge already.

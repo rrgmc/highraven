@@ -1,0 +1,2 @@
+- Only a session that waits for your decision counts as depending on you: a question, an approval, an error, or one that is possibly stuck. A pull request that is blocked or ready to merge, or a branch without one, no longer counts in the tray's line.
+- On Now, on Android and iOS, those sessions have a section of their own, "Left to finish", between "Working and waiting" and "Idle".

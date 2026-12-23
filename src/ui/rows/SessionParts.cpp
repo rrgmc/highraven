@@ -596,7 +596,7 @@ QString SessionParts::afterWorkToolTip(const Session &session, Time now)
         return what + u' ' +
                tr("The session waits for you first, and may see to it once it goes on.");
     }
-    // It asks for nothing, so it is not said to need me.
+    // It asks for nothing, so no more is said of it.
     if (trouble.kind == SessionStatus::Kind::YourTurn) {
         return what + u' ' +
                (isAtWork(session) ? tr("The session is still at work.")
@@ -608,12 +608,13 @@ QString SessionParts::afterWorkToolTip(const Session &session, Time now)
                                 ? tr("The session is still at work and may fix it.")
                                 : tr("The session is still at work and may see to it.");
         return what + u' ' + may + u' ' +
-               tr("If it is still there a minute after the session stops, it needs you.");
+               tr("If it is still there a minute after the session stops, it becomes "
+                  "the session's status.");
     }
     // Within a minute of its stop, as the collector counts it.
     return what + u' ' +
            tr("The session stopped at %1 and may still go on with it. If it is still there a "
-              "minute after that, it needs you.")
+              "minute after that, it becomes the session's status.")
                .arg(texts::moment(session.stateSince, now));
 }
 

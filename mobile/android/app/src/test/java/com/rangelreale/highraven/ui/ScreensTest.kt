@@ -99,6 +99,24 @@ class ScreensTest {
         assertEquals(listOf("claude:2"), opened)
     }
 
+    /** It can wait for as long as I like, so it is no card. */
+    @Test
+    fun nowHasWhatIsLeftToFinishInAPlaceOfItsOwn() {
+        board = having(
+            session(
+                """
+                {"id": "claude:1", "title": "One", "state": "ready",
+                 "status": {"kind": "ready_to_merge", "pull": "https://github.com/example/shop/pull/8"}}
+                """,
+            ),
+        )
+        showShell()
+        text("Nothing depends on you").assertIsDisplayed()
+        text("No session is open").assertDoesNotExist()
+        text("Left to finish: 1").assertIsDisplayed()
+        text("#8 is ready to merge.").assertIsDisplayed()
+    }
+
     private val choice = session(
         """
         {"id": "claude:1", "title": "One", "state": "needs_input", "status": {"kind": "needs_you"},
