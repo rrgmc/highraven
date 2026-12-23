@@ -3,6 +3,8 @@
 #include "protocol/Event.h"
 
 #include <QCoreApplication>
+#include <QDateTime>
+#include <QLocale>
 
 namespace highraven
 {
@@ -15,6 +17,17 @@ namespace
 QString words(const char *text)
 {
     return QCoreApplication::translate("Notice", text);
+}
+
+QString limitName(const QString &limit)
+{
+    if (limit == "five_hours"_L1)
+        return words("5-hour limit");
+    if (limit == "week"_L1)
+        return words("Weekly limit");
+    if (limit == "model_week"_L1)
+        return words("Weekly limit of the model");
+    return words("Usage limit");
 }
 
 } // namespace
@@ -63,7 +76,48 @@ QString noticePlace(const Notice &notice)
 QString noticeAbout(const Notice &notice)
 {
     const QString asked = askedText(notice.reason, notice.question);
-    return asked.isEmpty() ? statusReason(notice.status) : asked;
+    if (!asked.isEmpty())
+        return asked;
+    const QString why = notice.failure ? failureText(*notice.failure, notice.time) : QString();
+    return why.isEmpty() ? statusReason(notice.status) : why;
+}
+
+QString failureText(const Failure &failure, Time now)
+{
+    if (failure.reason == QLatin1String(kFailureLimit)) {
+        const QString limit = limitName(failure.limit);
+        if (!isSet(failure.until))
+            return limit;
+        const auto local = [](Time time) {
+            return QDateTime::fromMSecsSinceEpoch(time.time_since_epoch().count());
+        };
+        const QDateTime until = local(failure.until);
+        const QString clock = until.toString(u"HH:mm"_s);
+        const bool isOver = failure.until <= now;
+        if (until.date() == local(now).date())
+            return (isOver ? words("%1, over since %2") : words("%1, resets at %2"))
+                .arg(limit, clock);
+        // The words around the month are English.
+        const QString day =
+            QLocale(QLocale::English, QLocale::UnitedKingdom).toString(until.date(), u"d MMM"_s);
+        return (isOver ? words("%1, over since %2 %3") : words("%1, resets on %2 at %3"))
+            .arg(limit, day, clock);
+    }
+    if (failure.reason == "too_many"_L1)
+        return words("Too many requests at once");
+    if (failure.reason == "sign_in"_L1)
+        return words("Its sign-in does not work");
+    if (failure.reason == "billing"_L1)
+        return words("Trouble with the payment");
+    if (failure.reason == "server"_L1)
+        return words("The model's server failed");
+    if (failure.reason == "model"_L1)
+        return words("The model is not available");
+    if (failure.reason == "too_long"_L1)
+        return words("The reply was too long");
+    if (failure.reason == "refused"_L1)
+        return words("The request was refused");
+    return {};
 }
 
 QString askedText(const QString &reason, const QString &question)

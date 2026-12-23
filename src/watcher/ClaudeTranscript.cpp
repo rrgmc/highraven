@@ -18,6 +18,25 @@ const QByteArray kReply = QByteArrayLiteral("\"role\":\"assistant\"");
 // Written again and again while Remote Control is on, and once without an ID when it is turned off.
 const QByteArray kRemote = QByteArrayLiteral("\"type\":\"bridge-session\"");
 
+// Why a turn failed, from the line that Claude Code writes in place of the reply.
+std::optional<Failure> failureOf(const QJsonObject &object)
+{
+    const QJsonObject limits = object["quotaLimits"_L1].toObject();
+    if (object["error"_L1] != "rate_limit"_L1 || limits.isEmpty())
+        return claudeFailure(object["error"_L1].toString());
+    Failure failure{.reason = QString::fromLatin1(kFailureLimit), .limit = {}, .until = {}};
+    const QString type = limits["rateLimitType"_L1].toString();
+    if (type == "five_hour"_L1)
+        failure.limit = u"five_hours"_s;
+    else if (type == "seven_day"_L1)
+        failure.limit = u"week"_s;
+    else if (type.startsWith("seven_day_"_L1))
+        failure.limit = u"model_week"_s;
+    if (const qint64 seconds = limits["resetsAt"_L1].toInteger(); seconds > 0)
+        failure.until = Time(std::chrono::seconds(seconds));
+    return failure;
+}
+
 void addLine(const QByteArray &line, TranscriptKind kind, TranscriptRead &read)
 {
     if (kind == TranscriptKind::Session && line.contains(kRemote)) {
@@ -39,6 +58,10 @@ void addLine(const QByteArray &line, TranscriptKind kind, TranscriptRead &read)
     if (object[u"type"].toString() != u"assistant" ||
         (kind == TranscriptKind::Session && object[u"isSidechain"].toBool()))
         return;
+    if (object[u"isApiErrorMessage"].toBool()) { // no model wrote it
+        read.failure = failureOf(object);
+        return;
+    }
     const QJsonObject usage = message[u"usage"].toObject();
     if (!read.check.expect(Reading::Tokens,
                            usage[u"input_tokens"].isDouble() && usage[u"output_tokens"].isDouble(),

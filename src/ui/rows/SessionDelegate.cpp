@@ -138,9 +138,10 @@ int SessionDelegate::heightOf(const QModelIndex &index, int viewWidth, const Row
         return style.lineHeight() + 2 * kPadding;
     const Session &session = row->session->session;
     const auto progress = progressOf(*row);
-    const int small = (viewWidth < kNarrow || isTitleBelow() ? 1 : 0) +
-                      (hasQuestion(session) ? 1 : 0) + (progress ? 1 : 0) +
-                      (hasSummary(*row, progress) ? 1 : 0) + repoLines(*row, m_data.asOf());
+    const int small =
+        (viewWidth < kNarrow || isTitleBelow() ? 1 : 0) + (hasQuestion(session) ? 1 : 0) +
+        (SessionParts::failureLine(session, m_data.asOf()).isEmpty() ? 0 : 1) + (progress ? 1 : 0) +
+        (hasSummary(*row, progress) ? 1 : 0) + repoLines(*row, m_data.asOf());
     return 2 * kPadding + style.lineHeight() + small * style.smallLineHeight();
 }
 
@@ -362,6 +363,16 @@ void SessionDelegate::arrangeSession(RowDrawing &drawing, const SessionRow &row,
         if (!options.isEmpty() && question.room() > kLeastOptions) {
             if (RowPart *text = question.text(options.join(u" · "_s), Look::SmallDim))
                 text->toolTip = SessionParts::askedInFull(*session.needs);
+        }
+    }
+    if (const QString why = SessionParts::failureLine(session, now); !why.isEmpty()) {
+        RowLine failure = nextLine();
+        const int side = style.metrics(Look::Small).height();
+        if (RowPart *mark = failure.shape(RowPart::Kind::Failure, side, side))
+            mark->colour = rowcolours::bad;
+        if (RowPart *text = failure.text(why, Look::Small)) {
+            text->toolTip = why;
+            text->colour = rowcolours::bad;
         }
     }
     const auto progress = progressOf(row);

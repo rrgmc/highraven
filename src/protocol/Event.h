@@ -1,6 +1,7 @@
 #pragma once
 
 #include "protocol/Capabilities.h"
+#include "protocol/Failure.h"
 #include "protocol/OpenLinks.h"
 #include "protocol/Progress.h"
 #include "protocol/TagLink.h"
@@ -174,7 +175,8 @@ struct Event {
     Time lastSeenAt{};
     QString stopReason; // TurnEnd: "end_turn", "cancelled", …
     std::optional<Needs> needs;
-    QString tool; // ToolStart and ToolEnd: the agent's own name for it
+    std::optional<Failure> failure; // TurnError, and a TurnEnd with an error: why, when it is known
+    QString tool;                   // ToolStart and ToolEnd: the agent's own name for it
     // ToolStart: how long silence after it means nothing, when the agent says. 0 is not said: then
     // the collector's rule counts. Only for an agent whose approvals are inferred.
     std::chrono::milliseconds worryAfter{0};

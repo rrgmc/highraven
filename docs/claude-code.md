@@ -23,7 +23,7 @@ Every hook gets JSON on stdin with `session_id`, `transcript_path`, `cwd`, `hook
 | `Notification` | `notification_type`, `message` |
 | `PostToolUse` | `tool_name`, `tool_input`, `tool_response`; only for a tool that succeeded |
 | `Stop` | `last_assistant_message`, `model`, `context_window.context_window_size`, [`background_tasks`](#work-in-the-background) |
-| `StopFailure` | the turn ended with an error |
+| `StopFailure` | the turn ended with an error; `error` says which ([below](#a-turn-that-failed)) |
 | `SubagentStart`, `SubagentStop` | `agent_id`, `agent_type`; on stop also `agent_transcript_path`, `model` and the window, and no `last_assistant_message` |
 | `SessionEnd` | `reason`: `clear`, `resume`, `logout`, `prompt_input_exit`, `other` |
 
@@ -213,6 +213,12 @@ Seen in 22 breaks in the transcripts of one Mac, 17 of the Desktop app and 5 of 
 - **What came next** in the conversation was a line of mine in 15 of them, one with the tag `<task-notification>`, and nothing in 7.
 - **Tried with `claude -p`** and its stream of JSON (2.1.356, macOS): 0.03 s after the request to interrupt, the transcript had the part of the reply so far and then the line. `Interrupt` ran in the same second, with `source` `user`, `reason` `stop` and `via` `client`, and `Stop` did not run. The hook would be faster than looking at the transcript. It is not used, since an older Claude Code may not take a settings file that names it, and since every computer would have to write its hooks again.
 - `~/.claude/sessions/<pid>.json` ([below](#links-to-a-session-in-the-desktop-app)) has a `status` too, `busy` or `idle`. It is not used: what a break writes there was not seen.
+
+### A turn that failed
+
+- **The hook** `StopFailure` has `error`, by the [documentation](https://code.claude.com/docs/en/hooks) one of `rate_limit`, `authentication_failed`, `oauth_org_not_allowed`, `account_on_hold`, `billing_error`, `invalid_request`, `model_not_found`, `server_error`, `max_output_tokens`, `cloud_credential_error` and `unknown`. It does not say when a limit is over.
+- **The transcript** has a line of the type `assistant` in place of the reply, with `isApiErrorMessage` `true`, the same `error`, and `apiErrorStatus`. Its model is `<synthetic>` and its tokens are 0, so it does not count as a reply. Seen 16 times on one Mac, up to 2.1.355: `server_error` (12, 8 of them with the status 529), `rate_limit` (3) and `authentication_failed` (1).
+- **A limit of the plan** is a `rate_limit` with `quotaLimits` in that line: `rateLimitType` and `resetsAt`, in seconds since 1970. Seen: `five_hour`. The names `seven_day` and `seven_day_…`, for one model, are from another program that reads them.
 
 ## Scheduled prompts
 

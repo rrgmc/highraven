@@ -90,10 +90,17 @@ void SettingsDialog::addGeneral(const UiSettings &settings, std::optional<bool> 
     m_key->setObjectName(u"globalKey"_s);
     m_key->setMaximumSequenceLength(1);
     m_key->setClearButtonEnabled(true);
+    m_nextKey = new QKeySequenceEdit(settings.nextKey, page);
+    m_nextKey->setObjectName(u"nextKey"_s);
+    m_nextKey->setMaximumSequenceLength(1);
+    m_nextKey->setClearButtonEnabled(true);
+    m_nextKey->setToolTip(tr("The one that has waited longest comes first, and each press goes to "
+                             "the next. It opens where a middle click on it does, or else in its "
+                             "details window."));
     QLabel *about = dialogs::makeText(
         page, u"aboutKey"_s,
-        isMac ? tr("It works in every program, and needs Command, Option or Control.")
-              : tr("It works in every program, and needs Ctrl, Alt or Win."));
+        isMac ? tr("They work in every program, and need Command, Option or Control.")
+              : tr("They work in every program, and need Ctrl, Alt or Win."));
     about->setForegroundRole(QPalette::PlaceholderText);
 
     form->addRow(m_close);
@@ -104,6 +111,7 @@ void SettingsDialog::addGeneral(const UiSettings &settings, std::optional<bool> 
     }
     form->addRow(m_startAtSignIn);
     form->addRow(tr("&Key that shows or hides High Raven:"), m_key);
+    form->addRow(tr("Key for the &next session that needs you:"), m_nextKey);
     form->addRow(about);
 
     m_stateAsCircle = new QCheckBox(tr("Show a session's st&ate as a coloured circle"), page);
@@ -230,6 +238,7 @@ QString SettingsDialog::apply()
     const QString problem = m_apply({.closeToTray = m_close->isChecked(),
                                      .minimiseToTray = m_minimise->isChecked(),
                                      .globalKey = m_key->keySequence(),
+                                     .nextKey = m_nextKey->keySequence(),
                                      .symbols = {.state = m_stateAsCircle->isChecked(),
                                                  .status = m_statusAsSquare->isChecked()},
                                      .titlesBelow = m_titlesBelow->isChecked(),

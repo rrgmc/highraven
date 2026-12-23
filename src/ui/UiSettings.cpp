@@ -17,6 +17,7 @@ namespace
 const QString CloseToTrayKey = QStringLiteral("closeToTray");
 const QString MinimiseToTrayKey = QStringLiteral("minimiseToTray");
 const QString GlobalKeyKey = QStringLiteral("globalKey");
+const QString NextKeyKey = QStringLiteral("nextKey");
 const QString StateAsCircleKey = QStringLiteral("stateAsCircle");
 const QString StatusAsSquareKey = QStringLiteral("statusAsSquare");
 const QString TitlesBelowKey = QStringLiteral("titlesBelow");
@@ -40,6 +41,8 @@ UiSettings UiSettings::load(const QString &file)
     settings.minimiseToTray = json.value(MinimiseToTrayKey).toBool();
     settings.globalKey =
         QKeySequence::fromString(json.value(GlobalKeyKey).toString(), QKeySequence::PortableText);
+    settings.nextKey =
+        QKeySequence::fromString(json.value(NextKeyKey).toString(), QKeySequence::PortableText);
     settings.symbols = {json.value(StateAsCircleKey).toBool(),
                         json.value(StatusAsSquareKey).toBool()};
     settings.titlesBelow = json.value(TitlesBelowKey).toBool();
@@ -56,6 +59,7 @@ bool UiSettings::save(const QString &file, QString *error) const
     json.insert(CloseToTrayKey, closeToTray);
     json.insert(MinimiseToTrayKey, minimiseToTray);
     json.insert(GlobalKeyKey, globalKey.toString(QKeySequence::PortableText));
+    json.insert(NextKeyKey, nextKey.toString(QKeySequence::PortableText));
     json.insert(StateAsCircleKey, symbols.state);
     json.insert(StatusAsSquareKey, symbols.status);
     json.insert(TitlesBelowKey, titlesBelow);
