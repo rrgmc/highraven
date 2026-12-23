@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The mark before a question, which the desktop fills: src/ui/rows/RowDrawing.cpp. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="16dp"
+    android:height="16dp"
+    android:viewportWidth="16"
+    android:viewportHeight="16">
+    <path
+        android:pathData="M1.8,8a6.2,6.2 0,1 0,12.4 0a6.2,6.2 0,1 0,-12.4 0"
+        android:strokeWidth="1.4"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeColor="#FFFFFF" />
+    <path
+        android:pathData="M6.1,6.4C6.1,4.1 9.9,4.1 9.9,6.4C9.9,7.7 8,7.7 8,9.2M8,11.4V11.5"
+        android:strokeWidth="1.4"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeColor="#FFFFFF" />
+</vector>

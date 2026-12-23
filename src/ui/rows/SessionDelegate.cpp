@@ -17,7 +17,6 @@ constexpr int kPadding = 4; // above and below the lines
 constexpr int kLeft = 11;
 constexpr int kRight = 10;
 constexpr int kIndent = 14;
-constexpr int kRepoIndent = 10;
 constexpr int kNarrow = 600;
 constexpr int kTiny = 280;        // the state is only a dot
 constexpr int kLeastOptions = 60; // for the answers after a question
@@ -302,6 +301,8 @@ void SessionDelegate::arrangeSession(RowDrawing &drawing, const SessionRow &row,
     if (pulls > 0)
         SessionParts::addPulls(line, session, now);
 
+    // Those that say what happens have an icon first, in one column, as their texts are of the same
+    // size and as dim.
     const auto nextLine = [&] {
         RowLine next(drawing, style, left, right, top, style.smallLineHeight());
         top += style.smallLineHeight();
@@ -362,6 +363,7 @@ void SessionDelegate::arrangeSession(RowDrawing &drawing, const SessionRow &row,
         int beside = style.width(age, Look::SmallFaint) + RowLine::kGap;
         if (!manual.isEmpty())
             beside += summary.badgeWidth(manual) + RowLine::kGap;
+        summary.icon(icons::Icon::Summary, Look::SmallFaint);
         if (RowPart *text =
                 summary.text(session.summary.simplified(),
                              isOld ? Look::SmallFaint : Look::SmallDim, summary.room() - beside)) {
@@ -378,9 +380,7 @@ void SessionDelegate::arrangeSession(RowDrawing &drawing, const SessionRow &row,
     }
     const int repos = repoLines(row);
     for (int i = 0; i < repos; ++i) {
-        // Set apart from the texts above it, which are of the same size and as dim.
         RowLine repo = nextLine();
-        repo.skip(kRepoIndent);
         repo.icon(icons::Icon::Branch, Look::SmallFaint);
         SessionParts::addRepoLine(repo, session, reposOf(row), i, now);
     }
