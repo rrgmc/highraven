@@ -16,7 +16,7 @@ on:
     branches: [master]
     types: [opened, synchronize, reopened, labeled, unlabeled]
   # Every platform, whatever changed: gh workflow run ci.yml --ref master. Only a run on master saves
-  # compiler caches that the promotions can read.
+  # compiler caches that every promotion can read.
   workflow_dispatch:
 
 permissions:
@@ -38,7 +38,7 @@ jobs:
   # Never give this job an `if`: skipped, it would skip the tests with it, and CI result would let an
   # untested pull request into master. So nothing here reads the variable CI_PAUSED.
   changes:
-    uses: RangelReale/personal-ai-rules/.github/workflows/changes.yml@v1.4.0
+    uses: RangelReale/personal-ai-rules/.github/workflows/changes.yml@v1.8.0
     with:
       # Of the components, a pull request builds this one only with its label: it needs a macOS runner.
       skip-after-queue: ios
@@ -88,7 +88,7 @@ jobs:
   build:
     needs: changes
     if: needs.changes.outputs.main == 'true'
-    uses: RangelReale/personal-ai-rules/.github/workflows/cpp-ci.yml@v1.4.0
+    uses: RangelReale/personal-ai-rules/.github/workflows/cpp-ci.yml@v1.8.0
     with:
       full: ${{ needs.changes.outputs.full }}
       platforms: ${{ needs.changes.outputs.platforms }}
@@ -104,6 +104,8 @@ jobs:
       # does its sanitizer run. It can edit this file, though: approving its run is what guards the cost.
       # Linux and Windows use it on master too, in a run by hand. `cache` lets both runners of a system
       # share one. The two of Windows cannot, as they keep the repository on different drives.
+      # With `integration-branch` in the record, each run saves its compiler cache: a promotion's next
+      # run, after a fix, then reads it. Another promotion cannot, only what a run on master saved.
       matrix: >-
         [
           {"os": "${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository || github.ref == 'refs/heads/master') && vars.LARGE_LINUX_RUNNER == 'on' && 'linux-8core' || 'ubuntu-24.04' }}",
@@ -135,12 +137,13 @@ jobs:
   android:
     needs: changes
     if: contains(fromJSON(needs.changes.outputs.components), 'android')
-    uses: RangelReale/personal-ai-rules/.github/workflows/android-ci.yml@v1.4.0
+    uses: RangelReale/personal-ai-rules/.github/workflows/android-ci.yml@v1.8.0
     with:
       working-directory: mobile/android
 
-  # The iOS app: the tests of its package, a build for the simulator with no certificate, and the app's
-  # own tests. In a pull request only with the label ci:ios or ci:full; in a run by hand, always.
+  # The iOS app: the tests of its package, a build for the simulator with no certificate, the app's own
+  # tests, and the unsigned file that a release has. In a pull request only with the label ci:ios or
+  # ci:full; in a run by hand, always.
   # The runner is not macos-26, whose newest Xcode is 26: this one has the version that the app is made
   # with, and warnings are errors. It is a standard runner too.
   ios:
@@ -152,12 +155,15 @@ jobs:
       - uses: actions/checkout@v7
       - name: Test and build
         run: ./mobile/ios/build.sh
+      # A release build leaves out what only debug builds have, so it can fail alone.
+      - name: The file of a release
+        run: ./mobile/ios/package.sh
 
   # Fragments in changelog.d/; passes when the repository keeps none.
   changelog:
     needs: changes
     if: github.event_name == 'pull_request'
-    uses: RangelReale/personal-ai-rules/.github/workflows/changelog-check.yml@v1.4.0
+    uses: RangelReale/personal-ai-rules/.github/workflows/changelog-check.yml@v1.8.0
 
   # The only check branch protection requires. Skipped jobs pass, so jobs can be added without
   # touching the protection: list every other job in needs.

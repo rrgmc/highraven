@@ -39,6 +39,8 @@ DEVELOPMENT_TEAM = <your team's ID>
 
 To look at a page without a collector, start a debug build with `-sample <name>`, such as `-sample details`, and with `-turned YES` to turn the device. The names are in `HighRaven/UI/Sample.swift`.
 
+`task ios-package` makes the file of a release, `mobile/ios/build/highraven-<version>-ios-unsigned.ipa`, with the version in `VERSION`, or else 0.0.0. It is a release build for real devices, and needs no team and no certificate. Without go-task, run `mobile/ios/package.sh`. `check.sh` beside it says what such a file must be, and `package.sh` ends with it. Only a release build finds code that uses what debug builds alone have, such as a preview outside `#if DEBUG`, so CI's job for the iOS app makes the file too. [install.md](install.md#the-file-of-a-release) says how to sign it.
+
 The project follows its folders, so a new file does not change it. Its settings are in `Config.xcconfig`, and what the system reads of the app is in `Info.plist`. Both are beside the project. `xcrun swift format --in-place --recursive Core HighRaven HighRavenTests` in `mobile/ios` formats the code.
 
 ## Making the installers
@@ -46,6 +48,8 @@ The project follows its folders, so a new file does not change it. Its settings 
 `task package` makes the one of the system it runs on, in `build/<preset>`: on Windows with [NSIS](https://nsis.sourceforge.io) 3, on macOS with nothing more. On Linux it is the same as `task linux-package`, which needs only Docker and works on every system. A release makes all of them when a tag such as `v1.2.3` is pushed (`.github/workflows/release.yml`), whose number must be the one in `CMakeLists.txt`. There the apps and the macOS installer are signed with a Developer ID and the installer is notarised, with the secrets of the GitHub environment `release`. `MACOS_CERTIFICATE_P12` and `MACOS_CERTIFICATES_P12_B64` there hold the certificates "Developer ID Application" and "Developer ID Installer", both with the password `MACOS_CERTIFICATE_PASSWORD`.
 
 The APK for Android is built in one job and signed in another, which alone has the key: the secrets `ANDROID_KEYSTORE_BASE64` (the keystore, as base64), `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` and `ANDROID_KEY_PASSWORD` of the same environment. An app installs over another only with the same key, so keep a copy of it. To try those steps, run `task android -- assembleRelease -Punsigned -PappVersion=1.2.3`, then `sign.sh` and `check.sh` in `mobile/android/packaging` with a key of your own, never the real one. Without `-Punsigned`, a release build is signed with the debug key, or with the one in `SIGNING_STORE_FILE`, `SIGNING_STORE_PASSWORD`, `SIGNING_KEY_ALIAS` and `SIGNING_KEY_PASSWORD`.
+
+The app for iPhone and iPad is made without a signature, in a job that has no secrets: whoever installs it signs it. The job also runs the app's tests, on GitHub's runner `xcode-27`. As with every other system, nothing is published when it fails.
 
 The macOS installer that `task package` makes is not signed. A Mac that downloaded it refuses to open it until it is allowed under **System Settings > Privacy & Security**. What it offers is in `packaging/macos/installer`.
 
