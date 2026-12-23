@@ -1,4 +1,6 @@
-highraven_add_test(tst_collector COST 35
+# Many functions that start whole collectors: together they take up to 100 s on a busy runner, close to
+# the limit.
+highraven_add_test(tst_collector COST 20 PARTS 3
     SOURCES tst_collector.cpp Events.h
     LIBRARIES highraven_collector_core highraven_fake_forges highraven_secure_test_support
         highraven_test_support)
