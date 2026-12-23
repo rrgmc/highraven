@@ -22,7 +22,9 @@ struct SymbolsPage: View {
     }
 
     private func choice(_ which: WritableKeyPath<SymbolLook, Bool>) -> Binding<Bool> {
-        Binding(get: { look[keyPath: which] }) { isOn in
+        Binding {
+            look[keyPath: which]
+        } set: { isOn in
             var changed = look
             changed[keyPath: which] = isOn
             change(changed)

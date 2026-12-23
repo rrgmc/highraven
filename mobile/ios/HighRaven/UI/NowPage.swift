@@ -162,8 +162,8 @@ private struct SessionCard: View {
                 AttentionBadges(session: session)
                 if let since = moment.since(session.waitsSince).nonEmpty { Text(since).quiet() }
             }
-            Text(session.shownTitle).font(.headline).lineLimit(3)
-            if let why = session.cardText(moment).nonEmpty { Text(why).font(.subheadline).lineLimit(4) }
+            Text(session.shownTitle).font(.headline).atMost(3)
+            if let why = session.cardText(moment).nonEmpty { Text(why).font(.subheadline).atMost(4) }
             if !session.answers.isEmpty { Text(session.answers.joined(separator: " · ")).quiet(lines: 3) }
             if !session.project.isEmpty || !session.machine.isEmpty {
                 Flow {
@@ -218,7 +218,7 @@ private struct ShortRow: View {
             HStack(spacing: 12) {
                 Dot(Tone(session).mark, isSquare: session.isStatusItsOwn)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(session.shownTitle).lineLimit(2)
+                    Text(session.shownTitle).atMost(2)
                     if !text.isEmpty { Text(text).quiet(lines: 2) }
                     if let after = session.statusAfterWork { AfterWorkBadge(status: after) }
                 }

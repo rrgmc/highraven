@@ -195,16 +195,18 @@ struct LinkBanner: View {
     let state: BoardState
     let name: String
     let actions: ShellActions
+    @Environment(\.fixedNow) private var fixedNow
+    @Environment(\.timeZone) private var zone
 
     var body: some View {
         // Of now, whenever something changes.
-        let now = Instant.now
-        if let words = state.link.words(for: name, now: now, in: .current) {
+        let moment = Moment(now: fixedNow ?? .now, zone: zone)
+        if let words = state.link.words(for: name, now: moment.now, in: zone) {
             VStack(alignment: .leading, spacing: 8) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(words)
                     if let at = state.dataAt {
-                        Text("What shows is from \(Texts.moment(at, now: now, in: .current)).")
+                        Text("What shows is from \(moment.text(at)).")
                             .font(.footnote)
                             .foregroundStyle(.secondary)
                     }

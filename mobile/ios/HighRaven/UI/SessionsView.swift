@@ -137,6 +137,7 @@ private struct GroupHeader: View {
     let fold: () -> Void
     let pin: () -> Void
     let foldAll: (Bool) -> Void
+    @Environment(\.dynamicTypeSize) private var size
 
     var body: some View {
         FoldRow(isUnfolded: !row.isCollapsed, fold: fold) {
@@ -147,14 +148,19 @@ private struct GroupHeader: View {
                     .foregroundStyle(.secondary)
                     .accessibilityLabel("Pinned")
             }
-            Text(row.label)
-                .font(.headline)
-                .lineLimit(2)
-                .multilineTextAlignment(.leading)
-                .frame(maxWidth: .infinity, alignment: .leading)
-            VStack(alignment: .trailing, spacing: 2) {
-                if row.needsInput > 0 { Badge(counted(row.needsInput, "needs input", "need input"), .attention) }
-                if row.stuck > 0 { Badge("\(row.stuck) possibly stuck", .neutral) }
+            // With the largest text sizes there is no room for both side by side.
+            let isLarge = size.isAccessibilitySize
+            let layout = isLarge ? AnyLayout(VStackLayout(alignment: .leading)) : AnyLayout(HStackLayout())
+            layout {
+                Text(row.label)
+                    .font(.headline)
+                    .atMost(2)
+                    .multilineTextAlignment(.leading)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                VStack(alignment: isLarge ? .leading : .trailing, spacing: 2) {
+                    if row.needsInput > 0 { Badge(counted(row.needsInput, "needs input", "need input"), .attention) }
+                    if row.stuck > 0 { Badge("\(row.stuck) possibly stuck", .neutral) }
+                }
             }
             Text("\(row.count)")
                 .font(.headline)

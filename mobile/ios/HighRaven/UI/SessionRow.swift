@@ -74,7 +74,7 @@ struct SessionRow: View {
                 Text(session.shownTitle)
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(isFaded ? .secondary : .primary)
-                    .lineLimit(2)
+                    .atMost(2)
                 Doing(session: session, settings: settings, moment: moment)
             }
             .layoutValue(key: RowLines.Part.self, value: .text)
@@ -129,7 +129,7 @@ private struct Doing: View {
                 Text(text)
                     .font(.subheadline)
                     .foregroundStyle(waits ? .primary : .secondary)
-                    .lineLimit(2)
+                    .atMost(2)
             }
         }
     }

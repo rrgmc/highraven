@@ -222,6 +222,16 @@ struct CategoryMark: View {
 extension View {
     /// What goes with something, and is not what one looks for first.
     func quiet(lines: Int? = 1) -> some View {
-        font(.footnote).foregroundStyle(.secondary).lineLimit(lines)
+        font(.footnote).foregroundStyle(.secondary).atMost(lines)
     }
+
+    /// Cut after so many lines, but not with the largest text sizes, where a line holds a word or two.
+    func atMost(_ lines: Int?) -> some View { modifier(LineLimit(lines: lines)) }
+}
+
+private struct LineLimit: ViewModifier {
+    let lines: Int?
+    @Environment(\.dynamicTypeSize) private var size
+
+    func body(content: Content) -> some View { content.lineLimit(size.isAccessibilitySize ? nil : lines) }
 }
