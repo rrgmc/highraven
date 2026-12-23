@@ -40,16 +40,93 @@
 namespace
 {
 
+// One of the numbers on the Dock icon, as the system's own badge looks. `icon` has 128 points.
+void drawCount(int count, NSColor *colour, bool atLeft, NSRect icon)
+{
+    if (count <= 0)
+        return;
+    constexpr CGFloat height = 46;
+    constexpr CGFloat most = 62; // the other number has the other half
+    constexpr CGFloat padding = 9;
+    NSString *text = count > 99 ? @"99+" : [NSString stringWithFormat:@"%d", count];
+    CGFloat fontSize = 30;
+    const auto attributes = [&fontSize] {
+        return @{
+            NSFontAttributeName : [NSFont systemFontOfSize:fontSize weight:NSFontWeightMedium],
+            NSForegroundColorAttributeName : NSColor.whiteColor
+        };
+    };
+    NSSize size = [text sizeWithAttributes:attributes()];
+    if (size.width > most - 2 * padding) {
+        fontSize *= (most - 2 * padding) / size.width;
+        size = [text sizeWithAttributes:attributes()];
+    }
+    const CGFloat width = qBound(height, size.width + 2 * padding, most);
+    const NSRect badge = NSMakeRect(atLeft ? NSMinX(icon) : NSMaxX(icon) - width,
+                                    NSMaxY(icon) - height, width, height);
+    [colour setFill];
+    [[NSBezierPath bezierPathWithRoundedRect:badge xRadius:height / 2 yRadius:height / 2] fill];
+    [text drawAtPoint:NSMakePoint(NSMidX(badge) - size.width / 2, NSMidY(badge) - size.height / 2)
+        withAttributes:attributes()];
+}
+
+} // namespace
+
+// The app's icon with the numbers of setDockCounts(), for the Dock, which scales it.
+@interface HighravenDockIcon : NSView
+@property(nonatomic) int left;
+@property(nonatomic) int right;
+@end
+
+@implementation HighravenDockIcon
+
+- (void)drawRect:(NSRect)dirty
+{
+    Q_UNUSED(dirty);
+    [NSApp.applicationIconImage drawInRect:self.bounds];
+    drawCount(self.left, NSColor.systemBlueColor, true, self.bounds);
+    drawCount(self.right, NSColor.systemRedColor, false, self.bounds);
+}
+
+@end
+
+namespace
+{
+
 // What setInDock() was asked for last.
 bool isWantedInDock = true;
+
+// What setDockCounts() was asked for last.
+int leftCount = 0;
+int rightCount = 0;
+
+// Not with the tile's badgeLabel: macOS hides that of an app that may show notifications but did
+// not ask for badges too (docs/platforms.md, "macOS: numbers on the Dock icon").
+void applyDockCounts()
+{
+    NSDockTile *tile = NSApp.dockTile;
+    if (leftCount > 0 || rightCount > 0) {
+        auto *icon = [[HighravenDockIcon alloc] initWithFrame:NSMakeRect(0, 0, 128, 128)];
+        icon.left = leftCount;
+        icon.right = rightCount;
+        tile.contentView = icon;
+    } else {
+        tile.contentView = nil; // the system draws the icon again
+    }
+    [tile display];
+}
 
 void applyDock()
 {
     const NSApplicationActivationPolicy policy = isWantedInDock
                                                      ? NSApplicationActivationPolicyRegular
                                                      : NSApplicationActivationPolicyAccessory;
-    if (NSApp.activationPolicy != policy)
-        [NSApp setActivationPolicy:policy];
+    if (NSApp.activationPolicy == policy)
+        return;
+    [NSApp setActivationPolicy:policy];
+    // The icon that comes back is a new one.
+    if (isWantedInDock)
+        applyDockCounts();
 }
 
 // The native windows of the modal dialogs on screen; weak, so closed ones drop out.
@@ -177,6 +254,16 @@ void setInDock(bool isThere)
     dispatch_async(dispatch_get_main_queue(), ^{
         applyDock();
     });
+}
+
+void setDockCounts(int left, int right)
+{
+    // The offscreen platform of the tests has no Dock.
+    if (QGuiApplication::platformName() != QLatin1String("cocoa"))
+        return;
+    leftCount = left;
+    rightCount = right;
+    applyDockCounts();
 }
 
 void whenReopened(std::function<void()> show)
