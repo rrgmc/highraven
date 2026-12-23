@@ -2,10 +2,10 @@
 
 #include "../collector/TestServer.h"
 #include "RealPanels.h"
+#include "dialogs/AppStyle.h"
 #include "support/Wait.h"
 #include "ui/data/RowModel.h"
 #include "ui/rows/RowListView.h"
-#include "ui/style/AppStyle.h"
 
 #include <QAction>
 #include <QApplication>

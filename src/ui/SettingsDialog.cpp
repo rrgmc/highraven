@@ -6,7 +6,6 @@
 #include "secure/ShownName.h"
 #include "ui/data/Texts.h"
 #include "ui/sessions/FilterDialog.h"
-#include "ui/style/AppStyle.h"
 
 #include <QCheckBox>
 #include <QFormLayout>
@@ -48,7 +47,6 @@ SettingsDialog::SettingsDialog(const UiSettings &settings, std::optional<bool> s
 {
     setObjectName(u"settingsDialog"_s);
     setWindowTitle(tr("Settings"));
-    AppStyle::setFormTabs(pages(), 0);
     addGeneral(settings, startAtSignIn, hasTray);
     if (notices)
         addNotifications();

@@ -8,6 +8,7 @@
 #include "collector/Collector.h"
 #include "collector/Machines.h"
 #include "collector/PairingDesk.h"
+#include "dialogs/AppStyle.h"
 #include "dialogs/CategoriesDialog.h"
 #include "dialogs/CollectorsDialog.h"
 #include "dialogs/ConnectDialog.h"
@@ -62,7 +63,6 @@
 #include "ui/sessions/PanelSettingsDialog.h"
 #include "ui/sessions/PillsDialog.h"
 #include "ui/sessions/SessionDetails.h"
-#include "ui/style/AppStyle.h"
 #include "watcher/ClaudeHooks.h"
 #include "watcher/Watcher.h"
 

@@ -1,7 +1,7 @@
+#include "dialogs/AppStyle.h"
 #include "support/Wait.h"
 #include "ui/dashboard/Dashboard.h"
 #include "ui/dashboard/DashboardTabBar.h"
-#include "ui/style/AppStyle.h"
 #include "ui/style/Icons.h"
 
 #include <QCommonStyle>

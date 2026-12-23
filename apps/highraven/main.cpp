@@ -1,3 +1,4 @@
+#include "dialogs/AppStyle.h"
 #include "notices/Notices.h"
 #include "platform/channel/AutostartCommand.h"
 #include "platform/channel/SessionLink.h"
@@ -23,7 +24,6 @@
 #include "ui/panels/PanelRegistry.h"
 #include "ui/rows/NoticeStrip.h"
 #include "ui/sessions/SessionWindows.h"
-#include "ui/style/AppStyle.h"
 
 #include <QApplication>
 #include <QDeadlineTimer>

@@ -1,5 +1,6 @@
 #include "dialogs/PagedDialog.h"
 
+#include "dialogs/AppStyle.h"
 #include "dialogs/DialogParts.h"
 #include "dialogs/TabList.h"
 #include "dialogs/TabWheel.h"
@@ -24,6 +25,7 @@ PagedDialog::PagedDialog(QWidget *parent) : QDialog(parent)
 {
     m_tabs = new QTabWidget(this);
     m_tabs->setObjectName(u"pages"_s);
+    AppStyle::setFormTabs(m_tabs, 0);
     TabWheel::scroll(m_tabs->tabBar());
     TabList::addTo(m_tabs);
     m_problem = dialogs::makeText(this, u"problem"_s);
