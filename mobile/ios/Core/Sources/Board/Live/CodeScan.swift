@@ -32,18 +32,29 @@ public struct CodeScan: Hashable, Sendable {
 /// person says yes to it.
 public enum OpenedLink: Hashable, Sendable {
     case pair(PairingTarget)
+    /// The details of the session with this ID, as ntfy's messages have it. It names no collector.
+    case session(String)
     /// This app has to be updated.
     case otherVersion
     /// Nothing that this app knows. It just opens.
     case nothing
 
-    // `highraven:session/<id>`, from ntfy's messages, comes here too (`Session.id(ofLink:)`).
     public init(_ link: String) {
+        let sessionId = Session.id(ofLink: link)
         self =
             switch readPairingLink(link) {
             case .read(let link): .pair(PairingTarget(link))
             case .otherVersion: .otherVersion
-            case .notALink: .nothing
+            case .notALink: isSessionId(sessionId) ? .session(sessionId) : .nothing
             }
     }
+}
+
+private let longestId = 500
+
+/// Whether a session can have this ID, by its look alone. The collector alone says whether one does.
+public func isSessionId(_ text: String) -> Bool {
+    // Two dots are no name but a step up, where the ID is a part of a path.
+    !text.isEmpty && text.utf16.count <= longestId && text != "." && text != ".."
+        && !text.unicodeScalars.contains { $0.properties.generalCategory == .control }
 }

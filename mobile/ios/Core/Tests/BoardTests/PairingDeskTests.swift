@@ -158,7 +158,6 @@ import Testing
         let seen = scan.saw(link).map(OpenedLink.pair)
         #expect(OpenedLink(link) == seen)
         #expect(OpenedLink(link.replacing("v=1", with: "v=2")) == .otherVersion)
-        #expect(OpenedLink("highraven:session/claude:1") == .nothing)
         #expect(OpenedLink("https://example.com") == .nothing)
     }
 }

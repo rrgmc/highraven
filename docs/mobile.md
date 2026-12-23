@@ -231,7 +231,16 @@ On a computer High Raven stays in the tray and keeps a connection to the collect
 - Every viewer that is connected shows the notice. A device can turn its own off.
 - **One for each session,** which a newer one takes the place of, with the texts of the desktop. It goes when the matter is settled, not when one only looks at the session, and only while the app is open: the stream of the notices alone does not say so.
 - **On Android** what waits for me and what a pull request needs are two kinds in the system's settings, so each can have its own sound. A lock screen that hides private content shows only the first words, such as "Needs input", and of several together only the name of the app. A notice that comes late shows when it was made.
-- **Android's permission is asked for after the first pairing,** with the reason first, and once. Later it is under **Collectors > Notifications**. A refusal changes nothing else.
+- **The permission is asked for after the first pairing,** with the reason first, and once. Later it is under **Collectors > Notifications**. A refusal changes nothing else.
+- **What a lost connection missed** waits on iOS until the board is loaded again, and only what is not settled by then shows, one for each session. Android shows each at once, and then takes back what is settled.
+
+### iOS: only while the app is open
+
+- **Nothing comes while the app is closed,** or while another app has taken its place. The question for the permission says so, and so does the page **Notifications**, which names [ntfy](#ntfy) for that time. With ntfy, each notice comes twice while the app is open.
+- **What showed before stays** when the app is left, also once it is settled. It goes when the app is open again and connected.
+- **A locked screen** shows the title and the question, unless **Show Previews** in the system's settings hides them. Then it shows only the first words, such as "Needs input", as on Android.
+- **The system has no kinds with a sound of their own.** What waits for me and what a pull request needs are two groups in its list. The app has no switches for them either: the system's settings turn all of them off.
+- A notice that comes late shows when it came, as the system lets no app set that time.
 
 ### Android: the background service
 
@@ -409,6 +418,14 @@ One session builds all of V4, and no other one works on iOS until then: `CLAUDE.
    - **The choice of labels or symbols** for state and status is under **Collectors**, for all views. What one view chooses for itself comes with its form.
    - **The tokens for GitHub and GitLab** are not used, as on Android.
 5. **The notifications,** while the app is open: asked for once after the first pairing, one for each session, and gone when the matter is settled. A tap opens the details, and so does the link in ntfy's message. The app says plainly that nothing comes while it is closed, and that ntfy can do that. The licenses are here too.
+
+   **Built** (December 2026): what shows and what is settled is in `Core`, as `NoticeDesk`, `NoticeMemory` (`notices.json`) and `isSettled`. The app has `SystemNotices`, which is all that asks the system, and the pages for the question, the notifications and the licenses. It was tried in the simulator of an iPhone with iOS 27.0, against an invented collector: the question after the first pairing and not after the second, a notice over Now and over another session, one that takes the place of the one before, and one that goes when its matter is settled, also while the app was away. A notice and a link opened the right session with the app open and closed, one of another collector offered to show that one, and bad links did nothing. An iPad was not tried, nor a real device, nor ntfy's own app.
+   - **The desk does one thing after the other:** it shows what came, and then takes back what is settled, at most once a second. So nothing is taken back while a newer notice takes its place.
+   - **A failed check that no status tells of** stays until a newer notice, the session's end or the next start of the app: one of a tag, or one that is not required. Without that it would go in the moment it comes, as the status is the only sign that a trouble is over.
+   - **A tap can come before the app has started,** or just before it is in front. `SystemNotices` keeps it until the app can open the session, and coming back after a long time does not close that session again.
+   - **A link is untrusted,** as any app and any web page can open one. It opens the details of a session and does nothing else, and nothing at all while a pairing runs. `OpenedLink` refuses an ID that is too long, or that has control characters in it, and the ID is one part of a path, whatever is in it. The link names no collector, so it means the one that shows.
+   - **A device that was paired before this version** is not asked. The permission is under **Collectors > Notifications**.
+   - **The licenses** are the repository's `LICENSE` and `licenses/icons.txt`, which the project takes from there. A library of others would need its license in `LicensesPage`.
 6. **The release:** `package.sh` makes `highraven-<version>-ios-unsigned.ipa`, and a job without secrets attaches it to each release. [install.md](install.md) says how to sign and install it, how to install from Xcode instead, and how to set up ntfy. An app signed with a free Apple account runs for 7 days, with a paid one for up to a year.
 
    **Built** (December 2026), and not yet run by a release. A file from `package.sh` was signed by hand on a Mac with the steps of install.md, and got the same entitlements as a build from Xcode. Such a file (1.2.1-rc.1) was then installed on a real iPad with iPadOS 17, over the build from Xcode with the same profile. It opened and was still paired.

@@ -9,6 +9,8 @@
 /* Begin PBXBuildFile section */
 		A1000000000000000000001C /* Core in Frameworks */ = {isa = PBXBuildFile; productRef = A1000000000000000000001B /* Core */; };
 		A10000000000000000000021 /* icons.tsv in Resources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000020 /* icons.tsv */; };
+		A10000000000000000000023 /* LICENSE in Resources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000022 /* LICENSE */; };
+		A10000000000000000000025 /* icons.txt in Resources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000024 /* icons.txt */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -27,6 +29,8 @@
 		A10000000000000000000008 /* HighRavenTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = HighRavenTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		A1000000000000000000001F /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		A10000000000000000000020 /* icons.tsv */ = {isa = PBXFileReference; lastKnownFileType = text; name = icons.tsv; path = ../../resources/icons/icons.tsv; sourceTree = "<group>"; };
+		A10000000000000000000022 /* LICENSE */ = {isa = PBXFileReference; lastKnownFileType = text; name = LICENSE; path = ../../LICENSE; sourceTree = "<group>"; };
+		A10000000000000000000024 /* icons.txt */ = {isa = PBXFileReference; lastKnownFileType = text; name = icons.txt; path = ../../licenses/icons.txt; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
@@ -67,6 +71,8 @@
 				A10000000000000000000006 /* Config.xcconfig */,
 				A1000000000000000000001F /* Info.plist */,
 				A10000000000000000000020 /* icons.tsv */,
+				A10000000000000000000022 /* LICENSE */,
+				A10000000000000000000024 /* icons.txt */,
 				A10000000000000000000004 /* HighRaven */,
 				A10000000000000000000005 /* HighRavenTests */,
 				A10000000000000000000003 /* Products */,
@@ -173,6 +179,8 @@
 			buildActionMask = 2147483647;
 			files = (
 				A10000000000000000000021 /* icons.tsv in Resources */,
+				A10000000000000000000023 /* LICENSE in Resources */,
+				A10000000000000000000025 /* icons.txt in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
