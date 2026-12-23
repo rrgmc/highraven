@@ -21,4 +21,16 @@ import Testing
         let short = try #require(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String)
         #expect(version == short || version.hasPrefix("\(short)-"))
     }
+
+    /// Without these the system ends the app instead of asking.
+    @Test(arguments: ["NSCameraUsageDescription", "NSLocalNetworkUsageDescription"])
+    func thePermissionsAreExplained(_ key: String) throws {
+        let text = try #require(Bundle.main.object(forInfoDictionaryKey: key) as? String)
+        #expect(text.count > 40)
+    }
+
+    @Test func theCodeOfACollectorOpensTheApp() throws {
+        let types = try #require(Bundle.main.object(forInfoDictionaryKey: "CFBundleURLTypes") as? [[String: Any]])
+        #expect(types.compactMap { $0["CFBundleURLSchemes"] as? [String] } == [["highraven"]])
+    }
 }
