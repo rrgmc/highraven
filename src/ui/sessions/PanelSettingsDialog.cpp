@@ -1,5 +1,6 @@
 #include "ui/sessions/PanelSettingsDialog.h"
 
+#include "dialogs/TabList.h"
 #include "ui/data/CollectorData.h"
 #include "ui/panels/PanelLookForm.h"
 #include "ui/sessions/GroupEditor.h"
@@ -295,6 +296,7 @@ void PanelSettingsDialog::build(const std::optional<PanelLook> &look)
     m_pages->setDocumentMode(true); // no frame, as the window has none either
 
     auto *buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, this);
+    TabList::addTo(m_pages);
     m_clear = buttons->addButton(tr("Clear Filter"), QDialogButtonBox::ResetRole);
     m_clear->setObjectName(u"clearFilter"_s);
     connect(m_clear, &QPushButton::clicked, this, &PanelSettingsDialog::clearFilter);

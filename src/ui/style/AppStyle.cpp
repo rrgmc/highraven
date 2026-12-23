@@ -2,6 +2,7 @@
 // adapted. Copyright (c) 2026 Rangel Reale, MIT license: licenses/mirante-core.txt
 #include "ui/style/AppStyle.h"
 
+#include "dialogs/TabWheel.h"
 #include "platform/gui/Desktop.h"
 #include "ui/style/Icons.h"
 
@@ -442,8 +443,10 @@ void AppStyle::polish(QWidget *widget)
     // close buttons as the mouse moves between tabs.
     if (qobject_cast<QTabBar *>(widget) || qobject_cast<QToolButton *>(widget))
         widget->setAttribute(Qt::WA_Hover);
-    if (qobject_cast<QTabBar *>(widget))
-        widget->installEventFilter(this);
+    if (auto *bar = qobject_cast<QTabBar *>(widget)) {
+        bar->installEventFilter(this);
+        TabWheel::scroll(bar);
+    }
     // Push buttons show no focus ring. On macOS the ring is drawn outside the
     // button, and a dialog's layout cuts it into stray bars above and below
     // the default button. The default button still shows by its colour.
