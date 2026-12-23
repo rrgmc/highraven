@@ -1,0 +1,24 @@
+import Foundation
+import Testing
+
+/// What the system reads of the app, which the project puts together from several files.
+@Suite struct BundleTests {
+    @Test func theIdentifierNeverChanges() {
+        // With another one, what is paired would be lost.
+        #expect(Bundle.main.bundleIdentifier == "com.rangelreale.highraven")
+    }
+
+    @Test func theIPadCanSplitItsScreen() throws {
+        // From the file, as an iPhone leaves out the keys of the iPad.
+        let file = Bundle.main.bundleURL.appending(path: "Info.plist")
+        let info = try #require(NSDictionary(contentsOf: file))
+        #expect((info["UISupportedInterfaceOrientations~ipad"] as? [String])?.count == 4)
+        #expect(info["UIRequiresFullScreen"] == nil)
+    }
+
+    @Test func theVersionIsKnown() throws {
+        let version = try #require(Bundle.main.object(forInfoDictionaryKey: "HighRavenVersion") as? String)
+        let short = try #require(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String)
+        #expect(version == short || version.hasPrefix("\(short)-"))
+    }
+}
