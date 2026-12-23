@@ -8,6 +8,8 @@
 
 @interface HighravenNotificationDelegate : NSObject <UNUserNotificationCenterDelegate>
 - (instancetype)initWithClicked:(std::function<void(const QString &)>)clicked;
+// Tells no click any more. In the main thread, as clicks are told there.
+- (void)forget;
 @end
 
 @implementation HighravenNotificationDelegate {
@@ -19,6 +21,11 @@
     if ((self = [super init]))
         _clicked = std::move(clicked);
     return self;
+}
+
+- (void)forget
+{
+    _clicked = nullptr;
 }
 
 // Also when the icon's menu is open, which makes us the active app.
@@ -35,7 +42,12 @@
 {
     if ([response.actionIdentifier isEqualToString:UNNotificationDefaultActionIdentifier]) {
         NSString *session = response.notification.request.content.userInfo[@"session"];
-        _clicked(QString::fromNSString(session)); // empty for a notice without one
+        const QString sessionId = QString::fromNSString(session); // empty without one
+        // macOS does not say in which thread it calls this, and the notifier ends in the main one.
+        dispatch_async(dispatch_get_main_queue(), ^{
+            if (self->_clicked)
+                self->_clicked(sessionId);
+        });
     }
     done();
 }
@@ -72,6 +84,7 @@ public:
     ~UserNotifications() override
     {
         UNUserNotificationCenter.currentNotificationCenter.delegate = nil;
+        [m_delegate forget]; // a click may be on its way
     }
 
     bool show(const Notice &notice, QString *) override

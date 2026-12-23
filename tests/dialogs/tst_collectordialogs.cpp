@@ -17,6 +17,7 @@
 #include "secure/OwnerClient.h"
 #include "secure/PairingLink.h"
 #include "secure/Tls.h"
+#include "support/ShownText.h"
 #include "support/TestFolder.h"
 #include "support/Wait.h"
 
@@ -24,6 +25,7 @@
 #include <QApplication>
 #include <QCheckBox>
 #include <QComboBox>
+#include <QDesktopServices>
 #include <QDialogButtonBox>
 #include <QImage>
 #include <QLabel>
@@ -34,6 +36,7 @@
 #include <QPushButton>
 #include <QSignalSpy>
 #include <QTreeWidget>
+#include <QUrl>
 
 #include <memory>
 #include <optional>
@@ -103,6 +106,7 @@ private slots:
     void pairsFromBothSides();
     void differentNumbers();
     void anAddress();
+    void aNameIsNoMarkup();
     void refusedThere();
     void nothingPairsByEnter();
     void pairsASecondary();
@@ -112,6 +116,7 @@ private slots:
     void marksASecondary();
     void offersNoSecondaryOfASecondary();
     void machines();
+    void leavesTheCollectorsOwnComputer();
     void allowsASecondaryLater();
     void stepsDownForASecondary();
     void closesWhileTheOwnerIsAsked();
@@ -119,11 +124,17 @@ private slots:
     void copiesCategories();
     void tokens();
     void mistakesInAToken();
+    void opensOnlyThePageOfAHost_data();
+    void opensOnlyThePageOfAHost();
+    void aTokensHostIsNoMarkup();
     void noPairingElsewhere();
     void whichOneIsMain();
     void addressesByHand();
     void takesOneOff();
     void goWhileTheyAsk();
+
+public slots:
+    void takeUrl(const QUrl &url) { m_opened = url; }
 
 private:
     // A data folder of its own for each collector, whose ports no other test can have.
@@ -147,6 +158,7 @@ private:
 
     std::unique_ptr<TestFolder> m_folder;
     std::unique_ptr<AppPaths> m_paths;
+    QUrl m_opened;
 };
 
 void CollectorDialogsTest::init()
@@ -237,6 +249,19 @@ void CollectorDialogsTest::anAddress()
     next->click();
     QTRY_COMPARE(here.result(), int(QDialog::Accepted));
     QCOMPARE(list().collectors.first().byHand.size(), 1);
+}
+
+// Anybody on the network can answer the search, with any name.
+void CollectorDialogsTest::aNameIsNoMarkup()
+{
+    const QString name = u"<img src=\"//server.invalid/x\">"_s;
+    RunningCollector collector(folder(u"this"_s), name);
+    ConnectDialog here(*m_paths);
+    here.show();
+    const auto *found = here.findChild<QTreeWidget *>(u"collectors"_s);
+    QTRY_COMPARE(found->topLevelItemCount(), 1);
+    QCOMPARE(found->topLevelItem(0)->text(0), name);
+    QCOMPARE(shownBy(found->topLevelItem(0)->toolTip(0)), name);
 }
 
 void CollectorDialogsTest::refusedThere()
@@ -637,6 +662,31 @@ void CollectorDialogsTest::machines()
     QTRY_VERIFY_WITH_TIMEOUT(textOf(dialog, u"problem"_s).contains("does not answer"_L1), 30000);
 }
 
+// It is only removed there, so another computer does not offer it.
+void CollectorDialogsTest::leavesTheCollectorsOwnComputer()
+{
+    RunningCollector collector(folder(u"this"_s), u"Home"_s);
+    collector->machines().add(
+        {u"home"_s, TokenHash::of("hrr_home"), TokenHash::of("hru_home"), true});
+    pairWith(collector);
+    const auto client = ownerOf(collector);
+    for (const bool isThere : {false, true}) {
+        MachinesDialog dialog(client.get(), u"Home"_s,
+                              isThere
+                                  ? MachinesDialog::OwnerClient([&] { return ownerOf(collector); })
+                                  : MachinesDialog::OwnerClient());
+        dialog.show();
+        auto *found = dialog.findChild<QTreeWidget *>(u"machines"_s);
+        QTRY_COMPARE(found->topLevelItemCount(), 2);
+        for (int i = 0; i < 2; ++i) {
+            QTreeWidgetItem *item = found->topLevelItem(i);
+            found->setCurrentItem(item);
+            const bool isOwn = item->text(0).contains("the collector's own"_L1);
+            QCOMPARE(button(dialog, u"removeMachine"_s)->isEnabled(), isThere || !isOwn);
+        }
+    }
+}
+
 void CollectorDialogsTest::allowsASecondaryLater()
 {
     RunningCollector collector(folder(u"this"_s), u"Home"_s);
@@ -976,6 +1026,58 @@ void CollectorDialogsTest::mistakesInAToken()
     ForgeTokenDialog editing(nullptr, some, {all, some});
     editing.findChild<QLineEdit *>(u"host"_s)->setText(u"forge.example"_s);
     QVERIFY(problem(editing).contains("enter the token again"_L1));
+}
+
+void CollectorDialogsTest::opensOnlyThePageOfAHost_data()
+{
+    QTest::addColumn<QString>("host");
+    QTest::addColumn<QString>("page"); // none when it is refused
+    const QString path = u"/settings/personal-access-tokens/new"_s;
+    QTest::newRow("host") << u"github.com"_s << u"https://github.com"_s + path;
+    QTest::newRow("port") << u"forge.example:8443"_s << u"https://forge.example:8443"_s + path;
+    QTest::newRow("pasted") << u"https://forge.example/a?b#c"_s
+                            << u"https://forge.example"_s + path;
+    QTest::newRow("IPv6") << u"[2001:db8::7]:8443"_s << u"https://[2001:db8::7]:8443"_s + path;
+    QTest::newRow("user") << u"github.com@evil.example"_s << QString();
+    QTest::newRow("pasted user") << u"https://github.com@evil.example/"_s << QString();
+    QTest::newRow("path") << u"evil.example/github.com"_s << QString();
+    QTest::newRow("query") << u"evil.example?github.com"_s << QString();
+    QTest::newRow("fragment") << u"evil.example#github.com"_s << QString();
+    QTest::newRow("backslash") << u"evil.example\\github.com"_s << QString();
+}
+
+void CollectorDialogsTest::opensOnlyThePageOfAHost()
+{
+    QFETCH(const QString, host);
+    QFETCH(const QString, page);
+    m_opened.clear();
+    QDesktopServices::setUrlHandler(u"https"_s, this, "takeUrl");
+    const auto restore = qScopeGuard([] { QDesktopServices::unsetUrlHandler(u"https"_s); });
+    ForgeTokenDialog dialog(nullptr, {}, {});
+    dialog.findChild<QLineEdit *>(u"host"_s)->setText(host);
+    button(dialog, u"createToken"_s)->click();
+    QCOMPARE(m_opened.toString(), page);
+    QCOMPARE(textOf(dialog, u"problem"_s).contains("is not a host"_L1), page.isEmpty());
+}
+
+void CollectorDialogsTest::aTokensHostIsNoMarkup()
+{
+    const QString host = u"<img src=\"//server.invalid/x\">"_s;
+    ForgeTokensDialog dialog(nullptr, u"Home"_s);
+    dialog.show();
+    dialog.showTokens({{u"1"_s, host, u"github"_s, {}, {}, u"works"_s, {}}});
+    auto *found = dialog.findChild<QTreeWidget *>(u"tokens"_s);
+    QVERIFY(shownBy(found->topLevelItem(0)->toolTip(0)).startsWith(host));
+    found->setCurrentItem(found->topLevelItem(0));
+    button(dialog, u"removeToken"_s)->click();
+    auto *question = dialog.findChild<QMessageBox *>(u"confirmRemove"_s);
+    QVERIFY(question);
+    QVERIFY(question->informativeText().contains(host));
+    for (const QLabel *label : question->findChildren<QLabel *>()) {
+        if (!label->text().isEmpty())
+            QCOMPARE(label->textFormat(), Qt::PlainText);
+    }
+    question->reject();
 }
 
 void CollectorDialogsTest::noPairingElsewhere()

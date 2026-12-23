@@ -10,6 +10,10 @@
 #include <QLoggingCategory>
 #include <QSysInfo>
 
+#include <algorithm>
+#include <numeric>
+#include <utility>
+
 namespace highraven
 {
 
@@ -85,6 +89,40 @@ bool readReplacement(const QJsonObject &json, QLatin1StringView key,
     replacement.fingerprint = *fingerprint;
     into = replacement;
     return true;
+}
+
+// How many letters differ, by adding, leaving out or replacing one.
+qsizetype distance(const QString &one, const QString &other)
+{
+    QList<qsizetype> row(other.size() + 1);
+    std::iota(row.begin(), row.end(), 0);
+    for (qsizetype i = 1; i <= one.size(); ++i) {
+        qsizetype corner = std::exchange(row[0], i);
+        for (qsizetype j = 1; j <= other.size(); ++j) {
+            const qsizetype replaced = corner + (one.at(i - 1) == other.at(j - 1) ? 0 : 1);
+            corner = row[j];
+            row[j] = std::min({replaced, row[j] + 1, row[j - 1] + 1});
+        }
+    }
+    return row.last();
+}
+
+// Never a value: it can be a secret.
+void warnOfUnknown(const QJsonObject &json, const QStringList &known, const QString &where,
+                   QStringList &warnings)
+{
+    const QStringList keys = json.keys();
+    for (const QString &key : keys) {
+        if (known.contains(key))
+            continue;
+        QString warning = u"%1 has an unknown \"%2\", which is not used"_s.arg(where, key.left(40));
+        const auto closest = std::ranges::min_element(known, {}, [&key](const QString &name) {
+            return distance(key.left(40).toLower(), name);
+        });
+        if (distance(key.left(40).toLower(), *closest) <= 2)
+            warning += u": is it \"%1\"?"_s.arg(*closest);
+        warnings.append(warning);
+    }
 }
 
 } // namespace
@@ -190,10 +228,15 @@ std::optional<CollectorConfig> CollectorConfig::parsed(const QJsonObject &json,
         }
         config.otherComputers = others.toBool();
     }
-    // A secondary's are its primary's, which may know more of them: those are kept and not used
-    // (docs/one-app.md, "Copying").
-    const auto unknown = config.isSecondary() ? Rules::Unknown::Skip : Rules::Unknown::Refuse;
-    const auto rules = Rules::fromJson(json.value("rules"_L1).toObject(), error, unknown);
+    // A name that it does not know is kept and not used: it can be a newer version's, or the
+    // primary's (docs/one-app.md, "Copying"). warnings() tells of it.
+    constexpr auto unknown = Rules::Unknown::Skip;
+    const QJsonValue limits = json.value("rules"_L1);
+    if (!limits.isUndefined() && !limits.isObject()) {
+        error = u"\"rules\" is not an object such as {\"stuck\": \"20m\"}"_s;
+        return std::nullopt;
+    }
+    const auto rules = Rules::fromJson(limits.toObject(), error, unknown);
     if (!rules)
         return std::nullopt;
     config.rules = *rules;
@@ -238,8 +281,8 @@ std::optional<CollectorConfig> CollectorConfig::load(const AppPaths &paths, QStr
     if (!config)
         return fail(QString(error));
 
-    if (!isPrivate(file)) {
-        const bool hasTokens = !config->forges.entries().isEmpty();
+    if (!isPrivate(file) && !claimRestored(file)) {
+        const bool hasTokens = !config->forges.entries().isEmpty() || !config->ntfy.token.isEmpty();
         if (QString why; !makePrivate(file, &why) && hasTokens)
             return fail(u"it holds tokens, and cannot be kept from others: "_s + why);
         if (hasTokens)
@@ -247,6 +290,24 @@ std::optional<CollectorConfig> CollectorConfig::load(const AppPaths &paths, QStr
                      "else uses this computer, replace the tokens in it");
     }
     return config;
+}
+
+QStringList CollectorConfig::warnings(const QJsonObject &json)
+{
+    static const QStringList known{
+        u"name"_s,     u"listen"_s,   u"port"_s,       u"rules"_s,   u"notify"_s,
+        u"ntfy"_s,     u"forges"_s,   u"role"_s,       u"primary"_s, u"other_computers"_s,
+        u"replaces"_s, u"ecapplog"_s, u"replaced_by"_s};
+    QStringList warnings;
+    warnOfUnknown(json, known, u"config.json"_s, warnings);
+    // A secondary's come from its primary, which can be newer.
+    if (json.value("role"_L1) != "secondary"_L1) {
+        warnOfUnknown(json.value("rules"_L1).toObject(), Rules().toJson().keys(),
+                      u"\"rules\" in config.json"_s, warnings);
+        warnOfUnknown(json.value("notify"_L1).toObject(), NoticeRules().toJson().keys(),
+                      u"\"notify\" in config.json"_s, warnings);
+    }
+    return warnings;
 }
 
 bool CollectorConfig::change(const AppPaths &paths, const CollectorConfig &before,

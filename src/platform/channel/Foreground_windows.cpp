@@ -7,7 +7,8 @@ namespace highraven
 
 void allowForeground(qint64 processId)
 {
-    if (processId > 0)
+    // ASFW_ANY, the highest number, would let every process.
+    if (processId > 0 && processId < qint64(ASFW_ANY))
         AllowSetForegroundWindow(static_cast<DWORD>(processId));
 }
 

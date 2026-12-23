@@ -1,0 +1,2 @@
+- Names, titles and messages from other computers, GitHub and GitLab always show as the text they are. One written as HTML could make a tooltip or a question load a picture from a server of its author's choice.
+- "Create One in the Browser" opens a page only for a plain host name, not for an address such as `github.com@evil.example`.

@@ -3,6 +3,7 @@
 
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QRegularExpression>
 #include <QSignalSpy>
 #include <QTcpServer>
 #include <QTcpSocket>
@@ -45,6 +46,8 @@ public:
     }
 
     int status = 200;
+    bool isEndless = false; // its answer
+    qint64 sent = 0;        // of an endless one
     QList<QByteArray> heads;
     QList<QJsonObject> bodies;
 
@@ -64,6 +67,14 @@ private:
         heads.append(head);
         bodies.append(QJsonDocument::fromJson(data.sliced(end + 4, size)).object());
         data.clear();
+        if (isEndless) {
+            socket->write("HTTP/1.1 " + QByteArray::number(status) + " x\r\n\r\n");
+            connect(socket, &QTcpSocket::bytesWritten, this, [this, socket] {
+                sent += 4096;
+                socket->write(QByteArray(4096, 'x'));
+            });
+            return;
+        }
         if (status != 0)
             socket->write("HTTP/1.1 " + QByteArray::number(status) +
                           " x\r\nContent-Length: 2\r\n\r\n{}");
@@ -96,6 +107,9 @@ private slots:
     void linksToTheSession();
     void goesOnAfterAFailure();
     void givesUpOnOneThatDoesNotAnswer();
+    void endsAnAnswerWithoutAnEnd();
+    void leavesOutAWrongToken_data();
+    void leavesOutAWrongToken();
     void sendsOneAtATime();
     void readsAnAddress_data();
     void readsAnAddress();
@@ -178,6 +192,37 @@ void NtfyTest::givesUpOnOneThatDoesNotAnswer()
     ntfy.send(aNotice(1), Tap::OpensNtfy);
     QVERIFY(testing::waitForSignal(done));
     QCOMPARE(done.last(), QVariantList({1, false}));
+}
+
+void NtfyTest::endsAnAnswerWithoutAnEnd()
+{
+    FakeNtfy server;
+    server.isEndless = true;
+    Ntfy ntfy(server.address(), 60s);
+    QSignalSpy done(&ntfy, &Ntfy::done);
+    ntfy.send(aNotice(1), Tap::OpensNtfy);
+    QTRY_COMPARE(done.size(), 1);
+    QCOMPARE(done.first().at(1).toBool(), true); // it said that it took it
+}
+
+void NtfyTest::leavesOutAWrongToken_data()
+{
+    QTest::addColumn<QString>("token");
+    QTest::newRow("a second header") << u"tk_a\r\nX-Other: 1"_s;
+    QTest::newRow("a space") << u"tk a"_s;
+    QTest::newRow("a letter that a header has not") << u"tk_\u00e9"_s;
+}
+
+void NtfyTest::leavesOutAWrongToken()
+{
+    QFETCH(const QString, token);
+    FakeNtfy server;
+    QTest::ignoreMessage(QtWarningMsg, QRegularExpression(u"^ntfy: the token has"_s));
+    Ntfy ntfy(server.address(token), 5s);
+    QSignalSpy done(&ntfy, &Ntfy::done);
+    ntfy.send(aNotice(1), Tap::OpensNtfy);
+    QTRY_COMPARE(done.size(), 1);
+    QVERIFY(!server.heads.first().toLower().contains("authorization"));
 }
 
 void NtfyTest::sendsOneAtATime()

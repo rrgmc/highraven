@@ -28,10 +28,18 @@ const QString NodeKey = QStringLiteral("node");
 const QString CurrentKey = QStringLiteral("current");
 const QString CollapseSingleKey = QStringLiteral("collapseSingle");
 
-LayoutNode nodeFromValue(const QJsonValue &value)
+// Far more than anybody can look at. A file from somebody else could otherwise make so many
+// widgets, one in the other, that the program ends.
+constexpr int kDeepest = 50;
+constexpr qsizetype kMostNodes = 2000;
+
+// `left` is how many nodes more there may be below this one and those that are read after it.
+LayoutNode readNode(const QJsonObject &json, int depth, qsizetype &left);
+
+LayoutNode nodeFromValue(const QJsonValue &value, int depth, qsizetype &left)
 {
     // A child that is not an object is an empty cell.
-    return value.isObject() ? layoutFromJson(value.toObject()) : LayoutNode{};
+    return value.isObject() ? readNode(value.toObject(), depth, left) : LayoutNode{};
 }
 
 // Sizes must be one positive number per child. Otherwise all children get
@@ -84,14 +92,27 @@ QJsonObject panelToJson(const Panel &panel)
     return json;
 }
 
+namespace
+{
+
 // Known fields with unusable values are repaired, not kept, so that later
 // edits of the node are not overwritten on write. A node of an unknown type
 // becomes an empty cell that keeps the whole original object, type included,
-// in extra. It is written back unchanged until an edit gives it a panel.
-LayoutNode layoutFromJson(const QJsonObject &json)
+// in extra. It is written back unchanged until an edit gives it a panel. So does one with more in
+// it than there may be.
+LayoutNode readNode(const QJsonObject &json, int depth, qsizetype &left)
 {
     LayoutNode node;
     const QString type = json.value(TypeKey).toString();
+    const qsizetype below = type == QLatin1String("split")
+                                ? json.value(ChildrenKey).toArray().size()
+                            : type == QLatin1String("tabs") ? json.value(TabsKey).toArray().size()
+                                                            : 0;
+    if (below > left || (below > 0 && depth >= kDeepest)) {
+        node.extra = json;
+        return node;
+    }
+    left -= below;
     QJsonObject extra = json;
     extra.remove(TypeKey);
 
@@ -101,7 +122,7 @@ LayoutNode layoutFromJson(const QJsonObject &json)
             json.value(DirKey).toString() == QLatin1String("v") ? Qt::Vertical : Qt::Horizontal;
         const QJsonArray children = json.value(ChildrenKey).toArray();
         for (qsizetype i = 0; i < children.size(); ++i)
-            node.children.push_back(nodeFromValue(children.at(i)));
+            node.children.push_back(nodeFromValue(children.at(i), depth + 1, left));
         node.sizes = readSizes(json.value(SizesKey), node.children.size());
         extra.remove(DirKey);
         extra.remove(SizesKey);
@@ -112,7 +133,7 @@ LayoutNode layoutFromJson(const QJsonObject &json)
         for (qsizetype i = 0; i < tabs.size(); ++i) {
             const QJsonObject object = tabs.at(i).toObject();
             node.titles.push_back(object.value(TitleKey).toString());
-            node.children.push_back(nodeFromValue(object.value(NodeKey)));
+            node.children.push_back(nodeFromValue(object.value(NodeKey), depth + 1, left));
         }
         const QJsonValue current = json.value(CurrentKey);
         const double index = current.toDouble();
@@ -137,6 +158,14 @@ LayoutNode layoutFromJson(const QJsonObject &json)
 
     node.extra = extra;
     return node;
+}
+
+} // namespace
+
+LayoutNode layoutFromJson(const QJsonObject &json)
+{
+    qsizetype left = kMostNodes;
+    return readNode(json, 0, left);
 }
 
 QJsonObject layoutToJson(const LayoutNode &node)

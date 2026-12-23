@@ -107,6 +107,7 @@ Every file of every app hangs from one folder, the **root**: `.highraven` in the
 | Below the root | What |
 |---|---|
 | `watcher/`, `collector/`, `ui/` | each app's own files, readable by the owner only: `config.json`, `instance.lock`, and what it stores |
+| `<app>/channel` | the name of the local socket of the app that runs, new at each start |
 | `watcher/endpoint.json` | the port and the token of the running watcher, for the hook |
 | `watcher/hook.json` | whether [tracking is paused](watcher.md#pausing), for the hook |
 | `spool/` | the events that the hook could not hand over |
@@ -114,7 +115,7 @@ Every file of every app hangs from one folder, the **root**: `.highraven` in the
 
 - **Access.** Whoever makes the root or the spool first, the hook or an app, makes it readable by its owner only. A folder for `--data` that was already there keeps the access it has; only what is made below it is private.
 - **Ports.** The installed copy uses the [default ones](#decisions). A test copy gets three of its own between 20000 and 29998, always the same ones for the same folder.
-- **Socket names** are shared by the whole machine, so they hold a mark made from the root's path. Two ways of writing one folder give the same mark.
+- **Local sockets** are how our programs ask each other something. Each start takes a random name, so that no other user of the computer can take it first, and writes it to `<app>/channel`. Who connects checks that the other end belongs to the same user, or to the system, before it says anything ([how](platforms.md#local-sockets)). A program of 1.0.0 or before has a name made from the root's path: that is tried only when the app runs and does not answer at the new one, with the same check.
 - `--data` without a folder is an error, and never means the installed copy. The hook then does nothing, and exits 0.
 - The common options come first, before a command: `highraven-collector --data <folder> run`. What follows the command is the command's own.
 - A service or a container that wants its files elsewhere moves the home folder, not `--data`, which would change its ports too. The Windows service has [a root of its own](collector.md#the-windows-service), in `C:\ProgramData`.
@@ -274,7 +275,7 @@ Under the tabs, every window has a second row: **Pause Updates** (or Resume), **
 
 ### One UI
 
-One UI runs per user and data folder. A second start asks the first one to show its window, over a local socket that only the user can open, and ends. A message is one line of JSON, such as `{"do":"show"}`. `{"do":"openSession","id":"..."}` opens a session's [details window](#session-details), also while the UI is still connecting: a clicked notification sends it. On Windows the click starts the UI with the session's address, `highraven:session/<id>`, which it hands to the one that runs. The UI speaks first and gives its process ID, because on Windows the caller must let that process take the keyboard before it asks.
+One UI runs per user and data folder. A second start asks the first one to show its window, over a local socket that only the user can open, and ends. A message is one line of JSON, such as `{"do":"show"}`. `{"do":"openSession","id":"..."}` opens a session's [details window](#session-details), also while the UI is still connecting: a clicked notification sends it. On Windows the click starts the UI with the session's address, `highraven:session/<id>`, which it hands to the one that runs. On Windows the caller must let the UI's process take the keyboard before it asks, and has its process ID from Windows. The UI speaks first and says its process ID too, for programs of 1.0.0 and before.
 
 ### Hiding to the tray
 
@@ -530,7 +531,8 @@ The code is in [`mirante-core`](https://github.com/rrgmc/mirante-core), under th
 - **Moving to a new primary** ([M17](protocol.md#moving-to-a-new-primary)): a hash of a computer's token lets a secondary recognise that computer, not act as one. A computer that moves shows its old tokens to the new primary alone, once, over the connection that is checked by fingerprint, and gets new ones.
 - **A secondary listens on loopback alone** until it is let [take other computers](one-app.md#a-secondary-for-other-computers), and refuses their tokens while that is off.
 - **The watcher listens on loopback only,** and asks for a local token that is readable by its owner. That keeps other users of the machine out, not the same user's own programs.
-- **Files that hold prompts, replies or tokens** are readable by their owner only: mode 600, or a protected access list on Windows.
+- **Files that hold prompts, replies or tokens** are readable by their owner only: mode 600, or a protected access list on Windows, from the moment they are made. The collector's key and the tokens of pairing are never read or written [through a link](platforms.md#files) on macOS and Linux. On Windows a folder of another account of the computer is refused, and one from a backup or an older Windows is [made the user's](platforms.md#files).
+- **Local sockets** are for programs of the same user only, [on both ends](#files-and-the-test-mode).
 
 ## The name
 

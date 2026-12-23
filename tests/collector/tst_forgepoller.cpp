@@ -48,10 +48,12 @@ private slots:
     void takesAFewItemsOfGitLab();
     void remembersAcrossARestart();
     void forgetsWhatIsOld();
+    void warnsOfPlainHttp();
     void tellsOnlyWhatChanged();
     void neverHoldsUpTheBoard();
     void stopsInTheMiddle();
     void withoutTokensItAsksNothing();
+    void asksNothingOfItselfForOthers();
     void takesANewTokenAtOnce();
     void asksAgainWithTheSameToken();
     void looksAgainWhereItHadNoAccess();
@@ -758,8 +760,31 @@ void ForgePollerTest::forgetsWhatIsOld()
     m_rig->poll();
     QCOMPARE(m_rig->forge(s).size(), 1);
     m_rig->pass(std::chrono::days(2));
+    // All of it or nothing: the last step fails, and the first ones are undone.
+    m_rig->board.run(u"INSERT INTO forge_notices (session_id, kind, subject, at) "
+                      "VALUES ('x', 'x', 'x', '2000-01-01T00:00:00.000Z')"_s);
+    m_rig->board.run(u"CREATE TRIGGER broken BEFORE DELETE ON forge_notices "
+                      "BEGIN SELECT RAISE(ABORT, 'broken'); END"_s);
+    QTest::ignoreMessage(QtWarningMsg, QRegularExpression(u"^cannot keep up with the forges"_s));
+    m_rig->poll();
+    m_rig->reopen();
+    QCOMPARE(m_rig->forge(s).size(), 1);
+    m_rig->board.run(u"DROP TRIGGER broken"_s);
     m_rig->poll();
     QVERIFY(m_rig->forge(s).isEmpty());
+}
+
+// However it is written.
+void ForgePollerTest::warnsOfPlainHttp()
+{
+    QJsonObject entry = m_rig->gitLabEntry();
+    entry.insert("api"_L1, entry["api"_L1].toString().replace("http:"_L1, "HTTP:"_L1));
+    ForgePoller::Settings settings;
+    settings.config = ForgeRig::configOf({entry});
+    ForgePoller poller(*m_rig->board, m_rig->board.store(), settings);
+    QTest::ignoreMessage(QtWarningMsg, QRegularExpression(u"is plain HTTP"_s));
+    poller.start();
+    poller.stop();
 }
 
 void ForgePollerTest::tellsOnlyWhatChanged()
@@ -820,6 +845,30 @@ void ForgePollerTest::withoutTokensItAsksNothing()
     poller.tick();
     QVERIFY(!poller.isAsking());
     QVERIFY(m_rig->forge(s).isEmpty());
+}
+
+// The invented forge is on this computer, where only the collector's own user may send a token.
+void ForgePollerTest::asksNothingOfItselfForOthers()
+{
+    Script s(u"s1"_s);
+    m_rig->work(s, {ForgeRig::repo(kShop, u"fix-login"_s, kFixSha)});
+    const ForgeConfig config = ForgeRig::configOf({m_rig->gitHubEntry(u"SECRET-1"_s)});
+    const QString digest = config.entries().first().digest();
+    m_rig->poller->setByOthers({digest});
+    m_rig->poller->setConfig(config);
+    m_rig->poll();
+    QCOMPARE(m_rig->github.callCount(), 0);
+    QCOMPARE(m_rig->poller->tokens().first().state, u"failed"_s);
+
+    // The same after a restart.
+    m_rig->reopen();
+    QCOMPARE(m_rig->poller->byOthers(), QSet<QString>{digest});
+    m_rig->poll();
+    QCOMPARE(m_rig->github.callCount(), 0);
+    m_rig->poller->setByOthers({});
+    m_rig->poller->setConfig(config);
+    m_rig->poll();
+    QVERIFY(m_rig->github.callCount() > 0);
 }
 
 void ForgePollerTest::takesANewTokenAtOnce()

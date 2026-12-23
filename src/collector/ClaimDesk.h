@@ -38,7 +38,8 @@ public:
         qint64 machine = 0;
         // Since its user last used it. Nothing when it cannot tell.
         std::optional<std::chrono::milliseconds> idle;
-        // This wait was shown already, there or on another machine: nobody else shows it.
+        // This wait was shown already, there or on another machine: nobody else shows it, but for
+        // one that was told to.
         bool shown = false;
     };
     struct Verdict {

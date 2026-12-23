@@ -2,6 +2,7 @@
 
 #include "dialogs/DialogParts.h"
 #include "dialogs/PairMachineDialog.h"
+#include "dialogs/PlainText.h"
 #include "protocol/Json.h"
 
 #include <QDateTime>
@@ -166,7 +167,7 @@ void MachinesDialog::showMachines(const QList<Machine> &machines)
                                      QLocale::ShortFormat)
                 : tr("never");
         auto *item = new QTreeWidgetItem(m_list, {name, heard});
-        item->setToolTip(0, name);
+        item->setToolTip(0, dialogs::plainToolTip(name));
         // The one that asks, when nothing is chosen: the window may have opened for it.
         if (std::pair(machine.id, machine.from) == chosen ||
             (chosen.first == 0 && !machine.stepDown.isEmpty() && m_stepDown)) {
@@ -180,7 +181,12 @@ void MachinesDialog::showMachines(const QList<Machine> &machines)
 void MachinesDialog::update()
 {
     const Machine *machine = current();
-    m_remove->setEnabled(machine != nullptr);
+    // The collector's own computer is only removed there (docs/protocol.md, "API").
+    const bool isOnlyRemovedThere = machine && machine->isLocal && !machine->isAsking && !m_owner;
+    m_remove->setEnabled(machine && !isOnlyRemovedThere);
+    m_remove->setToolTip(isOnlyRemovedThere
+                             ? tr("The collector's own computer can only be removed there")
+                             : QString());
     if (!m_secondary)
         return;
     // The collector's own machine has no collector of its own to copy, and a phone or tablet none

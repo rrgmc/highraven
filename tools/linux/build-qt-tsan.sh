@@ -21,7 +21,7 @@ rm -rf "$PREFIX"
 
 BUILD=$(mktemp -d)
 cd "$BUILD"
-uvx --from aqtinstall aqt install-src linux desktop "$VERSION" -O "$BUILD/src" \
+uv run --locked --script /src/scripts/setup.qt.py install-src linux desktop "$VERSION" -O "$BUILD/src" \
     --archives qtbase qtsvg qtwebsockets qthttpserver
 SRC=$BUILD/src/$VERSION/Src
 

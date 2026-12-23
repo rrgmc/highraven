@@ -6,6 +6,7 @@
 
 #include <QElapsedTimer>
 #include <QJsonArray>
+#include <QMetaMethod>
 #include <QSet>
 #include <QSignalSpy>
 #include <QSslSocket>
@@ -96,6 +97,23 @@ private:
     int m_comments = 0;
 };
 
+// One without a client: it takes everything.
+class FakeStream : public HttpStream
+{
+public:
+    void write(const QByteArray &data) override { written += data; }
+    qint64 unsent() const override { return 0; }
+    void end() override {}
+    void abort() override {}
+    bool isHeard() const
+    {
+        return isSignalConnected(QMetaMethod::fromSignal(&HttpStream::closed)) ||
+               isSignalConnected(QMetaMethod::fromSignal(&HttpStream::progressed));
+    }
+
+    QByteArray written;
+};
+
 // A client that asks for the stream and then takes nothing from the system's buffers.
 std::unique_ptr<QSslSocket> stalled(const TestServer &server)
 {
@@ -153,6 +171,8 @@ class LiveStreamTest : public QObject
 
 private slots:
     void startsWithAReset();
+    void opensOnlySoManyForOneMachine();
+    void forgetsAStreamThatIsClosed();
     void tellsManyClients();
     void foldsABurstIntoOneWrite();
     void resetsInsteadOfTellingTooMuch();
@@ -182,6 +202,44 @@ private slots:
     void forgetsAFollowerWithItsStreams();
     void letsOnlyTheUiAndTheOwnerFollow();
 };
+
+void LiveStreamTest::opensOnlySoManyForOneMachine()
+{
+    TestServer server;
+    std::vector<std::unique_ptr<FakeStream>> streams;
+    const auto open = [&](const Access &access) {
+        server.stream.add(streams.emplace_back(std::make_unique<FakeStream>()).get(), access, {});
+    };
+    const Access laptop{.everything = true, .machine = 1};
+    for (int i = 0; i < 63; ++i)
+        open(laptop);
+    for (int i = 0; i < 5; ++i)
+        open({.everything = true, .machine = 2});
+    QVERIFY(server.stream.hasRoomFor(1));
+    open(laptop);
+    const auto answer = server.get(u"/stream"_s);
+    QCOMPARE(answer.status, 503);
+    QCOMPARE(answer.json["error"_L1].toString(), u"too_many_streams"_s);
+    QVERIFY(server.stream.hasRoomFor(2));
+    emit streams.front()->closed();
+    const Reader reader(server);
+    QTRY_COMPARE(reader.count("reset"), 1);
+}
+
+// It can say something once more before it is gone, and its client is not there any more.
+void LiveStreamTest::forgetsAStreamThatIsClosed()
+{
+    TestServer server;
+    FakeStream stream;
+    server.stream.add(&stream, {.everything = true, .machine = 1}, {});
+    QCOMPARE(server.stream.clientCount(), 1);
+    QVERIFY(stream.isHeard());
+    emit stream.closed();
+    QCOMPARE(server.stream.clientCount(), 0);
+    QVERIFY(!stream.isHeard());
+    emit stream.progressed();
+    emit stream.closed();
+}
 
 void LiveStreamTest::startsWithAReset()
 {

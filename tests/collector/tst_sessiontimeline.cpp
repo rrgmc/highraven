@@ -1,6 +1,7 @@
 #include "Events.h"
 #include "collector/SessionTimeline.h"
 
+#include <QJsonDocument>
 #include <QTest>
 
 #include <algorithm>
@@ -75,6 +76,7 @@ private slots:
     void asidesLeaveTheClocksAlone();
     void keepsTheRightTitle();
     void keepsTheNewestOfEverythingElse();
+    void keepsOnlySoMuch();
     void aCompactionMayLeaveTheTasksOutOfDate();
     void knowsWhenAListOfTasksBegan();
     void collectsPullRequests();
@@ -552,6 +554,28 @@ void SessionTimelineTest::keepsTheNewestOfEverythingElse()
     QVERIFY(timeline.session().open.isEmpty());
     QVERIFY(timeline.session().tasks.isEmpty());
     QVERIFY(timeline.session().unreadable.isEmpty());
+}
+
+// Of what each event can add to, from a machine that sends what no session has.
+void SessionTimelineTest::keepsOnlySoMuch()
+{
+    Script s(u"s1"_s);
+    QList<Event> events{s.turn(kNoon)};
+    for (int i = 0; i < 1500; ++i) {
+        // Each a moment later, so that they stay in this order.
+        Event event = s.subagent(EventType::SubagentStart, kNoon + std::chrono::milliseconds(i + 1),
+                                 u"a%1"_s.arg(i));
+        event.agentData = {{u"name%1"_s.arg(i), QString(100, u'x')}};
+        events.append(event);
+    }
+    const Session session = after(events).session();
+    QCOMPARE(session.subagents, 1000);
+    QVERIFY(session.agentData.contains("name0"_L1));
+    QVERIFY(!session.agentData.contains("name1499"_L1));
+    QVERIFY(QJsonDocument(session.agentData).toJson(QJsonDocument::Compact).size() <= 16 * 1024);
+    // They still end.
+    events.append(s.subagent(EventType::SubagentEnd, kNoon + 2s, u"a0"_s));
+    QCOMPARE(after(events).session().subagents, 999);
 }
 
 void SessionTimelineTest::aCompactionMayLeaveTheTasksOutOfDate()

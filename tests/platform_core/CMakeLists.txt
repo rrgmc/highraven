@@ -1,5 +1,5 @@
-foreach(test tst_apppaths tst_autostart tst_childprocess tst_instancelock tst_oldnames tst_privatefiles
-        tst_processwatch tst_servicecontrol tst_servicestates tst_signinpath tst_startoptions)
+foreach(test tst_apppaths tst_autostart tst_childprocess tst_instancelock tst_logfile tst_oldnames
+        tst_privatefiles tst_processwatch tst_servicecontrol tst_servicestates tst_signinpath tst_startoptions)
     highraven_add_test(${test}
         SOURCES ${test}.cpp
         LIBRARIES highraven_platform_core)
@@ -8,7 +8,14 @@ highraven_add_test(tst_ecapplog
     SOURCES tst_ecapplog.cpp
     LIBRARIES highraven_platform_core Qt6::Network)
 if(WIN32)
+    highraven_add_test(tst_accesslist
+        SOURCES tst_accesslist.cpp
+        LIBRARIES highraven_platform_core Advapi32)
     highraven_add_test(tst_administrator
         SOURCES tst_administrator.cpp
         LIBRARIES highraven_platform_core)
+else()
+    highraven_add_test(tst_filelinks
+        SOURCES tst_filelinks_posix.cpp
+        LIBRARIES highraven_secure)
 endif()

@@ -90,6 +90,7 @@ private slots:
     void changesNothingWithAMistake();
     void keepsWhatItIsTooOldToKnow();
     void dropsTheForges();
+    void knowsWhoseForgesTheyAre();
 };
 
 // The primary's IDs, and the sessions here keep what has a name there.
@@ -272,13 +273,33 @@ void SettingsCopyTest::keepsWhatItIsTooOldToKnow()
     QVERIFY2(config, qPrintable(error));
     QCOMPARE(config->rules.stuck, 1h);
     QCOMPARE(fileOf(server)["rules"_L1]["wander_off"_L1].toString(), u"3m"_s);
-    // A primary refuses them.
-    const QJsonObject file = fileOf(server);
-    QJsonObject primary = file;
+    QCOMPARE(CollectorConfig::warnings(fileOf(server)), QStringList());
+    // A primary's own file says that it has them.
+    QJsonObject primary = fileOf(server);
     primary.remove("role"_L1);
     primary.remove("primary"_L1);
-    QVERIFY(!CollectorConfig::fromJson(server.paths, primary, error));
-    QVERIFY2(error.contains("wander_off"_L1), qPrintable(error));
+    QVERIFY2(CollectorConfig::fromJson(server.paths, primary, error), qPrintable(error));
+    const QString warnings = CollectorConfig::warnings(primary).join(u' ');
+    QVERIFY2(warnings.contains("wander_off"_L1), qPrintable(warnings));
+}
+
+// An entry that another computer added on the primary is asked with the same care here.
+void SettingsCopyTest::knowsWhoseForgesTheyAre()
+{
+    TestServer server(TestServer::secondary());
+    SettingsCopy copy(server.paths, kPrimary, *server.board, server.settings, server.forges);
+    QString error;
+    QJsonObject set = primarySet();
+    QVERIFY2(copy.take(set, kNoon, error), qPrintable(error)); // one that is older
+    QVERIFY(server.forges.byOthers().isEmpty());
+    set.insert("forges_of_others"_L1, QJsonArray{0});
+    QVERIFY2(copy.take(set, kNoon, error), qPrintable(error));
+    QCOMPARE(server.forges.byOthers().size(), 1);
+    set.insert("forges_of_others"_L1, QJsonArray());
+    QVERIFY2(copy.take(set, kNoon, error), qPrintable(error));
+    QVERIFY(server.forges.byOthers().isEmpty());
+    set.insert("forges_of_others"_L1, QJsonArray{1});
+    QVERIFY(!copy.take(set, kNoon, error));
 }
 
 // docs/one-app.md, "Becoming a secondary": taken back, it deletes the copied tokens, and keeps the

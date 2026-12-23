@@ -125,10 +125,19 @@ QByteArray AppPaths::mark() const
     return QCryptographicHash::hash(path.toUtf8(), QCryptographicHash::Sha256);
 }
 
-QString AppPaths::socketName(App app) const
+QString AppPaths::channelFile(App app) const
 {
-    return QStringLiteral("highraven-%1-%2")
-        .arg(folderName(app), QString::fromLatin1(mark().left(8).toHex()));
+    return dataFolder(app) + QStringLiteral("/channel");
+}
+
+QString AppPaths::oldSocketName(App app) const
+{
+    return QStringLiteral("highraven-%1-%2").arg(folderName(app), folderMark());
+}
+
+QString AppPaths::folderMark() const
+{
+    return QString::fromLatin1(mark().left(8).toHex());
 }
 
 AppPaths::Ports AppPaths::ports() const

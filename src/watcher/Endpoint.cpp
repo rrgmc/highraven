@@ -10,7 +10,6 @@
 #include <QJsonObject>
 #include <QRandomGenerator>
 
-#include <algorithm>
 #include <array>
 
 namespace highraven
@@ -19,25 +18,27 @@ namespace highraven
 namespace
 {
 
-bool isToken(const QByteArray &text)
+QByteArray newToken()
 {
-    return text.size() == 64 && std::all_of(text.cbegin(), text.cend(), [](char c) {
-               return (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f');
-           });
+    std::array<quint32, 8> random;
+    QRandomGenerator::system()->fillRange(random.data(), random.size());
+    return QByteArray(reinterpret_cast<const char *>(random.data()), sizeof random).toHex();
 }
 
 } // namespace
 
-Endpoint::Endpoint(const AppPaths &paths) : m_file(paths.watcherEndpointFile())
+Endpoint::Endpoint(const AppPaths &paths) : m_file(paths.watcherEndpointFile()), m_token(newToken())
 {
-    QFile file(m_file);
-    if (file.open(QIODevice::ReadOnly))
-        m_token = QJsonDocument::fromJson(file.readAll()).object()[u"token"].toString().toLatin1();
-    if (!isToken(m_token)) {
-        std::array<quint32, 8> random;
-        QRandomGenerator::system()->fillRange(random.data(), random.size());
-        m_token = QByteArray(reinterpret_cast<const char *>(random.data()), sizeof random).toHex();
-    }
+}
+
+bool Endpoint::forgetPort(const AppPaths &paths, QString *error)
+{
+    QFile file(paths.watcherEndpointFile());
+    if (!file.open(QIODevice::ReadOnly))
+        return true; // it has never run
+    const QJsonObject old = QJsonDocument::fromJson(file.readAll()).object();
+    file.close();
+    return Endpoint(paths).write(0, old[u"stopped"].toBool(), error);
 }
 
 bool Endpoint::announce(quint16 port, QString *error)

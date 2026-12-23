@@ -6,6 +6,10 @@
 #include <QTemporaryDir>
 #include <QTest>
 
+#ifdef Q_OS_UNIX
+#include <sys/stat.h>
+#endif
+
 using namespace highraven;
 
 namespace
@@ -179,6 +183,15 @@ void TranscriptTest::readsNothingThatIsNotThere()
     const auto read =
         readTranscript(file("broken.jsonl"), {}, TranscriptKind::Session, claudeTranscript());
     QVERIFY(read && !read->anyReply);
+
+    // A folder, and a pipe, which waits until somebody writes to it.
+    QVERIFY(!readTranscript(m_folder.path(), {}, TranscriptKind::Session, claudeTranscript()));
+#ifdef Q_OS_UNIX
+    QCOMPARE(mkfifo(qPrintable(file("pipe.jsonl")), 0600), 0);
+    QVERIFY(!readTranscript(file("pipe.jsonl"), {}, TranscriptKind::Session, claudeTranscript()));
+    QVERIFY(!readTranscript(QStringLiteral("/dev/zero"), {}, TranscriptKind::Session,
+                            claudeTranscript()));
+#endif
 }
 
 void TranscriptTest::addsUpASession()

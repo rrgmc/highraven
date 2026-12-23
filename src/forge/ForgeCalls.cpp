@@ -3,6 +3,7 @@
 #include <QDeadlineTimer>
 
 #include <algorithm>
+#include <utility>
 
 namespace highraven
 {
@@ -28,12 +29,13 @@ public:
     }
 
     const int key;
+    bool hasBegun = false;
     ForgeAnswer answer; // once it has finished
 
 protected:
     void run() override
     {
-        ForgeHttp http(m_limits);
+        ForgeHttp http(m_limits, m_entry.isByOther);
         if (m_isCheck) {
             answer = m_entry.kind == ForgeKind::GitHub ? checkGitHub(m_entry, http)
                                                        : checkGitLab(m_entry, http);
@@ -67,23 +69,35 @@ bool ForgeCalls::isAsking(int key) const
 
 void ForgeCalls::ask(int key, const ForgeEntry &entry, const QList<ForgeItem> &items)
 {
-    if (m_stopped || isAsking(key))
-        return;
-    Call *call =
-        m_calls.emplace_back(std::make_unique<Call>(key, entry, items, false, m_limits)).get();
-    connect(call, &QThread::finished, this, [this, call] { finish(call); });
-    call->start();
+    begin(key, entry, items, false);
 }
 
 void ForgeCalls::check(int key, const ForgeEntry &entry)
 {
+    begin(key, entry, {}, true);
+}
+
+void ForgeCalls::begin(int key, const ForgeEntry &entry, const QList<ForgeItem> &items,
+                       bool isCheck)
+{
     if (m_stopped || isAsking(key))
         return;
     Call *call =
-        m_calls.emplace_back(std::make_unique<Call>(key, entry, QList<ForgeItem>{}, true, m_limits))
-            .get();
+        m_calls.emplace_back(std::make_unique<Call>(key, entry, items, isCheck, m_limits)).get();
     connect(call, &QThread::finished, this, [this, call] { finish(call); });
-    call->start();
+    startNext();
+}
+
+void ForgeCalls::startNext()
+{
+    for (const auto &call : m_calls) {
+        if (m_running >= m_limits.calls)
+            return;
+        if (std::exchange(call->hasBegun, true))
+            continue;
+        ++m_running;
+        call->start();
+    }
 }
 
 void ForgeCalls::finish(Call *call)
@@ -95,6 +109,8 @@ void ForgeCalls::finish(Call *call)
     const std::unique_ptr<Call> done = std::move(*it);
     m_calls.erase(it);
     done->wait(); // it is past run(), and only has to leave
+    --m_running;
+    startNext();
     emit answered(done->key, done->answer);
 }
 

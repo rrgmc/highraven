@@ -62,9 +62,14 @@ public:
     // UI share it (paired/PairedList.h).
     QString collectorsFile() const;
 
-    // The name of an app's QLocalServer. The whole machine shares such names, so it holds a mark
-    // made from the root, which is different for every user and every --data folder.
-    QString socketName(App app) const;
+    // Says how to reach the app that runs (platform/channel/Channel.h).
+    QString channelFile(App app) const;
+    // The name of an app's QLocalServer up to 1.0.0. The whole machine shares such names, and any
+    // user could take one first. Only for reaching a program of then that still runs.
+    QString oldSocketName(App app) const;
+    // Tells this root from any other, whatever way its path is written, for a name that the whole
+    // machine shares: 16 characters.
+    QString folderMark() const;
     // 47610 to 47612, or for a test copy three ports of its own below 30000, always the same ones
     // for the same folder.
     Ports ports() const;
@@ -75,7 +80,6 @@ public:
     QStringList arguments() const;
 
 private:
-    // Tells this root from any other, whatever way its path is written.
     QByteArray mark() const;
 
     QString m_root;

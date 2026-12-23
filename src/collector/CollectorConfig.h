@@ -88,6 +88,9 @@ struct CollectorConfig {
     // Without a file, what it would say by default. Gives nothing for one that cannot be read or
     // holds something wrong, and says why in `error`: a mistake must show, not half work.
     static std::optional<CollectorConfig> load(const AppPaths &paths, QString &error);
+    // What the file has that this version does not know, one line for each: a mistyped name, or one
+    // of a newer version. It is not used, and no reason not to start.
+    static QStringList warnings(const QJsonObject &json);
     // Writes what differs between the two, and leaves the rest of the file as it is: also what was
     // edited by hand since `before` was read. The forges are not written (ForgeSettings). On
     // failure gives false, says why in `error`, and has changed nothing.

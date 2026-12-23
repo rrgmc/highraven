@@ -132,6 +132,11 @@ InstanceLock::Result Collector::start()
     if (!config)
         return fail();
     m_ecAppLog.start(config->ecapplog, u"highraven-collector"_s, u"collector"_s);
+    if (const auto file = CollectorConfig::read(m_paths, m_error)) {
+        const QStringList warnings = CollectorConfig::warnings(*file);
+        for (const QString &warning : warnings)
+            qWarning("%s", qPrintable(warning));
+    }
     try {
         open(*config);
     } catch (const StoreError &error) {
@@ -247,13 +252,11 @@ void Collector::open(const CollectorConfig &config)
     m_name = config.name;
     const QString file = QDir(m_paths.dataFolder(App::Collector)).filePath(u"collector.db"_s);
     // Before SQLite makes it, readable by all. Its -wal and -shm files get the same mode.
-    QFile database(file);
-    if (!database.open(QIODevice::ReadWrite))
-        throw StoreError(u"%1: %2"_s.arg(file, database.errorString()));
-    database.close();
+    QFile database;
     QString error;
-    if (!makePrivate(file, &error))
+    if (!openPrivate(database, file, QIODevice::ReadWrite, &error))
         throw StoreError(error);
+    database.close();
     m_store = std::make_unique<Store>(file);
     Board::Settings settings = Board::defaultSettings();
     settings.rules = config.rules;

@@ -11,6 +11,10 @@
 namespace highraven
 {
 
+// How many addresses of one collector are tried side by side. Answers to discovery can be made up,
+// and name as many as they like.
+inline constexpr int kMostProbes = 8;
+
 // Makes a seeker ask where it may: a test copy only asks its own computer.
 void aimAt(CollectorSeeker &seeker, const AppPaths &paths);
 

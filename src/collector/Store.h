@@ -48,6 +48,7 @@ public:
         QHash<QString, Time> told; // see setTold()
         Marks marks;
         bool isOtherComputers = false; // see setOtherComputers()
+        qint64 owner = 0;              // see setOwner()
     };
 
     // Several changes that are made together or not at all. Without commit() they are undone.
@@ -71,6 +72,7 @@ public:
     Q_DISABLE_COPY_MOVE(Store)
 
     QList<StoredSession> sessions() const;
+    // Leaves a row that is there as it is: one can be there that the board does not know.
     void addSession(const QString &id, bool archived);
     void setArchived(const QString &id, bool archived, Time unarchivedAt);
     void setSessionCategory(const QString &id, bool isManual, qint64 categoryId);
@@ -78,6 +80,8 @@ public:
     // The session had an event from another computer's token, not from the collector's own
     // computer. It stays so.
     void setOtherComputers(const QString &id);
+    // The machine that the session belongs to, by its ID.
+    void setOwner(const QString &id, qint64 machine);
     // The number of a change of marks, one more than the last one given.
     qint64 nextMarkNumber();
     // The last one given; 0 before the first.
@@ -92,6 +96,7 @@ public:
 
     // Logs the event. False when its ID is there already, and then nothing changes.
     bool addEvent(const Event &event);
+    bool hasEvent(const QString &id) const;
     // Gives each logged event of one session, or of all when `sessionId` is empty, ordered by
     // session and time, those older than `before` only when that is set. `take` must not use the
     // store.
@@ -135,6 +140,7 @@ public:
     qint64 addNotice(const Notice &notice, bool phonesWait = false);
     // The notices after `id` that are not older than `since`, oldest first.
     QList<Notice> noticesAfter(qint64 id, Time since) const;
+    QList<Notice> notice(qint64 id, Time since) const; // one or none
     // The newest ID that was ever given out; 0 before the first.
     qint64 newestNoticeId() const;
     // Those that go to the phones: without the ones held back, and only up to the first that is

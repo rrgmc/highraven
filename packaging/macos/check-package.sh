@@ -94,7 +94,7 @@ for file in */Scripts/* "main.pkg/Payload/Library/Application Support/High Raven
     case $file in *.command) to=uninstall ;; *) to=${file/.pkg\/Scripts/} ;; esac
     mkdir -p "$(dirname "$BASE/scripts/$to")"
     sed -e "s#/Applications#$APPS#g" -e "s#/Library/Application Support#$BASE&#g" \
-        "$file" > "$BASE/scripts/$to"
+        -e "s#^PATH=/usr/bin#PATH=$BASE/bin:/usr/bin#" "$file" > "$BASE/scripts/$to"
 done
 cat > "$BASE/bin/stat" << 'END'
 cat "$BASE/console"
@@ -106,9 +106,9 @@ echo "$*" >> "$BASE/log"
 END
 cat > "$BASE/bin/sudo" << 'END'
 case $1 in
--v) [ ! -f "$BASE/refuses" ] ;;
+-k) ;;
 -u) shift 3; "$@" ;;
-*) "$@" ;;
+*) echo password >> "$BASE/log"; [ ! -f "$BASE/refuses" ] && "$@" ;;
 esac
 END
 cat > "$BASE/bin/open" << 'END'
@@ -268,6 +268,15 @@ is "from the folder of the first prerelease: stopped" "$(running)" ""
 is "from it: what stays" "$(ls "$APPS/High Raven")" notes
 is "from it: to start" "$(to_start)" "collector old ui"
 clean
+put_old "$BASE/home/other"
+ln -s "$BASE/home/other" "$APPS/High Raven"
+ln -s "$BASE/home/kept" "$SUPPORT/to-start"
+echo kept > "$BASE/home/kept"
+script main/preinstall
+is "a link in the place of that folder: what it leads to stays" \
+    "$(ls "$BASE/home/other" | lines)" "High Raven Reporter.app High Raven.app"
+is "a link in the place of the list: what it leads to stays" "$(cat "$BASE/home/kept")" kept
+clean
 put_two "$APPS/High Raven"
 begin "$APPS/High Raven/High Raven Collector"
 script main/preinstall
@@ -322,7 +331,11 @@ for case in "no answer" "n" "no password" "hooks stay" "yes"; do
         is "$case: exit code" $code 0
         is "$case: nothing runs or is left" "$(running)$(ls "$APPS")$(ls "$BASE/Library/Application Support")" ""
         is "$case: in this order" "$(lines < "$BASE/log")" \
-            "highraven-collector uninstall highraven-collector autostart off highraven-collector stop highraven autostart off highraven quit --forget $ID.main"
+            "highraven-collector uninstall highraven-collector autostart off highraven-collector stop highraven autostart off highraven quit password --forget $ID.main"
+    elif [ "$case" = "no password" ]; then
+        works "$case: it fails" test $code != 0
+        is "$case: nothing runs" "$(running)" ""
+        is "$case: the apps are there" "$(ls "$APPS" | wc -l | tr -d ' ')" 2
     else
         works "$case: all is there and runs" all_there
     fi

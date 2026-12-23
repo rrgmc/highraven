@@ -9,7 +9,41 @@ set(HIGHRAVEN_TEST_TIME_SCALE "" CACHE STRING
     "A whole number that multiplies the time each test may take and its waits; empty: 5 with the \
 thread sanitizer, else 1")
 
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    include(CheckCXXCompilerFlag)
+    check_cxx_compiler_flag(-fstack-clash-protection HIGHRAVEN_HAS_STACK_CLASH) # not every processor
+endif()
+
+# What makes a mistake with memory harder to use for an attack, where it is not the default. Qt's own
+# libraries are built for the same. On macOS the rest is the default.
+function(highraven_harden target)
+    if(MSVC)
+        target_compile_options(${target} PRIVATE /guard:cf)
+        target_link_options(${target} PRIVATE /guard:cf /CETCOMPAT)
+        return()
+    endif()
+    target_compile_options(${target} PRIVATE -fstack-protector-strong)
+    if(NOT CMAKE_SYSTEM_NAME STREQUAL "Linux")
+        return()
+    endif()
+    if(HIGHRAVEN_HAS_STACK_CLASH)
+        target_compile_options(${target} PRIVATE -fstack-clash-protection)
+    endif()
+    target_link_options(${target} PRIVATE LINKER:-z,relro,-z,now)
+    # It needs optimisation, and hides calls from the sanitizers. Some distributions have it on by
+    # themselves, and a second value would be a warning. One in the flags of who builds stays.
+    if(NOT HIGHRAVEN_SANITIZE AND NOT CMAKE_CXX_FLAGS MATCHES "_FORTIFY_SOURCE")
+        set(level 3)
+        if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU" AND CMAKE_CXX_COMPILER_VERSION VERSION_LESS 12)
+            set(level 2) # glibc warns of a higher one
+        endif()
+        target_compile_options(${target} PRIVATE
+            "$<$<CONFIG:Release,RelWithDebInfo,MinSizeRel>:-U_FORTIFY_SOURCE;-D_FORTIFY_SOURCE=${level}>")
+    endif()
+endfunction()
+
 function(highraven_compile_options target)
+    highraven_harden(${target})
     if(MSVC)
         target_compile_options(${target} PRIVATE /W4 /utf-8 /permissive-)
         target_compile_definitions(${target} PRIVATE

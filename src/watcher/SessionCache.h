@@ -55,8 +55,8 @@ struct CachedSession {
     QDateTime summaryTried; // automatic ones
     QDateTime summarySent;
     QDateTime summaryByHand;
-    // My prompt ran the summary skill: its turn's reply is the summary, unless the skill's command
-    // sent one first.
+    // The summary skill ran: its turn's reply is the summary, unless a command sent one first,
+    // which the skill of older versions runs.
     bool summaryAsked = false;
     bool summaryTurn = false; // the turn of that prompt, whose reply is no work of the session
 

@@ -3,6 +3,7 @@
 // Copyright (c) 2026 Rangel Reale, MIT license: licenses/mirante-core.txt
 #include "ui/layout/CellFrame.h"
 
+#include "dialogs/PlainText.h"
 #include "ui/layout/HeaderPill.h"
 #include "ui/style/Colours.h"
 #include "ui/style/Icons.h"
@@ -193,7 +194,7 @@ void CellFrame::setType(const QString &typeId, const QString &name, const QIcon 
     d->type->setFill(known ? HeaderPill::Fill::Type : HeaderPill::Fill::Neutral, typeId);
     d->type->setText(name);
     d->type->setIcon(icon);
-    d->type->setToolTip(name);
+    d->type->setToolTip(dialogs::plainToolTip(name));
     d->row->refresh();
 }
 
@@ -205,7 +206,7 @@ void CellFrame::setTitle(const QString &text, bool named)
         font.setBold(true);
     d->title->setFont(font);
     d->title->setText(text);
-    d->title->setToolTip(text);
+    d->title->setToolTip(dialogs::plainToolTip(text));
     d->row->refresh();
 }
 
@@ -217,7 +218,7 @@ QString CellFrame::title() const
 void CellFrame::setCounts(const QString &text)
 {
     d->counts->setText(text);
-    d->counts->setToolTip(text);
+    d->counts->setToolTip(dialogs::plainToolTip(text));
     d->row->refresh();
 }
 

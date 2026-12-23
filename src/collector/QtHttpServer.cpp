@@ -69,12 +69,15 @@ public:
     {
         m_guard.handled(staysOpen);
         m_busySince.reset();
+        m_idleSince = Clock::now();
     }
 
     void look(const Limits &limits)
     {
         const auto limit = m_isKnown ? limits.silence : limits.strangersRequest;
-        if (m_busySince && Clock::now() - *m_busySince >= limit)
+        // Between two requests one with a token may stay. A stranger's place is for the next one.
+        const auto since = m_busySince || m_isKnown ? m_busySince : m_idleSince;
+        if (since && Clock::now() - *since >= limit)
             m_socket->abort();
     }
 
@@ -153,6 +156,7 @@ private:
     const QHostAddress m_peer;
     RequestGuard m_guard;
     std::optional<Clock::time_point> m_busySince; // while something is awaited from the client
+    std::optional<Clock::time_point> m_idleSince; // when its last request was answered
     bool m_isKnown = false;
     bool m_isRefused = false;
 };
@@ -170,14 +174,22 @@ public:
 protected:
     void incomingConnection(qintptr handle) override
     {
+        const QSslSocket *before = newest();
         QSslServer::incomingConnection(handle);
-        // Its socket is the newest child: Qt gives it out only once TLS is there.
-        const auto sockets = findChildren<QSslSocket *>(Qt::FindDirectChildrenOnly);
-        if (!sockets.isEmpty())
-            m_owner.watch(sockets.last());
+        // Qt gives it out only once TLS is there. Should it make none, then the newest one is
+        // another client's.
+        QSslSocket *socket = newest();
+        if (socket && socket != before)
+            m_owner.watch(socket);
     }
 
 private:
+    QSslSocket *newest() const
+    {
+        const auto sockets = findChildren<QSslSocket *>(Qt::FindDirectChildrenOnly);
+        return sockets.isEmpty() ? nullptr : sockets.last();
+    }
+
     QtHttpServer &m_owner;
 };
 
@@ -346,14 +358,20 @@ bool QtHttpServer::hasRoomFor(const QHostAddress &address) const
     const bool isFromHere = address.isLoopback();
     int all = 0;
     int same = 0;
+    int withToken = 0; // from there
     for (const auto &connection : m_connections) {
-        if (connection && connection->isStranger() &&
-            connection->peer().isLoopback() == isFromHere) {
+        if (!connection || connection->peer().isLoopback() != isFromHere)
+            continue;
+        const bool isSame = connection->peer() == address;
+        if (connection->isStranger()) {
             ++all;
-            same += connection->peer() == address ? 1 : 0;
+            same += isSame ? 1 : 0;
+        } else {
+            withToken += isSame ? 1 : 0;
         }
     }
-    return all < m_limits.strangers && (isFromHere || same < m_limits.strangersOfOneAddress);
+    return all < m_limits.strangers && (isFromHere || (same < m_limits.strangersOfOneAddress &&
+                                                       same + withToken < m_limits.ofOneAddress));
 }
 
 void QtHttpServer::watch(QSslSocket *socket)

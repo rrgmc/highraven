@@ -151,6 +151,7 @@ private slots:
     void endsTheWholeTreeAtTheLimit();
     void leavesNothingBehind_data();
     void leavesNothingBehind();
+    void endsTheRestAsSoonAsTheChildHasEnded();
     void cancels();
     void cancelsBeforeItsStartIsSeen_data();
     void cancelsBeforeItsStartIsSeen();
@@ -281,6 +282,22 @@ void ChildProcessTest::leavesNothingBehind()
     const QString beat = folder.filePath(QStringLiteral("beat"));
     QVERIFY(run(child({QStringLiteral("leave"), beat}), blocking).succeeded());
     QVERIFY(stopsGrowing(beat));
+}
+
+// Later, the number of its group may be another program's.
+void ChildProcessTest::endsTheRestAsSoonAsTheChildHasEnded()
+{
+#ifdef Q_OS_WIN
+    QSKIP("a job has no number that another could get");
+#endif
+    const QTemporaryDir folder;
+    const QString beat = folder.filePath(QStringLiteral("beat"));
+    const ChildCommand command = child({QStringLiteral("leave"), beat});
+    QProcess process;
+    const ProcessTree tree(process);
+    process.start(command.program, command.arguments);
+    QVERIFY(process.waitForFinished(30000));
+    QVERIFY(stopsGrowing(beat)); // and the tree is still there
 }
 
 void ChildProcessTest::cancels()

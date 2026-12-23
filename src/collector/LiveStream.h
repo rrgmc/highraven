@@ -35,6 +35,9 @@ public:
         std::chrono::milliseconds patience = std::chrono::seconds(10);
     };
 
+    // How many one machine may have open, or the owner. Its programs have one or two each.
+    static constexpr int kMaxOfOne = 64;
+
     LiveStream(Board &board, const Timing &timing, QObject *parent = nullptr);
 
     // Starts with a `reset`, after which the client loads everything. `lastNotice` is the newest
@@ -66,6 +69,8 @@ public:
     void end();
     bool hasEnded() const { return m_ended; }
     int clientCount() const { return static_cast<int>(m_clients.size()); }
+    // Whether the machine, or 0 for the owner, may open one more.
+    bool hasRoomFor(qint64 machine) const;
 
     // Who follows this collector (docs/protocol.md, "Following"): a program that reads all of its
     // stream says so, and counts while a stream of its token is open. False, and nothing changes,

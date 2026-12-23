@@ -1,5 +1,6 @@
 #include "ui/QuickFilters.h"
 
+#include "dialogs/PlainText.h"
 #include "platform/gui/Desktop.h"
 #include "ui/data/CollectorData.h"
 #include "ui/data/PanelSettings.h"
@@ -164,9 +165,10 @@ public:
             fontMetrics().elidedText(shown, Qt::ElideRight, kWidestText).replace(u'&', "&&"_L1));
         setAccessibleName(isChosen() ? QuickFilters::tr("Quick filter, %1: %2").arg(name, chosen)
                                      : QuickFilters::tr("Quick filter, %1").arg(name));
-        setToolTip(accessibleName() + u'\n' +
-                   QuickFilters::tr("In every panel, until High Raven closes. The panels' own "
-                                    "filters stay as they are."));
+        setToolTip(dialogs::plainToolTip(
+            accessibleName() + u'\n' +
+            QuickFilters::tr("In every panel, until High Raven closes. The panels' own "
+                             "filters stay as they are.")));
         update();
     }
 

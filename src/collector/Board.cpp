@@ -30,6 +30,12 @@ constexpr int kPruneSessions = 20;
 constexpr auto kNoticesFor = 1h;
 // A status is news only when the session, or what a forge said of it, is no older than this.
 constexpr auto kFreshStatus = 30min;
+// How far an event's time may be ahead of the clock here. Further, its machine's clock is wrong.
+constexpr auto kClockAhead = 10min;
+// A session that said nothing for longer than this did nothing on the days after it either.
+constexpr std::chrono::days kQuietDays{31};
+// How many days a session's history gives at most, the newest ones.
+constexpr qsizetype kMaxHistoryDays = 1000;
 
 // For new categories, in this order.
 constexpr QLatin1StringView kColours[] = {
@@ -69,6 +75,18 @@ bool endedEmpty(const Session &session, Time unarchivedAt)
 {
     return session.state == SessionState::Ended && !isSet(session.lastPromptAt) &&
            unarchivedAt < session.lastEventAt;
+}
+
+// The name of the machine in an event of `sender`. It is the machine's own to say, as its user can
+// change it after pairing and its UI knows its sessions by it, but for the name of another one.
+QString machineNameIn(const Event &event, const EventSender &sender)
+{
+    const auto isSaid = [said = toShownName(event.machine)](const QString &name) {
+        return name.compare(said, Qt::CaseInsensitive) == 0;
+    };
+    const bool isAnothers = sender.machine != 0 && !isSaid(sender.name) &&
+                            std::any_of(sender.others.begin(), sender.others.end(), isSaid);
+    return isAnothers ? sender.name : event.machine;
 }
 
 } // namespace
@@ -145,6 +163,7 @@ void Board::load()
         member.categoryId = session.categoryId;
         member.marks = session.marks;
         member.isOtherComputers = session.isOtherComputers;
+        member.owner = session.owner;
         member.told = session.told;
         if (!session.base.isEmpty())
             member.timeline = SessionTimeline::fromBase(session.base);
@@ -164,6 +183,10 @@ void Board::load()
         events.push_back(std::move(event));
     });
     finish();
+    // A row that says nothing: an older version left one when it was sent an event that it had,
+    // under another session. It is no session.
+    std::erase_if(m_members,
+                  [](const auto &entry) { return entry.second.timeline.session().id.isEmpty(); });
 
     const Time time = now();
     for (auto &[id, member] : m_members) {
@@ -227,28 +250,42 @@ SessionTimeline Board::rebuilt(const QString &id) const
     return timeline;
 }
 
-void Board::apply(const QList<Event> &events, bool isFromOtherComputer)
+QMap<qsizetype, QString> Board::apply(const QList<Event> &events, const EventSender &sender)
 {
+    QMap<qsizetype, QString> refused;
     std::map<QString, std::vector<Event>> added;
     QSet<QString> unarchived;
     QSet<QString> ofOthers; // that were not so before
+    QSet<QString> taken;    // that belong to the sender from now on
     {
         Store::Transaction transaction(m_store);
         QSet<QString> known;
-        for (const Event &event : events) {
+        const Time time = now();
+        for (qsizetype i = 0; i < events.size(); ++i) {
+            Event event = dated(events.at(i), time);
+            event.machine = machineNameIn(event, sender);
             // The log has forgotten that time, and with it whether it ever had this event.
             if (event.time < m_logStart)
                 continue;
             const QString id = event.sessionKey();
             const auto member = m_members.find(id);
+            const qint64 owner = member == m_members.end() ? 0 : member->second.owner;
+            if (const auto other = sender.others.find(owner); other != sender.others.end()) {
+                refused.insert(i, u"the session is of \"%1\", which is paired with this collector "
+                                  "too"_s.arg(*other));
+                continue;
+            }
             if (member == m_members.end() && !known.contains(id)) {
+                // It is another session's: this one would stay without any event.
+                if (m_store.hasEvent(event.id))
+                    continue;
                 // Known only from a summary: kept out of sight until it does something itself.
                 m_store.addSession(id, true);
                 known.insert(id);
             }
             // Whether the event is new or not: an event of the session's own computer comes only
             // from there.
-            if (isFromOtherComputer && !ofOthers.contains(id) &&
+            if (sender.isOtherComputer && !ofOthers.contains(id) &&
                 (member == m_members.end() || !member->second.isOtherComputers)) {
                 m_store.setOtherComputers(id);
                 ofOthers.insert(id);
@@ -256,6 +293,10 @@ void Board::apply(const QList<Event> &events, bool isFromOtherComputer)
             if (!m_store.addEvent(event))
                 continue;
             added[id].push_back(event);
+            if (sender.machine != 0 && owner != sender.machine && !taken.contains(id)) {
+                m_store.setOwner(id, sender.machine);
+                taken.insert(id);
+            }
             // Something new from the session itself brings it back from the archive.
             if (!isAside(event) && (member == m_members.end() ||
                                     (event.time > member->second.timeline.session().lastEventAt &&
@@ -274,7 +315,7 @@ void Board::apply(const QList<Event> &events, bool isFromOtherComputer)
             member->second.isOtherComputers = true;
     }
     if (added.empty())
-        return;
+        return refused;
 
     const Time time = now();
     QSet<QString> changed;
@@ -285,6 +326,8 @@ void Board::apply(const QList<Event> &events, bool isFromOtherComputer)
             member.archived = true;
         if (ofOthers.contains(id))
             member.isOtherComputers = true;
+        if (taken.contains(id))
+            member.owner = sender.machine;
         if (unarchived.contains(id))
             member.archived = false;
         sessionEvents = inOrder(std::move(sessionEvents));
@@ -300,6 +343,30 @@ void Board::apply(const QList<Event> &events, bool isFromOtherComputer)
     }
     emit sessionsChanged(changed);
     emit activityChanged();
+    return refused;
+}
+
+// The event as it is logged. One from a clock that is far ahead counts with the time it arrived, or
+// it would stay the newest for as long as the clock was wrong. It is logged so, and an event is
+// logged once, so the time stays when the same event is sent again.
+Event Board::dated(Event event, Time now)
+{
+    const Time latest = now + kClockAhead;
+    if (event.time > latest) {
+        // They come in the order in which they happened, which one time for all would lose.
+        const bool isRightAfter = m_lastArrival >= now && m_lastArrival - now < 1min;
+        m_lastArrival = isRightAfter ? m_lastArrival + 1ms : now;
+        event.time = m_lastArrival;
+    }
+    if (event.lastSeenAt > latest)
+        event.lastSeenAt = event.time;
+    if (event.repos) {
+        for (Repo &repo : *event.repos) {
+            if (repo.touchedAt > latest)
+                repo.touchedAt = event.time;
+        }
+    }
+    return event;
 }
 
 void Board::endCiWait(const QString &sessionId, const QString &waitPr, const QString &reason)
@@ -1127,8 +1194,15 @@ SessionHistory Board::history(const QString &sessionId, const QString &before, i
     history.page = pageOf(places, before, limit);
     const Time start = found.timeline.session().startedAt;
     history.startIsCut = isSet(start) && start < m_logStart;
-    if (const Time first = found.timeline.firstKnown(); isSet(first)) {
-        for (QDate day = dateOf(time); day >= dateOf(first); day = day.addDays(-1)) {
+    // Only the days that can have something, from the newest: the clock of a machine can have been
+    // decades behind, and the log can be kept forever.
+    QDate looked = dateOf(time).addDays(1); // the last day that was looked at
+    const std::vector<SessionTimeline::Span> spans = found.timeline.activeSpans(time, kQuietDays);
+    for (auto span = spans.rbegin(); span != spans.rend(); ++span) {
+        const QDate first = dateOf(span->from);
+        for (QDate day = std::min(dateOf(span->to), looked.addDays(-1));
+             day >= first && history.days.size() < kMaxHistoryDays; day = day.addDays(-1)) {
+            looked = day;
             const WorkTimes times =
                 found.timeline.timesIn(dayStart(day), qMin(dayStart(day.addDays(1)), time));
             if (!times.isEmpty())
@@ -1251,13 +1325,24 @@ Time Board::hourStart(Time time) const
 
 Notice Board::addNotice(Notice notice)
 {
+    notice = storeNotice(std::move(notice));
+    tellNotice(notice);
+    return notice;
+}
+
+Notice Board::storeNotice(Notice notice)
+{
     notice.id = m_store.addNotice(notice, mustPhonesWait());
+    notice.mustClaim = mustClaim();
+    return notice;
+}
+
+void Board::tellNotice(const Notice &notice)
+{
     if (const auto member = m_members.find(notice.sessionId); member != m_members.end())
         addToFeed(member->second, notice);
     emit noticeAdded();
     emit activityChanged();
-    notice.mustClaim = mustClaim();
-    return notice;
 }
 
 // The log does not have it: the notices are the collector's own.
@@ -1283,6 +1368,13 @@ QList<Notice> Board::noticesAfter(qint64 id) const
     QList<Notice> notices = m_store.noticesAfter(id, now() - kNoticesFor);
     setMustClaim(notices);
     return notices;
+}
+
+std::optional<Notice> Board::notice(qint64 id) const
+{
+    QList<Notice> notices = m_store.notice(id, now() - kNoticesFor);
+    setMustClaim(notices);
+    return notices.isEmpty() ? std::nullopt : std::optional(notices.first());
 }
 
 // Not stored: it goes by the setting of now.

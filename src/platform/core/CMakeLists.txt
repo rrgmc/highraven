@@ -15,7 +15,7 @@ highraven_add_library(highraven_platform_core
     OldNames.cpp OldNames.h
     Pace.cpp Pace.h
     PrivateFiles.h
-    PrivateWrite.cpp PrivateWrite.h
+    PrivateWrite.h
     ProcessIdentity.cpp ProcessIdentity.h
     ProcessTree.h
     ProcessWait.h
@@ -40,12 +40,14 @@ target_link_libraries(highraven_platform_core
 
 if(WIN32)
     target_sources(highraven_platform_core PRIVATE
+        AccessList_windows.cpp AccessList_windows.h
         Administrator_windows.cpp
         Autostart_windows.cpp
         Console_windows.cpp
         DetachedStart_windows.cpp
         InstanceLock_windows.cpp
         PrivateFiles_windows.cpp
+        PrivateWrite_windows.cpp
         ProcessIdentity_windows.cpp
         ProcessTree_windows.cpp
         ProcessWait_windows.cpp
@@ -59,19 +61,24 @@ if(WIN32)
     target_link_libraries(highraven_platform_core PRIVATE Advapi32 Ole32 Shell32 User32 Userenv)
 else()
     target_sources(highraven_platform_core PRIVATE
+        AccessList_posix.h
         Console_posix.cpp
         DetachedStart_posix.cpp
+        FileLinks_posix.cpp FileLinks_posix.h
         InstanceLock_posix.cpp
         PrivateFiles_posix.cpp
+        PrivateWrite_posix.cpp
         ProcessTree_posix.cpp
         SignInPath_posix.cpp
         StopSignals_posix.cpp
         SystemFolders_posix.cpp)
     if(APPLE)
         target_sources(highraven_platform_core PRIVATE
-            Autostart_mac.cpp ProcessIdentity_mac.cpp ProcessWait_mac.cpp Programs_mac.cpp)
+            AccessList_mac.cpp Autostart_mac.cpp ProcessIdentity_mac.cpp ProcessWait_mac.cpp
+            Programs_mac.cpp)
     else()
         target_sources(highraven_platform_core PRIVATE
-            Autostart_linux.cpp ProcessIdentity_linux.cpp ProcessWait_linux.cpp Programs_linux.cpp)
+            AccessList_linux.cpp Autostart_linux.cpp ProcessIdentity_linux.cpp
+            ProcessWait_linux.cpp Programs_linux.cpp)
     endif()
 endif()

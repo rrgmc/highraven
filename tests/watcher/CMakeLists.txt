@@ -7,6 +7,9 @@ foreach(test tst_antigravityadapter tst_antigravitytranscript
         SOURCES ${test}.cpp
         LIBRARIES highraven_watcher_core)
 endforeach()
+if(HIGHRAVEN_SANITIZE) # many times slower, so it gets shorter texts
+    target_compile_definitions(tst_sessiontext PRIVATE HIGHRAVEN_SANITIZED)
+endif()
 # The summaries, with a program in the place of claude.
 highraven_add_program(fake_claude SOURCES fake_claude.cpp LIBRARIES Qt6::Core)
 highraven_add_test(tst_summaries SOURCES tst_summaries.cpp LIBRARIES highraven_watcher_core)

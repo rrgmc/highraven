@@ -1,7 +1,34 @@
 #include "platform/core/RunKeyAutostart.h"
 
+#include <algorithm>
+
 namespace highraven
 {
+
+namespace
+{
+
+// As the C runtime reads a command line. A plain argument stays as it is, as in the entries that
+// are there already.
+QString quoted(const QString &argument)
+{
+    static const QString special = QStringLiteral(" \t\"");
+    const auto isSpecial = [](QChar c) { return special.contains(c); };
+    if (!argument.isEmpty() && std::ranges::none_of(argument, isSpecial))
+        return argument;
+    QString result(u'"');
+    qsizetype slashes = 0;
+    for (const QChar c : argument) {
+        // Slashes count twice only before a quote.
+        if (c == u'"')
+            result += QString(slashes + 1, u'\\');
+        slashes = c == u'\\' ? slashes + 1 : 0;
+        result += c;
+    }
+    return result + QString(slashes, u'\\') + u'"';
+}
+
+} // namespace
 
 const QString RunKeyAutostart::kRunKey =
     QStringLiteral("Software\\Microsoft\\Windows\\CurrentVersion\\Run");
@@ -17,7 +44,7 @@ QString RunKeyAutostart::command() const
 {
     QString result = u'"' + QString(m_entry.program).replace(u'/', u'\\') + u'"';
     for (const QString &argument : m_entry.arguments)
-        result += u' ' + argument;
+        result += u' ' + quoted(argument);
     return result;
 }
 

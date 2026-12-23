@@ -1,0 +1,4 @@
+- `/highraven-summary` has the session reply with its status and runs no command any more, so nothing in that text can reach a shell. Update the skill in **Coding Agents**, or let the installer do it.
+- Automatic summaries hide keys and tokens of the common forms, treat prompts and replies as material and not as instructions, and run only with a config folder that was chosen on this computer.
+- Local folder paths no longer appear in a session's title.
+- Another program on the computer can no longer pass itself off as the collector to an agent's hook after a crash, or fill the collector's memory with connections. A very long prompt no longer keeps it busy.

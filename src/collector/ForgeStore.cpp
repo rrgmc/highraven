@@ -13,6 +13,8 @@ using namespace Qt::StringLiterals;
 namespace
 {
 
+const QString kByOthers = u"forges_by_others"_s;
+
 QString toText(const QJsonObject &json)
 {
     return QString::fromUtf8(QJsonDocument(json).toJson(QJsonDocument::Compact));
@@ -122,9 +124,21 @@ bool ForgeStore::remember(const QString &sessionId, const QString &kind, const Q
     return query.numRowsAffected() > 0;
 }
 
+QSet<QString> ForgeStore::byOthers() const
+{
+    const QStringList digests = m_store.setting(kByOthers).split(u' ', Qt::SkipEmptyParts);
+    return {digests.begin(), digests.end()};
+}
+
+void ForgeStore::setByOthers(const QSet<QString> &digests)
+{
+    m_store.setSetting(kByOthers, QStringList(digests.values()).join(u' '));
+}
+
 void ForgeStore::prune(Time before)
 {
     const QVariantList time{timeToText(before)};
+    Store::Transaction transaction(m_store);
     m_store.run(u"DELETE FROM pulls WHERE polled_at < ?"_s, time);
     m_store.run(u"DELETE FROM commit_checks WHERE polled_at < ?"_s, time);
     m_store.run(u"DELETE FROM branch_pulls WHERE looked_at < ?"_s, time);
@@ -132,6 +146,7 @@ void ForgeStore::prune(Time before)
     m_store.run(u"DELETE FROM forge_repos WHERE polled_at < ?"_s, time);
     m_store.run(u"DELETE FROM check_durations WHERE at < ?"_s, time);
     m_store.run(u"DELETE FROM forge_notices WHERE at < ?"_s, time);
+    transaction.commit();
 }
 
 } // namespace highraven

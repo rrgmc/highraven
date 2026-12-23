@@ -384,20 +384,22 @@ void IntakeTest::saysWhereItListens()
         QCOMPARE(endpoint()["stopped"], QJsonValue(false));
         QCOMPARE(endpoint()["token"].toString().size(), 64);
         if (i > 0)
-            QCOMPARE(endpoint()["token"].toString(), token);
+            QVERIFY(endpoint()["token"].toString() != token); // a new one each time
         token = endpoint()["token"].toString();
     }
     // Ended without being told to: no port, and no mark.
     QCOMPARE(endpoint()["port"].toInt(), 0);
     QCOMPARE(endpoint()["stopped"], QJsonValue(false));
     QCOMPARE(endpoint()["token"].toString(), token);
-    // A broken file gets a new token.
-    QFile file(m_paths->watcherEndpointFile());
-    QVERIFY(file.open(QIODevice::WriteOnly));
-    file.write("{\"token\":\"short\"");
-    file.close();
-    QCOMPARE(Endpoint(*m_paths).token().size(), 64);
-    QVERIFY(Endpoint(*m_paths).token() != token.toLatin1());
+
+    // After a crash, the next start first takes out the port, and leaves the mark of a stop.
+    QVERIFY(Endpoint(*m_paths).announce(4711, &m_error));
+    QVERIFY(Endpoint::forgetPort(*m_paths, &m_error));
+    QCOMPARE(endpoint()["port"].toInt(), 0);
+    QCOMPARE(endpoint()["stopped"], QJsonValue(false));
+    QVERIFY(Endpoint(*m_paths).withdraw(true, &m_error));
+    QVERIFY(Endpoint::forgetPort(*m_paths, &m_error));
+    QCOMPARE(endpoint()["stopped"], QJsonValue(true));
 }
 
 void IntakeTest::marksAStopOnPurpose()

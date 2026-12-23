@@ -75,6 +75,7 @@ void HoursPanel::makeDayRow()
     m_today->setText(tr("Today"));
     m_worked = new QLabel(row);
     m_worked->setObjectName(u"dayWorked"_s);
+    m_worked->setTextFormat(Qt::PlainText);
     m_worked->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
     // The buttons come first when there is little room.
     m_worked->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);

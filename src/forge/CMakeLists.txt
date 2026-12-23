@@ -8,5 +8,6 @@ highraven_add_library(highraven_forge
     ForgeHttp.cpp ForgeHttp.h
     ForgeItem.h
     GitHubClient.cpp
-    GitLabClient.cpp)
+    GitLabClient.cpp
+    HostGuard.cpp HostGuard.h)
 target_link_libraries(highraven_forge PUBLIC highraven_protocol Qt6::Core Qt6::Network)

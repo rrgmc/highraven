@@ -47,6 +47,7 @@ private slots:
     void endsTheStreamsAndClosesTheDatabase();
     void refusesAWrongConfig_data();
     void refusesAWrongConfig();
+    void warnsOfWhatItDoesNotKnow();
     void readsItsConfig();
     void changesOnlyWhatDiffers();
     void guessesAWaitInTime();
@@ -199,6 +200,12 @@ void CollectorTest::endsTheStreamsAndClosesTheDatabase()
         connect(stream, &PinnedReply::finished, this,
                 [&end](const PinnedAnswer &answer) { end = answer; });
         QTRY_VERIFY(isOpen);
+        // SQLite makes them like the database.
+        for (const auto suffix : {""_L1, "-wal"_L1, "-shm"_L1})
+            QVERIFY2(
+                isPrivate(
+                    QDir(m_paths->dataFolder(App::Collector)).filePath("collector.db"_L1 + suffix)),
+                suffix.data());
     }
     QTRY_VERIFY(end);
     QCOMPARE(end->result, PinnedAnswer::Result::Answered);
@@ -217,7 +224,7 @@ void CollectorTest::refusesAWrongConfig_data()
     QTest::newRow("a port") << QByteArray(R"({"port": 70000})") << u"\"port\""_s;
     QTest::newRow("a name") << QByteArray(R"({"name": ""})") << u"\"name\""_s;
     QTest::newRow("an address") << QByteArray(R"({"listen": "home"})") << u"\"listen\""_s;
-    QTest::newRow("a kind of notice") << QByteArray(R"({"notify": {"ci": true}})") << u"\"ci\""_s;
+    QTest::newRow("rules in a list") << QByteArray(R"({"rules": ["20m"]})") << u"\"rules\""_s;
     QTest::newRow("phones that nobody can tell about")
         << QByteArray(R"({"notify": {"phones": "away", "computers": "all"}})")
         << u"only with \"in_use\""_s;
@@ -258,6 +265,24 @@ void CollectorTest::refusesAWrongConfig()
     configure(); // and it can be mended
     Collector collector(*m_paths, {});
     QCOMPARE(collector.start(), InstanceLock::Result::Taken);
+}
+
+// A typo or a file of a newer version does not stop it.
+void CollectorTest::warnsOfWhatItDoesNotKnow()
+{
+    configure(R"({"Listen": "localhost", "ntfi": {"token": "SECRET"}, "colour_of_the_sky": "blue",
+                  "rules": {"stuk": "5m", "stale": "3h"}, "notify": {"ci_faild": true}})");
+    const auto expect = [](const char *text) { QTest::ignoreMessage(QtWarningMsg, text); };
+    expect(R"(config.json has an unknown "Listen", which is not used: is it "listen"?)");
+    expect(R"(config.json has an unknown "ntfi", which is not used: is it "ntfy"?)");
+    expect(R"(config.json has an unknown "colour_of_the_sky", which is not used)");
+    expect(R"("rules" in config.json has an unknown "stuk", which is not used: is it "stuck"?)");
+    expect(
+        R"("notify" in config.json has an unknown "ci_faild", which is not used: is it "ci_failed"?)");
+    Collector collector(*m_paths, {});
+    QCOMPARE(collector.start(), InstanceLock::Result::Taken);
+    QString error;
+    QCOMPARE(CollectorConfig::load(*m_paths, error)->rules.stale, std::chrono::hours(3));
 }
 
 void CollectorTest::readsItsConfig()
@@ -512,10 +537,17 @@ void CollectorTest::keepsASecondaryToThisComputer()
 
 void CollectorTest::keepsItsConfigFromOthers()
 {
-    configure(R"({"forges": [{"host": "github.com", "kind": "github", "token": "SECRET"}]})");
-    QString error;
-    QVERIFY2(CollectorConfig::load(*m_paths, error), qPrintable(error));
-    QVERIFY(isPrivate(m_paths->configFile(App::Collector)));
+    // The token of ntfy too, also while it is turned off.
+    for (const char *json :
+         {R"({"forges": [{"host": "github.com", "kind": "github", "token": "SECRET"}]})",
+          R"({"ntfy": {"address": "", "token": "SECRET"}})"}) {
+        QFile::remove(m_paths->configFile(App::Collector));
+        configure(json);
+        QTest::ignoreMessage(QtWarningMsg, QRegularExpression(u"was open to others"_s));
+        QString error;
+        QVERIFY2(CollectorConfig::load(*m_paths, error), qPrintable(error));
+        QVERIFY(isPrivate(m_paths->configFile(App::Collector)));
+    }
 }
 
 void CollectorTest::stopsWhileAForgeDoesNotAnswer()

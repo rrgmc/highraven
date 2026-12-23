@@ -1,6 +1,7 @@
 #include "dialogs/ConnectDialog.h"
 
 #include "dialogs/DialogParts.h"
+#include "dialogs/PlainText.h"
 #include "paired/SecondaryRequest.h"
 
 #include <QCheckBox>
@@ -235,7 +236,7 @@ const CollectorPairer::Candidate *ConnectDialog::chosen() const
 void ConnectDialog::showFound(const QList<CollectorPairer::Candidate> &candidates,
                               const QString &error)
 {
-    const Fingerprint before = chosen() ? chosen()->id : Fingerprint();
+    const auto before = chosen() ? *chosen() : CollectorPairer::Candidate();
     const bool isFirst = m_candidates.isEmpty();
     m_candidates = candidates;
     {
@@ -251,12 +252,13 @@ void ConnectDialog::showFound(const QList<CollectorPairer::Candidate> &candidate
                                      ? one.name
                                      : tr("%1, secondary of %2").arg(one.name, one.secondaryOf);
             auto *item = new QTreeWidgetItem(m_list, {name, state});
-            item->setToolTip(0, name);
+            item->setToolTip(0, dialogs::plainToolTip(name));
             QStringList places;
             for (const HostPort &place : one.places)
                 places.append(place.toString());
-            item->setToolTip(1, places.join(u'\n'));
-            if (one.id == before)
+            item->setToolTip(1, dialogs::plainToolTip(places.join(u'\n')));
+            // By its name too: a false answer can have the same fingerprint.
+            if (one.id == before.id && one.name == before.name)
                 item->setSelected(true);
         }
         // What the user most likely came for.

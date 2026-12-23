@@ -4,10 +4,12 @@
 #include "watcher/ShellCommand.h"
 #include "watcher/Text.h"
 
+#include <QElapsedTimer>
 #include <QJsonArray>
 #include <QTest>
 
 using namespace highraven;
+using namespace Qt::StringLiterals;
 
 class SessionTextTest : public QObject
 {
@@ -22,6 +24,9 @@ private slots:
     void makesTitles_data();
     void makesTitles();
     void aTitleGivesItself();
+    void longPromptsAreQuick();
+    void hidesSecrets_data();
+    void hidesSecrets();
     void findsWhatIsAsked_data();
     void findsWhatIsAsked();
     void findsTheQuestionOfAReply_data();
@@ -119,6 +124,16 @@ void SessionTextTest::makesTitles_data()
     row("without a reminder", "<system-reminder>\ncontext\n</system-reminder>\nwhat I asked",
         "what I asked");
     row("without output", "<local-command-stdout>a\nb</local-command-stdout>next", "next");
+    row("one that does not end", "<system-reminder>\nwhat I asked", "what I asked");
+    row("one that ends as another", "<system-reminder>a</local-command-stdout>\nb", "a");
+    row("two of them",
+        "<system-reminder>a</system-reminder ><system-reminder x=\"1\">b"
+        "</system-reminder>c",
+        "c");
+    row("a local path", R"(look at C:\Users\me\shop\cart.cpp please)", "look at cart.cpp please");
+    row("a Unix path", "look at /home/me/shop/cart.cpp please", "look at cart.cpp please");
+    row("a route", "GET /api/users fails", "GET /api/users fails");
+    row("a page", "see https://example.com/home/me", "see https://example.com/home/me");
     row("HTML stays", "why does <div> collapse?", "why does <div> collapse?");
     row("only tags", "<pasted_content id=\"c1\">\n</pasted_content>", "");
     row("empty", "  \n ", "");
@@ -138,6 +153,56 @@ void SessionTextTest::aTitleGivesItself()
     QVERIFY(title.endsWith(u'…'));
     for (const QString &text : {title, QStringLiteral("a <div> b")})
         QCOMPARE(promptTitle(text), text);
+}
+
+// A regular expression with the name of the end in it took hours for these.
+void SessionTextTest::longPromptsAreQuick()
+{
+#ifdef HIGHRAVEN_SANITIZED
+    constexpr qsizetype times = 20'000;
+#else
+    constexpr qsizetype times = 200'000;
+#endif
+    QElapsedTimer time;
+    time.start();
+    const QString start = u"<system-reminder>"_s;
+    QCOMPARE(promptTitle(start.repeated(2 * times) + u"\nhello"_s), u"hello"_s);
+    QCOMPARE(promptTitle((start + u"</system-reminder"_s).repeated(times)).isEmpty(), false);
+    QCOMPARE(promptTitle((start + u"</system-reminder>"_s).repeated(times) + u"hello"_s),
+             u"hello"_s);
+    QVERIFY2(time.elapsed() < 20'000, qPrintable(QString::number(time.elapsed())));
+}
+
+void SessionTextTest::hidesSecrets_data()
+{
+    QTest::addColumn<QString>("text");
+    QTest::addColumn<QString>("result");
+    const auto hidden = [](const char *name, const QString &secret) {
+        QTest::newRow(name) << u"use "_s + secret + u", then go"_s << u"use [secret], then go"_s;
+    };
+    const QString filler = u"abcdefghijklmnopqrstuvwxyz0123456789ABCD"_s;
+    hidden("Anthropic", u"sk-ant-api03-"_s + filler);
+    hidden("GitHub", u"gho_"_s + filler.first(36));
+    hidden("GitHub, fine-grained", u"github_pat_"_s + filler);
+    hidden("GitLab", u"glpat-"_s + filler.first(20));
+    hidden("Slack", u"xoxb-"_s + filler.first(20));
+    hidden("AWS", u"AKIA"_s + u"ABCDEFGH01234567"_s);
+    hidden("a JWT", u"eyJ"_s + filler + u".eyJ"_s + filler + u'.' + filler);
+    hidden("a private key",
+           u"-----BEGIN RSA PRIVATE KEY-----\nabc\n-----END RSA PRIVATE KEY-----"_s);
+    const auto stays = [](const char *text) { QTest::newRow(text) << text << text; };
+    QTest::newRow("a password in a URL") << "clone https://me:pass@git.example/shop"
+                                         << "clone https://[secret]@git.example/shop";
+    stays("see https://example.com:8443/a@b");
+    stays("commit 0123456789abcdef0123456789abcdef01234567");
+    stays("the task-sk-list and risk-based-approach-to-everything-we-do");
+    stays("ghp_ is how they begin");
+}
+
+void SessionTextTest::hidesSecrets()
+{
+    QFETCH(QString, text);
+    QTEST(withoutSecrets(text), "result");
 }
 
 void SessionTextTest::findsWhatIsAsked_data()

@@ -5,6 +5,7 @@
 #include "watcher/EventSink.h"
 #include "watcher/GitRepository.h"
 #include "watcher/Log.h"
+#include "watcher/OutsideFiles.h"
 #include "watcher/PullRequests.h"
 #include "watcher/PushedTags.h"
 #include "watcher/Questions.h"
@@ -15,6 +16,7 @@
 #include "watcher/WatcherConfig.h"
 
 #include <QCryptographicHash>
+#include <QDir>
 #include <QSet>
 #include <QTimeZone>
 
@@ -138,6 +140,11 @@ void SessionQueues::take(const HandOver &handOver)
     if (!read) {
         m_handled(handOver.id); // it says nothing that anyone needs
         return;
+    }
+    // A hook names its transcript, and could name any file. It is where the agent keeps its own.
+    for (QString *transcript : {&read->transcript, &read->subagentTranscript}) {
+        if (isElsewhere(*transcript, {read->event.cwd, read->configFolder, QDir::homePath()}))
+            transcript->clear();
     }
     const QString key = read->event.sessionKey();
     // One that is lost costs a guess, and to write each to the spool while it waits costs more.
@@ -379,6 +386,8 @@ void SessionQueues::record(const WorkPointer &work, const std::optional<Found> &
         if (session) {
             if (event.type == EventType::Summary)
                 session->summarizedByHand(toDateTime(event.time));
+            else
+                session->summaryAsked = false; // the skill was for this link
             m_cache.save(work->key);
         }
         askForNames(work);
@@ -896,7 +905,7 @@ void SessionQueues::finish(const WorkPointer &work)
     bool safe = send(event, session);
     if (event.type == EventType::TurnEnd && session) {
         if (session->summaryAsked) {
-            // The skill's command did not send it, so the reply, which is the same lines, does.
+            // The skill has the session reply with its status and nothing else.
             Event summary;
             summary.id = event.id.section(u'-', 0, 0) + u"-summary"_s;
             summary.type = EventType::Summary;
@@ -909,7 +918,7 @@ void SessionQueues::finish(const WorkPointer &work)
             summary.time = event.time;
             summary.cwd = event.cwd;
             summary.project = event.project;
-            summary.summary = cleanLine(withoutLocalPaths(read.reply));
+            summary.summary = cleanLine(withoutSecrets(withoutLocalPaths(read.reply)));
             summary.summarySource = SummarySource::Manual;
             if (!summary.summary.isEmpty())
                 safe = m_sink.send(summary) && safe;

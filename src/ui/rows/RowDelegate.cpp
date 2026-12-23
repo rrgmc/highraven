@@ -1,5 +1,6 @@
 #include "ui/rows/RowDelegate.h"
 
+#include "dialogs/PlainText.h"
 #include "ui/style/Colours.h"
 
 #include <QAbstractItemView>
@@ -82,8 +83,8 @@ bool RowDelegate::helpEvent(QHelpEvent *event, QAbstractItemView *view,
         return QStyledItemDelegate::helpEvent(event, view, option, index);
     const auto part = partAt(index, option.rect, event->pos(), *view);
     if (part && !part->toolTip.isEmpty())
-        QToolTip::showText(event->globalPos(), part->toolTip, view->viewport(),
-                           part->rect.translated(option.rect.topLeft()));
+        QToolTip::showText(event->globalPos(), dialogs::plainToolTip(part->toolTip),
+                           view->viewport(), part->rect.translated(option.rect.topLeft()));
     else
         QToolTip::hideText();
     return true;

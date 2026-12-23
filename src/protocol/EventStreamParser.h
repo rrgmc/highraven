@@ -20,7 +20,7 @@ public:
     };
     using Handler = std::function<void(const Message &message)>;
 
-    // A message larger than this is not ours.
+    // A message larger than this, with its event and its ID, is not ours.
     static constexpr qsizetype kMaxSize = 32 * 1024 * 1024;
 
     // Calls `handler` for each message that `piece` completes. False when the stream makes no
@@ -29,6 +29,8 @@ public:
     void clear() { *this = {}; }
 
 private:
+    // With `more` that is not taken yet.
+    bool isTooLarge(qsizetype more) const;
     void takeLine(const QByteArray &line, const Handler &handler);
 
     QByteArray m_rest; // of a line that has not ended

@@ -27,7 +27,12 @@ ClaimDesk::Verdict ClaimDesk::claim(qint64 notice, const Claim &claim)
     Round &round = m_rounds.at(notice);
 
     if (claim.shown) {
-        round = Round{round.begun, {}, true, {}, true};
+        // Once a machine was told to show it, only that one can take it back: it may ask again
+        // because the first yes never came.
+        if (round.isSettled)
+            round.winners.removeAll(claim.machine);
+        else
+            round = Round{round.begun, {}, true, {}, true};
         return {};
     }
     const Time decision = round.begun + m_timing.gather;

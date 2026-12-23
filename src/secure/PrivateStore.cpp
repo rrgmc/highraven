@@ -13,27 +13,26 @@ namespace highraven
 bool writePrivate(const QString &path, const QByteArray &data, QString *error)
 {
     return ensurePrivateFolder(QFileInfo(path).absolutePath(), error) &&
-           writePrivateFile(path, data, error);
+           mayHoldSecret(path, error) && writePrivateFile(path, data, error);
 }
 
 std::optional<QByteArray> readPrivate(const QString &path, QString *error)
 {
-    QFile file(path);
-    bool isOpen = file.open(QIODevice::ReadOnly);
-    // On Windows another program that has it open for a moment can keep it from us.
-    for (int attempt = 1; !isOpen && attempt < 10 && QFileInfo::exists(path); ++attempt) {
-        QThread::msleep(20);
-        isOpen = file.open(QIODevice::ReadOnly);
+    QString why;
+    // On Windows another program that replaces it, or has it open for a moment, can keep it from
+    // us.
+    for (int attempt = 0; attempt < 10; ++attempt) {
+        if (attempt > 0)
+            QThread::msleep(20);
+        QFile file;
+        const bool isThere = QFile::exists(path);
+        if (openSecret(file, path, &why))
+            return file.readAll();
+        if (!isThere)
+            break;
     }
-    if (!isOpen) {
-        *error = QStringLiteral("%1: %2").arg(path, file.errorString());
-        return std::nullopt;
-    }
-    if (!isPrivate(path)) {
-        *error = QStringLiteral("%1: other users can open it, so it is not used").arg(path);
-        return std::nullopt;
-    }
-    return file.readAll();
+    *error = why;
+    return std::nullopt;
 }
 
 } // namespace highraven

@@ -84,6 +84,7 @@ private:
     void fail(const Job &job, const QString &error);
     bool isRunning(const QString &key) const;
 
+    const AppPaths &m_paths;
     QString m_folder;
     const WatcherConfig &m_config;
     SessionCache &m_cache;

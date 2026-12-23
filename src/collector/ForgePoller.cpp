@@ -5,6 +5,7 @@
 #include "collector/ForgeStatus.h"
 
 #include <QLoggingCategory>
+#include <QUrl>
 
 #include <algorithm>
 #include <utility>
@@ -118,8 +119,10 @@ ForgePoller::ForgePoller(Board &board, Store &store, Settings settings, QObject 
       m_forgeStore(store),
       m_settings(std::move(settings)),
       m_tables(m_forgeStore.load()),
+      m_byOthers(m_forgeStore.byOthers()),
       m_calls(m_settings.limits)
 {
+    m_settings.config.markByOthers(m_byOthers);
     for (const ForgeEntry &entry : m_settings.config.entries())
         m_tokens.push_back(newToken(entry));
     connect(&m_tick, &QTimer::timeout, this, &ForgePoller::tick);
@@ -141,8 +144,18 @@ ForgePoller::Token ForgePoller::newToken(const ForgeEntry &entry)
     return token;
 }
 
-void ForgePoller::setConfig(const ForgeConfig &config, const QString &tryNow)
+void ForgePoller::setByOthers(const QSet<QString> &digests)
 {
+    if (digests == m_byOthers)
+        return;
+    m_forgeStore.setByOthers(digests);
+    m_byOthers = digests;
+}
+
+void ForgePoller::setConfig(const ForgeConfig &given, const QString &tryNow)
+{
+    ForgeConfig config = given;
+    config.markByOthers(m_byOthers);
     QSet<QString> concerned = concernedSessions();
     const QList<ForgeEntry> before = m_settings.config.entries();
     std::vector<Token> tokens;
@@ -197,7 +210,7 @@ void ForgePoller::forgetRefusals()
 void ForgePoller::warnOfPlainHttp() const
 {
     for (const ForgeEntry &entry : m_settings.config.entries()) {
-        if (entry.api.startsWith("http:"_L1)) {
+        if (QUrl(entry.api).scheme() == "http"_L1) {
             qWarning("%s: its \"api\" is plain HTTP, so anybody on the way can read the token",
                      qPrintable(entry.name()));
         }
@@ -515,6 +528,7 @@ void ForgePoller::keep(const ForgeTables &changed)
     const QSet<QString> news = newsIn(changed, m_tables);
     const QList<ForgeSession> polled = sessions();
     const QList<DueNotice> due = dueNotices(polled, m_tables, changed, m_settings.notices, now);
+    QList<Notice> stored;
     {
         Store::Transaction transaction(m_store);
         m_forgeStore.save(changed, now);
@@ -531,11 +545,13 @@ void ForgePoller::keep(const ForgeTables &changed)
             told.project = session.project;
             told.machine = session.machine;
             told.waitEventId = notice.kind + u':' + notice.subject;
-            m_board.addNotice(told);
+            stored.append(m_board.storeNotice(told));
         }
         transaction.commit();
     }
     m_tables.take(changed);
+    for (const Notice &notice : std::as_const(stored))
+        m_board.tellNotice(notice);
     if (!news.isEmpty())
         tellSessions([&news](const ForgeSession &session) { return usesAny(session, news); });
     endWaits(polled);

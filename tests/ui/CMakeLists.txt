@@ -13,6 +13,8 @@ highraven_add_test(tst_panels
     LIBRARIES highraven_ui highraven_collector_core highraven_secure_test_support
         highraven_test_samples)
 
+highraven_add_test(tst_plainnames SOURCES tst_plainnames.cpp LIBRARIES highraven_ui)
+
 highraven_add_test(tst_openplan SOURCES tst_openplan.cpp LIBRARIES highraven_ui)
 
 highraven_add_test(tst_repositorypages SOURCES tst_repositorypages.cpp LIBRARIES highraven_ui)

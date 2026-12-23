@@ -4,6 +4,7 @@
 #include <QJsonObject>
 #include <QJsonValue>
 #include <QList>
+#include <QSet>
 #include <QString>
 #include <QStringList>
 
@@ -22,11 +23,18 @@ struct ForgeEntry {
     QString api;        // "https://api.github.com", with no slash at the end
     QStringList owners; // "example-org" or "team/platform"; none for the host's fallback
     QByteArray token;
+    // Whether another computer than the collector's own added it: then the collector asks nothing
+    // of an address that is off limits to that one (HostGuard.h). It is in no JSON.
+    bool isByOther = false;
 
     // Names the entry without its token, for logs: "github.com (example-org)".
     QString name() const;
     // Names it for the API: made from all but the token, so no two entries of a config share one.
     QString id() const;
+    // Stands for the entry with its token, so that one which was changed by hand has another.
+    QString digest() const;
+    // Whether both have their token sent to the same place.
+    bool goesWhere(const ForgeEntry &other) const;
     // Whether `api` is where the kind has it.
     bool hasUsualApi() const;
 
@@ -46,6 +54,8 @@ public:
     static std::optional<ForgeConfig> fromJson(const QJsonValue &json, QString &error);
 
     const QList<ForgeEntry> &entries() const { return m_entries; }
+    // Sets which entries another computer added, by their digests.
+    void markByOthers(const QSet<QString> &digests);
 
     // The entry for a repository such as "github.com/example/shop": the one with the longest owner
     // that the repository's path begins with, else the host's fallback. Nothing when no token is

@@ -1,5 +1,8 @@
 #include "ForgeRig.h"
 
+#include <QRegularExpression>
+#include <QSignalSpy>
+
 using namespace highraven;
 using namespace highraven::testing;
 using namespace Qt::StringLiterals;
@@ -13,6 +16,7 @@ class ForgeNewsTest : public QObject
 private slots:
     void init();
     void tellsOfAFailureOnce();
+    void tellsNothingThatIsNotKept();
     void tellsOfAMergeOnce();
     void tellsOfACommitWithoutAPull();
     void leavesOutTheDefaultBranch();
@@ -104,6 +108,29 @@ void ForgeNewsTest::tellsOfAFailureOnce()
     m_rig->shop().commits[kNextSha] = {FakeGitHub::failed(u"test"_s)};
     m_rig->itemsAfter(5min);
     QCOMPARE(kinds().size(), 2);
+}
+
+// The first of two is stored when the second one fails, and goes with it.
+void ForgeNewsTest::tellsNothingThatIsNotKept()
+{
+    Script one(u"s1"_s);
+    Script two(u"s2"_s);
+    m_rig->work(one, {ForgeRig::repo(kShop, u"fix-login"_s, kFixSha)});
+    m_rig->work(two, {ForgeRig::repo(kShop, u"fix-login"_s, kFixSha)});
+    m_rig->poll();
+    m_rig->board.run(u"CREATE TRIGGER broken BEFORE INSERT ON notices "
+                      "WHEN (SELECT COUNT(*) FROM notices) > 0 "
+                      "BEGIN SELECT RAISE(ABORT, 'broken'); END"_s);
+    QSignalSpy added(&*m_rig->board, &Board::noticeAdded);
+    m_rig->shop().commits[kFixSha] = {FakeGitHub::failed(u"test"_s)};
+    QTest::ignoreMessage(QtWarningMsg, QRegularExpression(u"^cannot keep what the forges said"_s));
+    m_rig->itemsAfter(1min);
+    QCOMPARE(added.size(), 0);
+    QCOMPARE(kinds(), QStringList());
+    m_rig->board.run(u"DROP TRIGGER broken"_s);
+    m_rig->itemsAfter(1min);
+    QCOMPARE(added.size(), 2);
+    QCOMPARE(kinds(), (QStringList{u"ci_failed"_s, u"ci_failed"_s}));
 }
 
 void ForgeNewsTest::tellsOfAMergeOnce()

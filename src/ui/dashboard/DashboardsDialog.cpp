@@ -31,6 +31,7 @@ DashboardsDialog::DashboardsDialog(DashboardStore &store,
                            "cannot be undone.")
                             .arg(name),
                         QMessageBox::Cancel, this);
+        box.setTextFormat(Qt::PlainText);
         box.setObjectName(QStringLiteral("confirmDelete"));
         const QPushButton *yes = box.addButton(tr("Delete"), QMessageBox::DestructiveRole);
         box.setDefaultButton(QMessageBox::Cancel);

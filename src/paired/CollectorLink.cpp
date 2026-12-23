@@ -119,15 +119,9 @@ void CollectorLink::tryAt(const QList<HostPort> &places)
         if (m_tried.contains(place))
             continue;
         m_tried.append(place);
-        auto client = std::make_unique<PinnedClient>(id());
-        client->setHeader(kProtocolHeader, QByteArray::number(protocolVersion()));
-        client->setToken(m_collector.token(m_kind));
-        client->setAddress(place.host, place.port);
-        ++m_waiting;
-        connect(client->send("GET", "/healthz", {}, m_timing.answerLimit), &PinnedReply::finished,
-                this, [this, place](const PinnedAnswer &answer) { heard(place, answer); });
-        m_probes.push_back({std::move(client), place});
+        m_left.append(place);
     }
+    tryNext();
     if (m_waiting > 0)
         return;
     if (isAnswering()) {
@@ -148,6 +142,21 @@ void CollectorLink::tryAt(const QList<HostPort> &places)
         return;
     m_isSearching = true;
     m_search.ask();
+}
+
+void CollectorLink::tryNext()
+{
+    while (m_waiting < kMostProbes && !m_left.isEmpty()) {
+        const HostPort place = m_left.takeFirst();
+        auto client = std::make_unique<PinnedClient>(id());
+        client->setHeader(kProtocolHeader, QByteArray::number(protocolVersion()));
+        client->setToken(m_collector.token(m_kind));
+        client->setAddress(place.host, place.port);
+        ++m_waiting;
+        connect(client->send("GET", "/healthz", {}, m_timing.answerLimit), &PinnedReply::finished,
+                this, [this, place](const PinnedAnswer &answer) { heard(place, answer); });
+        m_probes.push_back({std::move(client), place});
+    }
 }
 
 void CollectorLink::heard(const HostPort &place, const PinnedAnswer &answer)
@@ -179,6 +188,7 @@ void CollectorLink::heard(const HostPort &place, const PinnedAnswer &answer)
                           ? u"%1 answered %2"_s.arg(place.toString()).arg(answer.status)
                           : u"%1: %2"_s.arg(place.toString(), answer.error);
     }
+    tryNext();
     if (m_waiting > 0)
         return;
     if (m_isSearching) {
@@ -266,6 +276,7 @@ void CollectorLink::notFound()
 void CollectorLink::dropProbes()
 {
     m_waiting = 0;
+    m_left.clear();
     // One of them may be what is being answered right now.
     for (Probe &probe : m_probes) {
         probe.client->stopTelling(this);

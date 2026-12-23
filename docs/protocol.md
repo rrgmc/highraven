@@ -40,8 +40,19 @@ The envelope uses [CloudEvents](https://cloudevents.io/) attribute names, withou
 ```
 
 - **The session's key** is the pair (agent, the agent's own session ID), written `claude:<id>` in the API, which treats it as opaque. The machine and the account are attributes for grouping, not part of the key.
+- **The time** is the machine's own. One that is more than 10 minutes ahead of the collector's clock is wrong, and the event then [counts with the time it arrived](collector.md#late-events). None is refused for its time.
 - **The account** is [an ID that the watcher makes](watcher.md#accounts), opaque to everyone else and the same for one account on every machine. It can be missing: then what the session had counts. An event may have `account` in its place, a label, from a watcher of 0.3 or older. In a session and in the feed `account` is the name that the collector shows, left out while there is none, and a session has `account_id` and `account_place` too.
 - **The title** is the custom one when the session has it (`title_source` `custom`), else the first line of its first prompt (`prompt`), at most 80 characters. A custom title always wins; a prompt title is used only while the session has none.
+
+### Whose a session is
+
+The collector goes by the token that an event came with, not by what the event says of itself:
+
+- **A session belongs to the machine that sent the first of its events,** also when that is only a summary. While that machine is paired, an event for it with another machine's token is refused, one of `refused` in the answer. The rest of the request counts, and the watcher drops the event and logs why.
+- **It is free again when its machine is not paired any more.** The next machine that sends for it gets it. So a computer that was removed and pairs again goes on with its running sessions, whatever its name is then, as does one that moved to a new primary. A session from before the collector kept this belongs to nobody at first.
+- **A machine that is paired under the same name** may go on with it too: that is the same computer, paired again without having been removed. If it has another name by then, remove the old entry. Only the sessions of the collector's own computer are never another one's, as that has one entry however often it pairs.
+- **`machine` is the machine's to say,** as its user can change the name in the watcher's `config.json` after pairing, and the UI on it knows its own sessions by it. But the name of another paired machine is not taken: the event then counts with the name that its own machine was paired under.
+- **[The owner's token](#the-collectors-own-machine) is no machine's.** What it sends counts for every session, and gives it to nobody. So does what the collector finds out itself, such as the end of a wait on CI.
 
 ### How it is known
 
@@ -303,7 +314,7 @@ HTTPS with JSON bodies, checked against the collector's [fingerprint](design.md#
 
 | Request | What |
 |---|---|
-| `POST /events` | `{"events": […]}`, oldest first, applied in one transaction; answers which were refused, and why: `{"refused": [{"index", "id", "error"}]}` |
+| `POST /events` | `{"events": […]}`, oldest first, applied in one transaction; answers which were refused, such as those for [another machine's session](#whose-a-session-is), and why: `{"refused": [{"index", "id", "error"}]}` |
 | `GET /sessions` | every session with all its fields, as a flat list: the UI groups it. Archived ones too with `?archived=1` |
 | `GET /sessions/{id}` | one session, for the details window |
 | `GET /sessions/{id}/history?before=…&limit=…` | its timeline, in pages, and how it spent each day |
@@ -327,7 +338,7 @@ HTTPS with JSON bodies, checked against the collector's [fingerprint](design.md#
 | `POST /pair` | [pairing](#pairing), from the machine. It needs no token, and is refused unless pairing is open |
 | `POST /move` | [a computer moving](#a-computer-moving) here from the collector that this one took the place of. It needs no token: the old ones are the proof |
 | `GET /machines` | the paired machines and viewers: `{"machines": [{"id", "name", "kind", "local", "you", "paired_at", "last_heard", "secondary", "step_down", "took_place_at"}]}`, where `kind` is `viewer` for [a phone or tablet](#a-viewers-token) and left out for a computer, `you` marks the one that asks, `secondary` is `asked` or `allowed` for [a secondary](#a-secondarys-token), and `step_down` is `asked` or `took_place` for one that asks this collector to [step down](#stepping-down), with `took_place_at` for the second. On a collector that [took another's place](#a-computer-moving), also `"waiting": [{"id", "name", "from"}]`: that one's machines that have not moved here yet |
-| `DELETE /machines/{id}` | revoke one. With `this` in place of the ID, the one that asks: what a machine sends when its user takes the collector off the list. That is all a viewer may remove |
+| `DELETE /machines/{id}` | revoke one. With `this` in place of the ID, the one that asks: what a machine sends when its user takes the collector off the list. That is all a viewer may remove. The collector's own computer is only removed from there, or by the owner: 403 `forbidden` for another |
 | `DELETE /machines/waiting/{id}` | forget one that has not moved here, so that it cannot any more |
 | `GET`, `POST`, `DELETE /pairing`, `PUT /pairing/{id}` | pairing, from the collector's own user: look, open, close, and `{"allow": true}` for the request with that ID, with `"secondary": true` for the tick of [a secondary](#a-secondarys-token). Each answers with the state: whether it is open, for how long, why not, and the machine that asks with its number, `"kind": "viewer"` for a phone or tablet, and `secondary` when it asks to work as one. While it is open, also `link`, [what a phone or tablet scans](#the-pairing-link), unless the collector knows no address for it |
 | `POST`, `DELETE /machines/this/secondary` | [a secondary](#a-secondarys-token), from the machine: ask for its collector's token, or give it up |
@@ -419,6 +430,7 @@ Each request answers with all of them, as they are after it: `{"tokens": [{"id",
 - `POST` and `PUT` take an entry as the config file has it: `host`, `kind`, `token`, and maybe `owners` and `api`.
 - **None of these answers holds a token.** [One request](#the-tokens-for-a-paired-computer) gives them, and [a secondary](#a-secondarys-token) gets them with the settings. A `PUT` without `token` keeps the one there is, and is refused when the host, the kind or the address changes. So a token never goes to another server by mistake.
 - The `id` is made from everything but the token. So it changes with what the token is for, and a `PUT` or `DELETE` for one that somebody else changed meanwhile is answered 404.
+- **Another computer than the collector's own** may add and change tokens too, also for a server in the local network and one with plain `http`. But it is refused, with 400 and a message to show, a `host` or an `api` that is the collector's own computer or that only that one reaches: `localhost`, a loopback, unspecified or link-local address, and where a cloud keeps a server's secrets, in any spelling. Where an entry of the collector's own user already sends a token, another computer may change it. What a name stands for is [looked at with each request](collector.md#tokens-and-forges).
 - 409 stands for a second fallback of a host, an owner that another entry has, or a config file with a mistake in it, which is left as it is.
 
 ### The tokens for a paired computer
@@ -466,7 +478,7 @@ What a collector's settings window changes, through the API as every program bes
 }
 ```
 
-- **No token is in it,** neither ntfy's nor those for GitHub and GitLab, which have [requests of their own](#the-tokens-for-github-and-gitlab). The one exception is the answer to [a secondary's token](#a-secondarys-token), which has `forges` too.
+- **No token is in it,** neither ntfy's nor those for GitHub and GitLab, which have [requests of their own](#the-tokens-for-github-and-gitlab). The one exception is the answer to [a secondary's token](#a-secondarys-token), which has `forges` too, and `forges_of_others`: the places in it, from 0, of those that another computer than the primary's own added. The secondary asks them with [the same care](collector.md#tokens-and-forges).
 - **The revision** grows with each change, whatever request made it: of the categories, the projects' defaults, the names of accounts, the looks of pills, the tokens for GitHub and GitLab, and of `PUT /settings`. A `config.json` changed by hand counts at the next start. A session's own category or archive is no setting.
 - **The stream** says `settings` at each change, so that a client asks again.
 - **`primary` and `copied_at`** are there for a secondary only. Its settings are [read-only](#api), and the UI and the settings window turn their commands off and say where they are changed. A client skips keys and rules that it does not know, and takes an older collector that answers 404 for a primary.
@@ -607,7 +619,7 @@ The answer is one of two, and comes at once:
 Its rules:
 
 - A machine that gets neither within **5 s**, for whatever reason, shows the notice: no answer, an error, or the 404 of a collector that does not know this path.
-- Asking again is harmless. The first claim of a machine counts, and the winner gets its yes as often as it asks.
+- Asking again is harmless. The first claim of a machine counts, and the winner gets its yes as often as it asks, also after another machine said `shown`.
 - Only for a notice of the last hour. Another one is answered 404.
 - It takes the token of a machine, since the collector must know who asks.
 - The claims also say whether [phones get the notice](collector.md#phones-only-when-away), which changes nothing of the answers.
@@ -633,6 +645,7 @@ Its rules:
 | 426 | `protocol_version` | another protocol; `version` is the collector's |
 | 500 | `store` | the database failed, or the config file cannot be written, and nothing has changed: try again |
 | 503 | `stopping` | the collector is stopping: try again |
+| 503 | `too_many_streams` | this machine has 64 [live streams](#the-live-stream) open already, which is far more than its programs need |
 | 503 | `others_off` | the token of another computer, at a secondary whose switch [for other computers](one-app.md#a-secondary-for-other-computers) is off: the machine stays paired, and its events wait until it is on again |
 
 ### The live stream
@@ -680,9 +693,10 @@ A program that shows a collector's board and its notices says that it follows it
 
 Anyone on the network reaches the port, and Qt's HTTP server reads a whole body before our code sees it ([platforms.md](platforms.md#the-http-server)). So a guard (`RequestGuard`) reads each connection first, and passes a request on only when its head is whole and what it announces is allowed:
 
-- **Without a valid token:** a body of 4 KB, which is more than pairing needs, and 10 s for the whole request.
+- **Without a valid token:** a body of 4 KB, which is more than pairing needs, 10 s for the whole request, and then 10 s for the next one to begin on the same connection.
 - **With one:** 16 MB, and 60 s without a byte.
 - **64 connections** that have not shown a valid token yet, 16 from one address. More are closed at once. A connection stops counting with its first valid token, and those from the collector's own computer are counted apart.
+- **256 connections** from one address, with or without a token, but for the collector's own computer. Behind a router or a proxy many computers can have one address, and this is enough for all of them.
 
 So strangers together can make it hold a few megabytes. What they cannot do is end the connections that paired machines have, or keep out the programs beside the collector. What they can do, from four addresses or more and only while they go on, is delay a new connection: nobody can tell whose it is before its token. The events wait in their queue meanwhile. A machine's regular look is such a new connection too. When it is turned away, a program stays with the collector as long as its live stream there still speaks.
 

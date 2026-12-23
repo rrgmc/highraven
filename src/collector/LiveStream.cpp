@@ -8,6 +8,8 @@
 #include <QLoggingCategory>
 
 #include <algorithm>
+#include <memory>
+#include <utility>
 
 namespace highraven
 {
@@ -98,17 +100,29 @@ void LiveStream::add(HttpStream *stream, const Access &access, std::optional<qin
     client->written = client->progressed = Clock::now();
     m_clients.push_back(client);
 
-    Client *key = client.get();
-    connect(stream, &HttpStream::closed, this, [this, key] { remove(key); });
-    connect(stream, &HttpStream::progressed, this, [this, key] {
-        key->progressed = Clock::now();
-        if (key->hasNews() && key->stream->unsent() == 0)
+    const std::weak_ptr<Client> weak = client;
+    connect(stream, &HttpStream::closed, this, [this, weak] {
+        if (const auto known = weak.lock())
+            remove(known.get());
+    });
+    connect(stream, &HttpStream::progressed, this, [this, weak] {
+        const auto known = weak.lock();
+        if (!known || !known->stream)
+            return;
+        known->progressed = Clock::now();
+        if (known->hasNews() && known->stream->unsent() == 0)
             gather();
     });
     m_look.start();
     // At once: the client waits for it.
     QHash<QString, QByteArray> sessions;
     flushTo(*client, sessions);
+}
+
+bool LiveStream::hasRoomFor(qint64 machine) const
+{
+    return std::ranges::count(m_clients, machine,
+                              [](const auto &client) { return client->machine; }) < kMaxOfOne;
 }
 
 void LiveStream::dismiss(qint64 machine)
@@ -138,7 +152,6 @@ void LiveStream::endFor(qint64 machine, const QByteArray &event,
             continue;
         HttpStream *stream = client->stream;
         remove(client.get()); // it gets no change any more, also if it does not read this
-        disconnect(stream, nullptr, this, nullptr);
         // One that is behind would hold the connection open.
         if (stream->unsent() > 0) {
             stream->abort();
@@ -215,7 +228,8 @@ void LiveStream::remove(const Client *client)
     if (it == m_clients.end())
         return;
     const qint64 machine = (*it)->machine;
-    (*it)->stream = nullptr;
+    // The stream can live on for a while, to end properly, and has nothing to say here any more.
+    disconnect(std::exchange((*it)->stream, nullptr), nullptr, this, nullptr);
     m_clients.erase(it);
     if (m_clients.empty())
         m_look.stop();

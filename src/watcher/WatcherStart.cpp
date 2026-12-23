@@ -47,7 +47,7 @@ QString watcherToStart(const AppPaths &paths)
     QFile file(paths.watcherStartFile());
     if (file.open(QIODevice::ReadOnly)) {
         const QString program = QJsonDocument::fromJson(file.readAll())["program"_L1].toString();
-        if (QFileInfo(program).isFile())
+        if (QFileInfo(program).isAbsolute() && QFileInfo(program).isFile())
             return program;
     }
 #ifdef Q_OS_MACOS

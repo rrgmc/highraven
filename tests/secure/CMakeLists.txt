@@ -2,7 +2,8 @@
 highraven_add_library(highraven_secure_test_support KeyStores.h
     TestServer.cpp TestServer.h TestTls.cpp TestTls.h)
 target_include_directories(highraven_secure_test_support PUBLIC ${PROJECT_SOURCE_DIR}/tests)
-target_link_libraries(highraven_secure_test_support PUBLIC highraven_secure Qt6::HttpServer)
+target_link_libraries(highraven_secure_test_support PUBLIC highraven_secure Qt6::HttpServer
+    Qt6::Test)
 if(WIN32)
     target_sources(highraven_secure_test_support PRIVATE KeyStores_windows.cpp)
     target_link_libraries(highraven_secure_test_support PRIVATE Advapi32 Crypt32 Ncrypt)
