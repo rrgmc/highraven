@@ -25,6 +25,8 @@
 #include <QTest>
 #include <QToolButton>
 
+#include <algorithm>
+
 using namespace highraven;
 using namespace highraven::testing;
 using namespace std::chrono_literals;
@@ -145,16 +147,22 @@ private slots:
         window->putBack(dashboard);
     }
 
-    // The buttons lose their names before the search goes out of sight.
+    // The buttons lose their names before the search goes out of sight. The widths come from the
+    // toolbar's own, as the text is much wider on some systems.
     void quickFiltersInANarrowWindow()
     {
+        auto *bar = window->findChild<AppToolBar *>();
         auto *button = window->findChild<QToolButton *>("quickFilter-status");
-        auto *field = window->findChild<AppToolBar *>()->searchField();
-        QVERIFY(button->isVisible() && field->isVisible());
+        const auto *filters = button->parentWidget();
+        auto *field = bar->searchField();
+        const int wide = bar->sizeHint().width();
+        window->resize(std::max(wide + 20, 1500), 600);
 #ifndef Q_OS_MACOS // icons only
-        QCOMPARE(button->toolButtonStyle(), Qt::ToolButtonTextBesideIcon);
+        QTRY_COMPARE(button->toolButtonStyle(), Qt::ToolButtonTextBesideIcon);
 #endif
-        window->resize(760, 600);
+        QVERIFY(button->isVisible() && field->isVisible());
+        const int names = filters->sizeHint().width() - filters->minimumSizeHint().width();
+        window->resize(wide - names - 100, 600); // the search gives up the 100
         QTRY_COMPARE(button->toolButtonStyle(), Qt::ToolButtonIconOnly);
         QVERIFY(button->isVisible() && field->isVisible());
         QVERIFY(window->rect().contains(field->mapTo(window.get(), field->rect().bottomRight())));

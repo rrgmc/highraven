@@ -200,7 +200,7 @@ struct MainWindow::Private {
     QString detachedTitle(const Dashboard &dashboard) const;
     void saveState();
     // The toolbar of every window.
-    void showToolbar(bool shown);
+    void showToolbar(bool visible);
     QString settingsFile() const
     {
         return paths.dataFolder(App::Ui) + QStringLiteral("/config.json");
@@ -457,16 +457,16 @@ int MainWindow::Private::addTab(const QString &id)
     return tabs->insertDashboard(index, *dashboard);
 }
 
-void MainWindow::Private::showToolbar(bool shown)
+void MainWindow::Private::showToolbar(bool visible)
 {
     if (!appBar)
         return;
-    state.toolbar = shown;
-    toolbarAction->setChecked(shown);
-    appBar->setVisible(shown);
+    state.toolbar = visible;
+    toolbarAction->setChecked(visible);
+    appBar->setVisible(visible);
     for (const auto &[id, detached] : windows) {
         if (AppToolBar *bar = detached.window->toolBar())
-            bar->setVisible(shown);
+            bar->setVisible(visible);
     }
     saveSoon.start();
 }
