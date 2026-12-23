@@ -41,7 +41,8 @@ private:
         for (int i = 0; i < tabs; ++i)
             m_bar->addTab(u"Dashboard %1"_s.arg(i));
         m_bar->setCurrentIndex(0);
-        m_bar->resize(300, m_bar->sizeHint().height());
+        // Room for some of 20 tabs and for both of two, however wide the font of this system is.
+        m_bar->resize(4 * m_bar->tabRect(0).width(), m_bar->sizeHint().height());
         m_bar->show();
         QCoreApplication::processEvents();
     }
