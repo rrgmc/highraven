@@ -1,4 +1,4 @@
-# Managed by personal-rules (v1.2.0); /personal-rules:check compares it with the template.
+# Managed by personal-rules (v1.3.0); /personal-rules:check compares it with the template.
 name: CI
 
 # Pull request runs are titled "PR #<number>: <title>", and the merge queue's "Merge queue: " and the
@@ -43,7 +43,8 @@ concurrency:
 jobs:
   # docs, version or code, and which parts changed: docs-only and version-only changes skip builds.
   # Integration branch (`integration-branch` in .github/personal-rules.yml): pull requests go into
-  # `next`, and /personal-rules:promote brings a batch of them to master in one pull request. Both build
+  # `next`, and /personal-rules:promote brings a batch of them to master in one pull request. This job
+  # fails on any other pull request into master, unless the owner gave it the label hotfix. Both build
   # Linux, and the Android app when it changed; Windows, macOS and the iOS app only with their label
   # (ci:windows, ci:macos, ci:ios). A push to master builds Linux, and to next nothing. The daily run, a
   # run by hand and the label ci:full build everything.
@@ -52,7 +53,7 @@ jobs:
   # CI result, skipped too, lets the merge through. A release's tag and a run by hand test as always.
   changes:
     if: vars.CI_PAUSED != 'on' || github.ref_type == 'tag' || github.event_name == 'workflow_dispatch'
-    uses: RangelReale/personal-ai-rules/.github/workflows/changes.yml@v1.2.0
+    uses: RangelReale/personal-ai-rules/.github/workflows/changes.yml@v1.3.0
     with:
       # A push to master skips these, and a pull request builds the iOS app only with its label: it
       # needs a macOS runner.
@@ -103,7 +104,7 @@ jobs:
   build:
     needs: changes
     if: needs.changes.outputs.main == 'true'
-    uses: RangelReale/personal-ai-rules/.github/workflows/cpp-ci.yml@v1.2.0
+    uses: RangelReale/personal-ai-rules/.github/workflows/cpp-ci.yml@v1.3.0
     with:
       full: ${{ needs.changes.outputs.full }}
       platforms: ${{ needs.changes.outputs.platforms }}
@@ -156,7 +157,7 @@ jobs:
   android:
     needs: changes
     if: contains(fromJSON(needs.changes.outputs.components), 'android')
-    uses: RangelReale/personal-ai-rules/.github/workflows/android-ci.yml@v1.2.0
+    uses: RangelReale/personal-ai-rules/.github/workflows/android-ci.yml@v1.3.0
     with:
       working-directory: mobile/android
 
@@ -178,7 +179,7 @@ jobs:
   changelog:
     needs: changes
     if: github.event_name == 'pull_request'
-    uses: RangelReale/personal-ai-rules/.github/workflows/changelog-check.yml@v1.2.0
+    uses: RangelReale/personal-ai-rules/.github/workflows/changelog-check.yml@v1.3.0
 
   # The only check branch protection requires. Skipped jobs pass, so jobs can be added without
   # touching the protection: list every other job in needs. Skipped itself only when CI is paused.
