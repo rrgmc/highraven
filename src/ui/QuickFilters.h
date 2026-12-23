@@ -10,6 +10,11 @@ namespace highraven
 class CollectorData;
 class QuickFilterButton;
 
+// How a toolbar shows its buttons: raised, with their names where there is room, or as icons alone,
+// as in the title bar of macOS.
+enum class ToolBarLook { Names, IconsOnly };
+ToolBarLook systemToolBarLook();
+
 // The quick filters of a window's toolbar (docs/design.md, "Quick filters"): a button for each
 // field, which opens its values, and one that clears them all. They are the program's one
 // (CollectorData::quickFilter()), so what is chosen in one window shows in all.
@@ -20,7 +25,7 @@ class QuickFilters : public QWidget
     Q_OBJECT
 
 public:
-    explicit QuickFilters(CollectorData &data, QWidget *parent = nullptr);
+    QuickFilters(CollectorData &data, ToolBarLook look, QWidget *parent = nullptr);
 
     QSize sizeHint() const override;
     QSize minimumSizeHint() const override;
@@ -36,6 +41,7 @@ private:
     void fit();
 
     CollectorData &m_data;
+    const ToolBarLook m_look;
     QList<QuickFilterButton *> m_buttons;
     QuickFilterButton *m_agents = nullptr;
     QToolButton *m_clear = nullptr;

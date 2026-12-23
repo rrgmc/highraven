@@ -1,5 +1,6 @@
 #pragma once
 
+#include "ui/QuickFilters.h"
 #include "ui/style/Icons.h"
 
 #include <QToolBar>
@@ -21,7 +22,7 @@ class AppToolBar : public QToolBar
     Q_OBJECT
 
 public:
-    AppToolBar(CollectorData &data, QMainWindow *window);
+    AppToolBar(CollectorData &data, QMainWindow *window, ToolBarLook look = systemToolBarLook());
 
     // Another command, after those it has and before the quick filters.
     void addCommand(QAction *action);
@@ -40,6 +41,7 @@ private:
     void showSearch();
 
     CollectorData &m_data;
+    const ToolBarLook m_look;
     QLineEdit *m_field = nullptr;
     QAction *m_end = nullptr; // where the commands end
     QAction *m_find = nullptr;

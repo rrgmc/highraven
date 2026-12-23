@@ -1,8 +1,6 @@
 #include "ui/AppToolBar.h"
 
-#include "platform/gui/Desktop.h"
 #include "ui/CollectorCommands.h"
-#include "ui/QuickFilters.h"
 #include "ui/data/CollectorData.h"
 #include "ui/sessions/SessionCommands.h"
 #include "ui/style/AppStyle.h"
@@ -43,8 +41,8 @@ public:
 
 } // namespace
 
-AppToolBar::AppToolBar(CollectorData &data, QMainWindow *window)
-    : QToolBar(tr("Toolbar"), window), m_data(data), m_typing(new QTimer(this))
+AppToolBar::AppToolBar(CollectorData &data, QMainWindow *window, ToolBarLook look)
+    : QToolBar(tr("Toolbar"), window), m_data(data), m_look(look), m_typing(new QTimer(this))
 {
     setObjectName(u"appToolBar"_s);
     setMovable(false);
@@ -53,15 +51,16 @@ AppToolBar::AppToolBar(CollectorData &data, QMainWindow *window)
     setIconSize(QSize(16, 16));
     // On macOS the toolbar is the title bar's, where icons go alone (the Qt 6 guide, "macOS
     // look"). Elsewhere the names say what a new icon does.
-    setToolButtonStyle(desktop::macLook() ? Qt::ToolButtonIconOnly : Qt::ToolButtonTextBesideIcon);
+    setToolButtonStyle(look == ToolBarLook::IconsOnly ? Qt::ToolButtonIconOnly
+                                                      : Qt::ToolButtonTextBesideIcon);
 
     // Off the edges of the window, as the panels are. The spacing of the items adds to it.
-    const auto addMargin = [this] {
+    const auto addMargin = [this, look] {
         auto *margin = new QWidget(this);
-        margin->setFixedWidth(desktop::macLook() ? 4 : 1);
+        margin->setFixedWidth(look == ToolBarLook::IconsOnly ? 4 : 1);
         addWidget(margin);
     };
-    if (!desktop::macLook())
+    if (look == ToolBarLook::Names)
         addMargin();
 
     QAction *pause = command(CollectorCommands::pauseText(data.isPaused()), u"toolbarPause"_s,
@@ -94,7 +93,7 @@ AppToolBar::AppToolBar(CollectorData &data, QMainWindow *window)
     connect(&data, &CollectorData::foldsBranchesChanged, fold, showFold);
 
     m_end = addSeparator();
-    addWidget(new QuickFilters(data, this));
+    addWidget(new QuickFilters(data, look, this));
 
     // The search, at the end of the row.
     auto *end = new QWidget(this);
@@ -161,7 +160,7 @@ void AppToolBar::addCommand(QAction *action)
 void AppToolBar::insert(QAction *action)
 {
     insertAction(m_end, action); // before the end, once there is one
-    if (desktop::macLook())
+    if (m_look == ToolBarLook::IconsOnly)
         return; // the title bar's buttons are the system's
     if (auto *button = qobject_cast<QToolButton *>(widgetForAction(action)))
         AppStyle::setRaised(button);
