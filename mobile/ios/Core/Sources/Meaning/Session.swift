@@ -308,9 +308,6 @@ public struct Session: Hashable, Sendable, Identifiable {
     public var summary = ""
     public var summaryAt: Instant?
     public var summarySource = SummarySource.notSaid
-    /// The last one that it reported.
-    public var progress: SessionProgress?
-    public var progressAt: Instant?
     /// Most recently touched first.
     public var repos: [Repo] = []
     /// Most recently linked first.
@@ -376,8 +373,6 @@ public struct Session: Hashable, Sendable, Identifiable {
         summary = json.text("summary")
         summaryAt = json.time("summary_at")
         summarySource = json.named("summary_source") ?? .notSaid
-        progress = SessionProgress(json: json.object("progress"))
-        progressAt = progress == nil ? nil : json.time("progress_at")
         repos = json.objects("repos").map(Repo.init(json:))
         pulls = json.objects("pulls").map(PullLink.init(json:))
         tags = json.objects("tags").compactMap(TagLink.init(json:))
@@ -437,8 +432,6 @@ public struct Session: Hashable, Sendable, Identifiable {
         json.say("summary", summary)
         json.say("summary_at", summaryAt)
         json.say("summary_source", summarySource.rawValue)
-        if let progress { json["progress"] = .object(progress.json) }
-        json.say("progress_at", progressAt)
         json.say("repos", repos.map(\.json))
         json.say("pulls", pulls.map(\.json))
         json.say("tags", tags.map(\.json))

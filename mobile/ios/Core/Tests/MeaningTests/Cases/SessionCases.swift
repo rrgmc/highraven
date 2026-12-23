@@ -58,27 +58,6 @@ import Testing
     }
 }
 
-@Suite struct ProgressCases: CasesSuite {
-    static let file = "progress.json"
-
-    static func cases() throws -> [SharedCase] { try SharedCases.of(file, keys: ["session"]) }
-
-    @Test(arguments: try cases())
-    func showsTheProgress(_ one: SharedCase) {
-        guard let shown = Session(json: one.input.object("session")).shownProgress else { return one.expect(.null) }
-        one.expect(
-            .object([
-                "source": .text(shown.isReport ? "report" : "tasks"),
-                "percent": shown.percent.map(JSON.integer) ?? .null,
-                "guess": .bool(shown.isGuess),
-                "done": .integer(shown.done),
-                "total": .integer(shown.total),
-                "step": .text(shown.step),
-                "old": .bool(shown.isOld),
-            ]))
-    }
-}
-
 @Suite struct TimesCases: CasesSuite {
     static let file = "times.json"
 

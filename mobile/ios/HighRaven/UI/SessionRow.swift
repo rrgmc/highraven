@@ -158,8 +158,8 @@ private struct PlaceLine: View {
     var body: some View {
         Flow {
             if !settings.group.contains(.project) { FieldPill(.project, session.project) }
-            if !settings.group.contains(.account) { FieldPill(.account, session.account) }
             if !settings.group.contains(.machine) { FieldPill(.machine, session.machine) }
+            if !settings.group.contains(.account) { FieldPill(.account, session.account) }
             if session.category.id != 0 && !settings.group.contains(.category) {
                 CategoryMark(category: session.category)
             }
