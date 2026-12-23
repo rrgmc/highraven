@@ -1,4 +1,4 @@
-# Managed by personal-rules (v1.1.0); /personal-rules:check compares it with the template.
+# Managed by personal-rules (v1.2.0); /personal-rules:check compares it with the template.
 name: CI
 
 # Pull request runs are titled "PR #<number>: <title>", and the merge queue's "Merge queue: " and the
@@ -15,15 +15,16 @@ run-name: >-
 on:
   push:
     branches: [master]
-  # labeled/unlabeled: the label ci:full runs every platform, and ci:sanitizers the sanitizers;
-  # adding or removing one re-runs CI.
+  # labeled/unlabeled: the labels ci:windows, ci:macos and ci:ios each add one platform, ci:full runs
+  # them all, and ci:sanitizers the sanitizers; adding or removing one re-runs CI.
   pull_request:
     types: [opened, synchronize, reopened, labeled, unlabeled]
-  # The merge queue's runs: Linux, and the platforms whose own files changed.
+  # Only for a merge queue, which this repository has off: it uses the integration branch.
   merge_group:
-  # Once a day: every platform on master, as nothing before it tests Windows and macOS when only shared
-  # code changed. It blocks nobody: what it finds takes one pull request to fix. It also keeps their
-  # compiler caches fresh. It builds nothing when no code reached master in the last 26 hours.
+  # Once a day: every platform and app on master, as the pull request that brought its newest code tests
+  # only Linux and what its labels asked for. It blocks nobody: what it finds takes one pull request to
+  # fix. It also keeps the compiler caches of Windows and macOS fresh. It builds nothing when no code
+  # reached master in the last 26 hours.
   schedule:
     - cron: '23 5 * * *'
   # Every platform, whatever changed: gh workflow run ci.yml --ref master. A release does not need it:
@@ -41,20 +42,20 @@ concurrency:
 
 jobs:
   # docs, version or code, and which parts changed: docs-only and version-only changes skip builds.
-  # Linux first: pull requests and the merge queue build Linux, and Windows or macOS only when their
-  # own files changed (`platforms` below) or files that hold conditions for every platform (the group
-  # `every-system`). A push to master builds Linux. The daily run, a run by hand and the label ci:full
-  # build every platform. `ci-mode: full` in .github/personal-rules.yml does so on every pull request
-  # and in the merge queue.
+  # Integration branch (`integration-branch` in .github/personal-rules.yml): pull requests go into
+  # `next`, and /personal-rules:promote brings a batch of them to master in one pull request. Both build
+  # Linux, and the Android app when it changed; Windows, macOS and the iOS app only with their label
+  # (ci:windows, ci:macos, ci:ios). A push to master builds Linux, and to next nothing. The daily run, a
+  # run by hand and the label ci:full build everything.
   # The variable CI_PAUSED, "on" for the repository or its organization, pauses CI
   # (/personal-rules:ci-pause): this job is skipped, and with it every other, so no runner starts and
   # CI result, skipped too, lets the merge through. A release's tag and a run by hand test as always.
   changes:
     if: vars.CI_PAUSED != 'on' || github.ref_type == 'tag' || github.event_name == 'workflow_dispatch'
-    uses: RangelReale/personal-ai-rules/.github/workflows/changes.yml@v1.1.0
+    uses: RangelReale/personal-ai-rules/.github/workflows/changes.yml@v1.2.0
     with:
-      # A push to master skips these. The daily run builds Windows and macOS, and no app: the merge
-      # queue has built the iOS app of that commit, if it changed.
+      # A push to master skips these, and a pull request builds the iOS app only with its label: it
+      # needs a macOS runner.
       skip-after-queue: windows macos ios
       refresh: ${{ github.event_name == 'schedule' }}
       version-files: CMakeLists.txt
@@ -66,14 +67,13 @@ jobs:
         .github/workflows/release.yml
       # tools/linux is only the sanitizers' container: a component, so that it builds nothing else.
       # The Android app is one too: a change to it builds no C++, and one to the C++ builds no app.
-      # So is the iOS app. tests/cases/mobile has the cases that only the phone apps run. A file counts
-      # for the first component that has it, so for iOS that folder is the group phone-cases.
+      # So is the iOS app. tests/cases/mobile has the cases that only the phone apps run.
       components: |
         sanitizers: tools/linux/
         android: mobile/android/ tests/cases/mobile/
         ios: mobile/ios/
       # The code where threads and waits live, its tests, and what sets the sanitizers up: changing it
-      # runs the sanitizers on a pull request. The hook, both parts of the collector and what they share
+      # runs the sanitizers on a pull request into master. The hook, both parts of the collector and what they share
       # (paired, platform/core, protocol); forge and notices, which run calls on threads of their own;
       # platform/channel, the waits between programs; the headless programs' mains; and the tests
       # that start the programs (handover, programs, support). Not the UI, tray, discovery, secure or
@@ -88,12 +88,8 @@ jobs:
         sanitizers: tests/programs tests/support
         sanitizers: tools/linux/ scripts/setup.sh scripts/setup.qt.* CMakePresets.json cmake/HighRavenTargets.cmake
         sanitizers: .github/workflows/sanitizers.yml
-        phone-cases: tests/cases/mobile/
-        every-system: CMakeLists.txt CMakePresets.json .gitattributes .github/workflows/ci.yml
-        every-system: cmake/HighRavenQt.cmake cmake/HighRavenEcAppLog.cmake cmake/PatchEcAppLog.cmake
-        every-system: cmake/HighRavenTargets.cmake cmake/HighRavenPrecompiled.* scripts/setup.qt.*
-      # Code only some platforms compile: changing it runs them on a pull request, as the computer
-      # it was written on may not build it. The _posix files are both Linux's and macOS's.
+      # Code only some platforms compile. It starts no run here: it tells /personal-rules:promote which
+      # labels to recommend. The _posix files are both Linux's and macOS's.
       # The cases that the tests of C++ and of the apps share run them all: a platform with a component's
       # name runs that component, and Linux is here so that a pull request tests the C++ side too. The
       # apps have the icons of pills from resources/icons.
@@ -107,28 +103,19 @@ jobs:
   build:
     needs: changes
     if: needs.changes.outputs.main == 'true'
-    uses: RangelReale/personal-ai-rules/.github/workflows/cpp-ci.yml@v1.1.0
+    uses: RangelReale/personal-ai-rules/.github/workflows/cpp-ci.yml@v1.2.0
     with:
-      # changes.yml says `full` for every run of the merge queue and for a change to any workflow, so
-      # those two events ask the group instead. The label ci:full turns every group on.
-      full: >-
-        ${{ (github.event_name == 'pull_request' || github.event_name == 'merge_group')
-            && contains(fromJSON(needs.changes.outputs.groups), 'every-system')
-            || github.event_name != 'pull_request' && github.event_name != 'merge_group'
-            && needs.changes.outputs.full == 'true' }}
-      # Otherwise Linux, and the others that changes.yml chose. A second "linux" does nothing, as
-      # cpp-ci.yml only asks whether an entry's platform is in the list.
-      platforms: >-
-        ${{ needs.changes.outputs.platforms == '[]' && '["linux"]'
-            || format('["linux","{0}"]', join(fromJSON(needs.changes.outputs.platforms), '","')) }}
+      full: ${{ needs.changes.outputs.full }}
+      platforms: ${{ needs.changes.outputs.platforms }}
       # Not windows-2022, as the release: some of its images lack the unzip that installs ccache.
       # Windows has the slowest compiler, so it precompiles headers, with a ccache and settings of its
       # own (scripts/ci-ccache.ps1). Linux and macOS do not, so they find a forgotten include. The
       # macOS programs are without their Intel half, which the release builds.
       # They give a failed test one more try. The log still has the first: "***Failed", then "Passed".
       # A repository variable LARGE_LINUX_RUNNER, LARGE_WINDOWS_RUNNER or LARGE_MACOS_RUNNER that is
-      # "on" gives the merge queue and pull requests, which someone waits for, a larger and dearer
-      # runner. The name here is the one that the runner has in the organization's settings.
+      # "on" gives a pull request into master, which someone waits for, a larger and dearer runner. One
+      # into next gets the standard one. The name here is the one that the runner has in the
+      # organization's settings.
       # A pull request from a fork gets the standard ones, which cost nothing in a public repository; so
       # does its sanitizer run. It can edit this file, though: approving its run is what guards the cost.
       # Linux and Windows use it on master too: only master saves the compiler cache, so the sooner it
@@ -138,11 +125,11 @@ jobs:
       # as its minutes cost ten of Linux's.
       matrix: >-
         [
-          {"os": "${{ (github.event_name == 'merge_group' || github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository || github.ref == 'refs/heads/master') && vars.LARGE_LINUX_RUNNER == 'on' && 'linux-8core' || 'ubuntu-24.04' }}",
+          {"os": "${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.base_ref == 'master' || github.ref == 'refs/heads/master') && vars.LARGE_LINUX_RUNNER == 'on' && 'linux-8core' || 'ubuntu-24.04' }}",
            "cache": "ubuntu-24.04", "preset": "linux-ci", "setup": "sh scripts/setup.sh"},
-          {"os": "${{ (github.event_name == 'merge_group' || github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository || github.ref == 'refs/heads/master') && vars.LARGE_WINDOWS_RUNNER == 'on' && 'windows-8core' || 'windows-2025' }}",
+          {"os": "${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.base_ref == 'master' || github.ref == 'refs/heads/master') && vars.LARGE_WINDOWS_RUNNER == 'on' && 'windows-8core' || 'windows-2025' }}",
            "preset": "windows-ci", "setup": "pwsh -File scripts/setup.ps1 && pwsh -File scripts/ci-ccache.ps1"}
-          ,{"os": "${{ (github.event_name == 'merge_group' || github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository) && vars.LARGE_MACOS_RUNNER == 'on' && 'macos-26-xlarge' || 'macos-26' }}",
+          ,{"os": "${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.base_ref == 'master') && vars.LARGE_MACOS_RUNNER == 'on' && 'macos-26-xlarge' || 'macos-26' }}",
            "cache": "macos-26", "preset": "macos-ci", "setup": "sh scripts/setup.sh"}
         ]
       quick-matrix: '[]'
@@ -152,38 +139,34 @@ jobs:
         ninja-build libssl-dev libgssapi-krb5-2 libdbus-1-3 libegl-dev libfontconfig1 libfreetype6
         libgl-dev libopengl-dev libxkbcommon0 fonts-dejavu-core
 
-  # The address and the thread sanitizers, on Linux, on a pull request that changes the group above
-  # or has the label ci:sanitizers (ci:full also turns the group on), and on a push to master that
-  # changes the group, which keeps their compiler cache for the pull requests. Never in the merge
-  # queue; master also runs them daily. Their result counts in CI result.
+  # The address and the thread sanitizers, on Linux, on a pull request into master that changes the
+  # group above, and on any with the label ci:sanitizers or ci:full. master runs them daily, in a
+  # workflow of their own, which also keeps their compiler cache. Their result counts in CI result.
   sanitizers:
     needs: changes
     if: >-
-      contains(fromJSON(needs.changes.outputs.groups), 'sanitizers')
-      && (github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/master'))
-      || github.event_name == 'pull_request' && contains(github.event.pull_request.labels.*.name, 'ci:sanitizers')
+      github.event_name == 'pull_request'
+      && (contains(fromJSON(needs.changes.outputs.groups), 'sanitizers')
+          && (github.base_ref == 'master' || needs.changes.outputs.full == 'true')
+          || contains(github.event.pull_request.labels.*.name, 'ci:sanitizers'))
     uses: ./.github/workflows/sanitizers.yml
 
-  # The Android app: its unit tests, lint and a debug build, on Linux. In pull requests, the merge queue
-  # and pushes to master, when it or the shared cases changed; also on a release's tag.
+  # The Android app: its unit tests, lint and a debug build, on Linux. In pull requests and pushes to
+  # master, when it or the shared cases changed, and in the daily run.
   android:
     needs: changes
     if: contains(fromJSON(needs.changes.outputs.components), 'android')
-    uses: RangelReale/personal-ai-rules/.github/workflows/android-ci.yml@v1.1.0
+    uses: RangelReale/personal-ai-rules/.github/workflows/android-ci.yml@v1.2.0
     with:
       working-directory: mobile/android
 
   # The iOS app: the tests of its package, a build for the simulator with no certificate, and the app's
-  # own tests. In pull requests and the merge queue, when it, the shared cases or the icons of pills
-  # changed; also on a release's tag. A push to master leaves it out (skip-after-queue), but not the
-  # groups: hence the second condition.
+  # own tests. In a pull request only with the label ci:ios or ci:full; in the daily run, always.
   # The runner is not macos-26, whose newest Xcode is 26: this one has the version that the app is made
   # with, and warnings are errors. It is a standard runner too.
   ios:
     needs: changes
-    if: >-
-      contains(fromJSON(needs.changes.outputs.components), 'ios')
-      || github.event_name != 'push' && contains(fromJSON(needs.changes.outputs.groups), 'phone-cases')
+    if: contains(fromJSON(needs.changes.outputs.components), 'ios')
     runs-on: xcode-27
     timeout-minutes: 45
     steps:
@@ -195,7 +178,7 @@ jobs:
   changelog:
     needs: changes
     if: github.event_name == 'pull_request'
-    uses: RangelReale/personal-ai-rules/.github/workflows/changelog-check.yml@v1.1.0
+    uses: RangelReale/personal-ai-rules/.github/workflows/changelog-check.yml@v1.2.0
 
   # The only check branch protection requires. Skipped jobs pass, so jobs can be added without
   # touching the protection: list every other job in needs. Skipped itself only when CI is paused.
