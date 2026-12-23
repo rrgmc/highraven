@@ -23,5 +23,8 @@ QString claudeRemoteId(const QString &remoteSession);
 
 // The skill that has a session write its own summary, as it is typed: /highraven-summary.
 inline const QString kSummarySkill = QStringLiteral("highraven-summary");
+inline const QString kProgressSkill = QStringLiteral("highraven-progress");
+// Behind either of them: ends what an interval set up.
+inline const QString kStopReports = QStringLiteral("stop");
 
 } // namespace highraven

@@ -1,5 +1,6 @@
 import Board
 import Foundation
+import SwiftUI
 import Testing
 
 @testable import HighRaven
@@ -21,5 +22,41 @@ struct AppModelTests {
         model.sheet = nil
         model.sheetClosed()
         #expect(model.offered == nil)
+    }
+
+    @Test func aSessionOpensOverWhateverShows() {
+        let model = AppModel()
+        model.sheet = .collectors
+        model.parts.look.place = .views
+        model.parts.look.search = "map"
+        let target = SessionTarget("claude:1", of: SampleBoard.home.fingerprint)
+        model.open(target)
+        #expect(model.sheet == nil)
+        #expect(model.parts.desk.open?.target == target)
+        // The way back leads to Now.
+        #expect(model.parts.look.place == .now)
+        #expect(model.parts.look.search == "")
+    }
+
+    @Test func comesBackToWhereOneWas() {
+        let model = AppModel()
+        model.phaseChanged(to: .active)
+        model.open(SessionTarget("claude:1", of: SampleBoard.home.fingerprint))
+        model.parts.look.place = .views
+        model.phaseChanged(to: .background)
+        model.phaseChanged(to: .active)
+        #expect(model.parts.look.place == .views)
+        #expect(model.parts.desk.open?.target.sessionId == "claude:1")
+
+        // Another start, as after the system ended the app.
+        model.phaseChanged(to: .background)
+        let next = AppModel()
+        #expect(next.parts.look.place == .views)
+        #expect(next.parts.desk.open?.target.sessionId == "claude:1")
+
+        next.parts.look.place = .now
+        next.parts.desk.close()
+        next.phaseChanged(to: .background)
+        #expect(AppModel().parts.desk.open == nil)
     }
 }

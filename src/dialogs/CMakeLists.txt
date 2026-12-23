@@ -1,7 +1,9 @@
 # The dialogs about collectors and machines (docs/design.md, "Several collectors"): connecting to a
 # collector, pairing a machine, the lists of both, and the collector's categories and tokens. For the
-# UI and for the menus of the trays, with what the settings windows of those are made of.
+# UI and for the menus of the trays, with what the settings windows of those are made of, and the style
+# of both apps.
 highraven_add_library(highraven_dialogs
+    AppStyle.cpp AppStyle.h
     CategoriesDialog.cpp CategoriesDialog.h
     CategoryDialog.cpp CategoryDialog.h
     CollectorsDialog.cpp CollectorsDialog.h
@@ -18,6 +20,8 @@ highraven_add_library(highraven_dialogs
     PaintedIconEngine.h
     PairMachineDialog.cpp PairMachineDialog.h
     PlainText.cpp PlainText.h
-    QrCodeLabel.cpp QrCodeLabel.h)
+    QrCodeLabel.cpp QrCodeLabel.h
+    TabList.cpp TabList.h
+    TabWheel.cpp TabWheel.h)
 target_link_libraries(highraven_dialogs PUBLIC
-    highraven_paired highraven_protocol highraven_qrcode highraven_secure Qt6::Widgets)
+    highraven_paired highraven_platform_gui highraven_protocol highraven_qrcode highraven_secure Qt6::Widgets)

@@ -8,6 +8,7 @@ import com.rangelreale.highraven.meaning.LinkCasesTest
 import com.rangelreale.highraven.meaning.NowCasesTest
 import com.rangelreale.highraven.meaning.PairingCasesTest
 import com.rangelreale.highraven.meaning.PairingLinkCasesTest
+import com.rangelreale.highraven.meaning.ProgressCasesTest
 import com.rangelreale.highraven.meaning.SearchCasesTest
 import com.rangelreale.highraven.meaning.SessionCasesTest
 import com.rangelreale.highraven.meaning.StatusCasesTest
@@ -41,6 +42,7 @@ class SharedCasesTest {
             "search.json" to SearchCasesTest.cases(),
             "session.json" to SessionCasesTest.cases(),
             "status.json" to StatusCasesTest.cases(),
+            "progress.json" to ProgressCasesTest.cases(),
             "tasks.json" to TaskCasesTest.cases(),
             "text.json" to TextCasesTest.cases(),
             "times.json" to TimesCasesTest.cases(),

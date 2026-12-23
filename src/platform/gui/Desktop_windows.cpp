@@ -1,4 +1,4 @@
-// Copied from src/ui/Desktop_win.cpp of rrapps (https://github.com/rrgmc/rrapps), and adapted.
+// Copied from src/ui/Desktop_win.cpp of rrapps, the author's own and not public, and adapted.
 // Copyright (c) 2026 Rangel Reale, MIT license: licenses/rrapps.txt
 #include "platform/gui/Desktop.h"
 
@@ -212,6 +212,8 @@ void bringToCurrentDesktop(QWidget *window)
     if (manager && currentDesktop(manager.Get(), &target))
         moveTo(manager.Get(), window, target);
 }
+
+void followToCurrentSpace(QWidget * /*window*/) {}
 
 bool isInFront()
 {

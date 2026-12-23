@@ -122,8 +122,14 @@ private slots:
         session.tokens.reset();
         QVERIFY(!partsOf(RowPart::Kind::Badge).front().isGuess);
         QCOMPARE(partsOf(RowPart::Kind::Badge).front().text, QStringLiteral("Needs input"));
-        QCOMPARE(partsOf(RowPart::Kind::Pill).front().icon, icons::Icon::AgentClaude);
-        QVERIFY(partsOf(RowPart::Kind::Pill).front().toolTip.startsWith("Agent: Claude Code"));
+        const auto agentPill = [&] {
+            const std::vector<RowPart> pills = partsOf(RowPart::Kind::Pill);
+            const auto found = std::ranges::find_if(
+                pills, [](const RowPart &pill) { return pill.toolTip.startsWith("Agent: "); });
+            return found == pills.end() ? RowPart{} : *found;
+        };
+        QCOMPARE(agentPill().icon, icons::Icon::AgentClaude);
+        QVERIFY(agentPill().toolTip.startsWith("Agent: Claude Code"));
         QCOMPARE(dashes(), QStringList());
 
         session.agent = "codex";
@@ -135,8 +141,8 @@ private slots:
         QVERIFY(badge.isGuess);
         QCOMPARE(badge.text, QStringLiteral("May need you"));
         QVERIFY(badge.toolTip.contains("This is a guess: Known from the agent's process"));
-        QCOMPARE(partsOf(RowPart::Kind::Pill).front().icon, icons::Icon::AgentCodex);
-        QCOMPARE(partsOf(RowPart::Kind::Pill).front().text, QStringLiteral("Codex"));
+        QCOMPARE(agentPill().icon, icons::Icon::AgentCodex);
+        QCOMPARE(agentPill().text, QStringLiteral("Codex"));
         QCOMPARE(dashes(), QStringList{"No use of tokens from Codex"});
 
         session.tokens.emplace().context = 31000;
@@ -158,7 +164,7 @@ private slots:
         session.state = SessionState::Unknown;
         session.stateConfidence = Confidence::NotSaid;
         QVERIFY(partsOf(RowPart::Kind::Badge).front().toolTip.contains("Nothing has said yet"));
-        QCOMPARE(partsOf(RowPart::Kind::Pill).front().icon, icons::Icon::Agent);
+        QCOMPARE(agentPill().icon, icons::Icon::Agent);
         panel->setSettings({{"group", QJsonArray{"agent"}}});
         QCoreApplication::processEvents();
         for (const RowPart &pill : partsOf(RowPart::Kind::Pill))
@@ -214,8 +220,8 @@ private slots:
         QVERIFY(badges.at(1).rect.height() < badges.at(0).rect.height());
         QCOMPARE(badges.at(1).toolTip,
                  QStringLiteral("#7 has a conflict. The session is still at work and may fix it. "
-                                "If it is still there a minute after the session stops, it needs "
-                                "you."));
+                                "If it is still there a minute after the session stops, it becomes "
+                                "the session's status."));
         QVERIFY(!drawing.edge.isValid());            // not red while it is not the status
         QVERIFY(hasText(drawing, "checks failing")); // which the conflict does not say
         // A failed check that the second badge says already has no badge of its own.
@@ -254,8 +260,8 @@ private slots:
         badges = partsOf(arranged(), RowPart::Kind::Badge);
         QCOMPARE(badges.at(1).text, QStringLiteral("PR blocked"));
         QVERIFY(badges.at(1).toolTip.contains("The session stopped at "));
-        QVERIFY(badges.at(1).toolTip.endsWith("If it is still there a minute after that, it needs "
-                                              "you."));
+        QVERIFY(badges.at(1).toolTip.endsWith("If it is still there a minute after that, it becomes "
+                                              "the session's status."));
 
         // Then it is the status, in red, and says since when.
         session.stateSince = live->data().asOf() - std::chrono::minutes(3);
@@ -354,14 +360,14 @@ private slots:
 
         const std::vector<RowPart> wide = pillsAt(1400);
         QCOMPARE(wide.size(), size_t(4));
-        QCOMPARE(wide[0].text, QStringLiteral("Claude Code"));
-        QVERIFY(wide[0].toolTip.startsWith("Agent: Claude Code"));
-        QCOMPARE(wide[1].text, session.project);
-        QCOMPARE(wide[1].toolTip, QStringLiteral("Project: ") + session.project);
-        QCOMPARE(wide[2].toolTip, QStringLiteral("Machine: laptop"));
-        QCOMPARE(wide[3].toolTip, QStringLiteral("Account: work"));
+        QCOMPARE(wide[0].text, session.project);
+        QCOMPARE(wide[0].toolTip, QStringLiteral("Project: ") + session.project);
+        QCOMPARE(wide[1].toolTip, QStringLiteral("Account: work"));
+        QCOMPARE(wide[2].text, QStringLiteral("Claude Code"));
+        QVERIFY(wide[2].toolTip.startsWith("Agent: Claude Code"));
+        QCOMPARE(wide[3].toolTip, QStringLiteral("Machine: laptop"));
 
-        const QStringList names{"Claude Code", session.project, session.machine, session.account};
+        const QStringList names{session.project, session.account, "Claude Code", session.machine};
         bool hasLeftOneOut = false;
         bool hasCutOne = false;
         bool hasOnlyIcon = false;
@@ -374,13 +380,13 @@ private slots:
                 if (part.kind == RowPart::Kind::Icon && part.icon != icons::Icon::Branch) {
                     hasOnlyIcon = true;
                     QVERIFY(pills.empty());
-                    QCOMPARE(part.icon, icons::Icon::AgentClaude);
-                    QVERIFY(part.toolTip.startsWith("Agent: Claude Code"));
+                    QCOMPARE(part.icon, icons::Icon::Project);
+                    QCOMPARE(part.toolTip, QStringLiteral("Project: ") + session.project);
                 }
             }
-            if (pills.size() == 4 && pills[1].rect.width() < wide[1].rect.width()) {
+            if (pills.size() == 4 && pills[0].rect.width() < wide[0].rect.width()) {
                 hasCutOne = true;
-                QVERIFY(pills[1].rect.width() >= pills[2].rect.width());
+                QVERIFY(pills[0].rect.width() >= pills[1].rect.width());
             }
             for (size_t i = 0; i < pills.size(); ++i) {
                 QCOMPARE(pills[i].text, names.at(qsizetype(i)));
@@ -466,9 +472,9 @@ private slots:
         const int whole = pillOf(second, "Machine: ")->rect.width();
         for (const RowPart &part : second) { // the numbers are after them, and the title before
             if (part.kind == RowPart::Kind::Meter)
-                QVERIFY(part.rect.left() > pillOf(second, "Account: ")->rect.right());
+                QVERIFY(part.rect.left() > pillOf(second, "Machine: ")->rect.right());
             if (part.text == "Second")
-                QVERIFY(part.rect.right() < pillOf(second, "Agent: ")->rect.left());
+                QVERIFY(part.rect.right() < pillOf(second, "Project: ")->rect.left());
         }
 
         // From wide to less so: the meter goes, the context, the time, and only then the pills.
@@ -793,6 +799,76 @@ private slots:
         panel->setSettings({{"tasks", false}});
         shown = texts();
         QVERIFY(!shown.contains("2/3") && shown.contains("Something was done."));
+    }
+
+    // What a session reported stands beside its summary, also when it does not work.
+    void reportedProgress()
+    {
+        start();
+        Session session = live->data().find(two->key())->session;
+        session.state = SessionState::Ready;
+        session.lastPromptAt = live->now() - std::chrono::hours(1);
+        session.summary = "Something was done.";
+        session.summaryAt = live->now();
+        Progress &progress = session.progress.emplace();
+        progress.percent = 65;
+        progress.done = 13;
+        progress.total = 20;
+        progress.goal = "Move the pages";
+        progress.now = "Accounts page";
+        progress.steps = {{"General page", Task::Status::Completed, {}}};
+        session.progressAt = live->now() - std::chrono::minutes(5);
+        const auto *delegate = qobject_cast<RowDelegate *>(list()->itemDelegate());
+        const auto parts = [&] {
+            live->data().put(session);
+            QCoreApplication::processEvents();
+            return delegate
+                ->arrange(indexOf(list(), "Second"), 800, 800, delegate->styleOf(*list()))
+                .parts;
+        };
+        const auto find = [&](const QString &text) -> std::optional<RowPart> {
+            for (const RowPart &part : parts()) {
+                if (text.isEmpty() ? part.kind == RowPart::Kind::Meter && !part.toolTip.isEmpty() &&
+                                         part.toolTip.contains("Reported")
+                                   : part.text == text)
+                    return part;
+            }
+            return std::nullopt;
+        };
+        for (const char *text : {"65%", "13/20", "Accounts page", "5 min", "Something was done."})
+            QVERIFY2(find(text), text);
+        const auto bar = find({});
+        QVERIFY(bar);
+        QCOMPARE(bar->share, 0.65);
+        QVERIFY2(bar->toolTip.contains("Goal: Move the pages") &&
+                     bar->toolTip.contains("General page") &&
+                     bar->toolTip.endsWith("Reported 5 min ago."),
+                 qPrintable(bar->toolTip));
+        QVERIFY(find({})->rect.bottom() < find("Something was done.")->rect.top());
+
+        progress.isGuess = true;
+        progress.done = progress.total = 0;
+        QVERIFY(find("~65%") && !find("13/20"));
+
+        // It need not know a percentage.
+        progress.percent.reset();
+        QVERIFY(!find({}) && !find("~65%") && find("Accounts page") && find("5 min"));
+        progress.percent = 65;
+
+        // I asked something else since.
+        session.lastPromptAt = live->now();
+        QCOMPARE(find("~65%")->look, Look::SmallFaint);
+        QVERIFY(find({})->toolTip.endsWith("It was asked something else since."));
+
+        // Its own list goes on, and is newer.
+        session.state = SessionState::Working;
+        session.tasks = {{"Look", Task::Status::Completed, {}},
+                         {"Build", Task::Status::InProgress, live->now()}};
+        session.tasksAt = live->now();
+        QVERIFY(find("50%") && find("1/2") && find("Build") && !find("~65%"));
+
+        panel->setSettings({{"tasks", false}});
+        QVERIFY(!find("50%") && !find("~65%"));
     }
 
     // A list can leave out the repositories and branches, so that a session can be one line.

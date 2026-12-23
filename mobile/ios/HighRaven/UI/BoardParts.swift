@@ -1,0 +1,87 @@
+import Board
+import Meaning
+import SwiftUI
+import UIKit
+
+/// What the screens of the board share, whatever board it is.
+@MainActor
+final class BoardParts {
+    let board: any SessionBoard
+    let look: BoardLook
+    let desk: SessionDesk
+    let marks: SessionMarks
+    let menu: MenuDesk
+    let views: ViewList
+    let settings: AppSettings
+    let links: Links
+    /// Says something once.
+    let say: (String) -> Void
+
+    init(
+        board: any SessionBoard, views: ViewList, settings: AppSettings, look: BoardLook = BoardLook(),
+        say: @escaping (String) -> Void = { _ in }
+    ) {
+        self.board = board
+        self.views = views
+        self.settings = settings
+        self.look = look
+        self.say = say
+        let desk = SessionDesk(board)
+        self.desk = desk
+        marks = SessionMarks(board) { desk.tryAgain() }
+        menu = MenuDesk(board, details: desk)
+        links = Links(say: say)
+    }
+
+    /// The details of a session, over the list or beside it.
+    func open(_ target: SessionTarget) {
+        // A tap on a notice comes also while the page of a menu is open.
+        menu.close()
+        if desk.open?.target == target { return }
+        look.tops[SessionPage.list] = nil
+        desk.open(target)
+    }
+
+    /// Of the collector that shows.
+    func open(_ session: Session) {
+        open(SessionTarget(session.id, of: board.state.collector?.fingerprint))
+    }
+
+    /// A change of my views, which says it when it could not be stored.
+    func changeViews(_ how: (inout SavedViews) -> Void) {
+        if !views.change(how) {
+            say("The change to your views could not be stored on this device. It lasts until the app ends.")
+        }
+    }
+
+    func change(symbols: SymbolLook) {
+        if !settings.change(symbols: symbols) {
+            say("The change could not be stored on this device. It lasts until the app ends.")
+        }
+    }
+}
+
+extension EnvironmentValues {
+    /// Nil only in a view that is looked at alone.
+    @Entry var parts: BoardParts?
+    /// How the lists of sessions show the state and the status, where a view does not say it.
+    @Entry var symbolLook = SymbolLook()
+}
+
+/// Opens a link of another computer, once it was looked at.
+@MainActor
+final class Links {
+    private let say: (String) -> Void
+
+    init(say: @escaping (String) -> Void) {
+        self.say = say
+    }
+
+    /// In the app that the link belongs to, or in the browser.
+    func open(_ kind: LinkKind, _ link: String) {
+        guard mayOpen(kind, link), let url = URL(string: link, encodingInvalidCharacters: false) else { return }
+        UIApplication.shared.open(url) { [say] isOpen in
+            if !isOpen { say("This device has no app that opens \(link)") }
+        }
+    }
+}

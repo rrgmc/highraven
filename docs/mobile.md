@@ -105,18 +105,23 @@ Turning the device or resizing the window keeps the view, the selected session a
 
 The answer to one question: does anything wait for me? It has no settings, and holds every session that is not archived.
 
-1. **What depends on me** ([the table](milestones.md#depends-on-me-or-not)), as cards, with their number in the title: the status and since when, the title, the question or the reason in full up to four lines, the names of the question's [answers](protocol.md#questions), the project and the machine. **Open in Claude** is on the card of a question, an error or a session that is possibly stuck, when it has an address, and the pull request on that of a pull request's status.
+1. **What depends on me** ([the table](milestones.md#depends-on-me-or-not)), as cards, with their number in the title: the status and since when, the title, the question or the reason in full up to four lines, the names of the question's [answers](protocol.md#questions), the project and the machine. **Open in Claude** is on the card, when the session has an address.
 2. **Working,** a short row each: the title, and the step with its count, else how long. A [second status](protocol.md#at-work-and-a-second-status) is a badge with an outline in its colour and its word, as a colour alone says nothing to some. What waits for a merge queue, checks or a review is here too, with that as its text.
-3. **Idle,** folded to a line with its number. A session whose pull request is a draft or has no checks is here too, with that before how long. Merged and ended ones are only in Views.
+3. **Left to finish,** a short row each, with what is left and for how long: the session stopped, and its pull request is blocked or ready to merge, or its branch has work without one. It asks for no decision, so it can stay here for weeks.
+4. **Idle,** folded to a line with its number. A session whose pull request is a draft or has no checks is here too, with that before how long. Merged and ended ones are only in Views.
 
-- **The order of the cards:** questions and errors, possibly stuck, guessed waits, blocked pull requests, ready to merge, then the rest. Within each the longest wait is first: of one that is possibly stuck, since it was last heard of. A time that is not known comes last. Its cases are in `tests/cases/mobile/now.json`.
+- **The order of the cards:** questions and errors, possibly stuck, then guessed waits. **Of what is left to finish:** blocked pull requests, ready to merge, then branches. Within each the longest wait is first: of one that is possibly stuck, since it was last heard of. A time that is not known comes last. Its cases are in `tests/cases/mobile/now.json`.
 - **With nothing that depends on me** it says so, in place of the cards, and Working follows at once. When the data is old it says that instead, since "nothing" would then be a guess.
 - **A card does not move under the finger:** while the list is touched, changes wait.
 - A tap on a notification opens the session's details, and Back leads here. So does the link in ntfy's message, `highraven:session/<id>`. When it is of another paired collector, the details say so and offer to show that one: it is never changed without asking.
 
 ### Tablet: browse
 
-Three columns: Now and the views, the list, and the details of the selected session. Where three do not fit, the first one folds away.
+Three columns: Now and the views, the list, and the details of the selected session. Where three do not fit, the first one folds away, and a button in the bar shows it. Built on iOS:
+
+- **The width of the window decides,** never the device: three columns from 980 points on, two from 735, and the phone's layout below that. With the largest text sizes it is always the phone's layout, as a column would hold a word or two.
+- **Both layouts show the same state,** so the place, the view, the selected session and the row at the top of the list stay when the device is turned or its window changes. A session that is selected in browse is the one whose details are open in the phone's layout, and Back there selects none.
+- **What is folded by hand stays so** until the window gets or loses the room for three columns.
 
 ### Tablet: board
 
@@ -132,15 +137,15 @@ Up to three columns side by side, each with Now or one view. It is for a tablet 
 What the [desktop's row](design.md#a-sessions-line) has, in the order of its narrow form. The third of these is at the end of the first line, before the age, where all of it fits there, which is most often with [symbols](#views) in place of labels or pills without a text:
 
 1. the status and the age, with [the second one](design.md#a-sessions-line) as a badge with an outline beside it, and below them the title, which so has the whole width. A guessed wait has a broken outline;
-2. the question, when the session waits on one, else the step that it works on, else the summary, at most two lines. This line and the last one start with [the desktop's icon](design.md#a-sessions-line) for what they are about, but the question's is a ring, not filled;
-3. the project, machine and account that the groups don't name, as pills in the desktop's colours and with its icons, the category, and the context size. The context size and the age have a switch each;
+2. the question, when the session waits on one, else [how far it is](protocol.md#progress) with a bar, the count and the step, else the summary, at most two lines. The summary stays under what the session reported. The iOS app has the step without a bar, and only from the agent's own list: it does not read the reports yet. This line and the last one start with [the desktop's icon](design.md#a-sessions-line) for what they are about, but the question's is a ring, not filled;
+3. the project, account and machine that the groups don't name, in this order (on iOS still project, machine and account), as pills in the desktop's colours and with its icons, the category, and the context size. The context size and the age have a switch each;
 4. the most recent repository's pull request and checks, with "+2" for the others. The repository's name and the pull requests with their checks have a switch each, and either stands alone. [Old pull requests](design.md#a-sessions-line) are left out as they are there.
 
 Possibly stuck, stale and failing checks show as they do there. There are no tooltips, so what the desktop has in them is in the details.
 
 ### A session
 
-From the top: the state and its question in full, with the names of [its answers](protocol.md#questions), the summary, the repositories with their pull requests and checks, working time, tokens, and the timeline. A pull request or a failing check opens in the browser.
+From the top: the state and its question in full, with the names of [its answers](protocol.md#questions), the summary, the progress that it reported (not on iOS yet), the repositories with their pull requests and checks, working time, tokens, and the timeline. A pull request or a failing check opens in the browser.
 
 - **It follows the session** while it is open. One that ended or was archived stays, and says so. One that the collector does not know any more stays as it was last, with a line that says it.
 - **The address of a failing check** comes from GitHub or GitLab, and whoever sends a status to a commit can choose it. So it opens only when it is `https`, has a host, and has no user name or password in it: the same strict rule as for every web page here (`LinkKind.Check`, with its cases in `tests/cases/mobile/check_link.json`). Otherwise the check is a name without a link. The host can be any, since CI runs anywhere, and the desktop, which links to no check, is as it was.
@@ -332,6 +337,8 @@ Done when every setting of a desktop panel, of each type, gives the same list on
 
 The same as V2 and V3, on the iPad, with [browse](#tablet-browse) and [board](#tablet-board), which are designed here on a real tablet. On an iPhone it is tried in the simulator only.
 
+One session builds all of V4, and no other one works on iOS until then: `CLAUDE.md` has the rule. Its label `ci:ios-port` tests the app on GitHub. Step 10 removes both. What other work leaves for the app is in the bullets `- ios:` of `untested.d/`, and has to be taken over before V4 is done.
+
 **What the test iPad decides.** It is of the 6th generation, whose last system is iPadOS 17.
 
 - **iOS 17 is the oldest version,** as this iPad gets no newer one. What came with iOS 18 or later needs an `if #available` and a way without it. Among it are `TabView` as a sidebar, `onScrollGeometryChange`, and `Mutex` of Swift's `Synchronization`.
@@ -354,13 +361,13 @@ The same as V2 and V3, on the iPad, with [browse](#tablet-browse) and [board](#t
 
 #### The first version for daily use
 
-1. **The project:** an app that opens on Now and Views and says that it is not paired yet, with its icon. `mobile/ios/build.sh` tests `Core` and builds the app for the simulator, unsigned, and `task ios` runs it. CI has a job on macOS that runs only for this folder, `tests/cases` and `resources/icons`, as the component `ios` in `.github/personal-rules.yml` and `ci.yml`. **Built** (December 2026): it says so on Now and on Views. It was installed and started on a real iPad with iPadOS 17. CI's job has not finished a run yet.
+1. **The project:** an app that opens on Now and Views and says that it is not paired yet, with its icon. `mobile/ios/build.sh` tests `Core` and builds the app for the simulator, unsigned, and `task ios` runs it. CI has a job on macOS that runs only for this folder, `tests/cases` and `resources/icons`, as the component `ios` in `.github/personal-rules.yml` and `ci.yml`. **Built** (December 2026): it says so on Now and on Views. It was installed and started on a real iPad with iPadOS 17. CI's job passed on GitHub's runner on 2026-12-23, in 11 minutes.
    - **Xcode:** the job uses GitHub's runner `xcode-27`, as `macos-26` has no Xcode after 26. So the app is made with one main version everywhere. The project's format and the tools of `Core` are those of Xcode 26, with which nobody has built it.
    - **The app's own tests** are in `HighRavenTests`, and `build.sh` runs them in a simulator that it makes and deletes. The simulator gives the Keychain only to an app with a signature, so `build.sh` signs it without a certificate.
    - **The tests of `Core`** find `tests/cases` with `SharedCases`, in `Core/Tests/Support`. They also fail when `Meaning` imports more than Foundation and CryptoKit, or `Board` a toolkit for screens.
    - **The icon** is `AppIcon.icon`, a file of Icon Composer with the shapes of `AppPicture.cpp` as SVG. The system makes its tinted and clear looks.
    - **The version** comes from `VERSION`, which `version.sh` turns into Xcode's settings. A prerelease has the build number of its version. The whole text, such as 1.2.3-rc.1, is `HighRavenVersion` in the `Info.plist`.
-2. **The meaning:** the wire types, filter, groups, order, texts, links, pairing number, tasks, feed and hours. The tests run every file of `tests/cases`, those of `mobile` too, and refuse a key that they do not know. **Built** (December 2026): the module `Meaning`, with the names of the Android package, and its tests in `MeaningTests`. No screen uses it yet, and it has not run on an iPad.
+2. **The meaning:** the wire types, filter, groups, order, texts, links, pairing number, tasks, feed and hours. The tests run every file of `tests/cases`, those of `mobile` too, and refuse a key that they do not know. **Built** (December 2026): the module `Meaning`, with the names of the Android package, and its tests in `MeaningTests`. The app with it runs on a real iPad with iPadOS 17.
    - **Three types have other names,** as Swift, SwiftUI or the system's headers use those of Android: `OwnCategory`, `SessionTask` and `SavedView`. `NoticeText` is here too, not with the notifications.
    - **The JSON reader** is its own, in `JSON.swift`. `JSONSerialization` refuses a whole answer for half an emoji in one text, and of two equal keys it keeps the first. Qt and Android keep the last. A view's settings keep what was read in `stored`, and write it back.
    - **Times** are an `Instant`, in whole milliseconds, and days a `LocalDate`. No text comes from a formatter, a calendar or a locale of the system, and a test looks for those. Only the values in a filter's form are in the order of the user's language.
@@ -374,7 +381,7 @@ The same as V2 and V3, on the iPad, with [browse](#tablet-browse) and [board](#t
 
    The token is in the Keychain, for this device alone. The Keychain can outlive the app, so a new installation first deletes what an old one left. The last copy is left out of backups.
 
-   **Built** (December 2026): the module `Board`, and in the app the pages for pairing, scanning and the collectors, with what stands between the board and its collector above Now and Views. Those say only how many sessions there are. Pairing, the stream, a lost connection and removal were tried in the simulator against a real collector. The camera, the question for the local network and a change of Wi-Fi have not been tried on the iPad.
+   **Built** (December 2026): the module `Board`, and in the app the pages for pairing, scanning and the collectors, with what stands between the board and its collector above Now and Views. Pairing, the stream, a lost connection and removal were tried in the simulator against a real collector. On a real iPad with iPadOS 17, pairing by scanning the code worked, with Allow as the answer to the system's question for the local network. The app also came back after Wi-Fi was off, after the collector was restarted, and after the iPad was locked and unlocked. What was not tried there is a refusal of the local network, pairing by a name, and scanning with the iPad turned, in split screen or without the permission for the camera.
    - **The screens see only `SessionBoard`.** `LiveBoard` is the real one, and `SampleBoard` has invented data. `CollectorList` and `PairingDesk` are the other two that a screen reads. Android's `Board`, `Link` and `KeyLost` are `SessionBoard`, `LinkState` and `tokenLost` here, as SwiftUI and the module have two of those names.
    - **One connection is one queue.** `Following` takes what the stream, the loads and the network say one by one, on the main actor. JSON is read away from it.
    - **A change of the network** gives up the connection and the client with it, and connects at once.
@@ -383,17 +390,40 @@ The same as V2 and V3, on the iPad, with [browse](#tablet-browse) and [board](#t
    - **The tests** run a TLS server of their own in `BoardTests/Fake`, which counts the bytes of a request that reach it. The tests of the Keychain are with the app's own, as those of `Core` would use the Keychain of the person who runs them.
    - **To look at a page** without a collector, start a debug build with `-sample <name>`. The names are in `Sample.swift`.
 4. **Now, the first view and the details,** in the phone's layout and in **browse**. "By project" has its rows and groups, with the pills and their icons. The icons are SVG paths, which SwiftUI cannot read, so `Core` reads them, arcs too. Browse keeps the view, the selected session and the place in the list when the iPad turns or its window changes.
+
+   **Built** (December 2026): the pages are in `HighRaven/UI`, and the rules and what is kept are in `Core`. Now and "By project" showed what a real collector says of 40 invented sessions, in the simulator. On a real iPad with iPadOS 17, a long list in "By project" did not jump back when it was scrolled quickly. The selected session and the place in the list stayed when the iPad was turned upright. A card in Now did not move under a finger while sessions changed. Split screen and a larger text size looked good. **Open in Claude**, without the Claude app, opened claude.ai in the default browser, which was not Safari. VoiceOver, 600 sessions and the menu of a group were not tried there.
+   - **What both layouts share** is in `BoardParts`: the board, `BoardLook` (where one is), `SessionDesk` (the open session), `ViewList` (`views.json`) and `AppSettings` (`settings.json`). `Shell` chooses the layout, and `Browse` has the widths.
+   - **A notification opens a session** with `AppModel.open`, also one of another paired collector. The details then offer to show that collector.
+   - **The menu of a session** has its places: `SessionButton`, which is every card and row, and the toolbar of `SessionPage`.
+   - **A type of view** is a case in `ViewsPage`. The tabs of the views go above it. Until then the title is the view's name, and a view whose type is not known says so.
+   - **A list is a `ScrollView`, not a `List`,** as a `List` does not say which row is at its top. `KeptScroll` keeps that row, and `TouchWatch` holds changes back while a finger is on the list.
+   - **The icons** come from `resources/icons/icons.tsv`, which the project takes from there. `pathSteps` in `Meaning` reads their paths, and a test reads all of them.
+   - **The choice of labels or symbols** for state and status is under **Collectors**, for all views. What one view chooses for itself comes with its form.
+   - **The tokens for GitHub and GitLab** are not used, as on Android.
 5. **The notifications,** while the app is open: asked for once after the first pairing, one for each session, and gone when the matter is settled. A tap opens the details, and so does the link in ntfy's message. The app says plainly that nothing comes while it is closed, and that ntfy can do that. The licenses are here too.
 6. **The release:** `package.sh` makes `highraven-<version>-ios-unsigned.ipa`, and a job without secrets attaches it to each release. [install.md](install.md) says how to sign and install it, how to install from Xcode instead, and how to set up ntfy. An app signed with a free Apple account runs for 7 days, with a paid one for up to a year.
+
+   **Built** (December 2026), and not yet run by a release. A file from `package.sh` was signed by hand on a Mac with the steps of install.md, and got the same entitlements as a build from Xcode. Such a file (1.2.1-rc.1) was then installed on a real iPad with iPadOS 17, over the build from Xcode with the same profile. It opened and was still paired.
+   - **`check.sh`** refuses a file for the simulator, of a debug build, of another version, with a signature or a profile, or with a path of the computer that made it.
+   - **No release has the app until V4 is done,** as the user decided on 2026-12-23. So `release.yml` has no job for it, and an app that lags behind stops no release. The job was built and no release ran it: [pull request 207](https://github.com/rrgmc/highraven/pull/207) has it, with the lines of `README.md`, `install.md` and `building.md` and the changelog entry. It runs `build.sh`, then `package.sh`, has no secrets, may only read the repository, and `publish` needs it.
+   - **A preview** that uses `Sample` stands in `#if DEBUG`, or no release build compiles. CI's job for the iOS app makes the file too, to find that before a release.
+   - **The Keychain** belongs to the profile's prefix and the bundle ID together ([seen](platforms.md#signing-for-iphone-and-ipad)), so a release's file stays paired over a build from Xcode when both have the same prefix, as they do with the same profile.
 
 Done when every shared case passes; when Now and "By project" show on the iPad what the Android app shows of the same collector; when a server with another key gets 0 bytes of a request; when a session stays selected from full screen to split screen and back; and when a day of use on the iPad needed no restart.
 
 #### The rest
 
 7. **Changing a session:** Archive with its Undo, Category, and **Customize Pills**, in the menu and with a long press.
+
+   **Built** (December 2026): [as described above](#a-session). The rules are in `Core`: `SessionMarks`, which has the names of Android's, `SessionMenu` and `PillForm`. The menu is in `UI/SessionMenu.swift`, and its pages are in `MenuSheet.swift` and `PillPage.swift`. The rules and the connection were tried on a Mac against a real collector with invented sessions: each change arrived and came back, and with the collector stopped each one failed and said so. The pages were drawn by the app's tests. The user tried the menu on a real iPad with iPadOS 17 and says that it works. Not every part of it was reported on.
+   - **The menu is the system's,** for a long press and for the button in the details. VoiceOver has the same lines as actions of the row, while there is a connection.
+   - **Category and Customize Pills open a page,** as a menu has no room for what they say. `MenuDesk` has the page that is open, so it stays when the layout changes. It closes when another collector shows or a session is opened.
+   - **Customize Pills** goes back to the list of the session's pills after Save, so that several can be changed. A refusal is said on the page, and what was chosen stays.
+   - **The message after a change** is the app's own, as iOS has none: 10 seconds at the bottom of the page, and with VoiceOver until it is closed.
+   - **A list holds still** while one of its menus is open, as under a finger (`Touch`).
 8. **Views of one's own:** adding, renaming, moving, duplicating and deleting them, with the form for the sessions' filter, groups and order. In browse they are in the first column.
 9. **The other types:** activity, notifications and hours, each with its settings.
-10. **Board,** with its setting that keeps the screen on. Then an hour each with the board open and still, with the board open and sessions changing, and with the screen on without the app, for the charge that each costs. When the app costs much more than the screen alone, that is fixed before V4 is done.
+10. **Board,** with its setting that keeps the screen on. Then an hour each with the board open and still, with the board open and sessions changing, and with the screen on without the app, for the charge that each costs. When the app costs much more than the screen alone, that is fixed before V4 is done. At the end, the release gets the app: what pull request 207 added comes back, with a changelog entry for all that the app can do.
 
 Done when every setting of a desktop panel, of each type, gives the same list on the iPad, and when what the board costs is written in [platforms.md](platforms.md#ios).
 
@@ -405,7 +435,7 @@ These need the real iPad, unlocked and on the network of a collector. Each belon
 |---|---|
 | 1 | The app installs and starts on iPadOS 17 |
 | 3 | Scanning a code, the question for the local network, and refusing it. A collector that is off, and Wi-Fi off and on |
-| 4 | Turning the iPad, split screen, large text and VoiceOver. **Open in Claude**, with the Claude app and without it |
+| 4 | Turning the iPad, split screen, large text and VoiceOver. **Open in Claude** without the Claude app. With it, that needs a device with a newer system, as the app does not support iPadOS 17 (said by the user, not looked up) |
 | 5 | A notice while the app is open, a tap on it, and a tap on one of ntfy with the app closed. The iPad locked, and away for longer than 10 minutes |
 | 6 | The release's file, signed and installed over the one from Xcode, still paired |
 | 10 | The energy |

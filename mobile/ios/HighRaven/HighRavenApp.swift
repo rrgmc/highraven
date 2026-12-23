@@ -20,12 +20,15 @@ private struct Root: View {
 
     var body: some View {
         Shell(
-            state: model.board.state,
+            parts: model.parts,
             actions: ShellActions(
-                collectors: { model.sheet = .collectors }, pair: { model.sheet = .pair }, scan: { model.sheet = .scan }
+                collectors: { model.sheet = .collectors }, pair: { model.sheet = .pair }, scan: { model.sheet = .scan },
+                show: { model.collectors.show($0) }, collectorName: { model.collectors.state[$0]?.name }
             )
         )
         .sheet(item: $model.sheet, onDismiss: model.sheetClosed) { PairingSheet(model: model, start: $0) }
+        // One sheet at a time: a link can ask for pairing while the page of a menu is open.
+        .onChange(of: model.sheet) { if model.sheet != nil { model.parts.menu.close() } }
         .says($model.message, isHere: model.sheet == nil)
         .onOpenURL(perform: model.open)
         .onChange(of: phase, initial: true) { model.phaseChanged(to: phase) }

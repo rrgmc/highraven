@@ -1,0 +1,1 @@
+- manual: on Windows, how a title on a line of its own looks. The tests passed there, but nobody saw the pictures `sessions-title-below*`.

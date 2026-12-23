@@ -223,6 +223,9 @@ void SessionTimeline::apply(const Event &event, const Rules &rules)
         Entry &entry = add(event.time, ActivityKind::Summary);
         entry.summary = event.summary;
         entry.summarySource = event.summarySource;
+    } else if (event.type == EventType::ProgressReport) {
+        m_session.progress = event.progress; // not in the feed: one can come every few minutes
+        m_session.progressAt = event.time;
     } else if (event.type == EventType::PullRequestLink) {
         link(event);
     } else if (!m_session.waitPr.isEmpty() &&
@@ -274,7 +277,8 @@ void SessionTimeline::act(const Event &event, const Rules &rules)
     if (isFirst)
         m_session.startedAt = event.time;
     m_session.lastEventAt = event.time;
-    if (event.type == EventType::TurnStart)
+    // One for a report leaves the other report as new as it was, and what the session worked on.
+    if (event.type == EventType::TurnStart && !event.forReport)
         m_session.lastPromptAt = event.time;
     m_session.stuck = false;
 

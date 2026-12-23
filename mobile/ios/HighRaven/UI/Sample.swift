@@ -2,13 +2,17 @@
     import Board
     import Meaning
     import SwiftUI
+    import UIKit
 
     /// The screens with invented data, to look at them without a collector: start the app with
-    /// `-sample <name>`.
+    /// `-sample <name>`, and with `-turned YES` to see them on their side.
     enum Sample: String, CaseIterable {
-        case notPaired, connected, noAnswer, notAllowed, removed, moved
+        case now, nowIdle, nothing, old, search, views, symbols, unknownView, many, live
+        case details, tests, merged, archived, gone, elsewhere, notThere, bright
+        case archiving, undo, refusedChange, categories, pills, pill, icons
+        case notPaired, noAnswer, notAllowed, removed, moved
         case collectors, pair, cameraRefused, offer, connecting, compare, confirmed, localNetwork, failed, paired
-        case scan
+        case scan, choice
 
         static var asked: Sample? { UserDefaults.standard.string(forKey: "sample").flatMap(Sample.init) }
 
@@ -16,18 +20,79 @@
             addresses: [Address(host: "192.0.2.10", port: usualPort)], fingerprint: SampleBoard.home.fingerprint,
             name: "Home")
 
-        @MainActor @ViewBuilder
+        /// With the clock and the zone of the invented day.
+        @MainActor
         var view: some View {
+            screen.environment(\.fixedNow, SampleBoard.now).environment(\.timeZone, .gmt)
+                .onAppear { if UserDefaults.standard.bool(forKey: "turned") { Self.turn() } }
+        }
+
+        @MainActor
+        private static func turn() {
+            for case let scene as UIWindowScene in UIApplication.shared.connectedScenes {
+                scene.requestGeometryUpdate(.iOS(interfaceOrientations: .landscapeRight)) { _ in }
+            }
+        }
+
+        @MainActor @ViewBuilder
+        private var screen: some View {
             switch self {
-            case .notPaired: Shell(state: SampleBoard.notPaired)
-            case .connected: Shell(state: SampleBoard.connected)
-            case .noAnswer: Shell(state: SampleBoard.with(.trying(since: SampleBoard.now, .noAnswer)))
-            case .notAllowed: Shell(state: SampleBoard.with(.trying(since: SampleBoard.now, .notAllowed)))
-            case .removed: Shell(state: SampleBoard.with(.removed))
+            case .now: shell(SampleBoard.busy)
+            case .nowIdle: shell(SampleBoard.busy) { $0.look.showsIdle = true }
+            case .nothing:
+                shell(BoardState(collector: SampleBoard.home, link: .connected, dataAt: .now, isLoaded: true))
+            case .old: shell(Self.oldBoard)
+            case .search:
+                shell(SampleBoard.busy) {
+                    $0.look.search = "map"
+                    $0.look.isSearching = true
+                }
+            case .views: shell(SampleBoard.busy) { $0.look.place = .views }
+            case .symbols:
+                shell(SampleBoard.busy) {
+                    $0.look.place = .views
+                    $0.settings.change(symbols: SymbolLook(state: true, status: true))
+                }
+            case .unknownView:
+                shell(SampleBoard.busy) {
+                    $0.look.place = .views
+                    $0.look.view = "x"
+                    $0.views.change { $0.add(SavedView(id: "x", name: "Later", type: "later")) }
+                }
+            case .many: shell(SampleBoard.many(600)) { $0.look.place = .views }
+            case .live: shell(SampleBoard.many(600)) { Self.keepChanging($0) }
+            case .details: details("claude:search")
+            case .tests: details("claude:tests")
+            case .merged: details("claude:start")
+            case .archived:
+                details("claude:colours") { parts in
+                    (parts.board as? SampleBoard)?.sessions = { _ in
+                        var session = SampleBoard.busy.data.session("claude:colours")
+                        session?.isArchived = true
+                        return session.map(FoundSession.here)
+                    }
+                }
+            case .gone: details("claude:none")
+            case .elsewhere: details("claude:search", of: Self.laptop)
+            case .notThere: details("claude:search", of: Fingerprint(publicKey: .init("other".utf8)))
+            case .bright: details("claude:login")
+            case .archiving: changing(.archive(true)) { _ in try? await Task.sleep(for: .seconds(3600)) }
+            case .undo: changing(.archive(true)) { $0.state.data.sessions.removeAll { $0.id == Self.changed } }
+            case .refusedChange: changing(.setCategory(2), .refused)
+            case .categories: menu(.categories)
+            case .pills: menu(.pills)
+            case .pill: menu(.pills, PillOwner(.account, "me@example.com"))
+            case .icons: sheet { IconPage(chosen: "lucide:laptop") { _ in } }
+            case .notPaired: shell(SampleBoard.notPaired)
+            case .noAnswer: shell(SampleBoard.with(.trying(since: SampleBoard.now, .noAnswer)))
+            case .notAllowed: shell(SampleBoard.with(.trying(since: SampleBoard.now, .notAllowed)))
+            case .removed: shell(SampleBoard.with(.removed))
             case .moved:
-                Shell(
-                    state: SampleBoard.with(
+                shell(
+                    SampleBoard.with(
                         .moved(to: NamedCollector(name: "Laptop", fingerprint: SampleBoard.home.fingerprint))))
+            case .choice:
+                sheet { SymbolsPage(look: SymbolLook(state: true)) { _ in } }
             case .collectors: sheet { CollectorsPage(collectors: Self.several) }
             case .pair: sheet { page(.nothing) }
             case .cameraRefused: sheet { page(.nothing, isCameraRefused: true) }
@@ -41,6 +106,87 @@
             case .scan: sheet { ScanPage { _ in } }
             }
         }
+
+        private static let oldBoard: BoardState = {
+            var state = SampleBoard.busy
+            state.link = .trying(since: SampleBoard.now.adding(seconds: -1200), .noAnswer)
+            state.dataAt = SampleBoard.now.adding(seconds: -1200)
+            state.collector?.isOneOfSeveral = true
+            return state
+        }()
+
+        /// Files of its own, gone at the next start.
+        @MainActor
+        func parts(_ state: BoardState) -> BoardParts {
+            let folder = URL.temporaryDirectory.appending(path: UUID().uuidString)
+            let board = SampleBoard(state)
+            board.histories = { _, before in SampleBoard.history(before: before) }
+            return BoardParts(
+                board: board, views: ViewList(file: folder.appending(path: "views.json"), firstName: "By project"),
+                settings: AppSettings(file: folder.appending(path: "settings.json")))
+        }
+
+        @MainActor
+        private func shell(_ state: BoardState, _ change: (BoardParts) -> Void = { _ in }) -> some View {
+            let parts = parts(state)
+            change(parts)
+            return SampleShell(parts: parts)
+        }
+
+        @MainActor
+        private func details(
+            _ id: String, of collector: Fingerprint? = nil, _ change: (BoardParts) -> Void = { _ in }
+        ) -> some View {
+            shell(SampleBoard.busy) {
+                change($0)
+                $0.look.place = .views
+                $0.open(SessionTarget(id, of: collector ?? SampleBoard.home.fingerprint))
+            }
+        }
+
+        private static let changed = "claude:search"
+
+        /// With a change that has begun, and maybe ended.
+        @MainActor
+        private func changing(
+            _ change: SessionChange, _ answer: ChangeAnswer = .done,
+            _ make: @escaping (SampleBoard) async -> Void = { _ in }
+        ) -> some View {
+            shell(SampleBoard.busy) { parts in
+                guard let board = parts.board as? SampleBoard, let session = board.state.data.session(Self.changed)
+                else {
+                    return
+                }
+                board.changes = { _, _ in
+                    await make(board)
+                    return answer
+                }
+                parts.marks.change(session, change)
+            }
+        }
+
+        /// The page that the menu of a session opens.
+        @MainActor
+        private func menu(_ kind: MenuPage.Kind, _ pill: PillOwner? = nil) -> some View {
+            let parts = parts(SampleBoard.busy)
+            if let session = parts.board.state.data.session(Self.changed) { parts.menu.open(kind, for: session) }
+            return SampleMenu(parts: parts, pill: pill)
+        }
+
+        /// A session of the 600 every half second, which is far more than there ever are.
+        @MainActor
+        private static func keepChanging(_ parts: BoardParts) {
+            guard let board = parts.board as? SampleBoard else { return }
+            Task {
+                for number in 0... {
+                    try? await Task.sleep(for: .milliseconds(500))
+                    let at = number % board.state.data.sessions.count
+                    board.state.data.sessions[at].title = "Changed \(number)"
+                }
+            }
+        }
+
+        static var laptop: Fingerprint { several.all[1].fingerprint }
 
         private static let several: Collectors = {
             func one(_ name: String, _ host: String, _ ended: PairedCollector.Ended? = nil) -> PairedCollector {
@@ -73,7 +219,30 @@
             let page = NavigationStack {
                 content().toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close") {} } }
             }
-            return Shell(state: SampleBoard.connected).sheet(isPresented: .constant(true)) { page }
+            return shell(SampleBoard.connected).sheet(isPresented: .constant(true)) { page }
+        }
+    }
+
+    /// The page alone, as a pill is only opened from the page before it.
+    private struct SampleMenu: View {
+        @State var parts: BoardParts
+        let pill: PillOwner?
+
+        var body: some View {
+            if let page = parts.menu.page {
+                MenuSheet(page: page, parts: parts, pill: pill)
+            }
+        }
+    }
+
+    /// Keeps what it has when it is drawn again.
+    private struct SampleShell: View {
+        @State var parts: BoardParts
+
+        var body: some View {
+            Shell(
+                parts: parts,
+                actions: ShellActions(collectorName: { $0 == Sample.laptop ? "Laptop" : nil }))
         }
     }
 #endif

@@ -29,6 +29,7 @@ Sessions, settings, states and the other words are those of the [protocol](../..
 | `session.json` | `session`, as the collector sends it | what is read of it | `tst_protocolcases` |
 | `status.json` | `session` | `status`, `status_after_work` when there is a second one, `depends_on_me` | `tst_protocolcases` |
 | `tasks.json` | `session`, `now` | of its list of tasks: how many are `completed`, the text of the `current` one or null, `may_be_out_of_date`, and `left_ms`, the milliseconds that it may still take, or null | `tst_protocolcases` |
+| `progress.json` | `session` | what its [line of progress](../../docs/protocol.md#progress) shows: the `source`, `tasks` or `report`, `percent` or null, whether it is a `guess`, `done` and `total`, the `step`, and whether it is `old`; or null for nothing | `tst_protocolcases` |
 | `link.json` | `kind`, where the link comes from; `link` | whether it may be opened | `tst_protocolcases` |
 | `pairing.json` | the names, and the 32 bytes of the others in hexadecimal | `machine_key`, `commitment`, and `number`, the six digits as a text | `tst_pairingcases` |
 | `pairing_link.json` | `link`, the text of a QR code | `hosts`, `port`, `name` and `key`, or `refused` with why ([its rules](../../docs/protocol.md#the-pairing-link)) | `tst_pairinglinkcases` |
@@ -44,7 +45,7 @@ The files of the folder `mobile` are for the phone apps alone, so no C++ test ru
 
 | File | `input` | `expected` |
 |---|---|---|
-| `mobile/now.json` | `sessions`, in any order | the IDs on [Now](../../docs/mobile.md#now), from the top: `depend_on_me`, the cards; `working`; `idle` |
+| `mobile/now.json` | `sessions`, in any order | the IDs on [Now](../../docs/mobile.md#now), from the top: `depend_on_me`, the cards; `working`; `to_finish`; `idle` |
 | `mobile/check_link.json` | `link`, the page of a check | whether it may be opened. The desktop opens none |
 
 ### session.json

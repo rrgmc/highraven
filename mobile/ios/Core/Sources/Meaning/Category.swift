@@ -34,6 +34,14 @@ public struct Categories: Hashable, Sendable {
         let defaults = json.object("projects")
         projects = Dictionary(uniqueKeysWithValues: defaults.keys.map { ($0, defaults.integer($0)) })
     }
+
+    /// "Uncategorized" for 0, and empty for one that is not there any more.
+    public func name(of id: Int) -> String {
+        id == 0 ? Texts.uncategorized : categories.first { $0.id == id }?.name ?? ""
+    }
+
+    /// What the sessions of a project have that have none of their own.
+    public func defaultName(for project: String) -> String { name(of: projects[project] ?? 0) }
 }
 
 public enum CategorySource: String, Sendable {
@@ -66,6 +74,10 @@ public struct SessionCategory: Hashable, Sendable {
         colour = json.text("colour")
         source = json.named("source") ?? .nothing
     }
+
+    /// What was put there by hand, and so the change that would make it what it is. Nil for the project's
+    /// default.
+    public var chosen: Int? { source == .manual ? id : nil }
 
     public var json: JSONObject {
         var json: JSONObject = ["id": .integer(id), "source": .text(source.rawValue)]

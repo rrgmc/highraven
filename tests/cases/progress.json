@@ -1,0 +1,103 @@
+{
+  "about": "What the line of progress of a session shows: its agent's own list of tasks or what it reported, or null for nothing.",
+  "cases": [
+    {
+      "name": "neither a list nor a report",
+      "input": {"session": {"id": "claude:s1", "state": "working", "last_prompt_at": "2026-12-18T11:00:00.000Z"}},
+      "expected": null
+    },
+    {
+      "name": "the list while it works",
+      "why": "One of three, rounded down.",
+      "input": {"session": {"id": "claude:s1", "state": "working", "last_prompt_at": "2026-12-18T11:00:00.000Z", "tasks": [{"text": "Look", "status": "completed"}, {"text": "Build", "status": "in_progress", "started_at": "2026-12-18T11:30:00.000Z"}, {"text": "Test", "status": "pending"}], "tasks_at": "2026-12-18T11:30:00.000Z"}},
+      "expected": {"source": "tasks", "percent": 33, "guess": false, "done": 1, "total": 3, "step": "Build", "old": false}
+    },
+    {
+      "name": "no list in another state",
+      "why": "There it says where the session stopped.",
+      "input": {"session": {"id": "claude:s1", "state": "ready", "last_prompt_at": "2026-12-18T11:00:00.000Z", "tasks": [{"text": "Look", "status": "completed"}, {"text": "Build", "status": "in_progress", "started_at": "2026-12-18T11:30:00.000Z"}, {"text": "Test", "status": "pending"}], "tasks_at": "2026-12-18T11:30:00.000Z"}},
+      "expected": null
+    },
+    {
+      "name": "a list that may be out of date",
+      "input": {"session": {"id": "claude:s1", "state": "working", "last_prompt_at": "2026-12-18T11:00:00.000Z", "tasks": [{"text": "Look", "status": "completed"}, {"text": "Build", "status": "in_progress", "started_at": "2026-12-18T11:30:00.000Z"}, {"text": "Test", "status": "pending"}], "tasks_at": "2026-12-18T11:30:00.000Z", "compacted_at": "2026-12-18T11:40:00.000Z"}},
+      "expected": {"source": "tasks", "percent": 33, "guess": false, "done": 1, "total": 3, "step": "Build", "old": true}
+    },
+    {
+      "name": "a report with a count",
+      "input": {"session": {"id": "claude:s1", "state": "ready", "last_prompt_at": "2026-12-18T11:00:00.000Z", "progress": {"percent": 65, "done": 13, "total": 20, "goal": "Move the pages", "now": "Accounts page"}, "progress_at": "2026-12-18T11:40:00.000Z"}},
+      "expected": {"source": "report", "percent": 65, "guess": false, "done": 13, "total": 20, "step": "Accounts page", "old": false}
+    },
+    {
+      "name": "a guess alone",
+      "input": {"session": {"id": "claude:s1", "state": "ready", "last_prompt_at": "2026-12-18T11:00:00.000Z", "progress": {"percent": 60, "guess": true}, "progress_at": "2026-12-18T11:40:00.000Z"}},
+      "expected": {"source": "report", "percent": 60, "guess": true, "done": 0, "total": 0, "step": "", "old": false}
+    },
+    {
+      "name": "the step of a report's own list",
+      "input": {"session": {"id": "claude:s1", "state": "ready", "last_prompt_at": "2026-12-18T11:00:00.000Z", "progress": {"percent": 50, "goal": "Ship it", "next": "Test", "steps": [{"text": "Look", "status": "completed"}, {"text": "Build", "status": "in_progress"}]}, "progress_at": "2026-12-18T11:40:00.000Z"}},
+      "expected": {"source": "report", "percent": 50, "guess": false, "done": 0, "total": 0, "step": "Build", "old": false}
+    },
+    {
+      "name": "what comes next, when nothing goes on",
+      "input": {"session": {"id": "claude:s1", "state": "ready", "last_prompt_at": "2026-12-18T11:00:00.000Z", "progress": {"percent": 50, "goal": "Ship it", "next": "Test"}, "progress_at": "2026-12-18T11:40:00.000Z"}},
+      "expected": {"source": "report", "percent": 50, "guess": false, "done": 0, "total": 0, "step": "Test", "old": false}
+    },
+    {
+      "name": "the goal, when nothing else is said",
+      "input": {"session": {"id": "claude:s1", "state": "ready", "last_prompt_at": "2026-12-18T11:00:00.000Z", "progress": {"percent": 50, "goal": "Ship it"}, "progress_at": "2026-12-18T11:40:00.000Z"}},
+      "expected": {"source": "report", "percent": 50, "guess": false, "done": 0, "total": 0, "step": "Ship it", "old": false}
+    },
+    {
+      "name": "a report from before the last prompt",
+      "input": {"session": {"id": "claude:s1", "state": "ready", "last_prompt_at": "2026-12-18T11:00:00.000Z", "progress": {"percent": 65, "done": 13, "total": 20, "goal": "Move the pages", "now": "Accounts page"}, "progress_at": "2026-12-18T10:40:00.000Z"}},
+      "expected": {"source": "report", "percent": 65, "guess": false, "done": 13, "total": 20, "step": "Accounts page", "old": true}
+    },
+    {
+      "name": "one that was all done, from before the last prompt",
+      "why": "It says nothing of what was asked since.",
+      "input": {"session": {"id": "claude:s1", "state": "ready", "last_prompt_at": "2026-12-18T11:00:00.000Z", "progress": {"percent": 100}, "progress_at": "2026-12-18T10:40:00.000Z"}},
+      "expected": null
+    },
+    {
+      "name": "all done",
+      "input": {"session": {"id": "claude:s1", "state": "ready", "last_prompt_at": "2026-12-18T11:00:00.000Z", "progress": {"percent": 100}, "progress_at": "2026-12-18T11:40:00.000Z"}},
+      "expected": {"source": "report", "percent": 100, "guess": false, "done": 0, "total": 0, "step": "", "old": false}
+    },
+    {
+      "name": "a list that is newer than the report",
+      "input": {"session": {"id": "claude:s1", "state": "working", "last_prompt_at": "2026-12-18T11:00:00.000Z", "tasks": [{"text": "Look", "status": "completed"}, {"text": "Build", "status": "in_progress", "started_at": "2026-12-18T11:30:00.000Z"}, {"text": "Test", "status": "pending"}], "tasks_at": "2026-12-18T11:50:00.000Z", "progress": {"percent": 65, "done": 13, "total": 20, "goal": "Move the pages", "now": "Accounts page"}, "progress_at": "2026-12-18T11:40:00.000Z"}},
+      "expected": {"source": "tasks", "percent": 33, "guess": false, "done": 1, "total": 3, "step": "Build", "old": false}
+    },
+    {
+      "name": "a report that is newer than the list",
+      "input": {"session": {"id": "claude:s1", "state": "working", "last_prompt_at": "2026-12-18T11:00:00.000Z", "tasks": [{"text": "Look", "status": "completed"}, {"text": "Build", "status": "in_progress", "started_at": "2026-12-18T11:30:00.000Z"}, {"text": "Test", "status": "pending"}], "tasks_at": "2026-12-18T11:30:00.000Z", "progress": {"percent": 65, "done": 13, "total": 20, "goal": "Move the pages", "now": "Accounts page"}, "progress_at": "2026-12-18T11:40:00.000Z"}},
+      "expected": {"source": "report", "percent": 65, "guess": false, "done": 13, "total": 20, "step": "Accounts page", "old": false}
+    },
+    {
+      "name": "a newer list that may be out of date gives way",
+      "input": {"session": {"id": "claude:s1", "state": "working", "last_prompt_at": "2026-12-18T11:00:00.000Z", "tasks": [{"text": "Look", "status": "completed"}, {"text": "Build", "status": "in_progress", "started_at": "2026-12-18T11:30:00.000Z"}, {"text": "Test", "status": "pending"}], "tasks_at": "2026-12-18T11:50:00.000Z", "compacted_at": "2026-12-18T11:55:00.000Z", "progress": {"percent": 65, "done": 13, "total": 20, "goal": "Move the pages", "now": "Accounts page"}, "progress_at": "2026-12-18T11:40:00.000Z"}},
+      "expected": {"source": "report", "percent": 65, "guess": false, "done": 13, "total": 20, "step": "Accounts page", "old": false}
+    },
+    {
+      "name": "a list goes before a report from before the last prompt",
+      "input": {"session": {"id": "claude:s1", "state": "working", "last_prompt_at": "2026-12-18T11:00:00.000Z", "tasks": [{"text": "Look", "status": "completed"}, {"text": "Build", "status": "in_progress", "started_at": "2026-12-18T11:30:00.000Z"}, {"text": "Test", "status": "pending"}], "tasks_at": "2026-12-18T10:30:00.000Z", "progress": {"percent": 65, "done": 13, "total": 20, "goal": "Move the pages", "now": "Accounts page"}, "progress_at": "2026-12-18T10:40:00.000Z"}},
+      "expected": {"source": "tasks", "percent": 33, "guess": false, "done": 1, "total": 3, "step": "Build", "old": false}
+    },
+    {
+      "name": "numbers out of range",
+      "input": {"session": {"id": "claude:s1", "state": "ready", "last_prompt_at": "2026-12-18T11:00:00.000Z", "progress": {"percent": 140, "done": 9, "total": 4}, "progress_at": "2026-12-18T11:40:00.000Z"}},
+      "expected": {"source": "report", "percent": 100, "guess": false, "done": 4, "total": 4, "step": "", "old": false}
+    },
+    {
+      "name": "a report without a percentage",
+      "input": {"session": {"id": "claude:s1", "state": "ready", "last_prompt_at": "2026-12-18T11:00:00.000Z", "progress": {"goal": "Ship it", "guess": true}, "progress_at": "2026-12-18T11:40:00.000Z"}},
+      "expected": {"source": "report", "percent": null, "guess": false, "done": 0, "total": 0, "step": "Ship it", "old": false}
+    },
+    {
+      "name": "a report that says nothing is none",
+      "input": {"session": {"id": "claude:s1", "state": "ready", "last_prompt_at": "2026-12-18T11:00:00.000Z", "progress": {"goal": " ", "guess": true}, "progress_at": "2026-12-18T11:40:00.000Z"}},
+      "expected": null
+    }
+  ]
+}

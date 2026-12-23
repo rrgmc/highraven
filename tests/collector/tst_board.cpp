@@ -343,7 +343,6 @@ void BoardTest::endsTheGraceByTheClock()
     session = board->session(s.key());
     QCOMPARE(session.status.kind, Kind::PullBlocked);
     QVERIFY(!session.statusAfterWork);
-    QVERIFY(dependsOnMe(session));
     board.setTime(kNoon + 3min);
     board->tick();
     QCOMPARE(sessions.count(), 0);

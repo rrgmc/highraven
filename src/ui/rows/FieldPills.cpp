@@ -63,24 +63,14 @@ int widestOf(std::vector<int> widths, int room, int gap)
 
 } // namespace
 
-std::vector<SessionField> FieldPills::fieldsOf(const QString &project, const QString &machine,
-                                               const QString &account)
+std::vector<SessionField> FieldPills::fieldsOf(const Session &session)
 {
     std::vector<SessionField> fields;
-    for (SessionField field :
-         {SessionField{GroupLevel::Project, project}, SessionField{GroupLevel::Machine, machine},
-          SessionField{GroupLevel::Account, account}}) {
+    for (const GroupLevel level : kPillLevels) {
+        SessionField field = fieldOf(session, level);
         if (!field.text.isEmpty())
             fields.push_back(std::move(field));
     }
-    return fields;
-}
-
-std::vector<SessionField> FieldPills::fieldsOf(const Session &session)
-{
-    std::vector<SessionField> fields = fieldsOf(session.project, session.machine, session.account);
-    if (!session.agent.isEmpty())
-        fields.insert(fields.begin(), {GroupLevel::Agent, session.agent, session.agentVersion});
     return fields;
 }
 
@@ -119,7 +109,7 @@ void FieldPills::add(RowLine &line, const std::vector<SessionField> &fields, con
             if (RowPart *pill = line.pill(face, widest)) {
                 pill->toolTip = toolTip;
                 line.skip(kFieldGap - RowLine::kGap);
-            } else if (field.level == GroupLevel::Agent) {
+            } else if (count == 1) {
                 if (RowPart *icon = line.icon(face.icon, Look::SmallDim)) {
                     icon->chosenIcon = face.chosenIcon;
                     icon->toolTip = toolTip;
@@ -136,9 +126,7 @@ std::vector<FieldPills::Column> FieldPills::columnsOf(const RowLine &line,
                                                       const PillLooks &looks)
 {
     std::vector<Column> columns;
-    // In the order of SessionRow::fields.
-    for (const GroupLevel level :
-         {GroupLevel::Agent, GroupLevel::Project, GroupLevel::Machine, GroupLevel::Account}) {
+    for (const GroupLevel level : kPillLevels) {
         QSet<QString> measured; // a long list has few names
         int width = 0;
         for (const SessionRow &row : rows) {

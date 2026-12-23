@@ -5,6 +5,8 @@
 #include <QProxyStyle>
 
 class QStyleOptionToolButton;
+class QTabBar;
+class QTabWidget;
 class QToolButton;
 
 namespace highraven
@@ -24,8 +26,11 @@ namespace highraven
 //   that it looks like a button before the mouse is over it.
 // - A tab is a rounded fill, light when the mouse is over it, and in the
 //   highlight colour when it is the current tab.
+// - Tabs given to setTabTrack() or setFormTabs() lie on a tinted track as wide as their bar, so
+//   that they look like tabs before the mouse is over them. The dashboards' own have none.
 // - A tab's close button is on the right. It shows on the current tab and on
 //   the tab under the mouse only.
+// - The wheel scrolls the tabs of a bar (TabWheel), in every bar of the program.
 // - Form layouts fill their dialog and sit at its top left, as on Windows and
 //   Linux, instead of keeping fields at their natural width in a centred form.
 class AppStyle : public QProxyStyle
@@ -37,6 +42,10 @@ public:
 
     // For the buttons of a toolbar with names, before the button is shown.
     static void setRaised(QToolButton *button);
+    static void setTabTrack(QTabBar *bar);
+    // A track for the pages of a form, which share all of its width. Before it is shown. The track
+    // keeps `margin` from both sides, to line up with what is on the pages.
+    static void setFormTabs(QTabWidget *tabs, int margin);
     // How wide a button is with its text beside the icon, or as an icon alone, whichever it shows
     // now. `option` is its own, for what the style looks at.
     static int toolButtonWidth(const QToolButton &button, QStyleOptionToolButton option,
@@ -50,6 +59,8 @@ public:
                        const QWidget *widget = nullptr) const override;
     QSize sizeFromContents(ContentsType type, const QStyleOption *option, const QSize &size,
                            const QWidget *widget) const override;
+    QRect subElementRect(SubElement element, const QStyleOption *option,
+                         const QWidget *widget = nullptr) const override;
     int pixelMetric(PixelMetric metric, const QStyleOption *option = nullptr,
                     const QWidget *widget = nullptr) const override;
     int styleHint(StyleHint hint, const QStyleOption *option = nullptr,

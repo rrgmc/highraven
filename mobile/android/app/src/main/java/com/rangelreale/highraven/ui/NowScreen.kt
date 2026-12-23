@@ -51,6 +51,7 @@ import com.rangelreale.highraven.meaning.StatusKind
 import com.rangelreale.highraven.meaning.Texts
 import com.rangelreale.highraven.meaning.mayOpen
 import com.rangelreale.highraven.meaning.nowListOf
+import com.rangelreale.highraven.meaning.shownProgress
 import com.rangelreale.highraven.meaning.waitsSince
 import java.time.Instant
 
@@ -65,6 +66,7 @@ internal fun NowScreen(state: BoardState, search: SessionSearch, onOpen: (Sessio
     // A card does not move under the finger, and neither does what it says.
     val shown = heldWhile(isTouched.value || list.isScrollInProgress, newest)
     var showsIdle by rememberSaveable { mutableStateOf(false) }
+    val hasOthers = shown.working.isNotEmpty() || shown.toFinish.isNotEmpty() || shown.idle.isNotEmpty()
 
     LazyColumn(modifier.fillMaxSize().watchTouch(isTouched), list, PaddingValues(bottom = 16.dp)) {
         // The list keeps its first line where it is. Were that a card, a new one above it would not be seen.
@@ -77,12 +79,18 @@ internal fun NowScreen(state: BoardState, search: SessionSearch, onOpen: (Sessio
                 SessionCard(session, sessions, now, { onOpen(session) }, Modifier.animateItem())
             }
         } else {
-            item("h:none") { NothingDepends(state, search, now, hasOthers = shown.working.isNotEmpty() || shown.idle.isNotEmpty()) }
+            item("h:none") { NothingDepends(state, search, now, hasOthers = hasOthers) }
         }
         if (shown.working.isNotEmpty()) {
             item("h:working") { SectionTitle(stringResource(R.string.now_working, shown.working.size)) }
             items(shown.working, { "s:" + it.id }, { "row" }) { session ->
                 ShortRow(session, { onOpen(session) }, Modifier.animateItem()) { workingText(session, now) }
+            }
+        }
+        if (shown.toFinish.isNotEmpty()) {
+            item("h:finish") { SectionTitle(stringResource(R.string.now_to_finish, shown.toFinish.size)) }
+            items(shown.toFinish, { "s:" + it.id }, { "row" }) { session ->
+                ShortRow(session, { onOpen(session) }, Modifier.animateItem()) { finishText(session, now) }
             }
         }
         if (shown.idle.isNotEmpty()) {
@@ -178,11 +186,20 @@ private fun workingText(session: Session, now: Instant): String {
         return listOf(Texts.reason(session.status).ifEmpty { Texts.status(StatusKind.Waiting) }, age).filter { it.isNotEmpty() }
             .joinToString(" · ")
     }
-    stepText(session, now)?.let { return it }
+    // A report from before the last prompt says less than that it works.
+    session.shownProgress?.takeIf { session.state == SessionState.Working && !(it.isReport && it.isOld) }?.let { progress ->
+        val percent = progress.percent?.let { percentText(it, progress.isGuess) }
+        return listOfNotNull(percent, progressText(progress, now)).filter { it.isNotEmpty() }.joinToString(" ")
+    }
     val background = Texts.background(session.subagents, session.waitPr, session.background)
         .takeIf { session.state == SessionState.Background }.orEmpty()
     return listOf(background.ifEmpty { Texts.state(session) }, age).filter { it.isNotEmpty() }.joinToString(" · ")
 }
+
+/** What is left to do, and for how long. */
+@Composable
+private fun finishText(session: Session, now: Instant): String =
+    listOf(troubleText(session.status).orEmpty(), Texts.age(session.stateSince, now)).filter { it.isNotEmpty() }.joinToString(" · ")
 
 /** How long, after how its pull request stands when that is a draft or has no checks. */
 private fun idleText(session: Session, now: Instant): String {

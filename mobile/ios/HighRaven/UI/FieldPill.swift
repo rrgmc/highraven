@@ -1,0 +1,74 @@
+import Meaning
+import SwiftUI
+
+/// What a session belongs to, in the desktop's colours (`rowcolours` in src/ui/rows/RowDrawing.h).
+extension PillField {
+    var colour: RGB {
+        switch self {
+        case .project: RGB(0x3B82F6)
+        case .machine: RGB(0x14A092)
+        case .account: RGB(0xA855F7)
+        }
+    }
+
+    var icon: DrawnIcon {
+        switch self {
+        case .project: OwnIcon.project.drawn
+        case .machine: OwnIcon.machine.drawn
+        case .account: OwnIcon.account.drawn
+        }
+    }
+
+    var spoken: String { rawValue.prefix(1).uppercased() + rawValue.dropFirst() }
+}
+
+extension EnvironmentValues {
+    /// How the pills look, as the shown collector has it (docs/pills.md).
+    @Entry var pillLooks = PillLooks()
+}
+
+/// Quieter than a badge: it names something, and says nothing of how it goes. Nothing for an empty text.
+/// VoiceOver says the full name, whatever the look shows.
+struct FieldPill: View {
+    let field: PillField
+    let text: String
+    @Environment(\.pillLooks) private var looks
+    @Environment(\.colorScheme) private var scheme
+
+    init(_ field: PillField, _ text: String) {
+        self.field = field
+        self.text = text
+    }
+
+    var body: some View {
+        if !text.isEmpty { pill(looks.look(of: field.rawValue, text)) }
+    }
+
+    private func pill(_ look: PillLook) -> some View {
+        let isDark = scheme == .dark
+        let (ground, ink) = isDark ? (RGB(0), RGB(0xFFFFFF)) : (RGB(0xFFFFFF), RGB(0))
+        let share = isDark ? 0.16 : 0.08
+        let tint = field.colour.mixed(with: ink, by: isDark ? 0.45 : 0.25)
+        let label = look.label(for: text)
+        // Until the set is read, and for one that only a newer version has, the field's own.
+        let chosen = PillIcons.shared.icon(look.icon)
+        let colour = chosen?.icon.colour(ink: tint, ground: ground.mixed(with: field.colour, by: share)) ?? tint
+        return HStack(spacing: 4) {
+            IconPicture(chosen?.drawn ?? field.icon, Color(colour), size: 12)
+            if label.isEmpty {
+                // As high as the others.
+                Text(verbatim: " ").font(.caption).frame(width: 0)
+            } else {
+                Text(label).font(.caption.weight(.medium)).lineLimit(1)
+            }
+        }
+        .padding(.leading, 8)
+        .padding(.trailing, label.isEmpty ? 4 : 8)
+        .padding(.vertical, 2)
+        .background(Color(field.colour).opacity(share), in: .capsule)
+        .overlay { Capsule().strokeBorder(Color(field.colour).opacity(0.5)) }
+        .accessibilityElement()
+        .accessibilityLabel("\(field.spoken): \(text)")
+        .task(id: look.icon) { if !look.icon.isEmpty { await PillIcons.shared.read() } }
+    }
+}

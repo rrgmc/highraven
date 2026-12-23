@@ -1,6 +1,6 @@
 # Installing High Raven
 
-The installers for Windows and macOS and the archives for Linux are the files of a [release](https://github.com/rrgmc/highraven/releases). The installer for macOS is signed and notarised, the one for Windows is not signed yet. For Linux there are [two archives](#linux-and-wsl), and the collector also comes as a [container](#the-collector-in-a-container). For a phone there is an [app for Android](#android).
+The installers for Windows and macOS and the archives for Linux are the files of a [release](https://github.com/rrgmc/highraven/releases). The installer for macOS is signed and notarised, the one for Windows is not signed yet. For Linux there are [two archives](#linux-and-wsl), and the collector also comes as a [container](#the-collector-in-a-container). For a phone or tablet there is an [app for Android](#android) and [one for iPhone and iPad](#iphone-and-ipad), which no release has yet and which you sign yourself.
 
 ## Windows
 
@@ -180,7 +180,7 @@ What High Raven has stored stays in `.highraven` in your home folder: delete tha
 
 ## Android
 
-Android 14 or newer. The app watches the sessions of a collector on another computer, and reports nothing itself. **Now** has what waits for you, what works and what is idle, and **Views** has tabs of your own: the sessions by project and the activity to begin with. `+` adds one more, also of the notifications or of the hours of a day. A tap on a session opens its details, with its timeline, its links and **Open in Claude**. A session can be archived, or given a category, from its menu. The app also [notifies you](#notifications-on-the-phone). Releases up to 0.6.0 have no file for it.
+Android 14 or newer. The app watches the sessions of a collector on another computer, and reports nothing itself. **Now** has what waits for you, what works, what is left to finish and what is idle, and **Views** has tabs of your own: the sessions by project and the activity to begin with. `+` adds one more, also of the notifications or of the hours of a day. A tap on a session opens its details, with its timeline, its links and **Open in Claude**. A session can be archived, or given a category, from its menu. The app also [notifies you](#notifications-on-the-phone). Releases up to 0.6.0 have no file for it.
 
 1. On the phone, open the [release](https://github.com/rrgmc/highraven/releases) in the browser and download `highraven-<version>-android.apk`. Or copy the file to the phone, and open it with a file manager.
 2. Android does not let an app install others until you allow it: choose **Settings** in its question, and turn on **Allow from this source** for the browser or the file manager. You can turn it off again afterwards. The names differ a little between makers, and Play Protect may ask about an app that it does not know.
@@ -201,12 +201,99 @@ After the first pairing the app asks whether it may notify you. It then shows wh
 
 **To remove it,** remove the phone in the app under **Collectors** first, so that the collector forgets it too, and then uninstall the app. A phone that is lost or was uninstalled without that is taken off under **Paired Machines…** on the collector's computer.
 
+## iPhone and iPad
+
+iOS or iPadOS 17 or newer. The app watches the sessions of a collector on another computer, and reports nothing itself. **Now** has what waits for you, what works and what is idle, and **Views** has the sessions by project. A tap on a session opens its details. In a wide window, as on an iPad, the list and the details are side by side. It is still being built, so no release has a file for it yet.
+
+It is not in the App Store. An iPhone or iPad only runs an app that was signed for it, so you sign this one with your own Apple account, on a Mac with Xcode. The account sets how long the app then runs:
+
+| Your account | The app runs for | Best way |
+|---|---|---|
+| Free | 7 days, then install it again | [From Xcode](#from-xcode) |
+| In the Apple Developer Program, which is paid | Up to a year | From Xcode, or [the file of a release](#the-file-of-a-release) |
+
+The time starts when the **provisioning profile** is made. That is Apple's file that says which app may run on which devices, and a copy of it is in the signed app. A free account allows [3 devices, and 3 such apps on each](https://developer.apple.com/support/compare-memberships/).
+
+### From Xcode
+
+1. Get the source of the release, for example with `git clone --branch v<version> https://github.com/rrgmc/highraven`. It needs Xcode 27.
+2. In Xcode, add your Apple account in the settings. Then open `mobile/ios/HighRaven.xcodeproj`, and under **Signing & Capabilities** of the target HighRaven choose your team. A free account shows as a **Personal Team**.
+3. If Xcode says that the bundle identifier is not available, another team has it. Enter one of your own there, such as `com.example.highraven`, and keep it for every later version.
+4. Connect the device to the Mac, choose it at the top of the window, and choose **Product > Run**. The device asks for [Developer Mode](https://developer.apple.com/documentation/xcode/enabling-developer-mode-on-a-device): turn it on under **Settings > Privacy & Security** and restart the device.
+5. If the device says that it does not trust the developer, allow it under **Settings > General > VPN & Device Management**. The device needs the internet for that.
+
+Then [pair it](#pairing-the-iphone-or-ipad). To install it again after 7 days, repeat step 4.
+
+### The file of a release
+
+No release has this file yet. Until then, make it from the source with `mobile/ios/package.sh`, which puts it into `mobile/ios/build`.
+
+`highraven-<version>-ios-unsigned.ipa` has no signature, so it does not install as it is. Signing it needs two things on the Mac:
+
+- **A certificate "Apple Development"** in the keychain. Xcode makes one when you run an app on a device for the first time.
+- **A development profile** that has this certificate, your device, and the app `com.rangelreale.highraven` or every app (`*`). Xcode keeps those that it made in `~/Library/Developer/Xcode/UserData/Provisioning Profiles`. With a paid account you can also [make one](https://developer.apple.com/help/account/provisioning-profiles/create-a-development-provisioning-profile/) on Apple's site.
+
+Put the names of both files in the first two lines, and run this in an empty folder:
+
+```sh
+ipa=~/Downloads/highraven-<version>-ios-unsigned.ipa
+profile=~/Downloads/<name>.mobileprovision
+
+unzip -q "$ipa" -d signed
+app=signed/Payload/HighRaven.app
+cp "$profile" $app/embedded.mobileprovision
+
+# What the app may do, as Xcode writes it. The first part of its identifier comes from the profile.
+security cms -D -i "$profile" > profile.plist
+prefix=$(plutil -extract ApplicationIdentifierPrefix.0 raw profile.plist)
+team=$(plutil -extract TeamIdentifier.0 raw profile.plist)
+id=$(plutil -extract CFBundleIdentifier raw $app/Info.plist)
+plutil -create xml1 rights.plist
+plutil -insert application-identifier -string "$prefix.$id" rights.plist
+plutil -insert 'com\.apple\.developer\.team-identifier' -string "$team" rights.plist
+plutil -insert get-task-allow -bool true rights.plist
+
+codesign --force --sign "Apple Development" --entitlements rights.plist $app
+codesign --verify --deep --strict $app
+```
+
+With several such certificates, write the full name of the one in the profile, which `security find-identity -v -p codesigning` lists. Then install the app on the device, which has to be connected and unlocked. `xcrun devicectl list devices` shows its name.
+
+```sh
+xcrun devicectl device install app --device "<name of the device>" $app
+```
+
+Steps 4 and 5 [above](#from-xcode) say what the device may ask for.
+
+### Pairing the iPhone or iPad
+
+Choose **Pair with a collector** in the app, then go on as [on Android](#android) from **Pair a Machine…**. When the system asks whether High Raven may find devices on your local network, allow it, or the app cannot reach the collector. You can change that later under **Settings > Privacy & Security > Local Network**.
+
+### Notifications while the app is closed
+
+iOS ends the app's connection soon after you leave it, so nothing comes from it while it is closed. [ntfy](https://ntfy.sh), an app of others, can tell you instead:
+
+1. Set up an [ntfy server](https://docs.ntfy.sh/install/) of your own that the iPhone or iPad can reach. On a public server, others could read the titles of your sessions and the names of your projects.
+2. In the server's `server.yml`, set `base-url` to its own address and `upstream-base-url` to `https://ntfy.sh`. Without the second one, notices can come hours late. Only Apple can wake the app, and ntfy.sh passes that on. It gets the message's ID and a checksum of the topic's address, and no text.
+3. Install ntfy from the App Store. In its settings, enter as the default server exactly what `base-url` has, and subscribe to a topic with a name of your choice.
+4. On the primary collector's computer, open **Settings…** in the menu of its icon. On the page **Notifications**, enter the topic's address under **Address for ntfy**, such as `https://ntfy.example/topic`, and a token if your server asks for one.
+
+A notice that says only "New message" means that the device could not reach your server. What is sent is in [collector.md](collector.md#ntfy).
+
+### A newer version, and removal
+
+**To upgrade,** install the newer version over the app, in either way. The app stays paired when the team and the bundle identifier are the same as before. The same holds for an app whose time is over: install it again, and do not remove it first. With another team, remove the app and pair again. In an old team two profiles can have different prefixes, which the steps above print with `echo $prefix`: with another one than before, the app has to be paired again too.
+
+**To check the file,** compare it with its line in `SHA256SUMS.txt`, [as on Android](#upgrade-and-removal).
+
+**To remove it,** remove the collector in the app under **Collectors** first, so that the collector forgets the device too, and then delete the app. A device that is lost is taken off under **Paired Machines…** on the collector's computer.
+
 ## From Reporter
 
 Up to version 0.5, the part that watches the agents was called Reporter, and had programs, a folder and an icon of its own name. Now it is all the collector. The upgrade does this by itself:
 
 - the folder `.highraven/reporter` becomes `.highraven/watcher`, so every computer stays paired and nothing that waits is lost;
-- the entry at sign-in, the hooks and `/highraven-summary` name the new program;
+- the entry at sign-in, the hooks and the two commands for sessions name the new program;
 - where version 0.4 or older had the collector as an app of its own, which ran or started at sign-in, this computer becomes the primary.
 
 What is left to you:
@@ -223,13 +310,19 @@ The collector hears of the sessions once its hooks are in the agent's settings. 
 
 1. Choose **Settings…** in the menu of the collector's icon, and then **Coding Agents**. The window also opens by itself when the collector starts for the first time, and when the hooks have to be put right, as after moving the apps.
 2. Pick a config folder.
-3. Press **Install Hooks**. With **Add the command /highraven-summary** ticked, a session can also send its status when you type that.
+3. Press **Install Hooks**. With **Add the commands /highraven-summary and /highraven-progress** ticked, a session can also send its status, or how far it is, when you type one of them.
 
 Sessions that already run take the hooks at their next start.
 
+Both commands can go on by themselves, in the session where you type them and while it is open:
+
+- `/highraven-progress every 10 minutes` sends the progress now and then every 10 minutes. Each one is a short turn of that session, so it uses a little of your plan.
+- The same with another interval replaces the first one, and `/highraven-progress stop` ends it.
+- The progress is what the session has at hand: a percentage, a count such as 13 of 20, the goal, the next step and a checklist, or only some of these.
+
 With more than one account, give each a name in a dashboard: **Name Accounts…** in the menu of its collector. The window lists an account once it has had a session, with the computers and folders where it is signed in. The same Claude account is one entry, whatever its folder is called on each computer, and every dashboard of that collector shows the names.
 
-On a computer without a display, or in a script, the commands do the same. `skill` in place of `install` adds `/highraven-summary`.
+On a computer without a display, or in a script, the commands do the same. `skill` in place of `install` adds the two commands for sessions.
 
 ```powershell
 & "$env:LOCALAPPDATA\Programs\HighRaven\highraven-collector.exe" install --dir "$HOME\.claude"

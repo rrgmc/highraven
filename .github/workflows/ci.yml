@@ -9,6 +9,7 @@ run-name: >-
 
 # CI costs money, so it runs only on a pull request into master: the promotion of a batch from `next`.
 # Pull requests into next, pushes and the clock start nothing; a release tests every system on its tag.
+# For the time that the iOS app is built, ios.yml has one label that tests only it in next.
 on:
   # labeled/unlabeled: the labels ci:windows, ci:macos and ci:ios each add one platform, ci:full runs
   # them all, and ci:sanitizers the sanitizers; adding or removing one re-runs CI.
@@ -16,7 +17,7 @@ on:
     branches: [master]
     types: [opened, synchronize, reopened, labeled, unlabeled]
   # Every platform, whatever changed: gh workflow run ci.yml --ref master. Only a run on master saves
-  # compiler caches that the promotions can read.
+  # compiler caches that every promotion can read.
   workflow_dispatch:
 
 permissions:
@@ -35,12 +36,10 @@ jobs:
   # fails on any other pull request into master, unless the owner gave it the label hotfix. A promotion
   # builds Linux, and the Android app when it changed; Windows, macOS and the iOS app only with their
   # label. A run by hand and the label ci:full build everything.
-  # The variable CI_PAUSED, "on" for the repository or its organization, pauses CI
-  # (/personal-rules:ci-pause): this job is skipped, and with it every other, so no runner starts and
-  # CI result, skipped too, lets the merge through. A release's tag and a run by hand test as always.
+  # Never give this job an `if`: skipped, it would skip the tests with it, and CI result would let an
+  # untested pull request into master. So nothing here reads the variable CI_PAUSED.
   changes:
-    if: vars.CI_PAUSED != 'on' || github.ref_type == 'tag' || github.event_name == 'workflow_dispatch'
-    uses: RangelReale/personal-ai-rules/.github/workflows/changes.yml@v1.4.0
+    uses: RangelReale/personal-ai-rules/.github/workflows/changes.yml@v1.8.0
     with:
       # Of the components, a pull request builds this one only with its label: it needs a macOS runner.
       skip-after-queue: ios
@@ -57,7 +56,7 @@ jobs:
       components: |
         sanitizers: tools/linux/
         android: mobile/android/ tests/cases/mobile/
-        ios: mobile/ios/
+        ios: mobile/ios/ .github/workflows/ios.yml
       # The code where threads and waits live, its tests, and what sets the sanitizers up. It starts no
       # run, as they cost too much for every promotion: it tells which promotions are worth the label
       # ci:sanitizers. The hook, both parts of the collector and what they share
@@ -90,7 +89,7 @@ jobs:
   build:
     needs: changes
     if: needs.changes.outputs.main == 'true'
-    uses: RangelReale/personal-ai-rules/.github/workflows/cpp-ci.yml@v1.4.0
+    uses: RangelReale/personal-ai-rules/.github/workflows/cpp-ci.yml@v1.8.0
     with:
       full: ${{ needs.changes.outputs.full }}
       platforms: ${{ needs.changes.outputs.platforms }}
@@ -106,6 +105,8 @@ jobs:
       # does its sanitizer run. It can edit this file, though: approving its run is what guards the cost.
       # Linux and Windows use it on master too, in a run by hand. `cache` lets both runners of a system
       # share one. The two of Windows cannot, as they keep the repository on different drives.
+      # With `integration-branch` in the record, each run saves its compiler cache: a promotion's next
+      # run, after a fix, then reads it. Another promotion cannot, only what a run on master saved.
       matrix: >-
         [
           {"os": "${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository || github.ref == 'refs/heads/master') && vars.LARGE_LINUX_RUNNER == 'on' && 'linux-8core' || 'ubuntu-24.04' }}",
@@ -137,36 +138,28 @@ jobs:
   android:
     needs: changes
     if: contains(fromJSON(needs.changes.outputs.components), 'android')
-    uses: RangelReale/personal-ai-rules/.github/workflows/android-ci.yml@v1.4.0
+    uses: RangelReale/personal-ai-rules/.github/workflows/android-ci.yml@v1.8.0
     with:
       working-directory: mobile/android
 
-  # The iOS app: the tests of its package, a build for the simulator with no certificate, and the app's
-  # own tests. In a pull request only with the label ci:ios or ci:full; in a run by hand, always.
-  # The runner is not macos-26, whose newest Xcode is 26: this one has the version that the app is made
-  # with, and warnings are errors. It is a standard runner too.
+  # The iOS app. In a pull request only with the label ci:ios or ci:full; in a run by hand, always.
   ios:
     needs: changes
     if: contains(fromJSON(needs.changes.outputs.components), 'ios')
-    runs-on: xcode-27
-    timeout-minutes: 45
-    steps:
-      - uses: actions/checkout@v7
-      - name: Test and build
-        run: ./mobile/ios/build.sh
+    uses: ./.github/workflows/ios.yml
 
   # Fragments in changelog.d/; passes when the repository keeps none.
   changelog:
     needs: changes
     if: github.event_name == 'pull_request'
-    uses: RangelReale/personal-ai-rules/.github/workflows/changelog-check.yml@v1.4.0
+    uses: RangelReale/personal-ai-rules/.github/workflows/changelog-check.yml@v1.8.0
 
   # The only check branch protection requires. Skipped jobs pass, so jobs can be added without
-  # touching the protection: list every other job in needs. Skipped itself only when CI is paused.
+  # touching the protection: list every other job in needs.
   ci-result:
     name: CI result
     needs: [changes, build, sanitizers, android, ios, changelog]
-    if: always() && needs.changes.result != 'skipped'
+    if: always()
     runs-on: ubuntu-26.04
     timeout-minutes: 5
     steps:

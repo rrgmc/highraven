@@ -1,9 +1,9 @@
 #include "ui/AppToolBar.h"
 
+#include "dialogs/AppStyle.h"
 #include "ui/CollectorCommands.h"
 #include "ui/data/CollectorData.h"
 #include "ui/sessions/SessionCommands.h"
-#include "ui/style/AppStyle.h"
 #include "ui/style/Icons.h"
 
 #include <QAction>

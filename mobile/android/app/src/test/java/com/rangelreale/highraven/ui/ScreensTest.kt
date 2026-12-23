@@ -99,6 +99,24 @@ class ScreensTest {
         assertEquals(listOf("claude:2"), opened)
     }
 
+    /** It can wait for as long as I like, so it is no card. */
+    @Test
+    fun nowHasWhatIsLeftToFinishInAPlaceOfItsOwn() {
+        board = having(
+            session(
+                """
+                {"id": "claude:1", "title": "One", "state": "ready",
+                 "status": {"kind": "ready_to_merge", "pull": "https://github.com/example/shop/pull/8"}}
+                """,
+            ),
+        )
+        showShell()
+        text("Nothing depends on you").assertIsDisplayed()
+        text("No session is open").assertDoesNotExist()
+        text("Left to finish: 1").assertIsDisplayed()
+        text("#8 is ready to merge.").assertIsDisplayed()
+    }
+
     private val choice = session(
         """
         {"id": "claude:1", "title": "One", "state": "needs_input", "status": {"kind": "needs_you"},
@@ -183,6 +201,17 @@ class ScreensTest {
         pill("Machine: laptop").assertDoesNotExist()
     }
 
+    @Test
+    fun thePillsAreInTheOrderOfTheDesktop() {
+        val placed = session("""{"id": "claude:1", "title": "One", "project": "a", "machine": "b", "account": "c"}""")
+        show { SessionRow(placed, SessionListSettings(group = emptyList()), Instant.EPOCH, {}) }
+        val places = listOf("Project: a", "Account: c", "Machine: b").map {
+            compose.onNodeWithContentDescription(it, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot.left
+        }
+        assertEquals(places.sorted(), places)
+        assertEquals(3, places.distinct().size)
+    }
+
     // A letter has its real width only so.
     @GraphicsMode(GraphicsMode.Mode.NATIVE)
     @Test
@@ -222,11 +251,37 @@ class ScreensTest {
             assertTrue(line, left(line) > left("One"))
             assertEquals(line, left(line), left("search"), 0.5f)
         }
-        check("Draw it")
+        assertTrue(left("0%") > left("search")) // behind the bar
+        assertTrue(left("0/1 Draw it") > left("0%"))
         shown = one(""""state": "ready", $step""")
         check("The field is there.")
         shown = one(""""state": "needs_input", "needs": {"kind": "question", "message": "Which one?"}, $step""")
         check("Which one?")
+        val report = """"progress": {"percent": 40, "now": "Test it"}, "progress_at": "1970-01-01T00:00:00Z""""
+        shown = one(""""state": "ready", $report, $step""")
+        check("The field is there.")
+        assertTrue(left("Test it") > left("40%"))
+        assertTrue(left("40%") > left("search"))
+    }
+
+    /** All that a session has at hand, and a session need not know a percentage. */
+    @Test
+    fun theDetailsHaveWhatWasReported() {
+        val report = """{"percent": 65, "guess": true, "done": 13, "total": 20, "goal": "Move the pages", "now": "Accounts page",
+            "next": "Notifications page", "steps": [{"text": "General page", "status": "completed"}]}"""
+        fun one(progress: String) = session(
+            """{"id": "claude:1", "title": "One", "state": "ready", "progress": $progress, "progress_at": "2026-12-01T11:50:00Z",
+                "last_prompt_at": "2026-12-01T11:55:00Z"}""",
+        )
+        var shown by mutableStateOf(one(report))
+        show { SessionScreen(board, OpenSession(SessionTarget("claude:1"), Found.Here, shown, SampleBoard.now, null), "Office", SessionActions()) }
+        val parts = listOf("Progress: ~65%, 13 of 20 done", "Goal: Move the pages", "Now: Accounts page", "Next: Notifications page", "General page", "It was asked something else since.")
+        for (part in parts) {
+            scrollTo(part)
+        }
+        shown = one("""{"goal": "Move the pages"}""")
+        scrollTo("Goal: Move the pages")
+        text("%").assertDoesNotExist()
     }
 
     /** TalkBack says what the label would have said. */
