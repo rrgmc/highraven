@@ -367,7 +367,7 @@ Seen on Windows 11 (10.0.26300), 2026-12-22, with the code of the [pairing link]
 - Tailscale on both systems, left out for now: the key check, App Transport Security and whether its address needs the permission.
 - An iPad that is away for longer than 10 minutes. After a short lock the app connected again (iPadOS 17).
 - The energy that the app uses on an iPad. After the hour with the screen on and the stream open, the user saw that the charger did not keep up (iPad of the 6th generation). Nothing was measured, so whether the screen, the stream or the probe's own drawing caused it is not known.
-- The address of a session with Remote Control on, on an iPad that has the Claude app, and on either system with another account signed in. What was seen is in [claude-code.md](claude-code.md#remote-control).
+- The address of a session with Remote Control on, on an iPad that has the Claude app (the user says that it does not support iPadOS 17, so this needs a newer system; without it, **Open in Claude** opened claude.ai in the default browser, which was not Safari), and on either system with another account signed in. What was seen is in [claude-code.md](claude-code.md#remote-control).
 - ntfy on the iPad, and a tap on its notice, left out for now.
 - The time from opening over mobile data, which needs a way in from outside such as Tailscale.
 - The notice service through a night on a real phone, in the deep sleep that comes by itself: the delay of each notice, the battery it uses with a comment from the collector every 25 s, whether the maker's own battery saver ends it, and whether it needs the exemption. A restart of a real phone. Its other types for longer than a few seconds.

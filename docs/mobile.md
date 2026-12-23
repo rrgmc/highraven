@@ -388,7 +388,7 @@ The same as V2 and V3, on the iPad, with [browse](#tablet-browse) and [board](#t
    - **To look at a page** without a collector, start a debug build with `-sample <name>`. The names are in `Sample.swift`.
 4. **Now, the first view and the details,** in the phone's layout and in **browse**. "By project" has its rows and groups, with the pills and their icons. The icons are SVG paths, which SwiftUI cannot read, so `Core` reads them, arcs too. Browse keeps the view, the selected session and the place in the list when the iPad turns or its window changes.
 
-   **Built** (December 2026): the pages are in `HighRaven/UI`, and the rules and what is kept are in `Core`. Now and "By project" showed what a real collector says of 40 invented sessions, in the simulator. Not tried on a real iPad yet.
+   **Built** (December 2026): the pages are in `HighRaven/UI`, and the rules and what is kept are in `Core`. Now and "By project" showed what a real collector says of 40 invented sessions, in the simulator. On a real iPad with iPadOS 17, a long list in "By project" did not jump back when it was scrolled quickly. The selected session and the place in the list stayed when the iPad was turned upright. A card in Now did not move under a finger while sessions changed. Split screen and a larger text size looked good. **Open in Claude**, without the Claude app, opened claude.ai in the default browser, which was not Safari. VoiceOver, 600 sessions and the menu of a group were not tried there.
    - **What both layouts share** is in `BoardParts`: the board, `BoardLook` (where one is), `SessionDesk` (the open session), `ViewList` (`views.json`) and `AppSettings` (`settings.json`). `Shell` chooses the layout, and `Browse` has the widths.
    - **A notification opens a session** with `AppModel.open`, also one of another paired collector. The details then offer to show that collector.
    - **The menu of a session** has its places: `SessionButton`, which is every card and row, and the toolbar of `SessionPage`.
@@ -432,7 +432,7 @@ These need the real iPad, unlocked and on the network of a collector. Each belon
 |---|---|
 | 1 | The app installs and starts on iPadOS 17 |
 | 3 | Scanning a code, the question for the local network, and refusing it. A collector that is off, and Wi-Fi off and on |
-| 4 | Turning the iPad, split screen, large text and VoiceOver. **Open in Claude**, with the Claude app and without it |
+| 4 | Turning the iPad, split screen, large text and VoiceOver. **Open in Claude** without the Claude app. With it, that needs a device with a newer system, as the app does not support iPadOS 17 (said by the user, not looked up) |
 | 5 | A notice while the app is open, a tap on it, and a tap on one of ntfy with the app closed. The iPad locked, and away for longer than 10 minutes |
 | 6 | The release's file, signed and installed over the one from Xcode, still paired |
 | 10 | The energy |
