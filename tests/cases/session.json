@@ -33,6 +33,17 @@
           "summary": "Adding a cart",
           "summary_at": "2026-12-18T10:25:00.000Z",
           "summary_source": "auto",
+          "progress": {
+            "percent": 50,
+            "guess": true,
+            "done": 1,
+            "total": 2,
+            "goal": "Ship the cart",
+            "now": "The cart",
+            "next": "The checkout",
+            "steps": [{"text": "The cart", "status": "in_progress"}]
+          },
+          "progress_at": "2026-12-18T10:26:00.000Z",
           "repos": [
             {
               "dir": ".",
@@ -157,6 +168,17 @@
         "summary": "Adding a cart",
         "summary_at": "2026-12-18T10:25:00.000Z",
         "summary_source": "auto",
+        "progress": {
+          "percent": 50,
+          "guess": true,
+          "done": 1,
+          "total": 2,
+          "goal": "Ship the cart",
+          "now": "The cart",
+          "next": "The checkout",
+          "steps": [{"text": "The cart", "status": "in_progress"}]
+        },
+        "progress_at": "2026-12-18T10:26:00.000Z",
         "repos": [
           {
             "dir": ".",

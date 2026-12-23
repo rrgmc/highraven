@@ -50,6 +50,7 @@ constexpr NameOf<EventType> kTypes[] = {
     {EventType::CiWaitEnd, "ci.wait.end"_L1},
     {EventType::PullRequestLink, "pr.link"_L1},
     {EventType::Summary, "summary"_L1},
+    {EventType::ProgressReport, "progress"_L1},
     {EventType::SessionEnd, "session.end"_L1},
 };
 
@@ -328,6 +329,9 @@ QJsonObject Event::toJson() const
         json.insert("tokens"_L1, tokens->toJson());
     put(json, "summary"_L1, summary);
     put(json, "summary_source"_L1, toText(summarySource));
+    if (progress)
+        json.insert("progress"_L1, progress->toJson());
+    put(json, "for_report"_L1, forReport);
     return json;
 }
 
@@ -383,6 +387,8 @@ std::optional<Event> Event::fromJson(const QJsonObject &json, QString *error)
         event.agentData = {};
 
     const auto is = [&event](auto... types) { return ((event.type == types) || ...); };
+    if (is(EventType::TurnStart))
+        event.forReport = json.value("for_report"_L1).toBool();
     if (is(EventType::SessionStart))
         event.source = text(json, "source"_L1, kMaxWord);
     if (is(EventType::SessionEnd, EventType::CiWaitEnd))
@@ -423,7 +429,8 @@ std::optional<Event> Event::fromJson(const QJsonObject &json, QString *error)
     }
     if (json.value("open"_L1).isObject())
         event.open = OpenLinks::fromJson(json.value("open"_L1).toObject());
-    const bool isOwn = !is(EventType::Summary, EventType::PullRequestLink, EventType::CiWaitEnd);
+    const bool isOwn = !is(EventType::Summary, EventType::ProgressReport,
+                           EventType::PullRequestLink, EventType::CiWaitEnd);
     if (isOwn && json.value("tasks"_L1).isArray())
         event.tasks = tasksFromJson(json.value("tasks"_L1).toArray());
     if (isOwn && json.value("unreadable"_L1).isArray()) {
@@ -459,6 +466,11 @@ std::optional<Event> Event::fromJson(const QJsonObject &json, QString *error)
             return refuse(u"a summary needs its text"_s);
         if (event.summarySource == SummarySource::None)
             return refuse(u"summary_source is not \"auto\" or \"manual\""_s);
+    }
+    if (is(EventType::ProgressReport)) {
+        event.progress = Progress::fromJson(json.value("progress"_L1).toObject());
+        if (!event.progress)
+            return refuse(u"progress says nothing"_s);
     }
     return event;
 }
