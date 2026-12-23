@@ -27,8 +27,14 @@ public enum SessionOrder: String, CaseIterable, Sendable {
     }
 }
 
+/// The settings of one type of view, which keep what they do not know of it.
+public protocol ViewSettings: Hashable, Sendable {
+    init(json: JSONObject)
+    var json: JSONObject { get }
+}
+
 /// The settings of a view of the sessions, in the format of the desktop's panels.
-public struct SessionListSettings: Hashable, Sendable {
+public struct SessionListSettings: ViewSettings {
     public var filter = SessionFilter()
     /// Outermost first.
     public var group = [GroupLevel.project]
@@ -232,6 +238,14 @@ public struct SavedViews: Hashable, Sendable {
         copy.id = newId
         copy.name = freeName(copy.name)
         add(copy, after: id)
+    }
+
+    /// The settings of one view, from what is stored by then.
+    public mutating func change<Settings: ViewSettings>(_ id: String, _ how: (inout Settings) -> Void) {
+        guard let view = self[id] else { return }
+        var settings = Settings(json: view.settings)
+        how(&settings)
+        self[id]?.settings = settings.json
     }
 
     /// By so many places, and never past either end.

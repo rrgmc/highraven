@@ -39,6 +39,41 @@ import Testing
                     """))
     }
 
+    /// Everything that the form can change, each alone, beside what is not known here. `title_below` and
+    /// `dashboard_filter` are the desktop's.
+    @Test func everySettingIsReadBackAsItWasWritten() {
+        let changes: [(inout SessionListSettings) -> Void] =
+            FilterField.allCases.flatMap { field in
+                [Choice.only, .not].map { choice in { $0.filter.choose(field, "x", choice) } }
+            } + GroupLevel.allCases.map { level in { $0.group = $0.group.with(level, at: 1) } }
+            + SessionOrder.allCases.map { order in { $0.order = order } } + [
+                { $0.filter.maxAge = .seconds(4 * 3600) }, { $0.filter = SessionFilter() }, { $0.group = [] },
+                { $0.needsInputFirst.toggle() }, { $0.reversed.toggle() }, { $0.tasks.toggle() },
+                { $0.summaries.toggle() }, { $0.repositories.toggle() }, { $0.pulls.toggle() },
+                { $0.context.toggle() }, { $0.times.toggle() }, { $0.archived.toggle() },
+                { $0.symbols.state = true }, { $0.symbols.state = false }, { $0.symbols.status = true },
+                { $0.symbols.status = false },
+            ]
+        for stored in [
+            #"{"title_below": true, "dashboard_filter": false, "size": [1]}"#,
+            #"{"title_below": false, "filter": {"mood": {"include": ["calm"]}, "state": {"exclude": ["ended"]}}}"#,
+        ].map(json) {
+            for (number, change) in changes.enumerated() {
+                var views = SavedViews([SavedView(id: "a", name: "A", type: SavedView.sessions, settings: stored)])
+                let wanted = changed(SessionListSettings(json: stored), change)
+                views.change("a", change)
+                views.change("gone", change)
+                let settings = SavedViews(json: views.json).views[0].settings
+                let read = SessionListSettings(json: settings)
+                #expect(read.json == wanted.json, "\(number)")
+                #expect((read.filter, read.group, read.order) == (wanted.filter, wanted.group, wanted.order))
+                #expect(read.symbols == wanted.symbols && read.archived == wanted.archived)
+                for key in ["title_below", "dashboard_filter", "size"] { #expect(settings[key] == stored[key]) }
+                #expect(settings.object("filter")["mood"] == stored.object("filter")["mood"])
+            }
+        }
+    }
+
     /// Folding a group must not take from the view what a newer version put there.
     @Test func groupsAndOrdersOfANewerVersionAreKeptUntilTheyAreChanged() {
         let stored = json(#"{"group": ["mood", "project"], "order": "luck"}"#)
