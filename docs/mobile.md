@@ -17,14 +17,15 @@ What was seen on real devices is in [platforms.md](platforms.md#phones-and-table
 | Dashboards | None. [Saved views](#views) take their place | Decided |
 | Main screen | Two places: [Now](#now), what depends on me, and [Views](#views), tabs of my own with one panel each | Decided |
 | Where views are kept | On each device, with no sync | Decided |
-| What a viewer may change | Archive a session and set its category, nothing else | Decided |
+| What a viewer may change | Archive a session, set its category, and change [the look of a pill](pills.md), nothing else | Decided |
 | Notifications | The apps show them by themselves: on Android also when closed, with a background service; on iOS only while open, with ntfy as an option for the rest | Decided |
 | Answering a question | In the agent's own app, which [a button](design.md#opening-a-session-in-its-own-app) opens | Decided |
 | While I am at a computer | A setting of the collector: [always, or only when away](#only-when-away) | Decided |
-| Installing on iOS | From Xcode, on one's own devices. No TestFlight and no App Store | Decided |
+| Installing on iOS | On one's own devices, from Xcode or with the unsigned `.ipa` of a release, which one signs oneself. No TestFlight and no App Store | Decided |
 | When | V0 soon, as it could change the design. The rest after the first version | Decided |
 | Interface toolkit on Android | Jetpack Compose | Decided |
-| Interface toolkit on iOS | SwiftUI | Proposed |
+| Interface toolkit on iOS | SwiftUI | Decided |
+| First version on iOS | As the first APK, with [browse](#tablet-browse) besides the phone's layout. [Board](#tablet-board) comes last | Decided |
 | First APK | Pairing, Now, a first view of the sessions, the details, and the notifications with their service. The rest of the phone app follows in later ones | Decided |
 | Wide layouts on Android | After iOS, since the real tablet is an iPad. Until then a wide window has the phone's layout | Decided |
 | A [new primary](one-app.md#when-the-primary-is-gone-for-good) | The phone pairs again with it, by its code. It has no events to lose | Decided |
@@ -32,9 +33,9 @@ What was seen on real devices is in [platforms.md](platforms.md#phones-and-table
 | Pairing | A QR code says where the primary is and which key it has; then the same six digits and two yeses as [any machine](design.md#pairing-a-machine) | Decided |
 | Collector shown | Chosen by hand, and kept | Decided |
 | Oldest Android | Android 14 | Decided |
-| Oldest iOS | iOS 17 | Proposed |
+| Oldest iOS | iOS 17, the last one of the iPad that it is tried on | Decided |
 | Place of the Android app | `mobile/android` | Decided |
-| Place of the iOS app | `mobile/ios` | Proposed |
+| Place of the iOS app | `mobile/ios` | Decided |
 | Order | Android's phone app, iOS with the wide layouts, then those on Android | Decided |
 
 ## Why no dashboards
@@ -144,7 +145,7 @@ From the top: the state and its question in full, with the names of [its answers
 - **The address of a failing check** comes from GitHub or GitLab, and whoever sends a status to a commit can choose it. So it opens only when it is `https`, has a host, and has no user name or password in it: the same strict rule as for every web page here (`LinkKind.Check`, with its cases in `tests/cases/mobile/check_link.json`). Otherwise the check is a name without a link. The host can be any, since CI runs anywhere, and the desktop, which links to no check, is as it was.
 - **Open in Claude** uses only [`open.web`](design.md#opening-a-session-in-its-own-app), as the other two addresses are for computers. It names the account when the agent has several.
 
-The menu has **Archive** and **Category**, the two [changes a viewer may make](#what-a-viewer-may-do). A long press on a row or a card has them too, and so has TalkBack's list of actions. As on the desktop, the row changes when the collector says so, not before.
+The menu has **Archive**, **Category** and **Customize Pills**, the three [changes a viewer may make](#what-a-viewer-may-do). A long press on a row or a card has them too, and so has TalkBack's list of actions. As on the desktop, the row changes when the collector says so, not before.
 
 - **On its way,** the row and the details say "Archiving…", and the session takes no second change until that one ends.
 - **An archive offers Undo** in the message after it, as it is quickly done by accident. Undo brings the session back on the collector where it was archived, never on another one that shows by then.
@@ -284,7 +285,7 @@ Sharing the code itself was considered. A C++ library without Qt, or one in Kotl
 
 ## Steps
 
-Real devices are an Android phone and an iPad. The iPad in split screen also shows the phone's layout. iPhones and Android tablets are only tried in the simulator and the emulator.
+Real devices are an Android phone and an iPad of the 6th generation with iPadOS 17. The iPad in split screen also shows the phone's layout. iPhones and Android tablets are only tried in the simulator and the emulator.
 
 Each numbered item is a pull request of its own.
 
@@ -328,7 +329,67 @@ Done when every setting of a desktop panel, of each type, gives the same list on
 
 ### V4 iOS
 
-The same on the iPad, and on an iPhone in the simulator, with [browse](#tablet-browse) and [board](#tablet-board), which are designed here on a real tablet. Its energy use with the board open for an hour is measured on the iPad. With the steps to build and install it from Xcode: an app signed with a free Apple account runs for 7 days, with a paid one for a year.
+The same as V2 and V3, on the iPad, with [browse](#tablet-browse) and [board](#tablet-board), which are designed here on a real tablet. On an iPhone it is tried in the simulator only.
+
+**What the test iPad decides.** It is of the 6th generation, whose last system is iPadOS 17.
+
+- **iOS 17 is the oldest version,** as this iPad gets no newer one. What came with iOS 18 or later needs an `if #available` and a way without it. Among it are `TabView` as a sidebar, `onScrollGeometryChange`, and `Mutex` of Swift's `Synchronization`.
+- **The scanner is `AVCaptureMetadataOutput`.** The simpler `DataScannerViewController` needs an A12 processor, and this iPad has an A10. The simulator has no camera, so scanning is tried on the iPad alone.
+- **Its window is 1024 × 768 points.** Upright that is still "wide", with room for two columns, not three. In split screen it has the phone's layout.
+- **Newer systems are seen only in the simulator,** with iOS 27. It shows how the app looks there. It cannot show the question for the local network, the camera or the energy used.
+
+**How it is made:**
+
+| Topic | Choice |
+|---|---|
+| Rules and connection | A Swift package, `mobile/ios/Core`, without UIKit and SwiftUI. Its tests run on the Mac with `swift test`, so they need no simulator |
+| Its parts | `Meaning`, which needs only Foundation and CryptoKit, and `Board`, with the connection, the live board and what is stored. They follow the Android packages of the same work, name by name, so that a change is easy to carry over |
+| Screens | `mobile/ios/HighRaven`, in SwiftUI. The Xcode project is in git and has synchronised folders, so a new file does not change it |
+| Libraries of others | None. The system has TLS, the Keychain, the camera and the hashes |
+| Language | Swift 6 with its checks for data races. Warnings are errors |
+| Bundle ID | `com.rangelreale.highraven`, as on Android and macOS. It cannot change later without losing what is paired |
+| Signing team | In `mobile/ios/Local.xcconfig`, which git ignores |
+| Version | From the repository's tag, worked out as on Android |
+
+#### The first version for daily use
+
+1. **The project:** an app that opens on Now and Views and says that it is not paired yet, with its icon. `mobile/ios/build.sh` tests `Core` and builds the app for the simulator, unsigned, and `task ios` runs it. CI gets a job on macOS that runs only for this folder, `tests/cases` and `resources/icons`, as the component `ios` in `.github/personal-rules.yml` and `ci.yml`. Its runner has an older Xcode than the Mac here, so the project must build with both, or the job must choose its Xcode.
+2. **The meaning:** the wire types, filter, groups, order, texts, links, pairing number, tasks, feed and hours. The tests run every file of `tests/cases`, those of `mobile` too, and refuse a key that they do not know.
+3. **The connection and pairing:** the client that accepts one key, the live stream, the last copy on disk, the scanner, the digits, a typed address, and the list of collectors. From the [checks](platforms.md#ios):
+   - both forms of the server trust challenge are answered, the session's and the task's, as `bytes(for:)` uses the second;
+   - the stream's own time limit is longer than the 25 s between the collector's comments;
+   - an address is tried before a name, and once more when the app becomes active, since the first tries fail while the question for the local network is open;
+   - the network's path is followed, and may change several times within seconds;
+   - the stream ends when the app leaves the screen, and a new one starts when it comes back.
+
+   The token is in the Keychain, for this device alone. The Keychain can outlive the app, so a new installation first deletes what an old one left. The last copy is left out of backups.
+4. **Now, the first view and the details,** in the phone's layout and in **browse**. "By project" has its rows and groups, with the pills and their icons. The icons are SVG paths, which SwiftUI cannot read, so `Core` reads them, arcs too. Browse keeps the view, the selected session and the place in the list when the iPad turns or its window changes.
+5. **The notifications,** while the app is open: asked for once after the first pairing, one for each session, and gone when the matter is settled. A tap opens the details, and so does the link in ntfy's message. The app says plainly that nothing comes while it is closed, and that ntfy can do that. The licenses are here too.
+6. **The release:** `package.sh` makes `highraven-<version>-ios-unsigned.ipa`, and a job without secrets attaches it to each release. [install.md](install.md) says how to sign and install it, how to install from Xcode instead, and how to set up ntfy. An app signed with a free Apple account runs for 7 days, with a paid one for up to a year.
+
+Done when every shared case passes; when Now and "By project" show on the iPad what the Android app shows of the same collector; when a server with another key gets 0 bytes of a request; when a session stays selected from full screen to split screen and back; and when a day of use on the iPad needed no restart.
+
+#### The rest
+
+7. **Changing a session:** Archive with its Undo, Category, and **Customize Pills**, in the menu and with a long press.
+8. **Views of one's own:** adding, renaming, moving, duplicating and deleting them, with the form for the sessions' filter, groups and order. In browse they are in the first column.
+9. **The other types:** activity, notifications and hours, each with its settings.
+10. **Board,** with its setting that keeps the screen on. Then an hour each with the board open and still, with the board open and sessions changing, and with the screen on without the app, for the charge that each costs. When the app costs much more than the screen alone, that is fixed before V4 is done.
+
+Done when every setting of a desktop panel, of each type, gives the same list on the iPad, and when what the board costs is written in [platforms.md](platforms.md#ios).
+
+#### On the iPad
+
+These need the real iPad, unlocked and on the network of a collector. Each belongs to the step that builds it:
+
+| Step | What to try |
+|---|---|
+| 1 | The app installs and starts on iPadOS 17 |
+| 3 | Scanning a code, the question for the local network, and refusing it. A collector that is off, and Wi-Fi off and on |
+| 4 | Turning the iPad, split screen, large text and VoiceOver. **Open in Claude**, with the Claude app and without it |
+| 5 | A notice while the app is open, a tap on it, and a tap on one of ntfy with the app closed. The iPad locked, and away for longer than 10 minutes |
+| 6 | The release's file, signed and installed over the one from Xcode, still paired |
+| 10 | The energy |
 
 ### V5 Android, wide
 
