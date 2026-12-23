@@ -1,1 +1,0 @@
-- Tabs are easier to see: those of the Edit panel window, of the Settings windows of High Raven and the collector, and of the tab groups in a dashboard, lie on a tinted bar.

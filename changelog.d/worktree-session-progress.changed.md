@@ -1,3 +1,0 @@
-- The mouse wheel and a touchpad scroll tabs that do not all fit, and no longer change the current one.
-- The pills of a session are in the order project, account, agent and machine.
-- The pill of an agent is grey-blue instead of red, which looked like an error. The logo that you chose for an agent keeps its colour.

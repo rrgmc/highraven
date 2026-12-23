@@ -1,1 +1,0 @@
-- On macOS a click on the Dock icon always brings the main window to the desktop you are on. Until now it did so only after the window had been opened from the tray icon, the hotkey or a notification.
