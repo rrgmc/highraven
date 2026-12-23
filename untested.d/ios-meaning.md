@@ -1,0 +1,1 @@
+- manual: the iOS app with another system language and with a 12-hour clock.
