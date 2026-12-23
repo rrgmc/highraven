@@ -66,7 +66,7 @@ High Raven is young, and still changes from release to release.
 | Linux desktop | new, not yet tried on a real one |
 | Gemini CLI, Cursor | planned |
 
-The [changelog](CHANGELOG.md) says what each release brought. Found a problem, or miss something? [Open an issue](https://github.com/rrgmc/highraven/issues).
+The [changelog](CHANGELOG.md) says what each release brought. Found a problem, or miss something? [Open an issue](https://github.com/rrgmc/highraven/issues). For a vulnerability, follow the [security policy](SECURITY.md) instead.
 
 ## For developers
 
