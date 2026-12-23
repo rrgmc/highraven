@@ -70,7 +70,6 @@ private struct RenamePage: View {
     let view: SavedView
     let desk: ViewDesk
     @State private var name: String
-    @FocusState private var isWriting: Bool
 
     init(view: SavedView, desk: ViewDesk) {
         self.view = view
@@ -79,12 +78,10 @@ private struct RenamePage: View {
     }
 
     var body: some View {
-        NamePage(title: "Rename the view", yes: "Rename", name: $name, desk: desk) {
+        NamePage(title: "Rename the view", yes: "Rename", name: $name, desk: desk, isWriting: true) {
             desk.rename(view.id, to: name)
         } before: {
         }
-        .focused($isWriting)
-        .onAppear { isWriting = true }
     }
 }
 
@@ -94,8 +91,11 @@ private struct NamePage<Before: View>: View {
     let yes: String
     @Binding var name: String
     let desk: ViewDesk
+    /// Begins with the keyboard.
+    var isWriting = false
     let done: () -> Void
     @ViewBuilder var before: Before
+    @FocusState private var hasFocus: Bool
 
     var body: some View {
         let isEmpty = name.allSatisfy(\.isWhitespace)
@@ -104,6 +104,7 @@ private struct NamePage<Before: View>: View {
             Section("Name") {
                 HStack {
                     TextField("Name", text: $name)
+                        .focused($hasFocus)
                         .submitLabel(.done)
                         .onSubmit { if !isEmpty { done() } }
                     if !name.isEmpty {
@@ -115,6 +116,7 @@ private struct NamePage<Before: View>: View {
                 }
             }
         }
+        .onAppear { if isWriting { hasFocus = true } }
         .navigationTitle(title)
         .toolbar {
             ToolbarItem(placement: .cancellationAction) { Button("Cancel", action: desk.close) }
@@ -144,8 +146,8 @@ struct ViewPages: ViewModifier {
                 "Delete “\(desk.leaving?.shownName ?? "")”?",
                 isPresented: Binding(get: { desk.leaving != nil }, set: { if !$0 { desk.keep() } }),
                 presenting: desk.leaving
-            ) { _ in
-                Button("Delete", role: .destructive) { withAnimation { desk.deleteLeaving() } }
+            ) { view in
+                Button("Delete", role: .destructive) { withAnimation { desk.delete(view.id) } }
                 Button("Cancel", role: .cancel, action: desk.keep)
             } message: { _ in
                 Text("Its filter, groups and order go with it. No session is deleted.")

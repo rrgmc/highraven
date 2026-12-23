@@ -2,14 +2,16 @@ import Board
 import Meaning
 import SwiftUI
 
+/// The tabs of a form.
+enum FormTab: Hashable {
+    case filter(FilterPart)
+    /// What its type has of its own.
+    case own
+}
+
 /// The form of every type of view: its filter in two tabs, how things go and where, and after them a tab for
 /// what the type has of its own. Each tab has a scroll of its own.
 struct FilterForm<Own: View, More: View>: View {
-    private enum Tab: Hashable {
-        case filter(FilterPart)
-        case own
-    }
-
     /// When the values are other ones as a whole.
     private struct Source: Hashable {
         var collector: Fingerprint?
@@ -21,10 +23,10 @@ struct FilterForm<Own: View, More: View>: View {
     @Binding var filter: SessionFilter
     /// Of the last tab.
     let ownTitle: String
+    @State var chosen = FormTab.filter(.state)
     @ViewBuilder var own: Own
     /// Stands below what the filter has of the state.
     @ViewBuilder var more: More
-    @State private var chosen = Tab.filter(.state)
     /// Nil until the form is there.
     @State private var offered: OfferedValues?
 
@@ -56,7 +58,7 @@ struct FilterForm<Own: View, More: View>: View {
             collector: state.collector?.fingerprint, isLive: state.isLive, hasArchived: state.data.archived != nil)
     }
 
-    private func tab(_ tab: Tab, _ title: String, isMarked: Bool = false) -> some View {
+    private func tab(_ tab: FormTab, _ title: String, isMarked: Bool = false) -> some View {
         TabButton(text: title, isShown: tab == chosen, mark: isMarked ? "Filters by something here" : nil) {
             chosen = tab
         }

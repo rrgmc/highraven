@@ -76,7 +76,7 @@ struct WithViewMenu: ViewModifier {
         case .moveBack: move(by: -1)
         case .moveOn: move(by: 1)
         case .duplicate: withAnimation { desk.duplicate(view.id) }
-        case .delete: desk.delete(view.id)
+        case .delete: desk.askToDelete(view.id)
         }
     }
 

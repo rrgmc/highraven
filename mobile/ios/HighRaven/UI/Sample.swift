@@ -8,7 +8,7 @@
     /// `-sample <name>`, and with `-turned YES` to see them on their side.
     enum Sample: String, CaseIterable {
         case now, nowIdle, nothing, old, search, views, symbols, unknownView, many, live
-        case manyViews, form, addView, renameView, deleteView, nothingInView
+        case manyViews, form, formPlace, formView, addView, renameView, deleteView, nothingInView
         case details, tests, progress, merged, archived, gone, elsewhere, notThere, bright
         case archiving, undo, refusedChange, categories, pills, pill, icons
         case notPaired, noAnswer, notAllowed, removed, moved
@@ -63,9 +63,11 @@
                 }
             case .manyViews: views { $0.show("4") }
             case .form: views { $0.openForm("4") }
+            case .formPlace: form(.filter(.place))
+            case .formView: form(.own)
             case .addView: views { $0.openAdd() }
             case .renameView: views { $0.openRename("4") }
-            case .deleteView: views { $0.delete("4") }
+            case .deleteView: views { $0.askToDelete("4") }
             case .nothingInView: views { $0.show("5") }
             case .many: shell(SampleBoard.many(600)) { $0.look.place = .views }
             case .live: shell(SampleBoard.many(600)) { Self.keepChanging($0) }
@@ -180,6 +182,17 @@
                     }
                 }
                 open(parts.viewDesk)
+            }
+        }
+
+        /// Without the page around it, which begins with the first tab.
+        @MainActor
+        private func form(_ start: FormTab) -> some View {
+
+            sheet {
+                SessionsForm(state: SampleBoard.busy, settings: .constant(SessionListSettings()), start: start)
+                    .navigationTitle(ViewType.sessions.formTitle)
+                    .navigationBarTitleDisplayMode(.inline)
             }
         }
 

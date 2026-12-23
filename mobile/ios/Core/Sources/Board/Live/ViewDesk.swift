@@ -131,13 +131,12 @@ public final class ViewDesk {
     }
 
     /// Asks first.
-    public func delete(_ id: String) { leaving = list.views[id] }
+    public func askToDelete(_ id: String) { leaving = list.views[id] }
 
     public func keep() { leaving = nil }
 
     /// After a yes. The one that takes its place shows then, or the one before the last.
-    public func deleteLeaving() {
-        guard let id = leaving?.id else { return }
+    public func delete(_ id: String) {
         leaving = nil
         let at = list.views.views.firstIndex { $0.id == id } ?? 0
         change { $0.remove(id) }

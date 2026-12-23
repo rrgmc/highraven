@@ -35,18 +35,18 @@ struct TabButton: View {
 
     var body: some View {
         Button(action: show) {
-            HStack(spacing: 6) {
-                if let mark {
-                    Image(systemName: "line.3.horizontal.decrease.circle.fill")
-                        .imageScale(.small)
-                        .accessibilityLabel(mark)
+            AtMostWide(width: widest) {
+                HStack(spacing: 6) {
+                    if let mark {
+                        Image(systemName: "line.3.horizontal.decrease.circle.fill")
+                            .imageScale(.small)
+                            .accessibilityLabel(mark)
+                    }
+                    Text(text).lineLimit(1)
                 }
-                Text(text).lineLimit(1)
             }
             .font(.subheadline.weight(.medium))
             .foregroundStyle(isShown ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary))
-            .frame(maxWidth: widest)
-            .fixedSize()
             .padding(.horizontal, 12)
             .frame(minWidth: 44, minHeight: 44)
             .overlay(alignment: .bottom) {
@@ -56,5 +56,21 @@ struct TabButton: View {
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(isShown ? .isSelected : [])
+    }
+}
+
+/// As wide as what is in it wants to be, but no wider than `width`: a row that scrolls to the side says
+/// nothing of a limit by itself.
+private struct AtMostWide: Layout {
+    let width: Double
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        guard let content = subviews.first else { return .zero }
+        let size = content.sizeThatFits(.unspecified)
+        return size.width <= width ? size : content.sizeThatFits(ProposedViewSize(width: width, height: nil))
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        subviews.first?.place(at: bounds.origin, proposal: ProposedViewSize(bounds.size))
     }
 }

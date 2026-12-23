@@ -102,28 +102,27 @@ import Testing
 
     @Test func deletingAsksFirst() {
         let desk = desk()
-        desk.delete("B")
+        desk.askToDelete("B")
         #expect(desk.leaving?.name == "B" && names.count == 3)
         desk.keep()
-        desk.deleteLeaving()
         #expect(desk.leaving == nil && names.count == 3)
+        desk.askToDelete("B")
+        // The screen may close the question before it tells of the yes.
+        desk.keep()
         desk.delete("B")
-        desk.deleteLeaving()
         #expect(names == ["A", "C"] && shown == "A" && stored() == names)
+        desk.delete("gone")
+        #expect(names == ["A", "C"] && shown == "A")
     }
 
     @Test func afterTheOneThatShowsItsNeighbourDoes() {
         let desk = desk()
-        func delete(_ id: String) {
-            desk.delete(id)
-            desk.deleteLeaving()
-        }
         desk.show("B")
-        delete("B")
+        desk.delete("B")
         #expect(shown == "C", "it is where that one was")
-        delete("C")
+        desk.delete("C")
         #expect(shown == "A", "there is none after it")
-        delete(first)
+        desk.delete(first)
         #expect(names == ["A"] && shown == "A", "the last one stays")
         #expect(stored() == ["A"])
     }

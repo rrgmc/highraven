@@ -6,11 +6,12 @@ import SwiftUI
 struct SessionsForm: View {
     let state: BoardState
     @Binding var settings: SessionListSettings
+    var start = FormTab.filter(.state)
     @Environment(\.symbolLook) private var symbolLook
     @Environment(\.parts) private var parts
 
     var body: some View {
-        FilterForm(state: state, filter: $settings.filter, ownTitle: "View") {
+        FilterForm(state: state, filter: $settings.filter, ownTitle: "View", chosen: start) {
             groups
             order
             Section {
