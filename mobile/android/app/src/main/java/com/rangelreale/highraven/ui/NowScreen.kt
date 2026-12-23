@@ -201,7 +201,7 @@ private fun ShortRow(session: Session, onOpen: () -> Unit, modifier: Modifier = 
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Dot(toneOf(session).shades.mark)
+        Dot(toneOf(session).shades.mark, isSquare = Texts.badge(session) != Texts.state(session))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(titleOf(session), style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
             SmallText(text(), maxLines = 2)

@@ -3,6 +3,7 @@
 #include "collector/Migrations.h"
 #include "platform/core/SystemChanges.h"
 
+#include <QJsonArray>
 #include <QJsonDocument>
 #include <QSqlError>
 #include <QSqlQuery>
@@ -44,6 +45,7 @@ const QString kWatchedKinds = u"watched_kinds"_s;
 const QString kCategoriesFrom = u"categories_from"_s;
 const QString kMarksChanged = u"marks_changed"_s;
 const QString kMarksFetched = u"marks_fetched"_s;
+const QString kLooks = u"pill_looks"_s;
 
 // notices.phones (collector/Migrations.cpp, 13).
 const QString kPhonesGet = u""_s;
@@ -359,7 +361,8 @@ void Store::setProjectCategory(const QString &project, qint64 categoryId)
         {project, categoryId});
 }
 
-void Store::replaceCopied(const Categories &categories, const QHash<QString, QString> &accountNames)
+void Store::replaceCopied(const Categories &categories, const QHash<QString, QString> &accountNames,
+                          const PillLooks &looks)
 {
     // The foreign keys take the categories off the sessions, and the projects' defaults with them.
     run(u"UPDATE sessions SET category_manual = 0 WHERE category_id IS NOT NULL"_s);
@@ -375,6 +378,7 @@ void Store::replaceCopied(const Categories &categories, const QHash<QString, QSt
     run(u"DELETE FROM account_names"_s);
     for (auto it = accountNames.cbegin(); it != accountNames.cend(); ++it)
         setAccountName(it.key(), it.value());
+    setLooks(looks);
 }
 
 QString Store::categoriesFrom() const
@@ -405,6 +409,17 @@ void Store::setAccountName(const QString &id, const QString &name)
     run(u"INSERT INTO account_names (id, name) VALUES (?, ?) "
         "ON CONFLICT(id) DO UPDATE SET name = excluded.name"_s,
         {id, name});
+}
+
+PillLooks Store::looks() const
+{
+    return PillLooks::fromJson(QJsonDocument::fromJson(setting(kLooks).toUtf8()).array());
+}
+
+void Store::setLooks(const PillLooks &looks)
+{
+    setSetting(kLooks,
+               QString::fromUtf8(QJsonDocument(looks.toJson()).toJson(QJsonDocument::Compact)));
 }
 
 qint64 Store::addNotice(const Notice &notice, bool phonesWait)

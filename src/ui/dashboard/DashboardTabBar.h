@@ -23,6 +23,8 @@ public:
     QString dashboardAt(int index) const;                    // empty for no tab
     int indexOf(const QString &dashboard) const;             // -1 for none
     QStringList dashboards() const;
+    // Whether their menu offers the filter of a dashboard: only with a collector's sessions.
+    void setFilterable(bool isFilterable) { m_isFilterable = isFilterable; }
 
     QSize minimumSizeHint() const override;
 
@@ -30,6 +32,7 @@ signals:
     void newRequested();
     void newStandardRequested();
     void detailsRequested(int index); // also a double click
+    void filterRequested(int index);
     void duplicateRequested(int index);
     void detachRequested(int index);
     void exportRequested(int index);
@@ -47,6 +50,7 @@ protected:
 private:
     QTimer m_open;
     int m_held = -1; // the tab under the drag
+    bool m_isFilterable = false;
 };
 
 } // namespace highraven

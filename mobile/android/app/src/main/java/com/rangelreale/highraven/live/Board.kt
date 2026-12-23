@@ -1,6 +1,7 @@
 package com.rangelreale.highraven.live
 
 import com.rangelreale.highraven.meaning.ActivityPage
+import com.rangelreale.highraven.meaning.ChosenLook
 import com.rangelreale.highraven.meaning.FeedQuery
 import com.rangelreale.highraven.meaning.Fingerprint
 import com.rangelreale.highraven.meaning.HoursDay
@@ -56,6 +57,26 @@ interface Board {
      * session elsewhere. [state] changes when the collector tells of it, before or after this answers.
      */
     suspend fun change(collector: Fingerprint, sessionId: String, change: SessionChange): ChangeAnswer
+
+    /** Asks once for another look of a pill, for everyone who uses [collector]. [state] changes as after [change]. */
+    suspend fun setLook(collector: Fingerprint, chosen: ChosenLook): LookAnswer
+}
+
+enum class LookAnswer {
+    /** It is made. The stream tells of it. */
+    Done,
+
+    /** A secondary copies the looks from its primary, where they are changed. */
+    ReadOnly,
+
+    /** The collector has no looks, or takes none from a phone yet. */
+    TooOld,
+
+    /** It answered with another error. */
+    Refused,
+
+    /** Whether it was made is not known when the connection broke after it was sent. */
+    NoAnswer,
 }
 
 sealed interface HoursAnswer {

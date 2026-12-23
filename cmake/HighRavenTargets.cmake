@@ -192,7 +192,7 @@ function(highraven_add_test test)
     # of its waits.
     target_include_directories(${test} PRIVATE ${PROJECT_SOURCE_DIR}/tests)
     # Two macros with the folders of each test, which no two tests could share a precompiled header
-    # with. Without them QFINDTESTDATA looks beside the test's source file.
+    # with. Without them QFINDTESTDATA fails under ccache: give a test its folder in a macro of its own.
     set_target_properties(${test} PROPERTIES QT_SKIP_DEFAULT_TESTCASE_DIRS ON)
     highraven_compile_options(${test})
     # TAP: the plain logger prints nothing to a pipe on Windows.

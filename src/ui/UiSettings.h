@@ -1,5 +1,7 @@
 #pragma once
 
+#include "ui/data/SymbolLook.h"
+
 #include <QKeySequence>
 #include <QString>
 
@@ -13,6 +15,7 @@ struct UiSettings {
     bool closeToTray = true;
     bool minimiseToTray = false; // a minimised window leaves the taskbar or the Dock
     QKeySequence globalKey = {}; // shows or hides the app from any program
+    SymbolLook symbols = {};     // in every session list
 
     // The icon is there only while something hides to it.
     bool needsTray() const { return closeToTray || minimiseToTray || !globalKey.isEmpty(); }

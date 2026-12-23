@@ -370,7 +370,8 @@ private slots:
             hasLeftOneOut |= pills.size() < 4;
             for (const RowPart &part :
                  delegate->arrange(indexOf(list(), "Second"), width, width, style).parts) {
-                if (part.kind == RowPart::Kind::Icon) {
+                // The line of its repository has one of its own.
+                if (part.kind == RowPart::Kind::Icon && part.icon != icons::Icon::Branch) {
                     hasOnlyIcon = true;
                     QVERIFY(pills.empty());
                     QCOMPARE(part.icon, icons::Icon::AgentClaude);
@@ -721,10 +722,7 @@ private slots:
         session.state = SessionState::Working;
         session.tasks.last().status = Status::InProgress;
         QVERIFY(texts().contains("2/3"));
-        QMenu menu;
-        panel->addMenuActions(&menu);
-        actionOf(menu, "Current Steps")->trigger();
-        QCOMPARE(panel->settings().value("tasks"), QJsonValue(false));
+        panel->setSettings({{"tasks", false}});
         shown = texts();
         QVERIFY(!shown.contains("2/3") && shown.contains("Something was done."));
     }
@@ -755,15 +753,54 @@ private slots:
         const RowDrawing with = arranged();
         QVERIFY(shows(with, "feature-branch"));
 
-        QMenu menu;
-        panel->addMenuActions(&menu);
-        actionOf(menu, "Repositories")->trigger();
-        QCOMPARE(panel->settings().value("repositories"), QJsonValue(false));
+        panel->setSettings({{"repositories", false}});
         const RowDrawing without = arranged();
         QVERIFY(!shows(without, "feature-branch"));
         QVERIFY(without.height < with.height);
         QCOMPARE(delegate->heightOf(indexOf(list(), "Second"), 800, delegate->styleOf(*list())),
                  without.height);
+
+        // Folded for every list: as if this one had them off, but its settings stay.
+        panel->setSettings({});
+        QCOMPARE(arranged().height, with.height);
+        const QJsonObject settings = panel->settings();
+        live->data().setFoldsBranches(true);
+        const RowDrawing folded = arranged();
+        QVERIFY(!shows(folded, "feature-branch"));
+        QCOMPARE(folded.height, without.height);
+        QCOMPARE(panel->settings(), settings);
+        live->data().setFoldsBranches(false);
+        QVERIFY(shows(arranged(), "feature-branch"));
+    }
+
+    // Its line is set apart from the title and the summary: an icon goes first.
+    void repositoryLine()
+    {
+        start();
+        Session session = live->data().find(two->key())->session;
+        session.lastPromptAt = live->now() - std::chrono::minutes(5);
+        Repo repo;
+        repo.dir = ".";
+        repo.repo = "github.com/example/shop";
+        repo.branch = "feature-branch";
+        repo.touchedAt = live->now();
+        session.repos = {repo};
+        live->data().put(session);
+        QCoreApplication::processEvents();
+        const auto *delegate = qobject_cast<RowDelegate *>(list()->itemDelegate());
+        const RowDrawing drawing =
+            delegate->arrange(indexOf(list(), "Second"), 800, 800, delegate->styleOf(*list()));
+        const auto name = std::ranges::find_if(drawing.parts, [](const RowPart &part) {
+            return part.text.contains("feature-branch");
+        });
+        QVERIFY(name != drawing.parts.end() && name != drawing.parts.begin());
+        const RowPart &icon = *std::prev(name);
+        QCOMPARE(icon.kind, RowPart::Kind::Icon);
+        QCOMPARE(icon.icon, icons::Icon::Branch);
+        const auto leftmost = std::ranges::min_element(
+            drawing.parts, {}, [](const RowPart &part) { return part.rect.left(); });
+        QVERIFY(icon.rect.left() > leftmost->rect.left()); // where the title's line starts
+        QVERIFY(name->rect.left() > icon.rect.right());
     }
 
     // Without the repositories, the pull requests and checks are in the lines that are there
@@ -813,15 +850,10 @@ private slots:
         const auto bars = [](const RowDrawing &drawing) {
             return std::ranges::count(drawing.parts, RowPart::Kind::Segments, &RowPart::kind);
         };
-        const auto toggle = [&](const QString &name) {
-            QMenu menu;
-            panel->addMenuActions(&menu);
-            actionOf(menu, name)->trigger();
-        };
         const RowDrawing with = arranged(1000);
         QVERIFY(partOf(with, "#7").rect.top() > partOf(with, "Second").rect.bottom());
 
-        toggle("Repositories");
+        panel->setSettings({{"repositories", false}, {"pulls", true}});
         for (const int width : {1000, 500}) {
             const RowDrawing beside = arranged(width);
             QVERIFY(partOf(beside, "feature-branch").text.isEmpty());
@@ -853,10 +885,9 @@ private slots:
 
         // And the other way round: the repositories alone.
         session.forge[0].pulls = {pull(7, "open")};
-        toggle("Pull Requests");
-        QCOMPARE(panel->settings().value("pulls"), QJsonValue(false));
+        panel->setSettings({{"repositories", false}, {"pulls", false}});
         QVERIFY(partOf(arranged(1000), "#7").text.isEmpty());
-        toggle("Repositories");
+        panel->setSettings({{"pulls", false}});
         const RowDrawing places = arranged(1000);
         QVERIFY(partOf(places, "#7").text.isEmpty());
         QVERIFY(!partOf(places, "feature-branch").text.isEmpty());

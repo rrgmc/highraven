@@ -43,17 +43,17 @@ import com.rangelreale.highraven.meaning.HoursRequest
 import com.rangelreale.highraven.meaning.HoursSettings
 import java.time.Duration
 
-/** The desktop's "Filter and view" with its card "Time". What it has in tooltips stands under each. */
+/** The desktop's "Filter and view" with its tab "Time". What it has in tooltips stands under each. */
 @Composable
 internal fun HoursForm(desk: HoursDesk, state: BoardState, settings: HoursSettings, onChange: ((HoursSettings) -> HoursSettings) -> Unit) =
     Column(Modifier.fillMaxSize()) {
         fun count(how: (HoursCount) -> HoursCount) = onChange { it.copy(count = how(it.count)) }
-        Reading(Modifier.weight(1f)) {
-            FilterFields(state, settings.filter) { how -> onChange { it.copy(filter = how(it.filter)) } }
-            FormSection(stringResource(R.string.form_view)) {
-                SwitchRow(stringResource(R.string.form_machine), settings.showsMachine) { isOn -> onChange { it.withMachine(isOn) } }
-            }
-            FormSection(stringResource(R.string.form_time)) {
+        val filters = filterTabs(state, settings.filter, { how -> onChange { it.copy(filter = how(it.filter)) } })
+        val view = FormTab(R.string.form_view) {
+            SwitchRow(stringResource(R.string.form_machine), settings.showsMachine) { isOn -> onChange { it.withMachine(isOn) } }
+        }
+        val time = FormTab(R.string.form_time) {
+            Column {
                 val counted = settings.count
                 ChoiceRow(
                     stringResource(R.string.form_count),
@@ -82,6 +82,7 @@ internal fun HoursForm(desk: HoursDesk, state: BoardState, settings: HoursSettin
                 Hint(R.string.form_least_hint)
             }
         }
+        FormTabs(filters + view + time, Modifier.weight(1f))
         WhatCounts(desk, state, settings)
     }
 

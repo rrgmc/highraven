@@ -1,13 +1,13 @@
 #include "ui/panels/SessionListPanel.h"
 
 #include "ui/data/Texts.h"
+#include "ui/rows/FieldPills.h"
 #include "ui/rows/RowListView.h"
 #include "ui/rows/SessionDelegate.h"
 #include "ui/sessions/PanelSettingsDialog.h"
 #include "ui/sessions/SessionCommands.h"
 #include "ui/sessions/SessionWindows.h"
 
-#include <QActionGroup>
 #include <QGuiApplication>
 #include <QMenu>
 
@@ -70,6 +70,8 @@ SessionListPanel::SessionListPanel(const PanelServices &services, QWidget *paren
     const auto repaint = [this] { m_view->viewport()->update(); };
     connect(&services.data, &CollectorData::clockTicked, this, repaint);
     connect(&services.data, &CollectorData::stateChanged, this, repaint);
+    connect(&services.data, &CollectorData::symbolLookChanged, this, repaint);
+    connect(&services.data, &CollectorData::looksChanged, this, repaint);
     // One row can make the columns of all wider.
     connect(m_model, &RowModel::updated, this, repaint);
 }
@@ -91,13 +93,11 @@ QString SessionListPanel::counts() const
                : all;
 }
 
-void SessionListPanel::editSettings()
+void SessionListPanel::edit()
 {
-    PanelSettingsDialog dialog(collector(), m_model->settings(),
-                               SessionListSettings::fromJson(saved()), window());
-    if (dialog.exec() != QDialog::Accepted)
-        return;
-    change(dialog.settings().toJson(), dialog.isToSave() ? Keep::Saved : Keep::UntilTheEnd);
+    PanelSettingsDialog dialog(collector(), m_model->settings(), window(), look());
+    if (dialog.exec() == QDialog::Accepted)
+        take(dialog, dialog.settings().toJson());
 }
 
 DataPanel::Message SessionListPanel::emptyMessage() const
@@ -108,32 +108,19 @@ DataPanel::Message SessionListPanel::emptyMessage() const
         return {tr("No session has \u201C%1\u201D").arg(collector().search().text()),
                 tr("Searched in the sessions that the filter lets in."), false};
     if (wholeFilter().isEmpty())
-        return {tr("No sessions"), tr("The ended ones are hidden."), true};
+        return {tr("No sessions"), tr("The archived ones are hidden."), true};
     return {};
 }
 
 void SessionListPanel::collapse(const QString &path, bool isCollapsed)
 {
     m_model->setCollapsed(path, isCollapsed);
-    saveAtOnce(u"collapsed"_s);
+    emit settingsChanged();
 }
 
 void SessionListPanel::pin(const QString &path, bool isPinned)
 {
     m_model->setPinned(path, isPinned);
-    saveAtOnce(u"pinned"_s);
-}
-
-// At once, and nothing else with it: which groups are open, or pinned, is no choice to think about
-// twice.
-void SessionListPanel::saveAtOnce(const QString &key)
-{
-    QJsonObject kept = saved();
-    if (const QJsonValue value = settings().value(key); value.isUndefined())
-        kept.remove(key);
-    else
-        kept.insert(key, value);
-    setSaved(kept);
     emit settingsChanged();
 }
 
@@ -180,6 +167,10 @@ void SessionListPanel::fillMenu(QMenu *menu, const QModelIndex &index)
         pinned->setChecked(row->isPinned);
         if (row->level == GroupLevel::Project)
             SessionCommands::addProjectCategory(menu, collector(), row->value);
+        if (!row->value.isEmpty() &&
+            (row->level == GroupLevel::Project || row->level == GroupLevel::Machine ||
+             row->level == GroupLevel::Account || row->level == GroupLevel::Agent))
+            SessionCommands::addLooks(menu, collector(), {{row->level, row->value}});
         menu->addSeparator();
     } else if (row) {
         const QList<SessionPointer> sessions = selected();
@@ -198,72 +189,21 @@ void SessionListPanel::fillMenu(QMenu *menu, const QModelIndex &index)
             SessionCommands::addProjectCategory(menu, collector(),
                                                 sessions.first()->session.project);
         SessionCommands::addArchive(menu, collector(), sessions);
+        if (sessions.size() == 1)
+            SessionCommands::addLooks(menu, collector(),
+                                      FieldPills::fieldsOf(sessions.first()->session));
         menu->addSeparator();
     }
     if (!m_model->settings().group.isEmpty()) {
         const auto all = [&](const QString &text, bool areCollapsed) {
             menu->addAction(text, this, [this, areCollapsed] {
                 m_model->setAllCollapsed(areCollapsed);
-                saveAtOnce(u"collapsed"_s);
+                emit settingsChanged();
             });
         };
         all(tr("Expand All Groups"), false);
         all(tr("Collapse All Groups"), true);
     }
-    SessionCommands::addManage(menu, collector());
-}
-
-void SessionListPanel::addMenuActions(QMenu *menu)
-{
-    QAction *edit = menu->addAction(tr("Filter and Groups..."), this, [this] { editSettings(); });
-    edit->setObjectName(u"editFilter"_s);
-
-    const SessionListSettings &settings = m_model->settings();
-    QMenu *order = menu->addMenu(tr("Order"));
-    auto *group = new QActionGroup(order);
-    for (const SessionOrder choice : kSessionOrders) {
-        QAction *action = order->addAction(nameOf(choice), this, [this, choice] {
-            SessionListSettings changed = m_model->settings();
-            changed.order = choice;
-            change(changed.toJson());
-        });
-        action->setCheckable(true);
-        action->setChecked(settings.order == choice);
-        group->addAction(action);
-    }
-    if (canReverse(settings.order)) {
-        order->addSeparator();
-        auto *directions = new QActionGroup(order);
-        for (const bool reversed : {false, true}) {
-            QAction *action =
-                order->addAction(directionName(settings.order, reversed), this, [this, reversed] {
-                    SessionListSettings changed = m_model->settings();
-                    changed.reversed = reversed;
-                    change(changed.toJson());
-                });
-            action->setObjectName(reversed ? u"orderReversed"_s : u"orderForward"_s);
-            action->setCheckable(true);
-            action->setChecked(settings.reversed == reversed);
-            directions->addAction(action);
-        }
-    }
-    const auto add = [&](const QString &text, bool SessionListSettings::*member) {
-        QAction *action = menu->addAction(text, this, [this, member] {
-            SessionListSettings changed = m_model->settings();
-            changed.*member = !(changed.*member);
-            change(changed.toJson());
-        });
-        action->setCheckable(true);
-        action->setChecked(settings.*member);
-    };
-    add(tr("Current Steps"), &SessionListSettings::tasks);
-    add(tr("Summaries"), &SessionListSettings::summaries);
-    add(tr("Repositories"), &SessionListSettings::repositories);
-    add(tr("Pull Requests"), &SessionListSettings::pulls);
-    add(tr("Ended Sessions"), &SessionListSettings::ended);
-    add(tr("Archived Sessions"), &SessionListSettings::archived);
-    addSaveActions(menu);
-    SessionCommands::addManage(menu, collector());
 }
 
 } // namespace highraven

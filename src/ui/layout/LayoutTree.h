@@ -21,16 +21,11 @@ struct Panel {
     QString id;           // unique in its dashboard, and never changed
     QString type;         // of a PanelType; a type this version does not know is kept as it is
     QString title;        // the user's own, or empty
-    QJsonObject settings; // the saved ones; only the panel's type understands them
+    QJsonObject settings; // only the panel's type understands them
     QString colour{};     // "#4a7bd0" for the border and the header, or empty for the usual ones
 
     // Keys this version does not know, written back unchanged.
     QJsonObject extra{};
-
-    // What the user changed and did not save. Never written, so a start shows the saved settings.
-    std::optional<QJsonObject> unsaved{};
-
-    const QJsonObject &shownSettings() const { return unsaved ? *unsaved : settings; }
 
     friend bool operator==(const Panel &a, const Panel &b) = default;
 };

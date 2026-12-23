@@ -10,9 +10,6 @@
 namespace highraven
 {
 
-// Whether both let the same sessions in, whatever the order of their values.
-bool isSame(const SessionFilter &a, const SessionFilter &b);
-
 // The filter in the format of a file, with the keys of `stored` that this version does not know.
 QJsonObject filterToJson(const SessionFilter &filter, const QJsonObject &stored);
 
@@ -44,8 +41,6 @@ struct FilterSettings {
     static FilterSettings fromJson(const QJsonObject &json);
     QJsonObject toJson() const;
 };
-// Whether both show the same.
-bool isSame(const FilterSettings &a, const FilterSettings &b);
 
 // Finish: what may end soonest, by Session::timeLeft(), and then those that it cannot tell of.
 enum class SessionOrder { NeedsInput, Status, Finish, LastActivity, Start, Title };
@@ -74,7 +69,8 @@ struct SessionListSettings {
     bool repositories = true; // the repositories and branches under a session
     // Its pull requests and checks: under it with their repositories, or beside its title without.
     bool pulls = true;
-    bool ended = true;
+    bool context = true; // how full its context is
+    bool times = true;   // how long it worked, and how long ago it was active
     bool archived = false;
     QStringList collapsed; // the paths of groups; the newest last
     QStringList pinned;    // the paths of groups that go before the others at their level
@@ -87,8 +83,5 @@ struct SessionListSettings {
     static SessionListSettings fromJson(const QJsonObject &json);
     QJsonObject toJson() const;
 };
-// Whether both show the same. Which groups are collapsed or pinned does not count: both are
-// saved as soon as they change.
-bool isSame(const SessionListSettings &a, const SessionListSettings &b);
 
 } // namespace highraven

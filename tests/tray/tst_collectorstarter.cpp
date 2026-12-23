@@ -1,10 +1,13 @@
 // The collector that the app starts, finds, starts again and stops, with the real programs.
+#include "TestCollector.h"
 #include "platform/channel/ProgramChannel.h"
 #include "platform/channel/StopProgram.h"
 #include "platform/core/AppPaths.h"
 #include "platform/core/PrivateFiles.h"
+#include "platform/core/ProcessIdentity.h"
 #include "support/Program.h"
 #include "support/TestFolder.h"
+#include "support/TestLimits.h"
 #include "support/Wait.h" // above the first QTRY_*
 #include "tray/CollectorStarter.h"
 
@@ -12,6 +15,7 @@
 #include <QFile>
 #include <QSignalSpy>
 
+#include <algorithm>
 #include <memory>
 #include <vector>
 
@@ -20,6 +24,8 @@ using namespace std::chrono_literals;
 using namespace Qt::StringLiterals;
 
 using State = CollectorStarter::State;
+using testing::LeftOver;
+using testing::TestStarter;
 
 namespace
 {
@@ -77,17 +83,6 @@ private:
     std::vector<Seen> m_seen;
 };
 
-// Stops whatever collector is left in the folder, as a failed test can leave one that is nobody's
-// child, and the folder cannot go while it runs on Windows.
-struct LeftOver {
-    AppPaths paths;
-    ~LeftOver()
-    {
-        QString error;
-        stopProgram(paths, App::Collector, &error);
-    }
-};
-
 bool stopAndWait(CollectorStarter &starter, QString *error)
 {
     QSignalSpy stopped(&starter, &CollectorStarter::stopped);
@@ -110,6 +105,13 @@ void writeConfig(const AppPaths &paths, const QByteArray &content)
     QFile file(paths.configFile(App::Collector));
     QVERIFY(file.open(QIODevice::WriteOnly | QIODevice::Truncate));
     file.write(content);
+}
+
+// The number that follows `word` in what the stand-in for the app said, or 0.
+qint64 idAfter(const QByteArray &word, const QByteArray &said)
+{
+    const qsizetype at = said.indexOf(word);
+    return at < 0 ? 0 : said.mid(at + word.size()).split('\n').first().trimmed().toLongLong();
 }
 
 bool hasThreadSanitizer()
@@ -141,6 +143,7 @@ private slots:
     void usesOneThatRuns();
     void startsOneWhenTheFoundOneEnds();
     void outlivesTheAppThatIsKilled();
+    void endsWithATestThatRunsOutOfTime();
     void leavesAServiceAlone();
     void saysWhenTheProgramIsMissing();
     void stopsOnItsEnd();
@@ -155,7 +158,7 @@ void CollectorStarterTest::startsAndStops()
     const TestFolder folder;
     const AppPaths paths(folder.path());
     const LeftOver left{paths};
-    CollectorStarter starter(paths, quickOptions());
+    TestStarter starter(paths, quickOptions());
     QCOMPARE(starter.state(), State::Off);
 
     starter.start();
@@ -187,7 +190,7 @@ void CollectorStarterTest::startsAKilledCollectorAgain()
     const TestFolder folder;
     const AppPaths paths(folder.path());
     const LeftOver left{paths};
-    CollectorStarter starter(paths, quickOptions());
+    TestStarter starter(paths, quickOptions());
     const Watcher watcher(starter);
     starter.start();
     QTRY_COMPARE_WITH_TIMEOUT(starter.state(), State::Running, kLimitMs);
@@ -218,7 +221,7 @@ void CollectorStarterTest::waitsLongerEachTime()
     const AppPaths paths(folder.path());
     const LeftOver left{paths};
     writeConfig(paths, "{\"rules\": ");
-    CollectorStarter starter(paths, quickOptions());
+    TestStarter starter(paths, quickOptions());
     const Watcher watcher(starter);
     starter.start();
     QTRY_COMPARE_WITH_TIMEOUT(watcher.waits().size(), std::size_t(4), kLimitMs);
@@ -249,7 +252,7 @@ void CollectorStarterTest::beginsAnewAfterACalm()
     writeConfig(paths, "{\"rules\": ");
     CollectorStarter::Options options = quickOptions();
     options.calm = 0ms;
-    CollectorStarter starter(paths, options);
+    TestStarter starter(paths, options);
     const Watcher watcher(starter);
     starter.start();
     QTRY_COMPARE_WITH_TIMEOUT(watcher.waits().size(), std::size_t(3), kLimitMs);
@@ -270,7 +273,7 @@ void CollectorStarterTest::usesOneThatRuns()
     collector.start();
     QVERIFY2(collector.waitForOutput("running for"), collector.errorOutput().constData());
 
-    CollectorStarter starter(paths, quickOptions());
+    TestStarter starter(paths, quickOptions());
     starter.start();
     QCOMPARE(starter.state(), State::Found);
     QTRY_COMPARE_WITH_TIMEOUT(starter.processId(), collector.process().processId(), kLimitMs);
@@ -299,7 +302,7 @@ void CollectorStarterTest::startsOneWhenTheFoundOneEnds()
     collector.start();
     QVERIFY2(collector.waitForOutput("running for"), collector.errorOutput().constData());
 
-    CollectorStarter starter(paths, quickOptions());
+    TestStarter starter(paths, quickOptions());
     const Watcher watcher(starter);
     starter.start();
     QTRY_COMPARE_WITH_TIMEOUT(starter.processId(), collector.process().processId(), kLimitMs);
@@ -323,17 +326,19 @@ void CollectorStarterTest::outlivesTheAppThatIsKilled()
     Program app(QString(), {folder.path(), collectorProgram()});
     app.process().setProgram(QStringLiteral(HIGHRAVEN_STARTER_APP));
     app.start();
-    QVERIFY2(app.waitForOutput("running "), app.errorOutput().constData());
-    const QList<QByteArray> said = app.output().trimmed().split(' ');
-    const qint64 id = said.value(1).toLongLong();
+    // From its start on, as this test can run out of time before it answers.
+    QVERIFY2(app.waitForOutput("\n"), app.errorOutput().constData());
+    const qint64 id = idAfter("started ", app.output());
     QVERIFY(id != 0);
+    testing::endWithTheTest(id);
+    QVERIFY2(app.waitForOutput("running "), app.errorOutput().constData());
 
     QVERIFY(app.kill());
     const auto status = askProgram(paths, App::Collector, {{"do"_L1, "status"_L1}}, 30s);
     QVERIFY(status);
     QCOMPARE(status->value("pid"_L1).toInteger(), id);
 
-    CollectorStarter starter(paths, quickOptions());
+    TestStarter starter(paths, quickOptions());
     starter.start();
     QCOMPARE(starter.state(), State::Found);
     QTRY_COMPARE_WITH_TIMEOUT(starter.processId(), id, kLimitMs);
@@ -341,7 +346,32 @@ void CollectorStarterTest::outlivesTheAppThatIsKilled()
     QVERIFY(stopAndWait(starter, &error));
     QCOMPARE(error, QString());
     QVERIFY(!isProgramRunning(paths, App::Collector));
+    testing::forgetProgram(id);
     QVERIFY(isClosedProperly(paths));
+}
+
+// Of the tests themselves: one that runs out of time exits without its destructors, and the
+// collector that it started would run on for good.
+void CollectorStarterTest::endsWithATestThatRunsOutOfTime()
+{
+    const TestFolder folder;
+    const LeftOver left{AppPaths(folder.path())};
+    Program test(QString(), {folder.path(), collectorProgram()});
+    test.process().setProgram(QStringLiteral(HIGHRAVEN_STARTER_APP));
+    QProcessEnvironment environment = QProcessEnvironment::systemEnvironment();
+    // Time enough to start it on a busy machine.
+    environment.insert(u"HIGHRAVEN_TEST_LIMIT"_s,
+                       QString::number(std::max(1, int(5 * testing::timeScale()))));
+    test.process().setProcessEnvironment(environment);
+    test.start();
+    QVERIFY2(test.waitForOutput("\n"), test.errorOutput().constData());
+    const qint64 id = idAfter("started ", test.output());
+    QVERIFY(id != 0);
+    QVERIFY(test.process().state() == QProcess::NotRunning ||
+            test.process().waitForFinished(testing::waitLimitMs()));
+    const QByteArray said = test.errorOutput();
+    QVERIFY2(said.contains("Ended 1 programs"), said.constData());
+    QTRY_VERIFY_WITH_TIMEOUT(lookAtProcess(id).state != ProcessState::Running, kLimitMs);
 }
 
 void CollectorStarterTest::leavesAServiceAlone()
@@ -351,7 +381,7 @@ void CollectorStarterTest::leavesAServiceAlone()
     const LeftOver left{paths};
     CollectorStarter::Options options = quickOptions();
     options.hasService = [] { return true; };
-    CollectorStarter starter(paths, options);
+    TestStarter starter(paths, options);
     starter.start();
     QCOMPARE(starter.state(), State::Service);
     QTest::qWait(300); // to see that nothing happens
@@ -371,7 +401,7 @@ void CollectorStarterTest::saysWhenTheProgramIsMissing()
     const TestFolder folder;
     CollectorStarter::Options options = quickOptions();
     options.program = folder.filePath(u"nothing"_s);
-    CollectorStarter starter(AppPaths(folder.path()), options);
+    TestStarter starter(AppPaths(folder.path()), options);
     starter.start();
     QTRY_COMPARE_WITH_TIMEOUT(starter.state(), State::Waiting, kLimitMs);
     QVERIFY2(starter.reason().startsWith("cannot start "_L1), qPrintable(starter.reason()));
@@ -388,7 +418,7 @@ void CollectorStarterTest::stopsOnItsEnd()
     const AppPaths paths(folder.path());
     const LeftOver left{paths};
     {
-        CollectorStarter starter(paths, quickOptions());
+        TestStarter starter(paths, quickOptions());
         starter.start();
         QTRY_COMPARE_WITH_TIMEOUT(starter.state(), State::Running, kLimitMs);
     }
@@ -402,7 +432,7 @@ void CollectorStarterTest::stopsAtASignOut()
     const TestFolder folder;
     const AppPaths paths(folder.path());
     const LeftOver left{paths};
-    CollectorStarter starter(paths, quickOptions());
+    TestStarter starter(paths, quickOptions());
     QSignalSpy stopped(&starter, &CollectorStarter::stopped);
     starter.start();
     QTRY_COMPARE_WITH_TIMEOUT(starter.state(), State::Running, kLimitMs);
@@ -418,7 +448,7 @@ void CollectorStarterTest::stopsAtASignOut()
     writeConfig(paths, "{\"rules\": ");
     CollectorStarter::Options options = quickOptions();
     options.pauses = {std::chrono::minutes(5)};
-    CollectorStarter waiting(paths, options);
+    TestStarter waiting(paths, options);
     waiting.start();
     QTRY_COMPARE_WITH_TIMEOUT(waiting.state(), State::Waiting, kLimitMs);
     QVERIFY(waiting.stopNow(30s));
@@ -431,7 +461,7 @@ void CollectorStarterTest::stopsOneThatStillStartsAtASignOut()
     const TestFolder folder;
     const AppPaths paths(folder.path());
     const LeftOver left{paths};
-    CollectorStarter starter(paths, quickOptions());
+    TestStarter starter(paths, quickOptions());
     starter.start();
     QTRY_VERIFY_WITH_TIMEOUT(isProgramRunning(paths, App::Collector), kLimitMs);
     QVERIFY(starter.stopNow(30s));
@@ -447,7 +477,7 @@ void CollectorStarterTest::stopsAFoundOneAtASignOut()
     Program collector(kCollector, {u"--data"_s, folder.path(), u"run"_s, u"storing"_s});
     collector.start();
     QVERIFY2(collector.waitForOutput("running for"), collector.errorOutput().constData());
-    CollectorStarter starter(paths, quickOptions());
+    TestStarter starter(paths, quickOptions());
     starter.start();
     QCOMPARE(starter.state(), State::Found);
     QVERIFY(starter.stopNow(30s));
@@ -465,14 +495,14 @@ void CollectorStarterTest::endsOneThatTakesTooLongAtASignOut()
     const AppPaths paths(folder.path());
     const LeftOver left{paths};
     {
-        CollectorStarter starter(paths, quickOptions());
+        TestStarter starter(paths, quickOptions());
         starter.start();
         QTRY_COMPARE_WITH_TIMEOUT(starter.state(), State::Running, kLimitMs);
         QVERIFY(starter.stopNow(0ms));
         QCOMPARE(starter.state(), State::Off);
         QVERIFY(!isProgramRunning(paths, App::Collector));
     }
-    CollectorStarter again(paths, quickOptions());
+    TestStarter again(paths, quickOptions());
     again.start();
     QTRY_COMPARE_WITH_TIMEOUT(again.state(), State::Running, kLimitMs);
     QVERIFY(again.stopNow(30s));

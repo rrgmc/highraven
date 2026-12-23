@@ -57,8 +57,7 @@ fun sessionListOf(
 ): SessionList {
     val shown = sessions
         .filter {
-            (settings.archived || !it.isArchived) && (settings.ended || it.state != SessionState.Ended) &&
-                settings.filter.matches(it, now) && search.matches(it)
+            (settings.archived || !it.isArchived) && settings.filter.matches(it, now) && search.matches(it)
         }
         .sortedWith(orderOf(settings, now))
     val categoryRanks = categories.categories.withIndex().associate { (index, category) -> category.id to index }

@@ -152,6 +152,7 @@ void Board::load()
 {
     m_categories = m_store.categories();
     m_accountNames = m_store.accountNames();
+    m_looks = m_store.looks();
     m_logStart = m_store.logStart();
     const QList<Store::StoredSession> stored = m_store.sessions();
     for (const Store::StoredSession &session : stored) {
@@ -920,7 +921,8 @@ void Board::setProjectCategory(const QString &project, qint64 categoryId)
 }
 
 void Board::takeCopy(const Categories &categories, const QHash<QString, QString> &accountNames,
-                     const QString &from, const std::function<void()> &inTransaction)
+                     const PillLooks &looks, const QString &from,
+                     const std::function<void()> &inTransaction)
 {
     const bool isSamePrimary = m_store.categoriesFrom() == from;
     const auto copiedId = [&](qint64 ownId) -> qint64 {
@@ -955,7 +957,7 @@ void Board::takeCopy(const Categories &categories, const QHash<QString, QString>
     }
     {
         Store::Transaction transaction(m_store);
-        m_store.replaceCopied(categories, accountNames);
+        m_store.replaceCopied(categories, accountNames, looks);
         for (const auto &[id, category] : kept) {
             if (category != 0)
                 m_store.setSessionCategory(id, true, category);
@@ -980,6 +982,7 @@ void Board::takeCopy(const Categories &categories, const QHash<QString, QString>
     QHash<QString, QString> names = m_store.accountNames();
     const bool isRenamed = names != m_accountNames;
     m_accountNames = std::move(names);
+    const bool hasNewLooks = std::exchange(m_looks, looks) != looks;
     QSet<QString> changed;
     for (const auto &[id, member] : m_members) {
         if (categoryOf(member) != before.at(id) ||
@@ -989,6 +992,8 @@ void Board::takeCopy(const Categories &categories, const QHash<QString, QString>
     emit categoriesChanged();
     if (isRenamed)
         emit accountNamesChanged();
+    if (hasNewLooks)
+        emit looksChanged();
     if (!changed.isEmpty())
         emit sessionsChanged(changed);
     if (isRenamed)
@@ -1078,6 +1083,21 @@ void Board::setAccountName(const QString &id, const QString &name)
     emit accountNamesChanged();
     emit sessionsChanged(sessions);
     emit activityChanged(); // its entries name the account
+}
+
+void Board::setLook(const ChosenLook &chosen)
+{
+    PillLooks looks = m_looks;
+    looks.set(chosen.field, chosen.value, chosen.look);
+    if (looks == m_looks)
+        return;
+    if (looks.size() > PillLooks::kMost) {
+        throw RequestError(RequestError::Kind::Invalid,
+                           u"there are %1 looks already"_s.arg(PillLooks::kMost));
+    }
+    m_store.setLooks(looks);
+    m_looks = std::move(looks);
+    emit looksChanged();
 }
 
 // The newest `limit` of `places` that are older than `before`.

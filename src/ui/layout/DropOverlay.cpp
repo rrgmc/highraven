@@ -365,6 +365,8 @@ bool DropOverlay::Private::onViewEvent(QEvent *event, const QPoint &offset)
         // and refuses it move by move instead. A drag refused here would go on
         // to the parent widgets, so a locked task cell would pass it to the
         // root dashboard around it, which decides by its own lock.
+        if (!view->editMode())
+            emit view->draggedOverLocked();
         if (!view->editMode()) {
             drag->acceptProposedAction();
             return true;

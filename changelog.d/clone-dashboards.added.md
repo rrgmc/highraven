@@ -1,1 +1,0 @@
-- A dashboard can be duplicated, with its layout, filter and panel settings: "Duplicate Dashboard" in the Dashboard menu and in a tab's menu, or "Duplicate" in the list of all dashboards.

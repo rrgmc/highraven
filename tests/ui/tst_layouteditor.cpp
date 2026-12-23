@@ -5,9 +5,9 @@
 #include "support/Wait.h"
 #include "ui/dashboard/DashboardStore.h"
 #include "ui/dashboard/LayoutEditor.h"
-#include "ui/dashboard/PanelDialog.h"
 #include "ui/layout/CellFactory.h"
 #include "ui/layout/LayoutView.h"
+#include "ui/panels/PanelDialog.h"
 
 #include <QJsonDocument>
 #include <QLineEdit>
@@ -215,32 +215,19 @@ private slots:
         QCOMPARE(panel({1}), QStringLiteral("b"));
     }
 
-    void setPanelDetails()
-    {
-        editor->setPanelDetails(work, "a", "Mine", "#3b82f6");
-        QCOMPARE(node({0}).panel->title, QStringLiteral("Mine"));
-        QCOMPARE(node({0}).panel->colour, QStringLiteral("#3b82f6"));
-        QVERIFY(!store->canUndo(work)); // not an edit of the layout
-
-        editor->setPanelDetails(work, "a", {}, {});
-        QVERIFY(node({0}).panel->title.isEmpty());
-        QVERIFY(node({0}).panel->colour.isEmpty());
-    }
-
     void panelDialog()
     {
-        PanelDialog dialog("Mine", "#EC4899", "running");
+        const PanelDialog dialog({"Mine", "#EC4899"});
         auto *title = dialog.findChild<QLineEdit *>("panelTitle");
         QVERIFY(title);
-        QCOMPARE(dialog.title(), QStringLiteral("Mine"));
-        QCOMPARE(dialog.colour(), QStringLiteral("#ec4899"));
-        QVERIFY(title->placeholderText().contains("running"));
+        QCOMPARE(dialog.look(), (PanelLook{"Mine", "#ec4899"}));
         title->setText("  Spaced  ");
-        QCOMPARE(dialog.title(), QStringLiteral("Spaced"));
+        QCOMPARE(dialog.look().title, QStringLiteral("Spaced"));
 
-        PanelDialog plain({}, {}, {});
-        QVERIFY(plain.title().isEmpty());
-        QVERIFY(plain.colour().isEmpty());
+        // Without a title nothing stands in for it.
+        const PanelDialog plain({});
+        QCOMPARE(plain.look(), PanelLook());
+        QVERIFY(plain.findChild<QLineEdit *>("panelTitle")->placeholderText().isEmpty());
     }
 
     // Drops
@@ -346,10 +333,10 @@ private slots:
                         [&](QWidget * /*cell*/) { return maximised; }});
 
         // Locked: what leaves the layout alone.
-        QCOMPARE(cellMenuTexts(view, {0}), (QStringList{"Title and Colour...", "Maximise"}));
+        QCOMPARE(cellMenuTexts(view, {0}), QStringList{"Maximise"});
         choose(view, "Maximise");
         QTRY_VERIFY(maximised);
-        QCOMPARE(cellMenuTexts(view, {0}), (QStringList{"Title and Colour...", "Restore"}));
+        QCOMPARE(cellMenuTexts(view, {0}), QStringList{"Restore"});
         // An empty cell has nothing then.
         QCOMPARE(cellMenuTexts(view, {1, 1, 1}), QStringList());
 

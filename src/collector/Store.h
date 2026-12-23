@@ -4,6 +4,7 @@
 #include "protocol/Category.h"
 #include "protocol/Event.h"
 #include "protocol/Notice.h"
+#include "protocol/PillLook.h"
 
 #include <QHash>
 #include <QJsonObject>
@@ -118,7 +119,8 @@ public:
     // project's default and account's name there is: the categories with their IDs and in their
     // order. A session's category of its own that is not among them is taken away, as when it is
     // deleted. Within a Transaction, with setSessionCategory() for those that keep theirs.
-    void replaceCopied(const Categories &categories, const QHash<QString, QString> &accountNames);
+    void replaceCopied(const Categories &categories, const QHash<QString, QString> &accountNames,
+                       const PillLooks &looks);
     // The fingerprint of the primary whose categories these are; empty while they are this
     // collector's own.
     QString categoriesFrom() const;
@@ -128,6 +130,10 @@ public:
     QHash<QString, QString> accountNames() const;
     // An empty name removes it.
     void setAccountName(const QString &id, const QString &name);
+
+    // How the pills look, all of them at once: they are few.
+    PillLooks looks() const;
+    void setLooks(const PillLooks &looks);
 
     // Stores the notice and gives its ID. With `phonesWait` it is not decided yet whether it goes
     // to the phones, the viewers and ntfy: see decidePhones().

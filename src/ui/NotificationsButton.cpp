@@ -45,7 +45,6 @@ public:
         column->addWidget(title);
 
         PanelWidget *panel = type.createWidget(this);
-        panel->setSaved({});
         panel->setSettings({});
         // The filter of a panel is for a dashboard. Here are all of them.
         if (QWidget *filter = panel->headerWidget())

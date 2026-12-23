@@ -9,8 +9,8 @@
 namespace highraven
 {
 
-// Which dashboards are unlocked for editing. Every dashboard starts locked.
-// Kept in memory only.
+// Which dashboard is unlocked for editing: one at most, in all windows together. Every dashboard
+// starts locked. Kept in memory only.
 class LockState : public QObject
 {
     Q_OBJECT
@@ -20,7 +20,10 @@ public:
     ~LockState() override;
 
     bool isUnlocked(const QString &dashboardId) const;
+    // Unlocking one locks the one that was unlocked.
     void setUnlocked(const QString &dashboardId, bool unlocked);
+    // Locks the one that is unlocked.
+    void lock();
 
 signals:
     void changed(const QString &dashboardId, bool unlocked);

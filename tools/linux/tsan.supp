@@ -19,3 +19,9 @@ race:QGestureManager::instance
 race:QHostInfoAgent::lookup
 # At exit, the TLS plugins lock in another order than when they were loaded.
 deadlock:QTlsBackend::~QTlsBackend
+
+# Not a race, and OpenSSL's, seen with 3.5.10 on ARM64: two threads start TLS at the same time, and one
+# finds in OpenSSL's table (ossl_ht_get) what the other has just put there (ossl_ht_insert). OpenSSL
+# publishes it with an atomic store, which the sanitizer does not see in the system's library. That has
+# no names of its functions, so this is the one of Qt that calls it.
+race:QTlsPrivate::TlsCryptographOpenSSL::startHandshake
