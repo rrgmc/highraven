@@ -58,6 +58,21 @@ QList<GroupLevel> levelsAt(const QJsonObject &json, QLatin1StringView key)
     return levels;
 }
 
+// Nothing when the settings do not say it.
+std::optional<bool> choiceAt(const QJsonObject &json, QLatin1StringView key)
+{
+    const QJsonValue value = json.value(key);
+    return value.isBool() ? std::optional(value.toBool()) : std::nullopt;
+}
+
+void putChoice(QJsonObject &json, QLatin1StringView key, std::optional<bool> choice)
+{
+    if (choice)
+        json.insert(key, *choice);
+    else
+        json.remove(key);
+}
+
 QJsonArray toJson(const QList<GroupLevel> &levels)
 {
     QJsonArray names;
@@ -253,6 +268,8 @@ SessionListSettings SessionListSettings::fromJson(const QJsonObject &json)
     settings.pulls = json.value("pulls"_L1).toBool(settings.repositories);
     settings.context = json.value("context"_L1).toBool(settings.context);
     settings.times = json.value("times"_L1).toBool(settings.times);
+    settings.symbols = {choiceAt(json, "state_as_circle"_L1),
+                        choiceAt(json, "status_as_square"_L1)};
     // Once a switch hid the ended ones. Now the filter alone says it, and lets in the same.
     if (const QString ended = highraven::toText(SessionState::Ended);
         !json.value("ended"_L1).toBool(true) && !settings.filter.state.exclude.contains(ended))
@@ -279,6 +296,8 @@ QJsonObject SessionListSettings::toJson() const
     json.insert("pulls"_L1, pulls);
     json.insert("context"_L1, context);
     json.insert("times"_L1, times);
+    putChoice(json, "state_as_circle"_L1, symbols.state);
+    putChoice(json, "status_as_square"_L1, symbols.status);
     json.remove("ended"_L1); // see fromJson()
     json.insert("archived"_L1, archived);
     if (collapsed.isEmpty())

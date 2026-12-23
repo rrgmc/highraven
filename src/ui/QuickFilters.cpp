@@ -132,14 +132,14 @@ private:
 class QuickFilterButton : public QToolButton
 {
 public:
-    QuickFilterButton(CollectorData &data, GroupLevel level, QWidget *parent)
+    QuickFilterButton(CollectorData &data, GroupLevel level, ToolBarLook look, QWidget *parent)
         : QToolButton(parent), m_data(data), m_level(level)
     {
         setObjectName(u"quickFilter-"_s + toText(level));
         setIcon(icons::icon(iconOf(level)));
         setIconSize(QSize(kIcon, kIcon));
         setAutoRaise(true);
-        if (!desktop::macLook())
+        if (look == ToolBarLook::Names)
             AppStyle::setRaised(this);
         setFocusPolicy(Qt::TabFocus);
         connect(this, &QToolButton::clicked, this, [this] {
@@ -176,12 +176,7 @@ public:
     {
         QStyleOptionToolButton option;
         initStyleOption(&option);
-        option.toolButtonStyle = hasName ? Qt::ToolButtonTextBesideIcon : Qt::ToolButtonIconOnly;
-        QSize size(kIcon, kIcon);
-        if (hasName)
-            size.rwidth() += fontMetrics().size(Qt::TextShowMnemonic, text()).width() +
-                             fontMetrics().horizontalAdvance(u' ') * 2 + 4;
-        return style()->sizeFromContents(QStyle::CT_ToolButton, &option, size, this).width();
+        return AppStyle::toolButtonWidth(*this, option, hasName);
     }
     void showName(bool isShown)
     {
@@ -217,7 +212,13 @@ private:
     QPointer<QuickFilterPopup> m_popup;
 };
 
-QuickFilters::QuickFilters(CollectorData &data, QWidget *parent) : QWidget(parent), m_data(data)
+ToolBarLook systemToolBarLook()
+{
+    return desktop::macLook() ? ToolBarLook::IconsOnly : ToolBarLook::Names;
+}
+
+QuickFilters::QuickFilters(CollectorData &data, ToolBarLook look, QWidget *parent)
+    : QWidget(parent), m_data(data), m_look(look)
 {
     setObjectName(u"quickFilters"_s);
     setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Preferred);
@@ -226,7 +227,7 @@ QuickFilters::QuickFilters(CollectorData &data, QWidget *parent) : QWidget(paren
     row->setSpacing(kSpacing);
     for (const GroupLevel level : {GroupLevel::Project, GroupLevel::Machine, GroupLevel::Account,
                                    GroupLevel::Category, GroupLevel::Status, GroupLevel::Agent}) {
-        auto *button = new QuickFilterButton(data, level, this);
+        auto *button = new QuickFilterButton(data, level, look, this);
         row->addWidget(button);
         m_buttons.append(button);
     }
@@ -236,7 +237,7 @@ QuickFilters::QuickFilters(CollectorData &data, QWidget *parent) : QWidget(paren
     m_clear->setIcon(icons::icon(icons::Icon::Close));
     m_clear->setIconSize(QSize(kIcon, kIcon));
     m_clear->setAutoRaise(true);
-    if (!desktop::macLook())
+    if (look == ToolBarLook::Names)
         AppStyle::setRaised(m_clear);
     m_clear->setFocusPolicy(Qt::TabFocus);
     m_clear->setToolTip(tr("Clear the quick filters"));
@@ -289,10 +290,10 @@ int QuickFilters::widthWith(Names names) const
     return width;
 }
 
-// On macOS icons go alone in a toolbar, but what is chosen must be seen.
+// Where icons go alone, what is chosen must be seen.
 QSize QuickFilters::sizeHint() const
 {
-    return {widthWith(desktop::macLook() ? Names::Chosen : Names::All),
+    return {widthWith(m_look == ToolBarLook::IconsOnly ? Names::Chosen : Names::All),
             m_clear->sizeHint().height()};
 }
 
@@ -309,9 +310,11 @@ void QuickFilters::resizeEvent(QResizeEvent *event)
 
 void QuickFilters::fit()
 {
-    const Names names = !desktop::macLook() && width() >= widthWith(Names::All) ? Names::All
-                        : width() >= widthWith(Names::Chosen)                   ? Names::Chosen
-                                                                                : Names::None;
+    Names names = Names::None;
+    if (m_look == ToolBarLook::Names && width() >= widthWith(Names::All))
+        names = Names::All;
+    else if (width() >= widthWith(Names::Chosen))
+        names = Names::Chosen;
     for (QuickFilterButton *button : std::as_const(m_buttons))
         button->showName(names == Names::All || (names == Names::Chosen && button->isChosen()));
 }

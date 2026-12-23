@@ -51,6 +51,8 @@ data class SessionListSettings(
     val context: Boolean = true,
     /** How long ago it was active. On the desktop also how long it worked, which no row here has. */
     val times: Boolean = true,
+    /** How the state and the status show. Written only when it was chosen for this view. */
+    val symbols: SymbolChoice = SymbolChoice(),
     val archived: Boolean = false,
     /** The paths of groups; the newest last. */
     val collapsed: List<String> = emptyList(),
@@ -83,12 +85,13 @@ data class SessionListSettings(
             put("pulls", JsonPrimitive(pulls))
             put("context", JsonPrimitive(context))
             put("times", JsonPrimitive(times))
+            symbols.writeTo(this)
             put("archived", JsonPrimitive(archived))
             say("collapsed", jsonTexts(collapsed))
             say("pinned", jsonTexts(pinned))
         }
         // Those that are left out when they say nothing, and the one that the filter says now.
-        return JsonObject(stored - setOf("filter", "reversed", "collapsed", "pinned", "ended") + written)
+        return JsonObject(stored - setOf("filter", "reversed", "collapsed", "pinned", "ended") - SymbolChoice.KEYS + written)
     }
 
     companion object {
@@ -110,6 +113,7 @@ data class SessionListSettings(
                 pulls = json.flagOrNull("pulls") ?: json.flagOrNull("repositories") ?: default.pulls,
                 context = json.flagOrNull("context") ?: default.context,
                 times = json.flagOrNull("times") ?: default.times,
+                symbols = SymbolChoice.fromJson(json),
                 archived = json.flagOrNull("archived") ?: default.archived,
                 collapsed = json.texts("collapsed"),
                 pinned = json.texts("pinned"),
