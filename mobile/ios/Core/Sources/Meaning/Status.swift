@@ -85,9 +85,16 @@ public struct SessionStatus: Hashable, Sendable {
 private let touchAgain = 600
 
 extension Session {
-    /// Whether the session waits for a decision of mine (docs/milestones.md, "Depends on me, or
-    /// not"). How its pull requests or branch stand never counts.
-    public var dependsOnMe: Bool { (isStuck && state != .ended) || status.kind == .needsYou }
+    /// Whether the session waits on me (docs/milestones.md, "Depends on me, or not"). By the status
+    /// alone: a trouble that waits beside the work does not count.
+    public var dependsOnMe: Bool {
+        if isStuck && state != .ended { return true }
+        return switch status.kind {
+        case .needsYou, .pullBlocked, .readyToMerge, .notLanded: true
+        // How a pull request stands, and nothing to do now.
+        case .yourTurn, .merged, .waiting, .working, .idle, .ended, .unknown: false
+        }
+    }
 
     /// The status of a session whose collector says none, from its state and from what the forges say.
     /// Without the minute after the work and the second status, which only a collector knows.

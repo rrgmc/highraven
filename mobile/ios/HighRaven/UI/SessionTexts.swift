@@ -73,9 +73,6 @@ extension Session {
             ? Texts.background(subagents: subagents, waitPr: waitPr, background: background).nonEmpty : nil
     }
 
-    /// What is left to do, and for how long.
-    func finishText(_ moment: Moment) -> String { joined(status.troubleText, moment.age(stateSince)) }
-
     /// How long, after how its pull request stands when that is a draft or has no checks.
     func idleText(_ moment: Moment) -> String {
         joined(status.kind == .yourTurn && !status.pull.isEmpty ? Texts.status(status) : nil, moment.age(stateSince))
@@ -116,7 +113,7 @@ extension SessionStatus {
     /// "8", of the pull request that it is about.
     var pullNumber: String { pull.split(separator: "/").last.map(String.init) ?? "" }
 
-    /// What is left to do about a pull request or a branch. Nil for a status without a trouble.
+    /// What waits for me about a pull request or a branch. Nil for a status without a trouble.
     var troubleText: String? {
         let pull = "#\(pullNumber)"
         switch (kind, reason) {
@@ -137,9 +134,9 @@ extension SessionStatus {
     func afterWorkText(beside first: SessionStatus) -> String? {
         guard let text = troubleText else { return nil }
         if first.kind == .needsYou { return "\(text) The session waits for you first." }
-        // It asks for nothing, so no more is said of it.
+        // It asks for nothing, so it is not said to need me.
         return kind == .yourTurn
-            ? text : "\(text) If it is still there a minute after the session stops, it becomes the session’s status."
+            ? text : "\(text) If it is still there a minute after the session stops, it needs you."
     }
 }
 

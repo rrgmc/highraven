@@ -34,7 +34,7 @@ struct NowPage: View {
         if shown.dependOnMe.isEmpty {
             NothingDepends(
                 state: state, search: search, zone: moment.zone,
-                hasOthers: !shown.working.isEmpty || !shown.toFinish.isEmpty || !shown.idle.isEmpty
+                hasOthers: !shown.working.isEmpty || !shown.idle.isEmpty
             )
             .id("h:none")
         } else {
@@ -51,12 +51,6 @@ struct NowPage: View {
             ForEach(shown.working, id: \.rowId) { session in
                 ShortRow(
                     session: session, text: session.workingText(moment), isSelected: session.id == selected)
-            }
-        }
-        if !shown.toFinish.isEmpty {
-            SectionTitle("Left to finish: \(shown.toFinish.count)").id("h:finish")
-            ForEach(shown.toFinish, id: \.rowId) { session in
-                ShortRow(session: session, text: session.finishText(moment), isSelected: session.id == selected)
             }
         }
         if !shown.idle.isEmpty {

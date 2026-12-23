@@ -67,7 +67,7 @@ import Testing
                 == "A check of #4 failed. The session waits for you first.")
         #expect(
             failed.afterWorkText(beside: SessionStatus(.working))
-                == "A check of #4 failed. If it is still there a minute after the session stops, it becomes the session’s status.")
+                == "A check of #4 failed. If it is still there a minute after the session stops, it needs you.")
         let draft = SessionStatus(.yourTurn, .draft, pull: "https://github.com/a/b/pull/4")
         #expect(draft.afterWorkText(beside: SessionStatus(.working)) == "#4 is a draft.")
         #expect(SessionStatus(.idle).afterWorkText(beside: SessionStatus(.working)) == nil)
