@@ -10,8 +10,10 @@
 #include "ui/panels/SessionListPanel.h"
 #include "ui/sessions/PanelSettingsDialog.h"
 #include "ui/sessions/ValueChip.h"
+#include "ui/style/Icons.h"
 #include "ui/style/MessageView.h"
 
+#include <QAccessible>
 #include <QCheckBox>
 #include <QContextMenuEvent>
 #include <QDialog>
@@ -19,6 +21,7 @@
 #include <QJsonArray>
 #include <QJsonObject>
 #include <QLineEdit>
+#include <QMainWindow>
 #include <QMenu>
 #include <QPushButton>
 #include <QTemporaryDir>
@@ -30,6 +33,64 @@
 using namespace highraven;
 using namespace highraven::testing;
 using namespace std::chrono_literals;
+
+// A window with only the toolbar, as Windows and Linux show it, and its text at `percent`.
+class NamedToolBar
+{
+public:
+    NamedToolBar(CollectorData &data, int percent) : m_window(std::make_unique<QMainWindow>())
+    {
+        QFont font = m_window->font();
+        font.setPointSizeF(QFontInfo(font).pointSizeF() * percent / 100);
+        m_window->setFont(font);
+        m_bar = new AppToolBar(data, m_window.get(), ToolBarLook::Names);
+        m_bar->addCommand(
+            new QAction(icons::icon(icons::Icon::Settings), QStringLiteral("Settings..."), m_bar));
+        m_window->addToolBar(m_bar);
+        m_window->setCentralWidget(new QWidget);
+        m_window->show();
+        m_window->activateWindow();
+    }
+
+    AppToolBar *operator->() const { return m_bar; }
+    QMainWindow *window() const { return m_window.get(); }
+    // Without painting, which takes most of the time. It would not return if the layouts went on
+    // asking for each other.
+    void resize(int width) const
+    {
+        m_window->resize(width, 300);
+        settle();
+    }
+    // Enough for every name, however wide the text is on this system.
+    int wide() const { return std::max(3000, m_bar->sizeHint().width() + 20); }
+    static void settle() { QCoreApplication::sendPostedEvents(nullptr, QEvent::LayoutRequest); }
+    // In the order of the row.
+    QList<QToolButton *> commands() const
+    {
+        QList<QToolButton *> buttons;
+        for (QAction *action : m_bar->actions()) {
+            if (auto *button = qobject_cast<QToolButton *>(m_bar->widgetForAction(action)))
+                buttons << button;
+        }
+        return buttons;
+    }
+    const QToolButton *filter(const QString &field) const
+    {
+        return m_bar->findChild<QToolButton *>("quickFilter-" + field);
+    }
+    // The search is in sight, and nothing is behind the arrow at the end.
+    bool showsAll() const
+    {
+        const auto *more = m_bar->findChild<QToolButton *>("qt_toolbar_ext_button");
+        const QLineEdit *field = m_bar->searchField();
+        return field->isVisible() && !(more && more->isVisible()) &&
+               m_bar->rect().contains(field->geometry());
+    }
+
+private:
+    std::unique_ptr<QMainWindow> m_window;
+    AppToolBar *m_bar = nullptr;
+};
 
 class OuterFiltersTest : public QObject
 {
@@ -168,6 +229,120 @@ private slots:
         QVERIFY(window->rect().contains(field->mapTo(window.get(), field->rect().bottomRight())));
     }
 
+    void searchStaysInANarrowWindow_data()
+    {
+        QTest::addColumn<int>("percent"); // of the usual size of the text
+        for (const int percent : {100, 120, 135, 150, 170, 190, 220})
+            QTest::addRow("%d%%", percent) << percent;
+    }
+
+    // With wide text the names of the commands go too, before the search does, and come back
+    // where there is room. On macOS as well, with the look of the other systems.
+    void searchStaysInANarrowWindow()
+    {
+        QFETCH(const int, percent);
+        const NamedToolBar bar(live->data(), percent);
+        const QLineEdit *field = bar->searchField();
+        const QList<QToolButton *> commands = bar.commands();
+        QCOMPARE(commands.size(), 4);
+        const QToolButton *status = bar.filter("status");
+
+        bar.resize(760);
+        QVERIFY(bar.showsAll());
+        QVERIFY(field->width() >= 150);
+        QCOMPARE(status->toolButtonStyle(), Qt::ToolButtonIconOnly);
+        for (QToolButton *button : commands) {
+            if (percent >= 190)
+                QCOMPARE(button->toolButtonStyle(), Qt::ToolButtonIconOnly);
+            const QAccessibleInterface *told = QAccessible::queryAccessibleInterface(button);
+            QVERIFY(told);
+            QCOMPARE(told->text(QAccessible::Name), button->defaultAction()->iconText());
+            QVERIFY(!button->toolTip().isEmpty());
+        }
+
+        bar.resize(bar.wide());
+        QVERIFY(bar.showsAll());
+        QCOMPARE(field->width(), 280);
+        QCOMPARE(status->toolButtonStyle(), Qt::ToolButtonTextBesideIcon);
+        for (const QToolButton *button : commands) {
+            QCOMPARE(button->toolButtonStyle(), Qt::ToolButtonTextBesideIcon);
+            QCOMPARE(button->width(), button->sizeHint().width()); // the whole name
+        }
+    }
+
+    // What the toolbar shows follows from its width alone, whatever it showed before, and is right
+    // before anything is painted.
+    void toolbarAtEveryWidth()
+    {
+        const NamedToolBar bar(live->data(), 190);
+        const QToolButton *status = bar.filter("status");
+        const QToolButton *project = bar.filter("project");
+        const QToolButton *pause = bar.commands().first();
+        QLineEdit *field = bar->searchField();
+        const auto shown = [&] {
+            return QStringLiteral("pause %1, status %2, project %3, search %4")
+                .arg(hasName(pause))
+                .arg(hasName(status))
+                .arg(hasName(project))
+                .arg(field->width());
+        };
+        for (const bool hasFilter : {false, true}) {
+            SessionFilter filter;
+            if (hasFilter)
+                filter.project.include = {"example/shop"};
+            live->data().setQuickFilter(filter);
+            const int wide = bar.wide();
+            bar.resize(wide);
+            field->setFocus();
+            QTRY_VERIFY(field->hasFocus());
+            QMap<int, QString> narrowing;
+            bool wasNamed = true;
+            for (int width = wide; width >= 700; width -= 20) {
+                const QByteArray at = QByteArray::number(width);
+                bar.window()->resize(width, 300);
+                const QString first = shown();
+                NamedToolBar::settle();
+                narrowing.insert(width, shown());
+                QCOMPARE(first, shown());
+                QVERIFY2(bar.showsAll(), at);
+                QVERIFY2(field->hasFocus(), at); // it was not hidden for a moment either
+                QVERIFY2(!hasName(status) || hasName(pause), at); // the filters' go first
+                QVERIFY2(wasNamed || !hasName(pause), at);
+                wasNamed = hasName(pause);
+            }
+            QVERIFY(!wasNamed);
+            for (const auto &[width, was] : narrowing.asKeyValueRange()) { // back to wide
+                bar.resize(width);
+                QCOMPARE(shown(), was);
+            }
+            QVERIFY(hasName(pause) && hasName(status));
+        }
+    }
+
+    // A change of what is in it counts too, without a resize.
+    void toolbarFollowsItsButtons()
+    {
+        const NamedToolBar bar(live->data(), 100);
+        const QToolButton *pause = bar.commands().first();
+        QAction *settings = bar.commands().last()->defaultAction();
+        settings->setVisible(false);
+        int width = 1500;
+        for (; width > 400 && (bar.resize(width), hasName(pause)); --width) {
+        }
+        QVERIFY(!hasName(pause));
+        bar.resize(width + 1); // just enough
+        QVERIFY(hasName(pause));
+        settings->setVisible(true);
+        QTRY_VERIFY(!hasName(pause));
+        QVERIFY(bar.showsAll());
+        settings->setVisible(false);
+        QTRY_VERIFY(hasName(pause));
+        live->data().setPaused(true); // "Resume Updates" is wider
+        QTRY_VERIFY(!hasName(pause));
+        QCOMPARE(pause->toolTip(), QStringLiteral("Resume Updates"));
+        QVERIFY(bar.showsAll());
+    }
+
     // The form stores it with the dashboard, its panels follow it, and one can do without it.
     void dashboardFilter()
     {
@@ -252,6 +427,10 @@ private slots:
     }
 
 private:
+    static bool hasName(const QToolButton *button)
+    {
+        return button->toolButtonStyle() == Qt::ToolButtonTextBesideIcon;
+    }
     static QJsonObject only(const QString &field, const QString &value)
     {
         return {{"filter", QJsonObject{{field, QJsonObject{{"include", QJsonArray{value}}}}}}};

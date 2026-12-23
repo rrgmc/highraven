@@ -27,6 +27,9 @@ class QuickFilters : public QWidget
 public:
     QuickFilters(CollectorData &data, ToolBarLook look, QWidget *parent = nullptr);
 
+    enum class Names { All, Chosen, None };
+    int widthWith(Names names) const;
+
     QSize sizeHint() const override;
     QSize minimumSizeHint() const override;
 
@@ -34,8 +37,6 @@ protected:
     void resizeEvent(QResizeEvent *event) override;
 
 private:
-    enum class Names { All, Chosen, None };
-    int widthWith(Names names) const;
     void showChosen();
     void showAgents(); // only of use with more than one
     void fit();

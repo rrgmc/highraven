@@ -176,12 +176,7 @@ public:
     {
         QStyleOptionToolButton option;
         initStyleOption(&option);
-        option.toolButtonStyle = hasName ? Qt::ToolButtonTextBesideIcon : Qt::ToolButtonIconOnly;
-        QSize size(kIcon, kIcon);
-        if (hasName)
-            size.rwidth() += fontMetrics().size(Qt::TextShowMnemonic, text()).width() +
-                             fontMetrics().horizontalAdvance(u' ') * 2 + 4;
-        return style()->sizeFromContents(QStyle::CT_ToolButton, &option, size, this).width();
+        return AppStyle::toolButtonWidth(*this, option, hasName);
     }
     void showName(bool isShown)
     {

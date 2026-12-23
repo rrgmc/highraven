@@ -7,13 +7,17 @@
 #include "ui/style/Icons.h"
 
 #include <QAction>
-#include <QHBoxLayout>
+#include <QEvent>
+#include <QLayout>
 #include <QLineEdit>
 #include <QMainWindow>
 #include <QPointer>
 #include <QSignalBlocker>
+#include <QStyleOptionToolButton>
 #include <QTimer>
 #include <QToolButton>
+
+#include <algorithm>
 
 namespace highraven
 {
@@ -38,6 +42,15 @@ public:
         return {kNarrowField, QLineEdit::minimumSizeHint().height()};
     }
 };
+
+int commandWidth(const QToolButton &button, bool hasName)
+{
+    QStyleOptionToolButton option;
+    option.initFrom(&button);
+    option.features = QStyleOptionToolButton::None;
+    option.subControls = QStyle::SC_ToolButton;
+    return AppStyle::toolButtonWidth(button, option, hasName);
+}
 
 } // namespace
 
@@ -93,7 +106,8 @@ AppToolBar::AppToolBar(CollectorData &data, QMainWindow *window, ToolBarLook loo
     connect(&data, &CollectorData::foldsBranchesChanged, fold, showFold);
 
     m_end = addSeparator();
-    addWidget(new QuickFilters(data, look, this));
+    m_filters = new QuickFilters(data, look, this);
+    addWidget(m_filters);
 
     // The search, at the end of the row.
     auto *end = new QWidget(this);
@@ -164,6 +178,84 @@ void AppToolBar::insert(QAction *action)
         return; // the title bar's buttons are the system's
     if (auto *button = qobject_cast<QToolButton *>(widgetForAction(action)))
         AppStyle::setRaised(button);
+}
+
+QSize AppToolBar::sizeHint() const
+{
+    QSize size = QToolBar::sizeHint();
+    if (m_look == ToolBarLook::Names)
+        size.setWidth(widthWith(true, QuickFilters::Names::All) + kFieldWidth);
+    return size;
+}
+
+bool AppToolBar::event(QEvent *event)
+{
+    const bool isDone = QToolBar::event(event);
+    // The layout asks for another pass when a text, a font or what is visible changes.
+    if (event->type() == QEvent::Resize || event->type() == QEvent::LayoutRequest ||
+        event->type() == QEvent::Show)
+        fit();
+    return isDone;
+}
+
+int AppToolBar::widthWith(bool hasCommandNames, QuickFilters::Names names) const
+{
+    const QMargins margins = layout()->contentsMargins();
+    const int spacing = layout()->spacing();
+    int width = margins.left() + margins.right() - spacing; // the first item has none before it
+    for (QAction *action : actions()) {
+        const QWidget *widget = widgetForAction(action);
+        if (!action->isVisible() || !widget)
+            continue;
+        width += spacing;
+        if (widget == m_field)
+            continue;
+        if (widget == m_filters)
+            width += m_filters->widthWith(names);
+        else if (const auto *button = qobject_cast<const QToolButton *>(widget))
+            width += commandWidth(*button, hasCommandNames);
+        else
+            width += std::max({0, widget->minimumWidth(), widget->sizeHint().width()});
+    }
+    return width;
+}
+
+// The layout hides what has no room for its least width, and a hidden search loses the cursor. So
+// that width is always the smallest, and the widths wanted here never add up to more than there is.
+// What is shown follows only from the width of the row and of the texts, never from what was shown
+// before, so that the pass that this asks for changes nothing more.
+void AppToolBar::fit()
+{
+    using Names = QuickFilters::Names;
+    if (m_look == ToolBarLook::IconsOnly || !m_field)
+        return;
+    struct Step {
+        bool hasCommandNames;
+        Names filters;
+        int field; // the least that the search takes
+    };
+    constexpr Step kSteps[] = {{true, Names::All, kFieldWidth},
+                               {true, Names::Chosen, kNarrowField},
+                               {true, Names::None, kNarrowField},
+                               {false, Names::Chosen, kNarrowField},
+                               {false, Names::None, kNarrowField}};
+    const auto roomForField = [this](const Step &step) {
+        return width() - widthWith(step.hasCommandNames, step.filters);
+    };
+    const auto *step = std::ranges::find_if(
+        kSteps, [&](const Step &each) { return roomForField(each) >= each.field; });
+    if (step == std::end(kSteps))
+        --step;
+
+    for (QAction *action : actions()) {
+        if (auto *button = qobject_cast<QToolButton *>(widgetForAction(action)))
+            button->setMinimumWidth(commandWidth(*button, false));
+    }
+    setToolButtonStyle(step->hasCommandNames ? Qt::ToolButtonTextBesideIcon
+                                             : Qt::ToolButtonIconOnly);
+    m_filters->setMaximumWidth(m_filters->widthWith(step->filters));
+    m_field->setMaximumWidth(std::clamp(roomForField(*step), kNarrowField, kFieldWidth));
+    layout()->activate(); // now, so that nothing is painted in between
 }
 
 QAction *AppToolBar::command(const QString &text, const QString &name, icons::Icon icon)
