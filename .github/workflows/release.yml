@@ -310,6 +310,15 @@ jobs:
       tag: ${{ needs.check.outputs.tag }}
       version: ${{ needs.check.outputs.version }}
       prerelease: ${{ needs.check.outputs.prerelease }}
+      # update.json, which the apps read once a day to tell that a newer version is out (docs/design.md,
+      # "Updates"). A file that was renamed fails the release here. `[0-9]` keeps the archive of the
+      # collector alone from being the one for Linux.
+      update-manifest: true
+      update-assets: |
+        windows-x86_64 highraven-[0-9]*-windows-x64.exe
+        macos highraven-[0-9]*-macos.pkg
+        linux-x86_64 highraven-[0-9]*-linux-x86_64.tar.gz
+        android highraven-[0-9]*-android.apk
 
   # Pushes the image that was tested, and runs nothing of the build. Last, so that there is never an
   # image of a version that has no release.
