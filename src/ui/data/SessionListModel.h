@@ -4,6 +4,7 @@
 #include "ui/data/PanelSettings.h"
 #include "ui/data/RowModel.h"
 
+#include <array>
 #include <optional>
 #include <vector>
 
@@ -18,6 +19,14 @@ struct SessionField {
 
     bool operator==(const SessionField &) const = default;
 };
+
+// The fields that have a pill, in the order of the pills. The last ones are the first to go when
+// room is short.
+inline constexpr std::array kPillLevels{GroupLevel::Project, GroupLevel::Account, GroupLevel::Agent,
+                                        GroupLevel::Machine};
+
+// What `session` has at one of these levels. Its text is empty when it has nothing.
+SessionField fieldOf(const Session &session, GroupLevel level);
 
 // A line of the session list: the header of a group, or a session.
 struct SessionRow {
@@ -39,7 +48,7 @@ struct SessionRow {
 
     // Of a session.
     SessionPointer session;
-    std::vector<SessionField> fields; // of its agent, project, machine and account, in this order
+    std::vector<SessionField> fields; // in the order of kPillLevels
     bool showsCategory = true;
     bool showsTasks = true;
     bool showsSummary = true;

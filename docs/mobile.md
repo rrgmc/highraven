@@ -137,15 +137,15 @@ Up to three columns side by side, each with Now or one view. It is for a tablet 
 What the [desktop's row](design.md#a-sessions-line) has, in the order of its narrow form. The third of these is at the end of the first line, before the age, where all of it fits there, which is most often with [symbols](#views) in place of labels or pills without a text:
 
 1. the status and the age, with [the second one](design.md#a-sessions-line) as a badge with an outline beside it, and below them the title, which so has the whole width. A guessed wait has a broken outline;
-2. the question, when the session waits on one, else the step that it works on, else the summary, at most two lines. This line and the last one start with [the desktop's icon](design.md#a-sessions-line) for what they are about, but the question's is a ring, not filled;
-3. the project, machine and account that the groups don't name, as pills in the desktop's colours and with its icons, the category, and the context size. The context size and the age have a switch each;
+2. the question, when the session waits on one, else [how far it is](protocol.md#progress) with a bar, the count and the step, else the summary, at most two lines. The summary stays under what the session reported. The iOS app has the step without a bar, and only from the agent's own list: it does not read the reports yet. This line and the last one start with [the desktop's icon](design.md#a-sessions-line) for what they are about, but the question's is a ring, not filled;
+3. the project, account and machine that the groups don't name, in this order (on iOS still project, machine and account), as pills in the desktop's colours and with its icons, the category, and the context size. The context size and the age have a switch each;
 4. the most recent repository's pull request and checks, with "+2" for the others. The repository's name and the pull requests with their checks have a switch each, and either stands alone. [Old pull requests](design.md#a-sessions-line) are left out as they are there.
 
 Possibly stuck, stale and failing checks show as they do there. There are no tooltips, so what the desktop has in them is in the details.
 
 ### A session
 
-From the top: the state and its question in full, with the names of [its answers](protocol.md#questions), the summary, the repositories with their pull requests and checks, working time, tokens, and the timeline. A pull request or a failing check opens in the browser.
+From the top: the state and its question in full, with the names of [its answers](protocol.md#questions), the summary, the progress that it reported (not on iOS yet), the repositories with their pull requests and checks, working time, tokens, and the timeline. A pull request or a failing check opens in the browser.
 
 - **It follows the session** while it is open. One that ended or was archived stays, and says so. One that the collector does not know any more stays as it was last, with a line that says it.
 - **The address of a failing check** comes from GitHub or GitLab, and whoever sends a status to a commit can choose it. So it opens only when it is `https`, has a host, and has no user name or password in it: the same strict rule as for every web page here (`LinkKind.Check`, with its cases in `tests/cases/mobile/check_link.json`). Otherwise the check is a name without a link. The host can be any, since CI runs anywhere, and the desktop, which links to no check, is as it was.
@@ -405,7 +405,7 @@ One session builds all of V4, and no other one works on iOS until then: `CLAUDE.
 
    **Built** (December 2026), and not yet run by a release. A file from `package.sh` was signed by hand on a Mac with the steps of install.md, and got the same entitlements as a build from Xcode. Such a file (1.2.1-rc.1) was then installed on a real iPad with iPadOS 17, over the build from Xcode with the same profile. It opened and was still paired.
    - **`check.sh`** refuses a file for the simulator, of a debug build, of another version, with a signature or a profile, or with a path of the computer that made it.
-   - **The job `ios`** of `release.yml` runs `build.sh`, then `package.sh`. It has no secrets and may only read the repository. A release waits for it as for every other system, and is not published when it fails.
+   - **No release has the app until V4 is done,** as the user decided on 2026-12-23. So `release.yml` has no job for it, and an app that lags behind stops no release. The job was built and never ran: [pull request 207](https://github.com/rrgmc/highraven/pull/207) has it, with the lines of `README.md`, `install.md` and `building.md` and the changelog entry. It runs `build.sh`, then `package.sh`, has no secrets, may only read the repository, and `publish` needs it.
    - **A preview** that uses `Sample` stands in `#if DEBUG`, or no release build compiles. CI's job for the iOS app makes the file too, to find that before a release.
    - **The Keychain** belongs to the profile's prefix and the bundle ID together ([seen](platforms.md#signing-for-iphone-and-ipad)), so a release's file stays paired over a build from Xcode when both have the same prefix, as they do with the same profile.
 
@@ -423,7 +423,7 @@ Done when every shared case passes; when Now and "By project" show on the iPad w
    - **A list holds still** while one of its menus is open, as under a finger (`Touch`).
 8. **Views of one's own:** adding, renaming, moving, duplicating and deleting them, with the form for the sessions' filter, groups and order. In browse they are in the first column.
 9. **The other types:** activity, notifications and hours, each with its settings.
-10. **Board,** with its setting that keeps the screen on. Then an hour each with the board open and still, with the board open and sessions changing, and with the screen on without the app, for the charge that each costs. When the app costs much more than the screen alone, that is fixed before V4 is done.
+10. **Board,** with its setting that keeps the screen on. Then an hour each with the board open and still, with the board open and sessions changing, and with the screen on without the app, for the charge that each costs. When the app costs much more than the screen alone, that is fixed before V4 is done. At the end, the release gets the app: what pull request 207 added comes back, with a changelog entry for all that the app can do.
 
 Done when every setting of a desktop panel, of each type, gives the same list on the iPad, and when what the board costs is written in [platforms.md](platforms.md#ios).
 

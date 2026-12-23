@@ -1,9 +1,9 @@
 name: Release
 
 # Pushing a tag vX.Y.Z (or vX.Y.Z-rc.N, a prerelease) checks it, builds and tests every system, makes
-# the Windows setup, the signed and notarised macOS installer, the archives for Linux, the signed APK
-# for Android and the unsigned app for iOS, publishes the GitHub release with them, and then the
-# collector's container image.
+# the Windows setup, the signed and notarised macOS installer, the archives for Linux and the signed
+# APK for Android, publishes the GitHub release with them, and then the collector's container image.
+# The iOS app is left out until V4 in docs/mobile.md is done: its last step brings the job back.
 # Nothing is published unless all of it succeeds. To redo a failed run, re-run its failed jobs.
 #
 # The repository writes this file itself (`custom` in .github/personal-rules.yml), for the signing.
@@ -300,35 +300,8 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-  # Holds no secrets, and needs none: whoever installs the app signs it (docs/install.md). package.sh
-  # refuses a file with a signature. The runner is the one of the iOS job in ci.yml.
-  ios:
-    needs: check
-    runs-on: xcode-27
-    timeout-minutes: 60
-    env:
-      VERSION: ${{ needs.check.outputs.version }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - name: Test
-        run: ./mobile/ios/build.sh
-
-      - name: Build and check the file
-        run: ./mobile/ios/package.sh
-
-      # publish attaches the artifacts named release-*.
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: release-ios
-          path: mobile/ios/build/highraven-*-ios-unsigned.ipa
-          if-no-files-found: error
-          retention-days: 7
-
   publish:
-    needs: [check, windows, linux, macos-sign, android-sign, ios]
+    needs: [check, windows, linux, macos-sign, android-sign]
     permissions:
       contents: write
     uses: RangelReale/personal-ai-rules/.github/workflows/release-publish.yml@v1.8.0

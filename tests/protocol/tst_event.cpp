@@ -155,6 +155,10 @@ void EventTest::refuses_data()
     QTest::newRow("no time") << without("time"_L1)
                              << u"time is missing, or is not an RFC 3339 time"_s;
     QTest::newRow("no summary") << minimal(u"summary"_s) << u"a summary needs its text"_s;
+    QTest::newRow("no progress") << minimal(u"progress"_s) << u"progress says nothing"_s;
+    QTest::newRow("progress that says nothing")
+        << with(minimal(u"progress"_s), "progress"_L1, QJsonObject{{"goal"_L1, " "_L1}})
+        << u"progress says nothing"_s;
     QTest::newRow("no source of the summary")
         << with(minimal(u"summary"_s), "summary"_L1, u"Adding"_s)
         << u"summary_source is not \"auto\" or \"manual\""_s;

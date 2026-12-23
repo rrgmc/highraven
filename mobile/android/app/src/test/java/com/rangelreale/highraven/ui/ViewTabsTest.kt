@@ -316,7 +316,7 @@ class ViewTabsTest {
         assertEquals(SymbolChoice(status = false), settings(0).symbols)
 
         val switches = listOf<Pair<String, (SessionListSettings) -> Boolean>>(
-            "Show the step a session works on" to { it.tasks },
+            "Show the progress of sessions" to { it.tasks },
             "Show summaries" to { it.summaries },
             "Show repositories and branches" to { it.repositories },
             "Show pull requests and checks" to { it.pulls },

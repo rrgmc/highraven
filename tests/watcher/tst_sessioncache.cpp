@@ -167,16 +167,16 @@ void SessionCacheTest::theSkillsTurnIsNoWork()
     session.record(autoMerge(true), 5);
     session.record(stop(u"built"_s), 5);
     session.record(prompt(u"/highraven-summary"_s), 5);
-    QVERIFY(session.summaryAsked);
+    QCOMPARE(session.reportAsked, Report::Summary);
     session.record(stop(u"It is built."_s), 5);
     QCOMPARE(session.prompts, QStringList{u"build it"_s});
     QCOMPARE(session.reply, u"built"_s);
     QCOMPARE(session.waits.size(), 1);
     session.summarizedByHand(kMorning);
-    QVERIFY(!session.summaryAsked);
-    QVERIFY(session.summaryTurn); // until the next one
+    QCOMPARE(session.reportAsked, Report::None);
+    QVERIFY(session.reportTurn); // until the next one
     session.record(prompt(u"go on"_s), 5);
-    QVERIFY(!session.summaryTurn);
+    QVERIFY(!session.reportTurn);
 }
 
 void SessionCacheTest::repositories()
@@ -251,7 +251,8 @@ void SessionCacheTest::survivesARestart()
         session.record(stop(u"built"_s), 5);
         session.touch({u"/shop"_s}, kMorning);
         session.summaryTried = session.summarySent = session.summaryByHand = kMorning;
-        session.summaryAsked = session.summaryTurn = true;
+        session.reportAsked = Report::Progress;
+        session.reportTurn = true;
         session.model = u"some-model"_s;
         session.window = 5;
         session.newest = Time(std::chrono::milliseconds(kMorning.toMSecsSinceEpoch() + 1));

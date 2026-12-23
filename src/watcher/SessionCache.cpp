@@ -55,6 +55,20 @@ QDateTime timeAt(const QJsonObject &json, QLatin1StringView key)
     return QDateTime::fromString(json.value(key).toString(), Qt::ISODateWithMs);
 }
 
+QString toText(Report report)
+{
+    return report == Report::Summary    ? u"summary"_s
+           : report == Report::Progress ? u"progress"_s
+                                        : QString();
+}
+
+Report reportFromText(QStringView text)
+{
+    return text == "summary"_L1    ? Report::Summary
+           : text == "progress"_L1 ? Report::Progress
+                                   : Report::None;
+}
+
 void put(QJsonObject &json, QLatin1StringView key, const QString &text)
 {
     if (!text.isEmpty())
@@ -79,9 +93,9 @@ void CachedSession::record(const AgentEvent &read, int maxPrompts)
     noteTurn(read);
     switch (event.type) {
     case EventType::TurnStart:
-        if (read.asksForSummary) { // not a turn of the session's work, so its waits go on
-            summaryAsked = true;
-            summaryTurn = true;
+        if (read.isForReport) { // not a turn of the session's work, so its waits go on
+            reportAsked = read.report;
+            reportTurn = true;
             return;
         }
         if (read.isOwnPrompt) {
@@ -100,8 +114,8 @@ void CachedSession::record(const AgentEvent &read, int maxPrompts)
         questionOpen = false;
         approvals.clear();
         waits.clear();
-        summaryAsked = false;
-        summaryTurn = false;
+        reportAsked = Report::None;
+        reportTurn = false;
         if (tasks.beginTurn())
             tasksChanged = true;
         if (const QString prompt = shortened(read.prompt, kMaxPrompt); !prompt.isEmpty()) {
@@ -124,8 +138,8 @@ void CachedSession::record(const AgentEvent &read, int maxPrompts)
             approvals.removeOne({event.subagentId, read.callId});
         if (read.call)
             waits = withChanges(waits, ciWaitChanges(*read.call));
-        if (read.asksForSummary && event.subagentId.isEmpty())
-            summaryAsked = true;
+        if (read.report != Report::None && event.subagentId.isEmpty())
+            reportAsked = read.report;
         if (read.call && read.call->tasks && event.subagentId.isEmpty() &&
             tasks.apply(*read.call->tasks, event.time))
             tasksChanged = true;
@@ -181,7 +195,7 @@ void CachedSession::note(const FormatCheck &check)
 void CachedSession::noteReply(const QString &text)
 {
     const QString last = shortened(text, kMaxReply);
-    if (last.isEmpty() || summaryTurn)
+    if (last.isEmpty() || reportTurn)
         return;
     reply = last;
     ++changes;
@@ -283,16 +297,16 @@ void CachedSession::summarized(qint64 ofChanges, const QDateTime &at)
 void CachedSession::summarizedByHand(const QDateTime &at)
 {
     summaryByHand = at;
-    summaryAsked = false;
+    reportAsked = Report::None;
     changed = false;
 }
 
 bool CachedSession::isWorthAFile() const
 {
-    return hasSomethingToSummarize() || summaryAsked || summaryTurn || !question.isEmpty() ||
-           process || openTurn || turnLeftWork || !waits.isEmpty() || !repositories.isEmpty() ||
-           !tasks.isEmpty() || tasksChanged || unreadableChanged || !unreadable.isEmpty() ||
-           tokens.total() != TokenUse();
+    return hasSomethingToSummarize() || reportAsked != Report::None || reportTurn ||
+           !question.isEmpty() || process || openTurn || turnLeftWork || !waits.isEmpty() ||
+           !repositories.isEmpty() || !tasks.isEmpty() || tasksChanged || unreadableChanged ||
+           !unreadable.isEmpty() || tokens.total() != TokenUse();
 }
 
 QJsonObject CachedSession::toJson() const
@@ -326,8 +340,8 @@ QJsonObject CachedSession::toJson() const
     put(json, "summary_tried"_L1, toText(summaryTried));
     put(json, "summary_sent"_L1, toText(summarySent));
     put(json, "summary_by_hand"_L1, toText(summaryByHand));
-    put(json, "summary_asked"_L1, summaryAsked);
-    put(json, "summary_turn"_L1, summaryTurn);
+    put(json, "report_asked"_L1, toText(reportAsked));
+    put(json, "report_turn"_L1, reportTurn);
     put(json, "question"_L1, question);
     if (!options.isEmpty())
         json.insert("question_options"_L1, QJsonArray::fromStringList(options));
@@ -402,8 +416,8 @@ CachedSession CachedSession::fromJson(const QJsonObject &json)
     session.summaryTried = timeAt(json, "summary_tried"_L1);
     session.summarySent = timeAt(json, "summary_sent"_L1);
     session.summaryByHand = timeAt(json, "summary_by_hand"_L1);
-    session.summaryAsked = json.value("summary_asked"_L1).toBool();
-    session.summaryTurn = json.value("summary_turn"_L1).toBool();
+    session.reportAsked = reportFromText(json.value("report_asked"_L1).toString());
+    session.reportTurn = json.value("report_turn"_L1).toBool();
     session.question = json.value("question"_L1).toString();
     session.options = json.value("question_options"_L1).toVariant().toStringList();
     session.questions = json.value("questions"_L1).toInt();

@@ -385,6 +385,19 @@ struct Pictures {
         window.resize(window.minimumSizeHint().width(), 420);
         take(window, "narrow-editing");
         window.locks().setUnlocked(first, false);
+        // More tabs than fit, with the button that lists them.
+        QStringList more;
+        for (int i = 1; i <= 8; ++i) {
+            Dashboard one;
+            one.name = QStringLiteral("Dashboard %1").arg(i);
+            more << store.add(one);
+            window.openDashboard(more.last());
+        }
+        window.openDashboard(first);
+        window.resize(700, 420);
+        take(window, "many-tabs");
+        for (const QString &id : more)
+            window.closeTab(id);
         window.resize(1200, 760);
 
         window.detach(second);

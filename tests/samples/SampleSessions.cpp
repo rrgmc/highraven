@@ -59,6 +59,10 @@ public:
         event.summary = text;
         event.summarySource = source;
     }
+    void progress(Time time, const Progress &progress)
+    {
+        add(EventType::ProgressReport, time).progress = progress;
+    }
     void tokens(qint64 context, qint64 window = 200000)
     {
         Tokens tokens;
@@ -205,6 +209,17 @@ QList<Event> events(Time now)
         Event &end = made.add(EventType::TurnEnd, now - 12min);
         end.waitPr = pullUrl(u"example/shop"_s, 140);
         made.summary(now - 12min, u"The release branch is ready and waits on its checks."_s);
+        Progress report;
+        report.percent = 65;
+        report.done = 13;
+        report.total = 20;
+        report.goal = u"Release 4.2 is out"_s;
+        report.now = u"The checks of the release branch"_s;
+        report.next = u"Tag it, then write the notes"_s;
+        report.steps = {{u"Close what 4.2 still needs"_s, Task::Status::Completed, {}},
+                        {u"Get the checks of its branch green"_s, Task::Status::InProgress, {}},
+                        {u"Tag it and write the notes"_s, Task::Status::Pending, {}}};
+        made.progress(now - 11min, report);
     }
     {
         Maker made(events, u"site"_s, u"example/site"_s, u"laptop"_s, u"home"_s,
@@ -213,6 +228,11 @@ QList<Event> events(Time now)
         made.turn(now - 26h, now - 24h);
         made.turn(now - 150min, now - 34min);
         made.tokens(43000);
+        Progress guess;
+        guess.percent = 80;
+        guess.isGuess = true;
+        guess.now = u"The colours of the code blocks"_s;
+        made.progress(now - 33min, guess);
         made.repos({repo(u"example/site"_s, u"dark-theme"_s, now - 40min)});
         made.summary(now - 34min, u"Both themes work. The code blocks still use fixed colours."_s);
         made.pull(now - 33min, pullUrl(u"example/site"_s, 18));
