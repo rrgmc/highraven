@@ -1,0 +1,4 @@
+- windows: `tst_tabwheel` and `tst_tablist`, since the style of Windows may answer the wheel in another way.
+- windows: `packaging/windows/check-setup.ps1`, which now looks for two skills.
+- manual: on Windows, a click on the button that lists the tabs, and how its arrow looks beside those that scroll.
+- manual: on a phone, the bar in a row and the progress in the details, in light and dark.
