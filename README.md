@@ -40,7 +40,7 @@ Download the file for your system from the [latest release](https://github.com/r
 | Android 14 or newer | `highraven-<version>-android.apk` |
 | iPhone or iPad, iOS 17 or newer | `highraven-<version>-ios-unsigned.ipa`, which [you sign yourself](docs/install.md#iphone-and-ipad) |
 
-The Windows installer is not signed yet, so SmartScreen warns about it: choose **More info**, then **Run anyway**. The app for iPhone and iPad comes with the first release after 1.1.2.
+The Windows installer is not signed yet, so SmartScreen warns about it: choose **More info**, then **Run anyway**. The app for iPhone and iPad comes with the first release after 1.2.0.
 
 The [installation guide](docs/install.md) has every step for each system, and how to upgrade and remove it.
 
