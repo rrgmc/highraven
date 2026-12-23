@@ -79,27 +79,51 @@ final class Touch {
 ///
 /// It is no `List`, as that one does not say which row is at its top.
 struct KeptScroll<Content: View>: View {
-    /// The one that shows what comes in above the first row, as a list keeps its first line where it is.
-    private static var top: String { "top" }
-
     let name: String
     let look: BoardLook
     var touch: Touch?
     @ViewBuilder var content: Content
+
+    var body: some View {
+        // Another list begins where that one was, and all of them at their tops after a reset.
+        KeptList(name: name, look: look, touch: touch, content: content).id("\(look.resets) \(name)")
+    }
+}
+
+private struct KeptList<Content: View>: View {
+    /// The one that shows what comes in above the first row, as a list keeps its first line where it is.
+    private static var start: String { "top" }
+
+    let name: String
+    let look: BoardLook
+    let touch: Touch?
+    let content: Content
+    /// The row at the top. In a state of the view, as the list goes back to its last known value whenever this
+    /// is drawn and has another one, also in the middle of a swipe.
+    @State private var top: String?
     @State private var settling = Settling()
     @State private var width = 0.0
+
+    init(name: String, look: BoardLook, touch: Touch?, content: Content) {
+        self.name = name
+        self.look = look
+        self.touch = touch
+        self.content = content
+        _top = State(initialValue: look.tops[name] ?? Self.start)
+    }
 
     var body: some View {
         ScrollViewReader { scroller in
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 0) {
-                    Color.clear.frame(height: 1).id(Self.top)
+                    Color.clear.frame(height: 1).id(Self.start)
                     content
                 }
                 .scrollTargetLayout()
                 .background { if let touch { TouchWatch(touch: touch) } }
             }
-            .scrollPosition(id: place, anchor: .top)
+            .scrollPosition(id: $top, anchor: .top)
+            .onChange(of: top) { if let top, !settling.isOn { look.tops[name] = top } }
             .onGeometryChange(for: Double.self, of: { $0.size.width }) {
                 settling.isOn = true
                 width = $0
@@ -107,13 +131,6 @@ struct KeptScroll<Content: View>: View {
             .task(id: width) { await settle(scroller) }
             .onDisappear { settling.isOn = true }
         }
-    }
-
-    /// Kept where nothing watches it, so that scrolling draws nothing again.
-    private var place: Binding<String?> {
-        Binding(
-            get: { look.tops[name] ?? Self.top },
-            set: { if let id = $0, !settling.isOn { look.tops[name] = id } })
     }
 
     /// A new list, and one of another width, moves until its bars and its rows have their heights. What is at

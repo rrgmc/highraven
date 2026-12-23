@@ -26,6 +26,8 @@ public final class BoardLook {
     public var showsIdle = false
     /// Of each list, by its name, the ID of the row at its top. Nothing is drawn again for it.
     @ObservationIgnored public var tops: [String: String] = [:]
+    /// How often it began anew, for the lists that show.
+    public private(set) var resets = 0
 
     public init(place: Place = .now, view: String? = nil) {
         self.place = place
@@ -39,6 +41,7 @@ public final class BoardLook {
         isSearching = false
         showsIdle = false
         tops = [:]
+        resets += 1
     }
 
     /// The one of these that shows.
