@@ -6,6 +6,8 @@
   scrolls. No test makes one.
 - ios: in browse, dragging a view to another place, and turning the iPad with the form open.
 - ios: a real collector behind the form, with archived sessions. Only invented boards and the shared cases were used.
+- ios: the message that a change could not be stored, right after the question before a view is deleted, and after
+  the form is closed. Only that it is asked for was tested.
 - manual: all of this on an iPad with iPadOS 17: only iOS 27 has run it, in the tests.
 - manual: VoiceOver on a tab, whose menu is also in its actions, on a value of the filter, and on the number of
   sessions, which is read after a change.

@@ -76,9 +76,15 @@ import Testing
     /// A tap on a notice comes while the form is open.
     @Test func aPageMakesRoomForASession() {
         let parts = parts()
+        #expect(!parts.hasPage)
         parts.viewDesk.openForm("by-project")
+        #expect(parts.hasPage)
         parts.open(SessionTarget("claude:search"))
-        #expect(parts.viewDesk.page == nil)
+        #expect(!parts.hasPage && parts.viewDesk.page == nil)
+        parts.viewDesk.askToDelete("by-project")
+        #expect(parts.hasPage)
+        parts.closePages()
+        #expect(!parts.hasPage && parts.views.views["by-project"] != nil)
     }
 
     @Test func saysThatAChangeIsNotStored() throws {

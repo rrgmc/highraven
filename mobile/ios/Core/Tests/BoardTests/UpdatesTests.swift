@@ -16,7 +16,8 @@ import Testing
 
     /// One run of the app.
     private func started(_ current: String = "1.3.0", file: URL? = nil) -> Updates {
-        Updates(file: file ?? folder.url.appending(path: "updates.json"), current: current, now: { self.now }) {
+        let now: @MainActor @Sendable () -> Instant = { self.now }
+        return Updates(file: file ?? folder.url.appending(path: "updates.json"), current: current, now: now) {
             self.asked += 1
             return self.latest.map {
                 #"{"schema": 1, "version": "\#($0)", "url": "https://example.com/r", "notes": "- New", "#

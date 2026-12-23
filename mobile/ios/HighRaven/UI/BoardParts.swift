@@ -52,10 +52,14 @@ final class BoardParts {
         open(SessionTarget(session.id, of: board.state.collector?.fingerprint))
     }
 
+    /// Whether a page or a question about a session or a view is open over the board.
+    var hasPage: Bool { menu.page != nil || viewDesk.page != nil || viewDesk.leaving != nil }
+
     /// What is open over the board makes room for something else.
     func closePages() {
         menu.close()
         viewDesk.close()
+        viewDesk.keep()
     }
 
     func change(symbols: SymbolLook) {
