@@ -47,7 +47,8 @@ void sayWaitFailed(const char *what, std::chrono::milliseconds waited);
 
 // A program that the test started, ended if the test is still running just before ctest's limit:
 // then the test says where it was, ends these and exits, where ctest would stop it and leave them
-// running. Program does it for its own; this is for those that are started some other way.
+// running. Program does it for its own; this is for those that are started some other way. A test
+// that is itself killed, or that crashes, is for TestGuard.h.
 void endWithTheTest(qint64 processId);
 // One that has ended, or that the test has ended itself.
 void forgetProgram(qint64 processId);

@@ -1,5 +1,7 @@
 #include "support/TestLimits.h"
 
+#include "support/TestGuard.h"
+
 #include <QHash>
 #include <QMutex>
 #include <QTest>
@@ -171,6 +173,7 @@ void endWithTheTest(qint64 processId)
 {
     if (processId <= 0)
         return;
+    guardProgram(processId);
     Programs &all = programs();
     const QMutexLocker lock(&all.mutex);
     if (!all.held.contains(processId))

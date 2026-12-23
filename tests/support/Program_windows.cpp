@@ -42,6 +42,17 @@ bool Program::askToStop()
     return asked;
 }
 
+// The code of an access violation. A real one could show the system's own window about it.
+bool Program::endAsACrash()
+{
+    const HANDLE process =
+        OpenProcess(PROCESS_TERMINATE, FALSE, static_cast<DWORD>(m_process.processId()));
+    const bool done = process && TerminateProcess(process, 0xC0000005);
+    if (process)
+        CloseHandle(process);
+    return done;
+}
+
 bool killProcess(qint64 id)
 {
     const HANDLE process = OpenProcess(PROCESS_TERMINATE, FALSE, static_cast<DWORD>(id));
