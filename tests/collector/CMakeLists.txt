@@ -60,7 +60,7 @@ highraven_add_test(tst_machines
     LIBRARIES highraven_collector_core highraven_secure_test_support)
 highraven_add_test(tst_httplimits
     SOURCES tst_httplimits.cpp Events.h TestBoard.h TestServer.h
-    LIBRARIES highraven_collector_core highraven_secure_test_support)
+    LIBRARIES highraven_collector_core highraven_secure_test_support highraven_virtual_time)
 highraven_add_test(tst_forgepoller
     SOURCES tst_forgepoller.cpp Events.h ForgeRig.h TestBoard.h
     LIBRARIES highraven_collector_core highraven_fake_forges)
