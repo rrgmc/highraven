@@ -13,6 +13,7 @@ highraven_add_library(highraven_ui
     QuickFilters.cpp QuickFilters.h
     SettingsDialog.cpp SettingsDialog.h
     UiSettings.cpp UiSettings.h
+    UpdateNotifier.cpp UpdateNotifier.h
     WindowMenu.cpp WindowMenu.h
     dashboard/Dashboard.cpp dashboard/Dashboard.h
     dashboard/DashboardActions.cpp dashboard/DashboardActions.h
@@ -94,7 +95,8 @@ highraven_add_library(highraven_ui
 target_link_libraries(highraven_ui PUBLIC
     highraven_dialogs highraven_notices highraven_platform_channel highraven_platform_gui
     highraven_platform_terminal
-    highraven_protocol highraven_tray highraven_ui_data
+    highraven_protocol highraven_tray highraven_ui_data highraven_version
+    shared::update_check
     Qt6::Network Qt6::Svg Qt6::Widgets)
 qt_add_resources(highraven_ui pillicons
     PREFIX /pills

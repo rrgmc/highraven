@@ -13,7 +13,7 @@ Windows 10 (version 1809) or newer, 64 bits.
 
 It installs for your user alone, in `%LOCALAPPDATA%\Programs\HighRaven`, and needs no administrator. Start it from Explorer or from a terminal of your own, not from a session of the Claude Desktop app, whose programs [see folders and a registry of their own](platforms.md).
 
-To upgrade, start the setup of the new version. It stops what runs, keeps your choices, and starts it again. Sessions go on, and their events wait until then. The window opens again when you press **Finish** with **Start High Raven** ticked. Up to version 0.3 the icon showed the notifications; now High Raven does, so turn on **Start High Raven when I sign in** in its settings after that upgrade. Up to version 0.5 a part of the collector was called Reporter: see [From Reporter](#from-reporter).
+High Raven tells you when a newer version is out, and **Help > Check for Updates…** looks at once. To upgrade, start the setup of the new version. It stops what runs, keeps your choices, and starts it again. Sessions go on, and their events wait until then. The window opens again when you press **Finish** with **Start High Raven** ticked. Up to version 0.3 the icon showed the notifications; now High Raven does, so turn on **Start High Raven when I sign in** in its settings after that upgrade. Up to version 0.5 a part of the collector was called Reporter: see [From Reporter](#from-reporter).
 
 The collector can also run as a [Windows service](#the-collector-as-a-windows-service), with nobody signed in.
 
@@ -195,7 +195,7 @@ After the first pairing the app asks whether it may notify you. It then shows wh
 
 ### Upgrade and removal
 
-**To upgrade,** install the newer file over the app, which keeps what is paired. Android refuses an older version, and a file that is not signed with the same key as the installed one. To go back to an older version, remove the app first, and pair again afterwards.
+The app tells you when a newer version is out, and **Collectors > Updates** looks at once. **To upgrade,** install the newer file over the app, which keeps what is paired. Android refuses an older version, and a file that is not signed with the same key as the installed one. To go back to an older version, remove the app first, and pair again afterwards.
 
 **To check the file,** compare it with its line in `SHA256SUMS.txt` of the same release, on a computer: `sha256sum <file>` on Linux, `shasum -a 256 <file>` on macOS, or `Get-FileHash <file>` in PowerShell.
 
