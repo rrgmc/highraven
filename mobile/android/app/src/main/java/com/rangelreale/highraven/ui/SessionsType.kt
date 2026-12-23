@@ -95,6 +95,13 @@ private fun SessionsForm(
                     { stringResource(directionOf(settings.order, it)) },
                 ) { reversed -> onChange { it.copy(reversed = reversed) } }
             }
+            val inAll = LocalSymbolLook.current
+            SymbolRow(R.string.form_state_as, R.string.form_as_circle, inAll.state, settings.symbols.state) { choice ->
+                onChange { it.copy(symbols = it.symbols.copy(state = choice)) }
+            }
+            SymbolRow(R.string.form_status_as, R.string.form_as_square, inAll.status, settings.symbols.status) { choice ->
+                onChange { it.copy(symbols = it.symbols.copy(status = choice)) }
+            }
             SwitchRow(stringResource(R.string.form_tasks), settings.tasks) { isOn -> onChange { it.copy(tasks = isOn) } }
             SwitchRow(stringResource(R.string.form_summaries), settings.summaries) { isOn -> onChange { it.copy(summaries = isOn) } }
             SwitchRow(stringResource(R.string.form_repositories), settings.repositories) { isOn -> onChange { it.copy(repositories = isOn) } }
@@ -105,6 +112,26 @@ private fun SessionsForm(
     }
     FormTabs(filters + view, Modifier.weight(1f))
     WhatShows(state, settings)
+}
+
+/** As in the whole app, as a label, or as a symbol. */
+@Composable
+private fun SymbolRow(
+    @StringRes title: Int,
+    @StringRes symbol: Int,
+    isSymbolInAll: Boolean,
+    chosen: Boolean?,
+    onChoose: (Boolean?) -> Unit,
+) {
+    @Composable
+    fun nameOf(isSymbol: Boolean) = stringResource(if (isSymbol) symbol else R.string.form_as_label)
+    ChoiceRow(
+        stringResource(title),
+        listOf(null, false, true),
+        chosen,
+        { if (it == null) stringResource(R.string.form_as_in_app, nameOf(isSymbolInAll)) else nameOf(it) },
+        onChoose = onChoose,
+    )
 }
 
 /** What came of it, while the list itself is behind the form. */

@@ -217,6 +217,12 @@
     <string name="form_no_subgroups">No subgroups</string>
     <string name="form_order">Sort by</string>
     <string name="form_direction">Direction</string>
+    <string name="form_state_as">State as</string>
+    <string name="form_status_as">Status as</string>
+    <string name="form_as_in_app">As in the whole app (%s)</string>
+    <string name="form_as_label">Label</string>
+    <string name="form_as_circle">Coloured circle</string>
+    <string name="form_as_square">Coloured square</string>
     <string name="form_tasks">Show the step a session works on</string>
     <string name="form_summaries">Show summaries</string>
     <string name="form_repositories">Show repositories and branches</string>
@@ -564,6 +570,15 @@
     <string name="notices_not_running">It is not running now.</string>
     <string name="notices_system">Sound and lock screen…</string>
     <string name="notices_battery">Battery and permissions…</string>
+
+    <!-- The state and the status in the lists -->
+    <string name="symbols">State and status</string>
+    <string name="symbols_about">As labels or as coloured symbols in the lists</string>
+    <string name="symbols_text">In the lists of Views, a coloured circle or square can take the place of a label such as Working or PR blocked. Some have the same colour. The details of a session always have the words.</string>
+    <string name="symbols_state">Show a session’s state as a coloured circle</string>
+    <string name="symbols_status">Show a session’s status as a coloured square</string>
+    <string name="symbols_views">A view can have its own choice, under View in its filter and groups.</string>
+    <string name="symbols_not_kept">The change could not be stored on this device. It lasts until the app ends.</string>
 
     <!-- The licenses -->
     <string name="licenses">Licenses</string>

@@ -45,6 +45,7 @@ import java.time.Instant
 internal fun SessionRow(session: Session, settings: SessionListSettings, now: Instant, onOpen: () -> Unit, modifier: Modifier = Modifier) {
     val isFaded = session.isStale || session.state == SessionState.Ended
     val quiet = MaterialTheme.colorScheme.onSurfaceVariant
+    val look = settings.symbols.over(LocalSymbolLook.current)
     Column(
         modifier
             .fillMaxWidth()
@@ -55,8 +56,8 @@ internal fun SessionRow(session: Session, settings: SessionListSettings, now: In
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             BadgeLine(Modifier.weight(1f)) {
-                StatusBadge(session)
-                session.statusAfterWork?.let { AfterWorkBadge(it) }
+                StatusBadge(session, look)
+                session.statusAfterWork?.let { AfterWorkBadge(it, look) }
                 AttentionBadges(session)
                 if (settings.tasks) UnfinishedBadge(session)
             }

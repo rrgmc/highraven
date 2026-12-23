@@ -1,5 +1,6 @@
 package com.rangelreale.highraven.ui
 
+import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -33,6 +34,8 @@ import com.rangelreale.highraven.meaning.GroupLevel
 import com.rangelreale.highraven.meaning.Session
 import com.rangelreale.highraven.meaning.SessionHistory
 import com.rangelreale.highraven.meaning.SessionListSettings
+import com.rangelreale.highraven.meaning.SymbolChoice
+import com.rangelreale.highraven.meaning.SymbolLook
 import com.rangelreale.highraven.meaning.Timeline
 import com.rangelreale.highraven.meaning.Views
 import com.rangelreale.highraven.meaning.jsonObjectOf
@@ -176,6 +179,49 @@ class ScreensTest {
         pill("Project: example/shop").assertIsDisplayed()
         pill("Account: work").assertIsDisplayed()
         pill("Machine: laptop").assertDoesNotExist()
+    }
+
+    /** TalkBack says what the label would have said. */
+    @Test
+    fun aRowHasSymbolsInPlaceOfLabelsWhereItsViewOrTheAppSaysSo() {
+        val merged = session("""{"id": "claude:1", "title": "One", "state": "ready", "status": {"kind": "merged"}}""")
+        val working = session(
+            """
+            {"id": "claude:2", "title": "Two", "state": "working", "status": {"kind": "working"},
+             "status_after_work": {"kind": "pr_blocked", "reason": "conflict"}}
+            """,
+        )
+        var inAll by mutableStateOf(SymbolLook())
+        var own by mutableStateOf(SymbolChoice())
+        show {
+            CompositionLocalProvider(LocalSymbolLook provides inAll) {
+                Column { for (one in listOf(merged, working)) SessionRow(one, SessionListSettings(symbols = own), Instant.EPOCH, {}) }
+            }
+        }
+        fun check(vararg labels: String) {
+            val symbols = mapOf("Merged" to "Merged", "Working" to "Working", "PR blocked" to "Beside that: PR blocked")
+            for ((label, spoken) in symbols) {
+                compose.onAllNodesWithText(label, useUnmergedTree = true).assertCountEquals(if (label in labels) 1 else 0)
+                if (label !in labels) compose.onNodeWithContentDescription(spoken, useUnmergedTree = true).assertIsDisplayed()
+            }
+        }
+        check("Merged", "Working", "PR blocked")
+        inAll = SymbolLook(state = true)
+        check("Merged", "PR blocked")
+        own = SymbolChoice(status = true)
+        check()
+        own = SymbolChoice(state = false)
+        check("Merged", "Working", "PR blocked")
+    }
+
+    @Test
+    fun theSymbolsOfTheWholeAppHaveASwitchEach() {
+        var look by mutableStateOf(SymbolLook())
+        show { SymbolsPage(look, { how -> look = how(look) }, {}) }
+        text("state as a coloured circle").performClick()
+        assertEquals(SymbolLook(state = true), look)
+        text("status as a coloured square").performClick()
+        assertEquals(SymbolLook(state = true, status = true), look)
     }
 
     @Test

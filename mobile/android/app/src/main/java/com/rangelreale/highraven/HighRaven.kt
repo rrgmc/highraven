@@ -11,6 +11,7 @@ import com.rangelreale.highraven.connection.removeThisDevice
 import com.rangelreale.highraven.live.LiveBoard
 import com.rangelreale.highraven.meaning.Fingerprint
 import com.rangelreale.highraven.notices.Notices
+import com.rangelreale.highraven.store.AppSettings
 import com.rangelreale.highraven.store.CollectorList
 import com.rangelreale.highraven.store.KeystoreKeys
 import com.rangelreale.highraven.store.LastCopies
@@ -56,6 +57,8 @@ class HighRaven : Application() {
         private set
     lateinit var views: ViewList
         private set
+    lateinit var settings: AppSettings
+        private set
     lateinit var session: SessionDesk
         private set
     lateinit var marks: SessionMarks
@@ -79,9 +82,13 @@ class HighRaven : Application() {
             // Who has paired before has an app of their own by now, so a new tab would be in their way.
             if (folder.resolve("collectors.json").exists()) null else ViewList.activityView(getString(R.string.type_activity))
         }
+        settings = AppSettings(folder.resolve("settings.json"))
         session = SessionDesk(scope, board)
         marks = SessionMarks(scope, board, session::tryAgain)
-        scope.launch { views.load() }
+        scope.launch {
+            settings.load() // first, so that no view shows without them
+            views.load()
+        }
         scope.launch {
             collectors.load()
             withContext(Dispatchers.IO) { copies.sweep() }

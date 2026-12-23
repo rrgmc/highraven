@@ -1,5 +1,6 @@
 package com.rangelreale.highraven.meaning
 
+import kotlinx.serialization.json.JsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Test
@@ -55,6 +56,19 @@ class SettingsTest {
     fun thePullRequestsFollowTheRepositoriesUntilTheyAreSaid() {
         fun pulls(stored: String) = SessionListSettings.fromJson(json(stored)).pulls
         assertEquals(listOf(true, false, true), listOf("{}", """{"repositories": false}""", """{"repositories": false, "pulls": true}""").map(::pulls))
+    }
+
+    /** The keys are those of the desktop, and none means as in the whole app. */
+    @Test
+    fun aViewSaysHowTheStateAndTheStatusShowOnlyWhereItDiffers() {
+        val stored = json("""{"state_as_circle": false, "status_as_square": "later"}""")
+        val settings = SessionListSettings.fromJson(stored)
+        assertEquals(SymbolChoice(state = false), settings.symbols)
+        assertEquals(SymbolLook(state = false, status = true), settings.symbols.over(SymbolLook(state = true, status = true)))
+        assertEquals(JsonPrimitive(false), settings.toJson()["state_as_circle"])
+        val changed = settings.copy(symbols = SymbolChoice(status = true)).toJson()
+        assertFalse("state_as_circle" in changed)
+        assertEquals(SymbolChoice(status = true), SessionListSettings.fromJson(changed).symbols)
     }
 
     @Test
