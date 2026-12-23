@@ -71,7 +71,7 @@ internal fun askText(session: Session): String? {
 internal fun answersOf(session: Session): List<String> =
     session.needs?.options.orEmpty().takeIf { session.state == SessionState.NeedsInput || session.asksMeanwhile }.orEmpty()
 
-/** What waits for me about a pull request or a branch. Null for a status without a trouble. */
+/** What is left to do about a pull request or a branch. Null for a status without a trouble. */
 @Composable
 internal fun troubleText(status: SessionStatus): String? {
     val text = when (status.kind) {

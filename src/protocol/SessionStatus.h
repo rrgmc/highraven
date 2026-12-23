@@ -80,9 +80,9 @@ SessionStatuses statusesOf(const Session &session, Time now, std::chrono::millis
 // The same with no grace: as long after the session stopped as it takes.
 SessionStatus statusOf(const Session &session);
 
-// Whether it waits on me (docs/milestones.md, "Depends on me, or not"): it asks something, failed,
-// may be stuck, or has a pull request that is blocked or ready, or a branch with none. A draft, or
-// a pull request without checks, does not count, nor does a trouble that waits beside the work.
+// Whether it waits for a decision of mine (docs/milestones.md, "Depends on me, or not"): it asks
+// something, failed or may be stuck. How its pull requests or branch stand never counts: a blocked
+// or ready one can wait for as long as I like.
 bool dependsOnMe(const Session &session);
 
 // Whether the session works in that one of its repositories: since its last prompt, or else last of

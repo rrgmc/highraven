@@ -11,6 +11,8 @@ data class NowList(
     val dependOnMe: List<Session>,
     /** At work first, then what waits for a merge queue, checks or a review. */
     val working: List<Session>,
+    /** Stopped, with a pull request that is blocked or ready to merge, or work that has none. */
+    val toFinish: List<Session>,
     /** Also one with a draft or a pull request without checks, or of which nothing is known yet. */
     val idle: List<Session>,
 )
@@ -22,6 +24,7 @@ fun nowListOf(sessions: Collection<Session>): NowList {
         mine.sortedWith(compareBy<Session> { it.cardRank }.then(LongestFirst)),
         others.filter { it.status.kind == StatusKind.Working || it.status.kind == StatusKind.Waiting }
             .sortedWith(compareBy<Session> { it.status.kind == StatusKind.Waiting }.then(LongestFirst)),
+        others.filter { it.finishRank != null }.sortedWith(compareBy<Session> { it.finishRank }.then(LongestFirst)),
         others.filter { it.status.kind in setOf(StatusKind.Idle, StatusKind.YourTurn, StatusKind.Unknown) }
             .sortedWith(compareByDescending<Session> { it.stateSince.orOldest() }.thenBy { it.id }),
     )
@@ -41,10 +44,16 @@ private val Session.cardRank: Int
     get() = when {
         asksForSure -> 0
         isStuck -> 1
-        status.kind == StatusKind.NeedsYou -> 2
-        status.kind == StatusKind.PullBlocked -> 3
-        status.kind == StatusKind.ReadyToMerge -> 4
-        else -> 5
+        else -> 2
+    }
+
+/** Null for one with nothing left to finish. */
+private val Session.finishRank: Int?
+    get() = when (status.kind) {
+        StatusKind.PullBlocked -> 0
+        StatusKind.ReadyToMerge -> 1
+        StatusKind.NotLanded -> 2
+        else -> null
     }
 
 /** One whose time is not known goes last. */

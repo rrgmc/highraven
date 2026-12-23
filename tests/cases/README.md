@@ -45,7 +45,7 @@ The files of the folder `mobile` are for the phone apps alone, so no C++ test ru
 
 | File | `input` | `expected` |
 |---|---|---|
-| `mobile/now.json` | `sessions`, in any order | the IDs on [Now](../../docs/mobile.md#now), from the top: `depend_on_me`, the cards; `working`; `idle` |
+| `mobile/now.json` | `sessions`, in any order | the IDs on [Now](../../docs/mobile.md#now), from the top: `depend_on_me`, the cards; `working`; `to_finish`; `idle` |
 | `mobile/check_link.json` | `link`, the page of a check | whether it may be opened. The desktop opens none |
 
 ### session.json

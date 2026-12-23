@@ -85,18 +85,11 @@ data class SessionStatus(
 }
 
 /**
- * Whether the session waits on me (docs/milestones.md, "Depends on me, or not"). By the status
- * alone: a trouble that waits beside the work does not count.
+ * Whether the session waits for a decision of mine (docs/milestones.md, "Depends on me, or not").
+ * How its pull requests or branch stand never counts.
  */
 val Session.dependsOnMe: Boolean
-    get() = (isStuck && state != SessionState.Ended) || when (status.kind) {
-        StatusKind.NeedsYou, StatusKind.PullBlocked, StatusKind.ReadyToMerge, StatusKind.NotLanded -> true
-        // How a pull request stands, and nothing to do now.
-        StatusKind.YourTurn,
-        StatusKind.Merged, StatusKind.Waiting, StatusKind.Working, StatusKind.Idle, StatusKind.Ended,
-        StatusKind.Unknown,
-        -> false
-    }
+    get() = (isStuck && state != SessionState.Ended) || status.kind == StatusKind.NeedsYou
 
 /**
  * The status of a session whose collector says none, from its state and from what the forges say.
