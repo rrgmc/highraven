@@ -188,7 +188,6 @@
         /// Without the page around it, which begins with the first tab.
         @MainActor
         private func form(_ start: FormTab) -> some View {
-
             sheet {
                 SessionsForm(state: SampleBoard.busy, settings: .constant(SessionListSettings()), start: start)
                     .navigationTitle(ViewType.sessions.formTitle)

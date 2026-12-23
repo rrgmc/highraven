@@ -122,6 +122,7 @@ Three columns: Now and the views, the list, and the details of the selected sess
 - **The width of the window decides,** never the device: three columns from 980 points on, two from 735, and the phone's layout below that. With the largest text sizes it is always the phone's layout, as a column would hold a word or two.
 - **Both layouts show the same state,** so the place, the view, the selected session and the row at the top of the list stay when the device is turned or its window changes. A session that is selected in browse is the one whose details are open in the phone's layout, and Back there selects none.
 - **What is folded by hand stays so** until the window gets or loses the room for three columns.
+- **The views are in the first column,** with **Add a view…** below them. A long press on one has its menu, where it moves up and down in place of left and right. It can be dragged to another place too. The filter's button is in the bar of the list.
 
 ### Tablet: board
 
@@ -412,10 +413,9 @@ One session builds all of V4, and no other one works on iOS until then: `CLAUDE.
    - **What both layouts share** is in `BoardParts`: the board, `BoardLook` (where one is), `SessionDesk` (the open session), `ViewList` (`views.json`) and `AppSettings` (`settings.json`). `Shell` chooses the layout, and `Browse` has the widths.
    - **A notification opens a session** with `AppModel.open`, also one of another paired collector. The details then offer to show that collector.
    - **The menu of a session** has its places: `SessionButton`, which is every card and row, and the toolbar of `SessionPage`.
-   - **A type of view** is a case in `ViewsPage`. The tabs of the views go above it. Until then the title is the view's name, and a view whose type is not known says so.
    - **A list is a `ScrollView`, not a `List`,** as a `List` does not say which row is at its top. `KeptScroll` keeps that row, and `TouchWatch` holds changes back while a finger is on the list.
    - **The icons** come from `resources/icons/icons.tsv`, which the project takes from there. `pathSteps` in `Meaning` reads their paths, and a test reads all of them.
-   - **The choice of labels or symbols** for state and status is under **Collectors**, for all views. What one view chooses for itself comes with its form.
+   - **The choice of labels or symbols** for state and status is under **Collectors**, for all views. What one view chooses for itself is in its form.
    - **The tokens for GitHub and GitLab** are not used, as on Android.
 5. **The notifications,** while the app is open: asked for once after the first pairing, one for each session, and gone when the matter is settled. A tap opens the details, and so does the link in ntfy's message. The app says plainly that nothing comes while it is closed, and that ntfy can do that. The licenses are here too.
 
@@ -447,6 +447,15 @@ Done when every shared case passes; when Now and "By project" show on the iPad w
    - **The message after a change** is the app's own, as iOS has none: 10 seconds at the bottom of the page, and with VoiceOver until it is closed.
    - **A list holds still** while one of its menus is open, as under a finger (`Touch`).
 8. **Views of one's own:** adding, renaming, moving, duplicating and deleting them, with the form for the sessions' filter, groups and order. In browse they are in the first column.
+
+   **Built** (December 2026): [as described above](#views), with the names, choices and defaults of the desktop. For every shared case of a view, a test begins with a new view and taps its way through the form's rules to the same list. Left out are the two cases that both ask for a value and leave it out, which the desktop's form cannot make either. The app's tests draw the pages in both layouts. Nobody has looked at them yet.
+   - **`ViewDesk`,** in `Core`, makes every change of the views and has the page that is open, so it stays when the layout changes. After the view that shows was deleted, the one that takes its place shows, or the one before it.
+   - **A type of view** is a case of the enum `ViewType`, in `UI/ViewTypes.swift`: its name, its symbol, its settings, their form and what it shows. A new case does not compile until it has all of them. The page for a new view asks for the type once there is a second one. This was not looked at, as there is only one.
+   - **`FilterForm`** has the two tabs of the filter that every type has, and takes a third one from the type.
+   - **A form changes its settings through a `Binding`** that reads what is stored each time, so two quick taps both count.
+   - **What a page does not say:** a change that could not be stored is said once the page is closed, as nothing can be shown over it.
+   - **The form and a half-written name do not come back** when the system ended the app meanwhile, as they do on Android. Each change of the form was stored at once.
+   - **On a phone** `ViewTabs` has the tabs, and `SwipeWatch` tells of a swipe to the next one. Only the view that shows exists. A menu closes after each step of a move, unlike Android's.
 9. **The other types:** activity, notifications and hours, each with its settings.
 10. **Board,** with its setting that keeps the screen on. Then an hour each with the board open and still, with the board open and sessions changing, and with the screen on without the app, for the charge that each costs. When the app costs much more than the screen alone, that is fixed before V4 is done. At the end, the release gets the app: what pull request 207 added comes back, with a changelog entry for all that the app can do.
 
