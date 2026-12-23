@@ -20,6 +20,7 @@ public:
 
     void setSettings(const QJsonObject &settings) override;
     QJsonObject settings() const override { return m_settings.toJson(); }
+    void edit() override { editFilter(m_settings, {GroupLevel::Machine, GroupLevel::Account}); }
 
     // For a list that opens for a moment, as in a pop-up: one click opens the session, not two.
     void openAtOneClick();
@@ -32,14 +33,9 @@ signals:
 protected:
     ActivityPanel(const PanelServices &services, ActivityModel::Shows shows, QWidget *parent);
 
-    void editSettings() override
-    {
-        editFilter(m_settings, {GroupLevel::Machine, GroupLevel::Account});
-    }
     SessionFilter filter() const override { return m_settings.filter; }
     bool usesDashboardFilter() const override { return m_settings.usesDashboardFilter; }
     void applyFilter() override { m_model->setFilter(wholeFilter()); }
-    bool isSaved() const override { return isSame(m_settings, FilterSettings::fromJson(saved())); }
     void setActive(bool active) override { m_model->setActive(active); }
     Message emptyMessage() const override;
     bool isEmpty() const override { return m_model->rowCount() == 0; }

@@ -1,1 +1,0 @@
-- A pull request that was just opened or pushed to is no longer said to have no checks while they are still to come: it reads as waiting on its checks for up to two minutes, and is asked about every minute meanwhile.

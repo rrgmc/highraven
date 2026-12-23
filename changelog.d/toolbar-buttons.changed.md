@@ -1,1 +1,0 @@
-- On Windows and Linux, the toolbar's buttons have a border and a raised face, so that they are easy to see.

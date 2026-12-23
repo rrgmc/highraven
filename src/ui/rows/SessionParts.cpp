@@ -237,6 +237,12 @@ QString toolTipOf(const TagStatus &tag)
 constexpr int kBarWidth = 56;
 constexpr int kBarHeight = 5;
 
+// A symbol that stands for a label is a little larger than a dot beside one.
+int dotSize(const SymbolLook &look)
+{
+    return look.state || look.status ? 10 : RowLine::kDot;
+}
+
 // The bar, and the time left. Skipped checks get no segment, and a bar of nothing but them none.
 void addChecks(RowLine &line, const std::optional<Checks> &checks, Time polledAt, Time now)
 {
@@ -482,40 +488,54 @@ bool SessionParts::isBlocked(const Session &session)
              session.statusAfterWork->kind == SessionStatus::Kind::PullBlocked);
 }
 
-void SessionParts::addStatus(RowLine &line, const Session &session, Time now, AgentState state)
+Symbol SessionParts::statusSymbol(const Session &session)
+{
+    return texts::status(session) == texts::state(session) ? Symbol::Circle : Symbol::Square;
+}
+
+void SessionParts::addStatus(RowLine &line, const Session &session, Time now, AgentState state,
+                             const SymbolLook &look)
 {
     const QString toolTip = statusToolTip(session, now);
-    const QString status = texts::status(session);
-    if (RowPart *badge = line.badge(status, statusColour(session))) {
-        badge->isGuess = session.mayNeedInput();
-        badge->toolTip = toolTip;
+    const Symbol symbol = statusSymbol(session);
+    const bool isAlone = symbol == Symbol::Circle ? look.state : look.status;
+    const QColor colour = statusColour(session);
+    if (RowPart *part = isAlone ? line.dot(colour, symbol, dotSize(look))
+                                : line.badge(texts::status(session), colour)) {
+        part->isGuess = session.mayNeedInput();
+        part->isOutline = isAlone && part->isGuess; // broken, as a badge's is
+        part->toolTip = toolTip;
     }
-    // In a narrow line it is a ring beside the state's dot.
+    // In a narrow line it is an outline beside the state's dot.
     if (state == AgentState::Badge)
-        addAfterWork(line, session, now, state);
-    const QString reported = texts::state(session);
-    if (reported != status) {
-        const QColor colour = colourOf(session.state);
-        if (RowPart *part =
-                state == AgentState::Dot ? line.dot(colour) : line.badge(reported, colour))
+        addAfterWork(line, session, now, state, look);
+    if (symbol != Symbol::Circle) {
+        const QColor reported = colourOf(session.state);
+        if (RowPart *part = state == AgentState::Dot || look.state
+                                ? line.dot(reported, Symbol::Circle, dotSize(look))
+                                : line.badge(texts::state(session), reported))
             part->toolTip = toolTip;
     }
     if (state == AgentState::Dot)
-        addAfterWork(line, session, now, state);
+        addAfterWork(line, session, now, state, look);
 }
 
-void SessionParts::addAfterWork(RowLine &line, const Session &session, Time now, AgentState state)
+void SessionParts::addAfterWork(RowLine &line, const Session &session, Time now, AgentState state,
+                                const SymbolLook &look)
 {
     if (!session.statusAfterWork)
         return;
     const QColor colour = colourOf(session.statusAfterWork->kind);
-    RowPart *part = state == AgentState::Dot
-                        ? line.dot(colour)
-                        : line.outlineBadge(texts::status(*session.statusAfterWork), colour);
+    const QString text = texts::status(*session.statusAfterWork);
+    const bool isAlone = state == AgentState::Dot || look.status;
+    RowPart *part =
+        isAlone ? line.dot(colour, Symbol::Square, dotSize(look)) : line.outlineBadge(text, colour);
     if (!part)
         return;
     part->isOutline = true;
     part->toolTip = afterWorkToolTip(session, now);
+    if (look.status) // it stands for the label
+        part->toolTip.prepend(text + u'\n');
 }
 
 QString SessionParts::troubleText(const SessionStatus &status)

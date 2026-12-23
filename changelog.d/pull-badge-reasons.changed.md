@@ -1,2 +1,0 @@
-- The status "Your turn" is gone, on the desktop and on Android: it sounded as if I had to do something at once. It now says how the pull request stands: "Draft PR" or "PR has no checks". Filters and groups call the two "Draft or no checks".
-- A session whose pull request is a draft or has no checks no longer counts as depending on me: not in the tray's line, nor among the cards of Now on Android, where it is under Idle.

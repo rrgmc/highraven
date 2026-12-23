@@ -1,6 +1,7 @@
 #pragma once
 
 #include "protocol/Notice.h"
+#include "protocol/PillLook.h"
 
 #include <QFont>
 #include <QImage>
@@ -22,6 +23,7 @@ public:
         bool dark = false; // of the notification, not of the app
         qreal scale = 1;
         int width = 360;
+        PillLooks looks = {}; // of the pills
     };
 
     static QImage draw(const Notice &notice, const Look &look);

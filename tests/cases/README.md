@@ -57,7 +57,7 @@ The status is read from the session. Without one, or with a kind that is not kno
 
 ### view.json
 
-`settings` is that of a [sessions panel](../../docs/design.md#storage): `filter`, `group`, `order`, `reversed`, `ended`, `archived`, `collapsed`, `pinned`. `list` has, in order, a session's ID, or a group:
+`settings` is that of a [sessions panel](../../docs/design.md#storage): `filter`, `group`, `order`, `reversed`, `archived`, `collapsed`, `pinned`, and `ended`, which only older versions wrote: `false` leaves out the ended ones, as the filter does. `list` has, in order, a session's ID, or a group:
 
 | Key | |
 |---|---|

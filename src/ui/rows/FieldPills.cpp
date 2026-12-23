@@ -44,11 +44,6 @@ FieldLook lookOf(const SessionField &field)
             FieldPills::tr("Project: %1").arg(field.text)};
 }
 
-QString labelOf(const SessionField &field)
-{
-    return field.level == GroupLevel::Agent ? texts::agent(field.text) : field.text;
-}
-
 constexpr int kFieldGap = 4;
 
 // The width that each may have so that all fit in the room: only the long ones are cut.
@@ -89,19 +84,29 @@ std::vector<SessionField> FieldPills::fieldsOf(const Session &session)
     return fields;
 }
 
-int FieldPills::width(const RowLine &line, const std::vector<SessionField> &fields)
+PillFace FieldPills::faceOf(const SessionField &field, const PillLooks &looks)
+{
+    const PillLook chosen = looks.of(toText(field.level), field.text);
+    const FieldLook own = lookOf(field);
+    return {
+        chosen.labelFor(field.level == GroupLevel::Agent ? texts::agent(field.text) : field.text),
+        own.icon, chosen.icon, own.colour};
+}
+
+int FieldPills::width(const RowLine &line, const std::vector<SessionField> &fields,
+                      const PillLooks &looks)
 {
     int total = 0;
     for (const SessionField &field : fields)
-        total += line.pillWidth(labelOf(field)) + kFieldGap;
+        total += line.pillWidth(faceOf(field, looks).text) + kFieldGap;
     return fields.empty() ? 0 : total - kFieldGap;
 }
 
-void FieldPills::add(RowLine &line, const std::vector<SessionField> &fields)
+void FieldPills::add(RowLine &line, const std::vector<SessionField> &fields, const PillLooks &looks)
 {
     std::vector<int> widths;
     for (const SessionField &field : fields)
-        widths.push_back(line.pillWidth(labelOf(field)));
+        widths.push_back(line.pillWidth(faceOf(field, looks).text));
     for (int count = int(fields.size()); count > 0; --count) {
         widths.resize(size_t(count));
         const int widest = widestOf(widths, line.room(), kFieldGap);
@@ -109,14 +114,16 @@ void FieldPills::add(RowLine &line, const std::vector<SessionField> &fields)
             continue;
         for (int i = 0; i < count; ++i) {
             const SessionField &field = fields[size_t(i)];
-            const FieldLook look = lookOf(field);
-            if (RowPart *pill = line.pill(labelOf(field), look.icon, look.colour, widest)) {
-                pill->toolTip = look.toolTip;
+            const PillFace face = faceOf(field, looks);
+            const QString toolTip = lookOf(field).toolTip;
+            if (RowPart *pill = line.pill(face, widest)) {
+                pill->toolTip = toolTip;
                 line.skip(kFieldGap - RowLine::kGap);
             } else if (field.level == GroupLevel::Agent) {
-                if (RowPart *icon = line.icon(look.icon, Look::SmallDim)) {
-                    icon->toolTip = look.toolTip;
-                    icon->colour = look.colour;
+                if (RowPart *icon = line.icon(face.icon, Look::SmallDim)) {
+                    icon->chosenIcon = face.chosenIcon;
+                    icon->toolTip = toolTip;
+                    icon->colour = face.colour;
                 }
             }
         }
@@ -125,7 +132,8 @@ void FieldPills::add(RowLine &line, const std::vector<SessionField> &fields)
 }
 
 std::vector<FieldPills::Column> FieldPills::columnsOf(const RowLine &line,
-                                                      const std::vector<SessionRow> &rows)
+                                                      const std::vector<SessionRow> &rows,
+                                                      const PillLooks &looks)
 {
     std::vector<Column> columns;
     // In the order of SessionRow::fields.
@@ -138,7 +146,7 @@ std::vector<FieldPills::Column> FieldPills::columnsOf(const RowLine &line,
                 if (field.level != level || measured.contains(field.text))
                     continue;
                 measured.insert(field.text);
-                width = std::max(width, line.pillWidth(labelOf(field)));
+                width = std::max(width, line.pillWidth(faceOf(field, looks).text));
             }
         }
         if (width > 0)
@@ -175,7 +183,7 @@ std::vector<FieldPills::Column> FieldPills::fitted(const RowLine &line, std::vec
 }
 
 void FieldPills::addInColumns(RowLine &line, const std::vector<SessionField> &fields,
-                              const std::vector<Column> &columns)
+                              const std::vector<Column> &columns, const PillLooks &looks)
 {
     for (auto column = columns.rbegin(); column != columns.rend(); ++column) {
         const auto field = std::ranges::find(fields, column->level, &SessionField::level);
@@ -183,10 +191,8 @@ void FieldPills::addInColumns(RowLine &line, const std::vector<SessionField> &fi
             line.reserve(column->width + RowLine::kGap);
             continue;
         }
-        const FieldLook look = lookOf(*field);
-        if (RowPart *pill =
-                line.pillInColumn(labelOf(*field), look.icon, look.colour, column->width))
-            pill->toolTip = look.toolTip;
+        if (RowPart *pill = line.pillInColumn(faceOf(*field, looks), column->width))
+            pill->toolTip = lookOf(*field).toolTip;
     }
 }
 

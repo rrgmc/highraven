@@ -17,8 +17,7 @@ enum class Icon {
     Plus,
     Undo,
     Redo,
-    LockClosed,
-    LockOpen,
+    Edit, // a pencil
     Dashboards,
     AddPanel,
     Maximise,
@@ -45,6 +44,7 @@ enum class Icon {
     Unknown,
     // What a session belongs to
     Project,
+    Branch, // of a repository
     Machine,
     Account,
     Category,

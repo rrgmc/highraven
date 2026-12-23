@@ -323,6 +323,7 @@ HTTPS with JSON bodies, checked against the collector's [fingerprint](design.md#
 | `PUT /projects/{project}/category` | a project's default category, `{"category": id}` or `null`; project names hold slashes |
 | `GET /accounts` | the accounts of all sessions, the last active first: `{"accounts": [{"id", "agent", "name", "places": [{"machine", "place"}]}]}` |
 | `PUT /accounts/{id}/name` | [its name](collector.md#accounts), `{"name": "work"}`, at most 64 characters; an empty one takes it away |
+| `GET`, `PUT /looks` | [how pills look](#looks): all of them, `{"looks": […]}`, and one of them to change |
 | `GET /activity?before=…&limit=…&filter=…&kind=…` | the feed, newest first, in pages of 100 (at most 1000), filtered by the collector. `kind` asks for one kind of entry only, such as `notice` |
 | `GET /hours?day=…&filter=…&count=…` | a day's digests with each hour's working times, [counted as the panel asks](#what-an-hour-counts) |
 | `GET /notices?since=…` | the notices of the last hour after that ID, oldest first, and the newest ID: `{"notices", "newest"}` |
@@ -354,7 +355,7 @@ HTTPS with JSON bodies, checked against the collector's [fingerprint](design.md#
 - **A newer protocol is never dropped:** a batch with one event of a higher `v` is answered 426 as a whole, and waits in the queue until the collector is upgraded.
 - **What a caller may do** comes from [its token](#tokens) alone, in one place, a table of every request that the router goes by: send events, read and claim notices, everything, [what a secondary copies](#a-secondarys-token), or [what a viewer does](#a-viewers-token). `/pairing`, `/settings/own`, `PUT /machines/{id}/secondary` and a change of `ntfy` in `PUT /settings` take only [the owner's token](#the-collectors-own-machine). A path that is not in the table is answered 404 whatever the token.
 - **A secondary whose switch for other computers is off** ([one-app.md](one-app.md#a-secondary-for-other-computers)) answers every token of another computer 503 `others_off`, `/healthz` too, before anything else: the tokens of its own computer, paired by [`local`](#the-collectors-own-machine), and the owner's go on. It listens on loopback alone then, so nothing from another computer should arrive, unless a port is forwarded. Not 401 or 403, which would tell the machine to look whether it was removed: it stays paired, and its events wait. `POST /pairing` is answered 409, as only its own computer pairs then, by itself.
-- **A secondary changes nothing that it copies** from its primary ([one-app.md](one-app.md#what-is-copied)), whoever asks, the owner too: every request but `GET` to `/categories`, `/projects/…`, `/accounts/…` and `/forges/tokens`, and a `PUT /settings` with `rules` or `notify`, is answered 409 `read_only`, with `primary`, its `name` and `fingerprint`, after the check of the token and before anything else. Nothing of it changes then. A session's archive and category are marks, not settings, and stay changeable, as do `ntfy` and [its own settings](#its-own-settings).
+- **A secondary changes nothing that it copies** from its primary ([one-app.md](one-app.md#what-is-copied)), whoever asks, the owner too: every request but `GET` to `/categories`, `/projects/…`, `/accounts/…`, `/looks` and `/forges/tokens`, and a `PUT /settings` with `rules` or `notify`, is answered 409 `read_only`, with `primary`, its `name` and `fingerprint`, after the check of the token and before anything else. Nothing of it changes then. A session's archive and category are marks, not settings, and stay changeable, as do `ntfy` and [its own settings](#its-own-settings).
 - **A page goes on** from the `cursor` of its last entry, in `before`. `log_start` says how far back the log reaches, and `start_is_cut` that a session began before it.
 - **The filter** is JSON in the query: `state`, `status`, `project`, `machine`, `account`, `category` and `agent`, each `{"include": […], "exclude": […]}`, and `max_age_seconds`. `status` is the one that the session has now, also for an entry of the feed and for the hours.
 - **Times** are UTC with milliseconds, and durations are whole seconds (`worked_seconds`, `waiting_seconds`, `idle_seconds`). `worked_seconds` holds `background_seconds`: the time while only subagents, a task of the agent's own or a wait on CI went on.
@@ -443,6 +444,19 @@ Each request answers with all of them, as they are after it: `{"tokens": [{"id",
 - **A removed computer or viewer** cannot ask again, but may have kept what it got, so the question before removing it says to revoke the tokens at GitHub and GitLab when it is lost.
 - **A token that a forge rejects** is left alone for an hour, and one that is rate limited until the forge takes it again, as the collector does.
 
+### Looks
+
+How the pill of one agent, project, machine or account looks ([pills.md](pills.md)). `PUT /looks` changes one, and answers 204:
+
+```json
+{"field": "machine", "value": "laptop", "icon": "lucide:laptop", "shows": "text", "text": "Lap"}
+```
+
+- **`field`** is `agent`, `project`, `machine` or `account`, and **`value`** its name, at most 256 characters. The name is in the body, as a project's holds slashes.
+- **What is left out** has its default: no `icon` is the field's own, and `shows` is `name`. With both, the look goes away.
+- **Refused with 400:** another field or `shows`, an `icon` over 64 characters, a `text` over 24, and a new look when there are 1000. The collector does not know the icon set, so it takes any ID.
+- **An older collector** answers 404. Then the UI offers no **Customize Pill**.
+
 ### Settings
 
 What a collector's settings window changes, through the API as every program beside the collector does, and what a secondary will copy from its primary ([one-app.md](one-app.md#settings-through-the-api)). `GET /settings` gives the shared ones:
@@ -456,6 +470,7 @@ What a collector's settings window changes, through the API as every program bes
   "copy": {"state": "failed", "error": "…"}, // a secondary's alone: how the copying goes
   "categories": { … },             // as GET /categories gives them, with the projects' defaults
   "accounts": [{"id": "0a1b", "name": "work"}], // the names given to accounts
+  "looks": [ … ],                  // as GET /looks gives them
   "rules": {"stuck": "20m", …},    // every one, as config.json names them
   "notify": {"needs_input": true, …, "after": "1m", "computers": "in_use",
              "phones": "always", "away_after": "5m"}, // every one
@@ -464,7 +479,7 @@ What a collector's settings window changes, through the API as every program bes
 ```
 
 - **No token is in it,** neither ntfy's nor those for GitHub and GitLab, which have [requests of their own](#the-tokens-for-github-and-gitlab). The one exception is the answer to [a secondary's token](#a-secondarys-token), which has `forges` too, and `forges_of_others`: the places in it, from 0, of those that another computer than the primary's own added. The secondary asks them with [the same care](collector.md#tokens-and-forges).
-- **The revision** grows with each change, whatever request made it: of the categories, the projects' defaults, the names of accounts, the tokens for GitHub and GitLab, and of `PUT /settings`. A `config.json` changed by hand counts at the next start. A session's own category or archive is no setting.
+- **The revision** grows with each change, whatever request made it: of the categories, the projects' defaults, the names of accounts, the looks of pills, the tokens for GitHub and GitLab, and of `PUT /settings`. A `config.json` changed by hand counts at the next start. A session's own category or archive is no setting.
 - **The stream** says `settings` at each change, so that a client asks again.
 - **`primary` and `copied_at`** are there for a secondary only. Its settings are [read-only](#api), and the UI and the settings window turn their commands off and say where they are changed. A client skips keys and rules that it does not know, and takes an older collector that answers 404 for a primary.
 - **`copy`** is a secondary's alone too, and says how [its copying](#how-a-secondary-copies) goes: `waiting` (for the primary, with the last copy meanwhile), `copied`, `failed` (a set with a mistake in it, or another answer that copies nothing, with the `error` that the log has too), `upgrade` (the primary is too old to be copied from), `no_token` (its computer has no token of the primary for it) or `revoked` (taken back or removed; the copied tokens for GitHub and GitLab are deleted). A change of it grows the revision.
@@ -472,7 +487,7 @@ What a collector's settings window changes, through the API as every program bes
 `PUT /settings` changes `rules`, `notify` and `ntfy`, which count at once, and answers as `GET` does:
 
 - **Each holds only what changes:** `{"rules": {"stuck": "1h"}}` leaves the other rules as they are. A change to what is there already changes nothing, not even the revision.
-- **Anything else is refused** with 400, the categories and the names of accounts too, which keep their own requests. So is a wrong name or value, and then nothing has changed. So are `"phones": "away"` and `"computers": "all"` [together](collector.md#phones-only-when-away), whichever of them the request changes.
+- **Anything else is refused** with 400, the categories, the names of accounts and the looks too, which keep their own requests. So is a wrong name or value, and then nothing has changed. So are `"phones": "away"` and `"computers": "all"` [together](collector.md#phones-only-when-away), whichever of them the request changes.
 - **`ntfy` takes only [the owner's token](#the-collectors-own-machine).** Where it sends is what leaves the network, so the UI's token of a paired machine gets 403 for a request that holds it, and nothing of that request changes.
 - **ntfy's `token` stays when it is left out,** except for an address on another server: then it has to come again, or `""` for none.
 - 409 stands for a `config.json` with a mistake in it, which is left as it is, and `read_only` for `rules` or `notify` on a secondary, with or without `ntfy`.
@@ -573,10 +588,10 @@ A **viewer** is a phone or tablet ([mobile.md](mobile.md)): it shows the board a
 
 | A viewer may | |
 |---|---|
-| `GET /sessions`, `/sessions/{id}`, `/sessions/{id}/history`, `/categories`, `/accounts`, `/activity`, `/hours`, `/forges` | read the board |
+| `GET /sessions`, `/sessions/{id}`, `/sessions/{id}/history`, `/categories`, `/accounts`, `/looks`, `/activity`, `/hours`, `/forges` | read the board |
 | `GET /stream`, and `GET /stream?only=notices` | [follow it](#the-live-stream), or its notices alone |
 | `PUT /following` | say that it [follows](#following) this collector |
-| `PUT /sessions/{id}/archived`, `PUT /sessions/{id}/category` | the two things that it may change |
+| `PUT /sessions/{id}/archived`, `PUT /sessions/{id}/category`, `PUT /looks` | the three things that it may change |
 | `GET /forges/access` | [the tokens for GitHub and GitLab](#the-tokens-for-a-paired-computer), under the rules for a paired computer |
 | `DELETE /machines/this` | remove itself |
 
@@ -641,6 +656,7 @@ Server-sent events:
 | `reset` | load everything again. Always the first of a connection, so a client that reconnects catches up on whatever it missed. Also sent instead of more than 200 changed sessions |
 | `session` | one session, as `GET /sessions` gives it |
 | `categories` | all of them, as `GET /categories` gives them |
+| `looks` | all of them, as `GET /looks` gives them |
 | `activity` | empty: the feed has something new |
 | `forges` | the tokens that do not work now, as `GET /forges` gives them. Only when that changes |
 | `settings` | empty: [the shared settings](#settings) have changed. Not to a viewer |

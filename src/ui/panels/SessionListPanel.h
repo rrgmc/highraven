@@ -17,20 +17,15 @@ public:
     void setSettings(const QJsonObject &settings) override;
     QJsonObject settings() const override { return m_model->settings().toJson(); }
     QString counts() const override;
-    void addMenuActions(QMenu *menu) override;
+    void edit() override;
 
     // The context menu of a row, or of the empty area.
     void fillMenu(QMenu *menu, const QModelIndex &index);
 
 protected:
-    void editSettings() override;
     SessionFilter filter() const override { return m_model->settings().filter; }
     bool usesDashboardFilter() const override { return m_model->settings().usesDashboardFilter; }
     void applyFilter() override { m_model->setOuterFilter(outerFilter()); }
-    bool isSaved() const override
-    {
-        return isSame(m_model->settings(), SessionListSettings::fromJson(saved()));
-    }
     void setActive(bool active) override { m_model->setActive(active); }
     Message emptyMessage() const override;
     bool isEmpty() const override { return m_model->rowCount() == 0; }
@@ -39,7 +34,6 @@ protected:
 private:
     void collapse(const QString &path, bool isCollapsed);
     void pin(const QString &path, bool isPinned);
-    void saveAtOnce(const QString &key);
     void toggle(const QModelIndex &index);
     void open(const QModelIndex &index);
     QList<SessionPointer> selected() const;

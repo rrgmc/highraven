@@ -11,6 +11,7 @@
 #include "protocol/Hours.h"
 #include "protocol/Notice.h"
 #include "protocol/NoticeRules.h"
+#include "protocol/PillLook.h"
 #include "protocol/Rules.h"
 #include "protocol/SessionFilter.h"
 #include "protocol/SessionMark.h"
@@ -148,16 +149,17 @@ public:
     // 0 removes the default.
     void setProjectCategory(const QString &project, qint64 categoryId);
 
-    // A secondary takes its primary's categories, projects' defaults and names of accounts in place
-    // of all of its own, in one transaction, with their IDs (docs/one-app.md, "Copying"). They
-    // must be right: CopiedSettings checks them. A session keeps the category of its own that it
-    // was given by hand where the primary has the same one: by its ID when these are from that
-    // primary already, else by its name. Any other goes, as when it is deleted, and the session
-    // follows its project's default again. From another primary, the `since` of GET /marks starts
-    // again. `inTransaction` runs before the end of the transaction, and undoes all of it when it
-    // throws.
+    // A secondary takes its primary's categories, projects' defaults, names of accounts and looks
+    // of pills in place of all of its own, in one transaction, with their IDs (docs/one-app.md,
+    // "Copying"). They must be right: CopiedSettings checks them. A session keeps the category of
+    // its own that it was given by hand where the primary has the same one: by its ID when these
+    // are from that primary already, else by its name. Any other goes, as when it is deleted, and
+    // the session follows its project's default again. From another primary, the `since` of GET
+    // /marks starts again. `inTransaction` runs before the end of the transaction, and undoes all
+    // of it when it throws.
     void takeCopy(const Categories &categories, const QHash<QString, QString> &accountNames,
-                  const QString &from, const std::function<void()> &inTransaction);
+                  const PillLooks &looks, const QString &from,
+                  const std::function<void()> &inTransaction);
     // A secondary whose computer moved from the primary `from` to `to`, which took that one's place
     // (docs/protocol.md, "The secondaries move"), copies from `to` now. `to` took the categories of
     // `from` with their IDs, so those that are of `from` here count as those of `to`: its first
@@ -178,6 +180,11 @@ public:
     void setAccountName(const QString &id, const QString &name);
     // By the account's ID, also of those that no session has any more.
     const QHash<QString, QString> &accountNames() const { return m_accountNames; }
+
+    // How the pills look that I chose a look for (docs/pills.md).
+    const PillLooks &looks() const { return m_looks; }
+    // A plain look takes away what was chosen. Of any name, also one that no session has.
+    void setLook(const ChosenLook &chosen);
 
     // The entries older than the one that the cursor `before` names; empty starts at the newest.
     // Of one kind, or of all.
@@ -230,6 +237,7 @@ signals:
     void sessionsChanged(const QSet<QString> &ids);
     void categoriesChanged(); // or the projects' defaults
     void accountNamesChanged();
+    void looksChanged();
     void activityChanged();
     void noticeAdded();
     void phonesDecided(); // after noticeAdded(), and only for notices that were undecided
@@ -320,6 +328,7 @@ private:
     Members m_members;
     Categories m_categories;
     QHash<QString, QString> m_accountNames; // by ID
+    PillLooks m_looks;
     Time m_logStart{};
     Time m_currentHour{};
     Time m_settledAt{};   // the last settle()

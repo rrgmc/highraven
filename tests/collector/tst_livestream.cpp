@@ -409,6 +409,7 @@ void LiveStreamTest::tellsAViewerWhatItMayRead()
     QTRY_VERIFY(ui.count("reset") == 1 && phone.count("reset") == 1);
     server.board->apply({s.turn(kNoon)});
     server.board->addCategory(u"Work"_s, {}); // which is a change of the settings too
+    server.board->setLook({u"machine"_s, u"laptop"_s, {{}, PillLook::Shows::Icon, {}}});
     server.board->tellForgeTroubles();
     server.board->addNotice(aNotice(kNoon));
     QCOMPARE(server.send("PUT", u"/settings"_s, {{"rules"_L1, QJsonObject{{"stuck"_L1, "1h"_L1}}}})
@@ -429,8 +430,8 @@ void LiveStreamTest::tellsAViewerWhatItMayRead()
         events.insert(message.event);
         QVERIFY(!QJsonDocument(message.data).toJson().contains("SECRET-1"));
     }
-    QCOMPARE(events, (QSet<QByteArray>{"reset", "session", "categories", "activity", "forges",
-                                       "notice", "forge_access"}));
+    QCOMPARE(events, (QSet<QByteArray>{"reset", "session", "categories", "looks", "activity",
+                                       "forges", "notice", "forge_access"}));
     QCOMPARE(phone.messages().last().data, QJsonObject());
     QCOMPARE(ui.count("forge_access"), 0); // it hears it as `settings`
 }

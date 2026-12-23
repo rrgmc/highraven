@@ -111,15 +111,16 @@ internal abstract class FeedType(board: Board, private val onlyNotices: Boolean)
     override fun Form(form: ShownForm) {
         val settings = remember(form.settings) { FeedSettings.fromJson(form.settings) }
         fun change(how: (FeedSettings) -> FeedSettings) = form.onChange { how(FeedSettings.fromJson(it)).toJson() }
-        Reading {
-            FilterFields(form.state, settings.filter) { how -> change { it.copy(filter = how(it.filter)) } }
-            FormSection(stringResource(R.string.form_view)) {
+        val filters = filterTabs(form.state, settings.filter, { how -> change { it.copy(filter = how(it.filter)) } })
+        val view = FormTab(R.string.form_view) {
+            Column {
                 for (level in FeedSettings.COLUMNS) {
                     val name = if (level == GroupLevel.Machine) R.string.form_machine else R.string.form_account
                     SwitchRow(stringResource(name), level in settings.columns) { isOn -> change { it.withColumn(level, isOn) } }
                 }
             }
         }
+        FormTabs(filters + view)
     }
 }
 

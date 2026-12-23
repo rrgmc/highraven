@@ -173,14 +173,14 @@ fun App(app: HighRaven, link: String?, onLinkTaken: () -> Unit, target: SessionT
         // another one in each process, and what was saved would not be found again.
         Over.Nothing -> behind.SaveableStateProvider(Over.Nothing.name) {
             CompositionLocalProvider(LocalLinks provides links) {
-                WithSessionMenu(board, app.marks) { Shell(board, shellActions, messages, views, look, types) }
+                WithSessionMenu(board, app.marks, setLook = app.board::setLook) { Shell(board, shellActions, messages, views, look, types) }
             }
         }
         Over.Session -> opened?.let { session ->
             val other = collectors.all.find { it.fingerprint.text == session.collector }
             CompositionLocalProvider(LocalLinks provides links) {
                 val shown = details?.takeIf { it.target == session } ?: OpenSession(session)
-                WithSessionMenu(board, app.marks, shown.session) {
+                WithSessionMenu(board, app.marks, shown.session, app.board::setLook) {
                     SessionScreen(
                         board,
                         shown,

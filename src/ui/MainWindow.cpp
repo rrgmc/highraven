@@ -16,6 +16,7 @@
 #include "ui/dashboard/DashboardActions.h"
 #include "ui/dashboard/DashboardDialog.h"
 #include "ui/dashboard/DashboardFiles.h"
+#include "ui/dashboard/DashboardFilterDialog.h"
 #include "ui/dashboard/DashboardStore.h"
 #include "ui/dashboard/DashboardTabBar.h"
 #include "ui/dashboard/DashboardsDialog.h"
@@ -136,6 +137,7 @@ struct MainWindow::Private {
     DashboardStore store;
     UiState state;
     LockState locks;
+    QString shown; // the current dashboard, as showCurrent() last saw it
     LayoutEditor editor;
     DashboardServices services;
 
@@ -198,7 +200,7 @@ struct MainWindow::Private {
     QString detachedTitle(const Dashboard &dashboard) const;
     void saveState();
     // The toolbar of every window.
-    void showToolbar(bool shown);
+    void showToolbar(bool visible);
     QString settingsFile() const
     {
         return paths.dataFolder(App::Ui) + QStringLiteral("/config.json");
@@ -226,6 +228,13 @@ void MainWindow::Private::load()
     if (appBar) {
         appBar->setVisible(state.toolbar);
         toolbarAction->setChecked(state.toolbar);
+    }
+    if (services.data) {
+        services.data->setFoldsBranches(state.foldsBranches);
+        connect(services.data, &CollectorData::foldsBranchesChanged, q, [this] {
+            state.foldsBranches = services.data->foldsBranches();
+            saveSoon.start();
+        });
     }
     const QStringList open = state.open;
     const QString current = state.current;
@@ -284,6 +293,7 @@ void MainWindow::Private::buildWindow()
         column->addWidget(new OfferBanner(services.data->choice(), central));
         column->addWidget(new ForgeBanner(*services.data, central));
     }
+    column->addWidget(actions->makeEditBar(central));
     stack = new QStackedWidget(central);
     column->addWidget(stack, 1);
 
@@ -315,6 +325,10 @@ void MainWindow::Private::buildWindow()
             [this](int index) { q->duplicateDashboard(tabs->dashboardAt(index)); });
     connect(tabs, &DashboardTabBar::detailsRequested, q,
             [this](int index) { DashboardDialog::edit(store, tabs->dashboardAt(index), q); });
+    tabs->setFilterable(services.data);
+    connect(tabs, &DashboardTabBar::filterRequested, q, [this](int index) {
+        DashboardFilterDialog::edit(store, tabs->dashboardAt(index), *services.data, q);
+    });
     connect(tabs, &DashboardTabBar::exportRequested, q,
             [this](int index) { dashboardfiles::exportTo(store, tabs->dashboardAt(index), q); });
 }
@@ -443,16 +457,16 @@ int MainWindow::Private::addTab(const QString &id)
     return tabs->insertDashboard(index, *dashboard);
 }
 
-void MainWindow::Private::showToolbar(bool shown)
+void MainWindow::Private::showToolbar(bool visible)
 {
     if (!appBar)
         return;
-    state.toolbar = shown;
-    toolbarAction->setChecked(shown);
-    appBar->setVisible(shown);
+    state.toolbar = visible;
+    toolbarAction->setChecked(visible);
+    appBar->setVisible(visible);
     for (const auto &[id, detached] : windows) {
         if (AppToolBar *bar = detached.window->toolBar())
-            bar->setVisible(shown);
+            bar->setVisible(visible);
     }
     saveSoon.start();
 }
@@ -461,6 +475,9 @@ void MainWindow::Private::showToolbar(bool shown)
 void MainWindow::Private::showCurrent()
 {
     const QString id = q->current();
+    // Editing ends with going to another dashboard. A new one comes already unlocked.
+    if (std::exchange(shown, id) != id && !locks.isUnlocked(id))
+        locks.lock();
     DashboardPage *page = nullptr;
     if (!id.isEmpty()) {
         DashboardPage *&slot = pages[id];
@@ -637,6 +654,8 @@ void MainWindow::useTray(TrayPlace place, std::unique_ptr<GlobalHotkey> key,
         showMinimized();
     });
     d->settings = UiSettings::load(d->settingsFile());
+    if (d->services.data)
+        d->services.data->setSymbolLook(d->settings.symbols);
     if (const QString problem = d->tray->apply(d->settings, true); !problem.isEmpty())
         d->banner->say(problem);
     d->settingsAction->setVisible(true);
@@ -886,6 +905,8 @@ void MainWindow::showSettings()
                 }
             }
             d->settings = settings;
+            if (d->services.data)
+                d->services.data->setSymbolLook(settings.symbols);
             QString error;
             return settings.save(d->settingsFile(), &error)
                        ? QString()

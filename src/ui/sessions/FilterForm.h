@@ -1,6 +1,7 @@
 #pragma once
 
 #include "protocol/SessionFilter.h"
+#include "ui/rows/RowDrawing.h"
 #include "ui/style/Card.h"
 
 #include <optional>
@@ -22,13 +23,23 @@ class FilterForm : public CardForm
     Q_OBJECT
 
 public:
+    // How things go (the state, the status, and when it was last active), and where: the category,
+    // the project, the machine, the account and the agent.
+    enum class Part { All, State, Place };
+
     FilterForm(const CollectorData &collector, const SessionFilter &filter,
+               QWidget *parent = nullptr);
+    // Of one part. The other stays as it is in the filter.
+    FilterForm(const CollectorData &collector, const SessionFilter &filter, Part part,
                QWidget *parent = nullptr);
     // Of one field alone, without its name. The others stay as they are in the filter.
     FilterForm(const CollectorData &collector, const SessionFilter &filter, GroupLevel only,
                QWidget *parent = nullptr);
 
     SessionFilter filter() const;
+    // Puts what is chosen here into a filter, and leaves its other fields.
+    void writeTo(SessionFilter &filter) const;
+    bool isEmpty() const; // nothing is chosen here
     void clear();
 
 signals:
@@ -39,6 +50,7 @@ private:
         QString value;
         QString text;
         QColor dot;
+        Symbol symbol = Symbol::Circle;
     };
     struct Field {
         SessionFilter::Field SessionFilter::*member;
@@ -46,13 +58,15 @@ private:
     };
 
     FilterForm(const CollectorData &collector, const SessionFilter &filter,
-               std::optional<GroupLevel> only, QWidget *parent);
+               std::optional<GroupLevel> only, Part part, QWidget *parent);
+    bool has(SessionFilter::Field SessionFilter::*member) const;
     void addAge();
     void addField(const QString &name, const QString &objectName, QList<Value> values,
                   SessionFilter::Field SessionFilter::*member);
 
     SessionFilter m_filter; // as it was given
     const std::optional<GroupLevel> m_only;
+    const Part m_part;
     QList<Field> m_fields;
     QComboBox *m_age = nullptr;
 };

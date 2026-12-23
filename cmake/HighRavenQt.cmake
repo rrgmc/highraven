@@ -13,7 +13,12 @@ if(NOT "$ENV{QT_ROOT}" STREQUAL "")
 else()
     set(highraven_qt_root "${CMAKE_SOURCE_DIR}/.qt")
 endif()
-set(HIGHRAVEN_QT_DIR "${highraven_qt_root}/${HIGHRAVEN_QT_SUBDIR}")
+# A preset cannot tell the processor, so those for Linux name the folder of x86-64.
+set(highraven_qt_subdir "${HIGHRAVEN_QT_SUBDIR}")
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND CMAKE_SYSTEM_PROCESSOR MATCHES "^(aarch64|arm64)$")
+    string(REGEX REPLACE "/gcc_64$" "/gcc_arm64" highraven_qt_subdir "${highraven_qt_subdir}")
+endif()
+set(HIGHRAVEN_QT_DIR "${highraven_qt_root}/${highraven_qt_subdir}")
 
 if(NOT IS_DIRECTORY "${HIGHRAVEN_QT_DIR}/lib/cmake/Qt6")
     message(FATAL_ERROR "No Qt at ${HIGHRAVEN_QT_DIR}. Run scripts/setup.ps1 or scripts/setup.sh.")

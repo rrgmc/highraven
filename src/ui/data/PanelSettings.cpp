@@ -4,7 +4,6 @@
 
 #include <QCoreApplication>
 
-#include <algorithm>
 #include <optional>
 
 namespace highraven
@@ -34,17 +33,6 @@ void putFilter(QJsonObject &json, const SessionFilter &filter, bool usesDashboar
         json.remove("dashboard_filter"_L1);
     else
         json.insert("dashboard_filter"_L1, false);
-}
-
-// As SessionFilter compares them: whatever their case.
-QStringList comparable(const QStringList &values)
-{
-    QStringList sorted;
-    for (const QString &value : values)
-        sorted << value.toCaseFolded();
-    sorted.removeDuplicates();
-    sorted.sort();
-    return sorted;
 }
 
 template <typename Value, std::size_t count>
@@ -90,36 +78,6 @@ QJsonObject filterToJson(const SessionFilter &filter, const QJsonObject &stored)
     for (auto it = known.begin(); it != known.end(); ++it)
         merged.insert(it.key(), it.value());
     return merged;
-}
-
-bool isSame(const SessionFilter &a, const SessionFilter &b)
-{
-    const auto isSameField = [&](SessionFilter::Field SessionFilter::*field) {
-        return comparable((a.*field).include) == comparable((b.*field).include) &&
-               comparable((a.*field).exclude) == comparable((b.*field).exclude);
-    };
-    return a.maxAge == b.maxAge &&
-           std::ranges::all_of(
-               std::initializer_list<SessionFilter::Field SessionFilter::*>{
-                   &SessionFilter::state, &SessionFilter::status, &SessionFilter::project,
-                   &SessionFilter::machine, &SessionFilter::account, &SessionFilter::category,
-                   &SessionFilter::agent},
-               isSameField);
-}
-
-bool isSame(const FilterSettings &a, const FilterSettings &b)
-{
-    return isSame(a.filter, b.filter) && a.usesDashboardFilter == b.usesDashboardFilter &&
-           a.columns == b.columns &&
-           a.count.value_or(HoursCount()) == b.count.value_or(HoursCount());
-}
-
-bool isSame(const SessionListSettings &a, const SessionListSettings &b)
-{
-    return isSame(a.filter, b.filter) && a.usesDashboardFilter == b.usesDashboardFilter &&
-           a.group == b.group && a.order == b.order && a.isReversed() == b.isReversed() &&
-           a.tasks == b.tasks && a.summaries == b.summaries && a.repositories == b.repositories &&
-           a.pulls == b.pulls && a.ended == b.ended && a.archived == b.archived;
 }
 
 FilterSettings FilterSettings::fromJson(const QJsonObject &json)
@@ -293,7 +251,12 @@ SessionListSettings SessionListSettings::fromJson(const QJsonObject &json)
     settings.repositories = json.value("repositories"_L1).toBool(settings.repositories);
     // Before this switch, a list without the repositories had none of these either.
     settings.pulls = json.value("pulls"_L1).toBool(settings.repositories);
-    settings.ended = json.value("ended"_L1).toBool(settings.ended);
+    settings.context = json.value("context"_L1).toBool(settings.context);
+    settings.times = json.value("times"_L1).toBool(settings.times);
+    // Once a switch hid the ended ones. Now the filter alone says it, and lets in the same.
+    if (const QString ended = highraven::toText(SessionState::Ended);
+        !json.value("ended"_L1).toBool(true) && !settings.filter.state.exclude.contains(ended))
+        settings.filter.state.exclude.append(ended);
     settings.archived = json.value("archived"_L1).toBool(settings.archived);
     settings.collapsed = textsAt(json, "collapsed"_L1);
     settings.pinned = textsAt(json, "pinned"_L1);
@@ -314,7 +277,9 @@ QJsonObject SessionListSettings::toJson() const
     json.insert("summaries"_L1, summaries);
     json.insert("repositories"_L1, repositories);
     json.insert("pulls"_L1, pulls);
-    json.insert("ended"_L1, ended);
+    json.insert("context"_L1, context);
+    json.insert("times"_L1, times);
+    json.remove("ended"_L1); // see fromJson()
     json.insert("archived"_L1, archived);
     if (collapsed.isEmpty())
         json.remove("collapsed"_L1);
