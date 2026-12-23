@@ -25,12 +25,11 @@ concurrency:
   group: sanitizers-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
-# The variable CI_PAUSED, "on", skips both jobs, except in a run by hand (see ci.yml).
 jobs:
   # Builds and keeps the Qt with the thread sanitizer when the cache has none, whatever changed. On
   # the larger runner when LARGE_LINUX_RUNNER is on, as ci.yml does.
   qt-tsan:
-    if: github.event_name != 'pull_request' && (vars.CI_PAUSED != 'on' || github.event_name == 'workflow_dispatch')
+    if: github.event_name != 'pull_request'
     runs-on: ${{ vars.LARGE_LINUX_RUNNER == 'on' && 'linux-8core' || 'ubuntu-24.04' }}
     timeout-minutes: 300
     steps:
@@ -69,9 +68,7 @@ jobs:
   test:
     needs: qt-tsan
     # After qt-tsan, or without it on a pull request.
-    if: >-
-      ${{ !cancelled() && needs.qt-tsan.result != 'failure'
-      && (vars.CI_PAUSED != 'on' || github.event_name == 'workflow_dispatch') }}
+    if: ${{ !cancelled() && needs.qt-tsan.result != 'failure' }}
     strategy:
       fail-fast: false
       matrix:

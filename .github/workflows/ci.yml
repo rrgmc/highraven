@@ -35,11 +35,9 @@ jobs:
   # fails on any other pull request into master, unless the owner gave it the label hotfix. A promotion
   # builds Linux, and the Android app when it changed; Windows, macOS and the iOS app only with their
   # label. A run by hand and the label ci:full build everything.
-  # The variable CI_PAUSED, "on" for the repository or its organization, pauses CI
-  # (/personal-rules:ci-pause): this job is skipped, and with it every other, so no runner starts and
-  # CI result, skipped too, lets the merge through. A release's tag and a run by hand test as always.
+  # Never give this job an `if`: skipped, it would skip the tests with it, and CI result would let an
+  # untested pull request into master. So nothing here reads the variable CI_PAUSED.
   changes:
-    if: vars.CI_PAUSED != 'on' || github.ref_type == 'tag' || github.event_name == 'workflow_dispatch'
     uses: RangelReale/personal-ai-rules/.github/workflows/changes.yml@v1.4.0
     with:
       # Of the components, a pull request builds this one only with its label: it needs a macOS runner.
@@ -162,11 +160,11 @@ jobs:
     uses: RangelReale/personal-ai-rules/.github/workflows/changelog-check.yml@v1.4.0
 
   # The only check branch protection requires. Skipped jobs pass, so jobs can be added without
-  # touching the protection: list every other job in needs. Skipped itself only when CI is paused.
+  # touching the protection: list every other job in needs.
   ci-result:
     name: CI result
     needs: [changes, build, sanitizers, android, ios, changelog]
-    if: always() && needs.changes.result != 'skipped'
+    if: always()
     runs-on: ubuntu-26.04
     timeout-minutes: 5
     steps:
