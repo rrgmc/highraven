@@ -89,7 +89,13 @@
     { "name": "windows", "configurePreset": "windows", "configuration": "Release" },
     { "name": "windows-debug", "configurePreset": "windows", "configuration": "Debug" },
     { "name": "windows-ninja", "configurePreset": "windows-ninja", "configuration": "Release" },
-    { "name": "windows-ci", "configurePreset": "windows-ci", "configuration": "Release" },
+    {
+      "name": "windows-ci",
+      "configurePreset": "windows-ci",
+      "configuration": "Release",
+      "description": "Goes on after an error, so that one paid run shows them all",
+      "nativeToolOptions": ["-k", "0"]
+    },
     { "name": "macos", "configurePreset": "macos", "configuration": "Release" },
     { "name": "macos-ci", "configurePreset": "macos-ci", "configuration": "Release" },
     { "name": "macos-debug", "configurePreset": "macos", "configuration": "Debug" },
