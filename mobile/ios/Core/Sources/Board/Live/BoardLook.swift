@@ -62,7 +62,9 @@ public struct LastLook: Hashable, Sendable {
         self.session = session
     }
 
-    public func isRecent(_ now: Instant) -> Bool { (0...Self.aWhile).contains(at.seconds(to: now)) }
+    public func isRecent(_ now: Instant) -> Bool { Self.isRecent(at, now: now) }
+
+    public static func isRecent(_ at: Instant, now: Instant) -> Bool { (0...aWhile).contains(at.seconds(to: now)) }
 
     /// Nil when there is none that makes sense.
     public init?(file: URL) {
