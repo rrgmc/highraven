@@ -169,18 +169,18 @@ void SettingsDialog::addNotifications()
     update();
 }
 
-void SettingsDialog::addDock(const CollectorData &data)
+void SettingsDialog::addDock(const CollectorData &board)
 {
     QFormLayout *form =
         addForm(u"dock"_s, tr("Dock Icon"),
                 tr("The icon in the Dock can have two numbers. Each is how many sessions its own "
                    "filter lets in, and does not show when there are none."));
-    addDockCount(form, data, &DockCounts::right, u"dockRight"_s,
+    addDockCount(form, board, &DockCounts::right, u"dockRight"_s,
                  tr("Number at the &right, in red"));
-    addDockCount(form, data, &DockCounts::left, u"dockLeft"_s, tr("Number at the &left, in blue"));
+    addDockCount(form, board, &DockCounts::left, u"dockLeft"_s, tr("Number at the &left, in blue"));
 }
 
-void SettingsDialog::addDockCount(QFormLayout *form, const CollectorData &data,
+void SettingsDialog::addDockCount(QFormLayout *form, const CollectorData &board,
                                   DockCount DockCounts::*which, const QString &name,
                                   const QString &text)
 {
@@ -205,8 +205,8 @@ void SettingsDialog::addDockCount(QFormLayout *form, const CollectorData &data,
         (m_dock.*which).isOn = on;
         show();
     });
-    connect(choose, &QPushButton::clicked, this, [this, which, show, &data] {
-        FilterDialog dialog(data, (m_dock.*which).filter,
+    connect(choose, &QPushButton::clicked, this, [this, which, show, &board] {
+        FilterDialog dialog(board, (m_dock.*which).filter,
                             tr("The number on the Dock icon counts only these sessions."), this);
         dialog.setWindowTitle(tr("Sessions to count"));
         if (dialog.exec() != QDialog::Accepted)
