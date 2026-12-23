@@ -264,6 +264,14 @@ Built, and described in [collector.md](collector.md#phones-only-when-away): `"ph
 
 The collector could ask Apple to wake the app, with no ntfy. That needs a paid developer account and its push key on the collector, and the request would pass through Apple's servers. It is left for later, and would carry no text, only a request to fetch the notice.
 
+## Updates
+
+The Android app tells when a newer version is out, from the same `update.json` as [the desktop](design.md#updates). The iOS app does not do it yet.
+
+- **It asks when the app is opened,** once a day at most, and never from the background service. A check that fails counts for that day and is silent. A build without a version (0.0.0) never asks by itself.
+- **The notice shows over the board,** with **Download**, which opens the APK in the browser, and **Later**. Either one ends the notice for that version.
+- **Collectors > Updates** has the version, the switch and **Check now**. A newer version stays there after Later.
+
 ## One meaning, three languages
 
 `src/protocol` is C++ with Qt, so the apps cannot use it. Each writes its own version of reading the JSON, filtering, grouping, ordering, the short texts ("252k", "4 min") and the pairing number. Three versions drift apart unless something compares them:

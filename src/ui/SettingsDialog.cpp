@@ -132,6 +132,13 @@ void SettingsDialog::addGeneral(const UiSettings &settings, std::optional<bool> 
     m_titlesBelow->setToolTip(tr("In the session lists, under the status, so that all titles start "
                                  "in the same place. The rows get higher."));
     form->addRow(m_titlesBelow);
+
+    m_checkForUpdates = new QCheckBox(tr("Check for &updates once a day"), page);
+    m_checkForUpdates->setObjectName(u"checkForUpdates"_s);
+    m_checkForUpdates->setChecked(settings.checkForUpdates);
+    m_checkForUpdates->setToolTip(tr("Asks GitHub for the latest version, and tells you when it is "
+                                     "newer. It sends only the version that you have."));
+    form->addRow(m_checkForUpdates);
 }
 
 void SettingsDialog::addNotifications()
@@ -235,7 +242,8 @@ QString SettingsDialog::apply()
                                      .symbols = {.state = m_stateAsCircle->isChecked(),
                                                  .status = m_statusAsSquare->isChecked()},
                                      .titlesBelow = m_titlesBelow->isChecked(),
-                                     .dock = m_dock},
+                                     .dock = m_dock,
+                                     .checkForUpdates = m_checkForUpdates->isChecked()},
                                     m_startAtSignIn->isChecked());
     if (!problem.isEmpty()) {
         showPage(u"general"_s);

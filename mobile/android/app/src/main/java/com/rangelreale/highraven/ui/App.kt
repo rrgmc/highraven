@@ -34,6 +34,7 @@ import com.rangelreale.highraven.Removal
 import com.rangelreale.highraven.SessionTarget
 import com.rangelreale.highraven.connection.Address
 import com.rangelreale.highraven.connection.PairingTarget
+import com.rangelreale.highraven.meaning.LinkKind
 import com.rangelreale.highraven.meaning.PairingLink
 import com.rangelreale.highraven.meaning.ReadLink
 import com.rangelreale.highraven.meaning.readPairingLink
@@ -41,7 +42,7 @@ import kotlin.time.Duration.Companion.minutes
 import kotlinx.coroutines.launch
 
 /** What is over the board, if anything. */
-private enum class Over { Nothing, Collectors, Pair, Scan, Network, Session, NoticeQuestion, Notices, Symbols, Licenses }
+private enum class Over { Nothing, Collectors, Pair, Scan, Network, Session, NoticeQuestion, Notices, Symbols, Updates, Licenses }
 
 /** Every screen, and the ways between them. */
 @Composable
@@ -58,6 +59,7 @@ fun App(app: HighRaven, link: String?, onLinkTaken: () -> Unit, target: SessionT
     val views by app.views.state.collectAsStateWithLifecycle()
     val symbols by app.settings.symbols.collectAsStateWithLifecycle()
     val details by app.session.state.collectAsStateWithLifecycle()
+    val updates by app.updates.state.collectAsStateWithLifecycle()
 
     var over by rememberSaveable { mutableStateOf(Over.Nothing) }
     val look = rememberLook()
@@ -145,7 +147,7 @@ fun App(app: HighRaven, link: String?, onLinkTaken: () -> Unit, target: SessionT
         when (over) {
             Over.Pair -> actions.close()
             Over.Scan -> over = Over.Pair
-            Over.Notices, Over.Symbols, Over.Licenses -> over = Over.Collectors
+            Over.Notices, Over.Symbols, Over.Updates, Over.Licenses -> over = Over.Collectors
             else -> over = Over.Nothing
         }
     }
@@ -221,6 +223,7 @@ fun App(app: HighRaven, link: String?, onLinkTaken: () -> Unit, target: SessionT
         ) {
             NoticesLine(app.notices) { over = Over.Notices }
             MoreLine(stringResource(R.string.symbols), stringResource(R.string.symbols_about)) { over = Over.Symbols }
+            UpdatesLine(updates) { over = Over.Updates }
             MoreLine(stringResource(R.string.licenses), stringResource(R.string.licenses_about)) { over = Over.Licenses }
         }
         Over.NoticeQuestion -> NoticeQuestion(app.notices) { isRefused ->
@@ -233,6 +236,14 @@ fun App(app: HighRaven, link: String?, onLinkTaken: () -> Unit, target: SessionT
             onChange = { how ->
                 scope.launch { if (!app.settings.changeSymbols(how)) messages.showSnackbar(resources.getString(R.string.symbols_not_kept)) }
             },
+            onBack = { over = Over.Collectors },
+            messages = messages,
+        )
+        Over.Updates -> UpdatesPage(
+            updates,
+            onChange = app.updates::setOn,
+            onCheck = app.updates::checkNow,
+            onDownload = { links.open(LinkKind.Web, it.link) },
             onBack = { over = Over.Collectors },
             messages = messages,
         )
@@ -266,6 +277,18 @@ fun App(app: HighRaven, link: String?, onLinkTaken: () -> Unit, target: SessionT
                 )
             }
         }
+    }
+    // Over the board alone, so that it never comes between two steps of something.
+    updates.release?.takeIf { updates.isNews && over == Over.Nothing }?.let { release ->
+        UpdateNotice(
+            release,
+            updates.current,
+            onDownload = {
+                app.updates.dismiss()
+                links.open(LinkKind.Web, release.link)
+            },
+            onLater = app.updates::dismiss,
+        )
     }
     // Set by the system when it took the app away while it was on a screen of its own.
     LaunchedEffect(activity) { if (over == Over.Scan && !mayUseCamera()) over = Over.Pair }

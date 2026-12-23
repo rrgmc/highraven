@@ -66,11 +66,15 @@ public:
     void showDashboards(); // the list of all of them
     void showSettings();
 
+    // Whether the user wants to hear of newer versions. After useTray().
+    bool checksForUpdates() const;
+
     QString current() const;
     QStringList openTabs() const;
     QStringList detached() const;
 
 signals:
+    void checkForUpdatesRequested(); // Help > Check for Updates...
     // The other key: to the next session that needs the user.
     void nextWanted();
 
