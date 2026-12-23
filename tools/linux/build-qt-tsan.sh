@@ -8,7 +8,8 @@
 set -eu
 
 VERSION=$(sed -n 's/^QT_VERSION=//p' /src/scripts/setup.sh)
-PREFIX=/opt/qt-tsan/$VERSION/gcc_64
+case "$(uname -m)" in aarch64 | arm64) ARCH=gcc_arm64 ;; *) ARCH=gcc_64 ;; esac
+PREFIX=/opt/qt-tsan/$VERSION/$ARCH
 DONE=$PREFIX/.complete
 JOBS=${JOBS:-8}
 
