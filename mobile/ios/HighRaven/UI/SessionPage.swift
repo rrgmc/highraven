@@ -4,7 +4,7 @@ import SwiftUI
 
 /// The details of the session that is open: over the list on a phone, beside it in browse.
 ///
-/// Its toolbar is the place for the menu of a session (docs/mobile.md, "A session").
+/// Its toolbar has the menu of the session (docs/mobile.md, "A session").
 struct SessionPage: View {
     /// The name of its list in `BoardLook.tops`.
     static let list = "details"
@@ -23,6 +23,12 @@ struct SessionPage: View {
             page(state, open)
                 // Another session begins at its top.
                 .id(open.target)
+                .toolbar {
+                    // One that the collector does not know has nothing to change.
+                    if let session = open.session, open.found != .unknown, open.found != .otherCollector {
+                        ToolbarItem(placement: .primaryAction) { SessionMenuButton(session: session, parts: parts) }
+                    }
+                }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .safeAreaInset(edge: .top, spacing: 0) {
                     if hasBanner, let name = state.collector?.name {
@@ -43,8 +49,7 @@ struct SessionPage: View {
                     if open.found == .unknown {
                         Note("\(name) does not know this session any more. This is how it was last.")
                     } else if session.isArchived {
-                        // The button that brings it back belongs here.
-                        Note("This session is archived.")
+                        ArchivedNote(session: session, parts: parts)
                     }
                 }
         } else if open.found == .unknown {
@@ -164,6 +169,7 @@ private struct Header: View {
                 AttentionBadges(session: session)
                 if session.category.id != 0 { CategoryMark(category: session.category) }
             }
+            ChangeUnderWay(sessionId: session.id)
             let since = joined(moment.since(session.stateSince), session.backgroundText)
             if !since.isEmpty { Text(since).quiet(lines: 3) }
             if let reason = session.status.troubleText ?? Texts.reason(session.status).nonEmpty {
