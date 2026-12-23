@@ -104,16 +104,32 @@ using namespace highraven;
 namespace
 {
 
-// Keeps every window off the screen.
+// Keeps every window off the screen, and the user's key presses out of them: a window that is out
+// of sight can still have the keyboard, and a key that opens a menu there would wait for ever.
 class OffScreen : public QObject
 {
 protected:
     bool eventFilter(QObject *watched, QEvent *event) override
     {
-        auto *widget = event->type() == QEvent::Polish ? qobject_cast<QWidget *>(watched) : nullptr;
-        if (widget && widget->isWindow())
-            widget->setAttribute(Qt::WA_DontShowOnScreen);
-        return false;
+        switch (event->type()) {
+        case QEvent::Polish:
+            if (auto *widget = qobject_cast<QWidget *>(watched); widget && widget->isWindow())
+                widget->setAttribute(Qt::WA_DontShowOnScreen);
+            return false;
+        case QEvent::ShortcutOverride: // accepted, so that Qt looks for no shortcut either
+        case QEvent::KeyPress:
+        case QEvent::KeyRelease:
+            // The system's come to the QWindow first. QTest::keyClicks gives its own to the widget,
+            // and marks them as spontaneous too.
+            if (!watched->isWindowType())
+                return false;
+            event->accept();
+            return true;
+        case QEvent::InputMethod: // a composed letter, which goes straight to the widget
+            return true;
+        default:
+            return false;
+        }
     }
 };
 
@@ -442,15 +458,20 @@ struct Pictures {
         panels.data.start();
         window.start();
         wait([&] { return panels.data.isLive(); });
-        for (const SessionPointer &known : panels.data.sessions().values()) {
-            Session session = samples::withForge(known->session, currentTime());
-            // Its details have the button that opens it, with a menu where the app is installed.
-            if (session.id == "claude:release") {
-                session.open.web = "https://claude.ai/code/session_01AB";
-                session.open.app = "claude://claude.ai/code/session_01AB";
+        // Only the UI knows these: whatever loads the sessions again takes them away.
+        const auto addForges = [&panels] {
+            for (const SessionPointer &known : panels.data.sessions().values()) {
+                Session session = samples::withForge(known->session, currentTime());
+                // Its details have the button that opens it, with a menu where the app is
+                // installed.
+                if (session.id == "claude:release") {
+                    session.open.web = "https://claude.ai/code/session_01AB";
+                    session.open.app = "claude://claude.ai/code/session_01AB";
+                }
+                panels.data.put(session);
             }
-            panels.data.put(session);
-        }
+        };
+        addForges();
         auto *list = window.findChild<RowListView *>("sessionList");
         wait([&] { return list->model()->rowCount() > 10; });
         wait([&] {
@@ -487,6 +508,12 @@ struct Pictures {
             picker.show();
             take(picker, "icon-picker");
         }
+        // The pills' window loaded the archived sessions too, and so all of them again.
+        wait([&] {
+            const SessionPointer checkout = panels.data.sessions().value("claude:checkout");
+            return checkout && checkout->session.forge.isEmpty();
+        });
+        addForges();
         for (const ChosenLook &chosen : looks.all())
             server.board->setLook({chosen.field, chosen.value, {}});
         wait([&] { return panels.data.looks().isEmpty(); });
@@ -1369,6 +1396,8 @@ struct Pictures {
 
 int main(int argc, char *argv[])
 {
+    // On macOS: stay in the background, so that the user's program keeps the keyboard.
+    qputenv("QT_MAC_DISABLE_FOREGROUND_APPLICATION_TRANSFORM", "1");
     QApplication application(argc, argv);
     if (argc != 2) {
         qWarning("usage: highraven_pictures <folder>");
