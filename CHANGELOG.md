@@ -4,6 +4,24 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.3.0] - 2026-12-23
+
+### Added
+
+- `/highraven-progress`, typed in a session of Claude Code, has it say how far it is. Its row then shows a bar with a percentage, a count such as 13/20 and what it works on, and its details have the goal, the next step and the checklist. The session sends only what it has at hand. The bar also shows for the list of tasks that an agent keeps itself. The Android app shows both too. To add the command, press **Install Hooks** again under **Coding Agents**, with the commands ticked.
+- `/highraven-summary` and `/highraven-progress` take an interval, such as `/highraven-summary every 10 minutes`. They then send a report every 10 minutes while the session is open. `stop` ends it.
+- When tabs do not all fit, a button beside their arrows lists all of them.
+
+### Changed
+
+- Only a session that waits for your decision counts as depending on you: a question, an approval, an error, or one that is possibly stuck. A pull request that is blocked or ready to merge, or a branch without one, no longer counts in the tray's line.
+- On Now, on Android, those sessions have a section of their own, "Left to finish", between "Working and waiting" and "Idle".
+- Tabs are easier to see: those of the Edit panel window, of the Settings windows of High Raven and the collector, and of the tab groups in a dashboard, lie on a tinted bar.
+- The mouse wheel and a touchpad scroll tabs that do not all fit, and no longer change the current one.
+- The pills of a session are in the order project, account, agent and machine.
+- The pill of an agent is grey-blue instead of red, which looked like an error. The logo that you chose for an agent keeps its colour.
+- On macOS a click on the Dock icon always brings the main window to the desktop you are on. Until now it did so only after the window had been opened from the tray icon, the hotkey or a notification.
+
 ## [1.2.0] - 2026-12-23
 
 ### Added
