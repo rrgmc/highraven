@@ -53,8 +53,9 @@ jobs:
     if: vars.CI_PAUSED != 'on' || github.ref_type == 'tag' || github.event_name == 'workflow_dispatch'
     uses: RangelReale/personal-ai-rules/.github/workflows/changes.yml@v1.1.0
     with:
-      # A push to master skips these, and the daily run builds them.
-      skip-after-queue: windows macos
+      # A push to master skips these. The daily run builds Windows and macOS, and no app: the merge
+      # queue has built the iOS app of that commit, if it changed.
+      skip-after-queue: windows macos ios
       refresh: ${{ github.event_name == 'schedule' }}
       version-files: CMakeLists.txt
       # What no build or test reads. The installers and the archives are only made and tried by the
@@ -65,10 +66,12 @@ jobs:
         .github/workflows/release.yml
       # tools/linux is only the sanitizers' container: a component, so that it builds nothing else.
       # The Android app is one too: a change to it builds no C++, and one to the C++ builds no app.
-      # tests/cases/mobile has the cases that only the phone apps run.
+      # So is the iOS app. tests/cases/mobile has the cases that only the phone apps run. A file counts
+      # for the first component that has it, so for iOS that folder is the group phone-cases.
       components: |
         sanitizers: tools/linux/
         android: mobile/android/ tests/cases/mobile/
+        ios: mobile/ios/
       # The code where threads and waits live, its tests, and what sets the sanitizers up: changing it
       # runs the sanitizers on a pull request. The hook, both parts of the collector and what they share
       # (paired, platform/core, protocol); forge and notices, which run calls on threads of their own;
@@ -85,16 +88,18 @@ jobs:
         sanitizers: tests/programs tests/support
         sanitizers: tools/linux/ scripts/setup.sh scripts/setup.qt.* CMakePresets.json cmake/HighRavenTargets.cmake
         sanitizers: .github/workflows/sanitizers.yml
+        phone-cases: tests/cases/mobile/
         every-system: CMakeLists.txt CMakePresets.json .gitattributes .github/workflows/ci.yml
         every-system: cmake/HighRavenQt.cmake cmake/HighRavenEcAppLog.cmake cmake/PatchEcAppLog.cmake
         every-system: cmake/HighRavenTargets.cmake cmake/HighRavenPrecompiled.* scripts/setup.qt.*
       # Code only some platforms compile: changing it runs them on a pull request, as the computer
       # it was written on may not build it. The _posix files are both Linux's and macOS's.
-      # The cases that the C++ and the Android tests share run both: a platform with a component's name
-      # runs that component, and Linux is here so that a pull request tests the C++ side too. The app has
-      # the icons of pills from resources/icons.
+      # The cases that the tests of C++ and of the apps share run them all: a platform with a component's
+      # name runs that component, and Linux is here so that a pull request tests the C++ side too. The
+      # apps have the icons of pills from resources/icons.
       platforms: |
         android: tests/cases/ resources/icons/
+        ios: tests/cases/ resources/icons/
         linux: *_linux.* *_posix.* tests/cases/
         windows: *_windows.* resources/*.ico scripts/*.ps1
         macos: *_mac.* *_posix.* resources/*.icns scripts/setup.sh
@@ -168,6 +173,24 @@ jobs:
     with:
       working-directory: mobile/android
 
+  # The iOS app: the tests of its package, a build for the simulator with no certificate, and the app's
+  # own tests. In pull requests and the merge queue, when it, the shared cases or the icons of pills
+  # changed; also on a release's tag. A push to master leaves it out (skip-after-queue), but not the
+  # groups: hence the second condition.
+  # The runner is not macos-26, whose newest Xcode is 26: this one has the version that the app is made
+  # with, and warnings are errors. It is a standard runner too.
+  ios:
+    needs: changes
+    if: >-
+      contains(fromJSON(needs.changes.outputs.components), 'ios')
+      || github.event_name != 'push' && contains(fromJSON(needs.changes.outputs.groups), 'phone-cases')
+    runs-on: xcode-27
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - name: Test and build
+        run: ./mobile/ios/build.sh
+
   # Fragments in changelog.d/; passes when the repository keeps none.
   changelog:
     needs: changes
@@ -178,7 +201,7 @@ jobs:
   # touching the protection: list every other job in needs. Skipped itself only when CI is paused.
   ci-result:
     name: CI result
-    needs: [changes, build, sanitizers, android, changelog]
+    needs: [changes, build, sanitizers, android, ios, changelog]
     if: always() && needs.changes.result != 'skipped'
     runs-on: ubuntu-26.04
     timeout-minutes: 5

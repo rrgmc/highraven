@@ -4,6 +4,7 @@
 
 #include <QProxyStyle>
 
+class QStyleOptionToolButton;
 class QToolButton;
 
 namespace highraven
@@ -36,6 +37,10 @@ public:
 
     // For the buttons of a toolbar with names, before the button is shown.
     static void setRaised(QToolButton *button);
+    // How wide a button is with its text beside the icon, or as an icon alone, whichever it shows
+    // now. `option` is its own, for what the style looks at.
+    static int toolButtonWidth(const QToolButton &button, QStyleOptionToolButton option,
+                               bool hasText);
 
     void drawComplexControl(ComplexControl control, const QStyleOptionComplex *option,
                             QPainter *painter, const QWidget *widget = nullptr) const override;

@@ -69,7 +69,7 @@ A **view** is a tab with one panel: a name, a [panel type](design.md#panel-types
 - **A new view** has the desktop's default settings and its type's name, unless one writes another, and its form opens. "By project" does not come back by itself after it was deleted.
 - **A change counts at once and is kept.** The form says how many sessions it lets through, as the list is behind it.
 - **The form has every setting of the desktop's,** in the same tabs, but "Follow the dashboard's filter too": there are no dashboards here, and no [quick filters](design.md#quick-filters) either.
-- **The state and the status are always in words.** The desktop can show [symbols alone](design.md#a-sessions-line), with the text in a tooltip, which a phone does not have.
+- **The state and the status can be symbols alone** in the lists of Views, as on the [desktop](design.md#a-sessions-line): a coloured circle and a coloured square, each with a switch, off at first, in **State and status** below the collectors. A view can have its own choice for each, under **View** in its form: as in the whole app, a label, or the symbol. It is stored with the desktop's keys, `state_as_circle` and `status_as_square`, and only when it was chosen for the view. A phone has no tooltips, so TalkBack says the label, and a session's details have it in words. [Now](#now) always has the words.
 - **In the form,** a value that was chosen and that nothing has now has a broken outline, and stays until it is let go of. The values are those from when the form opened, so that none moves under the finger.
 - **A group** is pinned to the top by a long press, which also folds or unfolds all groups.
 - **The archived sessions** are asked for only while a view that shows them is on the screen, and are never on disk. Until they are there, the view says so.
@@ -128,7 +128,7 @@ Up to three columns side by side, each with Now or one view. It is for a tablet 
 
 ### A session's row
 
-What the [desktop's row](design.md#a-sessions-line) has, in the order of its narrow form:
+What the [desktop's row](design.md#a-sessions-line) has, in the order of its narrow form. The third of these is at the end of the first line, before the age, where all of it fits there, which is most often with [symbols](#views) in place of labels or pills without a text:
 
 1. the status and the age, with [the second one](design.md#a-sessions-line) as a badge with an outline beside it, and below them the title, which so has the whole width. A guessed wait has a broken outline;
 2. the question, when the session waits on one, else the step that it works on, else the summary, at most two lines;
@@ -353,7 +353,12 @@ The same as V2 and V3, on the iPad, with [browse](#tablet-browse) and [board](#t
 
 #### The first version for daily use
 
-1. **The project:** an app that opens on Now and Views and says that it is not paired yet, with its icon. `mobile/ios/build.sh` tests `Core` and builds the app for the simulator, unsigned, and `task ios` runs it. CI gets a job on macOS that runs only for this folder, `tests/cases` and `resources/icons`, as the component `ios` in `.github/personal-rules.yml` and `ci.yml`. Its runner has an older Xcode than the Mac here, so the project must build with both, or the job must choose its Xcode.
+1. **The project:** an app that opens on Now and Views and says that it is not paired yet, with its icon. `mobile/ios/build.sh` tests `Core` and builds the app for the simulator, unsigned, and `task ios` runs it. CI has a job on macOS that runs only for this folder, `tests/cases` and `resources/icons`, as the component `ios` in `.github/personal-rules.yml` and `ci.yml`. **Built** (December 2026): it says so on Now and on Views. Not started on a real iPad yet. CI's job has not run either, as CI is paused.
+   - **Xcode:** the job uses GitHub's runner `xcode-27`, as `macos-26` has no Xcode after 26. So the app is made with one main version everywhere. The project's format and the tools of `Core` are those of Xcode 26, with which nobody has built it.
+   - **The app's own tests** are in `HighRavenTests`, and `build.sh` runs them in a simulator that it makes and deletes. The simulator gives the Keychain only to an app with a signature, so `build.sh` signs it without a certificate.
+   - **The tests of `Core`** find `tests/cases` with `SharedCases`, in `Core/Tests/Support`. They also fail when `Meaning` imports more than Foundation and CryptoKit, or `Board` a toolkit for screens.
+   - **The icon** is `AppIcon.icon`, a file of Icon Composer with the shapes of `AppPicture.cpp` as SVG. The system makes its tinted and clear looks.
+   - **The version** comes from `VERSION`, which `version.sh` turns into Xcode's settings. A prerelease has the build number of its version. The whole text, such as 1.2.3-rc.1, is `HighRavenVersion` in the `Info.plist`.
 2. **The meaning:** the wire types, filter, groups, order, texts, links, pairing number, tasks, feed and hours. The tests run every file of `tests/cases`, those of `mobile` too, and refuse a key that they do not know.
 3. **The connection and pairing:** the client that accepts one key, the live stream, the last copy on disk, the scanner, the digits, a typed address, and the list of collectors. From the [checks](platforms.md#ios):
    - both forms of the server trust challenge are answered, the session's and the task's, as `bytes(for:)` uses the second;

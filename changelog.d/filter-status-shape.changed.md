@@ -1,0 +1,1 @@
+- In the Android app a session's machine, account and the like are on the first line of its row where they fit, so that more sessions show at once.
