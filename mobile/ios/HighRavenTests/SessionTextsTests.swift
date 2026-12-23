@@ -50,10 +50,84 @@ import Testing
     }
 
     @Test func saysWhatASessionDoes() throws {
-        #expect(try session("claude:tests").workingText(moment) == "1/3 Share the database · 5 min")
+        #expect(try session("claude:tests").workingText(moment) == "33% 1/3 Share the database · 5 min")
         #expect(try session("claude:links").workingText(moment).hasSuffix(" · 16 min"))
         #expect(try session("claude:style").workingText(moment).hasPrefix("#7"))
         #expect(try session("claude:draft").idleText(moment) == "Draft PR · 3 h")
+    }
+
+    private func reporting(_ change: (inout SessionProgress) -> Void, minutesAgo: Int = 10) -> Session {
+        var session = Session(id: "claude:1")
+        session.state = .working
+        session.status = SessionStatus(.working)
+        session.stateSince = SampleBoard.now.adding(seconds: -180)
+        var progress = SessionProgress()
+        change(&progress)
+        session.progress = progress
+        session.progressAt = SampleBoard.now.adding(seconds: -60 * minutesAgo)
+        return session
+    }
+
+    @Test func saysHowFarItIs() throws {
+        let list = try #require(try session("claude:tests").shownProgress)
+        #expect(list.text(moment) == "33% 1/3 Share the database · 5 min")
+        #expect(list.spoken(moment) == "Progress: 33%, 1 of 3 done, Share the database, for 5 min")
+        let report = try #require(try session("claude:links").shownProgress)
+        #expect(report.text(moment) == "~65% 13/20 The pages about maps · 10 min")
+        #expect(
+            report.spoken(moment)
+                == "Progress: about 65%, 13 of 20 done, The pages about maps, reported 10 min ago")
+        let bare = try #require(reporting({ $0.percent = 100 }, minutesAgo: 0).shownProgress)
+        #expect(bare.text(moment) == "100% · now")
+        #expect(bare.spoken(moment) == "Progress: 100%, reported just now")
+        let unknown = try #require(reporting { $0.goal = "Ship it" }.shownProgress)
+        #expect(unknown.text(moment) == "Ship it · 10 min")
+        #expect(unknown.spoken(moment) == "Progress: Ship it, reported 10 min ago")
+    }
+
+    /// The grey of the bar is in the words too.
+    @Test func saysWhatMayNotBeSoAnyMore() throws {
+        var lost = try session("claude:tests")
+        lost.compactedAt = SampleBoard.now
+        let list = try #require(lost.shownProgress)
+        #expect(list.text(moment) == "33% 1/3 Share the database (out of date?)")
+        #expect(list.spoken(moment) == "Progress: 33%, 1 of 3 done, Share the database, maybe out of date")
+        let report = try #require(try session("claude:draft").shownProgress)
+        #expect(report.text(moment) == "40% 2/5 Read the old headers · 3 h")
+        #expect(
+            report.spoken(moment)
+                == "Progress: 40%, 2 of 5 done, Read the old headers, reported 3 h ago, before your last prompt")
+    }
+
+    @Test func nowHasTheReportOfASessionAtWork() {
+        var session = reporting { $0.percent = 60 }
+        #expect(session.workingText(moment) == "60% · 10 min")
+        session.lastPromptAt = SampleBoard.now
+        #expect(session.workingText(moment) == "Working · 3 min", "it was asked something else since")
+        #expect(session.progressAtWork == nil)
+        session.lastPromptAt = nil
+        session.state = .background
+        #expect(session.progressAtWork == nil)
+    }
+
+    @Test func theDetailsHaveAllThatWasReported() throws {
+        let session = try session("claude:links")
+        let progress = try #require(session.progress)
+        #expect(progress.title == "Progress: ~65%, 13 of 20 done")
+        #expect(progress.spokenTitle == "Progress: about 65%, 13 of 20 done")
+        #expect(
+            progress.lines == [
+                "Goal: Every link of the guide leads somewhere", "Now: The pages about maps",
+                "Next: Mend the links that are left",
+            ])
+        #expect(session.reportText(moment) == "Reported 10 min ago. The percentage is its own guess.")
+        #expect(
+            try self.session("claude:draft").reportText(moment)
+                == "Reported 3 h ago. It was asked something else since.")
+        let bare = reporting({ $0.goal = "Ship it" }, minutesAgo: 0)
+        #expect(bare.progress?.title == "Progress")
+        #expect(bare.progress?.lines == ["Goal: Ship it"])
+        #expect(bare.reportText(moment) == "Reported just now.")
     }
 
     @Test func explainsAGuess() throws {
@@ -70,7 +144,8 @@ import Testing
                 == "A check of #4 failed. The session waits for you first.")
         #expect(
             failed.afterWorkText(beside: SessionStatus(.working))
-                == "A check of #4 failed. If it is still there a minute after the session stops, it becomes the session’s status.")
+                == "A check of #4 failed. If it is still there a minute after the session stops, it becomes the session’s status."
+        )
         let draft = SessionStatus(.yourTurn, .draft, pull: "https://github.com/a/b/pull/4")
         #expect(draft.afterWorkText(beside: SessionStatus(.working)) == "#4 is a draft.")
         #expect(SessionStatus(.idle).afterWorkText(beside: SessionStatus(.working)) == nil)
