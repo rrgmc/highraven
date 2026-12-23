@@ -9,6 +9,7 @@ struct PairingSheet: View {
         case scan
         case symbols
         case notices
+        case updates
         case licenses
         case license(License)
     }
@@ -52,6 +53,10 @@ struct PairingSheet: View {
                 case .symbols:
                     SymbolsPage(look: model.parts.settings.symbols, change: model.parts.change(symbols:))
                 case .notices: NoticesPage(permission: model.notices.permission, ask: model.notices.ask)
+                case .updates:
+                    UpdatesPage(
+                        state: model.updates.state, setOn: model.updates.setOn, check: model.updates.checkNow,
+                        open: model.openPage(of:))
                 case .licenses: LicensesPage { path.append(.license($0)) }
                 case .license(let license): LicensePage(license: license)
                 }
@@ -67,10 +72,12 @@ struct PairingSheet: View {
     }
 
     private var collectors: some View {
-        CollectorsPage(
+        let updates = model.updates.state
+        return CollectorsPage(
             collectors: model.collectors.state, show: { model.collectors.show($0.fingerprint) }, remove: model.remove,
             pair: { path = [.pair] }, symbols: { path = [.symbols] }, permission: model.notices.permission,
-            notices: { path = [.notices] }, licenses: { path = [.licenses] })
+            notices: { path = [.notices] }, updates: updates.release?.words ?? updates.versionWords,
+            openUpdates: { path = [.updates] }, licenses: { path = [.licenses] })
     }
 
     private var pair: some View {

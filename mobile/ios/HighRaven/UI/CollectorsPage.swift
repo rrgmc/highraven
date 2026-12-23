@@ -11,6 +11,9 @@ struct CollectorsPage: View {
     /// What the system says of the notifications. Nil until it has.
     var permission: NoticePermission?
     var notices: () -> Void = {}
+    /// What the line of the updates says.
+    var updates = ""
+    var openUpdates: () -> Void = {}
     var licenses: () -> Void = {}
     @State private var leaving: PairedCollector?
 
@@ -31,6 +34,7 @@ struct CollectorsPage: View {
                 MoreLine("State and status", about: "As labels or as coloured symbols in the lists", action: symbols)
             }
             Section {
+                MoreLine("Updates", about: updates, action: openUpdates)
                 MoreLine("Licenses", about: "Of High Raven and of what is in it", action: licenses)
             }
         }
