@@ -29,7 +29,7 @@
         @MainActor
         private static func turn() {
             for case let scene as UIWindowScene in UIApplication.shared.connectedScenes {
-                scene.requestGeometryUpdate(.iOS(interfaceOrientations: .landscapeRight)) { print($0) }
+                scene.requestGeometryUpdate(.iOS(interfaceOrientations: .landscapeRight)) { _ in }
             }
         }
 

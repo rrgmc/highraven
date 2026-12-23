@@ -186,7 +186,9 @@ private struct BriefLine: View {
     let moment: Moment
 
     var body: some View {
-        if let brief = session.repoBrief(repositories: settings.repositories, pulls: settings.pulls) {
+        let brief = session.repoBrief(
+            repositories: settings.repositories, pulls: settings.pulls, now: moment.now)
+        if let brief {
             IconLine(icon: .branch, tint: .secondary) {
                 Flow {
                     if settings.repositories {

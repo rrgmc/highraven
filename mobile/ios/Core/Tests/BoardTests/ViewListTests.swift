@@ -43,7 +43,8 @@ import Testing
         #expect(list.views.views.map(\.type) == ["sessions"])
         #expect(try settings(list).filter.state.exclude == ["ended"])
         #expect(try settings(list).group == [.project])
-        #expect(try settings(list).order == .needsInput)
+        #expect(try settings(list).needsInputFirst)
+        #expect(try settings(list).order == .lastActivity)
         #expect(!FileManager.default.fileExists(atPath: file.path))
     }
 
