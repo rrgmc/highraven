@@ -58,10 +58,10 @@ struct Browse: View {
 
     private func sidebar(_ state: BoardState) -> some View {
         List(selection: choice) {
-            PlaceLabel(text: Place.now.label, place: .now).tag(Choice.now)
+            Label(Place.now.label, systemImage: Place.now.symbol).tag(Choice.now)
             Section(Place.views.label) {
                 ForEach(parts.views.views.views) { view in
-                    PlaceLabel(text: view.shownName, place: .views).tag(Choice.view(view.id))
+                    Label(view.shownName, systemImage: Place.views.symbol).tag(Choice.view(view.id))
                 }
             }
         }
@@ -82,15 +82,5 @@ struct Browse: View {
             case nil: break
             }
         }
-    }
-}
-
-/// VoiceOver has the text alone. A hidden icon would still be read.
-private struct PlaceLabel: View {
-    let text: String
-    let place: Place
-
-    var body: some View {
-        Label(text, systemImage: place.symbol).accessibilityElement(children: .ignore).accessibilityLabel(text)
     }
 }
