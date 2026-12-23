@@ -1,5 +1,6 @@
 #pragma once
 
+#include "support/TestClock.h"
 #include "support/TestLimits.h"
 
 #include <QCoreApplication>
@@ -29,6 +30,11 @@ namespace highraven::testing
 // Waits for events, for 10 ms at most, as not every condition changes with an event of this thread.
 inline void handleNextEvents()
 {
+    if (TestClock::current) {
+        TestClock::current->handleNextEvents(TestClock::Passing::AsSet);
+        QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+        return;
+    }
     QTimer wake;
     wake.setTimerType(Qt::PreciseTimer);
     wake.setSingleShot(true);
@@ -69,10 +75,25 @@ template <typename Condition>
 }
 
 // To see that nothing happens: whether `condition` stays false for the whole of `time`, which no
-// floor or deadline changes.
+// floor or deadline changes. With a time of the test's own (VirtualTime.h) it is that one which
+// passes, with many turns of the event loop in it however slow the machine is.
 template <typename Condition>
 [[nodiscard]] bool staysFalse(Condition condition, std::chrono::milliseconds time)
 {
+    if (TestClock *own = TestClock::current) {
+        const SteadyClock::time_point end = own->time() + time;
+        while (!condition()) {
+            if (own->time() >= end)
+                return true;
+            if (isPastTheDeadline()) {
+                sayWaitFailed("the test's time to pass", time);
+                return false;
+            }
+            own->handleNextEvents(TestClock::Passing::Always);
+            QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+        }
+        return false;
+    }
     QElapsedTimer clock;
     clock.start();
     while (!condition()) {
