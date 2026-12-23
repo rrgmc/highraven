@@ -37,8 +37,10 @@ Download the file for your system from the [latest release](https://github.com/r
 | macOS 13 or newer, Apple silicon or Intel | `highraven-<version>-macos.pkg` |
 | Linux with a desktop, x86-64 | `highraven-<version>-linux-x86_64.tar.gz` |
 | Linux server or WSL, x86-64 | `highraven-collector-<version>-linux-x86_64.tar.gz`, or the [container](docs/install.md#the-collector-in-a-container) |
+| Android 14 or newer | `highraven-<version>-android.apk` |
+| iPhone or iPad, iOS 17 or newer | `highraven-<version>-ios-unsigned.ipa`, which [you sign yourself](docs/install.md#iphone-and-ipad) |
 
-The Windows installer is not signed yet, so SmartScreen warns about it: choose **More info**, then **Run anyway**. An app for Android 14 or newer comes with the first release after 0.6.0.
+The Windows installer is not signed yet, so SmartScreen warns about it: choose **More info**, then **Run anyway**. The app for iPhone and iPad comes with the first release after 1.2.0.
 
 The [installation guide](docs/install.md) has every step for each system, and how to upgrade and remove it.
 
