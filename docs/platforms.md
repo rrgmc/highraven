@@ -338,7 +338,7 @@ On the iPad, measured in the same way: **0.7 to 0.9 s** in five cold starts of a
 
 ### QR codes
 
-Seen on Windows 11 (10.0.26300), 2026-12-22, with the code of the [pairing link](protocol.md#the-pairing-link). No phone's camera has read one yet.
+Seen on Windows 11 (10.0.26300), 2026-12-22, with the code of the [pairing link](protocol.md#the-pairing-link). The camera of a real iPad (iPadOS 17) read the code of a real collector on 2026-12-23. No phone's camera has read one yet.
 
 - **Two decoders of others read it,** zxing-cpp and OpenCV, and gave back the link: from pictures of the dialog in light and dark, at 100%, 125% and 150%, with a short name and one of 60 characters.
 - **In a terminal** the real `pair` ran in a pseudo console, and a picture was made of the cells that it left. Both decoders read it, on a dark and on a light background, as the code sets black on white itself (colours 16 and 231, which themes leave alone).
