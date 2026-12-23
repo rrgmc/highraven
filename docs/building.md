@@ -17,6 +17,10 @@ With [go-task](https://taskfile.dev), `task test` does all of it, and `task run`
 
 On macOS, `brew install ccache` makes builds in a new worktree or build folder much faster: when it is there, it is used by itself.
 
+The first configure also downloads what `cmake/HighRavenEcAppLog.cmake` and `cmake/HighRavenShared.cmake` name, so it needs a network.
+
+To try the [update check](design.md#updates) without a release, set `HIGHRAVEN_UPDATE_URL` to the address or the path of an `update.json` with a higher version, and choose **Help > Check for Updates…**.
+
 ## The Android app
 
 It is in `mobile/android`, and shows the sessions of a collector that it is paired with, their details, and its notifications. It needs a JDK, 21 as in CI, with `JAVA_HOME` set to it, and the Android SDK, from Android Studio or its command line tools. `task android` tests, checks and builds it, and finds the SDK where Android Studio puts it. Without go-task, set `ANDROID_HOME`, or `sdk.dir` in `mobile/android/local.properties`, and run this in `mobile/android`:
