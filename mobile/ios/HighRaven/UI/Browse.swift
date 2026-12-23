@@ -40,6 +40,7 @@ struct Browse: View {
             }
         }
         .navigationSplitViewStyle(.balanced)
+        .saysChanges(parts)
         // Only when it gets another width: what is folded by hand stays so.
         .onGeometryChange(for: Bool.self) {
             $0.size.width >= Self.widthForAll

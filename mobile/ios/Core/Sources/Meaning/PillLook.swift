@@ -39,6 +39,64 @@ public struct PillLook: Hashable, Sendable {
     }
 }
 
+/// What a pill here can stand for.
+public enum PillField: String, CaseIterable, Sendable {
+    case project
+    case machine
+    case account
+}
+
+/// Whose look is changed: that of the machine "laptop".
+public struct PillOwner: Hashable, Sendable {
+    public var field: PillField
+    public var name: String
+
+    public init(_ field: PillField, _ name: String) {
+        self.field = field
+        self.name = name
+    }
+}
+
+extension Session {
+    /// The pills that a row of it can have.
+    public var pillOwners: [PillOwner] {
+        [PillOwner(.project, project), PillOwner(.machine, machine), PillOwner(.account, account)]
+            .filter { !$0.name.isEmpty }
+    }
+}
+
+/// The look of one pill while it is chosen.
+public struct PillForm: Hashable, Sendable {
+    public let owner: PillOwner
+    /// Of the icon set; empty for the field's own. One that this version does not know is kept.
+    public var icon: String
+    public var shows: PillLook.Shows
+    /// The short one, as it is typed. What is over the limit is not taken.
+    public var text: String {
+        didSet { if text.unicodeScalars.count > PillLook.mostText { text = Self.shortened(text) } }
+    }
+
+    public init(_ owner: PillOwner, _ look: PillLook) {
+        self.owner = owner
+        icon = look.icon
+        shows = look.shows
+        text = look.text
+    }
+
+    public var chosen: ChosenLook {
+        ChosenLook(
+            field: owner.field.rawValue, value: owner.name,
+            look: PillLook(icon: icon, shows: shows, text: cleanName(text, maxLength: PillLook.mostText)))
+    }
+
+    /// A short text that says nothing would show the full name.
+    public var isComplete: Bool { shows != .text || !chosen.look.text.isEmpty }
+
+    private static func shortened(_ text: String) -> String {
+        String(String.UnicodeScalarView(text.unicodeScalars.prefix(PillLook.mostText)))
+    }
+}
+
 /// The look of one pill, as `PUT /looks` takes it and `GET /looks` gives it (docs/protocol.md, "Looks").
 public struct ChosenLook: Hashable, Sendable {
     /// "project", "machine" or "account", and "agent", which has no pill here.

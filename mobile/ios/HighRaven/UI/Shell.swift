@@ -54,6 +54,7 @@ struct Shell: View {
             layout(isWide: sizeClass == .regular && hasRoom)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
+        .modifier(SessionMenus(parts: parts))
         .environment(\.parts, parts)
         .environment(\.pillLooks, parts.board.state.data.looks ?? PillLooks())
         .environment(\.symbolLook, parts.settings.symbols)
@@ -85,8 +86,10 @@ private struct PhoneLayout: View {
             ForEach(Place.allCases, id: \.self) { place in
                 NavigationStack(path: path(of: place)) {
                     BoardPage(parts: parts, actions: actions, place: place)
+                        .saysChanges(parts)
                         .navigationDestination(for: SessionTarget.self) { _ in
                             SessionPage(parts: parts, actions: actions, hasBanner: true)
+                                .saysChanges(parts)
                                 .navigationTitle("Session")
                                 .navigationBarTitleDisplayMode(.inline)
                                 .toolbar(.hidden, for: .tabBar)
