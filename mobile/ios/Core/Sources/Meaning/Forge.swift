@@ -1,0 +1,298 @@
+import Foundation
+
+// What GitHub and GitLab say about a session's repositories (docs/protocol.md, "Pull requests in a
+// session").
+
+/// The checks of a pull request or of a commit, counted.
+public struct Checks: Hashable, Sendable {
+    public struct Failing: Hashable, Sendable {
+        public var name: String
+        public var url: String
+
+        public init(name: String, url: String) {
+            self.name = name
+            self.url = url
+        }
+    }
+
+    /// "passed", "failed", "running" or "queued"
+    public var state = ""
+    public var total = 0
+    public var passed = 0
+    public var failed = 0
+    public var running = 0
+    public var queued = 0
+    public var skipped = 0
+    /// Can be fewer than `failed`.
+    public var failing: [Failing] = []
+    /// From when they were polled. Nil when it is not known.
+    public var etaSeconds: Int?
+
+    public init() {}
+
+    public init(json: JSONObject) {
+        state = json.text("state")
+        total = json.count("total")
+        passed = json.count("passed")
+        failed = json.count("failed")
+        running = json.count("running")
+        queued = json.count("queued")
+        skipped = json.count("skipped")
+        failing = json.objects("failing").map { Failing(name: $0.text("name"), url: $0.text("url")) }
+        etaSeconds = json.integerOrNil("eta_seconds") == nil ? nil : json.int("eta_seconds")
+    }
+
+    /// They go on, or have yet to start.
+    public var isRunning: Bool { running + queued > 0 }
+
+    public var json: JSONObject {
+        var json: JSONObject = [:]
+        json.say("state", state)
+        json.say("total", total)
+        json.say("passed", passed)
+        json.say("failed", failed)
+        json.say("running", running)
+        json.say("queued", queued)
+        json.say("skipped", skipped)
+        json.say(
+            "failing",
+            failing.map { one in
+                var json: JSONObject = [:]
+                json.say("name", one.name)
+                json.say("url", one.url)
+                return json
+            })
+        if let etaSeconds { json["eta_seconds"] = .integer(etaSeconds) }
+        return json
+    }
+}
+
+/// How long the checks of a new commit can take to show, in seconds.
+private let checksStart = 120
+
+/// A pull or merge request, as it was polled.
+public struct PullStatus: Hashable, Sendable {
+    public var url = ""
+    public var number = 0
+    public var title = ""
+    /// "open", "merged" or "closed"; empty when it was never read
+    public var state = ""
+    public var isDraft = false
+    public var headBranch = ""
+    public var headSha = ""
+    /// The first poll that found it at that commit.
+    public var headSince: Instant?
+    /// "approved", "changes_requested" or "review_required"
+    public var review = ""
+    /// "mergeable", "conflicting" or "unknown"
+    public var mergeable = ""
+    /// Its place in the merge queue, or 0.
+    public var mergeQueue = 0
+    /// "no_access"
+    public var status = ""
+    public var checks: Checks?
+    public var polledAt: Instant?
+
+    public init() {}
+
+    public init(json: JSONObject) {
+        url = json.text("url")
+        number = json.int("number")
+        title = json.text("title")
+        state = json.text("state")
+        isDraft = json.flag("draft")
+        headBranch = json.text("head_branch")
+        headSha = json.text("head_sha")
+        headSince = json.time("head_since")
+        review = json.text("review")
+        mergeable = json.text("mergeable")
+        mergeQueue = json.count("merge_queue")
+        status = json.text("status")
+        checks = json.checks()
+        polledAt = json.time("polled_at")
+    }
+
+    public var isOpen: Bool { state == "open" }
+
+    /// Whether its commit was so new at the last poll that its checks may not have been there yet.
+    public var mayGetChecks: Bool {
+        guard isOpen, let headSince, let polledAt else { return false }
+        let counted = checks.map { $0.passed + $0.failed + $0.running + $0.queued } ?? 0
+        return counted == 0 && polledAt < headSince.adding(seconds: checksStart)
+    }
+
+    public var json: JSONObject {
+        var json: JSONObject = [:]
+        json.say("url", url)
+        json.say("number", number)
+        json.say("title", title)
+        json.say("state", state)
+        json.say("draft", isDraft)
+        json.say("head_branch", headBranch)
+        json.say("head_sha", headSha)
+        json.say("head_since", headSince)
+        json.say("review", review)
+        json.say("mergeable", mergeable)
+        json.say("merge_queue", mergeQueue)
+        json.say("status", status)
+        json["checks"] = checks.map { .object($0.json) }
+        json.say("polled_at", polledAt)
+        return json
+    }
+}
+
+/// The head commit of a repository whose branch has no pull request.
+public struct CommitStatus: Hashable, Sendable {
+    public var sha = ""
+    /// Its failure is the branch's, not the session's.
+    public var isOnDefaultBranch = false
+    public var checks: Checks?
+    /// "not_pushed" or "no_access"
+    public var status = ""
+    public var polledAt: Instant?
+
+    public init() {}
+
+    public init(json: JSONObject) {
+        sha = json.text("sha")
+        isOnDefaultBranch = json.flag("default")
+        checks = json.checks()
+        status = json.text("status")
+        polledAt = json.time("polled_at")
+    }
+
+    public var json: JSONObject {
+        var json: JSONObject = [:]
+        json.say("sha", sha)
+        json.say("default", isOnDefaultBranch)
+        json["checks"] = checks.map { .object($0.json) }
+        json.say("status", status)
+        json.say("polled_at", polledAt)
+        return json
+    }
+}
+
+/// A tag that the session pushed, with the checks of the commit that it names.
+public struct TagStatus: Hashable, Sendable {
+    public var name = ""
+    /// Its page on the forge.
+    public var url = ""
+    /// Empty until the forge has said.
+    public var sha = ""
+    public var checks: Checks?
+    /// "not_pushed" or "no_access"
+    public var status = ""
+    public var polledAt: Instant?
+
+    public init() {}
+
+    public init(json: JSONObject) {
+        name = json.text("name")
+        url = json.text("url")
+        sha = json.text("sha")
+        checks = json.checks()
+        status = json.text("status")
+        polledAt = json.time("polled_at")
+    }
+
+    public var json: JSONObject {
+        var json: JSONObject = [:]
+        json.say("name", name)
+        json.say("url", url)
+        json.say("sha", sha)
+        json["checks"] = checks.map { .object($0.json) }
+        json.say("status", status)
+        json.say("polled_at", polledAt)
+        return json
+    }
+}
+
+/// One of a session's repositories, found by `dir` and `repo`. One without a `dir` holds the pull
+/// requests and tags of a repository that the session does not work in.
+public struct RepoStatus: Hashable, Sendable {
+    public var dir = ""
+    public var repo = ""
+    /// "token_failing", "no_access" or "not_pushed"
+    public var status = ""
+    /// Open ones first, then the newest.
+    public var pulls: [PullStatus] = []
+    public var commit: CommitStatus?
+    /// The newest first.
+    public var tags: [TagStatus] = []
+
+    public init() {}
+
+    public init(json: JSONObject) {
+        dir = json.text("dir")
+        repo = json.text("repo")
+        status = json.text("status")
+        pulls = json.objects("pulls").map(PullStatus.init(json:))
+        commit = json.objectOrNil("commit").map(CommitStatus.init(json:))
+        tags = json.objects("tags").map(TagStatus.init(json:))
+    }
+
+    public var json: JSONObject {
+        var json: JSONObject = [:]
+        json.say("dir", dir)
+        json.say("repo", repo)
+        json.say("status", status)
+        json.say("pulls", pulls.map(\.json))
+        json["commit"] = commit.map { .object($0.json) }
+        json.say("tags", tags.map(\.json))
+        return json
+    }
+}
+
+extension [RepoStatus] {
+    /// Whether a check failed that is the session's: not one of a pull request that is over, nor of a
+    /// commit on the default branch.
+    public var hasFailingChecks: Bool {
+        func hasFailed(_ checks: Checks?) -> Bool { checks.map { $0.failed > 0 } ?? false }
+        return contains { repo in
+            (repo.commit.map { !$0.isOnDefaultBranch && hasFailed($0.checks) } ?? false)
+                || repo.pulls.contains { $0.isOpen && hasFailed($0.checks) }
+                || repo.tags.contains { hasFailed($0.checks) }
+        }
+    }
+}
+
+/// A token for GitHub or GitLab that the collector cannot use now, so that what the sessions show of
+/// its repositories is old.
+public struct ForgeTrouble: Hashable, Sendable {
+    public var host: String
+    /// "github" or "gitlab"
+    public var kind: String
+    /// None for the host's fallback.
+    public var owners: [String]
+    /// "rejected" or "rate_limited"
+    public var trouble: String
+    /// When the collector tries it again.
+    public var until: Instant?
+
+    public init(host: String, kind: String, owners: [String], trouble: String, until: Instant? = nil) {
+        self.host = host
+        self.kind = kind
+        self.owners = owners
+        self.trouble = trouble
+        self.until = until
+    }
+
+    public init(json: JSONObject) {
+        host = json.text("host")
+        kind = json.text("kind")
+        owners = json.texts("owners")
+        trouble = json.text("trouble")
+        until = json.time("until")
+    }
+
+    /// The answer of `GET /forges`, and what the stream's `forges` has.
+    public static func list(from answer: JSONObject) -> [ForgeTrouble] {
+        answer.objects("troubles").map(ForgeTrouble.init(json:))
+    }
+}
+
+extension JSONObject {
+    fileprivate func count(_ key: String) -> Int { Swift.max(0, int(key)) }
+
+    fileprivate func checks() -> Checks? { objectOrNil("checks").map(Checks.init(json:)) }
+}
