@@ -593,6 +593,19 @@
     <string name="symbols_views">A view can have its own choice, under View in its filter and groups.</string>
     <string name="symbols_not_kept">The change could not be stored on this device. It lasts until the app ends.</string>
 
+    <!-- Newer versions of the app -->
+    <string name="updates">Updates</string>
+    <string name="updates_have">You have version %s.</string>
+    <string name="updates_available">Version %s is available</string>
+    <string name="updates_check">Check for updates once a day</string>
+    <string name="updates_text">High Raven then asks GitHub for the latest version when you open the app. It sends only the version that you have.</string>
+    <string name="updates_now">Check now</string>
+    <string name="updates_asking">Asking GitHub…</string>
+    <string name="updates_latest">This is the latest version.</string>
+    <string name="updates_failed">High Raven could not check for updates.</string>
+    <string name="updates_download">Download</string>
+    <string name="updates_later">Later</string>
+
     <!-- The licenses -->
     <string name="licenses">Licenses</string>
     <string name="licenses_about">Of High Raven and of what is in it</string>
