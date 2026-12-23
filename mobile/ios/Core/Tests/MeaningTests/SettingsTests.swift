@@ -57,6 +57,17 @@ import Testing
         #expect(pulls(#"{"repositories": false, "pulls": true}"#))
     }
 
+    /// The keys are those of the desktop, and none means as in the whole app.
+    @Test func aViewSaysHowTheStateAndTheStatusShowOnlyWhereItDiffers() {
+        let settings = SessionListSettings(json: json(#"{"state_as_circle": false, "status_as_square": "later"}"#))
+        #expect(settings.symbols == SymbolChoice(state: false))
+        #expect(settings.symbols.over(SymbolLook(state: true, status: true)) == SymbolLook(state: false, status: true))
+        #expect(settings.json["state_as_circle"] == .bool(false))
+        let other = changed(settings) { $0.symbols = SymbolChoice(status: true) }.json
+        #expect(other["state_as_circle"] == nil)
+        #expect(SessionListSettings(json: other).symbols == SymbolChoice(status: true))
+    }
+
     @Test func theSwitchForTheEndedOnesIsInTheFilterNow() {
         func settings(_ stored: String) -> SessionListSettings { SessionListSettings(json: json(stored)) }
         #expect(settings(#"{"ended": true}"#).filter.state.exclude.isEmpty)

@@ -46,6 +46,8 @@ public struct SessionListSettings: Hashable, Sendable {
     public var context = true
     /// How long ago it was active. On the desktop also how long it worked, which no row here has.
     public var times = true
+    /// How the state and the status show. Written only when it was chosen for this view.
+    public var symbols = SymbolChoice()
     public var archived = false
     /// The paths of groups; the newest last.
     public private(set) var collapsed: [String] = []
@@ -74,6 +76,7 @@ public struct SessionListSettings: Hashable, Sendable {
         pulls = json.flagOrNil("pulls") ?? repositories
         context = json.flagOrNil("context") ?? context
         times = json.flagOrNil("times") ?? times
+        symbols = SymbolChoice(json: json)
         archived = json.flagOrNil("archived") ?? archived
         collapsed = json.texts("collapsed")
         pinned = json.texts("pinned")
@@ -106,6 +109,7 @@ public struct SessionListSettings: Hashable, Sendable {
         json["pulls"] = .bool(pulls)
         json["context"] = .bool(context)
         json["times"] = .bool(times)
+        symbols.write(to: &json)
         json["archived"] = .bool(archived)
         json["collapsed"] = collapsed.isEmpty ? nil : .texts(collapsed)
         json["pinned"] = pinned.isEmpty ? nil : .texts(pinned)
