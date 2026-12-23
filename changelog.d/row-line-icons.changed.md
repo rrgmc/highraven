@@ -1,1 +1,0 @@
-- Every line under a session's title has a small icon before it: the question, the step that it works on, the summary and the repository. They are in the Android app too.

@@ -1,1 +1,0 @@
-- **Customize Pills…** is one window for the icons and short texts of all agents, projects, machines and accounts, in place of one window for each. It is in the menu of the collector's button, of a session and of a group.
