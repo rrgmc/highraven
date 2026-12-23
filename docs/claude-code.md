@@ -204,6 +204,15 @@ The docs call its format internal and changing. Use it only for token counts, wh
 - **The last reply may not be whole yet** when an async `Stop` hook runs; it was 27 ms short once. Read again until it is.
 - The model's window is not in the transcript but in the `Stop` input. Every model seen reported 1,000,000.
 
+## Scheduled prompts
+
+From the documentation of 2.1.356, [Run prompts on a schedule](https://code.claude.com/docs/en/scheduled-tasks):
+
+- Claude sets them with the tools `CronCreate`, `CronList` and `CronDelete`: a cron line of five fields and a prompt, which can be a skill's name. The shortest interval is a minute.
+- They belong to the session, and run only while it is open and between turns. One that is late runs once, not once for each time it missed.
+- They come later than the line says, by up to half the interval and at most 30 minutes, and end by themselves after 30 days.
+- The prompt fires `UserPromptSubmit` as a typed one does, so [our skills](watcher.md#on-demand) need nothing of their own for it. Tried on 2026-12-23 with 2.1.356 in a session of `claude -p` that stayed open: `/highraven-progress every 1 minute` sent one report at once, and then `/highraven-progress` alone came as the prompt about every minute until `stop`. The same with `/highraven-summary`.
+
 ## Running `claude -p` for a summary
 
 ```sh

@@ -1,5 +1,6 @@
 #include "FakePanels.h"
 #include "RealPanels.h"
+#include "dialogs/TabList.h"
 #include "support/Wait.h"
 #include "ui/Banner.h"
 #include "ui/MainWindow.h"
@@ -479,6 +480,9 @@ private slots:
         QTRY_VERIFY(lock->isVisible() &&
                     window->rect().contains(lock->mapTo(window.get(), lock->rect().center())));
         QVERIFY(tabBar()->isVisible());
+        auto *list = window->findChild<TabList *>();
+        QTRY_VERIFY(list->isVisible() &&
+                    window->rect().contains(list->mapTo(window.get(), list->rect().center())));
     }
 
 private:

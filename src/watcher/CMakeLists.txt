@@ -41,6 +41,7 @@ highraven_add_library(highraven_watcher_core
     Log.cpp Log.h
     Outbox.cpp Outbox.h
     OutsideFiles.cpp OutsideFiles.h
+    ProgressText.cpp ProgressText.h
     Projects.cpp Projects.h
     PullRequests.cpp PullRequests.h
     PushedTags.cpp PushedTags.h

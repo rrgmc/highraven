@@ -335,8 +335,8 @@ private enum class SheetPart { Menu, Categories, Pills }
 /** Those that a session's row can have. */
 private fun pillsOf(session: Session): List<PillOwner> = listOf(
     PillOwner(Field.Project, session.project),
-    PillOwner(Field.Machine, session.machine),
     PillOwner(Field.Account, session.account),
+    PillOwner(Field.Machine, session.machine),
 ).filter { it.name.isNotEmpty() }
 
 @Composable

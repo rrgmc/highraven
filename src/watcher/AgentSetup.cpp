@@ -4,6 +4,7 @@
 #include "platform/core/ChildProcess.h"
 #include "platform/core/Programs.h"
 #include "watcher/Agent.h"
+#include "watcher/ClaudeAdapter.h"
 #include "watcher/Skill.h"
 
 #include <QDir>
@@ -101,10 +102,9 @@ AgentAccount lookAtAgentFolder(const AppPaths &paths, const AgentFolder &folder)
     found.hooks = hooksIn(paths, folder).state(&found.error);
     if (!agentOf(folder).takesSkill())
         return found;
-    QString skill;
-    found.hasSkill = readSkill(folder.path, &skill);
-    if (found.hasSkill && found.hooks == AgentHooks::State::Installed &&
-        skill != skillText(skillFor(paths), nullptr))
+    const SkillState skill = skillState(folder.path, skillFor(paths));
+    found.hasSkill = skill != SkillState::Absent;
+    if (skill == SkillState::Outdated && found.hooks == AgentHooks::State::Installed)
         found.hooks = AgentHooks::State::Outdated;
     return found;
 }
@@ -136,7 +136,7 @@ bool setUpAgentFolder(const AppPaths &paths, const AgentFolder &folder, bool wit
 {
     const SkillSetup skill = skillFor(paths);
     // Before anything is written: a path that the skill cannot have stops all of it.
-    if (withSkill && skillText(skill, error).isEmpty())
+    if (withSkill && skillText(kSummarySkill, skill, error).isEmpty())
         return false;
     const AgentHooks::Result result = installAgentHooks(paths, folder);
     if (!result.error.isEmpty()) {
@@ -153,8 +153,8 @@ bool setUpAgentFolder(const AppPaths &paths, const AgentFolder &folder, bool wit
     }
     if (!agent.takesSkill())
         return true;
-    return withSkill ? writeSkill(folder.path, skill, false, error)
-                     : removeSkill(folder.path, error);
+    return withSkill ? writeSkills(folder.path, skill, false, error)
+                     : removeSkills(folder.path, error);
 }
 
 QStringList renewAgentFolders(const AppPaths &paths)
@@ -184,7 +184,7 @@ bool clearAgentFolder(const AppPaths &paths, const AgentFolder &folder, QString 
         *error = result.error;
         return false;
     }
-    return !agentOf(folder).takesSkill() || removeSkill(folder.path, error);
+    return !agentOf(folder).takesSkill() || removeSkills(folder.path, error);
 }
 
 bool agentFoldersNeedALook(const AppPaths &paths, const QString &home)

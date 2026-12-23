@@ -45,7 +45,12 @@ void addParts(RowLine &line, const Notice &notice, const PillLooks &looks)
     } else if (const QString heading = noticeHeading(notice.kind); !heading.isEmpty()) {
         line.badge(heading, colourOf(Kind::Unknown));
     }
-    FieldPills::add(line, FieldPills::fieldsOf(notice.project, notice.machine), looks);
+    std::vector<SessionField> fields;
+    if (!notice.project.isEmpty())
+        fields.push_back({GroupLevel::Project, notice.project});
+    if (!notice.machine.isEmpty())
+        fields.push_back({GroupLevel::Machine, notice.machine});
+    FieldPills::add(line, fields, looks);
 }
 
 } // namespace

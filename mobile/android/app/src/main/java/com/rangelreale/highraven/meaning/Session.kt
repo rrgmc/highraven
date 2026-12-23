@@ -281,6 +281,9 @@ data class Session(
     val summary: String = "",
     val summaryAt: Instant? = null,
     val summarySource: SummarySource = SummarySource.None,
+    /** The last one that it reported. */
+    val progress: Progress? = null,
+    val progressAt: Instant? = null,
     /** Most recently touched first. */
     val repos: List<Repo> = emptyList(),
     /** Most recently linked first. */
@@ -320,6 +323,9 @@ data class Session(
 
     /** It was asked something after its summary was written. */
     val isSummaryOutdated: Boolean get() = summary.isNotEmpty() && summaryAt.orOldest() < lastPromptAt.orOldest()
+
+    /** The same for what it reported of its progress. */
+    val isProgressOutdated: Boolean get() = progress != null && progressAt.orOldest() < lastPromptAt.orOldest()
 
     /**
      * The agent may have lost its list of tasks with its context (docs/protocol.md, "How old a list
@@ -400,6 +406,8 @@ data class Session(
         say("summary", summary)
         say("summary_at", summaryAt)
         say("summary_source", summarySource.wire)
+        if (progress != null) put("progress", progress.toJson())
+        say("progress_at", progressAt)
         say("repos", repos.map { it.toJson() })
         say("pulls", pulls.map { it.toJson() })
         say("tags", tags.map { it.toJson() })
@@ -426,6 +434,7 @@ data class Session(
     companion object {
         fun fromJson(json: JsonObject): Session {
             val tasks = tasksFrom(json.objects("tasks"))
+            val progress = Progress.fromJson(json.obj("progress"))
             val session = Session(
                 id = json.text("id"),
                 agent = json.text("agent"),
@@ -455,6 +464,8 @@ data class Session(
                 summary = json.text("summary"),
                 summaryAt = json.time("summary_at"),
                 summarySource = named<SummarySource>(json.text("summary_source")) ?: SummarySource.None,
+                progress = progress,
+                progressAt = if (progress == null) null else json.time("progress_at"),
                 repos = json.objects("repos").map(Repo::fromJson),
                 pulls = json.objects("pulls").map(PullLink::fromJson),
                 tags = json.objects("tags").mapNotNull(TagLink::fromJson),

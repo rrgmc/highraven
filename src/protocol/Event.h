@@ -2,6 +2,7 @@
 
 #include "protocol/Capabilities.h"
 #include "protocol/OpenLinks.h"
+#include "protocol/Progress.h"
 #include "protocol/TagLink.h"
 #include "protocol/Task.h"
 #include "protocol/Time.h"
@@ -33,6 +34,7 @@ enum class EventType {
     SessionEnd,
     Summary,
     PullRequestLink,
+    ProgressReport,
     CiWaitEnd // the collector's own: it takes none from a Watcher
 };
 
@@ -197,6 +199,9 @@ struct Event {
     std::optional<Tokens> tokens;
     QString summary;
     SummarySource summarySource = SummarySource::None;
+    std::optional<Progress> progress; // ProgressReport
+    // TurnStart: it only asks for one of our reports, and is no prompt about the work.
+    bool forReport = false;
     QJsonObject agentData; // the agent's own data, written under the agent's name
 
     // "claude:<id>", the session's key in the API.

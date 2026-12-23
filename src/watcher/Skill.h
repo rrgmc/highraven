@@ -8,8 +8,8 @@
 namespace highraven
 {
 
-// The skill /highraven-summary (docs/watcher.md, "On demand"): it has a session write its own
-// status and run our `summary` command with it.
+// The skills /highraven-summary and /highraven-progress (docs/watcher.md, "On demand"): they have a
+// session reply with its own status, once or at an interval.
 
 struct SkillSetup {
     QString program;        // highraven-collector, an absolute path
@@ -21,20 +21,26 @@ struct SkillSetup {
 // or a line break, which the two write differently.
 std::optional<QString> sharedCommandLine(const QStringList &words);
 
-// The SKILL.md. Empty, with a reason, when the command cannot be written for both shells.
-QString skillText(const SkillSetup &setup, QString *error);
+// Their names, which are those of their folders.
+QStringList ourSkills();
 
-// Where it goes in one of Claude Code's config folders.
-QString skillFile(const QString &configFolder);
+// The SKILL.md of one of them. Empty, with a reason, when the command cannot be written for both
+// shells.
+QString skillText(const QString &name, const SkillSetup &setup, QString *error);
 
-// Writes it there. A file that someone else wrote is kept unless `force` says otherwise.
-bool writeSkill(const QString &configFolder, const SkillSetup &setup, bool force, QString *error);
+// Where one goes in one of Claude Code's config folders.
+QString skillFile(const QString &configFolder, const QString &name);
 
-// Whether ours is there, and its text.
-bool readSkill(const QString &configFolder, QString *text);
+// Writes all of them there. A file that someone else wrote is kept unless `force` says otherwise,
+// and then nothing is written.
+bool writeSkills(const QString &configFolder, const SkillSetup &setup, bool force, QString *error);
+
+// Whether ours are there: Outdated when one is missing or says something else.
+enum class SkillState { Absent, Outdated, Installed };
+SkillState skillState(const QString &configFolder, const SkillSetup &setup);
 
 // Takes ours out. One that someone else wrote stays. On failure gives false and says why in
 // `error`.
-bool removeSkill(const QString &configFolder, QString *error);
+bool removeSkills(const QString &configFolder, QString *error);
 
 } // namespace highraven
