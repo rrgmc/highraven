@@ -10,7 +10,6 @@
 #include "ui/style/MessageView.h"
 #include "ui/style/NoteBar.h"
 
-#include <QMenu>
 #include <QPushButton>
 #include <QStackedWidget>
 #include <QToolButton>
@@ -56,7 +55,7 @@ DataPanel::DataPanel(const PanelServices &services, QWidget *parent)
     m_filterButton->setIcon(icons::icon(icons::Icon::Filter));
     m_filterButton->setFocusPolicy(Qt::TabFocus);
     m_filterButton->setAccessibleName(tr("Filter"));
-    connect(m_filterButton, &QToolButton::clicked, this, [this] { editSettings(); });
+    connect(m_filterButton, &QToolButton::clicked, this, [this] { edit(); });
 
     connect(&services.data, &CollectorData::stateChanged, this, &DataPanel::updateState);
     connect(&services.data, &CollectorData::reloaded, this, &DataPanel::updateState);
@@ -78,31 +77,6 @@ void DataPanel::setList(RowListView *list)
 QWidget *DataPanel::headerWidget()
 {
     return m_filterButton;
-}
-
-void DataPanel::addMenuActions(QMenu *menu)
-{
-    QAction *edit = menu->addAction(tr("Filter..."), this, [this] { editSettings(); });
-    edit->setObjectName(u"editFilter"_s);
-    addSaveActions(menu);
-}
-
-void DataPanel::addSaveActions(QMenu *menu)
-{
-    const bool isChanged = !isSaved();
-    QAction *save =
-        menu->addAction(tr("Save Changes"), this, [this] { change(settings(), Keep::Saved); });
-    save->setObjectName(u"saveSettings"_s);
-    save->setEnabled(isChanged);
-    QAction *revert = menu->addAction(tr("Revert to Saved"), this, [this] { change(saved()); });
-    revert->setObjectName(u"revertSettings"_s);
-    revert->setEnabled(isChanged);
-}
-
-void DataPanel::setSaved(const QJsonObject &settings)
-{
-    PanelWidget::setSaved(settings);
-    updateState();
 }
 
 void DataPanel::setOuterFilters(const QJsonObject &dashboard, const QJsonObject &quick)
@@ -128,8 +102,6 @@ QString DataPanel::filterToolTip() const
                       : tr("Does without the dashboard's filter"));
     if (!m_quickFilter.isEmpty())
         lines << tr("Quick filters: %1").arg(texts::filter(m_quickFilter));
-    if (!isSaved())
-        lines << tr("Changed, and not saved");
     return lines.join(u'\n');
 }
 
@@ -141,21 +113,19 @@ DataPanel::Message DataPanel::filteredAway() const
     return {tr("Nothing here matches the quick filters"), texts::filter(m_quickFilter), false};
 }
 
-void DataPanel::change(const QJsonObject &settings, Keep keep)
+void DataPanel::editFilter(const FilterSettings &settings, const QList<GroupLevel> &columns)
 {
-    if (keep == Keep::Saved)
-        setSaved(settings);
-    setSettings(settings);
-    emit settingsChanged();
+    PanelSettingsDialog dialog(collector(), settings, columns, window(), look());
+    if (dialog.exec() == QDialog::Accepted)
+        take(dialog, dialog.filterSettings().toJson());
 }
 
-void DataPanel::editFilter(FilterSettings settings, const QList<GroupLevel> &columns)
+void DataPanel::take(const PanelSettingsDialog &dialog, const QJsonObject &settings)
 {
-    PanelSettingsDialog dialog(collector(), settings, FilterSettings::fromJson(saved()), columns,
-                               window());
-    if (dialog.exec() != QDialog::Accepted)
-        return;
-    change(dialog.filterSettings().toJson(), dialog.isToSave() ? Keep::Saved : Keep::UntilTheEnd);
+    setSettings(settings);
+    emit settingsChanged();
+    if (dialog.look())
+        changeLook(*dialog.look());
 }
 
 QString DataPanel::note() const
@@ -218,9 +188,7 @@ void DataPanel::updateState()
         if (message.isFiltered) {
             auto *change = new QPushButton(tr("Change Filter..."));
             // Later: the form can change the text, which this button goes with.
-            connect(
-                change, &QPushButton::clicked, this, [this] { editSettings(); },
-                Qt::QueuedConnection);
+            connect(change, &QPushButton::clicked, this, [this] { edit(); }, Qt::QueuedConnection);
             view->addWidget(change);
         }
         if (state == CollectorClient::State::Paused) {

@@ -38,6 +38,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -60,9 +61,13 @@ import com.rangelreale.highraven.R
 import com.rangelreale.highraven.SessionMarks
 import com.rangelreale.highraven.live.BoardState
 import com.rangelreale.highraven.live.ChangeAnswer
+import com.rangelreale.highraven.live.LookAnswer
 import com.rangelreale.highraven.live.SessionChange
 import com.rangelreale.highraven.meaning.Categories
 import com.rangelreale.highraven.meaning.CategorySource
+import com.rangelreale.highraven.meaning.ChosenLook
+import com.rangelreale.highraven.meaning.Fingerprint
+import com.rangelreale.highraven.meaning.PillLooks
 import com.rangelreale.highraven.meaning.Session
 import com.rangelreale.highraven.meaning.SessionCategory
 import com.rangelreale.highraven.meaning.Texts
@@ -82,25 +87,42 @@ internal class SessionMenu(
 /** Null where sessions only show, as in previews. */
 internal val LocalSessionMenu = compositionLocalOf<SessionMenu?> { null }
 
-/** Gives [content] the menu, and shows it over it. */
+/** Gives [content] the menu, and shows it over it. The look of a pill has a page in its place. */
 @Composable
 internal fun WithSessionMenu(
     board: BoardState,
     marks: SessionMarks,
     /** The session whose details show, as the board seldom has an archived one. */
     details: Session? = null,
+    /** Null where the looks of pills cannot be changed. */
+    setLook: (suspend (Fingerprint, ChosenLook) -> LookAnswer)? = null,
     content: @Composable () -> Unit,
 ) {
     val state by marks.state.collectAsStateWithLifecycle()
     // Another session in the details closes the menu of the one before.
     var openFor by rememberSaveable(details?.id) { mutableStateOf<String?>(null) }
+    var pill by rememberSaveable(details?.id) { mutableStateOf<PillOwner?>(null) }
     val menu = SessionMenu({ openFor = it.id }, { state.of(board.collector?.fingerprint, it) }, marks::change)
-    CompositionLocalProvider(LocalSessionMenu provides menu, content)
+    val behind = rememberSaveableStateHolder()
+    val collector = board.collector
+    pill?.let { owner ->
+        if (setLook != null && collector != null) {
+            PillPage(owner, board, { setLook(collector.fingerprint, it) }) { pill = null }
+            return
+        }
+    }
+    behind.SaveableStateProvider("content") {
+        CompositionLocalProvider(LocalSessionMenu provides menu, LocalPillLooks provides (board.data.looks ?: PillLooks()), content = content)
+    }
 
     val session = openFor?.let { id -> board.data.find(id) ?: details?.takeIf { it.id == id } }
     // It can have been archived elsewhere meanwhile. The menu does not come back with it.
     LaunchedEffect(openFor, session == null) { if (session == null) openFor = null }
-    if (session != null) SessionSheet(session, board, menu) { openFor = null }
+    if (session != null) {
+        // A collector that is too old for looks sends none.
+        val onPill = { owner: PillOwner -> pill = owner }.takeIf { setLook != null && board.data.looks != null }
+        SessionSheet(session, board, menu, onPill) { openFor = null }
+    }
 }
 
 /** Says how each change ended, on whatever screen one is by then. */
@@ -240,15 +262,19 @@ internal fun ArchivedNote(session: Session, isLive: Boolean) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun SessionSheet(session: Session, board: BoardState, menu: SessionMenu, onClosed: () -> Unit) {
+private fun SessionSheet(session: Session, board: BoardState, menu: SessionMenu, onPill: ((PillOwner) -> Unit)?, onClosed: () -> Unit) {
     val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val scope = rememberCoroutineScope()
-    var showsCategories by rememberSaveable(session.id) { mutableStateOf(false) }
+    var part by rememberSaveable(session.id) { mutableStateOf(SheetPart.Menu) }
+    val pills = if (onPill == null) emptyList() else pillsOf(session)
     val underWay = menu.underWay(session.id)
     val isEnabled = board.isLive && underWay == null
 
-    fun leave() {
-        scope.launch { sheet.hide() }.invokeOnCompletion { onClosed() }
+    fun leave(then: () -> Unit = {}) {
+        scope.launch { sheet.hide() }.invokeOnCompletion {
+            onClosed()
+            then()
+        }
     }
     fun change(change: SessionChange) {
         menu.change(session, change)
@@ -258,7 +284,11 @@ private fun SessionSheet(session: Session, board: BoardState, menu: SessionMenu,
         // It scrolls for a large text size, a low window or many categories.
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 16.dp)) {
             Text(
-                if (showsCategories) stringResource(R.string.category_title) else titleOf(session),
+                when (part) {
+                    SheetPart.Menu -> titleOf(session)
+                    SheetPart.Categories -> stringResource(R.string.category_title)
+                    SheetPart.Pills -> stringResource(R.string.pill_which)
+                },
                 Modifier.padding(horizontal = 24.dp).semantics { heading() },
                 style = MaterialTheme.typography.titleLarge,
                 maxLines = 3,
@@ -277,21 +307,37 @@ private fun SessionSheet(session: Session, board: BoardState, menu: SessionMenu,
                     style = MaterialTheme.typography.bodyMedium,
                 )
             }
-            if (showsCategories) {
-                CategoryChoices(session, board, isEnabled) { chosen ->
+            when (part) {
+                SheetPart.Categories -> CategoryChoices(session, board, isEnabled) { chosen ->
                     if (chosen == session.category.chosen) leave() else change(chosen)
                 }
-            } else {
-                MenuItem(
-                    stringResource(if (session.isArchived) R.string.unarchive else R.string.archive),
-                    if (session.isArchived) null else stringResource(R.string.archive_text),
-                    isEnabled,
-                ) { change(SessionChange.Archive(!session.isArchived)) }
-                MenuItem(stringResource(R.string.category_choose), categoryText(session), isEnabled) { showsCategories = true }
+                SheetPart.Pills -> pills.forEach { owner ->
+                    MenuItem(stringResource(owner.field.spoken, owner.name), null, board.isLive) { leave { onPill?.invoke(owner) } }
+                }
+                SheetPart.Menu -> {
+                    MenuItem(
+                        stringResource(if (session.isArchived) R.string.unarchive else R.string.archive),
+                        if (session.isArchived) null else stringResource(R.string.archive_text),
+                        isEnabled,
+                    ) { change(SessionChange.Archive(!session.isArchived)) }
+                    MenuItem(stringResource(R.string.category_choose), categoryText(session), isEnabled) { part = SheetPart.Categories }
+                    if (pills.isNotEmpty()) {
+                        MenuItem(stringResource(R.string.pill_choose), stringResource(R.string.pill_choose_text), board.isLive) { part = SheetPart.Pills }
+                    }
+                }
             }
         }
     }
 }
+
+private enum class SheetPart { Menu, Categories, Pills }
+
+/** Those that a session's row can have. */
+private fun pillsOf(session: Session): List<PillOwner> = listOf(
+    PillOwner(Field.Project, session.project),
+    PillOwner(Field.Machine, session.machine),
+    PillOwner(Field.Account, session.account),
+).filter { it.name.isNotEmpty() }
 
 @Composable
 private fun MenuItem(text: String, more: String?, isEnabled: Boolean, onClick: () -> Unit) = Column(

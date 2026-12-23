@@ -17,6 +17,7 @@ constexpr int kPadding = 4; // above and below the lines
 constexpr int kLeft = 11;
 constexpr int kRight = 10;
 constexpr int kIndent = 14;
+constexpr int kRepoIndent = 10;
 constexpr int kNarrow = 600;
 constexpr int kTiny = 280;        // the state is only a dot
 constexpr int kLeastOptions = 60; // for the answers after a question
@@ -103,6 +104,7 @@ SessionDelegate::SessionDelegate(const SessionListModel &model, const CollectorD
     : RowDelegate(parent), m_model(model), m_data(data)
 {
     connect(&model, &RowModel::updated, this, [this] { m_widest.reset(); });
+    connect(&data, &CollectorData::looksChanged, this, [this] { m_widest.reset(); });
 }
 
 const SessionDelegate::Widest &SessionDelegate::widest(const RowLine &line,
@@ -111,7 +113,7 @@ const SessionDelegate::Widest &SessionDelegate::widest(const RowLine &line,
     const QFont &font = style.font(Look::Small);
     if (!m_widest || m_widest->font != font) {
         const std::vector<SessionRow> &rows = m_model.rows();
-        m_widest = {font, FieldPills::columnsOf(line, rows),
+        m_widest = {font, FieldPills::columnsOf(line, rows, m_data.looks()),
                     std::ranges::any_of(rows, [](const SessionRow &row) {
                         return row.session && isContextHigh(row.session->session);
                     })};
@@ -198,13 +200,20 @@ void SessionDelegate::arrangeSession(RowDrawing &drawing, const SessionRow &row,
     RowLine line(drawing, style, left, right, top, style.lineHeight());
     top += style.lineHeight();
 
-    if (RowPart *age = line.column(texts::age(session.lastEventAt, now), Look::SmallDim,
-                                   style.width(u"59 min"_s, Look::SmallDim)))
-        age->toolTip = tr("Last activity: %1").arg(texts::fullMoment(session.lastEventAt));
+    if (row.showsTimes) {
+        if (RowPart *age = line.column(texts::age(session.lastEventAt, now), Look::SmallDim,
+                                       style.width(u"59 min"_s, Look::SmallDim)))
+            age->toolTip = tr("Last activity: %1").arg(texts::fullMoment(session.lastEventAt));
+    }
 
-    // Working time and the context, at the right of the first line, or of the second.
+    // Working time and the context, at the right of the first line, or of the second. Those that
+    // the list hides leave no gap.
     NumberColumns columns{kMeterWidth, style.width(u"999k"_s, Look::SmallDim),
                           style.width(u"23 h 59 min"_s, Look::SmallDim)};
+    if (!row.showsContext)
+        columns.meter = columns.count = 0;
+    if (!row.showsTimes)
+        columns.worked = 0;
     const bool hasContext = session.tokens && session.tokens->context > 0;
     const bool hasWindow = hasContext && session.tokens->window > 0;
     const auto numbers = [&](RowLine &into) {
@@ -253,15 +262,18 @@ void SessionDelegate::arrangeSession(RowDrawing &drawing, const SessionRow &row,
                         all.isContextHigh);
         const int forFields = std::max(line.room() / 3, forRight - columns.width() - RowLine::kGap);
         numbers(line);
-        FieldPills::addInColumns(line, row.fields, FieldPills::fitted(line, all.fields, forFields));
+        FieldPills::addInColumns(line, row.fields, FieldPills::fitted(line, all.fields, forFields),
+                                 m_data.looks());
     }
 
     if (width >= kTiny)
         SessionParts::addStatus(line, session, now,
                                 isNarrow ? SessionParts::AgentState::Dot
-                                         : SessionParts::AgentState::Badge);
+                                         : SessionParts::AgentState::Badge,
+                                m_data.symbolLook());
     else {
-        if (RowPart *dot = line.dot(SessionParts::statusColour(session)))
+        if (RowPart *dot =
+                line.dot(SessionParts::statusColour(session), SessionParts::statusSymbol(session)))
             dot->toolTip = SessionParts::statusToolTip(session, now);
         SessionParts::addAfterWork(line, session, now, SessionParts::AgentState::Dot);
     }
@@ -302,7 +314,7 @@ void SessionDelegate::arrangeSession(RowDrawing &drawing, const SessionRow &row,
             columns.count = 0;
         if (!hasWindow)
             columns.meter = 0;
-        int others = FieldPills::width(second, row.fields);
+        int others = FieldPills::width(second, row.fields, m_data.looks());
         if (showsCategory)
             others += second.badgeWidth(session.category.name) + RowLine::kGap;
         if (hasPullsBeside(row))
@@ -313,7 +325,7 @@ void SessionDelegate::arrangeSession(RowDrawing &drawing, const SessionRow &row,
             SessionParts::addTag(second, SessionParts::categoryTag(session.category));
         if (hasPullsBeside(row))
             SessionParts::addPulls(second, session, now);
-        FieldPills::add(second, row.fields);
+        FieldPills::add(second, row.fields, m_data.looks());
     }
     if (hasQuestion(session)) {
         RowLine question = nextLine();
@@ -366,7 +378,10 @@ void SessionDelegate::arrangeSession(RowDrawing &drawing, const SessionRow &row,
     }
     const int repos = repoLines(row);
     for (int i = 0; i < repos; ++i) {
+        // Set apart from the texts above it, which are of the same size and as dim.
         RowLine repo = nextLine();
+        repo.skip(kRepoIndent);
+        repo.icon(icons::Icon::Branch, Look::SmallFaint);
         SessionParts::addRepoLine(repo, session, reposOf(row), i, now);
     }
 }

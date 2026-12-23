@@ -23,9 +23,9 @@ highraven_add_library(highraven_ui
     dashboard/DashboardTabBar.cpp dashboard/DashboardTabBar.h
     dashboard/DashboardsDialog.cpp dashboard/DashboardsDialog.h
     dashboard/DetachedWindow.cpp dashboard/DetachedWindow.h
+    dashboard/EditBar.cpp dashboard/EditBar.h
     dashboard/LayoutEditor.cpp dashboard/LayoutEditor.h
     dashboard/PanelCellFactory.cpp dashboard/PanelCellFactory.h
-    dashboard/PanelDialog.cpp dashboard/PanelDialog.h
     dashboard/PanelTypeList.cpp dashboard/PanelTypeList.h
     dashboard/ToolRow.cpp dashboard/ToolRow.h
     dashboard/UiState.cpp dashboard/UiState.h
@@ -46,8 +46,11 @@ highraven_add_library(highraven_ui
     panels/HoursPanel.cpp panels/HoursPanel.h
     panels/MessagePanel.cpp panels/MessagePanel.h
     panels/NotificationsPanel.cpp panels/NotificationsPanel.h
+    panels/PanelDialog.cpp panels/PanelDialog.h
+    panels/PanelLook.h
+    panels/PanelLookForm.cpp panels/PanelLookForm.h
     panels/PanelRegistry.cpp panels/PanelRegistry.h
-    panels/PanelType.h
+    panels/PanelType.cpp panels/PanelType.h
     panels/SessionListPanel.cpp panels/SessionListPanel.h
     panels/UnknownPanel.cpp panels/UnknownPanel.h
     rows/ActivityDelegate.cpp rows/ActivityDelegate.h
@@ -65,8 +68,10 @@ highraven_add_library(highraven_ui
     sessions/AccountsDialog.cpp sessions/AccountsDialog.h
     sessions/FilterForm.cpp sessions/FilterForm.h
     sessions/GroupEditor.cpp sessions/GroupEditor.h
+    sessions/IconPicker.cpp sessions/IconPicker.h
     sessions/OpenPlan.cpp sessions/OpenPlan.h
     sessions/PanelSettingsDialog.cpp sessions/PanelSettingsDialog.h
+    sessions/PillLookDialog.cpp sessions/PillLookDialog.h
     sessions/SessionCommands.cpp sessions/SessionCommands.h
     sessions/SessionDetails.cpp sessions/SessionDetails.h
     sessions/SessionWindows.cpp sessions/SessionWindows.h
@@ -77,6 +82,7 @@ highraven_add_library(highraven_ui
     style/Colours.h
     style/CommandButton.cpp style/CommandButton.h
     style/FlowLayout.cpp style/FlowLayout.h
+    style/IconLibrary.cpp style/IconLibrary.h
     style/Icons.cpp style/Icons.h
     style/MessageView.cpp style/MessageView.h
     style/NoteBar.cpp style/NoteBar.h
@@ -87,3 +93,7 @@ target_link_libraries(highraven_ui PUBLIC
     highraven_platform_terminal
     highraven_protocol highraven_tray highraven_ui_data
     Qt6::Network Qt6::Svg Qt6::Widgets)
+qt_add_resources(highraven_ui pillicons
+    PREFIX /pills
+    BASE ${PROJECT_SOURCE_DIR}/resources/icons
+    FILES ${PROJECT_SOURCE_DIR}/resources/icons/icons.tsv)

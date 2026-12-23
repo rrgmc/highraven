@@ -3,8 +3,11 @@ package com.rangelreale.highraven.store
 import com.rangelreale.highraven.meaning.Account
 import com.rangelreale.highraven.meaning.Categories
 import com.rangelreale.highraven.meaning.Category
+import com.rangelreale.highraven.meaning.ChosenLook
 import com.rangelreale.highraven.meaning.Fingerprint
 import com.rangelreale.highraven.meaning.ForgeTrouble
+import com.rangelreale.highraven.meaning.PillLook
+import com.rangelreale.highraven.meaning.PillLooks
 import com.rangelreale.highraven.meaning.Session
 import com.rangelreale.highraven.meaning.SessionCasesTest
 import com.rangelreale.highraven.meaning.objectOrNull
@@ -37,6 +40,7 @@ class LastCopiesTest {
             Categories(listOf(Category(3, "Client work", "#aa0000"), Category(1, "Büro", "#00aa00")), mapOf("a/b" to 3L)),
             listOf(Account("a1", "claude", "work", listOf(Account.Place("desk", "~/.claude-work")))),
             listOf(ForgeTrouble("github.com", "github", listOf("example"), "rate_limited", at)),
+            looks = PillLooks().with(ChosenLook("machine", "desk", PillLook("lucide:monitor"))),
         )
         copies.write(fingerprint("1"), LastCopy(at, data))
         assertEquals(LastCopy(at, data), copies.read(fingerprint("1")))

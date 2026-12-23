@@ -31,6 +31,7 @@
 #include <QScreen>
 #include <QTimer>
 
+#include <memory>
 #include <optional>
 #include <utility>
 
@@ -149,18 +150,22 @@ int main(int argc, char *argv[])
     // and is told at once.
     QString whyNone;
     auto notifier = systemNotifier(paths, &whyNone);
+    const auto looks = std::make_shared<PillLooks>(); // of the collector that the windows show
     if (notifier) {
         NoticeStrip::Look look;
         look.font = QApplication::font();
         look.scale = QApplication::primaryScreen()->devicePixelRatio();
         notifier->setPicture([folder = paths.cacheFolder(App::Ui) + QStringLiteral("/notices"),
-                              look](const Notice &notice) mutable {
+                              look, looks](const Notice &notice) mutable {
+            look.looks = *looks;
             look.dark = desktop::systemIsDark();
             return NoticeStrip::write(folder, notice, look);
         });
     }
     Notices notices(paths, *choice.watch(), std::move(notifier), whyNone, Notices::Options());
     CollectorData data(choice);
+    QObject::connect(&data, &CollectorData::looksChanged, &data,
+                     [&data, looks] { *looks = data.looks(); });
     SessionWindows sessions(data);
     PanelRegistry registry;
     addDataPanels(registry, {data, sessions});

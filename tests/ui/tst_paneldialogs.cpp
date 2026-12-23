@@ -1,5 +1,6 @@
-// The dialogs that the menu of the session list opens, for the names of the accounts.
+// The window for the names of the accounts, over a session list.
 #include "SessionPanelFixture.h"
+#include "ui/sessions/SessionCommands.h"
 
 #include <QDialog>
 #include <QDialogButtonBox>
@@ -9,6 +10,7 @@
 #include <QMenu>
 #include <QMessageBox>
 #include <QPushButton>
+#include <QRadioButton>
 #include <QTreeWidget>
 
 using namespace highraven;
@@ -62,13 +64,56 @@ private slots:
             done = true;
             qobject_cast<QDialog *>(dialog)->reject();
         });
-        QMenu menu;
-        panel->addMenuActions(&menu);
-        menu.findChild<QAction *>("nameAccounts")->trigger();
+        SessionCommands::manageAccounts(live->data(), panel.get());
         // A failed check returns from the function above, with the dialog open.
         if (QWidget *open = windowNamed("accountsDialog"))
             open->close();
         QVERIFY(done);
+    }
+
+    // docs/pills.md: from the menu of a session and of a group, for everybody.
+    void customizesAPill()
+    {
+        start();
+        QTRY_VERIFY(live->data().hasLooks());
+        auto *list = panel->findChild<RowListView *>("sessionList");
+        const auto menuOf = [&](const QString &text) {
+            const QModelIndex index = indexOf(list, text);
+            list->setCurrentIndex(index);
+            auto menu = std::make_unique<QMenu>();
+            qobject_cast<SessionListPanel *>(panel.get())->fillMenu(menu.get(), index);
+            return menu;
+        };
+        const auto customize = [&](const QString &row, const QString &field, auto does) {
+            bool done = false;
+            inDialog("pillLookDialog", [&](QWidget *dialog) {
+                does(dialog);
+                done = true;
+                qobject_cast<QDialog *>(dialog)->accept();
+            });
+            const auto menu = menuOf(row);
+            auto *action = menu->findChild<QAction *>("customize_" + field);
+            QVERIFY(action && action->isEnabled());
+            action->trigger();
+            QVERIFY(done);
+        };
+        customize("First", "machine",
+                  [](QWidget *dialog) { dialog->findChild<QRadioButton *>("showsIcon")->click(); });
+        const PillLook icon{{}, PillLook::Shows::Icon, {}};
+        QTRY_COMPARE(live->data().looks().of("machine", "laptop"), icon);
+        QCOMPARE(live->board().looks().of("machine", "laptop"), icon);
+        customize("example/shop", "project", [](QWidget *dialog) {
+            dialog->findChild<QRadioButton *>("showsText")->click();
+            dialog->findChild<QLineEdit *>("text")->setText("Shop");
+        });
+        QTRY_COMPARE(live->data().looks().of("project", "example/shop"),
+                     (PillLook{{}, PillLook::Shows::Text, "Shop"}));
+        // It begins with what was chosen, and the full name takes it away.
+        customize("Second", "machine", [](QWidget *dialog) {
+            QVERIFY(dialog->findChild<QRadioButton *>("showsIcon")->isChecked());
+            dialog->findChild<QRadioButton *>("showsName")->click();
+        });
+        QTRY_VERIFY(live->data().looks().of("machine", "laptop").isPlain());
     }
 
     // A secondary copies them from its primary, which is where they are changed. Its sessions' own
@@ -97,9 +142,7 @@ private slots:
             done = true;
             qobject_cast<QDialog *>(dialog)->reject();
         });
-        QMenu menu;
-        panel->addMenuActions(&menu);
-        menu.findChild<QAction *>("nameAccounts")->trigger();
+        SessionCommands::manageAccounts(live->data(), panel.get());
         if (QWidget *open = windowNamed("accountsDialog"))
             open->close();
         QVERIFY(done);
@@ -123,6 +166,10 @@ private slots:
         }
         const auto session = menuOf("First");
         QVERIFY(session->findChild<QMenu *>("categoryMenu")->isEnabled());
+        QTRY_VERIFY(live->data().hasLooks());
+        const auto pills = menuOf("First");
+        QVERIFY(pills->findChild<QMenu *>("customizeMenu")->findChild<QAction *>("copied"));
+        QVERIFY(!pills->findChild<QAction *>("customize_machine")->isEnabled());
         QAction *work = actionOf(*session->findChild<QMenu *>("categoryMenu"), "Work");
         QVERIFY(work->isEnabled());
         work->trigger();

@@ -35,7 +35,7 @@ QPalette paletteOf(bool dark)
     return palette;
 }
 
-void addParts(RowLine &line, const Notice &notice)
+void addParts(RowLine &line, const Notice &notice, const PillLooks &looks)
 {
     using Kind = SessionStatus::Kind;
     const Kind kind = notice.status.kind;
@@ -45,7 +45,7 @@ void addParts(RowLine &line, const Notice &notice)
     } else if (const QString heading = noticeHeading(notice.kind); !heading.isEmpty()) {
         line.badge(heading, colourOf(Kind::Unknown));
     }
-    FieldPills::add(line, FieldPills::fieldsOf(notice.project, notice.machine));
+    FieldPills::add(line, FieldPills::fieldsOf(notice.project, notice.machine), looks);
 }
 
 } // namespace
@@ -57,7 +57,7 @@ QImage NoticeStrip::draw(const Notice &notice, const Look &look)
     drawing.hasLine = false;
     const int height = style.lineHeight() + 2 * kMargin;
     RowLine line(drawing, style, kMargin, look.width - kMargin, kMargin, style.lineHeight());
-    addParts(line, notice);
+    addParts(line, notice, look.looks);
     if (drawing.parts.empty())
         return {};
     QImage image(QSize(look.width, height) * look.scale, QImage::Format_ARGB32_Premultiplied);

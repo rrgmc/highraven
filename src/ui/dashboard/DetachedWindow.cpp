@@ -15,6 +15,7 @@
 #include <QMenu>
 #include <QMenuBar>
 #include <QToolButton>
+#include <QVBoxLayout>
 
 namespace highraven
 {
@@ -67,7 +68,13 @@ DetachedWindow::DetachedWindow(const DashboardServices &services, DashboardPage 
         addToolBar(Qt::TopToolBarArea, m_toolBar);
     }
 
-    setCentralWidget(page);
+    auto *central = new QWidget(this);
+    auto *column = new QVBoxLayout(central);
+    column->setContentsMargins(0, 0, 0, 0);
+    column->setSpacing(0);
+    column->addWidget(m_actions->makeEditBar(central));
+    column->addWidget(page, 1);
+    setCentralWidget(central);
     page->show();
     m_actions->setPage(page);
 }
@@ -79,7 +86,7 @@ DashboardPage *DetachedWindow::takePage()
         return nullptr;
     m_page.clear();
     m_actions->setPage(nullptr);
-    takeCentralWidget();
+    centralWidget()->layout()->removeWidget(page);
     page->setParent(nullptr);
     return page;
 }
