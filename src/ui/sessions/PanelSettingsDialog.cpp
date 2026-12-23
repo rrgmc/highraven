@@ -1,5 +1,6 @@
 #include "ui/sessions/PanelSettingsDialog.h"
 
+#include "ui/data/CollectorData.h"
 #include "ui/panels/PanelLookForm.h"
 #include "ui/sessions/GroupEditor.h"
 #include "ui/style/Card.h"
@@ -55,6 +56,25 @@ QCheckBox *PanelSettingsDialog::addSwitch(CardForm *form, const QString &text, c
     box->setObjectName(name);
     box->setChecked(isOn);
     form->addRow(box);
+    return box;
+}
+
+QComboBox *PanelSettingsDialog::addSymbolChoice(CardForm *form, const QString &title,
+                                                const QString &name, const QString &symbol,
+                                                bool isSymbolInAll, std::optional<bool> chosen)
+{
+    auto *box = new QComboBox(form);
+    box->setObjectName(name);
+    box->setAttribute(Qt::WA_LayoutUsesWidgetRect); // in line with the groups
+    const QString label = tr("Label");
+    // Its data is the choice, and none for the first.
+    box->addItem(tr("As in Settings (%1)").arg(isSymbolInAll ? symbol : label));
+    box->addItem(label, false);
+    box->addItem(symbol, true);
+    box->setCurrentIndex(chosen ? (*chosen ? 2 : 1) : 0);
+    box->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
+    box->setToolTip(tr("In this list alone. File > Settings has it for every list."));
+    form->addRow(title, box);
     return box;
 }
 
@@ -161,6 +181,12 @@ void PanelSettingsDialog::addView()
         sortRow->addStretch(1);
         sorting->setFocusProxy(m_order);
         form->addRow(tr("Sort by"), sorting);
+        const SymbolLook &inAll = m_collector.symbolLook();
+        m_stateLook = addSymbolChoice(form, tr("State as"), u"stateLook"_s, tr("Coloured circle"),
+                                      inAll.state, m_settings.symbols.state);
+        m_statusLook =
+            addSymbolChoice(form, tr("Status as"), u"statusLook"_s, tr("Coloured square"),
+                            inAll.status, m_settings.symbols.status);
         m_tasks =
             addSwitch(form, tr("Show the step a session works on"), u"tasks"_s, m_settings.tasks);
         m_summaries = addSwitch(form, tr("Show summaries"), u"summaries"_s, m_settings.summaries);
@@ -376,6 +402,11 @@ SessionListSettings PanelSettingsDialog::settings() const
         settings.pulls = m_pulls->isChecked();
         settings.context = m_context->isChecked();
         settings.times = m_times->isChecked();
+        const auto chosen = [](const QComboBox *box) {
+            const QVariant choice = box->currentData();
+            return choice.isValid() ? std::optional(choice.toBool()) : std::nullopt;
+        };
+        settings.symbols = {chosen(m_stateLook), chosen(m_statusLook)};
         settings.archived = m_archived->isChecked();
     }
     return settings;

@@ -37,6 +37,7 @@ import com.rangelreale.highraven.meaning.Checks
 import com.rangelreale.highraven.meaning.Session
 import com.rangelreale.highraven.meaning.SessionStatus
 import com.rangelreale.highraven.meaning.StatusReason
+import com.rangelreale.highraven.meaning.SymbolLook
 import com.rangelreale.highraven.meaning.TaskStatus
 import com.rangelreale.highraven.meaning.Texts
 import com.rangelreale.highraven.meaning.completed
@@ -89,19 +90,41 @@ internal fun Badge(text: String, tone: Tone, modifier: Modifier = Modifier, form
     )
 }
 
-/** What a session's status is, and what waits beside it. */
+/** Whether its badge says more than the state, which is a circle where the status is a square. */
+internal val Session.isStatusItsOwn: Boolean get() = Texts.badge(this) != Texts.state(this)
+
+/** What a session's status is, and what waits beside it: as labels, or as symbols where [look] has them. */
 @Composable
-internal fun StatusBadge(session: Session) = Badge(
-    Texts.badge(session),
-    toneOf(session),
-    form = if (session.mayNeedInput) BadgeForm.Broken else BadgeForm.Filled,
-)
+internal fun StatusBadge(session: Session, look: SymbolLook = SymbolLook()) {
+    val form = if (session.mayNeedInput) BadgeForm.Broken else BadgeForm.Filled
+    val isSquare = session.isStatusItsOwn
+    if (if (isSquare) look.status else look.state) {
+        SymbolAlone(Texts.badge(session), toneOf(session), isSquare, form)
+    } else {
+        Badge(Texts.badge(session), toneOf(session), form = form)
+    }
+}
 
 @Composable
-internal fun AfterWorkBadge(status: SessionStatus) {
+internal fun AfterWorkBadge(status: SessionStatus, look: SymbolLook = SymbolLook()) {
     val word = Texts.status(status)
-    Badge(word, toneOf(status), form = BadgeForm.Outlined, spoken = stringResource(R.string.after_work_spoken, word))
+    val spoken = stringResource(R.string.after_work_spoken, word)
+    if (look.status) {
+        SymbolAlone(spoken, toneOf(status), isSquare = true, BadgeForm.Outlined)
+    } else {
+        Badge(word, toneOf(status), form = BadgeForm.Outlined, spoken = spoken)
+    }
 }
+
+/** In place of a label, so it is a little larger than a dot beside one, and TalkBack says the label. */
+@Composable
+private fun SymbolAlone(spoken: String, tone: Tone, isSquare: Boolean, form: BadgeForm) = Dot(
+    tone.shades.mark,
+    Modifier.size(14.dp).semantics { contentDescription = spoken },
+    isOutline = form != BadgeForm.Filled,
+    isSquare = isSquare,
+    isBroken = form == BadgeForm.Broken,
+)
 
 /** Possibly stuck, failing checks, stale and archived. */
 @Composable
@@ -135,14 +158,31 @@ internal fun BadgeLine(modifier: Modifier = Modifier, content: @Composable () ->
 ) { content() }
 
 /**
- * Says nothing by itself: what it stands for is always written beside it. As on the desktop, a
- * status is square, and a state is round.
+ * Says nothing by itself: what it stands for is written beside it, or said by [SymbolAlone]. As on
+ * the desktop, a status is square, and a state is round.
  */
 @Composable
-internal fun Dot(colour: Color, modifier: Modifier = Modifier, isOutline: Boolean = false, isSquare: Boolean = false) = Box(
+internal fun Dot(
+    colour: Color,
+    modifier: Modifier = Modifier,
+    isOutline: Boolean = false,
+    isSquare: Boolean = false,
+    /** Of an outline: that of a guess. */
+    isBroken: Boolean = false,
+) = Box(
     modifier.size(10.dp).then(
         if (isOutline) {
-            Modifier.drawBehind { drawCircle(colour, radius = size.minDimension / 2 - 1.dp.toPx(), style = Stroke(2.dp.toPx())) }
+            Modifier.drawBehind {
+                val width = 2.dp.toPx()
+                val dashes = if (isBroken) PathEffect.dashPathEffect(floatArrayOf(3.dp.toPx(), 2.dp.toPx())) else null
+                drawRoundRect(
+                    colour,
+                    Offset(width / 2, width / 2),
+                    Size(size.width - width, size.height - width),
+                    CornerRadius(if (isSquare) 2.dp.toPx() else size.minDimension / 2),
+                    Stroke(width, pathEffect = dashes),
+                )
+            }
         } else {
             Modifier.background(colour, if (isSquare) RoundedCornerShape(2.dp) else CircleShape)
         },

@@ -81,6 +81,34 @@ private slots:
         QVERIFY(symbols()[0].toolTip.startsWith("Idle"));
     }
 
+    // A list can have its own, whatever the settings of the app say.
+    void ofOneList()
+    {
+        start({{"group", QJsonArray()}});
+        session = live->data().find(two->key())->session;
+        session.state = SessionState::Ready;
+        session.status = {Kind::PullBlocked, Reason::Conflict, {}, {}};
+        const auto have = [this](const QJsonObject &own) {
+            QJsonObject settings = own;
+            settings.insert("group", QJsonArray());
+            sessions()->setSettings(settings);
+        };
+        have({{"status_as_square", true}});
+        QCOMPARE(labels(), QStringList{"Idle"});
+        QCOMPARE(symbols()[0].symbol, Symbol::Square);
+        have({{"state_as_circle", true}});
+        QCOMPARE(labels(), QStringList{"PR blocked"});
+        QCOMPARE(symbols()[0].symbol, Symbol::Circle);
+
+        live->data().setSymbolLook({.state = true, .status = true});
+        have({{"status_as_square", false}});
+        QCOMPARE(labels(), QStringList{"PR blocked"});
+        have({{"state_as_circle", false}, {"status_as_square", false}});
+        QCOMPARE(labels(), (QStringList{"PR blocked", "Idle"}));
+        have({});
+        QCOMPARE(labels(), QStringList());
+    }
+
     // A guess has a broken outline, as its label has.
     void aGuess()
     {
