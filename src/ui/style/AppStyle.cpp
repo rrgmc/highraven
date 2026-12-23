@@ -106,6 +106,7 @@ bool isRaised(const QWidget *widget)
     return widget && widget->property(raisedProperty).toBool();
 }
 
+constexpr int trackGap = 4;                              // between a track and a panel below it
 constexpr char trackProperty[] = "highravenTabTrack";    // on a bar
 constexpr char formTabsProperty[] = "highravenFormTabs"; // on a tab widget: its margin
 
@@ -453,7 +454,13 @@ QRect AppStyle::subElementRect(SubElement element, const QStyleOption *option,
         if (element == SE_TabWidgetRightCorner)
             return alignedRect(Qt::LeftToRight, Qt::AlignRight | Qt::AlignVCenter, corner, row);
     }
-    return QProxyStyle::subElementRect(element, option, widget);
+    const QRect rect = QProxyStyle::subElementRect(element, option, widget);
+    if (element == SE_TabWidgetTabContents && !isFormTabs(widget)) { // a form has its own margins
+        const auto *tabs = qobject_cast<const QTabWidget *>(widget);
+        if (tabs && hasTrack(tabs->tabBar()) && !tabs->tabBar()->isHidden())
+            return rect.adjusted(0, trackGap, 0, 0);
+    }
+    return rect;
 }
 
 int AppStyle::pixelMetric(PixelMetric metric, const QStyleOption *option,

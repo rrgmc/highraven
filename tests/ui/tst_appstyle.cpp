@@ -63,6 +63,7 @@ private slots:
     void noCloseButtonUnderTheArrows_data() { bases(); }
     void raisedButtonsShowTheirEdge_data() { bases(); }
     void formTabsFillTheirTrack_data() { bases(); }
+    void tabGroupsKeepTheEmptyPart_data() { bases(); }
 
     // Also in a window behind another, which Windows gives the window's colour as accent in the
     // dark.
@@ -211,6 +212,33 @@ private slots:
         corner->show();
         QTRY_COMPARE(corner->geometry().right(), 600 - 16 - 1);
         QCOMPARE(bar->geometry().right(), corner->geometry().left() - 1);
+    }
+
+    // The tabs of a group in a dashboard keep their width: the empty part of the bar drags it. The
+    // panel is off the track, and takes all the room where the bar is hidden.
+    void tabGroupsKeepTheEmptyPart()
+    {
+        QFETCH(QString, base);
+        AppStyle style;
+        style.setBaseStyle(QStyleFactory::create(base));
+        QTabWidget group;
+        group.setStyle(&style);
+        group.tabBar()->setStyle(&style);
+        group.setDocumentMode(true);
+        group.setTabBarAutoHide(true);
+        AppStyle::setTabTrack(group.tabBar());
+        group.addTab(new QWidget, QStringLiteral("One"));
+        group.addTab(new QWidget, QStringLiteral("Two"));
+        group.resize(600, 200);
+        group.show();
+        const auto topOfPanel = [&] {
+            return group.currentWidget()->mapTo(&group, QPoint(0, 0)).y();
+        };
+        QCOMPARE(group.tabBar()->width(), 600);
+        QVERIFY(group.tabBar()->tabRect(1).right() < 300);
+        QVERIFY(topOfPanel() > group.tabBar()->geometry().bottom() + 1);
+        group.removeTab(1);
+        QTRY_COMPARE(topOfPanel(), 0);
     }
 
     // The toolbar asks for the width that a button would have in the other look.
