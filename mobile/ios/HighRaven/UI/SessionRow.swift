@@ -166,7 +166,7 @@ private struct ProgressLine: View {
             if let percent = progress.percent {
                 Meter(percent: percent, isOld: progress.isOld)
                     .frame(width: 48)
-                    .alignmentGuide(.firstTextBaseline) { $0[.bottom] + lift }
+                    .alignmentGuide(.firstTextBaseline) { [lift] in $0[.bottom] + lift }
             }
             Text(progress.text(moment))
                 .font(.subheadline)
