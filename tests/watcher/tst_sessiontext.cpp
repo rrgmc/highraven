@@ -158,12 +158,17 @@ void SessionTextTest::aTitleGivesItself()
 // A regular expression with the name of the end in it took hours for these.
 void SessionTextTest::longPromptsAreQuick()
 {
+#ifdef HIGHRAVEN_SANITIZED
+    constexpr qsizetype times = 20'000;
+#else
+    constexpr qsizetype times = 200'000;
+#endif
     QElapsedTimer time;
     time.start();
     const QString start = u"<system-reminder>"_s;
-    QCOMPARE(promptTitle(start.repeated(400'000) + u"\nhello"_s), u"hello"_s);
-    QCOMPARE(promptTitle((start + u"</system-reminder"_s).repeated(200'000)).isEmpty(), false);
-    QCOMPARE(promptTitle((start + u"</system-reminder>"_s).repeated(200'000) + u"hello"_s),
+    QCOMPARE(promptTitle(start.repeated(2 * times) + u"\nhello"_s), u"hello"_s);
+    QCOMPARE(promptTitle((start + u"</system-reminder"_s).repeated(times)).isEmpty(), false);
+    QCOMPARE(promptTitle((start + u"</system-reminder>"_s).repeated(times) + u"hello"_s),
              u"hello"_s);
     QVERIFY2(time.elapsed() < 20'000, qPrintable(QString::number(time.elapsed())));
 }
