@@ -47,7 +47,7 @@ public struct HoursCount: Hashable, Sendable {
 }
 
 /// The settings of a view of the hours, in the format of the desktop's panel.
-public struct HoursSettings: Hashable, Sendable {
+public struct HoursSettings: ViewSettings {
     public var filter = SessionFilter()
     public var count = HoursCount()
     /// What a line says beside the project. Only the machine counts here.

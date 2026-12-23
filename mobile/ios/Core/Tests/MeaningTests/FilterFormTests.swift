@@ -54,6 +54,37 @@ import Testing
         #expect(categories.missing(from: filter) == ["Attic"])
     }
 
+    @Test func theTwoTabsHaveEveryField() {
+        #expect(FilterPart.state.fields == [.state, .status])
+        #expect(FilterPart.place.fields == [.category, .project, .machine, .account, .agent])
+        for field in FilterField.allCases {
+            let filter = changed(SessionFilter()) { $0.choose(field, "x", .not) }
+            #expect(FilterPart.allCases.filter { $0.isSet(in: filter) }.flatMap(\.fields).contains(field), "\(field)")
+        }
+        #expect(!FilterPart.allCases.contains { $0.isSet(in: SessionFilter()) })
+        let recent = changed(SessionFilter()) { $0.maxAge = .seconds(3600) }
+        #expect(FilterPart.state.isSet(in: recent) && !FilterPart.place.isSet(in: recent))
+    }
+
+    /// The sessions go on changing behind the form.
+    @Test func anOpenFormKeepsItsValues() {
+        var filter = changed(SessionFilter()) { $0.machine.include = ["attic"] }
+        var offered = OfferedValues(values, filter)
+        func machines() -> [FilterValue] { offered.values(of: .machine, in: filter) }
+        let attic = FilterValue(value: "attic", isGone: true)
+        #expect(machines().last == attic)
+        filter.choose(.machine, "attic", .any)
+        #expect(machines().last == attic, "it does not go under the finger")
+
+        filter.choose(.machine, "laptop", .only)
+        filter.choose(.agent, "codex", .only)
+        offered.renew(FilterValues(sessions: Array(sessions.prefix(2)), categories: categories), filter)
+        filter = SessionFilter()
+        #expect(machines().map(\.value) == ["desk", "attic", "laptop"])
+        #expect(machines().map(\.isGone) == [false, true, true])
+        #expect(offered.offers(.agent, in: filter), "its field stays too")
+    }
+
     @Test func aTapGoesFromAnyToOnlyToNot() {
         var filter = changed(SessionFilter()) { $0.category.include = ["work"] }
         func tap(_ field: FilterField, _ value: String) -> Choice {
@@ -96,5 +127,8 @@ import Testing
         #expect(outer.with(.project, at: 1) == outer, "the same one again changes nothing")
         #expect(outer.with(nil, at: 1) == [.category])
         #expect(outer.with(nil, at: 0) == [])
+        #expect(outer.level(at: 2) == .machine && outer.level(at: 3) == nil)
+        #expect([GroupLevel]().levelsOffered == 1 && outer.levelsOffered == 4)
+        #expect(GroupLevel.allCases.levelsOffered == GroupLevel.allCases.count)
     }
 }

@@ -62,12 +62,22 @@ struct Browse: View {
             Label(Place.now.label, systemImage: Place.now.symbol).tag(Choice.now)
             Section(Place.views.label) {
                 ForEach(parts.views.views.views) { view in
-                    Label(view.shownName, systemImage: Place.views.symbol).tag(Choice.view(view.id))
+                    Label(view.shownName, systemImage: view.symbol)
+                        .modifier(WithViewMenu(view: view, parts: parts, isColumn: true))
+                        .tag(Choice.view(view.id))
                 }
+                .onMove(perform: move)
+                Button("Add a view…", systemImage: "plus", action: parts.viewDesk.openAdd)
             }
         }
         .navigationTitle(state.collector?.name ?? "")
         .navigationBarTitleDisplayMode(.inline)
+    }
+
+    /// Dragged to before the one at `to`.
+    private func move(from: IndexSet, to: Int) {
+        guard let at = from.first else { return }
+        parts.viewDesk.move(parts.views.views.views[at].id, by: to > at ? to - at - 1 : to - at)
     }
 
     private var choice: Binding<Choice?> {
@@ -78,8 +88,7 @@ struct Browse: View {
             switch chosen {
             case .now: look.place = .now
             case .view(let id):
-                look.place = .views
-                look.view = id
+                parts.viewDesk.show(id)
             case nil: break
             }
         }

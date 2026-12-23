@@ -166,7 +166,7 @@ final class AppModel {
     }
 
     /// So that a notice about an update has a place.
-    var showsOnlyTheBoard: Bool { sheet == nil && message == nil && parts.menu.page == nil }
+    var showsOnlyTheBoard: Bool { sheet == nil && message == nil && !parts.hasPage }
 
     /// In the browser, which has the file to sign.
     func openPage(of release: Release) { parts.links.open(.web, release.link) }

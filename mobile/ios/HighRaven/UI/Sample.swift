@@ -8,6 +8,7 @@
     /// `-sample <name>`, and with `-turned YES` to see them on their side.
     enum Sample: String, CaseIterable {
         case now, nowIdle, nothing, old, search, views, symbols, unknownView, many, live
+        case manyViews, form, formPlace, formView, addView, renameView, deleteView, nothingInView
         case details, tests, progress, merged, archived, gone, elsewhere, notThere, bright
         case archiving, undo, refusedChange, categories, pills, pill, icons
         case notPaired, noAnswer, notAllowed, removed, moved
@@ -59,8 +60,16 @@
                 shell(SampleBoard.busy) {
                     $0.look.place = .views
                     $0.look.view = "x"
-                    $0.views.change { $0.add(SavedView(id: "x", name: "Later", type: "later")) }
+                    $0.viewDesk.change { $0.add(SavedView(id: "x", name: "Later", type: "later")) }
                 }
+            case .manyViews: views { $0.show("4") }
+            case .form: views { $0.openForm("4") }
+            case .formPlace: form(.filter(.place))
+            case .formView: form(.own)
+            case .addView: views { $0.openAdd() }
+            case .renameView: views { $0.openRename("4") }
+            case .deleteView: views { $0.askToDelete("4") }
+            case .nothingInView: views { $0.show("5") }
             case .many: shell(SampleBoard.many(600)) { $0.look.place = .views }
             case .live: shell(SampleBoard.many(600)) { Self.keepChanging($0) }
             case .details: details("claude:search")
@@ -167,6 +176,40 @@
                 change($0)
                 $0.look.place = .views
                 $0.open(SessionTarget(id, of: collector ?? SampleBoard.home.fingerprint))
+            }
+        }
+
+        /// With more of my views than fit beside each other.
+        @MainActor
+        private func views(_ open: (ViewDesk) -> Void) -> some View {
+            shell(SampleBoard.busy) { parts in
+                var mine = SessionListSettings()
+                mine.group = [.machine, .project]
+                mine.filter.state.exclude = [SessionState.ended.rawValue]
+                mine.filter.machine.include = ["laptop", "attic"]
+                var none = SessionListSettings()
+                none.filter.category.include = ["Someday"]
+                let all = [
+                    ("2", "What waits", SessionListSettings()), ("3", "Sessions of the last week", .init()),
+                    ("4", "On the laptop", mine), ("5", "Someday", none),
+                ]
+                parts.look.place = .views
+                parts.viewDesk.change { views in
+                    for (id, name, settings) in all {
+                        views.add(SavedView(id: id, name: name, type: SavedView.sessions, settings: settings.json))
+                    }
+                }
+                open(parts.viewDesk)
+            }
+        }
+
+        /// Without the page around it, which begins with the first tab.
+        @MainActor
+        private func form(_ start: FormTab) -> some View {
+            sheet {
+                SessionsForm(state: SampleBoard.busy, settings: .constant(SessionListSettings()), start: start)
+                    .navigationTitle(ViewType.sessions.formTitle)
+                    .navigationBarTitleDisplayMode(.inline)
             }
         }
 

@@ -41,6 +41,38 @@ import Testing
         #expect(try shown(one, given, settings) == shown(one, given.reversed(), again))
     }
 
+    /// A tap at a time, from a new view. So the form of a view reaches every list that a panel of the desktop
+    /// can show.
+    @Test(arguments: try cases())
+    func theFormLeadsToTheSameList(_ one: SharedCase) throws {
+        let wanted = SessionListSettings(json: one.input.object("settings"))
+        var made = SessionListSettings()
+        for field in FilterField.allCases {
+            let chosen = wanted.filter[keyPath: field.path]
+            // Neither form has a value that is both asked for and left out. Such a one is only left out.
+            if chosen.include.contains(where: { value in chosen.exclude.contains { field.isSame($0, value) } }) {
+                return
+            }
+            for (values, choice) in [(chosen.include, Choice.only), (chosen.exclude, .not)] {
+                for value in values {
+                    while made.filter.choice(of: field, value) != choice {
+                        made.filter.choose(field, value, made.filter.choice(of: field, value).next)
+                    }
+                }
+            }
+        }
+        made.filter.maxAge = wanted.filter.maxAge
+        for depth in wanted.group.indices { made.group = made.group.with(wanted.group[depth], at: depth) }
+        made.group = made.group.with(nil, at: wanted.group.count)
+        (made.order, made.reversed) = (wanted.order, wanted.reversed)
+        (made.needsInputFirst, made.archived) = (wanted.needsInputFirst, wanted.archived)
+        for path in wanted.collapsed { made.setCollapsed(path, true) }
+        for path in wanted.pinned { made.setPinned(path, true) }
+        let sessions = given(one)
+        let again = SessionListSettings(json: made.json)
+        #expect(try shown(one, sessions, again) == shown(one, sessions, wanted))
+    }
+
     /// The rows that are in so many groups, each group with what is in it.
     private func list(of rows: [SessionList.Row], depth: Int) -> JSON {
         .list(
