@@ -3,6 +3,7 @@
 #include "protocol/Category.h"
 #include "protocol/EventStreamParser.h"
 #include "protocol/ForgeTrouble.h"
+#include "protocol/PillLook.h"
 #include "protocol/Session.h"
 #include "secure/PinnedClient.h"
 
@@ -85,6 +86,7 @@ signals:
     void reset(); // load everything: also right after connecting
     void sessionChanged(const highraven::Session &session);
     void categoriesChanged(const highraven::Categories &categories);
+    void looksChanged(const highraven::PillLooks &looks);
     void activityChanged();
     void forgeTroublesChanged(const QList<highraven::ForgeTrouble> &troubles);
     void settingsChanged(); // ask for them again

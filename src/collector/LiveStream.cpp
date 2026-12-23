@@ -54,6 +54,8 @@ LiveStream::LiveStream(Board &board, const Timing &timing, QObject *parent)
     });
     connect(&board, &Board::categoriesChanged, this,
             [this] { note([](Client &client) { client.categories = true; }); });
+    connect(&board, &Board::looksChanged, this,
+            [this] { note([](Client &client) { client.looks = true; }); });
     connect(&board, &Board::activityChanged, this,
             [this] { note([](Client &client) { client.activity = true; }); });
     connect(&board, &Board::forgeTroublesChanged, this,
@@ -271,6 +273,7 @@ void LiveStream::flushTo(Client &client, QHash<QString, QByteArray> &sessions)
     const bool reset = std::exchange(client.reset, false);
     const bool notices = std::exchange(client.notices, false);
     const bool categories = std::exchange(client.categories, false);
+    const bool looks = std::exchange(client.looks, false);
     const bool activity = std::exchange(client.activity, false);
     const bool forges = std::exchange(client.forges, false);
     const bool settings = std::exchange(client.settings, false);
@@ -291,6 +294,8 @@ void LiveStream::flushTo(Client &client, QHash<QString, QByteArray> &sessions)
             }
             if (categories)
                 text += message("categories", m_board.categories().toJson());
+            if (looks)
+                text += message("looks", {{QStringLiteral("looks"), m_board.looks().toJson()}});
             if (activity)
                 text += message("activity", {});
             if (forges) {

@@ -88,6 +88,7 @@ SettingsDesk::SettingsDesk(const AppPaths &paths, Board &board, Store &store,
     }
     connect(&board, &Board::categoriesChanged, this, &SettingsDesk::noteChange);
     connect(&board, &Board::accountNamesChanged, this, &SettingsDesk::noteChange);
+    connect(&board, &Board::looksChanged, this, &SettingsDesk::noteChange);
 }
 
 SharedSettings SettingsDesk::shared() const
@@ -106,6 +107,7 @@ SharedSettings SettingsDesk::shared() const
     const QHash<QString, QString> &names = m_board.accountNames();
     for (auto it = names.cbegin(); it != names.cend(); ++it)
         settings.accountNames.insert(it.key(), it.value());
+    settings.looks = m_board.looks();
     settings.rules = m_running.rules;
     settings.notices = m_running.notices;
     settings.ntfy = m_running.ntfy;

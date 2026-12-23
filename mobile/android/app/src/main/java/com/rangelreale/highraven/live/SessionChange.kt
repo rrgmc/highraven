@@ -4,7 +4,7 @@ import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 
-/** The two things that a viewer may change of a session (docs/protocol.md, "A viewer's token"). */
+/** What a viewer may change of a session (docs/protocol.md, "A viewer's token"). */
 sealed interface SessionChange {
     /** The last part of its path. */
     val path: String

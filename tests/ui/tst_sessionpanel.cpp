@@ -41,7 +41,7 @@ private slots:
         click("example/shop");
         QCOMPARE(titles(), (QStringList{"example/shop", "example/site", "Third"}));
         QCOMPARE(saved.size(), 1);
-        const QJsonObject settings = panel->saved(); // without asking to save
+        const QJsonObject settings = panel->settings();
         click("Third");
         QCOMPARE(saved.size(), 1);
 
@@ -285,9 +285,7 @@ private slots:
         QTRY_COMPARE(titles(), (QStringList{"example/site", "Third"}));
 
         // Shown with the switch, with the way back.
-        QMenu panelMenu;
-        panel->addMenuActions(&panelMenu);
-        actionOf(panelMenu, "Archived Sessions")->trigger();
+        panel->setSettings({{"archived", true}});
         QTRY_VERIFY(rowOf(list(), "First") >= 0);
         menuOf("First")->findChild<QAction *>("bringBack")->trigger();
         QTRY_VERIFY(!session(*one).archived);

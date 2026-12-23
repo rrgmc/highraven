@@ -111,6 +111,10 @@ std::optional<CopiedSettings> CopiedSettings::fromJson(const QJsonObject &json, 
     if (!names)
         return std::nullopt;
     copy.accountNames = *names;
+    const QJsonValue looks = json.value("looks"_L1);
+    if (!looks.isUndefined() && !looks.isArray())
+        return fail(u"\"looks\" is not a list"_s);
+    copy.looks = PillLooks::fromJson(looks.toArray());
 
     const QJsonValue rules = json.value("rules"_L1);
     if (!rules.isObject())
@@ -187,13 +191,14 @@ bool SettingsCopy::take(const QJsonObject &json, Time now, QString &error)
     try {
         // Before the file has them. Those of before stay until it is written.
         m_forges.setByOthers(oldOfOthers | copy->forgesOfOthers);
-        m_board.takeCopy(copy->categories, copy->accountNames, m_primary.toString(), [&] {
-            QString why;
-            if (!ensurePrivateFolder(m_paths.dataFolder(App::Collector), &why) ||
-                !writePrivateFile(path, QJsonDocument(next).toJson(), &why))
-                throw StoreError(why);
-            isWritten = true;
-        });
+        m_board.takeCopy(copy->categories, copy->accountNames, copy->looks, m_primary.toString(),
+                         [&] {
+                             QString why;
+                             if (!ensurePrivateFolder(m_paths.dataFolder(App::Collector), &why) ||
+                                 !writePrivateFile(path, QJsonDocument(next).toJson(), &why))
+                                 throw StoreError(why);
+                             isWritten = true;
+                         });
     } catch (const StoreError &problem) {
         // The database's end of the transaction failed after the file was written: the file goes
         // back to what it was, so that neither has the copy.

@@ -24,14 +24,14 @@ class SettingsTest {
             filter = SessionFilter(project = SessionFilter.Field(include = listOf("shop"))),
             reversed = false,
             collapsed = emptyList(),
-            ended = false,
+            context = false,
         )
         assertEquals(
             json(
                 """
                 {"filter": {"mood": {"include": ["calm"]}, "project": {"include": ["shop"]}}, "group": ["project"],
                  "order": "title", "size": {"rows": 3}, "tasks": true, "summaries": true, "repositories": true, "pulls": true,
-                 "ended": false, "archived": false}
+                 "context": false, "times": true, "archived": false}
                 """,
             ),
             changed.toJson(),
@@ -55,6 +55,17 @@ class SettingsTest {
     fun thePullRequestsFollowTheRepositoriesUntilTheyAreSaid() {
         fun pulls(stored: String) = SessionListSettings.fromJson(json(stored)).pulls
         assertEquals(listOf(true, false, true), listOf("{}", """{"repositories": false}""", """{"repositories": false, "pulls": true}""").map(::pulls))
+    }
+
+    @Test
+    fun theSwitchForTheEndedOnesIsInTheFilterNow() {
+        fun left(stored: String) = SessionListSettings.fromJson(json(stored))
+        assertEquals(emptyList<String>(), left("""{"ended": true}""").filter.state.exclude)
+        val hidden = left("""{"ended": false, "filter": {"state": {"exclude": ["idle"]}}}""")
+        assertEquals(listOf("idle", "ended"), hidden.filter.state.exclude)
+        assertFalse("ended" in hidden.toJson())
+        assertEquals(hidden.filter, SessionListSettings.fromJson(hidden.toJson()).filter)
+        assertEquals(listOf("ended"), left("""{"ended": false, "filter": {"state": {"exclude": ["ended"]}}}""").filter.state.exclude)
     }
 
     @Test
@@ -135,6 +146,6 @@ class SettingsTest {
 
     private companion object {
         const val DEFAULT_SWITCHES =
-            """{"tasks": true, "summaries": true, "repositories": true, "pulls": true, "ended": true, "archived": false}"""
+            """{"tasks": true, "summaries": true, "repositories": true, "pulls": true, "context": true, "times": true, "archived": false}"""
     }
 }

@@ -1,5 +1,5 @@
 #!/bin/sh
-# Downloads the prebuilt Qt that High Raven builds against, on macOS and Linux (x86-64). It goes
+# Downloads the prebuilt Qt that High Raven builds against, on macOS and Linux (x86-64 and ARM64). It goes
 # into the folder named by the QT_ROOT environment variable, for a Qt folder that several projects
 # share, or else into .qt/ at the repository root. Requires uv (https://docs.astral.sh/uv/).
 #
@@ -18,9 +18,18 @@ Darwin)
     QT_LIB_SUFFIX=.dylib
     ;;
 Linux)
-    QT_HOST=linux
-    QT_ARCH=linux_gcc_64
-    QT_ARCH_DIR=gcc_64
+    case "$(uname -m)" in
+    aarch64 | arm64)
+        QT_HOST=linux_arm64
+        QT_ARCH=linux_gcc_arm64
+        QT_ARCH_DIR=gcc_arm64
+        ;;
+    *)
+        QT_HOST=linux
+        QT_ARCH=linux_gcc_64
+        QT_ARCH_DIR=gcc_64
+        ;;
+    esac
     QT_ARCHIVES='qtbase qtsvg icu'
     QT_LIB_SUFFIX=.so
     ;;

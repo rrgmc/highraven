@@ -33,21 +33,31 @@ void dot(QPainter *p, QPointF centre, qreal radius)
     p->restore();
 }
 
-// The body of a lock, and its shackle, which is turned away when it is open.
-void lock(QPainter *p, bool open)
+// A pencil that points down to the left, with the line where its tip is cut.
+void pencil(QPainter *p)
 {
-    p->drawRoundedRect(QRectF(3.2, 7, 9.6, 6.8), 1.2, 1.2);
-    QPainterPath shackle;
-    shackle.moveTo(5.2, 7);
-    shackle.lineTo(5.2, 5);
-    if (open) {
-        shackle.arcTo(QRectF(5.2, 2.2, 5.6, 5.6), 180, -164);
-    } else {
-        shackle.arcTo(QRectF(5.2, 2.2, 5.6, 5.6), 180, -180);
-        shackle.lineTo(10.8, 7);
-    }
-    p->drawPath(shackle);
-    p->drawLine(QPointF(8, 9.6), QPointF(8, 11.2));
+    QPainterPath body;
+    body.moveTo(2.6, 13.4);
+    body.lineTo(3.4, 10);
+    body.lineTo(10.8, 2.6);
+    body.lineTo(13.4, 5.2);
+    body.lineTo(6, 12.6);
+    body.closeSubpath();
+    p->drawPath(body);
+    p->drawLine(QPointF(9, 4.4), QPointF(11.6, 7));
+}
+
+// A line of commits, and one that leaves it.
+void branch(QPainter *p)
+{
+    p->drawEllipse(QPointF(4.6, 3.6), 1.7, 1.7);
+    p->drawEllipse(QPointF(4.6, 12.4), 1.7, 1.7);
+    p->drawEllipse(QPointF(11.6, 5.2), 1.7, 1.7);
+    p->drawLine(QPointF(4.6, 5.3), QPointF(4.6, 10.7));
+    QPainterPath path;
+    path.moveTo(11.6, 6.9);
+    path.cubicTo(11.6, 9.6, 4.6, 7.8, 4.6, 10.7);
+    p->drawPath(path);
 }
 
 // An arrow that turns back to the left. Mirrored, it is redo.
@@ -80,6 +90,9 @@ void draw(QPainter *p, Icon which)
         p->drawLine(QPointF(8, 3.2), QPointF(8, 12.8));
         p->drawLine(QPointF(3.2, 8), QPointF(12.8, 8));
         break;
+    case Icon::Branch:
+        branch(p);
+        break;
     case Icon::Undo:
         undo(p);
         break;
@@ -88,11 +101,8 @@ void draw(QPainter *p, Icon which)
         p->scale(-1, 1);
         undo(p);
         break;
-    case Icon::LockClosed:
-        lock(p, false);
-        break;
-    case Icon::LockOpen:
-        lock(p, true);
+    case Icon::Edit:
+        pencil(p);
         break;
     case Icon::Dashboards:
         p->drawRoundedRect(QRectF(4.6, 2.2, 9.2, 7.6), 1, 1);

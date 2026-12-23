@@ -59,10 +59,6 @@ public:
                     TabCommand command);
     void renameTab(const QString &dashboard, const NodePath &tabsPath, int index,
                    const QString &title);
-    // Not a layout edit, so a locked dashboard allows it. An empty title gives the type's name
-    // back, and an empty colour the usual ones.
-    void setPanelDetails(const QString &dashboard, const QString &panel, const QString &title,
-                         const QString &colour);
 
     // Applies a drop, or a click in the list of panel types. False if it is not possible there.
     bool drop(const QString &dashboard, const DropTarget &target, const DragPayload &payload);

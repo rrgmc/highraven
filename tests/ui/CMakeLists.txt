@@ -23,6 +23,8 @@ highraven_add_test(tst_appstyle SOURCES tst_appstyle.cpp LIBRARIES highraven_ui)
 
 highraven_add_test(tst_uisettings SOURCES tst_uisettings.cpp LIBRARIES highraven_ui)
 
+highraven_add_test(tst_pilllooks SOURCES tst_pilllooks.cpp LIBRARIES highraven_ui)
+
 highraven_add_test(tst_noticestrip SOURCES tst_noticestrip.cpp LIBRARIES highraven_ui)
 
 highraven_add_test(tst_hiding
@@ -58,6 +60,12 @@ foreach(test tst_paneldialogs tst_panelsettings tst_sessionpanel tst_sessionrows
         LIBRARIES highraven_ui highraven_collector_core highraven_secure_test_support
             highraven_test_samples)
 endforeach()
+
+highraven_add_test(tst_sessionsymbols
+    SOURCES tst_sessionsymbols.cpp SessionPanelFixture.h LivePanels.h RealPanels.h UrlSink.h
+        ../platform_gui/FakeHotkey.h ../tray/FakeTrayPlace.h
+    LIBRARIES highraven_ui highraven_collector_core highraven_secure_test_support
+        highraven_test_samples)
 
 # Pictures of the windows, to look at: cmake --build ... --target highraven_pictures
 highraven_add_program(highraven_pictures

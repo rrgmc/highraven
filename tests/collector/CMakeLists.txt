@@ -47,6 +47,9 @@ highraven_add_test(tst_livestream
 highraven_add_test(tst_replay
     SOURCES tst_replay.cpp Events.h TestBoard.h
     LIBRARIES highraven_collector_core)
+# Not QFINDTESTDATA: it needs the full path of the source file, which ccache makes a relative one.
+target_compile_definitions(tst_replay PRIVATE
+    HIGHRAVEN_REPLAY_FIXTURES="${CMAKE_CURRENT_SOURCE_DIR}/fixtures")
 highraven_add_test(tst_requestguard
     SOURCES tst_requestguard.cpp
     LIBRARIES highraven_collector_core)

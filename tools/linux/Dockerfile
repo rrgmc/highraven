@@ -1,12 +1,14 @@
 # The Linux build of High Raven, on Debian 13 with the pinned Qt: the compiler and the libraries
-# only. The sources are mounted when it runs, and check.sh builds and tests them.
+# only. The sources are mounted when it runs, and check.sh builds and tests them. It is for the
+# computer's own processor, so ARM64 on a Mac with Apple silicon: an emulated x86-64 is slow, and the
+# thread sanitizer does not start there. The archives are always for x86-64 (packaging/linux).
 #   docker build -t highraven-dev -f tools/linux/Dockerfile .
 #   docker run --rm -v <repository>:/src:ro -v highraven-dev-ccache:/ccache \
 #       highraven-dev linux linux-asan
 # The thread sanitizer's preset, linux-tsan, needs two options more (check.sh says why):
 #       --security-opt seccomp=unconfined -v highraven-dev-qt-tsan:/opt/qt-tsan
 # `task linux` does all of it.
-FROM --platform=linux/amd64 debian:trixie-slim
+FROM debian:trixie-slim
 
 # The second group is what Qt Gui and Widgets need to build and to start on the offscreen platform;
 # the headless programs do without it. The last line is for building Qt itself (build-qt-tsan.sh).

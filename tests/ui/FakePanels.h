@@ -3,8 +3,6 @@
 #include "ui/layout/LayoutTree.h"
 #include "ui/panels/PanelRegistry.h"
 
-#include <QMenu>
-
 namespace highraven
 {
 
@@ -21,17 +19,11 @@ public:
     }
     QJsonObject settings() const override { return m_settings; }
     QString counts() const override { return m_counts; }
-    void addMenuActions(QMenu *menu) override { menu->addAction(QStringLiteral("Own command")); }
 
     // What a user does in it.
     void choose(const QString &filter)
     {
         m_settings.insert(QStringLiteral("filter"), filter);
-        emit settingsChanged();
-    }
-    void save()
-    {
-        setSaved(m_settings);
         emit settingsChanged();
     }
     void count(const QString &counts)
@@ -65,10 +57,6 @@ public:
     QString name() const override { return m_id.left(1).toUpper() + m_id.mid(1); }
     QString description() const override { return QStringLiteral("A test panel"); }
     QIcon icon() const override { return {}; }
-    QString describe(const QJsonObject &settings) const override
-    {
-        return settings.value(QStringLiteral("filter")).toString();
-    }
     QJsonObject defaultSettings() const override { return {{QStringLiteral("new"), true}}; }
     PanelWidget *createWidget(QWidget *parent) const override { return new FakePanel(parent); }
 

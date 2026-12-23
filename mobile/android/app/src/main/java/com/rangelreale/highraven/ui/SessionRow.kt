@@ -60,7 +60,7 @@ internal fun SessionRow(session: Session, settings: SessionListSettings, now: In
                 AttentionBadges(session)
                 if (settings.tasks) UnfinishedBadge(session)
             }
-            Age(session.lastEventAt, now)
+            if (settings.times) Age(session.lastEventAt, now)
         }
         Text(
             titleOf(session),
@@ -141,7 +141,7 @@ private fun Place(session: Session, settings: SessionListSettings) {
         unless(GroupLevel.Account, Field.Account, session.account),
     )
     val category = session.category.takeIf { it.id != 0L && GroupLevel.Category !in settings.group }
-    val tokens = session.tokens?.takeIf { it.context > 0 }
+    val tokens = session.tokens?.takeIf { settings.context && it.context > 0 }
     if (fields.isEmpty() && category == null && tokens == null) return
     BadgeLine {
         fields.forEach { (field, text) -> FieldPill(field, text) }

@@ -76,6 +76,7 @@ private slots:
     void archives();
     void editsCategories();
     void namesAccounts();
+    void keepsTheLooksOfPills();
     void givesNotices();
     void letsOneMachineShowANotice();
     void refusesOddClaims();
@@ -509,6 +510,41 @@ void ApiTest::archives()
     QCOMPARE(server.send("PUT", path, {{"archived"_L1, 1}}).status, 400);
     QCOMPARE(server.send("PUT", u"/sessions/claude:x/archived"_s, {{"archived"_L1, true}}).status,
              404);
+}
+
+void ApiTest::keepsTheLooksOfPills()
+{
+    TestServer server;
+    const auto looks = [&server] { return server.get(u"/looks"_s).json["looks"_L1].toArray(); };
+    QCOMPARE(looks().size(), 0);
+    const QJsonObject laptop{{"field"_L1, "machine"_L1},
+                             {"value"_L1, "laptop"_L1},
+                             {"icon"_L1, "lucide:laptop"_L1},
+                             {"shows"_L1, "text"_L1},
+                             {"text"_L1, "Lap"_L1}};
+    const qint64 revision = server.settings.revision();
+    QCOMPARE(server.send("PUT", u"/looks"_s, laptop).status, 204);
+    QCOMPARE(looks(), QJsonArray{laptop});
+    QCOMPARE(server.settings.revision(), revision + 1);
+    QCOMPARE(server.get(u"/settings"_s).json["looks"_L1].toArray(), looks());
+    QCOMPARE(server.board.store().looks(), server.board->looks()); // stored, not only shown
+    // The same again changes nothing.
+    QCOMPARE(server.send("PUT", u"/looks"_s, laptop).status, 204);
+    QCOMPARE(server.settings.revision(), revision + 1);
+    // A project's name holds slashes.
+    const QJsonObject shop{
+        {"field"_L1, "project"_L1}, {"value"_L1, "example/shop"_L1}, {"shows"_L1, "icon"_L1}};
+    QCOMPARE(server.send("PUT", u"/looks"_s, shop).status, 204);
+    QCOMPARE(looks().size(), 2);
+
+    QCOMPARE(server.send("PUT", u"/looks"_s, {{"field"_L1, "machine"_L1}}).status, 400);
+    QCOMPARE(server.send("DELETE", u"/looks"_s).status, 405);
+    // One that changes nothing takes it away.
+    QCOMPARE(
+        server.send("PUT", u"/looks"_s, {{"field"_L1, "machine"_L1}, {"value"_L1, "laptop"_L1}})
+            .status,
+        204);
+    QCOMPARE(looks(), QJsonArray{shop});
 }
 
 void ApiTest::namesAccounts()
@@ -1339,6 +1375,10 @@ void ApiTest::refusesChangesOfACopy_data()
         << QJsonObject{{"category"_L1, QJsonValue::Null}};
     QTest::newRow("an account's name")
         << QByteArray("PUT") << u"/accounts/0a1b/name"_s << QJsonObject{{"name"_L1, "home"_L1}};
+    QTest::newRow("a pill's look")
+        << QByteArray("PUT") << u"/looks"_s
+        << QJsonObject{
+               {"field"_L1, "machine"_L1}, {"value"_L1, "laptop"_L1}, {"shows"_L1, "icon"_L1}};
     QTest::newRow("a new token") << QByteArray("POST") << u"/forges/tokens"_s << kGitHub;
     QTest::newRow("a token") << QByteArray("PUT") << u"/forges/tokens/x"_s << kGitHub;
     QTest::newRow("removing a token")
@@ -1527,6 +1567,8 @@ const QMap<QString, int> &whoMayAsk()
         {u"DELETE /categories/{id}"_s, Ui | Owner},
         {u"GET /accounts"_s, Ui | Owner | Viewer},
         {u"PUT /accounts/{id}/name"_s, Ui | Owner},
+        {u"GET /looks"_s, Ui | Owner | Viewer},
+        {u"PUT /looks"_s, Ui | Owner | Viewer},
         {u"PUT /projects/{project}/category"_s, Ui | Owner},
         {u"GET /machines"_s, Ui | Owner},
         {u"PUT /machines/this/collector"_s, Secondary},

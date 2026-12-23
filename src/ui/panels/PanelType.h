@@ -1,11 +1,13 @@
 #pragma once
 
+#include "ui/panels/PanelLook.h"
+
 #include <QIcon>
 #include <QJsonObject>
 #include <QString>
 #include <QWidget>
 
-class QMenu;
+#include <optional>
 
 namespace highraven
 {
@@ -26,9 +28,7 @@ namespace highraven
 //
 // The settings of a panel are one JSON object, kept in the dashboard's file. Only the type and its
 // widget know what is in it. Keep the keys that you do not know: a later version put them there.
-//
-// A panel has them twice: settings() is what it shows, and saved() is what is in the file. A change
-// lasts until the program ends, unless the user saves it, and every start shows the saved ones.
+// What the user changes is saved at once.
 
 // The content of a cell. The header above it, with the type, the title, the counts and the menu, is
 // the cell's.
@@ -36,7 +36,7 @@ namespace highraven
 // The same widget lives for as long as its panel is shown: an edit of the layout moves it to its
 // new place, also into another window or over the whole dashboard, and a change of its settings
 // never makes it again. Do not keep window() or a parent. It goes when the panel is removed, or
-// when its dashboard is closed; everything worth keeping is in settings() and saved(). It may be
+// when its dashboard is closed; everything worth keeping is in settings(). It may be
 // hidden for long, in a tab that is not shown: do costly work in showEvent().
 class PanelWidget : public QWidget
 {
@@ -50,10 +50,6 @@ public:
     virtual void setSettings(const QJsonObject &settings) = 0;
     // What it shows, with the keys of setSettings() that this version does not know.
     virtual QJsonObject settings() const = 0;
-
-    // The settings in the file. Called before setSettings(), and by the widget itself to save.
-    virtual void setSaved(const QJsonObject &settings) { m_saved = settings; }
-    QJsonObject saved() const { return m_saved; }
 
     // The filters around the panel, in the format of a filter in the settings: the dashboard's, and
     // the quick filters of the toolbar. They narrow what it shows and are no part of settings().
@@ -69,19 +65,29 @@ public:
     // A small widget for the header, such as a filter button. The panel keeps it.
     virtual QWidget *headerWidget() { return nullptr; }
 
-    // Adds the panel's own commands, such as "Filter...", to the top of the cell's menu. Offered
-    // while the dashboard is locked too: the lock protects only the layout.
-    virtual void addMenuActions(QMenu * /*menu*/) {}
+    // The title and the colour that its cell shows. Called before the first show, and when they
+    // changed. Not for a panel that is on no dashboard, which so has neither.
+    void setLook(const PanelLook &look) { m_look = look; }
+    const std::optional<PanelLook> &look() const { return m_look; }
+
+    // Opens the dialog with all that can be set: "Edit Panel..." in the cell's menu. Offered while
+    // the dashboard is locked too: the lock protects only the layout. A panel with settings puts
+    // them in it, beside the title and the colour. By itself it has only those two.
+    virtual void edit();
 
 signals:
-    // The user changed something that settings() or saved() holds. saved() is written within a
-    // second, settings() is kept until the program ends, and the header's text is made again with
-    // PanelType::describe().
+    // The user changed something that settings() holds. It is written within a second.
     void settingsChanged();
     void countsChanged();
+    // The user gave it another title or colour.
+    void lookChanged(const PanelLook &look);
+
+protected:
+    // What the user chose. Does nothing for a panel that has none, or when it is the same.
+    void changeLook(const PanelLook &look);
 
 private:
-    QJsonObject m_saved;
+    std::optional<PanelLook> m_look;
 };
 
 class PanelType
@@ -97,14 +103,10 @@ public:
     virtual QString description() const = 0;
     virtual QIcon icon() const = 0;
 
-    // A short form of the filter in these settings, such as "running, shop", for the header of a
-    // panel without a title of its own. Empty when nothing is filtered.
-    virtual QString describe(const QJsonObject & /*settings*/) const { return {}; }
-
     // The settings of a new panel.
     virtual QJsonObject defaultSettings() const { return {}; }
 
-    // setSaved() and setSettings() are called next.
+    // setSettings() is called next.
     virtual PanelWidget *createWidget(QWidget *parent) const = 0;
 };
 

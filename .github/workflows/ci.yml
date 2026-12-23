@@ -91,9 +91,10 @@ jobs:
       # Code only some platforms compile: changing it runs them on a pull request, as the computer
       # it was written on may not build it. The _posix files are both Linux's and macOS's.
       # The cases that the C++ and the Android tests share run both: a platform with a component's name
-      # runs that component, and Linux is here so that a pull request tests the C++ side too.
+      # runs that component, and Linux is here so that a pull request tests the C++ side too. The app has
+      # the icons of pills from resources/icons.
       platforms: |
-        android: tests/cases/
+        android: tests/cases/ resources/icons/
         linux: *_linux.* *_posix.* tests/cases/
         windows: *_windows.* resources/*.ico scripts/*.ps1
         macos: *_mac.* *_posix.* resources/*.icns scripts/setup.sh

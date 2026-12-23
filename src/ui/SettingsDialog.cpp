@@ -99,6 +99,19 @@ void SettingsDialog::addGeneral(const UiSettings &settings, std::optional<bool> 
     form->addRow(m_startAtSignIn);
     form->addRow(tr("&Key that shows or hides High Raven:"), m_key);
     form->addRow(about);
+
+    m_stateAsCircle = new QCheckBox(tr("Show a session's st&ate as a coloured circle"), page);
+    m_stateAsCircle->setObjectName(u"stateAsCircle"_s);
+    m_stateAsCircle->setChecked(settings.symbols.state);
+    m_stateAsCircle->setToolTip(tr("In the session lists, in place of a label such as Working or "
+                                   "Idle. Hold the mouse over it to read it."));
+    m_statusAsSquare = new QCheckBox(tr("Show a session's stat&us as a coloured square"), page);
+    m_statusAsSquare->setObjectName(u"statusAsSquare"_s);
+    m_statusAsSquare->setChecked(settings.symbols.status);
+    m_statusAsSquare->setToolTip(tr("In the session lists, in place of a label such as PR blocked "
+                                    "or Merged. Hold the mouse over it to read it."));
+    form->addRow(m_stateAsCircle);
+    form->addRow(m_statusAsSquare);
 }
 
 void SettingsDialog::addNotifications()
@@ -148,7 +161,9 @@ QString SettingsDialog::apply()
 {
     const QString problem = m_apply({.closeToTray = m_close->isChecked(),
                                      .minimiseToTray = m_minimise->isChecked(),
-                                     .globalKey = m_key->keySequence()},
+                                     .globalKey = m_key->keySequence(),
+                                     .symbols = {.state = m_stateAsCircle->isChecked(),
+                                                 .status = m_statusAsSquare->isChecked()}},
                                     m_startAtSignIn->isChecked());
     if (!problem.isEmpty()) {
         showPage(u"general"_s);

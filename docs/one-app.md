@@ -134,7 +134,7 @@ The watcher was Reporter: `highraven-reporter`, `highraven-reporter-tray`, "High
 | Copied, read-only on a secondary | This computer's own |
 |---|---|
 | categories with their order and colours, and the projects' defaults | role, and which collector is the primary |
-| names of accounts | name, address, port |
+| names of accounts, and the looks of pills | name, address, port |
 | time limits (`rules`) | whether it takes other computers, and the ones paired with it |
 | which notifications there are, and when phones get them (`notify`) | its key |
 | tokens for GitHub and GitLab | `ecapplog` |

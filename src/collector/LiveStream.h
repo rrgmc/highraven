@@ -101,6 +101,7 @@ private:
         bool reset = true;
         bool notices = true;
         bool categories = false;
+        bool looks = false;
         bool activity = false;
         bool forges = false;
         bool settings = false;
@@ -115,7 +116,7 @@ private:
         bool showsBoard() const { return kind == Kind::Everything || kind == Kind::Viewer; }
         bool hasNews() const
         {
-            return reset || notices || categories || activity || forges || settings ||
+            return reset || notices || categories || looks || activity || forges || settings ||
                    forgeAccess || successors || !sessions.isEmpty();
         }
     };

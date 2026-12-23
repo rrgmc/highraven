@@ -162,7 +162,11 @@ void CollectorButton::fillMenu()
     }
     CollectorCommands::fill(menu, m_data);
     menu->addSeparator();
-    SessionCommands::addManage(menu, m_data);
+    QAction *accounts = menu->addAction(tr("Name Accounts..."), &m_data, [this] {
+        SessionCommands::manageAccounts(m_data, window());
+    });
+    accounts->setObjectName(u"nameAccounts"_s);
+    accounts->setMenuRole(QAction::NoRole);
 }
 
 // Going to the main collector needs no question. While that is away, the pick is the user's yes.
