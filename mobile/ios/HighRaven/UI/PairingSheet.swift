@@ -47,8 +47,8 @@ struct PairingSheet: View {
         // Not by a careless swipe: the collector would have to be opened for pairing again.
         .interactiveDismissDisabled(isRunning)
         .onChange(of: path) {
-            // Back to the collectors ends a pairing, or forgets how it ended.
-            if start == .collectors && path.isEmpty { model.sheetClosed() }
+            // Back to the collectors.
+            if start == .collectors && path.isEmpty { model.endPairing() }
         }
         .says($model.message)
     }

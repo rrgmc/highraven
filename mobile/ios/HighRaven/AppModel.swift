@@ -101,7 +101,13 @@ final class AppModel {
         }
     }
 
+    /// Also called when another sheet takes the place of one, as a link does. That one needs what is offered.
     func sheetClosed() {
+        if sheet == nil { endPairing() }
+    }
+
+    /// Ends one that runs, and forgets how the last one ended.
+    func endPairing() {
         offered = nil
         pairing.close()
     }
