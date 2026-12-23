@@ -1,0 +1,137 @@
+import Meaning
+import Observation
+import SwiftUI
+
+/// The shapes of an icon, ready to be drawn in any size and colour.
+struct DrawnIcon {
+    let fill: Path
+    let isEvenOdd: Bool
+    /// Drawn with a round pen.
+    let lines: Path
+    /// The side of the box that the shapes are in, and how wide the pen is there.
+    let box: Double
+    let pen: Double
+
+    /// Nil when its shapes cannot be read.
+    init?(_ icon: LibraryIcon) {
+        guard let fill = pathSteps(of: icon.fill), let lines = pathSteps(of: icon.lines) else { return nil }
+        self.init(fill: Path(fill), isEvenOdd: icon.isEvenOdd, lines: Path(lines), box: 24, pen: 2)
+    }
+
+    fileprivate init(fill: Path = Path(), isEvenOdd: Bool = false, lines: Path, box: Double, pen: Double) {
+        self.fill = fill
+        self.isEvenOdd = isEvenOdd
+        self.lines = lines
+        self.box = box
+        self.pen = pen
+    }
+}
+
+extension Path {
+    fileprivate init(_ steps: [PathStep]) {
+        self.init()
+        func at(_ point: PathPoint) -> CGPoint { CGPoint(x: point.x, y: point.y) }
+        for step in steps {
+            switch step {
+            case .move(let to): move(to: at(to))
+            case .line(let to): addLine(to: at(to))
+            case .curve(let first, let second, let to): addCurve(to: at(to), control1: at(first), control2: at(second))
+            case .close: closeSubpath()
+            }
+        }
+    }
+}
+
+/// The icons of the desktop itself (src/ui/style/Icons.cpp), and the ring of a question, which it fills.
+enum OwnIcon: String, CaseIterable {
+    case project = "M2.2,13V3.4H6.4L8,5.4H13.8V13Z"
+    case machine =
+        "M3,2.8H13A1,1 0 0 1 14,3.8V9.8A1,1 0 0 1 13,10.8H3A1,1 0 0 1 2,9.8V3.8A1,1 0 0 1 3,2.8ZM5.4,13.6H10.6"
+    case account = "M5.2,5.2A2.8,2.8 0 1 1 10.8,5.2A2.8,2.8 0 1 1 5.2,5.2ZM2.8,13.8C3.2,8.8 12.8,8.8 13.2,13.8"
+    case question =
+        "M1.8,8a6.2,6.2 0,1 0,12.4 0a6.2,6.2 0,1 0,-12.4 0M6.1,6.4C6.1,4.1 9.9,4.1 9.9,6.4C9.9,7.7 8,7.7 8,9.2M8,11.4V11.5"
+    case tasks = "M2,4.6L3.6,6.2L6.4,2.8M9,4.6H14M9,11.6H14M2.5,11.6a1.7,1.7 0,1 0,3.4 0a1.7,1.7 0,1 0,-3.4 0"
+    case summary = "M2.4,3.8H13.6M2.4,8H13.6M2.4,12.2H8.6"
+    case branch =
+        "M2.9,3.6a1.7,1.7 0,1 0,3.4 0a1.7,1.7 0,1 0,-3.4 0M2.9,12.4a1.7,1.7 0,1 0,3.4 0a1.7,1.7 0,1 0,-3.4 0M9.9,5.2a1.7,1.7 0,1 0,3.4 0a1.7,1.7 0,1 0,-3.4 0M4.6,5.3V10.7M11.6,6.9C11.6,9.6 4.6,7.8 4.6,10.7"
+
+    var drawn: DrawnIcon { Self.all[self] ?? DrawnIcon(lines: Path(), box: 16, pen: 1.4) }
+
+    private static let all = Dictionary(
+        uniqueKeysWithValues: allCases.map {
+            ($0, DrawnIcon(lines: Path(pathSteps(of: $0.rawValue) ?? []), box: 16, pen: 1.4))
+        })
+}
+
+/// Says nothing by itself: what it stands for is always beside it, or said by what holds it.
+struct IconPicture: View {
+    let icon: DrawnIcon
+    let colour: Color
+    /// It grows with the text.
+    @ScaledMetric(relativeTo: .caption) private var side = 12.0
+
+    init(_ icon: DrawnIcon, _ colour: Color, size: Double) {
+        self.icon = icon
+        self.colour = colour
+        _side = ScaledMetric(wrappedValue: size, relativeTo: .caption)
+    }
+
+    var body: some View {
+        let scale = side / icon.box
+        let pen = StrokeStyle(lineWidth: icon.pen * scale, lineCap: .round, lineJoin: .round)
+        ZStack {
+            Scaled(path: icon.fill, scale: scale).fill(colour, style: FillStyle(eoFill: icon.isEvenOdd))
+            Scaled(path: icon.lines, scale: scale).stroke(colour, style: pen)
+        }
+        .frame(width: side, height: side)
+        .accessibilityHidden(true)
+    }
+
+    private struct Scaled: Shape {
+        let path: Path
+        let scale: Double
+
+        func path(in rect: CGRect) -> Path { path.applying(CGAffineTransform(scaleX: scale, y: scale)) }
+    }
+}
+
+/// The icon set of the app, read once, and only when the first pill needs an icon of it.
+@MainActor
+@Observable
+final class PillIcons {
+    static let shared = PillIcons()
+
+    struct Chosen {
+        let icon: LibraryIcon
+        let drawn: DrawnIcon
+    }
+
+    /// Nil until it is read, which takes a moment.
+    private(set) var library: IconLibrary?
+    @ObservationIgnored private var isReading = false
+    @ObservationIgnored private var drawn: [String: Chosen] = [:]
+
+    /// Nil until the set is read, for one that only a newer version has, and for none.
+    func icon(_ id: String) -> Chosen? {
+        if id.isEmpty { return nil }
+        guard let library else { return nil }
+        if let known = drawn[id] { return known }
+        guard let icon = library.icon(id), let shapes = DrawnIcon(icon) else { return nil }
+        let chosen = Chosen(icon: icon, drawn: shapes)
+        drawn[id] = chosen
+        return chosen
+    }
+
+    func read() async {
+        guard library == nil, !isReading else { return }
+        isReading = true
+        library = await Self.readFile()
+        isReading = false
+    }
+
+    @concurrent
+    private nonisolated static func readFile() async -> IconLibrary? {
+        guard let file = Bundle.main.url(forResource: "icons", withExtension: "tsv") else { return nil }
+        return (try? Data(contentsOf: file, options: .mappedIfSafe)).map(IconLibrary.init(tsv:))
+    }
+}

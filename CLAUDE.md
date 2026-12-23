@@ -23,9 +23,9 @@ Qt 6.10.3 comes from `scripts/setup.ps1` or `setup.sh`, into `$QT_ROOT` or `.qt/
 - `task ios`, on a Mac with Xcode 27, tests and builds the iOS app in `mobile/ios` (Swift, SwiftUI), which CI builds on a pull request only with the label `ci:ios`; `tests/cases` and `resources/icons` affect it too. `task ios -- core` runs only the tests of its rules, in seconds.
 - `task run -- highraven-collector run` starts a test copy with `--data`.
 
-### When CI is paused
+### Before merging into `next`
 
-The variable `CI_PAUSED` is `on` (`/personal-rules:ci-pause`): `CI result` passes without testing anything, and nothing is promoted to `master`. Pull requests into `next` run no CI anyway, so little changes. Run these after merging `origin/next`, one at a time and in the background:
+No CI runs there, so these are the only tests before the promotion. Run them after merging `origin/next`, one at a time and in the background:
 
 - On Windows `task test` and `task clang-check`; on a Mac `task test`.
 - No `task linux` and no sanitizers: the promotion tests Linux, and the sanitizers with their label. List in `untested.d/` what they should look at.

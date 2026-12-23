@@ -116,7 +116,11 @@ The answer to one question: does anything wait for me? It has no settings, and h
 
 ### Tablet: browse
 
-Three columns: Now and the views, the list, and the details of the selected session. Where three do not fit, the first one folds away.
+Three columns: Now and the views, the list, and the details of the selected session. Where three do not fit, the first one folds away, and a button in the bar shows it. Built on iOS:
+
+- **The width of the window decides,** never the device: three columns from 980 points on, two from 735, and the phone's layout below that. With the largest text sizes it is always the phone's layout, as a column would hold a word or two.
+- **Both layouts show the same state,** so the place, the view, the selected session and the row at the top of the list stay when the device is turned or its window changes. A session that is selected in browse is the one whose details are open in the phone's layout, and Back there selects none.
+- **What is folded by hand stays so** until the window gets or loses the room for three columns.
 
 ### Tablet: board
 
@@ -360,7 +364,7 @@ The same as V2 and V3, on the iPad, with [browse](#tablet-browse) and [board](#t
    - **The tests of `Core`** find `tests/cases` with `SharedCases`, in `Core/Tests/Support`. They also fail when `Meaning` imports more than Foundation and CryptoKit, or `Board` a toolkit for screens.
    - **The icon** is `AppIcon.icon`, a file of Icon Composer with the shapes of `AppPicture.cpp` as SVG. The system makes its tinted and clear looks.
    - **The version** comes from `VERSION`, which `version.sh` turns into Xcode's settings. A prerelease has the build number of its version. The whole text, such as 1.2.3-rc.1, is `HighRavenVersion` in the `Info.plist`.
-2. **The meaning:** the wire types, filter, groups, order, texts, links, pairing number, tasks, feed and hours. The tests run every file of `tests/cases`, those of `mobile` too, and refuse a key that they do not know. **Built** (December 2026): the module `Meaning`, with the names of the Android package, and its tests in `MeaningTests`. No screen uses it yet, and it has not run on an iPad.
+2. **The meaning:** the wire types, filter, groups, order, texts, links, pairing number, tasks, feed and hours. The tests run every file of `tests/cases`, those of `mobile` too, and refuse a key that they do not know. **Built** (December 2026): the module `Meaning`, with the names of the Android package, and its tests in `MeaningTests`. The app with it runs on a real iPad with iPadOS 17.
    - **Three types have other names,** as Swift, SwiftUI or the system's headers use those of Android: `OwnCategory`, `SessionTask` and `SavedView`. `NoticeText` is here too, not with the notifications.
    - **The JSON reader** is its own, in `JSON.swift`. `JSONSerialization` refuses a whole answer for half an emoji in one text, and of two equal keys it keeps the first. Qt and Android keep the last. A view's settings keep what was read in `stored`, and write it back.
    - **Times** are an `Instant`, in whole milliseconds, and days a `LocalDate`. No text comes from a formatter, a calendar or a locale of the system, and a test looks for those. Only the values in a filter's form are in the order of the user's language.
@@ -374,7 +378,7 @@ The same as V2 and V3, on the iPad, with [browse](#tablet-browse) and [board](#t
 
    The token is in the Keychain, for this device alone. The Keychain can outlive the app, so a new installation first deletes what an old one left. The last copy is left out of backups.
 
-   **Built** (December 2026): the module `Board`, and in the app the pages for pairing, scanning and the collectors, with what stands between the board and its collector above Now and Views. Those say only how many sessions there are. Pairing, the stream, a lost connection and removal were tried in the simulator against a real collector. The camera, the question for the local network and a change of Wi-Fi have not been tried on the iPad.
+   **Built** (December 2026): the module `Board`, and in the app the pages for pairing, scanning and the collectors, with what stands between the board and its collector above Now and Views. Pairing, the stream, a lost connection and removal were tried in the simulator against a real collector. On a real iPad with iPadOS 17, pairing by scanning the code worked, with Allow as the answer to the system's question for the local network. The app also came back after Wi-Fi was off, after the collector was restarted, and after the iPad was locked and unlocked. What was not tried there is a refusal of the local network, pairing by a name, and scanning with the iPad turned, in split screen or without the permission for the camera.
    - **The screens see only `SessionBoard`.** `LiveBoard` is the real one, and `SampleBoard` has invented data. `CollectorList` and `PairingDesk` are the other two that a screen reads. Android's `Board`, `Link` and `KeyLost` are `SessionBoard`, `LinkState` and `tokenLost` here, as SwiftUI and the module have two of those names.
    - **One connection is one queue.** `Following` takes what the stream, the loads and the network say one by one, on the main actor. JSON is read away from it.
    - **A change of the network** gives up the connection and the client with it, and connects at once.
@@ -383,6 +387,16 @@ The same as V2 and V3, on the iPad, with [browse](#tablet-browse) and [board](#t
    - **The tests** run a TLS server of their own in `BoardTests/Fake`, which counts the bytes of a request that reach it. The tests of the Keychain are with the app's own, as those of `Core` would use the Keychain of the person who runs them.
    - **To look at a page** without a collector, start a debug build with `-sample <name>`. The names are in `Sample.swift`.
 4. **Now, the first view and the details,** in the phone's layout and in **browse**. "By project" has its rows and groups, with the pills and their icons. The icons are SVG paths, which SwiftUI cannot read, so `Core` reads them, arcs too. Browse keeps the view, the selected session and the place in the list when the iPad turns or its window changes.
+
+   **Built** (December 2026): the pages are in `HighRaven/UI`, and the rules and what is kept are in `Core`. Now and "By project" showed what a real collector says of 40 invented sessions, in the simulator. Not tried on a real iPad yet.
+   - **What both layouts share** is in `BoardParts`: the board, `BoardLook` (where one is), `SessionDesk` (the open session), `ViewList` (`views.json`) and `AppSettings` (`settings.json`). `Shell` chooses the layout, and `Browse` has the widths.
+   - **A notification opens a session** with `AppModel.open`, also one of another paired collector. The details then offer to show that collector.
+   - **The menu of a session** has its places: `SessionButton`, which is every card and row, and the toolbar of `SessionPage`.
+   - **A type of view** is a case in `ViewsPage`. The tabs of the views go above it. Until then the title is the view's name, and a view whose type is not known says so.
+   - **A list is a `ScrollView`, not a `List`,** as a `List` does not say which row is at its top. `KeptScroll` keeps that row, and `TouchWatch` holds changes back while a finger is on the list.
+   - **The icons** come from `resources/icons/icons.tsv`, which the project takes from there. `pathSteps` in `Meaning` reads their paths, and a test reads all of them.
+   - **The choice of labels or symbols** for state and status is under **Collectors**, for all views. What one view chooses for itself comes with its form.
+   - **The tokens for GitHub and GitLab** are not used, as on Android.
 5. **The notifications,** while the app is open: asked for once after the first pairing, one for each session, and gone when the matter is settled. A tap opens the details, and so does the link in ntfy's message. The app says plainly that nothing comes while it is closed, and that ntfy can do that. The licenses are here too.
 6. **The release:** `package.sh` makes `highraven-<version>-ios-unsigned.ipa`, and a job without secrets attaches it to each release. [install.md](install.md) says how to sign and install it, how to install from Xcode instead, and how to set up ntfy. An app signed with a free Apple account runs for 7 days, with a paid one for up to a year.
 

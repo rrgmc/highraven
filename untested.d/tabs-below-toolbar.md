@@ -1,0 +1,1 @@
+- manual: on Windows, how the toolbar's raised buttons look over the tabs, in light and dark. The tests of the new order passed there.

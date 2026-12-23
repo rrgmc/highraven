@@ -2,13 +2,7 @@ import Board
 import Meaning
 import SwiftUI
 
-/// The two places at the bottom of the phone's layout.
-enum Place: CaseIterable, Identifiable {
-    case now
-    case views
-
-    var id: Self { self }
-
+extension Place {
     var label: String {
         switch self {
         case .now: "Now"
@@ -31,26 +25,72 @@ enum Place: CaseIterable, Identifiable {
     }
 }
 
+extension SavedView {
+    var shownName: String { name.isEmpty ? "No name" : name }
+}
+
 /// Where the buttons on the board lead.
 struct ShellActions {
     var collectors: () -> Void = {}
     var pair: () -> Void = {}
     var scan: () -> Void = {}
+    /// Another collector in place of the one that shows.
+    var show: (Fingerprint) -> Void = { _ in }
+    /// Nil for one that this device is not paired with.
+    var collectorName: (Fingerprint) -> String? = { _ in nil }
 }
 
+/// The board, in the layout that fits the width of its window.
 struct Shell: View {
-    let state: BoardState
+    let parts: BoardParts
     var actions = ShellActions()
-    @State private var place = Place.now
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    @Environment(\.dynamicTypeSize) private var textSize
 
     var body: some View {
-        TabView(selection: $place) {
-            ForEach(Place.allCases) { place in
-                NavigationStack {
-                    page(of: place)
-                        .navigationTitle(place.label)
-                        .navigationBarTitleDisplayMode(.inline)
-                        .toolbar { toolbar(of: place) }
+        GeometryReader { window in
+            // With the largest text sizes a column of browse holds a word or two.
+            let hasRoom = window.size.width >= Browse.widthForTwo && !textSize.isAccessibilitySize
+            layout(isWide: sizeClass == .regular && hasRoom)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+        .environment(\.parts, parts)
+        .environment(\.pillLooks, parts.board.state.data.looks ?? PillLooks())
+        .environment(\.symbolLook, parts.settings.symbols)
+    }
+
+    @ViewBuilder
+    private func layout(isWide: Bool) -> some View {
+        let state = parts.board.state
+        Group {
+            if !isWide {
+                PhoneLayout(parts: parts, actions: actions)
+            } else if state.collector != nil {
+                Browse(parts: parts, actions: actions)
+            } else if state.isLoaded {
+                NotPaired(text: Place.now.notPaired, pair: actions.pair)
+            }
+        }
+    }
+}
+
+/// Now and Views at the bottom, and the details of a session over them.
+private struct PhoneLayout: View {
+    let parts: BoardParts
+    let actions: ShellActions
+
+    var body: some View {
+        @Bindable var look = parts.look
+        TabView(selection: $look.place) {
+            ForEach(Place.allCases, id: \.self) { place in
+                NavigationStack(path: path(of: place)) {
+                    BoardPage(parts: parts, actions: actions, place: place)
+                        .navigationDestination(for: SessionTarget.self) { _ in
+                            SessionPage(parts: parts, actions: actions, hasBanner: true)
+                                .navigationTitle("Session")
+                                .navigationBarTitleDisplayMode(.inline)
+                                .toolbar(.hidden, for: .tabBar)
+                        }
                 }
                 .tabItem { Label(place.label, systemImage: place.symbol) }
                 .tag(place)
@@ -58,56 +98,105 @@ struct Shell: View {
         }
     }
 
-    @ToolbarContentBuilder
-    private func toolbar(of place: Place) -> some ToolbarContent {
-        if let collector = state.collector {
-            if collector.isOneOfSeveral {
-                ToolbarItem(placement: .principal) {
-                    VStack {
-                        Text(place.label).font(.headline)
-                        Text(collector.name).font(.caption).foregroundStyle(.secondary).lineLimit(1)
-                    }
-                    .accessibilityElement(children: .combine)
-                }
-            }
-            ToolbarItem(placement: .primaryAction) {
-                Button("Collectors", systemImage: "desktopcomputer", action: actions.collectors)
-            }
-        }
-    }
-
-    @ViewBuilder
-    private func page(of place: Place) -> some View {
-        if let collector = state.collector {
-            VStack(spacing: 0) {
-                LinkBanner(state: state, name: collector.name, actions: actions)
-                Sessions(state: state, name: collector.name)
-            }
-        } else if state.isLoaded {
-            NotPaired(text: place.notPaired, pair: actions.pair)
+    /// The open session is in the desk alone, so that the other layout shows it too.
+    private func path(of place: Place) -> Binding<[SessionTarget]> {
+        Binding {
+            place == parts.look.place ? parts.desk.open.map { [$0.target] } ?? [] : []
+        } set: { path in
+            if path.isEmpty && place == parts.look.place { parts.desk.close() }
         }
     }
 }
 
-/// Only how many there are, until Now and the views are built.
-private struct Sessions: View {
-    let state: BoardState
-    let name: String
+/// One place of the board with its bar: the list that a phone shows alone, and browse in its middle.
+struct BoardPage: View {
+    let parts: BoardParts
+    let actions: ShellActions
+    let place: Place
+    /// The ID of the session whose details are open beside it.
+    var selected: String?
+    /// A place that is not seen does not follow the board.
+    @State private var seen = Held<BoardState>()
 
     var body: some View {
-        Centered {
-            if state.dataAt != nil {
-                let count = state.data.sessions.count
-                Text(count == 1 ? "1 session" : "\(count) sessions")
-                    .font(.title2.bold())
-                Text("\(name) has them. This version of the app does not show them yet.")
-                    .foregroundStyle(.secondary)
-            } else if case .trying = state.link {
-                EmptyView()
+        let isShown = parts.look.place == place
+        let state = seen.take(parts.board.state, isHeld: !isShown)
+        if let collector = state.collector {
+            page(state, collector)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .safeAreaInset(edge: .top, spacing: 0) {
+                    LinkBanner(state: state, name: collector.name, actions: actions)
+                }
+                .navigationTitle(title)
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar { toolbar(collector) }
+                .modifier(Search(look: parts.look, place: place))
+        } else if state.isLoaded {
+            NotPaired(text: place.notPaired, pair: actions.pair)
+        }
+    }
+
+    private var view: SavedView? { parts.look.shownView(of: parts.views.views) }
+
+    private var title: String { place == .now ? place.label : view?.shownName ?? place.label }
+
+    @ViewBuilder
+    private func page(_ state: BoardState, _ collector: ShownCollector) -> some View {
+        let search = SessionSearch(parts.look.search)
+        if state.dataAt == nil {
+            if case .trying = state.link {
+                Color.clear
             } else {
-                Text("Nothing was loaded from this collector yet.")
-                    .foregroundStyle(.secondary)
+                EmptyList(title: "Nothing was loaded from this collector yet.")
+                    .frame(maxHeight: .infinity, alignment: .top)
             }
+        } else if place == .now {
+            NowPage(state: state, search: search, look: parts.look, selected: selected)
+        } else if let view {
+            ViewsPage(state: state, view: view, search: search, parts: parts, selected: selected)
+        }
+    }
+
+    @ToolbarContentBuilder
+    private func toolbar(_ collector: ShownCollector) -> some ToolbarContent {
+        if collector.isOneOfSeveral {
+            ToolbarItem(placement: .principal) {
+                VStack {
+                    Text(title).font(.headline)
+                    Text(collector.name).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                }
+                .accessibilityElement(children: .combine)
+                .accessibilityAddTraits(.isHeader)
+            }
+        }
+        // The form of a view belongs before it.
+        ToolbarItem(placement: .primaryAction) {
+            Button("Collectors", systemImage: "desktopcomputer", action: actions.collectors)
+        }
+    }
+}
+
+/// The same search for both places.
+private struct Search: ViewModifier {
+    @Bindable var look: BoardLook
+    let place: Place
+
+    func body(content: Content) -> some View {
+        content
+            .searchable(
+                text: $look.search, isPresented: isPresented, placement: .navigationBarDrawer(displayMode: .always),
+                prompt: "Title, project, branch, #123…"
+            )
+            // No learning from what is typed: it can be the title of a session.
+            .autocorrectionDisabled()
+            .textInputAutocapitalization(.never)
+    }
+
+    private var isPresented: Binding<Bool> {
+        Binding {
+            look.isSearching && look.place == place
+        } set: {
+            if look.place == place { look.isSearching = $0 }
         }
     }
 }
@@ -117,16 +206,18 @@ struct LinkBanner: View {
     let state: BoardState
     let name: String
     let actions: ShellActions
+    @Environment(\.fixedNow) private var fixedNow
+    @Environment(\.timeZone) private var zone
 
     var body: some View {
         // Of now, whenever something changes.
-        let now = Instant.now
-        if let words = state.link.words(for: name, now: now, in: .current) {
+        let moment = Moment(now: fixedNow ?? .now, zone: zone)
+        if let words = state.link.words(for: name, now: moment.now, in: zone) {
             VStack(alignment: .leading, spacing: 8) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(words)
                     if let at = state.dataAt {
-                        Text("What shows is from \(Texts.moment(at, now: now, in: .current)).")
+                        Text("What shows is from \(moment.text(at)).")
                             .font(.footnote)
                             .foregroundStyle(.secondary)
                     }
@@ -172,7 +263,7 @@ private struct NotPaired: View {
 }
 
 /// In the middle of its place. It scrolls for a large text size or a low window.
-private struct Centered<Content: View>: View {
+struct Centered<Content: View>: View {
     @ViewBuilder var content: Content
 
     var body: some View {
@@ -191,10 +282,8 @@ private struct Centered<Content: View>: View {
     }
 }
 
-#Preview("Not paired") {
-    Shell(state: SampleBoard.notPaired)
-}
+#Preview("Not paired") { Sample.notPaired.view }
 
-#Preview("Removed") {
-    Shell(state: SampleBoard.with(.removed))
-}
+#Preview("Now") { Sample.now.view }
+
+#Preview("Removed") { Sample.removed.view }

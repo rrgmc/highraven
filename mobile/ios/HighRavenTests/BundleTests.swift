@@ -1,5 +1,8 @@
 import Foundation
+import Meaning
 import Testing
+
+@testable import HighRaven
 
 /// What the system reads of the app, which the project puts together from several files.
 @Suite struct BundleTests {
@@ -32,5 +35,13 @@ import Testing
     @Test func theCodeOfACollectorOpensTheApp() throws {
         let types = try #require(Bundle.main.object(forInfoDictionaryKey: "CFBundleURLTypes") as? [[String: Any]])
         #expect(types.compactMap { $0["CFBundleURLSchemes"] as? [String] } == [["highraven"]])
+    }
+
+    @Test @MainActor func theIconsAreThere() async throws {
+        #expect(PillIcons.shared.icon("") == nil)
+        await PillIcons.shared.read()
+        for id in ["lucide:laptop", "brand:claude"] { #expect(PillIcons.shared.icon(id)?.icon.id == id) }
+        #expect(PillIcons.shared.icon("lucide:none") == nil)
+        for icon in OwnIcon.allCases { #expect(pathSteps(of: icon.rawValue)?.isEmpty == false) }
     }
 }

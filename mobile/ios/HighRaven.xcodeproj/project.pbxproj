@@ -8,6 +8,7 @@
 
 /* Begin PBXBuildFile section */
 		A1000000000000000000001C /* Core in Frameworks */ = {isa = PBXBuildFile; productRef = A1000000000000000000001B /* Core */; };
+		A10000000000000000000021 /* icons.tsv in Resources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000020 /* icons.tsv */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -25,6 +26,7 @@
 		A10000000000000000000007 /* HighRaven.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = HighRaven.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		A10000000000000000000008 /* HighRavenTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = HighRavenTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		A1000000000000000000001F /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		A10000000000000000000020 /* icons.tsv */ = {isa = PBXFileReference; lastKnownFileType = text; name = icons.tsv; path = ../../resources/icons/icons.tsv; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
@@ -64,6 +66,7 @@
 			children = (
 				A10000000000000000000006 /* Config.xcconfig */,
 				A1000000000000000000001F /* Info.plist */,
+				A10000000000000000000020 /* icons.tsv */,
 				A10000000000000000000004 /* HighRaven */,
 				A10000000000000000000005 /* HighRavenTests */,
 				A10000000000000000000003 /* Products */,
@@ -169,6 +172,7 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				A10000000000000000000021 /* icons.tsv in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
