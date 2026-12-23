@@ -191,13 +191,14 @@ bool SettingsCopy::take(const QJsonObject &json, Time now, QString &error)
     try {
         // Before the file has them. Those of before stay until it is written.
         m_forges.setByOthers(oldOfOthers | copy->forgesOfOthers);
-        m_board.takeCopy(copy->categories, copy->accountNames, copy->looks, m_primary.toString(), [&] {
-            QString why;
-            if (!ensurePrivateFolder(m_paths.dataFolder(App::Collector), &why) ||
-                !writePrivateFile(path, QJsonDocument(next).toJson(), &why))
-                throw StoreError(why);
-            isWritten = true;
-        });
+        m_board.takeCopy(copy->categories, copy->accountNames, copy->looks, m_primary.toString(),
+                         [&] {
+                             QString why;
+                             if (!ensurePrivateFolder(m_paths.dataFolder(App::Collector), &why) ||
+                                 !writePrivateFile(path, QJsonDocument(next).toJson(), &why))
+                                 throw StoreError(why);
+                             isWritten = true;
+                         });
     } catch (const StoreError &problem) {
         // The database's end of the transaction failed after the file was written: the file goes
         // back to what it was, so that neither has the copy.
