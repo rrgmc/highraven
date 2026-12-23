@@ -336,7 +336,7 @@ Done when every setting of a desktop panel, of each type, gives the same list on
 
 The same as V2 and V3, on the iPad, with [browse](#tablet-browse) and [board](#tablet-board), which are designed here on a real tablet. On an iPhone it is tried in the simulator only.
 
-One session builds all of V4, and no other one works on iOS until then: `CLAUDE.md` has the rule, and step 10 removes it. What other work leaves for the app is in the bullets `- ios:` of `untested.d/`, and has to be taken over before V4 is done.
+One session builds all of V4, and no other one works on iOS until then: `CLAUDE.md` has the rule. Its label `ci:ios-port` tests the app on GitHub. Step 10 removes both. What other work leaves for the app is in the bullets `- ios:` of `untested.d/`, and has to be taken over before V4 is done.
 
 **What the test iPad decides.** It is of the 6th generation, whose last system is iPadOS 17.
 
