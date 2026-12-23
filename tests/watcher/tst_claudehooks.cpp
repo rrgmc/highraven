@@ -356,7 +356,10 @@ void ClaudeHooksTest::followsALink()
     write(kTheirs);
     QVERIFY(QFile::rename(file(), target));
     QVERIFY(QFile::link(target, file()));
+    const auto mode = QFile::permissions(target) | QFile::ReadGroup | QFile::ReadOther;
+    QVERIFY(QFile::setPermissions(target, mode));
     QVERIFY(hooks().install().changed);
+    QCOMPARE(QFile::permissions(target), mode);
     QVERIFY(QFileInfo(file()).isSymLink());
     QCOMPARE(hooks().state(), State::Installed);
     QVERIFY(read(target).contains("highraven-hook"));

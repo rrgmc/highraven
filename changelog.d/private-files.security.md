@@ -1,0 +1,1 @@
+- On macOS and Linux, High Raven's own files are readable by you alone from the moment they are made. Its data folder and settings may still be links, but not ones that another user of the computer made. The collector's key (`identity.pem`) and the list of paired collectors (`collectors.json`) can no longer be links themselves: put the file in the data folder instead.

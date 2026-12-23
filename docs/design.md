@@ -531,7 +531,7 @@ The code is in [`mirante-core`](https://github.com/rrgmc/mirante-core), under th
 - **Moving to a new primary** ([M17](protocol.md#moving-to-a-new-primary)): a hash of a computer's token lets a secondary recognise that computer, not act as one. A computer that moves shows its old tokens to the new primary alone, once, over the connection that is checked by fingerprint, and gets new ones.
 - **A secondary listens on loopback alone** until it is let [take other computers](one-app.md#a-secondary-for-other-computers), and refuses their tokens while that is off.
 - **The watcher listens on loopback only,** and asks for a local token that is readable by its owner. That keeps other users of the machine out, not the same user's own programs.
-- **Files that hold prompts, replies or tokens** are readable by their owner only: mode 600, or a protected access list on Windows. A folder of another account of the computer is refused there, and one from a backup or an older Windows is [made the user's](platforms.md#files).
+- **Files that hold prompts, replies or tokens** are readable by their owner only: mode 600, or a protected access list on Windows, from the moment they are made. The collector's key and the tokens of pairing are never read or written [through a link](platforms.md#files) on macOS and Linux. On Windows a folder of another account of the computer is refused, and one from a backup or an older Windows is [made the user's](platforms.md#files).
 - **Local sockets** are for programs of the same user only, [on both ends](#files-and-the-test-mode).
 
 ## The name

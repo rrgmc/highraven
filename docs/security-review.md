@@ -30,6 +30,7 @@ Where a fix differs from the remediation that the review proposes, it is because
 | M-04 | Fixed | The token is a new one at each start, the old port goes out of the file as soon as the watcher has its lock, and the hook looks at the lock first. |
 | M-05 | Fixed | The listener reads little before it has seen the token, has a limit on connections, and refuses a header that can be read in two ways. |
 | M-06 | Fixed | A program or name with a line break or another control character is refused, and arguments are quoted when they need it. |
+| M-07 | Fixed | A private file is checked, made private and used through one open file, on macOS with its access list, and new ones are private from the start. Links of the user are followed and those of another user refused; a file with a secret may be no link on macOS and Linux. The hook stays as it is: it makes its files new, with mode 600, in a folder that the watcher keeps private. |
 | M-08 | Fixed | The texts are marked as material, what looks like a known key is hidden, and `claude` runs only with a config folder that has our hooks. |
 | M-09 | Fixed | The skill runs no command for a summary: it is taken from the session's reply. |
 | M-10 | Fixed | A title is made in one pass. |
