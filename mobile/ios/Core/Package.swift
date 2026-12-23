@@ -18,7 +18,7 @@ let package = Package(
     targets: [
         .target(name: "Meaning", swiftSettings: strict),
         .target(name: "Board", dependencies: ["Meaning"], swiftSettings: strict),
-        .target(name: "TestSupport", path: "Tests/Support", swiftSettings: strict),
+        .target(name: "TestSupport", dependencies: ["Meaning"], path: "Tests/Support", swiftSettings: strict),
         .testTarget(name: "MeaningTests", dependencies: ["Meaning", "TestSupport"], swiftSettings: strict),
         .testTarget(name: "BoardTests", dependencies: ["Board", "TestSupport"], swiftSettings: strict),
     ]

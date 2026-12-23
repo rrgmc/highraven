@@ -294,6 +294,17 @@ And what follows from them:
 - **A dialog that waits for an answer never hides.** The key and the icon bring it to the front, and Quit in the icon's menu does not end the program under it.
 - **On macOS the app leaves the Dock** while everything is hidden. Opening it again from the Finder shows it.
 
+### The numbers on the Dock icon
+
+On macOS the icon in the Dock can have two numbers, one at each upper corner. **File > Settings… > Dock Icon** turns each on or off, and gives each a [filter](#panel-settings) of its own.
+
+- **At first there is one:** at the right, in red, the sessions that need input. The left one, in blue, is off, and set to the sessions whose pull request waits for me: blocked, ready to merge, or a draft or without checks.
+- **A number that is zero does not show,** and one above 99 shows as "99+".
+- **They count what their own filter lets in,** whatever the quick filters, the search and the dashboards say. Archived sessions never count.
+- **With no collector reachable they stay as they were,** as the panels do.
+- They are kept in `ui/config.json`, under `dock`. While the app is hidden it has no icon in the Dock, and so no numbers.
+- Both are drawn by us, and look like the system's badge ([why](platforms.md#macos-numbers-on-the-dock-icon)).
+
 ### Panels and layout
 
 A dashboard's layout is a tree of three kinds of node, nested in any combination: **splits**, **tab groups** and **cells**. A cell holds one panel, or is empty. The behaviour is Mirante's ([its description](https://github.com/rrgmc/mirante-core/blob/master/docs/ui.md#editing-layouts)):
@@ -521,7 +532,7 @@ The code is in [`mirante-core`](https://github.com/rrgmc/mirante-core), under th
 | The live stream to several clients | Qt's HTTP server held it for four hours in M0, with the [care it needs](platforms.md#the-http-server) |
 | Builds | one per system, and Qt ships with each package |
 | Notifications | `QSystemTrayIcon`'s messages do not say which one was clicked, so each system gets native code |
-| Data races | the address and thread sanitizers run in a Linux container: in CI on each pull request and each push to `master` that changes the code with threads and waits, and every day on `master`. The merge queue does not run them, so a race from a change elsewhere can be there for a day |
+| Data races | the address and thread sanitizers run in a Linux container: in CI on each pull request into `master` that changes the code with threads and waits, and every day on `master`. Pull requests into `next` do not run them, so a race can be there until the next promotion |
 
 ## Security and privacy
 

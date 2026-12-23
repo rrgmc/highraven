@@ -1,5 +1,6 @@
 #pragma once
 
+#include "ui/DockCounts.h"
 #include "ui/data/SymbolLook.h"
 
 #include <QKeySequence>
@@ -16,6 +17,7 @@ struct UiSettings {
     bool minimiseToTray = false; // a minimised window leaves the taskbar or the Dock
     QKeySequence globalKey = {}; // shows or hides the app from any program
     SymbolLook symbols = {};     // in every session list
+    DockCounts dock = DockCounts::standard();
 
     // The icon is there only while something hides to it.
     bool needsTray() const { return closeToTray || minimiseToTray || !globalKey.isEmpty(); }

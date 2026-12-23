@@ -54,7 +54,7 @@ if(HIGHRAVEN_SANITIZE) # many times slower, so its times say nothing
 endif()
 
 # One file for each topic of the session list. A test of something new gets its own.
-foreach(test tst_paneldialogs tst_panelsettings tst_sessionpanel tst_sessionrows)
+foreach(test tst_dockcounts tst_paneldialogs tst_panelsettings tst_sessionpanel tst_sessionrows)
     highraven_add_test(${test}
         SOURCES ${test}.cpp SessionPanelFixture.h LivePanels.h RealPanels.h UrlSink.h
         LIBRARIES highraven_ui highraven_collector_core highraven_secure_test_support

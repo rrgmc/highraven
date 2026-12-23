@@ -1,0 +1,145 @@
+import Foundation
+
+// What the form of a view offers and what a tap in it does, as in the desktop's (src/ui/sessions,
+// FilterForm and GroupEditor).
+
+/// The fields of a filter whose values can be chosen, in the form's order.
+public enum FilterField: CaseIterable, Sendable {
+    case state, status, category, project, machine, account, agent
+
+    public var path: WritableKeyPath<SessionFilter, SessionFilter.Field> {
+        switch self {
+        case .state: \.state
+        case .status: \.status
+        case .category: \.category
+        case .project: \.project
+        case .machine: \.machine
+        case .account: \.account
+        case .agent: \.agent
+        }
+    }
+
+    /// Whether one button stands for both.
+    func isSame(_ a: String, _ b: String) -> Bool {
+        switch self {
+        // Matched whatever their case, as each collector has its own.
+        case .category: areSame(a, b)
+        // Ready and idle read as one.
+        case .state: a == b || Set([a, b]) == [SessionState.ready.rawValue, SessionState.idle.rawValue]
+        default: Letters(a) == Letters(b)
+        }
+    }
+}
+
+/// What a filter says of one value.
+public enum Choice: Sendable {
+    case any, only, not
+
+    /// After a tap.
+    public var next: Choice {
+        switch self {
+        case .any: .only
+        case .only: .not
+        case .not: .any
+        }
+    }
+}
+
+public struct FilterValue: Hashable, Sendable {
+    public var value: String
+    /// Chosen before, and nothing has it now.
+    public var isGone: Bool
+
+    public init(value: String, isGone: Bool) {
+        self.value = value
+        self.isGone = isGone
+    }
+}
+
+extension SessionFilter {
+    public func choice(of field: FilterField, _ value: String) -> Choice {
+        let chosen = self[keyPath: field.path]
+        if chosen.exclude.contains(where: { field.isSame($0, value) }) { return .not }
+        return chosen.include.contains { field.isSame($0, value) } ? .only : .any
+    }
+
+    public mutating func choose(_ field: FilterField, _ value: String, _ choice: Choice) {
+        func values(_ values: [String], isIn: Bool) -> [String] {
+            values.filter { !field.isSame($0, value) } + (isIn ? [value] : [])
+        }
+        let chosen = self[keyPath: field.path]
+        self[keyPath: field.path] = Field(
+            include: values(chosen.include, isIn: choice == .only),
+            exclude: values(chosen.exclude, isIn: choice == .not))
+    }
+}
+
+/// What a filter can be made of now.
+public struct FilterValues: Hashable, Sendable {
+    private let known: [FilterField: [String]]
+
+    public init(sessions: some Collection<Session>, categories: Categories) {
+        func values(_ of: (Session) -> String) -> [String] {
+            // The one thing here that follows the language of the system, as on the desktop.
+            sessions.map(of).distinct { Letters($0) }.sorted { a, b in
+                let order = a.localizedCompare(b)
+                return order == .orderedSame ? Letters(a) < Letters(b) : order == .orderedAscending
+            }
+        }
+        known = [
+            // Idle takes a finished turn too.
+            .state: SessionState.allCases.filter { $0 != .ready }.sorted { $0.rank < $1.rank }.map(\.rawValue),
+            .status: StatusKind.allCases.map(\.rawValue),
+            .category: categories.categories.map(\.name) + [""],
+            .project: values(\.project),
+            .machine: values(\.machine),
+            .account: values(\.account),
+            .agent: values(\.agent),
+        ]
+    }
+
+    /// Those of the field that there are, and after them the ones that the filter names, or that are
+    /// in `seen`, which nothing has any more.
+    public func values(of field: FilterField, in filter: SessionFilter, seen: [String] = []) -> [FilterValue] {
+        var values = known[field, default: []].map { FilterValue(value: $0, isGone: false) }
+        let chosen = filter[keyPath: field.path]
+        for value in chosen.include + chosen.exclude + seen
+        where !values.contains(where: { field.isSame($0.value, value) }) {
+            values.append(FilterValue(value: value, isGone: true))
+        }
+        return values
+    }
+
+    /// The agent only counts once there are several.
+    public func offers(_ field: FilterField, in filter: SessionFilter) -> Bool {
+        field != .agent || known[field, default: []].count > 1 || filter[keyPath: field.path] != SessionFilter.Field()
+    }
+}
+
+extension Categories {
+    /// The names of categories that the filter asks for and that the collector does not have.
+    public func missing(from filter: SessionFilter) -> [String] {
+        filter.category.include.filter { name in !name.isEmpty && !categories.contains { areSame($0.name, name) } }
+    }
+}
+
+extension SessionFilter {
+    /// The ages that a filter can have, with its own, which another version can have written.
+    public var ages: [Duration] {
+        ([0, 1, 4, 24, 3 * 24, 7 * 24, 30 * 24].map { .seconds($0 * 3600) } + [maxAge]).distinct { $0 }.sorted()
+    }
+}
+
+/// The groups of a view, outermost first.
+extension [GroupLevel] {
+    /// What the level at `depth` can be: what those outside it do not have.
+    public func choices(at depth: Int) -> [GroupLevel] {
+        GroupLevel.allCases.filter { !prefix(depth).contains($0) }
+    }
+
+    /// With `level` at `depth`, from where it was further in. Nil ends the groups there.
+    public func with(_ level: GroupLevel?, at depth: Int) -> [GroupLevel] {
+        guard let level else { return Array(prefix(depth)) }
+        return (prefix(depth) + [level] + dropFirst(depth + 1)).distinct { $0 }
+    }
+}
