@@ -278,7 +278,7 @@ iOS ends the app's connection soon after you leave it, so nothing comes from it 
 3. Install ntfy from the App Store. In its settings, enter as the default server exactly what `base-url` has, and subscribe to a topic with a name of your choice.
 4. On the primary collector's computer, open **Settings…** in the menu of its icon. On the page **Notifications**, enter the topic's address under **Address for ntfy**, such as `https://ntfy.example/topic`, and a token if your server asks for one.
 
-A notice that says only "New message" means that the device could not reach your server. What is sent is in [collector.md](collector.md#ntfy).
+A tap on a notice opens its session in High Raven, which has to show the collector that the session is on. A notice that says only "New message" means that the device could not reach your server. What is sent is in [collector.md](collector.md#ntfy).
 
 ### A newer version, and removal
 

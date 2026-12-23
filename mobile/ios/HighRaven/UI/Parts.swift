@@ -77,11 +77,13 @@ struct OtherButton: View {
 /// To the page of this app in the settings. iPadOS 17 may open another one, so the way there is in
 /// words too, wherever this is.
 struct SettingsButton: View {
+    var text = "Open the settings"
+    var page = UIApplication.openSettingsURLString
     @Environment(\.openURL) private var openURL
 
     var body: some View {
-        OtherButton("Open the settings") {
-            if let link = URL(string: UIApplication.openSettingsURLString) { openURL(link) }
+        OtherButton(text) {
+            if let link = URL(string: page) { openURL(link) }
         }
     }
 }

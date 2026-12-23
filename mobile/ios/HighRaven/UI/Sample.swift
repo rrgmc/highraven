@@ -13,6 +13,7 @@
         case notPaired, noAnswer, notAllowed, removed, moved
         case collectors, pair, cameraRefused, offer, connecting, compare, confirmed, localNetwork, failed, paired
         case scan, choice
+        case noticeQuestion, notices, noticesNotAsked, noticesRefused, licenses, license
 
         static var asked: Sample? { UserDefaults.standard.string(forKey: "sample").flatMap(Sample.init) }
 
@@ -94,7 +95,13 @@
                         .moved(to: NamedCollector(name: "Laptop", fingerprint: SampleBoard.home.fingerprint))))
             case .choice:
                 sheet { SymbolsPage(look: SymbolLook(state: true)) { _ in } }
-            case .collectors: sheet { CollectorsPage(collectors: Self.several) }
+            case .collectors: sheet { CollectorsPage(collectors: Self.several, permission: .allowed) }
+            case .noticeQuestion: sheet { NoticeQuestionPage(ask: {}, later: {}) }
+            case .notices: sheet { NoticesPage(permission: .allowed) {} }
+            case .noticesNotAsked: sheet { NoticesPage(permission: .canAsk) {} }
+            case .noticesRefused: sheet { NoticesPage(permission: .refused) {} }
+            case .licenses: sheet { LicensesPage { _ in } }
+            case .license: sheet { LicensePage(license: .icons) }
             case .pair: sheet { page(.nothing) }
             case .cameraRefused: sheet { page(.nothing, isCameraRefused: true) }
             case .offer: sheet { page(.nothing, offered: Self.target) }

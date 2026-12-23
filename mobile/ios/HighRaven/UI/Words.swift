@@ -7,6 +7,7 @@ import Meaning
 
 /// Where a person allows the local network. The system asks once, and never again after a no.
 let localNetworkPlace = "Settings > Privacy & Security > Local Network"
+let noticesPlace = "Settings > Notifications > High Raven"
 let cameraPlace = "Settings > Privacy & Security > Camera"
 
 extension LinkState {
@@ -67,6 +68,17 @@ extension PairingFailure {
             "This device could not store what it needs, so it was not paired. Look that it has space left."
         case .failed:
             "The collector gave an answer that this app does not understand. Update both, then try again."
+        }
+    }
+}
+
+extension NoticePermission {
+    /// Of the line that leads to the page of the notifications.
+    var words: String {
+        switch self {
+        case .allowed: "While High Raven is open"
+        case .canAsk: "Not allowed yet"
+        case .refused: "Not allowed"
         }
     }
 }

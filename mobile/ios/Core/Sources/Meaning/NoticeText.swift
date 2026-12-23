@@ -5,6 +5,12 @@
 ///
 /// On Android it is in the package `notices`.
 public enum NoticeText {
+    /// Those with a heading.
+    public static let kinds = [
+        "needs_input", "may_need_input", "error", "stuck", "ci_failed", "pr_merged", "pr_blocked", "ready_to_merge",
+        "all_merged", "not_landed",
+    ]
+
     /// Empty for a kind that this version does not know.
     public static func heading(kind: String) -> String {
         switch kind {
@@ -39,5 +45,32 @@ public enum NoticeText {
         let about = asked.isEmpty ? Texts.reason(notice.status) : asked
         if about.isEmpty { return place }
         return place.isEmpty ? about : "\(about) (\(place))"
+    }
+}
+
+/// Whether the notice is about its pull requests, and not about the session's own work.
+public func isAboutPulls(_ kind: String) -> Bool {
+    ["ci_failed", "pr_merged", "pr_blocked", "ready_to_merge", "all_merged", "not_landed"].contains(kind)
+}
+
+/// Whether what a notice told of is over, by what the collector says of its `session` now: nil for one that
+/// is archived or gone. What only tells of something that happened is never over by itself.
+public func isSettled(_ kind: String, _ session: Session?) -> Bool {
+    guard let session else { return true }
+    func isNoMore(_ what: StatusKind) -> Bool {
+        switch session.status.kind {
+        // A question comes before a pull request, which may be as it was behind it.
+        case what, .needsYou, .unknown: false
+        default: session.statusAfterWork?.kind != what
+        }
+    }
+    return switch kind {
+    case "needs_input", "may_need_input": session.state != .needsInput && !session.asksMeanwhile
+    case "error": session.state != .error
+    case "stuck": !session.isStuck
+    case "ci_failed", "pr_blocked": isNoMore(.pullBlocked)
+    case "ready_to_merge": isNoMore(.readyToMerge)
+    case "not_landed": isNoMore(.notLanded)
+    default: false
     }
 }

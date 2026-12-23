@@ -1,0 +1,56 @@
+import Meaning
+import TestSupport
+import Testing
+
+/// The same examples as those of Android, in SettledTest.kt.
+@Suite struct SettledTests {
+    private func session(_ state: SessionState, _ status: StatusKind = .unknown, after: StatusKind? = nil) -> Session {
+        changed(Session(id: "claude:1")) {
+            $0.state = state
+            $0.status = SessionStatus(status)
+            $0.statusAfterWork = after.map { SessionStatus($0) }
+        }
+    }
+
+    @Test(arguments: ["needs_input", "all_merged", "from_the_future"])
+    func aSessionThatIsArchivedOrGoneSettlesEverything(_ kind: String) { #expect(isSettled(kind, nil)) }
+
+    @Test(arguments: ["needs_input", "may_need_input"])
+    func anAnswerSettlesAQuestion(_ kind: String) {
+        #expect(!isSettled(kind, session(.needsInput)))
+        // It asked, and goes on without the answer for now.
+        #expect(!isSettled(kind, changed(session(.background)) { $0.needs = Needs() }))
+        #expect(isSettled(kind, session(.working)))
+        #expect(isSettled(kind, session(.ended)))
+    }
+
+    @Test func errorsAndStuckOnes() {
+        #expect(!isSettled("error", session(.error)))
+        #expect(isSettled("error", session(.working)))
+        #expect(!isSettled("stuck", changed(session(.working)) { $0.isStuck = true }))
+        #expect(isSettled("stuck", session(.working)))
+    }
+
+    @Test(arguments: [
+        ("ci_failed", StatusKind.pullBlocked), ("pr_blocked", .pullBlocked), ("ready_to_merge", .readyToMerge),
+        ("not_landed", .notLanded),
+    ])
+    func aPullRequestIsSettledOnceItsTroubleIsNoStatusAnyMore(_ kind: String, _ status: StatusKind) {
+        #expect(!isSettled(kind, session(.ready, status)))
+        // Still there beside the work, or behind a question.
+        #expect(!isSettled(kind, session(.working, .working, after: status)))
+        #expect(!isSettled(kind, session(.needsInput, .needsYou)))
+        #expect(!isSettled(kind, session(.ready)))
+        #expect(isSettled(kind, session(.ready, .merged)))
+        #expect(isSettled(kind, session(.working, .working)))
+    }
+
+    @Test(arguments: ["pr_merged", "all_merged", "from_the_future"])
+    func whatOnlyHappenedStays(_ kind: String) { #expect(!isSettled(kind, session(.ended, .ended))) }
+
+    @Test func everyKindHasAHeading() {
+        for kind in NoticeText.kinds { #expect(!NoticeText.heading(kind: kind).isEmpty) }
+        #expect(!isAboutPulls("needs_input"))
+        #expect(isAboutPulls("pr_blocked"))
+    }
+}

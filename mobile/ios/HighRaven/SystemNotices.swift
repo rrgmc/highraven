@@ -1,0 +1,126 @@
+import Board
+import Foundation
+import Meaning
+import UserNotifications
+
+/// The notifications as iOS has them, and the taps on them.
+@MainActor
+final class SystemNotices: NSObject, NoticeSystem {
+    /// There is one, as the system has one place for the app's notifications.
+    static let shared = SystemNotices()
+
+    private nonisolated static let collector = "collector"
+    private nonisolated static let session = "session"
+    private nonisolated static let kind = "kind"
+    /// Of a kind that this version does not know.
+    private nonisolated static let otherKind = "other"
+
+    /// Opens a session after a tap. A tap that started the app waits for it.
+    var onTap: ((SessionTarget) -> Void)? {
+        didSet {
+            guard let onTap, let waiting else { return }
+            self.waiting = nil
+            onTap(waiting)
+        }
+    }
+
+    private var waiting: SessionTarget?
+    private var center: UNUserNotificationCenter { .current() }
+
+    /// Before the app has started, or the system does not tell of the tap that started it.
+    func start() {
+        center.delegate = self
+        center.setNotificationCategories(Self.categories)
+    }
+
+    func permission() async -> NoticePermission {
+        switch await center.notificationSettings().authorizationStatus {
+        case .notDetermined: .canAsk
+        case .denied: .refused
+        default: .allowed
+        }
+    }
+
+    /// The system's question. It answers at once when it was asked before.
+    func ask() async {
+        _ = try? await center.requestAuthorization(options: [.alert, .sound])
+    }
+
+    // What the desk needs.
+
+    func show(_ notice: CollectorNotice) async {
+        let request = UNNotificationRequest(
+            identifier: ShownNotice(notice).id, content: Self.content(of: notice), trigger: nil)
+        // Without the permission the system refuses it.
+        try? await center.add(request)
+    }
+
+    func shown() async -> [ShownNotice] {
+        await center.deliveredNotifications().compactMap { Self.notice(of: $0.request.content) }
+    }
+
+    func takeBack(_ ids: [String]) { center.removeDeliveredNotifications(withIdentifiers: ids) }
+
+    // What a notification has in it.
+
+    /// Where the system hides what is in a notification, as on a locked screen, it shows only these words.
+    private static var categories: Set<UNNotificationCategory> {
+        func category(_ id: String, _ words: String) -> UNNotificationCategory {
+            UNNotificationCategory(
+                identifier: id, actions: [], intentIdentifiers: [], hiddenPreviewsBodyPlaceholder: words)
+        }
+        return Set(NoticeText.kinds.map { category($0, NoticeText.heading(kind: $0)) })
+            .union([category(otherKind, "News of a session")])
+    }
+
+    static func content(of notice: CollectorNotice) -> UNNotificationContent {
+        let about = notice.notice
+        let content = UNMutableNotificationContent()
+        content.title = NoticeText.title(about)
+        content.body = NoticeText.body(about)
+        content.sound = .default
+        content.categoryIdentifier = NoticeText.kinds.contains(about.kind) ? about.kind : otherKind
+        // The system puts those of one kind together.
+        content.threadIdentifier = isAboutPulls(about.kind) ? "pulls" : "waits"
+        content.userInfo = [collector: notice.collector.text, session: about.sessionId, kind: about.kind]
+        return content
+    }
+
+    nonisolated static func notice(of content: UNNotificationContent) -> ShownNotice? {
+        func text(_ key: String) -> String? { content.userInfo[key] as? String }
+        guard let collector = text(collector).flatMap(Fingerprint.init(text:)), let session = text(session),
+            let kind = text(kind)
+        else { return nil }
+        return ShownNotice(collector: collector, sessionId: session, kind: kind)
+    }
+
+    /// Nil for one that is about no session: the app just opens.
+    nonisolated static func target(of content: UNNotificationContent) -> SessionTarget? {
+        guard let notice = notice(of: content), isSessionId(notice.sessionId) else { return nil }
+        return SessionTarget(notice.sessionId, of: notice.collector)
+    }
+
+    private func tapped(_ target: SessionTarget) {
+        if let onTap { onTap(target) } else { waiting = target }
+    }
+}
+
+extension SystemNotices: UNUserNotificationCenterDelegate {
+    /// While the app is open the system shows nothing by itself.
+    nonisolated func userNotificationCenter(
+        _ center: UNUserNotificationCenter, willPresent notification: UNNotification
+    ) async -> UNNotificationPresentationOptions { [.banner, .list, .sound] }
+
+    /// The system takes the notification away.
+    nonisolated func userNotificationCenter(
+        _ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
+        withCompletionHandler done: @escaping () -> Void
+    ) {
+        if response.actionIdentifier == UNNotificationDefaultActionIdentifier,
+            let target = Self.target(of: response.notification.request.content)
+        {
+            Task { @MainActor in self.tapped(target) }
+        }
+        done()
+    }
+}
