@@ -73,7 +73,8 @@ highraven_add_library(highraven_ui
     sessions/IconPicker.cpp sessions/IconPicker.h
     sessions/OpenPlan.cpp sessions/OpenPlan.h
     sessions/PanelSettingsDialog.cpp sessions/PanelSettingsDialog.h
-    sessions/PillLookDialog.cpp sessions/PillLookDialog.h
+    sessions/PillLookEditor.cpp sessions/PillLookEditor.h
+    sessions/PillsDialog.cpp sessions/PillsDialog.h
     sessions/SessionCommands.cpp sessions/SessionCommands.h
     sessions/SessionDetails.cpp sessions/SessionDetails.h
     sessions/SessionWindows.cpp sessions/SessionWindows.h

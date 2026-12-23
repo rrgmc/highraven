@@ -707,6 +707,9 @@ private slots:
         QVERIFY(actionOf(*menu, "Home (main)")->isChecked());
         QVERIFY(!menu->findChild<QAction *>("reconnect"));
         QVERIFY(menu->findChild<QAction *>("nameAccounts"));
+        QTRY_VERIFY(live->data().hasLooks());
+        emit menu->aboutToShow();
+        QVERIFY(menu->findChild<QAction *>("customizePills"));
         // The main one answers, so it asks.
         answerNext(false);
         actionOf(*menu, "The office")->trigger();

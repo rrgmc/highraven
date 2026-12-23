@@ -87,11 +87,19 @@ void PillLooks::set(const QString &field, const QString &value, const PillLook &
         m_looks.insert({field, value}, look);
 }
 
+QList<ChosenLook> PillLooks::all() const
+{
+    QList<ChosenLook> all;
+    for (auto it = m_looks.cbegin(); it != m_looks.cend(); ++it)
+        all.append({it.key().first, it.key().second, *it});
+    return all;
+}
+
 QJsonArray PillLooks::toJson() const
 {
     QJsonArray array;
-    for (auto it = m_looks.cbegin(); it != m_looks.cend(); ++it)
-        array.append(ChosenLook{it.key().first, it.key().second, *it}.toJson());
+    for (const ChosenLook &chosen : all())
+        array.append(chosen.toJson());
     return array;
 }
 
