@@ -30,13 +30,13 @@ concurrency:
 
 jobs:
   check:
-    uses: RangelReale/personal-ai-rules/.github/workflows/release-check.yml@v1.8.0
+    uses: RangelReale/personal-ai-rules/.github/workflows/release-check.yml@v1.9.1
     with:
       version-files: CMakeLists.txt
 
   windows:
     needs: check
-    uses: RangelReale/personal-ai-rules/.github/workflows/cpp-release.yml@v1.8.0
+    uses: RangelReale/personal-ai-rules/.github/workflows/cpp-release.yml@v1.9.1
     with:
       version: ${{ needs.check.outputs.version }}
       # windows-2025, as in ci.yml: a promotion then tests on what the release runs on. The larger
@@ -305,7 +305,7 @@ jobs:
     needs: [check, windows, linux, macos-sign, android-sign]
     permissions:
       contents: write
-    uses: RangelReale/personal-ai-rules/.github/workflows/release-publish.yml@v1.8.0
+    uses: RangelReale/personal-ai-rules/.github/workflows/release-publish.yml@v1.9.1
     with:
       tag: ${{ needs.check.outputs.tag }}
       version: ${{ needs.check.outputs.version }}
