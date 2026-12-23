@@ -780,6 +780,8 @@ void SessionParts::addStep(RowLine &line, const Session &session, Time now)
     if (!step)
         return;
     const QString toolTip = tasksToolTip(session, now);
+    if (RowPart *icon = line.icon(icons::Icon::Tasks, Look::SmallFaint))
+        icon->toolTip = toolTip;
     // The step and its time may be long over: the agent may have lost its list.
     const bool mayBeOver = session.tasksMayBeOutOfDate();
     if (RowPart *progress =

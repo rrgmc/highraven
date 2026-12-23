@@ -175,6 +175,17 @@ void draw(QPainter *p, Icon which)
         p->drawEllipse(QPointF(8, 8), 5.4, 5.4);
         dot(p, QPointF(8, 8), 2.2);
         break;
+    case Icon::Tasks: // a list with one done and one to do
+        p->drawPolyline(line({{2, 4.6}, {3.6, 6.2}, {6.4, 2.8}}));
+        p->drawLine(QPointF(9, 4.6), QPointF(14, 4.6));
+        p->drawEllipse(QPointF(4.2, 11.6), 1.7, 1.7);
+        p->drawLine(QPointF(9, 11.6), QPointF(14, 11.6));
+        break;
+    case Icon::Summary: // a paragraph
+        p->drawLine(QPointF(2.4, 3.8), QPointF(13.6, 3.8));
+        p->drawLine(QPointF(2.4, 8), QPointF(13.6, 8));
+        p->drawLine(QPointF(2.4, 12.2), QPointF(8.6, 12.2));
+        break;
     case Icon::Pin: // a push pin
         p->drawLine(QPointF(5.4, 2.2), QPointF(10.6, 2.2));
         p->drawPolygon(
