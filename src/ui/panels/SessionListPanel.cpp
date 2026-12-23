@@ -71,6 +71,7 @@ SessionListPanel::SessionListPanel(const PanelServices &services, QWidget *paren
     connect(&services.data, &CollectorData::clockTicked, this, repaint);
     connect(&services.data, &CollectorData::stateChanged, this, repaint);
     connect(&services.data, &CollectorData::symbolLookChanged, this, repaint);
+    connect(&services.data, &CollectorData::titlesBelowChanged, m_view, &RowListView::placeAgain);
     connect(&services.data, &CollectorData::looksChanged, this, repaint);
     // One row can make the columns of all wider.
     connect(m_model, &RowModel::updated, this, repaint);
@@ -78,7 +79,10 @@ SessionListPanel::SessionListPanel(const PanelServices &services, QWidget *paren
 
 void SessionListPanel::setSettings(const QJsonObject &settings)
 {
+    const auto hadTitlesBelow = m_model->settings().titlesBelow;
     m_model->setSettings(SessionListSettings::fromJson(settings));
+    if (m_model->settings().titlesBelow != hadTitlesBelow)
+        m_view->placeAgain();
     applyFilter(); // it may do without the dashboard's now
     updateState();
 }

@@ -23,6 +23,9 @@ public:
     // Opens the address of a pull request in the browser. A test puts its own here.
     void setOpenLink(std::function<void(const QUrl &)> open) { m_openLink = std::move(open); }
 
+    // For another height of the same rows. What is at the top stays there.
+    void placeAgain();
+
     QSize minimumSizeHint() const override { return {60, 40}; }
     QSize sizeHint() const override { return {320, 240}; }
 

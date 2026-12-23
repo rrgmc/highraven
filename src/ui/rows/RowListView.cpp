@@ -74,6 +74,13 @@ void RowListView::restore()
     bar->setValue(bar->value() + visualRect(m_model->index(row)).top() - m_topOffset);
 }
 
+void RowListView::placeAgain()
+{
+    remember();
+    doItemsLayout();
+    restore();
+}
+
 QUrl RowListView::linkAt(const QPoint &position) const
 {
     const QModelIndex index = indexAt(position);

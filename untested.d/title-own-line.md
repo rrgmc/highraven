@@ -1,0 +1,1 @@
+- windows: the title on a line of its own was never built there. Look at `tst_sessionsymbols` (`titleBelow`, `placesOfTheRows`), `tst_sessionrows` (`heights`) and the pictures `sessions-title-below*`.

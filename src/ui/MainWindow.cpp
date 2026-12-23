@@ -656,8 +656,10 @@ void MainWindow::useTray(TrayPlace place, std::unique_ptr<GlobalHotkey> key,
         showMinimized();
     });
     d->settings = UiSettings::load(d->settingsFile());
-    if (d->services.data)
+    if (d->services.data) {
         d->services.data->setSymbolLook(d->settings.symbols);
+        d->services.data->setTitlesBelow(d->settings.titlesBelow);
+    }
     if (d->services.data && desktop::macLook()) {
         d->dock = new DockCounter(*d->services.data, this);
         connect(d->dock, &DockCounter::changed, this, &desktop::setDockCounts);
@@ -913,8 +915,10 @@ void MainWindow::showSettings()
                 }
             }
             d->settings = settings;
-            if (d->services.data)
+            if (d->services.data) {
                 d->services.data->setSymbolLook(settings.symbols);
+                d->services.data->setTitlesBelow(settings.titlesBelow);
+            }
             if (d->dock)
                 d->dock->setCounts(settings.dock);
             QString error;

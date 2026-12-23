@@ -834,7 +834,11 @@ struct Pictures {
         auto *panel = window.findChild<SessionListPanel *>();
         panel->setSettings({{"group", QJsonArray()}, {"summaries", false}});
         take(window, "sessions-second-status");
+        panels.data.setTitlesBelow(true);
+        take(window, "sessions-title-below");
         window.resize(560, 800);
+        take(window, "sessions-title-below-narrow");
+        panels.data.setTitlesBelow(false);
         take(window, "sessions-second-status-narrow");
         panels.data.setSymbolLook({.state = true, .status = true});
         take(window, "sessions-symbols-narrow");
