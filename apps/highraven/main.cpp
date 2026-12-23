@@ -11,6 +11,7 @@
 #include "platform/core/OldNames.h"
 #include "platform/core/StartOptions.h"
 #include "platform/core/StopSignals.h"
+#include "platform/core/SystemChanges.h"
 #include "platform/gui/Desktop.h"
 #include "platform/gui/GlobalHotkey.h"
 #include "platform/gui/GuiApplication.h"
@@ -18,6 +19,7 @@
 #include "platform/notify/Notifier.h"
 #include "secure/Tls.h"
 #include "ui/MainWindow.h"
+#include "ui/UpdateNotifier.h"
 #include "ui/data/CollectorData.h"
 #include "ui/data/PairedChoice.h"
 #include "ui/panels/DataPanelTypes.h"
@@ -227,6 +229,13 @@ int main(int argc, char *argv[])
     notices.start();
     window.useTray(systemTray(), std::make_unique<GlobalHotkey>(), std::make_unique<GlobalHotkey>(),
                    systemAutostart(paths, App::Ui), &notices);
+    UpdateNotifier updates({.file = paths.dataFolder(App::Ui) + QStringLiteral("/updates.json"),
+                            .isOn = [&window] { return window.checksForUpdates(); }},
+                           &window);
+    QObject::connect(&window, &MainWindow::checkForUpdatesRequested, &updates,
+                     &UpdateNotifier::checkNow);
+    if (maySetUpSystem()) // a test never asks GitHub
+        updates.start();
     window.start(startHidden);
     if (!session.isEmpty())
         sessions.open(session);

@@ -370,6 +370,23 @@ private slots:
         QVERIFY(QApplication::quitOnLastWindowClosed());
     }
 
+    void checkForUpdatesSetting()
+    {
+        start(allOff);
+        QVERIFY(window->checksForUpdates());
+        QTimer::singleShot(0, this, [this] {
+            auto *dialog = window->findChild<SettingsDialog *>();
+            dialog->findChild<QCheckBox *>("checkForUpdates")->click();
+            dialog->findChild<QDialogButtonBox *>()->button(QDialogButtonBox::Ok)->click();
+        });
+        window->showSettings();
+        QVERIFY(!window->checksForUpdates());
+        QVERIFY(!UiSettings::load(file()).checkForUpdates);
+        QSignalSpy asked(window.get(), &MainWindow::checkForUpdatesRequested);
+        window->findChild<QAction *>("checkForUpdates")->trigger();
+        QCOMPARE(asked.count(), 1);
+    }
+
     void startAtSignInSetting()
     {
         // Without an Autostart (a test copy), the switch is disabled.

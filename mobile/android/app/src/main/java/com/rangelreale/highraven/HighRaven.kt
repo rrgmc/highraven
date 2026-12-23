@@ -20,6 +20,8 @@ import com.rangelreale.highraven.store.ViewList
 import com.rangelreale.highraven.system.LocalNetwork
 import com.rangelreale.highraven.system.hasNetwork
 import com.rangelreale.highraven.system.networkChanges
+import com.rangelreale.highraven.updates.ManifestSource
+import com.rangelreale.highraven.updates.Updates
 import java.io.IOException
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CoroutineScope
@@ -59,6 +61,8 @@ class HighRaven : Application() {
         private set
     lateinit var settings: AppSettings
         private set
+    lateinit var updates: Updates
+        private set
     lateinit var session: SessionDesk
         private set
     lateinit var marks: SessionMarks
@@ -83,6 +87,8 @@ class HighRaven : Application() {
             if (folder.resolve("collectors.json").exists()) null else ViewList.activityView(getString(R.string.type_activity))
         }
         settings = AppSettings(folder.resolve("settings.json"))
+        val version = packageManager.getPackageInfo(packageName, 0).versionName ?: Updates.UNVERSIONED
+        updates = Updates(scope, folder.resolve("updates.json"), version, fetch = ManifestSource(version)::fetch)
         session = SessionDesk(scope, board)
         marks = SessionMarks(scope, board, session::tryAgain)
         scope.launch {
@@ -95,7 +101,10 @@ class HighRaven : Application() {
         }
         ProcessLifecycleOwner.get().lifecycle.addObserver(
             object : DefaultLifecycleObserver {
-                override fun onStart(owner: LifecycleOwner) = show(true)
+                override fun onStart(owner: LifecycleOwner) {
+                    show(true)
+                    updates.appOpened()
+                }
 
                 // The system ends the connections of an app some seconds after one leaves it.
                 override fun onStop(owner: LifecycleOwner) = show(false)

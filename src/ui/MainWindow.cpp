@@ -429,6 +429,11 @@ void MainWindow::Private::buildMenus()
     addMacWindowMenu(q);
 
     QMenu *help = q->menuBar()->addMenu(MainWindow::tr("&Help"));
+    QAction *updates = action(MainWindow::tr("Check for Updates..."), {},
+                              [this] { emit q->checkForUpdatesRequested(); });
+    updates->setObjectName(QStringLiteral("checkForUpdates"));
+    updates->setMenuRole(QAction::ApplicationSpecificRole); // on macOS below About
+    help->addAction(updates);
     aboutAction = action(MainWindow::tr("About High Raven"), {}, [this] { about(); });
     aboutAction->setMenuRole(QAction::AboutRole);
     help->addAction(aboutAction);
@@ -935,6 +940,11 @@ void MainWindow::showSettings()
         },
         this);
     dialog.exec();
+}
+
+bool MainWindow::checksForUpdates() const
+{
+    return d->settings.checkForUpdates;
 }
 
 QString MainWindow::current() const

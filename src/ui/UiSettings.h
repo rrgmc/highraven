@@ -20,6 +20,7 @@ struct UiSettings {
     SymbolLook symbols = {};     // in every session list
     bool titlesBelow = false;    // there too: the titles on a line of their own
     DockCounts dock = DockCounts::standard();
+    bool checkForUpdates = true; // at most once a day
 
     // The icon is there only while something hides to it.
     bool needsTray() const { return closeToTray || minimiseToTray || !globalKey.isEmpty(); }
