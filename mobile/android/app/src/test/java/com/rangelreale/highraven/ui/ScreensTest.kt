@@ -183,6 +183,17 @@ class ScreensTest {
         pill("Machine: laptop").assertDoesNotExist()
     }
 
+    @Test
+    fun thePillsAreInTheOrderOfTheDesktop() {
+        val placed = session("""{"id": "claude:1", "title": "One", "project": "a", "machine": "b", "account": "c"}""")
+        show { SessionRow(placed, SessionListSettings(group = emptyList()), Instant.EPOCH, {}) }
+        val places = listOf("Project: a", "Account: c", "Machine: b").map {
+            compose.onNodeWithContentDescription(it, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot.left
+        }
+        assertEquals(places.sorted(), places)
+        assertEquals(3, places.distinct().size)
+    }
+
     // A letter has its real width only so.
     @GraphicsMode(GraphicsMode.Mode.NATIVE)
     @Test

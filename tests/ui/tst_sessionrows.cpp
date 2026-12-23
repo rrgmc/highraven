@@ -122,8 +122,14 @@ private slots:
         session.tokens.reset();
         QVERIFY(!partsOf(RowPart::Kind::Badge).front().isGuess);
         QCOMPARE(partsOf(RowPart::Kind::Badge).front().text, QStringLiteral("Needs input"));
-        QCOMPARE(partsOf(RowPart::Kind::Pill).front().icon, icons::Icon::AgentClaude);
-        QVERIFY(partsOf(RowPart::Kind::Pill).front().toolTip.startsWith("Agent: Claude Code"));
+        const auto agentPill = [&] {
+            const std::vector<RowPart> pills = partsOf(RowPart::Kind::Pill);
+            const auto found = std::ranges::find_if(
+                pills, [](const RowPart &pill) { return pill.toolTip.startsWith("Agent: "); });
+            return found == pills.end() ? RowPart{} : *found;
+        };
+        QCOMPARE(agentPill().icon, icons::Icon::AgentClaude);
+        QVERIFY(agentPill().toolTip.startsWith("Agent: Claude Code"));
         QCOMPARE(dashes(), QStringList());
 
         session.agent = "codex";
@@ -135,8 +141,8 @@ private slots:
         QVERIFY(badge.isGuess);
         QCOMPARE(badge.text, QStringLiteral("May need you"));
         QVERIFY(badge.toolTip.contains("This is a guess: Known from the agent's process"));
-        QCOMPARE(partsOf(RowPart::Kind::Pill).front().icon, icons::Icon::AgentCodex);
-        QCOMPARE(partsOf(RowPart::Kind::Pill).front().text, QStringLiteral("Codex"));
+        QCOMPARE(agentPill().icon, icons::Icon::AgentCodex);
+        QCOMPARE(agentPill().text, QStringLiteral("Codex"));
         QCOMPARE(dashes(), QStringList{"No use of tokens from Codex"});
 
         session.tokens.emplace().context = 31000;
@@ -158,7 +164,7 @@ private slots:
         session.state = SessionState::Unknown;
         session.stateConfidence = Confidence::NotSaid;
         QVERIFY(partsOf(RowPart::Kind::Badge).front().toolTip.contains("Nothing has said yet"));
-        QCOMPARE(partsOf(RowPart::Kind::Pill).front().icon, icons::Icon::Agent);
+        QCOMPARE(agentPill().icon, icons::Icon::Agent);
         panel->setSettings({{"group", QJsonArray{"agent"}}});
         QCoreApplication::processEvents();
         for (const RowPart &pill : partsOf(RowPart::Kind::Pill))
@@ -354,14 +360,14 @@ private slots:
 
         const std::vector<RowPart> wide = pillsAt(1400);
         QCOMPARE(wide.size(), size_t(4));
-        QCOMPARE(wide[0].text, QStringLiteral("Claude Code"));
-        QVERIFY(wide[0].toolTip.startsWith("Agent: Claude Code"));
-        QCOMPARE(wide[1].text, session.project);
-        QCOMPARE(wide[1].toolTip, QStringLiteral("Project: ") + session.project);
-        QCOMPARE(wide[2].toolTip, QStringLiteral("Machine: laptop"));
-        QCOMPARE(wide[3].toolTip, QStringLiteral("Account: work"));
+        QCOMPARE(wide[0].text, session.project);
+        QCOMPARE(wide[0].toolTip, QStringLiteral("Project: ") + session.project);
+        QCOMPARE(wide[1].toolTip, QStringLiteral("Account: work"));
+        QCOMPARE(wide[2].text, QStringLiteral("Claude Code"));
+        QVERIFY(wide[2].toolTip.startsWith("Agent: Claude Code"));
+        QCOMPARE(wide[3].toolTip, QStringLiteral("Machine: laptop"));
 
-        const QStringList names{"Claude Code", session.project, session.machine, session.account};
+        const QStringList names{session.project, session.account, "Claude Code", session.machine};
         bool hasLeftOneOut = false;
         bool hasCutOne = false;
         bool hasOnlyIcon = false;
@@ -374,13 +380,13 @@ private slots:
                 if (part.kind == RowPart::Kind::Icon && part.icon != icons::Icon::Branch) {
                     hasOnlyIcon = true;
                     QVERIFY(pills.empty());
-                    QCOMPARE(part.icon, icons::Icon::AgentClaude);
-                    QVERIFY(part.toolTip.startsWith("Agent: Claude Code"));
+                    QCOMPARE(part.icon, icons::Icon::Project);
+                    QCOMPARE(part.toolTip, QStringLiteral("Project: ") + session.project);
                 }
             }
-            if (pills.size() == 4 && pills[1].rect.width() < wide[1].rect.width()) {
+            if (pills.size() == 4 && pills[0].rect.width() < wide[0].rect.width()) {
                 hasCutOne = true;
-                QVERIFY(pills[1].rect.width() >= pills[2].rect.width());
+                QVERIFY(pills[0].rect.width() >= pills[1].rect.width());
             }
             for (size_t i = 0; i < pills.size(); ++i) {
                 QCOMPARE(pills[i].text, names.at(qsizetype(i)));
@@ -466,9 +472,9 @@ private slots:
         const int whole = pillOf(second, "Machine: ")->rect.width();
         for (const RowPart &part : second) { // the numbers are after them, and the title before
             if (part.kind == RowPart::Kind::Meter)
-                QVERIFY(part.rect.left() > pillOf(second, "Account: ")->rect.right());
+                QVERIFY(part.rect.left() > pillOf(second, "Machine: ")->rect.right());
             if (part.text == "Second")
-                QVERIFY(part.rect.right() < pillOf(second, "Agent: ")->rect.left());
+                QVERIFY(part.rect.right() < pillOf(second, "Project: ")->rect.left());
         }
 
         // From wide to less so: the meter goes, the context, the time, and only then the pills.

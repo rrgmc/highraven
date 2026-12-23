@@ -228,7 +228,6 @@ private fun Place(session: Session, settings: SessionListSettings) {
     fun unless(level: GroupLevel, field: Field, text: String) = (field to text).takeIf { text.isNotEmpty() && level !in settings.group }
     val fields = listOfNotNull(
         unless(GroupLevel.Project, Field.Project, session.project),
-        unless(GroupLevel.Machine, Field.Machine, session.machine),
         unless(GroupLevel.Account, Field.Account, session.account),
     )
     val category = session.category.takeIf { it.id != 0L && GroupLevel.Category !in settings.group }
@@ -281,6 +280,7 @@ private fun RepoBriefLine(session: Session, settings: SessionListSettings, now: 
     val brief = session.repoBrief(settings.repositories, settings.pulls, now) ?: return
     // As high as a badge, which has 2 dp above and below its text.
     val height = with(LocalDensity.current) { MaterialTheme.typography.labelMedium.lineHeight.toDp() } + 4.dp
+        unless(GroupLevel.Machine, Field.Machine, session.machine),
     IconLine(R.drawable.ic_branch, MaterialTheme.colorScheme.onSurfaceVariant, height) {
         BadgeLine(Modifier.weight(1f)) {
             if (settings.repositories) {
