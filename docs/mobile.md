@@ -136,15 +136,15 @@ Up to three columns side by side, each with Now or one view. It is for a tablet 
 What the [desktop's row](design.md#a-sessions-line) has, in the order of its narrow form. The third of these is at the end of the first line, before the age, where all of it fits there, which is most often with [symbols](#views) in place of labels or pills without a text:
 
 1. the status and the age, with [the second one](design.md#a-sessions-line) as a badge with an outline beside it, and below them the title, which so has the whole width. A guessed wait has a broken outline;
-2. the question, when the session waits on one, else the step that it works on, else the summary, at most two lines. This line and the last one start with [the desktop's icon](design.md#a-sessions-line) for what they are about, but the question's is a ring, not filled;
-3. the project, machine and account that the groups don't name, as pills in the desktop's colours and with its icons, the category, and the context size. The context size and the age have a switch each;
+2. the question, when the session waits on one, else [how far it is](protocol.md#progress) with a bar, the count and the step, else the summary, at most two lines. The summary stays under what the session reported. The iOS app has the step without a bar, and only from the agent's own list: it reads the reports and does not show them yet. This line and the last one start with [the desktop's icon](design.md#a-sessions-line) for what they are about, but the question's is a ring, not filled;
+3. the project, account and machine that the groups don't name, in this order, as pills in the desktop's colours and with its icons, the category, and the context size. The context size and the age have a switch each;
 4. the most recent repository's pull request and checks, with "+2" for the others. The repository's name and the pull requests with their checks have a switch each, and either stands alone. [Old pull requests](design.md#a-sessions-line) are left out as they are there.
 
 Possibly stuck, stale and failing checks show as they do there. There are no tooltips, so what the desktop has in them is in the details.
 
 ### A session
 
-From the top: the state and its question in full, with the names of [its answers](protocol.md#questions), the summary, the repositories with their pull requests and checks, working time, tokens, and the timeline. A pull request or a failing check opens in the browser.
+From the top: the state and its question in full, with the names of [its answers](protocol.md#questions), the summary, the progress that it reported (not on iOS yet), the repositories with their pull requests and checks, working time, tokens, and the timeline. A pull request or a failing check opens in the browser.
 
 - **It follows the session** while it is open. One that ended or was archived stays, and says so. One that the collector does not know any more stays as it was last, with a line that says it.
 - **The address of a failing check** comes from GitHub or GitLab, and whoever sends a status to a commit can choose it. So it opens only when it is `https`, has a host, and has no user name or password in it: the same strict rule as for every web page here (`LinkKind.Check`, with its cases in `tests/cases/mobile/check_link.json`). Otherwise the check is a name without a link. The host can be any, since CI runs anywhere, and the desktop, which links to no check, is as it was.
