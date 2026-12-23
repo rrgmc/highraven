@@ -1,10 +1,8 @@
 name: Sanitizers
 
 # The tests with the address and the thread sanitizers, in the container of `task linux`: from ci.yml on
-# a pull request into master that changes the code where threads and waits live (its group
-# `sanitizers`, which holds how the container and its Qt are made), and on one with the label
-# ci:sanitizers. To run them on a branch: gh workflow run sanitizers.yml --ref <branch>. Nothing runs
-# them on a push or by the clock, as CI costs money.
+# a pull request into master with the label ci:sanitizers or ci:full. To run them on a branch: gh workflow run sanitizers.yml --ref <branch>. Nothing else
+# runs them, as CI costs money.
 #
 # Nearly all their time is the build, so ccache serves it. Only runs on master keep its cache, which
 # every branch can read, so a run by hand there renews it; cache-prune.yml deletes the copies a newer one
