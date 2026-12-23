@@ -9,6 +9,7 @@ run-name: >-
 
 # CI costs money, so it runs only on a pull request into master: the promotion of a batch from `next`.
 # Pull requests into next, pushes and the clock start nothing; a release tests every system on its tag.
+# For the time that the iOS app is built, ios.yml has one label that tests only it in next.
 on:
   # labeled/unlabeled: the labels ci:windows, ci:macos and ci:ios each add one platform, ci:full runs
   # them all, and ci:sanitizers the sanitizers; adding or removing one re-runs CI.
@@ -55,7 +56,7 @@ jobs:
       components: |
         sanitizers: tools/linux/
         android: mobile/android/ tests/cases/mobile/
-        ios: mobile/ios/
+        ios: mobile/ios/ .github/workflows/ios.yml
       # The code where threads and waits live, its tests, and what sets the sanitizers up. It starts no
       # run, as they cost too much for every promotion: it tells which promotions are worth the label
       # ci:sanitizers. The hook, both parts of the collector and what they share
@@ -141,23 +142,11 @@ jobs:
     with:
       working-directory: mobile/android
 
-  # The iOS app: the tests of its package, a build for the simulator with no certificate, the app's own
-  # tests, and the unsigned file that a release has. In a pull request only with the label ci:ios or
-  # ci:full; in a run by hand, always.
-  # The runner is not macos-26, whose newest Xcode is 26: this one has the version that the app is made
-  # with, and warnings are errors. It is a standard runner too.
+  # The iOS app. In a pull request only with the label ci:ios or ci:full; in a run by hand, always.
   ios:
     needs: changes
     if: contains(fromJSON(needs.changes.outputs.components), 'ios')
-    runs-on: xcode-27
-    timeout-minutes: 45
-    steps:
-      - uses: actions/checkout@v7
-      - name: Test and build
-        run: ./mobile/ios/build.sh
-      # A release build leaves out what only debug builds have, so it can fail alone.
-      - name: The file of a release
-        run: ./mobile/ios/package.sh
+    uses: ./.github/workflows/ios.yml
 
   # Fragments in changelog.d/; passes when the repository keeps none.
   changelog:

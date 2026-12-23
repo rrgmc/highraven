@@ -1,5 +1,3 @@
-- ios: the CI job never built or ran the menu of a session. Look at `SessionMarksTests`, `SessionMenuTests` and
-  `PillLookTests` of `Core`, and at `SessionMenuTests` and `ScreensTests` of the app.
 - manual: the user tried the menu on a real iPad with iPadOS 17 and says that it works, but not which parts were
   tried. Still to be confirmed one by one: the button in the details, the phone's layout, each choice of a pill, and
   a change without a connection. When a list does not go on after a menu closes, look at `hasOpenMenu` in
