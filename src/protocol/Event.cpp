@@ -308,6 +308,8 @@ QJsonObject Event::toJson() const
     put(json, "stop_reason"_L1, stopReason);
     if (needs)
         json.insert("needs"_L1, needs->toJson());
+    if (failure)
+        json.insert("failure"_L1, failure->toJson());
     put(json, "tool"_L1, tool);
     put(json, "worry_after_ms"_L1, qint64(worryAfter.count()));
     if (repos)
@@ -400,6 +402,11 @@ std::optional<Event> Event::fromJson(const QJsonObject &json, QString *error)
     if (is(EventType::InputRequired) ||
         (is(EventType::TurnEnd) && json.value("needs"_L1).isObject()))
         event.needs = Needs::fromJson(json.value("needs"_L1).toObject());
+    if (is(EventType::TurnError, EventType::TurnEnd)) {
+        const Failure failure = Failure::fromJson(json.value("failure"_L1).toObject());
+        if (!failure.reason.isEmpty())
+            event.failure = failure;
+    }
     if (is(EventType::ToolStart, EventType::ToolEnd))
         event.tool = text(json, "tool"_L1, kMaxId);
     if (is(EventType::ToolStart)) {

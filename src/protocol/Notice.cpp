@@ -16,6 +16,8 @@ QJsonObject Notice::toJson() const
     put(json, "machine"_L1, machine);
     put(json, "question"_L1, question);
     put(json, "reason"_L1, reason);
+    if (failure)
+        json.insert("failure"_L1, failure->toJson());
     if (status.kind != SessionStatus::Kind::Unknown)
         json.insert("status"_L1, status.toJson());
     put(json, "wait_event_id"_L1, waitEventId);
@@ -35,6 +37,8 @@ Notice Notice::fromJson(const QJsonObject &json)
     notice.machine = json.value("machine"_L1).toString();
     notice.question = json.value("question"_L1).toString();
     notice.reason = json.value("reason"_L1).toString();
+    if (json.value("failure"_L1).isObject())
+        notice.failure = Failure::fromJson(json.value("failure"_L1).toObject());
     notice.status = SessionStatus::fromJson(json.value("status"_L1).toObject());
     notice.waitEventId = json.value("wait_event_id"_L1).toString();
     notice.mustClaim = json.value("claim"_L1).toBool();

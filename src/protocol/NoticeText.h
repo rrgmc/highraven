@@ -20,11 +20,15 @@ QString noticeHeading(const QString &kind);
 QString noticeTitle(const Notice &notice);
 // The second: the question, or which pull request it is about and why, and where.
 QString noticeBody(const Notice &notice);
-// The second line without the place: the question, or which pull request it is about and why.
+// The second line without the place: the question, why it failed, or which pull request it is about
+// and why.
 QString noticeAbout(const Notice &notice);
 // What a session asks: its question, or that it has a plan to approve. Empty for any other wait.
 // `reason` is as in Needs.
 QString askedText(const QString &reason, const QString &question);
+// Why a turn failed, and until when: "5-hour limit, resets at 07:00". The time is this machine's.
+// Empty for a reason that this version does not know.
+QString failureText(const Failure &failure, Time now);
 // "example/shop, laptop".
 QString noticePlace(const Notice &notice);
 // What a status is about: "#8: conflict", "fix-login: not pushed". Empty when there is nothing to

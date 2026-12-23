@@ -1,5 +1,7 @@
 #include "ui/data/SessionSearch.h"
 
+#include "protocol/NoticeText.h"
+#include "ui/data/CollectorData.h"
 #include "ui/data/Texts.h"
 
 #include <QRegularExpression>
@@ -62,6 +64,8 @@ bool SessionSearch::hasText(const Session &session, const QString &text)
         has(session.summary) || has(session.cwd) || has(texts::status(session)))
         return true;
     if (session.needs && has(session.needs->message))
+        return true;
+    if (session.failure && has(failureText(*session.failure, currentTime())))
         return true;
     for (const Repo &repo : session.repos) {
         if (has(repo.repo) || has(repo.branch))

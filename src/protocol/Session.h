@@ -73,9 +73,10 @@ struct Session {
     Time stateEventAt{};
     // While the state is NeedsInput, and for a question that can wait also in Background.
     std::optional<Needs> needs;
-    int subagents = 0;       // running now
-    QString waitPr;          // the CI wait: an address, kWaitOnCi, kWaitOnRun, or empty
-    bool background = false; // something else that the last turn started goes on
+    std::optional<Failure> failure; // while the state is Error: why, when it is known
+    int subagents = 0;              // running now
+    QString waitPr;                 // the CI wait: an address, kWaitOnCi, kWaitOnRun, or empty
+    bool background = false;        // something else that the last turn started goes on
     Time waitSince{};
 
     // Not set for a session that is known only from a summary.

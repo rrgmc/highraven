@@ -140,7 +140,10 @@ void CodexTranscriptTest::turnsThatFailed()
     const QByteArray well =
         message(R"({"type":"task_complete","turn_id":"t8","last_agent_message":"done"})");
     QCOMPARE(read(write(well)).failedTurn, QString());
-    QCOMPARE(read(write(kFailure + well)).failedTurn, QStringLiteral("t9"));
+    const TranscriptRead failed = read(write(kFailure + well));
+    QCOMPARE(failed.failedTurn, QStringLiteral("t9"));
+    QVERIFY(failed.failure);
+    QCOMPARE(failed.failure->reason, QStringLiteral("limit"));
 }
 
 void CodexTranscriptTest::keepsItAcrossARestart()

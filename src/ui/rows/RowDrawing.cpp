@@ -544,12 +544,15 @@ void paintRow(QPainter &painter, const RowDrawing &drawing, const QPoint &at, co
             paintSegments(painter, rect, part.segments);
             break;
         case RowPart::Kind::Question:
+        case RowPart::Kind::Failure:
             painter.setPen(Qt::NoPen);
             painter.setBrush(style.fill(part.colour));
             painter.drawEllipse(rect);
             painter.setPen(style.inked(part.colour));
             painter.setFont(style.font(Look::Small));
-            painter.drawText(rect, Qt::AlignCenter, QStringLiteral("?"));
+            painter.drawText(rect, Qt::AlignCenter,
+                             part.kind == RowPart::Kind::Failure ? QStringLiteral("!")
+                                                                 : QStringLiteral("?"));
             break;
         }
     }

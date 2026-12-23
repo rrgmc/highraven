@@ -763,9 +763,10 @@ void SessionQueues::readTokens(const WorkPointer &work)
     // At a question, for where it can be answered, and whether it has to be.
     const bool asks = read.event.type == EventType::InputRequired &&
                       (read.remoteInTranscript || read.reviewInTranscript);
-    const bool ofSession = (read.event.type == EventType::TurnEnd || asks ||
-                            read.failureInTranscript || work->looksOn) &&
-                           !read.transcript.isEmpty();
+    const bool ofSession =
+        (read.event.type == EventType::TurnEnd || asks || read.failureInTranscript ||
+         read.failureReasonInTranscript || work->looksOn) &&
+        !read.transcript.isEmpty();
     const bool ofSubagent = read.event.type == EventType::SubagentEnd &&
                             !read.subagentTranscript.isEmpty() && !read.event.subagentId.isEmpty();
     if (!ofSession && !ofSubagent) {
@@ -827,8 +828,12 @@ void SessionQueues::readTokensAgain(const WorkPointer &work, const QElapsedTimer
             const bool failed =
                 !event.event.turnId.isEmpty() && session->tokens.failedTurn() == event.event.turnId;
             // A turn that was broken off may have had no reply.
-            const bool waits = event.failureInTranscript
-                                   ? !failed
+            if (reading->read->failure &&
+                (event.failureReasonInTranscript || (event.failureInTranscript && failed)))
+                work->read.event.failure = reading->read->failure;
+            const bool waits = event.failureInTranscript ? !failed
+                               : event.failureReasonInTranscript
+                                   ? !reading->read->failure
                                    : ofTurn && !whole && event.event.stopReason != kStopCancelled;
             if (waits && !since.hasExpired(m_options.transcriptWait.count())) {
                 QTimer::singleShot(

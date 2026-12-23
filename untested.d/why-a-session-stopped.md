@@ -1,0 +1,4 @@
+- linux: the new tests ran on macOS only.
+- windows: the same.
+- ios: nothing to take over yet. `failure` of a session, a notice and an entry of the activity is new, and the phone apps ignore it (docs/protocol.md, "Why a turn failed").
+- manual: a real limit, of 5 hours and of a week, with the new collector. What is known of its line in the transcript comes from older sessions.

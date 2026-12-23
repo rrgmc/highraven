@@ -89,7 +89,8 @@ struct RowPart {
         Done,     // a tick in a circle of the colour
         Failed,   // a cross in one
         Segments, // a bar made of `segments`, by their sizes
-        Question  // the mark before one
+        Question, // the mark before one
+        Failure   // the mark before why a turn failed
     };
 
     Kind kind = Kind::Text;

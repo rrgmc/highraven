@@ -704,7 +704,13 @@ void SessionDetails::show(const SessionPointer &known)
                                            : session.mayNeedInput() ? tr("May wait for you")
                                                                     : tr("Waits for an answer"));
     }
-    m_questionSection.setVisible(asks);
+    // One that failed waits for me too, and asks nothing.
+    const QString failure = SessionParts::failureLine(session, now);
+    if (!failure.isEmpty()) {
+        m_question->setText(failure);
+        m_questionSection.heading->setText(tr("Why it stopped"));
+    }
+    m_questionSection.setVisible(asks || !failure.isEmpty());
 
     showProgress();
     showTasks();

@@ -66,6 +66,9 @@ private slots:
     void whatIsNoBreak();
     void aCommandAfterIt();
     void afterARestart();
+    void whyItStopped_data();
+    void whyItStopped();
+    void withoutALine();
 
 private:
     void watch();
@@ -227,6 +230,94 @@ void ClaudeSessionsTest::afterARestart()
     const CachedSession *kept = again.find(u"claude:s1"_s);
     QVERIFY(kept && kept->openTurn);
     QVERIFY(kept->openTurn == cached()->openTurn);
+}
+
+namespace
+{
+
+// What Claude Code writes in place of a reply when a request failed for good.
+QJsonObject failed(int second, const char *error, const QJsonObject &limits = {})
+{
+    QJsonObject object = said("assistant", second, text("You've hit your limit"));
+    QJsonObject message = object["message"_L1].toObject();
+    message.insert("model"_L1, "<synthetic>"_L1);
+    message.insert("usage"_L1, QJsonObject{{"input_tokens"_L1, 0}, {"output_tokens"_L1, 0}});
+    object.insert("message"_L1, message);
+    object.insert("isApiErrorMessage"_L1, true);
+    object.insert("error"_L1, QLatin1StringView(error));
+    if (!limits.isEmpty())
+        object.insert("quotaLimits"_L1, limits);
+    return object;
+}
+
+QJsonObject limit(const char *type)
+{
+    return {{"status"_L1, "rejected"_L1},
+            {"rateLimitType"_L1, QLatin1StringView(type)},
+            {"resetsAt"_L1, kMorning.addSecs(3600).toSecsSinceEpoch()}};
+}
+
+} // namespace
+
+void ClaudeSessionsTest::whyItStopped_data()
+{
+    QTest::addColumn<QByteArray>("error"); // as the hook has it
+    QTest::addColumn<QJsonObject>("written");
+    QTest::addColumn<QString>("reason");
+    QTest::addColumn<QString>("limit");
+    QTest::newRow("5 hours") << QByteArray("rate_limit")
+                             << failed(3, "rate_limit", limit("five_hour")) << u"limit"_s
+                             << u"five_hours"_s;
+    QTest::newRow("a week") << QByteArray("rate_limit")
+                            << failed(3, "rate_limit", limit("seven_day")) << u"limit"_s
+                            << u"week"_s;
+    QTest::newRow("a model's week")
+        << QByteArray("rate_limit") << failed(3, "rate_limit", limit("seven_day_opus"))
+        << u"limit"_s << u"model_week"_s;
+    QTest::newRow("a limit with a new name")
+        << QByteArray("rate_limit") << failed(3, "rate_limit", limit("monthly")) << u"limit"_s
+        << QString();
+    QTest::newRow("no limit of the plan")
+        << QByteArray("rate_limit") << failed(3, "rate_limit") << u"too_many"_s << QString();
+    QTest::newRow("only the line says it")
+        << QByteArray() << failed(3, "server_error") << u"server"_s << QString();
+    QTest::newRow("only the hook says it")
+        << QByteArray("authentication_failed") << QJsonObject() << u"sign_in"_s << QString();
+}
+
+void ClaudeSessionsTest::whyItStopped()
+{
+    QFETCH(const QByteArray, error);
+    QFETCH(const QJsonObject, written);
+    watch();
+    prompt(1);
+    QTRY_COMPARE(sent(), u"turn.start"_s);
+    if (!written.isEmpty())
+        transcript(line(written) + others());
+    take(4, "StopFailure", {{"error"_L1, QString::fromLatin1(error)}});
+    QTRY_COMPARE(sent(), u"turn.start turn.error"_s);
+    QCOMPARE(state(), u"error"_s);
+    QVERIFY(last().failure);
+    QTEST(last().failure->reason, "reason");
+    QTEST(last().failure->limit, "limit");
+    QCOMPARE(isSet(last().failure->until), last().failure->reason == u"limit");
+    QVERIFY(!last().tokens); // no model wrote that line
+    // The next turn begins without it.
+    prompt(9);
+    QTRY_COMPARE(state(), u"working"_s);
+    QVERIFY(!last().failure);
+}
+
+// The error itself never waits for its reason for long.
+void ClaudeSessionsTest::withoutALine()
+{
+    watch();
+    prompt(1);
+    QTRY_COMPARE(sent(), u"turn.start"_s);
+    transcript(line(said("assistant", 2, text("I look at it."))));
+    take(4, "StopFailure", {{"error"_L1, "something_new"_L1}});
+    QTRY_COMPARE(sent(), u"turn.start turn.error"_s);
+    QVERIFY(!last().failure);
 }
 
 QTEST_GUILESS_MAIN(ClaudeSessionsTest)
