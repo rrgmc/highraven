@@ -3,6 +3,8 @@ import SwiftUI
 
 @main
 struct HighRavenApp: App {
+    init() { SystemNotices.shared.start() }
+
     var body: some Scene {
         WindowGroup {
             #if DEBUG
@@ -31,5 +33,6 @@ private struct Root: View {
         .onOpenURL(perform: model.open)
         .onChange(of: phase, initial: true) { model.phaseChanged(to: phase) }
         .task { await model.followTheNetwork() }
+        .task { await model.followNotices() }
     }
 }

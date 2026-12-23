@@ -2,12 +2,15 @@ import AVFoundation
 import Board
 import SwiftUI
 
-/// The collectors and pairing, over the board.
+/// The collectors with the settings, and pairing, over the board.
 struct PairingSheet: View {
     private enum Page: Hashable {
         case pair
         case scan
         case symbols
+        case notices
+        case licenses
+        case license(License)
     }
 
     let model: AppModel
@@ -33,7 +36,11 @@ struct PairingSheet: View {
         @Bindable var model = model
         NavigationStack(path: $path) {
             Group {
-                if start == .collectors { collectors } else { pair }
+                switch start {
+                case .collectors: collectors
+                case .offerNotices: NoticeQuestionPage(ask: model.askForNotices, later: model.noticesAnswered)
+                case .pair, .scan: pair
+                }
             }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() } }
@@ -44,6 +51,9 @@ struct PairingSheet: View {
                 case .scan: ScanPage(found: found)
                 case .symbols:
                     SymbolsPage(look: model.parts.settings.symbols, change: model.parts.change(symbols:))
+                case .notices: NoticesPage(permission: model.notices.permission, ask: model.notices.ask)
+                case .licenses: LicensesPage { path.append(.license($0)) }
+                case .license(let license): LicensePage(license: license)
                 }
             }
         }
@@ -59,7 +69,8 @@ struct PairingSheet: View {
     private var collectors: some View {
         CollectorsPage(
             collectors: model.collectors.state, show: { model.collectors.show($0.fingerprint) }, remove: model.remove,
-            pair: { path = [.pair] }, symbols: { path = [.symbols] })
+            pair: { path = [.pair] }, symbols: { path = [.symbols] }, permission: model.notices.permission,
+            notices: { path = [.notices] }, licenses: { path = [.licenses] })
     }
 
     private var pair: some View {

@@ -13,6 +13,8 @@ final class AppModel {
         case collectors
         case pair
         case scan
+        /// Whether notifications may come, once after the first pairing.
+        case offerNotices
 
         var id: Self { self }
     }
@@ -20,12 +22,17 @@ final class AppModel {
     let collectors: CollectorList
     let board: LiveBoard
     let pairing: PairingDesk
+    let notices: Notices
     /// What the screens of the board share.
     @ObservationIgnored private(set) lazy var parts = makeParts()
     /// Where the app keeps its files.
     @ObservationIgnored private let folder: URL
     /// Nil while the app is in front.
-    @ObservationIgnored private var leftAt: Instant?
+    @ObservationIgnored var leftAt: Instant?
+    /// Since a sheet was opened.
+    @ObservationIgnored private var hasPaired = false
+    /// To say once the sheet has closed. Said before, it would go with the sheet.
+    @ObservationIgnored private var lastWords: String?
 
     var sheet: Sheet?
     /// From a link that another app opened. Nothing happens before a yes to it.
@@ -43,6 +50,7 @@ final class AppModel {
         board = LiveBoard(collectors: collectors, copies: copies)
         // The system gives apps only "iPad" or "iPhone" for the name that a person gave the device.
         pairing = PairingDesk(collectors: collectors) { UIDevice.current.name }
+        notices = Notices(board: board, collectors: collectors, file: folder.appending(path: "notices.json"))
         comeBack()
     }
 
@@ -68,6 +76,8 @@ final class AppModel {
     /// Opens a session's details, as a tap on a notice does. It can be one of another collector, which the
     /// details then offer to show. The way back from them leads to Now.
     func open(_ session: SessionTarget) {
+        // It can come just before the app is in front, which then must not begin anew.
+        leftAt = nil
         endPairing()
         sheet = nil
         parts.look.reset()
@@ -92,6 +102,7 @@ final class AppModel {
             board.setLookedAt(true)
             board.tryNow()
             pairing.becameActive()
+            Task { await notices.look() }
         case .background: leave()
         default: break
         }
@@ -125,9 +136,41 @@ final class AppModel {
             pairing.close()
             offered = target
             sheet = .pair
+        case .session(let sessionId): openLinked(sessionId)
         case .otherVersion: message = CodeScan.Hint.otherVersion.words
         case .nothing: break
         }
+    }
+
+    /// Any app and any web page can ask for this, so it opens the details and does nothing else. The link
+    /// names no collector, so it is one of the collector that shows.
+    private func openLinked(_ sessionId: String) {
+        if case .running = pairing.state { return }
+        let list = collectors.state
+        if list.isLoaded && list.shown == nil {
+            message = "The link leads to a session, and this device is not paired with a collector yet."
+        } else {
+            open(SessionTarget(sessionId, of: list.shown?.fingerprint))
+        }
+    }
+
+    func followNotices() async {
+        notices.follow { [weak self] in self?.open($0) }
+        await notices.look()
+    }
+
+    /// The system's question, after the app's own words for it.
+    func askForNotices() async {
+        await notices.ask()
+        noticesAnswered()
+    }
+
+    /// With a yes or a no, or without an answer.
+    func noticesAnswered() {
+        if notices.permission != .allowed {
+            lastWords = "You can allow notifications later, under Collectors > Notifications."
+        }
+        sheet = nil
     }
 
     func remove(_ collector: PairedCollector) {
@@ -148,11 +191,20 @@ final class AppModel {
 
     /// Also called when another sheet takes the place of one, as a link does. That one needs what is offered.
     func sheetClosed() {
-        if sheet == nil { endPairing() }
+        if sheet != nil { return }
+        endPairing()
+        if let lastWords { message = lastWords }
+        lastWords = nil
+        if hasPaired && notices.mayOffer(notices.permission) {
+            notices.setOffered()
+            sheet = .offerNotices
+        }
+        hasPaired = false
     }
 
     /// Ends one that runs, and forgets how the last one ended.
     func endPairing() {
+        if case .paired = pairing.state { hasPaired = true }
         offered = nil
         pairing.close()
     }
