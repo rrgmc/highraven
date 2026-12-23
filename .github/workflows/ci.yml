@@ -93,7 +93,7 @@ jobs:
     with:
       full: ${{ needs.changes.outputs.full }}
       platforms: ${{ needs.changes.outputs.platforms }}
-      # Not windows-2022, as the release: some of its images lack the unzip that installs ccache.
+      # Not windows-2022: some of its images lack the unzip that installs ccache.
       # Windows has the slowest compiler, so it precompiles headers, with a ccache and settings of its
       # own (scripts/ci-ccache.ps1). Linux and macOS do not, so they find a forgotten include. The
       # macOS programs are without their Intel half, which the release builds.
