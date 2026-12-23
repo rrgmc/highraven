@@ -80,6 +80,7 @@ private:
     QCheckBox *m_dashboardFilter = nullptr;
     GroupEditor *m_group = nullptr;
     QComboBox *m_order = nullptr;
+    QCheckBox *m_needsInputFirst = nullptr;
     QComboBox *m_direction = nullptr; // of an order that can go both ways
     QCheckBox *m_tasks = nullptr;
     QCheckBox *m_summaries = nullptr;

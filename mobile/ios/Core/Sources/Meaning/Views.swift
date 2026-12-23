@@ -10,7 +10,6 @@ public enum GroupLevel: String, CaseIterable, Sendable {
 }
 
 public enum SessionOrder: String, CaseIterable, Sendable {
-    case needsInput = "needs_input"
     case status
     /// What may end soonest, by `Session.timeLeft`, and then those that it cannot tell of.
     case finish
@@ -18,11 +17,11 @@ public enum SessionOrder: String, CaseIterable, Sendable {
     case start
     case title
 
-    /// Whether it can go the other way. Those that put what is mine to do first cannot: the other way
+    /// Whether it can go the other way. The status puts what is mine to do first, and the other way
     /// round would only bury it.
     public var canReverse: Bool {
         switch self {
-        case .needsInput, .status, .finish: false
+        case .status, .finish: false
         case .lastActivity, .start, .title: true
         }
     }
@@ -33,7 +32,10 @@ public struct SessionListSettings: Hashable, Sendable {
     public var filter = SessionFilter()
     /// Outermost first.
     public var group = [GroupLevel.project]
-    public var order = SessionOrder.needsInput
+    /// Those that need input go before the others and the ended ones after them, whatever the order
+    /// and its direction, which then hold within each part.
+    public var needsInputFirst = true
+    public var order = SessionOrder.lastActivity
     /// The oldest first, or Z to A. Kept with an order that cannot go the other way.
     public var reversed = false
     /// Whether the step that a session works on shows.
@@ -67,8 +69,11 @@ public struct SessionListSettings: Hashable, Sendable {
             filter.state.exclude.append(ended)
         }
         if case .list = json["group"] { group = GroupLevel.levels(json.texts("group")) }
-        order = json.named("order") ?? order
-        reversed = json.flagOrNil("reversed") ?? reversed
+        let known: SessionOrder? = json.named("order")
+        order = known ?? order
+        needsInputFirst = json.flagOrNil("needs_input_first") ?? (known == nil)
+        // The old order had no other way, whatever was kept beside it.
+        if !Self.hasOldOrder(json) { reversed = json.flagOrNil("reversed") ?? reversed }
         tasks = json.flagOrNil("tasks") ?? tasks
         summaries = json.flagOrNil("summaries") ?? summaries
         repositories = json.flagOrNil("repositories") ?? repositories
@@ -82,6 +87,9 @@ public struct SessionListSettings: Hashable, Sendable {
         pinned = json.texts("pinned")
         stored = json
     }
+
+    /// Once "needs_input" was an order of its own, and the others did without it.
+    private static func hasOldOrder(_ json: JSONObject) -> Bool { json.text("order") == "needs_input" }
 
     public var isReversed: Bool { reversed && order.canReverse }
 
@@ -99,7 +107,10 @@ public struct SessionListSettings: Hashable, Sendable {
         json["filter"] = filter.json(over: stored.object("filter")).nonEmpty
         // What was not changed stays as a newer version wrote it, with the names that are not known here.
         if group != before.group || json["group"] == nil { json["group"] = .texts(group.map(\.rawValue)) }
-        if order != before.order || json["order"] == nil { json["order"] = .text(order.rawValue) }
+        if order != before.order || json["order"] == nil || Self.hasOldOrder(stored) {
+            json["order"] = .text(order.rawValue)
+        }
+        json["needs_input_first"] = .bool(needsInputFirst)
         // The filter says it now.
         json["ended"] = nil
         json["reversed"] = reversed ? .bool(true) : nil

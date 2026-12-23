@@ -180,6 +180,11 @@ void PanelSettingsDialog::addView()
         sortRow->addStretch(1);
         sorting->setFocusProxy(m_order);
         form->addRow(tr("Sort by"), sorting);
+        m_needsInputFirst = addSwitch(form, tr("Needs input first"), u"needsInputFirst"_s,
+                                      m_settings.needsInputFirst);
+        m_needsInputFirst->setToolTip(tr("Sessions that need input go before the others, and "
+                                         "ended ones after them, whatever the list is sorted "
+                                         "by."));
         const SymbolLook &inAll = m_collector.symbolLook();
         m_stateLook = addChoice(form, tr("State as"), u"stateLook"_s, tr("Label"),
                                 tr("Coloured circle"), inAll.state, m_settings.symbols.state);
@@ -395,6 +400,7 @@ SessionListSettings PanelSettingsDialog::settings() const
     settings.usesDashboardFilter = m_dashboardFilter->isChecked();
     if (m_group) {
         settings.group = m_group->group();
+        settings.needsInputFirst = m_needsInputFirst->isChecked();
         settings.order = SessionOrder(m_order->currentData().toInt());
         settings.reversed = m_direction->currentData().toBool();
         settings.tasks = m_tasks->isChecked();
