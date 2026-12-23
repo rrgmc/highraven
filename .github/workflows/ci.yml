@@ -139,8 +139,9 @@ jobs:
     with:
       working-directory: mobile/android
 
-  # The iOS app: the tests of its package, a build for the simulator with no certificate, and the app's
-  # own tests. In a pull request only with the label ci:ios or ci:full; in a run by hand, always.
+  # The iOS app: the tests of its package, a build for the simulator with no certificate, the app's own
+  # tests, and the unsigned file that a release has. In a pull request only with the label ci:ios or
+  # ci:full; in a run by hand, always.
   # The runner is not macos-26, whose newest Xcode is 26: this one has the version that the app is made
   # with, and warnings are errors. It is a standard runner too.
   ios:
@@ -152,6 +153,9 @@ jobs:
       - uses: actions/checkout@v7
       - name: Test and build
         run: ./mobile/ios/build.sh
+      # A release build leaves out what only debug builds have, so it can fail alone.
+      - name: The file of a release
+        run: ./mobile/ios/package.sh
 
   # Fragments in changelog.d/; passes when the repository keeps none.
   changelog:
