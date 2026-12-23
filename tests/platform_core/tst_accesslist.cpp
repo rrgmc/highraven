@@ -56,6 +56,24 @@ bool setList(const QString &path, const QString &text)
                                  nullptr) == ERROR_SUCCESS;
 }
 
+// The owner and the list, for the message of a test that fails.
+QByteArray listOf(const QString &path)
+{
+    constexpr SECURITY_INFORMATION kWhat = OWNER_SECURITY_INFORMATION | DACL_SECURITY_INFORMATION;
+    const QString native = QDir::toNativeSeparators(path);
+    PSECURITY_DESCRIPTOR found = nullptr;
+    if (GetNamedSecurityInfoW(wide(native), SE_FILE_OBJECT, kWhat, nullptr, nullptr, nullptr,
+                              nullptr, &found) != ERROR_SUCCESS)
+        return "not readable";
+    const LocalMemory owned(found);
+    wchar_t *text = nullptr;
+    if (!ConvertSecurityDescriptorToStringSecurityDescriptorW(found, SDDL_REVISION_1, kWhat, &text,
+                                                              nullptr))
+        return "not readable";
+    const LocalMemory ownedText(text);
+    return QString::fromWCharArray(text).toUtf8();
+}
+
 bool write(const QString &path)
 {
     QFile file(path);
@@ -176,13 +194,18 @@ void AccessListTest::putsAFolderRight()
     const QString path = folder.filePath(u"data"_s);
     QVERIFY(QDir().mkpath(path));
     QVERIFY(setList(path, text));
-    QVERIFY(write(path + u"/file"_s));
+    const QString file = path + u"/file"_s;
+    QVERIFY(write(file));
+    // Where the folder hands nothing on, Windows gives the file the default list of the sign-in.
+    // That differs between computers, and may name others than the user.
+    if (!text.contains(u"OICI"_s))
+        QVERIFY(setList(file, u"D:(A;;FA;;;ME)"_s));
     QVERIFY(!isPrivate(path));
     QString error;
     QVERIFY2(ensurePrivateFolder(path, &error), qPrintable(error));
-    QVERIFY(isPrivate(path));
-    QVERIFY(isPrivate(path + u"/file"_s));
-    QCOMPARE(read(path + u"/file"_s), "text");
+    QVERIFY2(isPrivate(path), listOf(path).constData());
+    QVERIFY2(isPrivate(file), listOf(file).constData());
+    QCOMPARE(read(file), "text");
 }
 
 void AccessListTest::takesWhatWasRestored()
