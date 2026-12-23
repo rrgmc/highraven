@@ -5,6 +5,7 @@
 #include "dialogs/TabList.h"
 #include "ui/layout/CellFactory.h"
 #include "ui/layout/CellFrame.h"
+#include "ui/style/AppStyle.h"
 
 #include <QApplication>
 #include <QEvent>
@@ -357,6 +358,7 @@ QWidget *LayoutView::Private::build(const LayoutNode &node, NodePath &path,
             emit q->treeEdited(tree);
         });
         QTabBar *bar = tabWidget->tabBar();
+        AppStyle::setTabTrack(bar);
         // Unlocked, a tab moves along its bar. Its page moves with it, so no
         // cell is made again.
         bar->setMovable(editMode);

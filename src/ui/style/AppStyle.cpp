@@ -18,6 +18,7 @@
 #include <QPushButton>
 #include <QStyleOption>
 #include <QTabBar>
+#include <QTabWidget>
 #include <QToolBar>
 #include <QToolButton>
 
@@ -42,6 +43,7 @@ QColor fill(const QPalette &palette, int alpha)
 
 constexpr int hoverAlpha = 18;
 constexpr int strongAlpha = 36;
+constexpr int trackAlpha = 24;
 
 // The current tab is filled with the active highlight, with the highlighted
 // text on it. The active group keeps the colour while the window is in the
@@ -87,13 +89,13 @@ QIcon tinted(const QIcon &icon, const QSize &size, qreal dpr, const QColor &colo
     return QIcon(pixmap);
 }
 
-void fillRounded(QPainter *painter, const QRectF &rect, const QColor &color)
+void fillRounded(QPainter *painter, const QRectF &rect, const QColor &color, qreal corner = radius)
 {
     painter->save();
     painter->setRenderHint(QPainter::Antialiasing);
     painter->setPen(Qt::NoPen);
     painter->setBrush(color);
-    painter->drawRoundedRect(rect, radius, radius);
+    painter->drawRoundedRect(rect, corner, corner);
     painter->restore();
 }
 
@@ -103,6 +105,27 @@ constexpr int raisedIndent = 4;
 bool isRaised(const QWidget *widget)
 {
     return widget && widget->property(raisedProperty).toBool();
+}
+
+constexpr int trackGap = 4;                              // between a track and a panel below it
+constexpr char trackProperty[] = "highravenTabTrack";    // on a bar
+constexpr char formTabsProperty[] = "highravenFormTabs"; // on a tab widget: its margin
+
+bool hasTrack(const QWidget *bar)
+{
+    return bar && bar->property(trackProperty).toBool();
+}
+
+bool isFormTabs(const QWidget *widget)
+{
+    return widget && widget->property(formTabsProperty).isValid();
+}
+
+// For the fills of tabs. The macOS style gives a tab bar a dark text colour in the dark too, which
+// leaves nothing to see of them (Qt 6.10).
+QPalette aroundTabs(const QStyleOption &option, const QWidget *bar)
+{
+    return bar && bar->parentWidget() ? bar->parentWidget()->palette() : option.palette;
 }
 
 QColor mixed(const QColor &one, const QColor &other, qreal part)
@@ -198,6 +221,19 @@ void AppStyle::setRaised(QToolButton *button)
     button->setProperty(raisedProperty, true);
 }
 
+void AppStyle::setTabTrack(QTabBar *bar)
+{
+    bar->setProperty(trackProperty, true);
+}
+
+void AppStyle::setFormTabs(QTabWidget *tabs, int margin)
+{
+    tabs->setProperty(formTabsProperty, margin);
+    setTabTrack(tabs->tabBar());
+    tabs->setDocumentMode(true); // no frame, and the bar draws its base: the track
+    tabs->tabBar()->setExpanding(true);
+}
+
 // As QToolButton::sizeHint() works it out.
 int AppStyle::toolButtonWidth(const QToolButton &button, QStyleOptionToolButton option,
                               bool hasText)
@@ -267,7 +303,7 @@ void AppStyle::drawControl(ControlElement element, const QStyleOption *option, Q
         if (tab->state & State_Selected)
             fillRounded(painter, rect, selectedTabFill(tab->palette));
         else if (enabled && (tab->state & State_MouseOver))
-            fillRounded(painter, rect, fill(tab->palette, hoverAlpha));
+            fillRounded(painter, rect, fill(aroundTabs(*tab, widget), hoverAlpha));
         return;
     }
     if (element == CE_TabBarTabLabel && tab) {
@@ -321,9 +357,14 @@ void AppStyle::drawPrimitive(PrimitiveElement element, const QStyleOption *optio
         }
         break;
     case PE_FrameTabBarBase: {
+        if (hasTrack(widget)) {
+            fillRounded(painter, widget->rect(), fill(aroundTabs(*option, widget), trackAlpha),
+                        radius + 2);
+            return;
+        }
         // A hairline under the tabs instead of the platform's base.
         painter->save();
-        painter->setPen(fill(option->palette, strongAlpha));
+        painter->setPen(fill(aroundTabs(*option, widget), strongAlpha));
         const QRect &r = option->rect;
         painter->drawLine(r.left(), r.bottom(), r.right(), r.bottom());
         painter->restore();
@@ -398,6 +439,29 @@ QSize AppStyle::sizeFromContents(ContentsType type, const QStyleOption *option, 
         return tabSize;
     }
     return QProxyStyle::sizeFromContents(type, option, size, widget);
+}
+
+QRect AppStyle::subElementRect(SubElement element, const QStyleOption *option,
+                               const QWidget *widget) const
+{
+    const auto *frame = qstyleoption_cast<const QStyleOptionTabWidgetFrame *>(option);
+    if (frame && isFormTabs(widget)) {
+        const int margin = widget->property(formTabsProperty).toInt();
+        const QRect row(frame->rect.left() + margin, frame->rect.top(),
+                        frame->rect.width() - 2 * margin, frame->tabBarSize.height());
+        const QSize corner = frame->rightCornerWidgetSize;
+        if (element == SE_TabWidgetTabBar)
+            return row.adjusted(0, 0, -std::max(0, corner.width()), 0);
+        if (element == SE_TabWidgetRightCorner)
+            return alignedRect(Qt::LeftToRight, Qt::AlignRight | Qt::AlignVCenter, corner, row);
+    }
+    const QRect rect = QProxyStyle::subElementRect(element, option, widget);
+    if (element == SE_TabWidgetTabContents && !isFormTabs(widget)) { // a form has its own margins
+        const auto *tabs = qobject_cast<const QTabWidget *>(widget);
+        if (tabs && hasTrack(tabs->tabBar()) && !tabs->tabBar()->isHidden())
+            return rect.adjusted(0, trackGap, 0, 0);
+    }
+    return rect;
 }
 
 int AppStyle::pixelMetric(PixelMetric metric, const QStyleOption *option,
