@@ -29,6 +29,7 @@ highraven_add_library(highraven_platform_core
     SessionVariables.cpp SessionVariables.h
     SignInPath.cpp SignInPath.h
     StartOptions.cpp StartOptions.h
+    SteadyClock.cpp SteadyClock.h
     StopSignals.h
     SystemChanges.cpp SystemChanges.h
     SystemFolders.h

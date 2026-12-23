@@ -1,5 +1,6 @@
 #pragma once
 
+#include "platform/core/SteadyClock.h"
 #include "secure/Fingerprint.h"
 
 #include <QElapsedTimer>
@@ -71,8 +72,8 @@ private:
     void end(PinnedAnswer::Result reason, const QString &error);
 
     QNetworkReply *m_reply = nullptr;
-    QElapsedTimer m_started;
-    QElapsedTimer m_heard; // the last part of a stream; invalid before the first
+    QElapsedTimer m_started; // how fast the system is, so never a test's time
+    std::optional<SteadyClock::time_point> m_heard; // when the last part of a stream came
     QString m_host;
     Ask m_ask;
     QList<QHostAddress> m_addresses; // of the host, not tried yet

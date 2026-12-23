@@ -1,5 +1,7 @@
 #pragma once
 
+#include "platform/core/SteadyClock.h"
+
 #include <QList>
 #include <QtTypes>
 
@@ -31,7 +33,7 @@ public:
         // so that one that wakes up later does not show it again.
         std::chrono::milliseconds keep = std::chrono::minutes(15);
     };
-    using Time = std::chrono::steady_clock::time_point;
+    using Time = SteadyClock::time_point;
     using Clock = std::function<Time()>;
 
     struct Claim {
@@ -51,7 +53,7 @@ public:
 
     static constexpr std::size_t kMaxNotices = 200;
 
-    explicit ClaimDesk(const Timing &timing, Clock clock = std::chrono::steady_clock::now);
+    explicit ClaimDesk(const Timing &timing, Clock clock = SteadyClock::now);
 
     Verdict claim(qint64 notice, const Claim &claim);
     // How many machines have claimed it and wait for the verdict.
