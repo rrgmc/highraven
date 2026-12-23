@@ -452,7 +452,8 @@ Not checked, and won't do as a check (2026-12-21): the Mac used had no collector
 Seen on macOS 27.3, 2026-12-23, with a small AppKit app:
 
 - **The system has one badge** (`NSDockTile.badgeLabel`), always red and at the upper right corner. A second number has to be drawn, in a `contentView` of the tile that draws the whole icon.
-- **The two work together:** the Dock draws the badge over the `contentView`. A drawn badge of 46 points in the tile of 128 looks as large as the system's.
+- **The system's badge does not show for High Raven,** and nothing says so. The same program showed it under a new bundle identifier, and not under High Raven's. The likely reason is that High Raven asked for notifications without `UNAuthorizationOptionBadge`.
+- **What a `contentView` draws shows all the same,** so both numbers are drawn, whatever the user allows for notifications. A badge of 46 points in the tile of 128 looks as large as the system's.
 
 ## Qt
 

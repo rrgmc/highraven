@@ -298,12 +298,12 @@ And what follows from them:
 
 On macOS the icon in the Dock can have two numbers, one at each upper corner. **File > Settings… > Dock Icon** turns each on or off, and gives each a [filter](#panel-settings) of its own.
 
-- **At first there is one:** at the right, in red, the sessions that need input. The left one, in blue, is off, and set to the sessions whose pull request waits for me: blocked, ready to merge, or my turn.
+- **At first there is one:** at the right, in red, the sessions that need input. The left one, in blue, is off, and set to the sessions whose pull request waits for me: blocked, ready to merge, or a draft or without checks.
 - **A number that is zero does not show,** and one above 99 shows as "99+".
 - **They count what their own filter lets in,** whatever the quick filters, the search and the dashboards say. Archived sessions never count.
 - **With no collector reachable they stay as they were,** as the panels do.
 - They are kept in `ui/config.json`, under `dock`. While the app is hidden it has no icon in the Dock, and so no numbers.
-- The right one is the system's own badge, and the left one is drawn ([why](platforms.md#macos-numbers-on-the-dock-icon)).
+- Both are drawn by us, and look like the system's badge ([why](platforms.md#macos-numbers-on-the-dock-icon)).
 
 ### Panels and layout
 
