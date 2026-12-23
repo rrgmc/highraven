@@ -40,10 +40,13 @@ import Testing
     }
 
     @Test func saysWhyACardIsThere() throws {
-        #expect(try session("claude:invoice").cardText(moment) == "#38 is ready to merge.")
-        #expect(try session("codex:docs").cardText(moment) == "install-steps has work that is not pushed.")
         #expect(try session("claude:map").cardText(moment) == "Nothing has come from it since 10:58.")
         #expect(try session("claude:search").cardText(moment).hasSuffix("older than a year? (1 of 2)"))
+    }
+
+    @Test func saysWhatIsLeftToFinish() throws {
+        #expect(try session("claude:invoice").finishText(moment) == "#38 is ready to merge. · 1 h")
+        #expect(try session("codex:docs").finishText(moment) == "install-steps has work that is not pushed. · 2 h")
     }
 
     @Test func saysWhatASessionDoes() throws {
@@ -67,7 +70,7 @@ import Testing
                 == "A check of #4 failed. The session waits for you first.")
         #expect(
             failed.afterWorkText(beside: SessionStatus(.working))
-                == "A check of #4 failed. If it is still there a minute after the session stops, it needs you.")
+                == "A check of #4 failed. If it is still there a minute after the session stops, it becomes the session’s status.")
         let draft = SessionStatus(.yourTurn, .draft, pull: "https://github.com/a/b/pull/4")
         #expect(draft.afterWorkText(beside: SessionStatus(.working)) == "#4 is a draft.")
         #expect(SessionStatus(.idle).afterWorkText(beside: SessionStatus(.working)) == nil)

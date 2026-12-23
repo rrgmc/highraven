@@ -203,7 +203,7 @@ After the first pairing the app asks whether it may notify you. It then shows wh
 
 ## iPhone and iPad
 
-iOS or iPadOS 17 or newer. The app watches the sessions of a collector on another computer, and reports nothing itself. **Now** has what waits for you, what works and what is idle, and **Views** has the sessions by project. A tap on a session opens its details. In a wide window, as on an iPad, the list and the details are side by side. It is still being built, so no release has a file for it yet.
+iOS or iPadOS 17 or newer. The app watches the sessions of a collector on another computer, and reports nothing itself. **Now** has what waits for you, what works, what is left to finish and what is idle, and **Views** has the sessions by project. A tap on a session opens its details. In a wide window, as on an iPad, the list and the details are side by side. It is still being built, so no release has a file for it yet.
 
 It is not in the App Store. An iPhone or iPad only runs an app that was signed for it, so you sign this one with your own Apple account, on a Mac with Xcode. The account sets how long the app then runs:
 
