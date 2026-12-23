@@ -45,10 +45,13 @@ struct Shell: View {
     let parts: BoardParts
     var actions = ShellActions()
     @Environment(\.horizontalSizeClass) private var sizeClass
+    @Environment(\.dynamicTypeSize) private var textSize
 
     var body: some View {
         GeometryReader { window in
-            layout(isWide: sizeClass == .regular && window.size.width >= Browse.widthForTwo)
+            // With the largest text sizes a column of browse holds a word or two.
+            let hasRoom = window.size.width >= Browse.widthForTwo && !textSize.isAccessibilitySize
+            layout(isWide: sizeClass == .regular && hasRoom)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .environment(\.parts, parts)
