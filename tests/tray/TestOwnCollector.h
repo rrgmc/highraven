@@ -13,7 +13,7 @@ class TestOwnCollector : public OwnCollector
 {
 public:
     TestOwnCollector(const AppPaths &paths, Options options)
-        : OwnCollector(paths, std::move(options))
+        : OwnCollector(guarded(paths), std::move(options))
     {
         endCollectorsWithTheTest(starter());
     }
