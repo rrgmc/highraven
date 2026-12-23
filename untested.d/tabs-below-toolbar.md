@@ -1,1 +1,0 @@
-- windows: the new order of the two rows at the top of the windows was never compiled or seen there. Look at `tst_sessionwindows`, `tst_outerfilters` and `tst_mainwindow`, and at how the toolbar's raised buttons look over the tabs, in light and dark.
