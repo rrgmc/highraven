@@ -483,7 +483,7 @@ Built in the desktop UI. On phones it comes with [M12](milestones.md#m12-phone-a
 - **It is beside Open in Claude, not in its place.** A middle click still opens the agent's app first, and shows the terminal when there is no app to open, where it did nothing before. With Shift it opens the page, as ever.
 - **The process stays on its computer.** An event says only [that there is a terminal](protocol.md#links). The UI starts [`highraven-collector terminal`](watcher.md#commands) with the session's ID, and that asks the watcher beside it for the process.
 - **In a process of its own,** which ends right after: it has to join the session's console for a moment, and asks other programs that can hang. The UI gives it 10 s. The session does not notice.
-- **Only a tab that is sure is selected** ([how it is found](platforms.md#the-terminal-of-a-process)). Else the window comes to the front with the tab it has, and High Raven says that it may be the wrong one, and why.
+- **Only a tab that is sure is selected** ([how it is found](platforms.md#the-terminal-of-a-process)): by its title, or as the one where the title told it before. Else the window comes to the front with the tab it has, and High Raven says that it may be the wrong one, and why.
 - **It only looks, moves windows and selects tabs.** It types nothing, and does not change the terminal's title, though a mark there for a moment would find a tab also among equal titles: the session's terminal is not ours to write to.
 
 ### Data in the UI
