@@ -2,3 +2,5 @@
 - windows: `packaging/windows/check-setup.ps1`, which now looks for two skills.
 - manual: on Windows, a click on the button that lists the tabs, and how its arrow looks beside those that scroll.
 - manual: on a phone, the bar in a row and the progress in the details, in light and dark.
+- linux: `tst_tabwheel`, `tst_tablist` and `narrow()` of `tst_mainwindow`, which count on the arrows of the style.
+- manual: a real mouse wheel and touchpad over the dashboard tabs. Only made-up wheel events were tried.
