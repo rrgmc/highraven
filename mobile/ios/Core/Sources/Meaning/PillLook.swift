@@ -58,9 +58,9 @@ public struct PillOwner: Hashable, Sendable {
 }
 
 extension Session {
-    /// The pills that a row of it can have.
+    /// The pills that a row of it can have, in the order of the desktop.
     public var pillOwners: [PillOwner] {
-        [PillOwner(.project, project), PillOwner(.machine, machine), PillOwner(.account, account)]
+        [PillOwner(.project, project), PillOwner(.account, account), PillOwner(.machine, machine)]
             .filter { !$0.name.isEmpty }
     }
 }

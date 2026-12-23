@@ -51,7 +51,10 @@ import Testing
         session.machine = "laptop"
         #expect(session.pillOwners == [PillOwner(.project, "example/shop"), PillOwner(.machine, "laptop")])
         session.account = "work"
-        #expect(session.pillOwners.last == PillOwner(.account, "work"))
+        #expect(
+            session.pillOwners == [
+                PillOwner(.project, "example/shop"), PillOwner(.account, "work"), PillOwner(.machine, "laptop"),
+            ])
     }
 
     @Test func theFormHasEveryChoice() {
