@@ -26,6 +26,7 @@ The order of work for the first version of [the design](design.md). Tick a miles
 | [x] | [M19 Hours settings and idle](#m19-hours-settings-and-idle) | M6 |
 | [x] | [M20 A second status, and work after a turn](#m20-a-second-status-and-work-after-a-turn) | M19 |
 | [ ] | [M21 Sessions elsewhere](#m21-sessions-elsewhere) | M3, M6; optional, not planned |
+| [ ] | [M22 Keeping the screen on](#m22-keeping-the-screen-on) | M5 |
 
 No milestone is tested on a Linux desktop ([decision](design.md#decisions)): there, code only has to build. The headless collector is tested on Linux, in a container.
 
@@ -594,3 +595,12 @@ A list of the Claude sessions that no hook of ours reports: those in the cloud, 
 - **Not the saved login.** The private API has all that this list lacks, and is [ruled out](claude-code.md#sessions-on-other-machines-and-in-the-cloud), as for [M13](#m13-account-usage). With a supported API these would become sessions of the board, matched to those of the hooks by the ID of Remote Control.
 
 To check first: a cloud session, one that waits for an answer, a helper that stays connected for a day, a second config folder, and whether the helper is in the way in Claude's apps.
+
+## M22 Keeping the screen on
+
+A setting in the desktop UI on macOS that keeps the screen on, so that a board stays in view on a Mac that nobody touches. **Off by default.** The iPad app gets a setting of its own for its [board](mobile.md#tablet-board).
+
+- It is a switch in **File > Settings…**, beside the other choices for the window.
+- While it is on, macOS neither dims the screen nor turns it off for being idle. Without it, the system's own settings hold.
+
+To decide when its turn comes: whether it counts only while the main window shows, and whether it also counts on battery. To check first: what it does to the screen saver and to the lock after idle time.
