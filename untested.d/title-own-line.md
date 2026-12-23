@@ -1,1 +1,1 @@
-- windows: the title on a line of its own was never built there. Look at `tst_sessionsymbols` (`titleBelow`, `placesOfTheRows`), `tst_sessionrows` (`heights`) and the pictures `sessions-title-below*`.
+- manual: on Windows, how a title on a line of its own looks. The tests passed there, but nobody saw the pictures `sessions-title-below*`.
