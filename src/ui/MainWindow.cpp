@@ -624,6 +624,7 @@ MainWindow::~MainWindow()
 }
 
 void MainWindow::useTray(TrayPlace place, std::unique_ptr<GlobalHotkey> key,
+                         std::unique_ptr<GlobalHotkey> nextKey,
                          std::unique_ptr<Autostart> autostart, Notices *notices)
 {
     d->autostart = std::move(autostart);
@@ -631,6 +632,7 @@ void MainWindow::useTray(TrayPlace place, std::unique_ptr<GlobalHotkey> key,
     AppTray::Commands commands;
     commands.show = [this] { showInFront(); };
     commands.toggle = [this] { toggleApp(); };
+    commands.next = [this] { emit nextWanted(); };
     // Later, once the menu of the icon is done: the settings can remove it.
     commands.settings = [this] {
         QMetaObject::invokeMethod(
@@ -649,8 +651,9 @@ void MainWindow::useTray(TrayPlace place, std::unique_ptr<GlobalHotkey> key,
         else
             QApplication::quit();
     };
-    d->tray = std::make_unique<AppTray>(windowTitle(), std::move(commands), std::move(place),
-                                        std::move(key), d->autostart.get(), notices);
+    d->tray =
+        std::make_unique<AppTray>(windowTitle(), std::move(commands), std::move(place),
+                                  std::move(key), std::move(nextKey), d->autostart.get(), notices);
     connect(d->tray.get(), &AppTray::gaveUp, this, [this] {
         if (!std::exchange(d->pendingStart, false))
             return;

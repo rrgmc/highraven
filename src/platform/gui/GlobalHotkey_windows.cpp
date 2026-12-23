@@ -13,7 +13,8 @@ namespace highraven
 namespace
 {
 
-constexpr int HotkeyId = 0x4A7D;
+// The first one's. Each key has a number of its own, up to 0xBFFF.
+constexpr int FirstHotkeyId = 0x4A7D;
 
 UINT virtualKey(Qt::Key key, Qt::KeyboardModifiers *modifiers)
 {
@@ -80,7 +81,12 @@ UINT virtualKey(Qt::Key key, Qt::KeyboardModifiers *modifiers)
 class WinBackend final : public GlobalHotkey::Backend, public QAbstractNativeEventFilter
 {
 public:
-    WinBackend() { QCoreApplication::instance()->installNativeEventFilter(this); }
+    WinBackend()
+    {
+        static int last = FirstHotkeyId;
+        m_id = last++;
+        QCoreApplication::instance()->installNativeEventFilter(this);
+    }
 
     ~WinBackend() override
     {
@@ -107,7 +113,7 @@ public:
             mods |= MOD_WIN;
 
         // A null window posts WM_HOTKEY to this thread's queue, where the filter sees it.
-        if (!RegisterHotKey(nullptr, HotkeyId, mods, vk)) {
+        if (!RegisterHotKey(nullptr, m_id, mods, vk)) {
             *error = GetLastError() == ERROR_HOTKEY_ALREADY_REGISTERED
                          ? GlobalHotkey::tr("another program already uses it.")
                          : GlobalHotkey::tr("Windows refused it.");
@@ -120,7 +126,7 @@ public:
     void unregisterKey() override
     {
         if (m_registered) {
-            UnregisterHotKey(nullptr, HotkeyId);
+            UnregisterHotKey(nullptr, m_id);
             m_registered = false;
         }
     }
@@ -130,7 +136,7 @@ public:
         if (eventType != "windows_generic_MSG")
             return false;
         const MSG *msg = static_cast<const MSG *>(message);
-        if (msg->message == WM_HOTKEY && msg->wParam == HotkeyId) {
+        if (msg->message == WM_HOTKEY && msg->wParam == static_cast<WPARAM>(m_id)) {
             activated();
             return true;
         }
@@ -138,6 +144,7 @@ public:
     }
 
 private:
+    int m_id = 0;
     bool m_registered = false;
 };
 

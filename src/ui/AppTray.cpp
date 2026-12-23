@@ -8,17 +8,19 @@ namespace highraven
 {
 
 AppTray::AppTray(const QString &name, Commands commands, TrayPlace place,
-                 std::unique_ptr<GlobalHotkey> key, Autostart *autostart, Notices *notices,
-                 QObject *parent)
+                 std::unique_ptr<GlobalHotkey> key, std::unique_ptr<GlobalHotkey> nextKey,
+                 Autostart *autostart, Notices *notices, QObject *parent)
     : QObject(parent),
       m_name(name),
       m_commands(std::move(commands)),
       m_place(std::move(place)),
       m_key(std::move(key)),
+      m_nextKey(std::move(nextKey)),
       m_autostart(autostart),
       m_notices(notices)
 {
     connect(m_key.get(), &GlobalHotkey::activated, this, [this] { m_commands.toggle(); });
+    connect(m_nextKey.get(), &GlobalHotkey::activated, this, [this] { m_commands.next(); });
 }
 
 AppTray::~AppTray()
@@ -27,10 +29,39 @@ AppTray::~AppTray()
     lookAtQuitting();
 }
 
+QString AppTray::takeKeys(const UiSettings &settings, bool evenWithoutKey)
+{
+    const QKeySequence before = m_key->shortcut();
+    const QKeySequence nextBefore = m_nextKey->shortcut();
+    if (settings.globalKey == before && settings.nextKey == nextBefore)
+        return {};
+    if (!settings.globalKey.isEmpty() && settings.globalKey == settings.nextKey) {
+        if (evenWithoutKey)
+            m_key->setShortcut(settings.globalKey);
+        return tr("The two keys must not be the same.");
+    }
+    // Both go first, as the new one of one can be the old one of the other.
+    m_key->setShortcut({});
+    m_nextKey->setShortcut({});
+    QString problem;
+    QString nextProblem;
+    m_key->setShortcut(settings.globalKey, &problem);
+    m_nextKey->setShortcut(settings.nextKey, &nextProblem);
+    if (problem.isEmpty())
+        problem = nextProblem;
+    if (!problem.isEmpty() && !evenWithoutKey) {
+        m_key->setShortcut({});
+        m_nextKey->setShortcut({});
+        m_key->setShortcut(before);
+        m_nextKey->setShortcut(nextBefore);
+    }
+    return problem;
+}
+
 QString AppTray::apply(const UiSettings &settings, bool evenWithoutKey)
 {
-    QString problem;
-    if (!m_key->setShortcut(settings.globalKey, &problem) && !evenWithoutKey)
+    const QString problem = takeKeys(settings, evenWithoutKey);
+    if (!problem.isEmpty() && !evenWithoutKey)
         return problem;
     if (!settings.needsTray()) {
         // Later: its menu may be what led here.
