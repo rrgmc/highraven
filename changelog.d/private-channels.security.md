@@ -1,2 +1,0 @@
-- On a computer with several users, another user can no longer keep High Raven from starting, or answer in its place, by taking the name that its programs use to talk to each other.
-- On Windows, High Raven's data folders count as private only when they also belong to you, and not just when nobody else is on their access list. Folders from a backup or an earlier Windows are made yours, and where Windows does not allow that, the message says which commands do it.

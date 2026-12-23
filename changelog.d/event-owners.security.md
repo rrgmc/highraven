@@ -1,4 +1,0 @@
-- One odd event could keep the collector from taking anything more of a session until it was started again. It no longer can, and a collector that was left like this recovers.
-- An event of a computer whose clock is more than 10 minutes ahead counts with the time it arrived, so its session no longer stays at the top for as long as the clock was wrong. One from a clock that is years behind no longer slows down a session's history.
-- A session belongs to the computer that sent it first. Another paired computer can no longer change or end it, nor report under the name of another one. A computer that is removed and paired again goes on with its running sessions.
-- Tokens for GitHub and GitLab can still be added from any paired computer, also for a server in your own network. Only for an address of the collector's own computer, such as `localhost`, they have to be added on that computer.

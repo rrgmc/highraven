@@ -4,6 +4,59 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.2.0] - 2026-12-23
+
+### Added
+
+- On macOS the icon in the Dock shows how many sessions need input. In **Settings > Dock Icon** you can turn on a second number at the other corner, and choose which sessions each one counts.
+- A session list can show the state and the status as labels or as coloured symbols, whatever **File > Settings…** says for all lists: in the tab **View** of its settings.
+- The Android app can show a session's state as a coloured circle and its status as a coloured square in the lists of Views, as the desktop does: in **State and status**, below the collectors, for all views, or in the settings of one view. Both are off at first.
+- The session lists can show the title on a line of its own, under the status, so that all titles start in the same place: with **File > Settings…** for all lists, or in the tab **View** of the settings of one list.
+
+### Changed
+
+- **Customize Pills…** is one window for the icons and short texts of all agents, projects, machines and accounts, in place of one window for each. It is in the menu of the collector's button, of a session and of a group.
+- In the Android app a session's machine, account and the like are on the first line of its row where they fit, so that more sessions show at once.
+- **Needs input first** is now a switch beside **Sort by** in the settings of a session list, on the desktop and in the Android app. The other sessions can then have any order. Saved lists keep the order that they had.
+- The session list no longer keeps every pull request of a long session. A merged or closed one leaves it a day after the session last used it, and one whose state is not known after three days. Open ones stay, and the details show them all. The Android app does the same.
+- Every line under a session's title has a small icon before it: the question, the step that it works on, the summary and the repository. They are in the Android app too.
+- The dashboards' tabs are now under the toolbar, right over the dashboard they show.
+
+### Fixed
+
+- On Windows and Linux, the search stays in the toolbar of a narrow window when the text is large. **Pause Updates**, **Accounts**, **Fold Branches** and **Settings** now show only their icons there, after the quick filters do, and get their names back where there is room.
+
+### Security
+
+- A program without a token can no longer keep its connection to the collector open by asking for next to nothing, and so take the place of others.
+- What one paired computer can make the collector hold has limits now, far above what anybody needs: live streams, connections, tokens for GitHub and GitLab, and what an agent adds to a session. No session is ever deleted for it.
+- Another computer can no longer remove the collector's own computer from the list of machines.
+- A name in `config.json` that the collector does not know, such as a typo, is now told in its log, and no longer stops it in `rules` and `notify`.
+- `config.json` is also kept from other users of the computer when only ntfy has a token in it.
+- A token for ntfy with a space or an odd character in it is refused, and an answer of ntfy without an end is cut off.
+- One odd event could keep the collector from taking anything more of a session until it was started again. It no longer can, and a collector that was left like this recovers.
+- An event of a computer whose clock is more than 10 minutes ahead counts with the time it arrived, so its session no longer stays at the top for as long as the clock was wrong. One from a clock that is years behind no longer slows down a session's history.
+- A session belongs to the computer that sent it first. Another paired computer can no longer change or end it, nor report under the name of another one. A computer that is removed and paired again goes on with its running sessions.
+- Tokens for GitHub and GitLab can still be added from any paired computer, also for a server in your own network. Only for an address of the collector's own computer, such as `localhost`, they have to be added on that computer.
+- Names, titles and messages from other computers, GitHub and GitLab always show as the text they are. One written as HTML could make a tooltip or a question load a picture from a server of its author's choice.
+- "Create One in the Browser" opens a page only for a plain host name, not for an address such as `github.com@evil.example`.
+- Another computer on the network can no longer hide a collector from **Connect to a Collector…**, or show it as not open for pairing, by answering in its place. One computer can also no longer use up all the answers to a search.
+- The programs are built with the protections against memory attacks that the compilers of Windows, macOS and Linux offer.
+- On Linux, starting at sign-in is refused when the path of the program has a line break, which could have added a command of its own to the entry.
+- On macOS and Linux, a command that High Raven ran can no longer make it end another program that got the same process number later.
+- On Windows, a title with a control character no longer makes its notification disappear.
+- A dashboard file that is far too large or too deep can no longer make the app run out of memory when it is imported.
+- On a computer with several users, another user can no longer keep High Raven from starting, or answer in its place, by taking the name that its programs use to talk to each other.
+- On Windows, High Raven's data folders count as private only when they also belong to you, and not just when nobody else is on their access list. Folders from a backup or an earlier Windows are made yours, and where Windows does not allow that, the message says which commands do it.
+- On macOS and Linux, High Raven's own files are readable by you alone from the moment they are made. Its data folder and settings may still be links, but not ones that another user of the computer made. The collector's key (`identity.pem`) and the list of paired collectors (`collectors.json`) can no longer be links themselves: put the file in the data folder instead.
+- A repository or an agent's hook can no longer make the collector look at a file server of its choice, which on Windows gives that server something to guess the password from, or hang on a pipe or an endless file.
+- On macOS, the uninstaller asks for the password last, when no program of High Raven runs any more, and says what is left when it is not given. The installer deletes nothing through a link.
+- What builds a release is pinned: the program that downloads Qt with its hashes, and every action to its commit.
+- `/highraven-summary` has the session reply with its status and runs no command any more, so nothing in that text can reach a shell. Update the skill in **Coding Agents**, or let the installer do it.
+- Automatic summaries hide keys and tokens of the common forms, treat prompts and replies as material and not as instructions, and run only with a config folder that was chosen on this computer.
+- Local folder paths no longer appear in a session's title.
+- Another program on the computer can no longer pass itself off as the collector to an agent's hook after a crash, or fill the collector's memory with connections. A very long prompt no longer keeps it busy.
+
 ## [1.1.2] - 2026-12-22
 
 ### Added

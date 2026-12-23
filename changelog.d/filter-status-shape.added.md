@@ -1,2 +1,0 @@
-- A session list can show the state and the status as labels or as coloured symbols, whatever **File > Settings…** says for all lists: in the tab **View** of its settings.
-- The Android app can show a session's state as a coloured circle and its status as a coloured square in the lists of Views, as the desktop does: in **State and status**, below the collectors, for all views, or in the settings of one view. Both are off at first.
