@@ -37,7 +37,8 @@ private slots:
         m_tabs->resize(3000, 200);
         QTRY_VERIFY(!list()->isVisible());
         QCOMPARE(m_tabs->cornerWidget(Qt::TopRightCorner), nullptr);
-        m_tabs->resize(300, 200);
+        // Too narrow for 12 tabs and wide enough for two, however wide the font of this system is.
+        m_tabs->resize(4 * m_tabs->tabBar()->tabRect(0).width(), 200);
         QTRY_VERIFY(list()->isVisible());
         while (m_tabs->count() > 2)
             m_tabs->removeTab(0);
