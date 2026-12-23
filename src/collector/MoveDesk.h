@@ -1,6 +1,7 @@
 #pragma once
 
 #include "collector/CollectorConfig.h"
+#include "platform/core/SteadyClock.h"
 
 #include <QByteArray>
 #include <QHash>
@@ -22,7 +23,7 @@ class Machines;
 class MoveDesk
 {
 public:
-    using Clock = std::function<std::chrono::steady_clock::time_point()>;
+    using Clock = std::function<SteadyClock::time_point()>;
 
     // How long the same key gets the same answer, as `collect` does in pairing.
     static constexpr std::chrono::minutes kSameAnswer{2};
@@ -34,7 +35,7 @@ public:
         QJsonObject body;
     };
 
-    explicit MoveDesk(Machines &machines, Clock clock = std::chrono::steady_clock::now);
+    explicit MoveDesk(Machines &machines, Clock clock = SteadyClock::now);
 
     // `replaces` is what this collector's config.json says: nothing when it took no other's place,
     // or is a secondary. The database's failures throw StoreError, and nothing has changed then.
@@ -45,7 +46,7 @@ private:
     struct Given {
         qint64 position = 0;
         QJsonObject body;
-        std::chrono::steady_clock::time_point at;
+        SteadyClock::time_point at;
     };
 
     Machines &m_machines;

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "platform/core/SteadyClock.h"
 #include "protocol/NoticeRules.h"
 
 #include <QObject>
@@ -39,13 +40,13 @@ public:
         std::chrono::milliseconds again = std::chrono::seconds(1);
     };
     // One that no change of the system's time moves.
-    using Time = std::chrono::steady_clock::time_point;
+    using Time = SteadyClock::time_point;
     using Clock = std::function<Time()>;
 
     // What was undecided when the collector stopped goes, once the event loop runs. The board must
     // outlive this. Throws a StoreError when the database fails.
     PhoneDesk(Board &board, const NoticeRules &rules, const Timing &timing,
-              Clock clock = std::chrono::steady_clock::now);
+              Clock clock = SteadyClock::now);
 
     // From now on. With Phones::Always, what is undecided goes.
     void setRules(const NoticeRules &rules);

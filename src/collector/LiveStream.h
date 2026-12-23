@@ -2,6 +2,7 @@
 
 #include "collector/Access.h"
 #include "collector/HttpServer.h"
+#include "platform/core/SteadyClock.h"
 
 #include <QJsonObject>
 #include <QObject>
@@ -85,7 +86,7 @@ signals:
     void followersChanged();
 
 private:
-    using Clock = std::chrono::steady_clock;
+    using Clock = SteadyClock;
 
     // What a client is told. Of a viewer, only what it may read (docs/protocol.md, "A viewer's
     // token"): the board, as the UI, but not that the settings changed.

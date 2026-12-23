@@ -5,6 +5,7 @@
 #include "paired/PairedList.h"
 #include "paired/Successors.h"
 #include "platform/core/Pace.h"
+#include "platform/core/SteadyClock.h"
 
 #include <QDateTime>
 #include <QHash>
@@ -145,7 +146,7 @@ private:
     // By the key of `from`, as text.
     QHash<QString, QList<Claim>> m_claims; // first by the rule
     QHash<QString, Look> m_looks;
-    QHash<QString, std::chrono::steady_clock::time_point> m_looked;
+    QHash<QString, SteadyClock::time_point> m_looked;
     QSet<QString> m_lookAgain; // at once, as something new is known
     QList<FoundCollector> m_found;
     QList<HostPort> m_typed;
