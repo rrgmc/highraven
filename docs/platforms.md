@@ -167,6 +167,8 @@ How [a session's terminal](design.md#showing-the-terminal) is found on Windows (
 - **All consoles of one terminal window can be listed:** `EnumWindows` gives every `PseudoConsoleWindow`, and `GetWindowThreadProcessId` of one gives a program that runs in it, not the terminal. Joining each gives its title, in 0.4 to 11 ms.
 - **UI Automation lists the tabs** as `TabItem`, with their names, in 11 to 250 ms, once 3 s with the window just opened. All of 30 tabs were there, also those out of sight, and also while the window was minimised. `SelectionItemPattern.Select()` works then too. Nothing in a tab leads to its process: `AutomationId` is empty.
 - **A tab is known by its title only,** the console's title against the tab's name. Three things make that unsure, and each can be seen: another console of the window has the same title; no tab has it, as one that was renamed (`--title` with `--suppressApplicationTitle`) or shows another of its panes, since a tab has the name of the pane in use; or several tabs have it, as a tab whose program has ended stays with its last name. The panes themselves are all called after the profile.
+- **A tab that was sure once is remembered,** so that it is found again when its title says nothing. Each search notes what the titles tell of every console in the window, in `terminal-tabs.json` in the watcher's cache folder: the tab's `GetRuntimeId`, with the window, and the console's window with a program in it and when that was started. By Microsoft's documentation the ID stays the same while the element is there. The titles count first, and the memory only when they are not sure. A tab that was moved to another window has to be told by its title again. A console that never had a title of its own when a terminal of its window was searched for is not known.
+- **A tab that is selected already is not selected again.** By [ClaudeSessionMonitor](https://github.com/avatorl/ClaudeSessionMonitor), that takes the keyboard from the terminal to the row of tabs. Not seen here.
 - **An agent turns a sign in front of its title while it works,** so the title and the name, read one after the other, can differ in that. The signs in front are left out of the comparison.
 - **`SetForegroundWindow` needs the right to it.** The program that was clicked passes it on with `AllowSetForegroundWindow`. With that, a click in High Raven brought the terminal to the front.
 - **`WIN32_LEAN_AND_MEAN` leaves out COM,** without which `uiautomation.h` does not compile: include `objbase.h` before it.
@@ -332,6 +334,7 @@ With `URLSession` and, beside it, Network.framework. What names no version was s
 - **`NavigationSplitView` with two of three columns** lays the list over the details when the window has no room for both (iPadOS 27.0). It has room when the least width of the list and about 447 points for the details fit: with 300 points for the list it covered them at 747 points of width, with 280 it did not. So give the layout for phones to every window below that.
 - **`scrollPosition(id:)` moves on its own** while a new list gets its bars and rows, and says so to its binding (iOS 27.0). What is kept from that is a few rows off after each change of the layout. So listen to it only once the list is still, and scroll to the kept row then.
 - **The binding of `scrollPosition(id:)` belongs in a `@State`** (iOS 27.0). With one that nothing observes, the list jumps back to the row it was last drawn with at the next change on the screen, also in the middle of a swipe.
+- **SwiftUI's `contextMenu` is a `UIContextMenuInteraction` of the hosting view,** the one that a whole page is in, not of the row (iOS 27.0, in a test). SwiftUI does not say when such a menu opens or closes. By UIKit's header, `menuAppearance` is known only while a menu is active, so the app looks at that. On a real iPad with iPadOS 17 the user saw nothing wrong with it.
 
 ### Signing for iPhone and iPad
 
@@ -343,6 +346,7 @@ Seen with Xcode 27.3 on macOS 27.3, 2026-12-23. How long a signature lasts comes
 - **Xcode claims three entitlements for this app:** `application-identifier`, `com.apple.developer.team-identifier` and `get-task-allow`. There is no `keychain-access-groups`, so the app's items in the Keychain belong to the first of the three.
 - **The prefix of `application-identifier` need not be the team's ID.** The team's profile for every app (`*`) had another one, and its profiles for single apps had the team's ID. So take it from `ApplicationIdentifierPrefix` of the profile. With another prefix the app would not find its tokens and would have to be paired again.
 - **`devicectl device install app`** takes the `.app`, says its help, not the `.ipa`.
+- **A release's file, signed by hand, keeps the pairing.** It was installed over a build from Xcode with the same profile, on a real iPad with iPadOS 17. It opened and was still paired.
 
 ### GET /sessions
 
@@ -367,8 +371,7 @@ Seen on Windows 11 (10.0.26300), 2026-12-22, with the code of the [pairing link]
 - Tailscale on both systems, left out for now: the key check, App Transport Security and whether its address needs the permission.
 - An iPad that is away for longer than 10 minutes. After a short lock the app connected again (iPadOS 17).
 - The energy that the app uses on an iPad. After the hour with the screen on and the stream open, the user saw that the charger did not keep up (iPad of the 6th generation). Nothing was measured, so whether the screen, the stream or the probe's own drawing caused it is not known.
-- The address of a session with Remote Control on, on an iPad that has the Claude app, and on either system with another account signed in. What was seen is in [claude-code.md](claude-code.md#remote-control).
-- A release's file, signed by hand and installed over a build from Xcode. That the app stays paired follows from the entitlements, and was not seen.
+- The address of a session with Remote Control on, on an iPad that has the Claude app (the user says that it does not support iPadOS 17, so this needs a newer system; without it, **Open in Claude** opened claude.ai in the default browser, which was not Safari), and on either system with another account signed in. What was seen is in [claude-code.md](claude-code.md#remote-control).
 - ntfy on the iPad, and a tap on its notice, left out for now.
 - The time from opening over mobile data, which needs a way in from outside such as Tailscale.
 - The notice service through a night on a real phone, in the deep sleep that comes by itself: the delay of each notice, the battery it uses with a comment from the collector every 25 s, whether the maker's own battery saver ends it, and whether it needs the exemption. A restart of a real phone. Its other types for longer than a few seconds.

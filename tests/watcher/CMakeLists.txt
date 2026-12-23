@@ -1,6 +1,6 @@
 foreach(test tst_antigravityadapter tst_antigravitytranscript
         tst_claudeadapter tst_claudehooks tst_codexadapter tst_codextranscript tst_formats
-        tst_hooklistener tst_intake tst_pullrequests tst_pushedtags tst_watcher tst_watcherconfig
+        tst_hooklistener tst_intake tst_progresstext tst_pullrequests tst_pushedtags tst_watcher tst_watcherconfig
         tst_repositories tst_sendqueue tst_sessioncache tst_sessionprocess
         tst_sessionqueues tst_sessiontext tst_tasklist tst_throttle tst_transcript)
     highraven_add_test(${test}
@@ -17,7 +17,7 @@ add_dependencies(tst_summaries fake_claude)
 highraven_add_test(tst_accountids SOURCES tst_accountids.cpp LIBRARIES highraven_watcher_core)
 add_dependencies(tst_accountids fake_claude)
 # Through to what the collector makes of it.
-foreach(test tst_antigravitysessions tst_codexsessions tst_liveness)
+foreach(test tst_antigravitysessions tst_claudesessions tst_codexsessions tst_liveness)
     highraven_add_test(${test}
         SOURCES ${test}.cpp
         LIBRARIES highraven_watcher_core highraven_collector_core)

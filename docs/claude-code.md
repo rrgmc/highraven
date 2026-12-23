@@ -23,14 +23,14 @@ Every hook gets JSON on stdin with `session_id`, `transcript_path`, `cwd`, `hook
 | `Notification` | `notification_type`, `message` |
 | `PostToolUse` | `tool_name`, `tool_input`, `tool_response`; only for a tool that succeeded |
 | `Stop` | `last_assistant_message`, `model`, `context_window.context_window_size`, [`background_tasks`](#work-in-the-background) |
-| `StopFailure` | the turn ended with an error |
+| `StopFailure` | the turn ended with an error; `error` says which ([below](#a-turn-that-failed)) |
 | `SubagentStart`, `SubagentStop` | `agent_id`, `agent_type`; on stop also `agent_transcript_path`, `model` and the window, and no `last_assistant_message` |
 | `SessionEnd` | `reason`: `clear`, `resume`, `logout`, `prompt_input_exit`, `other` |
 
 - Every hook that runs inside a subagent carries its `agent_id`.
 - **Notification types that mean a wait:** `permission_prompt`, `elicitation_dialog`, `elicitation_url_dialog`, `agent_needs_input`. `idle_prompt` comes about 60 s after a turn ends with nothing typed since. The rest (`auth_success`, `quota_*`, …) say nothing about the state.
 - `permission_prompt` comes about six seconds after the dialog; `PermissionRequest` is the earlier signal. Use both.
-- **No hook fires on an interrupted turn.** `Interrupt` is not a hook event, and Claude Code warns about it. The session keeps looking busy until its next event.
+- **We have no hook for an interrupted turn.** Claude Code has one, `Interrupt`, by its [documentation](https://code.claude.com/docs/en/hooks) since 2.1.335; before, it was no hook event, and Claude Code warned about it. The transcript says it with every version ([below](#a-turn-that-is-broken-off)).
 - **`session_title` is there only for custom titles** (`--name`, `/rename`). Titles the app makes itself never reach hooks, so the first prompt is the fallback.
 - Prompts can start with Claude Code's own tags. For a title, take out `<pasted_content …>` and `<command-name>` but keep the text they wrap, and skip whole blocks of `<system-reminder>` and `<local-command-caveat>`.
 - **A clear in the Desktop app ends one session and starts another** (app 19.39161.4, Claude Code 2.1.353, Windows 11, seen once): `SessionEnd` with `reason` `other`, not `clear`, then 6 s later a new session ID whose `SessionStart` has `source` `startup`. The app's own ID and link stay the same, and so does its custom title: the first prompt after the clear came without `session_title`, and every later one had the old title. So nothing tells the clear apart from closing a session and starting another, and the new session shows under the old title.
@@ -203,6 +203,31 @@ The docs call its format internal and changing. Use it only for token counts, wh
 - Lines can be 150 KB and files over 100 MB. A whole read took 0.1 to 0.4 s: fine once per session, not at every turn.
 - **The last reply may not be whole yet** when an async `Stop` hook runs; it was 27 ms short once. Read again until it is.
 - The model's window is not in the transcript but in the `Stop` input. Every model seen reported 1,000,000.
+
+### A turn that is broken off
+
+Seen in 22 breaks in the transcripts of one Mac, 17 of the Desktop app and 5 of the terminal, up to Claude Code 2.1.355:
+
+- **The line** is of the type `user`, with one text: `[Request interrupted by user]`, or `[Request interrupted by user for tool use]` when a tool ran or waited for an approval. It has a `timestamp`. It is not documented.
+- **It is not the last line.** Others follow at once: `queue-operation`, `last-prompt`, `custom-title`, `bridge-session`, `system` and more. They took at most 4 KB up to the next line of the conversation, or to the end of the file.
+- **What came next** in the conversation was a line of mine in 15 of them, one with the tag `<task-notification>`, and nothing in 7.
+- **Tried with `claude -p`** and its stream of JSON (2.1.356, macOS): 0.03 s after the request to interrupt, the transcript had the part of the reply so far and then the line. `Interrupt` ran in the same second, with `source` `user`, `reason` `stop` and `via` `client`, and `Stop` did not run. The hook would be faster than looking at the transcript. It is not used, since an older Claude Code may not take a settings file that names it, and since every computer would have to write its hooks again.
+- `~/.claude/sessions/<pid>.json` ([below](#links-to-a-session-in-the-desktop-app)) has a `status` too, `busy` or `idle`. It is not used: what a break writes there was not seen.
+
+### A turn that failed
+
+- **The hook** `StopFailure` has `error`, by the [documentation](https://code.claude.com/docs/en/hooks) one of `rate_limit`, `authentication_failed`, `oauth_org_not_allowed`, `account_on_hold`, `billing_error`, `invalid_request`, `model_not_found`, `server_error`, `max_output_tokens`, `cloud_credential_error` and `unknown`. It does not say when a limit is over.
+- **The transcript** has a line of the type `assistant` in place of the reply, with `isApiErrorMessage` `true`, the same `error`, and `apiErrorStatus`. Its model is `<synthetic>` and its tokens are 0, so it does not count as a reply. Seen 16 times on one Mac, up to 2.1.355: `server_error` (12, 8 of them with the status 529), `rate_limit` (3) and `authentication_failed` (1).
+- **A limit of the plan** is a `rate_limit` with `quotaLimits` in that line: `rateLimitType` and `resetsAt`, in seconds since 1970. Seen: `five_hour`. The names `seven_day` and `seven_day_…`, for one model, are from another program that reads them.
+
+## Scheduled prompts
+
+From the documentation of 2.1.356, [Run prompts on a schedule](https://code.claude.com/docs/en/scheduled-tasks):
+
+- Claude sets them with the tools `CronCreate`, `CronList` and `CronDelete`: a cron line of five fields and a prompt, which can be a skill's name. The shortest interval is a minute.
+- They belong to the session, and run only while it is open and between turns. One that is late runs once, not once for each time it missed.
+- They come later than the line says, by up to half the interval and at most 30 minutes, and end by themselves after 30 days.
+- The prompt fires `UserPromptSubmit` as a typed one does, so [our skills](watcher.md#on-demand) need nothing of their own for it. Tried on 2026-12-23 with 2.1.356 in a session of `claude -p` that stayed open: `/highraven-progress every 1 minute` sent one report at once, and then `/highraven-progress` alone came as the prompt about every minute until `stop`. The same with `/highraven-summary`.
 
 ## Running `claude -p` for a summary
 

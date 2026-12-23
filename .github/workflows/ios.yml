@@ -1,0 +1,40 @@
+name: iOS
+
+# The iOS app: the tests of its package, a build for the simulator with no certificate, the app's own
+# tests, and the unsigned file that a release has. From ci.yml on a pull request into master with the
+# label ci:ios or ci:full, and in a run by hand.
+#
+# Until V4 in docs/mobile.md is done, it also runs on a pull request into next, once each time that it
+# gets the label ci:ios-port, and not for a later push. To run it again, take the label off and set it
+# again. Only the session that builds V4 sets it (CLAUDE.md), as a macOS runner costs much. The last
+# step of V4 removes the label and this trigger.
+on:
+  workflow_call:
+  pull_request:
+    branches: [next]
+    types: [labeled]
+
+permissions:
+  contents: read
+
+# Setting the label again cancels the older run. Another label starts a run too, whose job is skipped: it
+# has a group of its own, so that it cancels nothing.
+concurrency:
+  group: ios-${{ github.event.label.name == 'ci:ios-port' && github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  ios:
+    # Called from ci.yml, the base is master, or there is none.
+    if: github.base_ref != 'next' || github.event.label.name == 'ci:ios-port'
+    # Not macos-26, whose newest Xcode is 26: this one has the version that the app is made with, and
+    # warnings are errors. It is a standard runner too.
+    runs-on: xcode-27
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - name: Test and build
+        run: ./mobile/ios/build.sh
+      # A release build leaves out what only debug builds have, so it can fail alone.
+      - name: The file of a release
+        run: ./mobile/ios/package.sh

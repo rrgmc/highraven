@@ -1,7 +1,9 @@
 #pragma once
 
 #include "protocol/Capabilities.h"
+#include "protocol/Failure.h"
 #include "protocol/OpenLinks.h"
+#include "protocol/Progress.h"
 #include "protocol/TagLink.h"
 #include "protocol/Task.h"
 #include "protocol/Time.h"
@@ -33,6 +35,7 @@ enum class EventType {
     SessionEnd,
     Summary,
     PullRequestLink,
+    ProgressReport,
     CiWaitEnd // the collector's own: it takes none from a Watcher
 };
 
@@ -172,7 +175,8 @@ struct Event {
     Time lastSeenAt{};
     QString stopReason; // TurnEnd: "end_turn", "cancelled", …
     std::optional<Needs> needs;
-    QString tool; // ToolStart and ToolEnd: the agent's own name for it
+    std::optional<Failure> failure; // TurnError, and a TurnEnd with an error: why, when it is known
+    QString tool;                   // ToolStart and ToolEnd: the agent's own name for it
     // ToolStart: how long silence after it means nothing, when the agent says. 0 is not said: then
     // the collector's rule counts. Only for an agent whose approvals are inferred.
     std::chrono::milliseconds worryAfter{0};
@@ -197,6 +201,9 @@ struct Event {
     std::optional<Tokens> tokens;
     QString summary;
     SummarySource summarySource = SummarySource::None;
+    std::optional<Progress> progress; // ProgressReport
+    // TurnStart: it only asks for one of our reports, and is no prompt about the work.
+    bool forReport = false;
     QJsonObject agentData; // the agent's own data, written under the agent's name
 
     // "claude:<id>", the session's key in the API.

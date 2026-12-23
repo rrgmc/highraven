@@ -67,7 +67,8 @@ final class Memo<Key: Equatable, Value> {
     }
 }
 
-/// Whether a finger is on a list, or the list still runs on after it. Nothing should move there then.
+/// Whether a finger is on a list, the list still runs on after it, or a menu is open that a long press
+/// began. Nothing should move there then.
 @MainActor
 @Observable
 final class Touch {
@@ -152,7 +153,7 @@ private struct KeptList<Content: View>: View {
 /// Watches the fingers on the scroll view that it is in, and takes nothing from them. SwiftUI has no way to:
 /// a gesture of its own on a list keeps the list from scrolling, and the phases of scrolling came with
 /// iOS 18.
-private struct TouchWatch: UIViewRepresentable {
+struct TouchWatch: UIViewRepresentable {
     let touch: Touch
 
     func makeUIView(context: Context) -> WatchView { WatchView(touch: touch) }
@@ -216,7 +217,7 @@ private struct TouchWatch: UIViewRepresentable {
                 repeat {
                     try? await Task.sleep(for: .milliseconds(100))
                     if Task.isCancelled { return }
-                } while self?.isMoving == true
+                } while self?.isMoving == true || self?.hasOpenMenu == true
                 self?.touch.isOn = false
             }
         }
@@ -224,6 +225,16 @@ private struct TouchWatch: UIViewRepresentable {
         private var isMoving: Bool {
             guard let list = view as? UIScrollView else { return false }
             return list.isTracking || list.isDragging || list.isDecelerating
+        }
+
+        /// SwiftUI does not say when a menu closes. Its menus are interactions of the view that all of a page
+        /// is in, and the look of one is known only while it is open.
+        private var hasOpenMenu: Bool {
+            sequence(first: view, next: { $0?.superview }).contains { place in
+                place?.interactions.contains {
+                    ($0 as? UIContextMenuInteraction).map { $0.menuAppearance != .unknown } == true
+                } == true
+            }
         }
     }
 }

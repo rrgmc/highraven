@@ -122,10 +122,10 @@ Headless.
 1. Build, and copy the programs out of the build folder, with the Qt files beside them, to a folder of their own: `<programs>`. The hooks point there, and a build cannot replace programs that run.
 2. Start `highraven-collector run` in a terminal, and leave it open. Without a `config.json` it listens on every address, so Windows may ask about the network; `{"listen": "localhost"}` in `~/.highraven/collector/config.json` keeps it to this computer.
 3. The watcher pairs with a collector on the same computer by itself. To try automatic summaries, which use the account's allowance, write `{"summaries": {"automatic": true}}` to `~/.highraven/watcher/config.json`.
-4. For each Claude account, **Coding Agents** in the settings of the collector's icon, or: `highraven-collector install --dir <config folder>`, and for `/highraven-summary` also `highraven-collector skill --dir <config folder>`. Other hooks in the file stay, and the old file is kept beside it.
+4. For each Claude account, **Coding Agents** in the settings of the collector's icon, or: `highraven-collector install --dir <config folder>`, and for `/highraven-summary` and `/highraven-progress` also `highraven-collector skill --dir <config folder>`. Other hooks in the file stay, and the old file is kept beside it.
 5. `highraven-collector start`, then work in new sessions. `highraven-collector status --dir <config folder>` shows the queue, the last error and the hooks.
 6. See the states in the UI, `highraven`. Stop and start each program now and then, and let the machine sleep.
-7. To undo it: `highraven-collector uninstall --dir <config folder>` for each account, then `highraven-collector stop`, and delete `<config folder>/skills/highraven-summary`.
+7. To undo it: `highraven-collector uninstall --dir <config folder>` for each account, then `highraven-collector stop`, and delete `highraven-summary` and `highraven-progress` in `<config folder>/skills`.
 
 Done when a day of normal work on Windows and macOS shows the right states, with no event lost across a restart of the watcher, a restart of the collector and a machine going to sleep.
 
@@ -300,7 +300,7 @@ Looks and behaviour of my own, beyond what M7 shows, on code made to be customiz
 
 ## M12 Phone and tablet apps
 
-Native viewers for Android and iOS. The design and its steps, V0 to V5, are in [mobile.md](mobile.md#steps). Most of V0, the checks on real devices, is done. V1, the collector's part, is built: a phone or tablet pairs as [a viewer](protocol.md#a-viewers-token). V2, the first Android APK for daily use, is built too, with the sessions, their details and the notifications. V3, the rest of the phone app, is built: changing a session, views of one's own, and a view of each type that the desktop has. Pairing worked on a real phone, with the question for the local network that Android 17 asks. The rest has yet to be tried on one. Of V4, the app for iPhone and iPad, the project, the meaning, the connection with pairing, the first screens and the notifications are built. The app pairs with a collector, follows it, and shows Now, "By project" and the details of a session, side by side in a wide window. While it is open it shows the collector's notices, and it opens the link in ntfy's message. Its rules pass every shared case. Pairing by scanning the code worked on a real iPad. A release makes its file, unsigned, which no release has done yet.
+Native viewers for Android and iOS. The design and its steps, V0 to V5, are in [mobile.md](mobile.md#steps). Most of V0, the checks on real devices, is done. V1, the collector's part, is built: a phone or tablet pairs as [a viewer](protocol.md#a-viewers-token). V2, the first Android APK for daily use, is built too, with the sessions, their details and the notifications. V3, the rest of the phone app, is built: changing a session, views of one's own, and a view of each type that the desktop has. Pairing worked on a real phone, with the question for the local network that Android 17 asks. The rest has yet to be tried on one. Of V4, the app for iPhone and iPad, the project, the meaning, the connection with pairing, the first screens, the notifications, and changing a session are built. The app pairs with a collector, follows it, and shows Now, "By project" and the details of a session, side by side in a wide window. While it is open it shows the collector's notices, and it opens the link in ntfy's message. It archives a session, sets its category, and changes the look of its pills. Its rules pass every shared case. Pairing by scanning the code worked on a real iPad. No release has the app until V4 is done.
 
 ## M13 Account usage
 
@@ -438,13 +438,14 @@ Every session reads as one or the other: in the list, the panels, the counts of 
 |---|---|
 | a question or a permission prompt (`needs_input`, and a guessed wait) | working, `background` included |
 | an error | a turn that ended waiting on CI, and `waiting`: a merge queue, running checks, the forge still working it out |
-| a pull request that is blocked (`pr_blocked`) | a missing review (`waiting`, `review`): mostly someone else's, and the tool cannot tell that it is mine |
-| a pull request ready to merge | `merged`, and an ended session |
-| work left on a branch without a pull request (`not_landed`) | a finished turn with none of the above (`ready`): it asked nothing |
-| possibly stuck: only I can look | a session open with no prompt yet (`idle`) |
+| possibly stuck: only I can look | a missing review (`waiting`, `review`): mostly someone else's, and the tool cannot tell that it is mine |
+| | `merged`, and an ended session |
+| | a finished turn with none of the above (`ready`): it asked nothing |
+| | a session open with no prompt yet (`idle`) |
 | | a draft, or an open one with no check that passed (`your_turn`): it says how the pull request stands, and nothing has to be done now. It counted until December 2026 |
+| | a pull request that is blocked (`pr_blocked`) or ready to merge (`ready_to_merge`), and work left on a branch without one (`not_landed`): they ask for no decision, and can wait for as long as I like. They counted until December 2026. The phone apps list them as [Left to finish](mobile.md#now) |
 
-From M20, a pull request's trouble (blocked, ready to merge, `not_landed`) depends on me only once the session stopped and left it, a minute after the stop: while the session is at work it is a [second status](#the-second-status) beside "Working", which does not.
+**Only what waits for a decision of mine depends on me.** The status still says how a pull request or a branch stands, and its notices, colours, filters and groups are not changed by this. The rest of M19 and M20 was written while such a trouble still counted.
 
 ### Idle
 
@@ -534,7 +535,7 @@ A session is **at work** while its state is `working`, or `background` with a su
 **The look:**
 
 - **The second badge** follows the status's badge, with the same words ("PR blocked", "Ready to merge", "Your turn", "Not landed"): smaller, with an outline in their colour and no fill. Its outline is whole, as a broken one is "May need you". In a narrow panel it is a ring in its colour beside the state's dot.
-- **Its tooltip** says what it is and why it waits: "#123 has a conflict. The session is still at work and may fix it. If it is still there a minute after the session stops, it needs you."
+- **Its tooltip** says what it is and why it waits: "#123 has a conflict. The session is still at work and may fix it. If it is still there a minute after the session stops, it becomes the session's status."
 - **Once it is the status,** the tooltip says since when: "#123 has a conflict. The session stopped 3 min ago and left it."
 - **The red edge** of a blocked pull request is drawn only when it is the status. The "checks failing" badge is left out while the second badge says the same.
 - **The filter, the groups, the order and the tray** go by the status, not by the second one, since they say whose move it is. A session at work with a blocked pull request is in the group "Working". `dependsOnMe()` in `src/protocol/SessionStatus` goes by the status and stays as M19 built it, so the collector's `depend_on_you` and the tray's line ("2 sessions depend on you") do not count it.

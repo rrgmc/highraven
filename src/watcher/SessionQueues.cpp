@@ -6,6 +6,7 @@
 #include "watcher/GitRepository.h"
 #include "watcher/Log.h"
 #include "watcher/OutsideFiles.h"
+#include "watcher/ProgressText.h"
 #include "watcher/PullRequests.h"
 #include "watcher/PushedTags.h"
 #include "watcher/Questions.h"
@@ -67,6 +68,40 @@ bool isBoundary(const Event &event)
     default:
         return false;
     }
+}
+
+// What a session says of itself on demand, beside its work.
+bool isReport(const Event &event)
+{
+    return event.type == EventType::Summary || event.type == EventType::ProgressReport;
+}
+
+// The report that the reply of a turn is, since our skill has the session reply with that and
+// nothing else. Nothing when it holds none.
+std::optional<Event> reportFrom(const Event &end, Report report, const QString &reply)
+{
+    Event event;
+    event.agent = end.agent;
+    event.nativeEvent = end.nativeEvent;
+    event.machine = end.machine;
+    event.accountId = end.accountId;
+    event.accountPlace = end.accountPlace;
+    event.sessionId = end.sessionId;
+    event.time = end.time;
+    event.cwd = end.cwd;
+    event.project = end.project;
+    const QString id = end.id.section(u'-', 0, 0);
+    if (report == Report::Progress) {
+        event.id = id + u"-progress"_s;
+        event.type = EventType::ProgressReport;
+        event.progress = progressIn(reply);
+        return event.progress ? std::optional(event) : std::nullopt;
+    }
+    event.id = id + u"-summary"_s;
+    event.type = EventType::Summary;
+    event.summary = cleanLine(withoutSecrets(withoutLocalPaths(reply)));
+    event.summarySource = SummarySource::Manual;
+    return event.summary.isEmpty() ? std::nullopt : std::optional(event);
 }
 
 } // namespace
@@ -387,7 +422,7 @@ void SessionQueues::record(const WorkPointer &work, const std::optional<Found> &
             if (event.type == EventType::Summary)
                 session->summarizedByHand(toDateTime(event.time));
             else
-                session->summaryAsked = false; // the skill was for this link
+                session->reportAsked = Report::None; // the skill was for this link
             m_cache.save(work->key);
         }
         askForNames(work);
@@ -592,7 +627,7 @@ void SessionQueues::addTurnEnd(Event &event, const CachedSession &session,
 void SessionQueues::addReplyQuestion(Event &event, const CachedSession &session,
                                      const QString &reply) const
 {
-    if (event.type != EventType::TurnEnd || event.needs || session.summaryTurn)
+    if (event.type != EventType::TurnEnd || event.needs || session.reportTurn)
         return;
     const QString question = replyQuestion(reply);
     if (question.isEmpty())
@@ -728,9 +763,10 @@ void SessionQueues::readTokens(const WorkPointer &work)
     // At a question, for where it can be answered, and whether it has to be.
     const bool asks = read.event.type == EventType::InputRequired &&
                       (read.remoteInTranscript || read.reviewInTranscript);
-    const bool ofSession = (read.event.type == EventType::TurnEnd || asks ||
-                            read.failureInTranscript || work->looksOn) &&
-                           !read.transcript.isEmpty();
+    const bool ofSession =
+        (read.event.type == EventType::TurnEnd || asks || read.failureInTranscript ||
+         read.failureReasonInTranscript || work->looksOn) &&
+        !read.transcript.isEmpty();
     const bool ofSubagent = read.event.type == EventType::SubagentEnd &&
                             !read.subagentTranscript.isEmpty() && !read.event.subagentId.isEmpty();
     if (!ofSession && !ofSubagent) {
@@ -792,8 +828,12 @@ void SessionQueues::readTokensAgain(const WorkPointer &work, const QElapsedTimer
             const bool failed =
                 !event.event.turnId.isEmpty() && session->tokens.failedTurn() == event.event.turnId;
             // A turn that was broken off may have had no reply.
-            const bool waits = event.failureInTranscript
-                                   ? !failed
+            if (reading->read->failure &&
+                (event.failureReasonInTranscript || (event.failureInTranscript && failed)))
+                work->read.event.failure = reading->read->failure;
+            const bool waits = event.failureInTranscript ? !failed
+                               : event.failureReasonInTranscript
+                                   ? !reading->read->failure
                                    : ofTurn && !whole && event.event.stopReason != kStopCancelled;
             if (waits && !since.hasExpired(m_options.transcriptWait.count())) {
                 QTimer::singleShot(
@@ -853,7 +893,7 @@ void SessionQueues::addCapabilities(Event &event, CachedSession *session)
 {
     const Agent *agent = agentNamed(event.agent);
     const auto now = agent ? agent->capabilities() : std::nullopt;
-    if (!now || event.type == EventType::Summary || event.type == EventType::PullRequestLink ||
+    if (!now || isReport(event) || event.type == EventType::PullRequestLink ||
         (session && session->capabilities == now))
         return;
     event.capabilities = now;
@@ -874,8 +914,7 @@ void SessionQueues::noteFormats(CachedSession &session, const FormatCheck &check
 bool SessionQueues::send(Event &event, CachedSession *session)
 {
     addCapabilities(event, session);
-    const bool isOwn = event.type != EventType::Summary &&
-                       event.type != EventType::PullRequestLink &&
+    const bool isOwn = !isReport(event) && event.type != EventType::PullRequestLink &&
                        event.type != EventType::SessionEnd;
     if (isOwn && session && session->unreadableChanged)
         event.unreadable = session->unreadable;
@@ -904,27 +943,14 @@ void SessionQueues::finish(const WorkPointer &work)
     CachedSession *session = m_cache.find(work->key);
     bool safe = send(event, session);
     if (event.type == EventType::TurnEnd && session) {
-        if (session->summaryAsked) {
-            // The skill has the session reply with its status and nothing else.
-            Event summary;
-            summary.id = event.id.section(u'-', 0, 0) + u"-summary"_s;
-            summary.type = EventType::Summary;
-            summary.agent = event.agent;
-            summary.nativeEvent = event.nativeEvent;
-            summary.machine = event.machine;
-            summary.accountId = event.accountId;
-            summary.accountPlace = event.accountPlace;
-            summary.sessionId = event.sessionId;
-            summary.time = event.time;
-            summary.cwd = event.cwd;
-            summary.project = event.project;
-            summary.summary = cleanLine(withoutSecrets(withoutLocalPaths(read.reply)));
-            summary.summarySource = SummarySource::Manual;
-            if (!summary.summary.isEmpty())
-                safe = m_sink.send(summary) && safe;
-            session->summarizedByHand(QDateTime::currentDateTimeUtc());
+        if (session->reportAsked != Report::None) {
+            if (const auto report = reportFrom(event, session->reportAsked, read.reply))
+                safe = m_sink.send(*report) && safe;
+            if (session->reportAsked == Report::Summary)
+                session->summarizedByHand(QDateTime::currentDateTimeUtc());
+            session->reportAsked = Report::None;
             m_cache.save(work->key);
-        } else if (m_summaries && !session->summaryTurn) {
+        } else if (m_summaries && !session->reportTurn) {
             m_summaries->consider(work->key, event);
         }
     }

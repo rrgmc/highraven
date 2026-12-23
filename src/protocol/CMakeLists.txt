@@ -7,6 +7,7 @@ highraven_add_library(highraven_protocol
     CollectorSettings.cpp CollectorSettings.h
     Event.cpp Event.h
     EventStreamParser.cpp EventStreamParser.h
+    Failure.cpp Failure.h
     Forge.cpp Forge.h
     ForgeToken.cpp ForgeToken.h
     ForgeTrouble.cpp ForgeTrouble.h
@@ -20,6 +21,7 @@ highraven_add_library(highraven_protocol
     NtfyAddress.cpp NtfyAddress.h
     OpenLinks.cpp OpenLinks.h
     PillLook.cpp PillLook.h
+    Progress.cpp Progress.h
     ProtocolVersion.cpp ProtocolVersion.h
     PullRequestUrl.cpp PullRequestUrl.h
     Rules.cpp Rules.h

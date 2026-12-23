@@ -564,7 +564,7 @@ void ProgramTraysTest::countsWhatDependsOnMe()
     QTRY_COMPARE_WITH_TIMEOUT(states(), (QStringList{u"error"_s, u"ready"_s}), kLongMs);
     QTRY_VERIFY_WITH_TIMEOUT(shows(u"1 session depends on you"_s), kLongMs);
 
-    // M20: a conflict on its pull request does not count while the session is at work on it.
+    // A conflict on its pull request does not count, whether the session is at work on it...
     const Repo shop{u"."_s, u"github.com/example/shop"_s, u"fix-login"_s, kFixSha, {}};
     QVERIFY(report(*m_paths, u"s3"_s, {EventType::TurnStart}, {shop}));
     const auto afterWork = [this] {
@@ -576,10 +576,17 @@ void ProgramTraysTest::countsWhatDependsOnMe()
     };
     QTRY_COMPARE_WITH_TIMEOUT(afterWork(), u"pr_blocked"_s, kLongMs);
     QVERIFY(shows(u"1 session depends on you"_s));
-    // It stopped, long enough ago, and left it.
+    // ...or stopped, long enough ago, and left it.
     QVERIFY(report(*m_paths, u"s3"_s, {EventType::TurnStart, EventType::TurnEnd}, {shop}));
-    QTRY_VERIFY_WITH_TIMEOUT(shows(u"2 sessions depend on you"_s), kLongMs);
+    QTRY_COMPARE_WITH_TIMEOUT(askCollector(*m_paths, "GET", "/sessions/claude:s3")
+                                  .json()
+                                  .value_or(QJsonObject())
+                                  .value("status"_L1)["kind"_L1]
+                                  .toString(),
+                              u"pr_blocked"_s, kLongMs);
     QCOMPARE(afterWork(), QString());
+    QVERIFY(report(*m_paths, u"s4"_s, {EventType::TurnStart, EventType::TurnError}));
+    QTRY_VERIFY_WITH_TIMEOUT(shows(u"2 sessions depend on you"_s), kLongMs);
 }
 
 void ProgramTraysTest::oneAppSettings()

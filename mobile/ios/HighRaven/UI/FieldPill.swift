@@ -2,11 +2,7 @@ import Meaning
 import SwiftUI
 
 /// What a session belongs to, in the desktop's colours (`rowcolours` in src/ui/rows/RowDrawing.h).
-enum PillField: String, CaseIterable {
-    case project
-    case machine
-    case account
-
+extension PillField {
     var colour: RGB {
         switch self {
         case .project: RGB(0x3B82F6)

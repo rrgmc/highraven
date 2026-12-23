@@ -73,6 +73,7 @@ private slots:
     void compactionChangesNothing();
     void startsUnknown();
     void aSummaryAloneIsAPlaceholder();
+    void keepsTheLastProgress();
     void asidesLeaveTheClocksAlone();
     void keepsTheRightTitle();
     void keepsTheNewestOfEverythingElse();
@@ -93,6 +94,7 @@ private slots:
     void anAnnouncedWaitTakesThePlaceOfAGuess();
     void aGuessIsNoLongerStuck();
     void aGuessNeverMakesItReady();
+    void whyATurnFailed();
     void dropsWhatATurnSaysAgain();
     void aTurnCanEndTwice();
     void dropsWhatAnOldTurnSays();
@@ -483,6 +485,31 @@ void SessionTimelineTest::aSummaryAloneIsAPlaceholder()
     timeline.apply(s.turn(kNoon + 49h), {});
     QVERIFY(timeline.session().startedAt == kNoon + 49h);
     QCOMPARE(timeline.session().summary, u"Adding a cart"_s);
+}
+
+void SessionTimelineTest::keepsTheLastProgress()
+{
+    Script s(u"s1"_s);
+    Event forSummary = s.turn(kNoon + 8min);
+    forSummary.forReport = true;
+    SessionTimeline timeline =
+        after({s.turn(kNoon), s.turnEnd(kNoon + 1min), s.progress(kNoon + 2min, 40),
+               s.progress(kNoon + 7min, 55), forSummary, s.turnEnd(kNoon + 9min)},
+              kNoon + 10min);
+    QCOMPARE(timeline.session().state, State::Ready); // a report says nothing of it
+    QVERIFY(timeline.session().progress);
+    QCOMPARE(timeline.session().progress->percent.value_or(-1), 55);
+    QVERIFY(timeline.session().progressAt == kNoon + 7min);
+    // A turn that is only for another report does not make this one old.
+    QVERIFY(timeline.session().lastPromptAt == kNoon);
+    QVERIFY(!timeline.session().isProgressOutdated());
+    for (const SessionTimeline::Entry &entry : timeline.entries())
+        QVERIFY(entry.kind == ActivityKind::State || entry.kind == ActivityKind::Start);
+    // Nor is it lost when the log forgets its events.
+    timeline = SessionTimeline::fromBase(timeline.toBase());
+    QCOMPARE(timeline.session().progress->percent.value_or(-1), 55);
+    timeline.apply(s.turn(kNoon + 11min), {});
+    QVERIFY(timeline.session().isProgressOutdated());
 }
 
 void SessionTimelineTest::asidesLeaveTheClocksAlone()
@@ -882,6 +909,19 @@ void SessionTimelineTest::aGuessIsNoLongerStuck()
     timeline.advance(kNoon + 2h, {});
     QVERIFY(!timeline.session().stuck);
     QVERIFY(timeline.session().mayNeedInput());
+}
+
+void SessionTimelineTest::whyATurnFailed()
+{
+    Script s(u"s1"_s);
+    Event failed = s.event(EventType::TurnError, kNoon + 5s);
+    failed.failure = Failure{.reason = u"limit"_s, .limit = u"week"_s, .until = kNoon + 1h};
+    const SessionTimeline timeline = after({s.turn(kNoon), failed});
+    QCOMPARE(timeline.session().failure, failed.failure);
+    QCOMPARE(Session::fromJson(timeline.session().toJson()).failure, failed.failure);
+    QCOMPARE(SessionTimeline::fromBase(timeline.toBase()).session().failure, failed.failure);
+    // It stays only as long as the error does.
+    QVERIFY(!after({s.turn(kNoon), failed, s.turn(kNoon + 2h)}).session().failure);
 }
 
 void SessionTimelineTest::aGuessNeverMakesItReady()

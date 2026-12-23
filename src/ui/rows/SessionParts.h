@@ -54,6 +54,7 @@ public:
     // Its status, "PR blocked" in its colour, or "May need you" in a broken outline. Then the state
     // that the agent reported, when that says something else: a badge, or only a dot. What `look`
     // asks for is a symbol alone. A status that says the same as the state counts as the state.
+    // Symbols go before labels, and the state's before all.
     enum class AgentState { Badge, Dot };
     static void addStatus(RowLine &line, const Session &session, Time now, AgentState state,
                           const SymbolLook &look = {});
@@ -84,6 +85,9 @@ public:
     // What it asks, in one line, and with the answers to choose from. Empty for an approval.
     static QString askedLine(const Needs &needs);
     static QString askedInFull(const Needs &needs);
+    // Why its last turn failed: "5-hour limit, resets at 07:00". Empty when it did not, or when it
+    // is not known.
+    static QString failureLine(const Session &session, Time now);
     // Of a question that the session goes on without.
     static QString whyItCanWait();
     // Why the state is thought to be so: "Known from Stop", or what a guess is made from.
@@ -93,10 +97,16 @@ public:
     // What Watcher cannot read of it, in words: "the task list". Empty when all is well.
     static QStringList unreadable(const Session &session);
 
-    // What it works on now: the step in progress of its agent's list, or null.
-    static const Task *currentStep(const Session &session);
-    // "7/8", that step, and for how long; greyed, with "out of date?", when the list may be.
-    static void addStep(RowLine &line, const Session &session, Time now);
+    // A bar with "87%", when that is known, "7/8", the step that it works on, and for how long or
+    // how old: from its agent's list of tasks or from what it reported (Session::shownProgress()).
+    // Greyed when that may no longer be true. "~60%" is a guess.
+    static void addProgress(RowLine &line, const Session &session, const ShownProgress &shown,
+                            Time now);
+    // "~60%".
+    static QString percent(int percent, bool isGuess);
+    static QColor progressColour(int percent, bool isOld);
+    // "Reported 5 min ago", with why it may not be true. Empty without a report.
+    static QString aboutReport(const Session &session, Time now);
     // Of one that stopped before its list was done: how far it came.
     static std::optional<Tag> unfinishedTag(const Session &session, Time now);
     // "Updated 3 h ago": when the agent last changed its list. Empty when that is not known.

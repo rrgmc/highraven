@@ -1,10 +1,13 @@
 #pragma once
 
+#include "protocol/Failure.h"
 #include "protocol/SessionStatus.h"
 #include "protocol/Time.h"
 
 #include <QJsonObject>
 #include <QString>
+
+#include <optional>
 
 namespace highraven
 {
@@ -21,10 +24,11 @@ struct Notice {
     QString title;
     QString project;
     QString machine;
-    QString question;     // when the session waits on one
-    QString reason;       // what the session waits for, as Needs::reason has it
-    SessionStatus status; // for the kinds that tell of it: which pull request, and why
-    QString waitEventId;  // the ID of the event that began the wait, the same on every collector
+    QString question;               // when the session waits on one
+    QString reason;                 // what the session waits for, as Needs::reason has it
+    std::optional<Failure> failure; // for "error": why, when it is known
+    SessionStatus status;           // for the kinds that tell of it: which pull request, and why
+    QString waitEventId; // the ID of the event that began the wait, the same on every collector
     // A machine asks before it shows it, so that only the one in use does (docs/protocol.md,
     // "Claiming a notice"). One that does not know this shows it.
     bool mustClaim = false;

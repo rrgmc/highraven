@@ -57,6 +57,35 @@ std::optional<std::chrono::milliseconds> Session::timeLeft(Time now) const
     return std::max(milliseconds(0), left);
 }
 
+std::optional<ShownProgress> Session::shownProgress() const
+{
+    // In another state the list says where it stopped, not what goes on.
+    const Task *step = state == SessionState::Working ? currentTask(tasks) : nullptr;
+    // One that was all done says nothing of what I asked since.
+    const bool hasReport = progress && !(isProgressOutdated() && progress->percent == 100);
+    const bool listIsOld = tasksMayBeOutOfDate();
+    if (step && (!hasReport || (!listIsOld && (progressAt < tasksAt || isProgressOutdated())))) {
+        const int done = completedTasks(tasks);
+        const int total = int(tasks.size());
+        return ShownProgress{.isReport = false,
+                             .percent = percentOf(done, total),
+                             .isGuess = false,
+                             .done = done,
+                             .total = total,
+                             .step = step->text,
+                             .isOld = listIsOld};
+    }
+    if (!hasReport)
+        return std::nullopt;
+    return ShownProgress{.isReport = true,
+                         .percent = progress->percent,
+                         .isGuess = progress->isGuess,
+                         .done = progress->done,
+                         .total = progress->total,
+                         .step = progress->current(),
+                         .isOld = isProgressOutdated()};
+}
+
 QJsonObject Session::toJson() const
 {
     QJsonObject json;
@@ -81,6 +110,8 @@ QJsonObject Session::toJson() const
     put(json, "state_event_at"_L1, stateEventAt);
     if (needs)
         json.insert("needs"_L1, needs->toJson());
+    if (failure)
+        json.insert("failure"_L1, failure->toJson());
     put(json, "subagents"_L1, qint64(subagents));
     put(json, "wait_pr"_L1, waitPr);
     put(json, "background"_L1, background);
@@ -91,6 +122,10 @@ QJsonObject Session::toJson() const
     put(json, "summary"_L1, summary);
     put(json, "summary_at"_L1, summaryAt);
     put(json, "summary_source"_L1, toText(summarySource));
+    if (progress) {
+        json.insert("progress"_L1, progress->toJson());
+        put(json, "progress_at"_L1, progressAt);
+    }
     if (!repos.isEmpty())
         json.insert("repos"_L1, toJsonArray(repos));
     if (!pulls.isEmpty())
@@ -148,6 +183,8 @@ Session Session::fromJson(const QJsonObject &json)
     session.stateEventAt = timeAt(json, "state_event_at"_L1);
     if (json.value("needs"_L1).isObject())
         session.needs = Needs::fromJson(json.value("needs"_L1).toObject());
+    if (json.value("failure"_L1).isObject())
+        session.failure = Failure::fromJson(json.value("failure"_L1).toObject());
     session.subagents = json.value("subagents"_L1).toInt();
     session.waitPr = json.value("wait_pr"_L1).toString();
     session.background = json.value("background"_L1).toBool();
@@ -158,6 +195,9 @@ Session Session::fromJson(const QJsonObject &json)
     session.summary = json.value("summary"_L1).toString();
     session.summaryAt = timeAt(json, "summary_at"_L1);
     session.summarySource = summarySourceFromText(json.value("summary_source"_L1).toString());
+    session.progress = Progress::fromJson(json.value("progress"_L1).toObject());
+    if (session.progress)
+        session.progressAt = timeAt(json, "progress_at"_L1);
     session.repos = fromJsonArray<Repo>(json.value("repos"_L1).toArray());
     session.pulls = fromJsonArray<PullLink>(json.value("pulls"_L1).toArray());
     const QJsonArray tags = json.value("tags"_L1).toArray();

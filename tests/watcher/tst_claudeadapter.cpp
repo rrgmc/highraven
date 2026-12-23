@@ -423,20 +423,33 @@ void ClaudeAdapterTest::subagents()
 void ClaudeAdapterTest::ourSkill_data()
 {
     QTest::addColumn<QString>("prompt");
+    QTest::addColumn<Report>("report");
     QTest::addColumn<bool>("is");
-    QTest::newRow("alone") << u"/highraven-summary"_s << true;
-    QTest::newRow("with space and more") << u"  /highraven-summary please\n"_s << true;
-    QTest::newRow("another") << u"/highraven-summary2"_s << false;
-    QTest::newRow("talked about") << u"run /highraven-summary"_s << false;
-    QTest::newRow("nothing") << QString() << false;
+    const auto add = [](const char *name, const QString &prompt, Report report, bool is) {
+        QTest::newRow(name) << prompt << report << is;
+    };
+    add("alone", u"/highraven-summary"_s, Report::Summary, true);
+    add("with space and more", u"  /highraven-summary please\n"_s, Report::Summary, true);
+    add("at an interval", u"/highraven-summary every 10 minutes"_s, Report::Summary, true);
+    add("the end of that", u"/highraven-summary Stop "_s, Report::None, true);
+    add("the progress", u"/highraven-progress"_s, Report::Progress, true);
+    add("the progress at an interval", u"/highraven-progress\n5m"_s, Report::Progress, true);
+    add("the end of the progress", u"/highraven-progress stop"_s, Report::None, true);
+    add("another", u"/highraven-summary2"_s, Report::None, false);
+    add("another that stops", u"/deploy stop"_s, Report::None, false);
+    add("talked about", u"run /highraven-summary"_s, Report::None, false);
+    add("nothing", QString(), Report::None, false);
 }
 
 void ClaudeAdapterTest::ourSkill()
 {
     QFETCH(QString, prompt);
+    QFETCH(Report, report);
     QFETCH(bool, is);
     const auto read = readAgentEvent(hook(1, u"UserPromptSubmit"_s, {{"prompt"_L1, prompt}}));
-    QCOMPARE(read->asksForSummary, is);
+    QCOMPARE(read->report, report);
+    QCOMPARE(read->isForReport, is);
+    QCOMPARE(read->event.forReport, is);
     if (is)
         QCOMPARE(read->event.title, QString());
 }

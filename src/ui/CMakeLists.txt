@@ -71,6 +71,7 @@ highraven_add_library(highraven_ui
     sessions/FilterForm.cpp sessions/FilterForm.h
     sessions/GroupEditor.cpp sessions/GroupEditor.h
     sessions/IconPicker.cpp sessions/IconPicker.h
+    sessions/NextSession.cpp sessions/NextSession.h
     sessions/OpenPlan.cpp sessions/OpenPlan.h
     sessions/PanelSettingsDialog.cpp sessions/PanelSettingsDialog.h
     sessions/PillLookEditor.cpp sessions/PillLookEditor.h
@@ -80,7 +81,6 @@ highraven_add_library(highraven_ui
     sessions/SessionWindows.cpp sessions/SessionWindows.h
     sessions/TerminalShower.cpp sessions/TerminalShower.h
     sessions/ValueChip.cpp sessions/ValueChip.h
-    style/AppStyle.cpp style/AppStyle.h
     style/Card.cpp style/Card.h
     style/Colours.h
     style/CommandButton.cpp style/CommandButton.h

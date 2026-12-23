@@ -50,6 +50,7 @@ import com.rangelreale.highraven.meaning.Checks
 import com.rangelreale.highraven.meaning.LinkKind
 import com.rangelreale.highraven.meaning.PullStatus
 import com.rangelreale.highraven.meaning.RepoLine
+import com.rangelreale.highraven.meaning.Progress
 import com.rangelreale.highraven.meaning.Session
 import com.rangelreale.highraven.meaning.SessionState
 import com.rangelreale.highraven.meaning.StatusKind
@@ -159,6 +160,7 @@ private fun Details(state: BoardState, open: OpenSession, session: Session, acti
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
         item("header") { Header(session, now) }
         item("ask") { Question(session, state.data.sessions, now) }
+        session.progress?.let { progress -> item("progress") { Reported(session, progress, now) } }
         if (session.tasks.isNotEmpty()) item("tasks") { Tasks(session, now) }
         if (session.summary.isNotEmpty()) item("summary") { Summary(session, now) }
         val repos = session.repoLines
@@ -274,6 +276,32 @@ private fun guessText(session: Session, now: Instant): String {
         momentText(event, now),
         Texts.silence(Duration.between(event, since).seconds),
     )
+}
+
+/** What the session said when it was asked how far it is. */
+@Composable
+private fun Reported(session: Session, progress: Progress, now: Instant) {
+    val isOld = session.isProgressOutdated
+    val known = listOfNotNull(
+        progress.percent?.let { percentText(it, progress.isGuess) },
+        if (progress.total > 0) stringResource(R.string.progress_count, progress.done, progress.total) else null,
+    ).joinToString(", ")
+    Section(if (known.isEmpty()) stringResource(R.string.progress) else stringResource(R.string.progress_title, known)) {
+        if (progress.percent != null) ProgressBar(progress.percent, isOld, Modifier.fillMaxWidth())
+        val said = listOf(R.string.progress_goal to progress.goal, R.string.progress_now to progress.now, R.string.progress_next to progress.next)
+        said.filter { (_, text) -> text.isNotEmpty() }.forEach { (label, text) ->
+            Text(stringResource(label, text), style = MaterialTheme.typography.bodyMedium)
+        }
+        progress.steps.forEach { TaskLine(it, isWorking = !isOld, mayBeOver = isOld, now) }
+        val notes = listOfNotNull(
+            session.progressAt?.let {
+                if (isJustNow(it, now)) stringResource(R.string.progress_reported_now) else stringResource(R.string.progress_reported, Texts.age(it, now))
+            },
+            if (progress.isGuess) stringResource(R.string.progress_guess) else null,
+            if (isOld) stringResource(R.string.progress_outdated) else null,
+        )
+        SmallText(notes.joinToString(" "), maxLines = Int.MAX_VALUE)
+    }
 }
 
 @Composable

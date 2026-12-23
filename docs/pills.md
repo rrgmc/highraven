@@ -28,7 +28,7 @@ The agent, project, machine and account of a session are [pills](design.md#a-ses
 
 - **[`PUT /looks`](protocol.md#looks)** changes one look. They are one entry of the table `settings`, as they are few and always read together.
 - **A change reaches every window at once,** as `looks` in [the live stream](protocol.md#the-live-stream).
-- **Customize Pills…** opens one window with every agent, project, machine and account, each with its pill as it will be (`ui/sessions/PillsDialog.h`). It is in the menu of the collector's button, of a session, of a group, and of the pills in the details window. From a session, its pills come first; from a group, its pill is selected.
+- **Customize Pills…** opens one window with every project, account, agent and machine, each with its pill as it will be (`ui/sessions/PillsDialog.h`). It is in the menu of the collector's button, of a session, of a group, and of the pills in the details window. From a session, its pills come first; from a group, its pill is selected.
 - **It lists** what the sessions have, the archived ones too, and what has a look but no session any more, so that the look can be taken away.
 - **OK saves what I changed,** one request for each pill. When some fail, the window stays open, says why, and keeps those marked as changed. Cancel drops the changes, and so does going on to another collector, which has looks of its own.
 - **On a secondary** the window only shows the looks, and says where they are changed.
@@ -40,6 +40,8 @@ The agent, project, machine and account of a session are [pills](design.md#a-ses
 - **A secondary's refusal** is said when I save, as the app does not know before that a collector is one.
 - **There is no tooltip:** the details of a session have the full names, and TalkBack says them.
 - **The icon set is the same file,** which the app's build copies. It is read when the first pill needs an icon, and the search finds what the desktop's does.
+
+**On iOS** it is as on Android, in `UI/PillPage.swift`, with **Customize Pills…** in the menu of a session.
 
 ## The icon set
 

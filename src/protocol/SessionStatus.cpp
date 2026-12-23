@@ -276,22 +276,7 @@ bool dependsOnMe(const Session &session)
 {
     if (session.stuck && session.state != SessionState::Ended)
         return true;
-    switch (session.status.kind) {
-    case Kind::NeedsYou:
-    case Kind::PullBlocked:
-    case Kind::ReadyToMerge:
-    case Kind::NotLanded:
-        return true;
-    case Kind::YourTurn: // how a pull request stands, and nothing to do now
-    case Kind::Merged:
-    case Kind::Waiting:
-    case Kind::Working:
-    case Kind::Idle:
-    case Kind::Ended:
-    case Kind::Unknown:
-        break;
-    }
-    return false;
+    return session.status.kind == Kind::NeedsYou;
 }
 
 bool isWorkedIn(const Session &session, qsizetype repo)

@@ -109,11 +109,12 @@ One hook call can make two events, such as a turn's end and the summary taken fr
 | `tool.end` | a tool finished; the heartbeat of a working session | `PostToolUse` |
 | `turn.end` | the turn ended; carries `stop_reason`, and `needs` when it ended by asking me something | `Stop` |
 | `turn.idle` | the turn ended a while ago and I have not typed since: a reminder, not a new state | `Notification` `idle_prompt` |
-| `turn.error` | the turn ended with an error | `StopFailure` |
+| `turn.error` | the turn ended with an error; carries `failure` when it is known why | `StopFailure` |
 | `subagent.start`, `subagent.end` | a subagent started, finished | `SubagentStart`, `SubagentStop` |
 | `context.compact` | the context was compacted | `PreCompact` |
 | `session.end` | the session closed; `reason` says why. `process_exit` is the watcher's own: [the agent's process is gone](watcher.md#when-the-process-ends) | `SessionEnd`, the watcher |
 | `summary` | a one-line summary | the watcher |
+| `progress` | [how far the session says that it is](#progress) | the watcher |
 | `pr.link` | pull requests linked by hand | the watcher |
 
 The other agents' events are in [other-agents.md](other-agents.md#events). `tool.start` (a tool is about to run) exists in the protocol for them, and is sent only where a rule needs it.
@@ -124,6 +125,7 @@ The other agents' events are in [other-agents.md](other-agents.md#events). `tool
 |---|---|---|
 | `stop_reason` | `turn.end` | `end_turn`, `cancelled`, `max_tokens`, `max_turn_requests`, `refusal` or `error` (the Agent Client Protocol's names, plus `error`) |
 | `needs` | `input.required`, `turn.end` | `reason` (`approval`, `plan`, `question`, `confirmation`, `auth`, `other`; an agent's own are prefixed, such as `claude:elicitation`), `message` (the question), `tool`, `subagent_id`, and `can_wait`, `true` on a `turn.end` when the agent does not stop for the answer ([below](#questions-that-can-wait)). Also `options` and `questions` ([below](#questions)) |
+| `failure` | `turn.error`, `turn.end` | [why the turn failed](#why-a-turn-failed) |
 | `tool` | `tool.start`, `tool.end` | the tool's name, as the agent has it |
 | `worry_after_ms` | `tool.start` | for how long silence after it means nothing, when the agent says how long it waits for the tool. Between 1 s and 1 h. The watcher adds what the agent needs beyond its own limit |
 | `repos` | any but `session.end` | the repositories the session works in ([watcher.md](watcher.md#repositories)): `[{"dir", "repo", "branch", "head_sha", "touched_at", "worktree"}]`, at most 10. `worktree` is `true` for a git worktree, and left out for a main checkout |
@@ -136,9 +138,11 @@ The other agents' events are in [other-agents.md](other-agents.md#events). `tool
 | `tokens` | `turn.end`, `subagent.end` | `model`, `context`, `window`, and the totals `input`, `cache_write`, `cache_read`, `output`, subagents included |
 | `tasks` | any of the session's own | the list that the agent keeps of its work, whole: `[{"text", "status", "started_at"}]`, at most 30, each text one line of at most 160 characters. `status` is `pending`, `in_progress`, `completed` or `failed`, and one that is not known counts as `pending`. `started_at` is there for one in progress. It is sent when the list changed, and `[]` says that there is none any more |
 | `unreadable` | any of the session's own | what the watcher [cannot read](watcher.md#when-a-format-changes) of this session, since the agent writes it in another way than it did: below. It is sent when that changed, and `[]` says that all is well again |
+| `progress` | `progress` | [below](#progress) |
+| `for_report` | `turn.start` | `true` when the prompt only asks for a summary or for the progress, by hand or [at an interval](watcher.md#on-demand). The session works, but it was asked nothing new: what it reported before is not out of date for it |
 | `summary`, `summary_source` | `summary` | one line of at most 300 characters; `auto` or `manual` |
 
-"The session's own" are all but `summary`, `pr.link` and `session.end`. `GET /sessions` gives `tasks` and `unreadable` as they are, and leaves out empty ones, with [how old the list is](#how-old-a-list-of-tasks-is).
+"The session's own" are all but `summary`, `progress`, `pr.link` and `session.end`. `GET /sessions` gives `tasks` and `unreadable` as they are, and leaves out empty ones, with [how old the list is](#how-old-a-list-of-tasks-is).
 
 What can be in `unreadable`; a name that is not known is shown as it is:
 
@@ -152,6 +156,23 @@ What can be in `unreadable`; a name that is not known is shown as it is:
 | `tokens` | `tokens`, or what is new in them |
 | `steps` | that a turn was broken off, for an agent whose hooks do not say it |
 | `account` | `account_id`, unless it was known before |
+
+#### Why a turn failed
+
+`failure` is `{"reason", "limit", "until"}`. It is left out when the agent does not say why, or says something that the watcher does not know. The agent's own message is never sent. `GET /sessions` gives it while the state is `error`, and [a notice](#the-live-stream) of the kind `error` carries it.
+
+| `reason` | |
+|---|---|
+| `limit` | the account has used up what its plan allows. `limit` says which part, when it is known: `five_hours`, `week`, or `model_week` for the weekly limit of one model. `until` is when it is over |
+| `too_many` | too many requests in a short time |
+| `sign_in` | the agent's sign-in does not work |
+| `billing` | the payment, or the account is on hold |
+| `server` | the model's server failed or had too much to do |
+| `model` | the model is not there, or not for this account |
+| `too_long` | the reply was longer than it may be |
+| `refused` | the server took the request for a wrong one |
+
+A reason that is not known is shown as none. The UI writes the time in its own zone, and "over since" once it has passed. A limit that is over does not change the state: the session waits for me to go on.
 
 The question, the steps and the summary are cleaned the same way on both sides: runs of white space become one space, the ends are trimmed, and a longer line is cut to 300 characters, ending in "…". The watcher also cuts any absolute local path in them to its last part.
 
@@ -190,7 +211,7 @@ A finished turn says little by itself: the work can be merged, stuck on a confli
 | `unknown` | the state is `unknown` |
 
 - `your_turn` is said only of a pull request. Before M19 it was also the status of a finished turn; an older collector still answers so, and an older UI shows "Idle" of an `idle` status from a newer one.
-- **What depends on me:** `needs_you`, `pr_blocked`, `ready_to_merge` and `not_landed`, and a session that is possibly stuck and not ended. The rest does not, `your_turn` included: it says how a pull request stands, not that I have to do something now. The tray counts these, as `depend_on_you` in the collector's status (M19). A pull request's trouble is the status, and so counts, only once the session stopped and left it ([below](#at-work-and-a-second-status)).
+- **What depends on me:** `needs_you`, and a session that is possibly stuck and not ended: they wait for a decision of mine. The rest does not, `pr_blocked`, `ready_to_merge`, `your_turn` and `not_landed` included: they say how a pull request or a branch stands, and can wait. The tray counts what depends on me, as `depend_on_you` in the collector's status (M19).
 - The words in brackets are its `reason`. A session has `"status": {"kind", "reason", "pull", "branch"}`, with the address of the pull request that it is about, or the branch. It is worked out for each answer and never stored, so its rules can change.
 - With several open pull requests, what is mine to do comes first: blocked, ready, then the rest.
 - While the session itself waits on CI, its status is `waiting` unless a pull request is blocked: it has armed the merge already.
@@ -306,7 +327,7 @@ A turn often ends while GitHub works: the session turned on auto-merge, joined a
 
 ### What says nothing about the state
 
-`summary` and `pr.link` leave the state, the clocks, the archive and the title alone. A summary replaces the stored one only when it is newer. For a session the collector has never seen, a summary makes a placeholder: kept, archived, with no clocks, until the session's first real event sets them and brings it back. Refusing it would lose the summary, since its first events may still be in a queue.
+`summary`, `progress` and `pr.link` leave the state, the clocks, the archive and the title alone. A summary or a progress replaces the stored one only when it is newer. No progress is in the timeline. For a session the collector has never seen, one of the first two makes a placeholder: kept, archived, with no clocks, until the session's first real event sets them and brings it back. Refusing it would lose the summary, since its first events may still be in a queue.
 
 ## API
 
@@ -407,6 +428,26 @@ A session also says when its list began, so that a UI can tell at what pace its 
 - Like `tasks_at` it comes from events that the collector has already, and is kept in a session's base.
 
 `Session::timeLeft()` in `src/protocol` is the rule, for every app.
+
+### Progress
+
+What a session says of how far it is, when it is asked with [`/highraven-progress`](watcher.md#on-demand). It sends what it has at hand, so every field can be missing, the percentage too. An event with none of them is refused.
+
+| Field of `progress` | What |
+|---|---|
+| `percent` | 0 to 100 |
+| `guess` | `true` when the percentage is the agent's own figure, and was not counted. The UI writes "~60%" |
+| `done`, `total` | "13 of 20", when the session has such a count |
+| `goal`, `now`, `next` | one line each, at most 160 characters |
+| `steps` | its checklist, in the form of `tasks`, at most 30 |
+
+A session has the last one as `progress`, with `progress_at`. It is out of date when I asked the session something after it, other than a report (`for_report`).
+
+**What the line of a session shows** is its agent's own list of tasks or the report. `tests/cases/progress.json` has the cases for all apps:
+
+- The list counts only while the session works on a step of it. Its percentage is the steps done of all, rounded down, so that only a list that is all done has 100%.
+- With both, the newer one shows. A list that [may be out of date](#how-old-a-list-of-tasks-is) gives way to the report, and a report that is out of date gives way to the list.
+- A report that is out of date is greyed. One of 100% is then left out: it says nothing of what I asked since.
 
 ### Pull requests in a session
 

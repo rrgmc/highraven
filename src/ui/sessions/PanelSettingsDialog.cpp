@@ -1,5 +1,7 @@
 #include "ui/sessions/PanelSettingsDialog.h"
 
+#include "dialogs/AppStyle.h"
+#include "dialogs/TabList.h"
 #include "ui/data/CollectorData.h"
 #include "ui/panels/PanelLookForm.h"
 #include "ui/sessions/GroupEditor.h"
@@ -194,7 +196,9 @@ void PanelSettingsDialog::addView()
                                  tr("Beside the status"), tr("On a line of its own"),
                                  m_collector.areTitlesBelow(), m_settings.titlesBelow);
         m_tasks =
-            addSwitch(form, tr("Show the step a session works on"), u"tasks"_s, m_settings.tasks);
+            addSwitch(form, tr("Show the progress of sessions"), u"tasks"_s, m_settings.tasks);
+        m_tasks->setToolTip(tr("How far a session is and the step it works on, from its list of "
+                               "tasks or from /highraven-progress."));
         m_summaries = addSwitch(form, tr("Show summaries"), u"summaries"_s, m_settings.summaries);
         m_repositories = addSwitch(form, tr("Show repositories and branches"), u"repositories"_s,
                                    m_settings.repositories);
@@ -292,7 +296,8 @@ void PanelSettingsDialog::build(const std::optional<PanelLook> &look)
 
     m_pages = new QTabWidget(this);
     m_pages->setObjectName(u"pages"_s);
-    m_pages->setDocumentMode(true); // no frame, as the window has none either
+    AppStyle::setFormTabs(m_pages, 16); // in line with the cards
+    TabList::addTo(m_pages);
 
     auto *buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, this);
     m_clear = buttons->addButton(tr("Clear Filter"), QDialogButtonBox::ResetRole);
@@ -311,6 +316,8 @@ void PanelSettingsDialog::build(const std::optional<PanelLook> &look)
         top->setContentsMargins(16, 14, 16, 10);
         top->addWidget(m_lookForm);
         layout->addLayout(top);
+    } else {
+        layout->addSpacing(14);
     }
     layout->addWidget(m_pages, 1);
     layout->addWidget(new Hairline(this));

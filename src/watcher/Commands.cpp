@@ -453,6 +453,7 @@ int changeHooks(Command &command, bool install)
 int skill(Command &command)
 {
     command.option(u"dir"_s, u"config folder"_s);
+    command.option(u"name"_s, u"skill"_s);
     command.option(u"force"_s);
     if (!command.parse())
         return command.wrong();
@@ -461,15 +462,23 @@ int skill(Command &command)
     QString error;
     const QString folder = command.value(u"dir"_s);
     if (folder.isEmpty()) {
-        const QString text = skillText(setup, &error);
+        const QString named = command.value(u"name"_s);
+        const QString name = named.isEmpty() ? kSummarySkill : named;
+        if (!ourSkills().contains(name))
+            return command.failed(
+                u"%1 is no skill of ours: %2"_s.arg(name, ourSkills().join(u", "_s)));
+        const QString text = skillText(name, setup, &error);
         return text.isEmpty() ? command.failed(error) : Command::done(text.trimmed());
     }
     if (!QFileInfo(folder).isDir())
         return command.failed(u"%1 is no folder"_s.arg(native(folder)));
     if (!noteAgentFolder(command.paths(), {claudeAgent().name(), folder}, &error) ||
-        !writeSkill(folder, setup, command.isSet(u"force"_s), &error))
+        !writeSkills(folder, setup, command.isSet(u"force"_s), &error))
         return command.failed(error);
-    return Command::done(u"skill written to %1"_s.arg(native(skillFile(folder))));
+    QStringList files;
+    for (const QString &name : ourSkills())
+        files.append(native(skillFile(folder, name)));
+    return Command::done(u"skills written to %1"_s.arg(files.join(u", "_s)));
 }
 
 // Hands an event over as the hook does, with more time: to the running Watcher, else by the spool.
@@ -639,7 +648,8 @@ int terminal(Command &command)
     }).detach();
     const ShownTerminal shown =
         showTerminal({answer->value("id"_L1).toInteger(), answer->value("started"_L1).toString(),
-                      answer->value("place"_L1).toString()});
+                      answer->value("place"_L1).toString()},
+                     command.paths().cacheFolder(App::Watcher) + u"/terminal-tabs.json"_s);
     switch (shown.what) {
     case ShownTerminal::What::Tab:
         return kDone;

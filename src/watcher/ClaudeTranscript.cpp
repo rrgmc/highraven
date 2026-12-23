@@ -2,6 +2,7 @@
 
 #include "watcher/ClaudeAdapter.h"
 
+#include <QJsonArray>
 #include <QJsonDocument>
 
 namespace highraven
@@ -16,6 +17,25 @@ namespace
 const QByteArray kReply = QByteArrayLiteral("\"role\":\"assistant\"");
 // Written again and again while Remote Control is on, and once without an ID when it is turned off.
 const QByteArray kRemote = QByteArrayLiteral("\"type\":\"bridge-session\"");
+
+// Why a turn failed, from the line that Claude Code writes in place of the reply.
+std::optional<Failure> failureOf(const QJsonObject &object)
+{
+    const QJsonObject limits = object["quotaLimits"_L1].toObject();
+    if (object["error"_L1] != "rate_limit"_L1 || limits.isEmpty())
+        return claudeFailure(object["error"_L1].toString());
+    Failure failure{.reason = QString::fromLatin1(kFailureLimit), .limit = {}, .until = {}};
+    const QString type = limits["rateLimitType"_L1].toString();
+    if (type == "five_hour"_L1)
+        failure.limit = u"five_hours"_s;
+    else if (type == "seven_day"_L1)
+        failure.limit = u"week"_s;
+    else if (type.startsWith("seven_day_"_L1))
+        failure.limit = u"model_week"_s;
+    if (const qint64 seconds = limits["resetsAt"_L1].toInteger(); seconds > 0)
+        failure.until = Time(std::chrono::seconds(seconds));
+    return failure;
+}
 
 void addLine(const QByteArray &line, TranscriptKind kind, TranscriptRead &read)
 {
@@ -38,6 +58,10 @@ void addLine(const QByteArray &line, TranscriptKind kind, TranscriptRead &read)
     if (object[u"type"].toString() != u"assistant" ||
         (kind == TranscriptKind::Session && object[u"isSidechain"].toBool()))
         return;
+    if (object[u"isApiErrorMessage"].toBool()) { // no model wrote it
+        read.failure = failureOf(object);
+        return;
+    }
     const QJsonObject usage = message[u"usage"].toObject();
     if (!read.check.expect(Reading::Tokens,
                            usage[u"input_tokens"].isDouble() && usage[u"output_tokens"].isDouble(),
@@ -55,11 +79,56 @@ void addLine(const QByteArray &line, TranscriptKind kind, TranscriptRead &read)
     read.anyReply = true;
 }
 
+// What a line of mine says: its text, or none for the result of a tool.
+QString textOf(const QJsonValue &content)
+{
+    if (content.isString())
+        return content.toString();
+    const QJsonArray blocks = content.toArray();
+    for (const QJsonValue &block : blocks) {
+        if (block["type"_L1].toString() == "text"_L1)
+            return block["text"_L1].toString();
+    }
+    return {};
+}
+
+// Claude Code writes this as if I had said it, when I press Esc, stop the session in the app or
+// decline an approval without a word (docs/claude-code.md, "A turn that is broken off").
+bool saysBrokenOff(const QString &text)
+{
+    return text.startsWith("[Request interrupted by user"_L1) && text.endsWith(u']') &&
+           text.size() < 80;
+}
+
+std::optional<TranscriptStep> stepOf(const QByteArray &line)
+{
+    if (!line.contains("\"role\":\""))
+        return std::nullopt;
+    const QJsonObject object = QJsonDocument::fromJson(line).object();
+    const QString type = object["type"_L1].toString();
+    if ((type != "user"_L1 && type != "assistant"_L1) || object["isSidechain"_L1].toBool() ||
+        object["isMeta"_L1].toBool())
+        return std::nullopt;
+    using End = TranscriptStep::End;
+    TranscriptStep step;
+    step.written = QDateTime::fromString(object["timestamp"_L1].toString(), Qt::ISODateWithMs);
+    if (type == "assistant"_L1 || !step.written.isValid())
+        return step;
+    step.number = step.written.toMSecsSinceEpoch();
+    const QString text = textOf(object["message"_L1]["content"_L1]);
+    if (saysBrokenOff(text))
+        step.end = End::BrokenOff;
+    else if (text.startsWith(u'<') && !isClaudesOwnPrompt(text))
+        return std::nullopt; // a command of the terminal, such as /model, which begins no turn
+    return step;
+}
+
 } // namespace
 
 const TranscriptFormat &claudeTranscript()
 {
-    static const TranscriptFormat format{.marks = {kReply}, .addLine = addLine};
+    static const TranscriptFormat format{
+        .marks = {kReply}, .addLine = addLine, .stepOf = stepOf, .stepsAreBetweenOthers = true};
     return format;
 }
 

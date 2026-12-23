@@ -31,15 +31,17 @@ bool hasQuestion(const Session &session)
            session.needs && !SessionParts::askedLine(*session.needs).isEmpty();
 }
 
-bool hasStep(const SessionRow &row)
+// Its line of progress, unless the list hides it.
+std::optional<ShownProgress> progressOf(const SessionRow &row)
 {
-    return row.showsTasks && SessionParts::currentStep(row.session->session);
+    return row.showsTasks ? row.session->session.shownProgress() : std::nullopt;
 }
 
-// What it does now says more than what it had done.
-bool hasSummary(const SessionRow &row)
+// What its list says it does now says more than what it had done.
+bool hasSummary(const SessionRow &row, const std::optional<ShownProgress> &progress)
 {
-    return row.showsSummary && !row.session->session.summary.isEmpty() && !hasStep(row);
+    return row.showsSummary && !row.session->session.summary.isEmpty() &&
+           (!progress || progress->isReport);
 }
 
 SessionParts::Repos reposOf(const SessionRow &row)
@@ -135,9 +137,11 @@ int SessionDelegate::heightOf(const QModelIndex &index, int viewWidth, const Row
     if (row->isGroup)
         return style.lineHeight() + 2 * kPadding;
     const Session &session = row->session->session;
-    const int small = (viewWidth < kNarrow || isTitleBelow() ? 1 : 0) +
-                      (hasQuestion(session) ? 1 : 0) + (hasStep(*row) || hasSummary(*row) ? 1 : 0) +
-                      repoLines(*row, m_data.asOf());
+    const auto progress = progressOf(*row);
+    const int small =
+        (viewWidth < kNarrow || isTitleBelow() ? 1 : 0) + (hasQuestion(session) ? 1 : 0) +
+        (SessionParts::failureLine(session, m_data.asOf()).isEmpty() ? 0 : 1) + (progress ? 1 : 0) +
+        (hasSummary(*row, progress) ? 1 : 0) + repoLines(*row, m_data.asOf());
     return 2 * kPadding + style.lineHeight() + small * style.smallLineHeight();
 }
 
@@ -361,11 +365,22 @@ void SessionDelegate::arrangeSession(RowDrawing &drawing, const SessionRow &row,
                 text->toolTip = SessionParts::askedInFull(*session.needs);
         }
     }
-    if (hasStep(row)) {
-        RowLine step = nextLine();
-        SessionParts::addStep(step, session, now);
+    if (const QString why = SessionParts::failureLine(session, now); !why.isEmpty()) {
+        RowLine failure = nextLine();
+        const int side = style.metrics(Look::Small).height();
+        if (RowPart *mark = failure.shape(RowPart::Kind::Failure, side, side))
+            mark->colour = rowcolours::bad;
+        if (RowPart *text = failure.text(why, Look::Small)) {
+            text->toolTip = why;
+            text->colour = rowcolours::bad;
+        }
     }
-    if (hasSummary(row)) {
+    const auto progress = progressOf(row);
+    if (progress) {
+        RowLine bar = nextLine();
+        SessionParts::addProgress(bar, session, *progress, now);
+    }
+    if (hasSummary(row, progress)) {
         RowLine summary = nextLine();
         const bool isOld = session.isSummaryOutdated();
         const QString age = texts::age(session.summaryAt, now);

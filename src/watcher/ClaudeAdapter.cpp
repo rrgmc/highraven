@@ -8,6 +8,7 @@
 
 #include <QDir>
 #include <QFileInfo>
+#include <QHash>
 #include <QJsonArray>
 #include <QRegularExpression>
 
@@ -55,13 +56,31 @@ std::optional<EventType> notificationType(const QString &type, Needs &needs)
     return EventType::InputRequired;
 }
 
-// "/highraven-summary", alone or with more behind it.
-bool runsOurSkill(const QString &prompt)
+// One of our skills, as a prompt or the agent itself runs it.
+struct OurSkill {
+    Report report = Report::None; // which its reply is: none when it only ends its schedule
+    bool isOurs = false;
+};
+
+OurSkill ourSkill(QStringView name, QStringView arguments)
 {
-    const QString command = u'/' + kSummarySkill;
+    const Report report = name == kSummarySkill    ? Report::Summary
+                          : name == kProgressSkill ? Report::Progress
+                                                   : Report::None;
+    const bool ends = arguments.trimmed().compare(kStopReports, Qt::CaseInsensitive) == 0;
+    return {.report = ends ? Report::None : report, .isOurs = report != Report::None};
+}
+
+// "/highraven-summary", alone or with more behind it.
+OurSkill ourSkillIn(const QString &prompt)
+{
     const QStringView text = QStringView(prompt).trimmed();
-    return text.startsWith(command) &&
-           (text.size() == command.size() || text[command.size()].isSpace());
+    if (!text.startsWith(u'/'))
+        return {};
+    const auto space =
+        std::ranges::find_if(text, [](QChar character) { return character.isSpace(); });
+    const qsizetype end = space - text.begin();
+    return ourSkill(text.sliced(1, end - 1), text.sliced(end));
 }
 
 QString cleanPath(const QJsonValue &path)
@@ -80,13 +99,6 @@ constexpr QLatin1StringView kOwnPromptTags[] = {"<task-notification>"_L1};
 // session yet (M20 step 1): if it does not, a count of 0 would end those that run, so this is
 // turned off then.
 constexpr bool kStopCountsSubagents = true;
-
-bool isOwnPrompt(const QString &prompt)
-{
-    const QStringView text = QStringView(prompt).trimmed();
-    return std::ranges::any_of(kOwnPromptTags,
-                               [text](QLatin1StringView tag) { return text.startsWith(tag); });
-}
 
 // What still runs of the turn's work and has no events of its own, as a subagent has: a command, a
 // monitor, a workflow. What of it watches CI goes to `watches`, whether anything else is left to
@@ -234,6 +246,13 @@ const Agent &claudeAgent()
     return agent;
 }
 
+bool isClaudesOwnPrompt(const QString &prompt)
+{
+    const QStringView text = QStringView(prompt).trimmed();
+    return std::ranges::any_of(kOwnPromptTags,
+                               [text](QLatin1StringView tag) { return text.startsWith(tag); });
+}
+
 QString claudeRemoteId(const QString &remoteSession)
 {
     static const QRegularExpression known(
@@ -319,12 +338,18 @@ std::optional<AgentEvent> readClaudeEvent(const HandOver &handOver)
         event.source = input.value("source"_L1).toString();
         break;
     case EventType::TurnStart:
+        // No hook says that a turn was broken off, so its transcript is looked at (BrokenTurns).
+        read.knownSteps = handOver.at.toMSecsSinceEpoch();
         read.prompt = input.value("prompt"_L1).toString();
-        read.asksForSummary = runsOurSkill(read.prompt);
-        read.isOwnPrompt = isOwnPrompt(read.prompt);
+        if (const OurSkill skill = ourSkillIn(read.prompt); skill.isOurs) {
+            read.report = skill.report;
+            read.isForReport = true;
+            event.forReport = true;
+        }
+        read.isOwnPrompt = isClaudesOwnPrompt(read.prompt);
         if (read.isOwnPrompt)
             read.prompt.clear(); // not mine: no title, and nothing for a summary
-        if (event.title.isEmpty() && !read.asksForSummary && !read.isOwnPrompt) {
+        if (event.title.isEmpty() && !read.isForReport && !read.isOwnPrompt) {
             event.title = promptTitle(read.prompt);
             event.titleSource = TitleSource::Prompt;
         }
@@ -346,9 +371,12 @@ std::optional<AgentEvent> readClaudeEvent(const HandOver &handOver)
     case EventType::ToolEnd:
         event.tool = call.tool;
         read.call = call;
-        read.asksForSummary =
-            call.tool == "Skill"_L1 &&
-            input.value("tool_input"_L1).toObject().value("skill"_L1) == kSummarySkill;
+        if (call.tool == "Skill"_L1) {
+            const QJsonObject skill = input.value("tool_input"_L1).toObject();
+            read.report =
+                ourSkill(skill.value("skill"_L1).toString(), skill.value("args"_L1).toString())
+                    .report;
+        }
         // The other tool with a question, AskUserQuestion, has its answer once it ends.
         if (call.tool == "mcp__ccd_turn__wrap_up"_L1) {
             read.question = askedQuestion(call);
@@ -367,6 +395,11 @@ std::optional<AgentEvent> readClaudeEvent(const HandOver &handOver)
                 event.runningSubagents = subagents;
         }
         break;
+    case EventType::TurnError:
+        event.failure = claudeFailure(input.value("error"_L1).toString());
+        // Only the transcript says which limit it was, and until when.
+        read.failureReasonInTranscript = !event.failure || event.failure->reason == "too_many"_L1;
+        break;
     case EventType::SubagentStart:
     case EventType::SubagentEnd:
         event.subagentType = input.value("agent_type"_L1).toString();
@@ -379,6 +412,25 @@ std::optional<AgentEvent> readClaudeEvent(const HandOver &handOver)
         break;
     }
     return read;
+}
+
+std::optional<Failure> claudeFailure(const QString &error)
+{
+    static const QHash<QString, QString> reasons{
+        {u"rate_limit"_s, u"too_many"_s}, // also a limit of the plan, which the transcript tells
+        {u"authentication_failed"_s, u"sign_in"_s},
+        {u"oauth_org_not_allowed"_s, u"sign_in"_s},
+        {u"cloud_credential_error"_s, u"sign_in"_s},
+        {u"account_on_hold"_s, u"billing"_s},
+        {u"billing_error"_s, u"billing"_s},
+        {u"server_error"_s, u"server"_s},
+        {u"model_not_found"_s, u"model"_s},
+        {u"max_output_tokens"_s, u"too_long"_s},
+        {u"invalid_request"_s, u"refused"_s}};
+    const auto reason = reasons.constFind(error);
+    if (reason == reasons.cend())
+        return std::nullopt;
+    return Failure{.reason = *reason, .limit = {}, .until = {}};
 }
 
 } // namespace highraven

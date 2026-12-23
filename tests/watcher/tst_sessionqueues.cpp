@@ -62,6 +62,7 @@ private slots:
     void heartbeatsStayHere();
     void anEndForgets();
     void theSkillsReply();
+    void theProgressSkillsReply();
     void theSkillsCommand();
     void theSkillWithoutItsName();
     void theAccountStays();
@@ -654,6 +655,28 @@ void SessionQueuesTest::theSkillsReply()
     QCOMPARE(summary.id, u"00000000000000000000000000000002-summary"_s);
     QCOMPARE(summary.accountPlace, u"~/.claude"_s);
     QVERIFY(!summary.accountId.isEmpty());
+}
+
+void SessionQueuesTest::theProgressSkillsReply()
+{
+    const QString reply = u"Progress: 60%\nSteps: 3/4\nNow: the cart in /Users/me/shop"_s;
+    take(hook(1, u"UserPromptSubmit"_s, {{"prompt"_L1, "/highraven-progress every 5m"_L1}}));
+    take(hook(2, u"Stop"_s, {{"last_assistant_message"_L1, reply}}));
+    // A reply without any is no report, and the end of the schedule asks for none.
+    take(hook(3, u"UserPromptSubmit"_s, {{"prompt"_L1, "/highraven-progress"_L1}}));
+    take(hook(4, u"Stop"_s, {{"last_assistant_message"_L1, "I cannot tell."_L1}}));
+    take(hook(5, u"UserPromptSubmit"_s, {{"prompt"_L1, "/highraven-progress stop"_L1}}));
+    take(hook(6, u"Stop"_s, {{"last_assistant_message"_L1, "Progress: 10%"_L1}}));
+    QTRY_VERIFY(isDone());
+    QCOMPARE(m_fixture->sink.types(),
+             u"turn.start turn.end progress turn.start turn.end turn.start turn.end"_s);
+    QVERIFY(m_fixture->sink.events[0].forReport);
+    const Event &report = m_fixture->sink.events[2];
+    QCOMPARE(report.id, u"00000000000000000000000000000002-progress"_s);
+    QVERIFY(report.progress);
+    QCOMPARE(report.progress->percent.value_or(-1), 75); // by its count
+    QVERIFY(!report.progress->now.contains(u"/Users"_s));
+    QVERIFY(!report.accountId.isEmpty());
 }
 
 void SessionQueuesTest::theSkillsCommand()

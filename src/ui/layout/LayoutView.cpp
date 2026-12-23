@@ -2,6 +2,8 @@
 // and adapted. Copyright (c) 2026 Rangel Reale, MIT license: licenses/mirante-core.txt
 #include "ui/layout/LayoutView.h"
 
+#include "dialogs/AppStyle.h"
+#include "dialogs/TabList.h"
 #include "ui/layout/CellFactory.h"
 #include "ui/layout/CellFrame.h"
 
@@ -335,6 +337,7 @@ QWidget *LayoutView::Private::build(const LayoutNode &node, NodePath &path,
         auto *tabWidget = new QTabWidget(q);
         tabWidget->setDocumentMode(true);
         tabWidget->setTabBarAutoHide(node.collapseSingle);
+        TabList::addTo(tabWidget);
         containers[path] = tabWidget;
         tabs[tabWidget] = path;
         for (int i = 0; i < int(node.children.size()); ++i) {
@@ -355,6 +358,7 @@ QWidget *LayoutView::Private::build(const LayoutNode &node, NodePath &path,
             emit q->treeEdited(tree);
         });
         QTabBar *bar = tabWidget->tabBar();
+        AppStyle::setTabTrack(bar);
         // Unlocked, a tab moves along its bar. Its page moves with it, so no
         // cell is made again.
         bar->setMovable(editMode);

@@ -4,6 +4,7 @@
 #include "protocol/Event.h"
 #include "protocol/Forge.h"
 #include "protocol/OpenLinks.h"
+#include "protocol/Progress.h"
 #include "protocol/SessionState.h"
 #include "protocol/SessionStatus.h"
 #include "protocol/Task.h"
@@ -72,9 +73,10 @@ struct Session {
     Time stateEventAt{};
     // While the state is NeedsInput, and for a question that can wait also in Background.
     std::optional<Needs> needs;
-    int subagents = 0;       // running now
-    QString waitPr;          // the CI wait: an address, kWaitOnCi, kWaitOnRun, or empty
-    bool background = false; // something else that the last turn started goes on
+    std::optional<Failure> failure; // while the state is Error: why, when it is known
+    int subagents = 0;              // running now
+    QString waitPr;                 // the CI wait: an address, kWaitOnCi, kWaitOnRun, or empty
+    bool background = false;        // something else that the last turn started goes on
     Time waitSince{};
 
     // Not set for a session that is known only from a summary.
@@ -85,6 +87,9 @@ struct Session {
     QString summary;
     Time summaryAt{};
     SummarySource summarySource = SummarySource::None;
+
+    std::optional<Progress> progress; // the last one that it reported
+    Time progressAt{};
 
     QList<Repo> repos;     // most recently touched first
     QList<PullLink> pulls; // most recently linked first
@@ -127,6 +132,12 @@ struct Session {
     {
         return isSet(compactedAt) && !isOver(tasks) && !(compactedAt < tasksAt);
     }
+
+    // The same for what it reported of its progress.
+    bool isProgressOutdated() const { return progress && progressAt < lastPromptAt; }
+    // What its line of progress shows (docs/protocol.md, "Progress"). Nothing when neither its list
+    // of tasks nor a report says anything of now.
+    std::optional<ShownProgress> shownProgress() const;
 
     // How long its list of tasks may still take, at the pace of the steps that it finished
     // (docs/protocol.md, "When a list of tasks may end"). Nothing without a list that goes on, a

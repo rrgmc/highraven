@@ -17,6 +17,9 @@ struct HandOver;
 // Event::stopReason of a turn that its user broke off.
 inline const QString kStopCancelled = QStringLiteral("cancelled");
 
+// What one of our skills has a session reply with.
+enum class Report { None, Summary, Progress };
+
 // What an agent's hook says, read by that agent's adapter (Agent.h). The neutral event is what
 // leaves the machine; the rest is for the work on it here, and never sent.
 struct AgentEvent {
@@ -48,9 +51,11 @@ struct AgentEvent {
     // TurnStart: the prompt is the agent's own, not mine: it goes on by itself, as work that its
     // last turn left in the background has ended. It gives no title, and leaves the waits on CI.
     bool isOwnPrompt = false;
-    // The prompt runs our own skill, or the agent itself did (ToolEnd), so the turn's reply is a
-    // summary (docs/watcher.md, "On demand").
-    bool asksForSummary = false;
+    // The prompt runs one of our own skills, or the agent itself did (ToolEnd), so the turn's reply
+    // is that report (docs/watcher.md, "On demand").
+    Report report = Report::None;
+    // TurnStart: the prompt runs one of our own skills, also only to end its schedule.
+    bool isForReport = false;
     QString reply;                // TurnEnd: the whole last reply
     std::optional<ToolCall> call; // ToolEnd
     // ToolEnd: the call says what the turn will end by asking me, or with an empty text that it
@@ -75,10 +80,13 @@ struct AgentEvent {
     bool remoteInTranscript = false;
     bool reviewInTranscript = false;
     bool failureInTranscript = false;
+    // The same for why this TurnError happened. Its Event::failure is what the hook says of it.
+    bool failureReasonInTranscript = false;
     // TurnEnd: the whole last reply is in the transcript, not in `reply`.
     bool replyInTranscript = false;
     // Where the agent does not say that a turn was broken off, for BrokenTurns: how many steps the
-    // transcript had when the turn went on, and which one a tool's start is. -1 is not said.
+    // transcript had when the turn went on, and which one a tool's start is. -1 is not said. Where
+    // the steps have no numbers, the time in ms takes their place (TranscriptStep).
     qint64 knownSteps = -1;
     qint64 callStep = -1;
     // The same for an approval and for the end of the call that it was about, where the agent can

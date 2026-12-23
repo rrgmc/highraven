@@ -1,4 +1,4 @@
-// Copied from src/ui/Desktop.h of rrapps (https://github.com/rrgmc/rrapps), and adapted.
+// Copied from src/ui/Desktop.h of rrapps, the author's own and not public, and adapted.
 // Copyright (c) 2026 Rangel Reale, MIT license: licenses/rrapps.txt
 #pragma once
 

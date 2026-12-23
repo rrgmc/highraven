@@ -76,10 +76,11 @@ AgentsDialog::AgentsDialog(const AppPaths &paths, const QString &home, QWidget *
     m_list->header()->setSectionResizeMode(0, QHeaderView::ResizeToContents);
     m_list->header()->setSectionResizeMode(1, QHeaderView::Stretch);
     m_hint = dialogs::makeText(this, u"hint"_s);
-    m_skill = new QCheckBox(tr("&Add the command /%1").arg(kSummarySkill), this);
+    m_skill =
+        new QCheckBox(tr("&Add the commands /%1 and /%2").arg(kSummarySkill, kProgressSkill), this);
     m_skill->setObjectName(u"skill"_s);
-    m_skill->setToolTip(tr("Typed in a session, it has the session write its own status for the "
-                           "dashboards."));
+    m_skill->setToolTip(tr("Typed in a session, they have the session write its own status, or how "
+                           "far it is, for the dashboards: once, or \"every 10 minutes\"."));
     m_tasks = new QCheckBox(this);
     m_tasks->setObjectName(u"tasks"_s);
     m_tasks->setToolTip(tr("The dashboards show the step that a session works on, and the whole "

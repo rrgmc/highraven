@@ -26,23 +26,85 @@ bool isOurs(const QString &text)
     return text.contains(kMark) || text.contains(kOldMark);
 }
 
-const QString kText = QStringLiteral(R"(---
+const QString kSummaryText = QStringLiteral(R"(---
 name: %NAME%
-description: Sends a one- or two-line status of this session to the High Raven dashboard. Use only when the user runs /%NAME%, or asks to send this session's status to High Raven, or to link a pull request to this session there.
+description: Sends a one- or two-line status of this session to the High Raven dashboard, once or at an interval. Use only when the user runs /%NAME%, or asks to send this session's status to High Raven, or to link a pull request to this session there.
+argument-hint: "[every <interval> | stop]"
 ---
 <!-- %MARK%. Running that again replaces this file, and edits here are lost then. -->
 <!-- The command lines work in Git Bash and in PowerShell, the shells that Claude Code uses on Windows: forward slashes, and single quotes, which both take literally. -->
 
 # Send this session's status to High Raven
 
-Reply with one or two short lines about this session and nothing else: what is being worked on, where it stands, and what it is waiting for, if anything. Plain text only: no secrets, no file contents, no local folder paths (name the project or file instead). Run no command and use no tool: High Raven takes the lines from your reply.
+Reply with one or two short lines about this session and nothing else: what is being worked on, where it stands, and what it is waiting for, if anything. Plain text only: no secrets, no file contents, no local folder paths (name the project or file instead). Run no command and use no tool, except those for an interval: High Raven takes the lines from your reply.
 
-To link a pull request instead: when the user asks to link a pull or merge request to this session because High Raven does not show it (it sees only those that gh, glab, git push or a GitHub or GitLab tool printed), run this command once in place of the above, and reply with the line it printed. Put the full URL that the user gave in place of URL and keep the single quotes. Do not run it when that URL holds a quote or a space.
+%SCHEDULE%
+## Link a pull request instead
+
+When the user asks to link a pull or merge request to this session because High Raven does not show it (it sees only those that gh, glab, git push or a GitHub or GitLab tool printed), run this command once in place of the above, and reply with the line it printed. Put the full URL that the user gave in place of URL and keep the single quotes. Do not run it when that URL holds a quote or a space.
 
 ```
 %COMMAND% link --pr 'URL'
 ```
 %POWERSHELL%)");
+
+const QString kProgressText = QStringLiteral(R"(---
+name: %NAME%
+description: Sends how far this session's work is to the High Raven dashboard, once or at an interval. Use only when the user runs /%NAME%, or asks to send this session's progress to High Raven.
+argument-hint: "[every <interval> | stop]"
+---
+<!-- %MARK%. Running that again replaces this file, and edits here are lost then. -->
+
+# Send this session's progress to High Raven
+
+Reply with lines in this form and nothing else:
+
+```
+Progress: 65%
+Steps: 13/20
+Goal: Move the settings pages to the new layout
+Now: Accounts page
+Next: Notifications page
+- [x] General page (2)
+- [~] Accounts page (3)
+- [ ] Notifications page (1)
+```
+
+This is best effort, and must stay cheap. Use only what you already know from this conversation, and do not think it over: read no file, run no command, use no tool except those for an interval, and count or work out nothing for this. Roughly right is good enough. Every line is optional: send those that you have at hand and that make sense for this work, and leave out the others.
+
+- `Progress`: how much of the work that the user asked for is done, from 0 to 100, only when a figure comes to mind at once. 100 only when nothing is left.
+- `Steps`: how many are done of how many, only when the work already has such a count.
+- `Goal`, `Now`, `Next`: a few words each.
+- The list: only when the work already has one, at most 30 lines. `[x]` is done, `[~]` is in progress and `[ ]` is to do. The number in brackets is the size, from 1 (small) to 3 (large); leave it out when you do not know it.
+
+Plain text only: no secrets, no file contents, no local folder paths (name the project or file instead). High Raven reads the lines from your reply.
+
+%SCHEDULE%)");
+
+// Claude Code's own scheduler does it, so nothing runs when the session is closed.
+const QString kScheduleText = QStringLiteral(R"(## At an interval, or stop
+
+Only when the user gave an interval, such as `every 10 minutes`, or `stop`. Use the tools CronList, CronDelete and CronCreate for it, which may have to be loaded first:
+
+1. Delete each scheduled task of this session whose prompt is `/%NAME%`. Leave all others.
+2. For an interval, create a recurring one whose prompt is exactly `/%NAME%`, without the interval. The shortest is one minute.
+3. For an interval, reply as above, and do not mention the schedule: all of the reply is shown in High Raven. Only when it could not be set up, add one last line that says so.
+4. For `stop`, reply only with whether there was one to stop.
+)");
+
+QString textOf(const QString &name)
+{
+    return name == kProgressSkill ? kProgressText : kSummaryText;
+}
+
+bool readOurs(const QString &path, QString *text)
+{
+    QFile file(path);
+    if (!file.open(QIODevice::ReadOnly))
+        return false;
+    *text = QString::fromUtf8(file.readAll());
+    return isOurs(*text);
+}
 
 } // namespace
 
@@ -61,7 +123,12 @@ std::optional<QString> sharedCommandLine(const QStringList &words)
     return line.join(u' ');
 }
 
-QString skillText(const SkillSetup &setup, QString *error)
+QStringList ourSkills()
+{
+    return {kSummarySkill, kProgressSkill};
+}
+
+QString skillText(const QString &name, const SkillSetup &setup, QString *error)
 {
     QStringList words{setup.program};
     for (const QString &word : setup.dataOption)
@@ -72,8 +139,9 @@ QString skillText(const SkillSetup &setup, QString *error)
             *error = u"a path with a quote in it cannot be written for both shells"_s;
         return {};
     }
-    QString text = kText;
-    text.replace("%NAME%"_L1, kSummarySkill);
+    QString text = textOf(name);
+    text.replace("%SCHEDULE%"_L1, kScheduleText);
+    text.replace("%NAME%"_L1, name);
     text.replace("%MARK%"_L1, kMark);
     text.replace("%COMMAND%"_L1, *command);
     // PowerShell takes a quoted path for a text unless it is told to run it.
@@ -83,58 +151,74 @@ QString skillText(const SkillSetup &setup, QString *error)
     return text;
 }
 
-QString skillFile(const QString &configFolder)
+QString skillFile(const QString &configFolder, const QString &name)
 {
-    return QDir::cleanPath(QDir::fromNativeSeparators(configFolder)) + u"/skills/"_s +
-           kSummarySkill + u"/SKILL.md"_s;
+    return QDir::cleanPath(QDir::fromNativeSeparators(configFolder)) + u"/skills/"_s + name +
+           u"/SKILL.md"_s;
 }
 
-bool writeSkill(const QString &configFolder, const SkillSetup &setup, bool force, QString *error)
+bool writeSkills(const QString &configFolder, const SkillSetup &setup, bool force, QString *error)
 {
-    const QString text = skillText(setup, error);
-    if (text.isEmpty())
-        return false;
-    const QString path = skillFile(configFolder);
-    QFile old(path);
-    if (old.open(QIODevice::ReadOnly) && !force && !isOurs(QString::fromUtf8(old.readAll()))) {
-        if (error)
-            *error = u"%1 was written by someone else; --force replaces it"_s.arg(
-                QDir::toNativeSeparators(path));
-        return false;
+    const QStringList names = ourSkills();
+    for (const QString &name : names) {
+        if (skillText(name, setup, error).isEmpty())
+            return false;
+        const QString path = skillFile(configFolder, name);
+        if (QString text; !force && QFileInfo::exists(path) && !readOurs(path, &text)) {
+            if (error)
+                *error = u"%1 was written by someone else; --force replaces it"_s.arg(
+                    QDir::toNativeSeparators(path));
+            return false;
+        }
     }
-    old.close();
-    QSaveFile file(path);
-    if (!QDir().mkpath(QFileInfo(path).path()) || !file.open(QIODevice::WriteOnly) ||
-        file.write(text.toUtf8()) < 0 || !file.commit()) {
-        if (error)
-            *error = u"%1: %2"_s.arg(QDir::toNativeSeparators(path), file.errorString());
-        return false;
+    for (const QString &name : names) {
+        const QString path = skillFile(configFolder, name);
+        QSaveFile file(path);
+        if (!QDir().mkpath(QFileInfo(path).path()) || !file.open(QIODevice::WriteOnly) ||
+            file.write(skillText(name, setup, error).toUtf8()) < 0 || !file.commit()) {
+            if (error)
+                *error = u"%1: %2"_s.arg(QDir::toNativeSeparators(path), file.errorString());
+            return false;
+        }
     }
     return true;
 }
 
-bool readSkill(const QString &configFolder, QString *text)
+SkillState skillState(const QString &configFolder, const SkillSetup &setup)
 {
-    QFile file(skillFile(configFolder));
-    if (!file.open(QIODevice::ReadOnly))
-        return false;
-    *text = QString::fromUtf8(file.readAll());
-    return isOurs(*text);
+    const QStringList names = ourSkills();
+    int there = 0;
+    int current = 0;
+    for (const QString &name : names) {
+        QString text;
+        if (!readOurs(skillFile(configFolder, name), &text))
+            continue;
+        ++there;
+        current += text == skillText(name, setup, nullptr) ? 1 : 0;
+    }
+    return there == 0                ? SkillState::Absent
+           : current == names.size() ? SkillState::Installed
+                                     : SkillState::Outdated;
 }
 
-bool removeSkill(const QString &configFolder, QString *error)
+bool removeSkills(const QString &configFolder, QString *error)
 {
-    const QString path = skillFile(configFolder);
-    if (QString text; !readSkill(configFolder, &text))
-        return true;
-    QFile file(path);
-    if (!file.remove()) {
-        if (error)
-            *error = u"%1: %2"_s.arg(QDir::toNativeSeparators(path), file.errorString());
-        return false;
+    bool isDone = true;
+    const QStringList names = ourSkills();
+    for (const QString &name : names) {
+        const QString path = skillFile(configFolder, name);
+        if (QString text; !readOurs(path, &text))
+            continue;
+        QFile file(path);
+        if (!file.remove()) {
+            if (error)
+                *error = u"%1: %2"_s.arg(QDir::toNativeSeparators(path), file.errorString());
+            isDone = false;
+            continue;
+        }
+        QDir().rmdir(QFileInfo(path).path()); // only when nothing else is in it
     }
-    QDir().rmdir(QFileInfo(path).path()); // only when nothing else is in it
-    return true;
+    return isDone;
 }
 
 } // namespace highraven

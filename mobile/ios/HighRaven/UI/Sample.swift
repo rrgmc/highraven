@@ -9,6 +9,7 @@
     enum Sample: String, CaseIterable {
         case now, nowIdle, nothing, old, search, views, symbols, unknownView, many, live
         case details, tests, merged, archived, gone, elsewhere, notThere, bright
+        case archiving, undo, refusedChange, categories, pills, pill, icons
         case notPaired, noAnswer, notAllowed, removed, moved
         case collectors, pair, cameraRefused, offer, connecting, compare, confirmed, localNetwork, failed, paired
         case scan, choice
@@ -76,6 +77,13 @@
             case .elsewhere: details("claude:search", of: Self.laptop)
             case .notThere: details("claude:search", of: Fingerprint(publicKey: .init("other".utf8)))
             case .bright: details("claude:login")
+            case .archiving: changing(.archive(true)) { _ in try? await Task.sleep(for: .seconds(3600)) }
+            case .undo: changing(.archive(true)) { $0.state.data.sessions.removeAll { $0.id == Self.changed } }
+            case .refusedChange: changing(.setCategory(2), .refused)
+            case .categories: menu(.categories)
+            case .pills: menu(.pills)
+            case .pill: menu(.pills, PillOwner(.account, "me@example.com"))
+            case .icons: sheet { IconPage(chosen: "lucide:laptop") { _ in } }
             case .notPaired: shell(SampleBoard.notPaired)
             case .noAnswer: shell(SampleBoard.with(.trying(since: SampleBoard.now, .noAnswer)))
             case .notAllowed: shell(SampleBoard.with(.trying(since: SampleBoard.now, .notAllowed)))
@@ -143,6 +151,35 @@
             }
         }
 
+        private static let changed = "claude:search"
+
+        /// With a change that has begun, and maybe ended.
+        @MainActor
+        private func changing(
+            _ change: SessionChange, _ answer: ChangeAnswer = .done,
+            _ make: @escaping (SampleBoard) async -> Void = { _ in }
+        ) -> some View {
+            shell(SampleBoard.busy) { parts in
+                guard let board = parts.board as? SampleBoard, let session = board.state.data.session(Self.changed)
+                else {
+                    return
+                }
+                board.changes = { _, _ in
+                    await make(board)
+                    return answer
+                }
+                parts.marks.change(session, change)
+            }
+        }
+
+        /// The page that the menu of a session opens.
+        @MainActor
+        private func menu(_ kind: MenuPage.Kind, _ pill: PillOwner? = nil) -> some View {
+            let parts = parts(SampleBoard.busy)
+            if let session = parts.board.state.data.session(Self.changed) { parts.menu.open(kind, for: session) }
+            return SampleMenu(parts: parts, pill: pill)
+        }
+
         /// A session of the 600 every half second, which is far more than there ever are.
         @MainActor
         private static func keepChanging(_ parts: BoardParts) {
@@ -190,6 +227,18 @@
                 content().toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close") {} } }
             }
             return shell(SampleBoard.connected).sheet(isPresented: .constant(true)) { page }
+        }
+    }
+
+    /// The page alone, as a pill is only opened from the page before it.
+    private struct SampleMenu: View {
+        @State var parts: BoardParts
+        let pill: PillOwner?
+
+        var body: some View {
+            if let page = parts.menu.page {
+                MenuSheet(page: page, parts: parts, pill: pill)
+            }
         }
     }
 

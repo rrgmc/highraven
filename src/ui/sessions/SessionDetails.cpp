@@ -104,6 +104,76 @@ void showBar(PartsWidget *widget, const RowPart &part)
     });
 }
 
+// How a list of steps is to be drawn.
+struct StepsLook {
+    bool isWorking = false; // the step in progress goes on
+    bool mayBeOver = false; // greyed, ticks and dots too
+    Time now{};
+};
+
+RowDrawing arrangeSteps(const QList<Task> &tasks, const StepsLook &look, int width,
+                        const RowStyle &style)
+{
+    const auto [isWorking, mayBeOver, now] = look;
+    constexpr int mark = 14;
+    constexpr int dot = 8;
+    RowDrawing drawing;
+    for (const Task &task : tasks) {
+        const int height = style.lineHeight() + 2;
+        RowLine line(drawing, style, 0, width, drawing.height, height);
+        drawing.height += height;
+        const bool isCurrent = task.status == Task::Status::InProgress;
+        const bool isDone = task.status == Task::Status::Completed;
+        if (isDone) {
+            if (RowPart *tick = line.shape(RowPart::Kind::Done, mark, mark))
+                tick->colour = mayBeOver ? rowcolours::neutral : rowcolours::good;
+        } else if (task.status == Task::Status::Failed) {
+            if (RowPart *cross = line.shape(RowPart::Kind::Failed, mark, mark))
+                cross->colour = mayBeOver ? rowcolours::neutral : rowcolours::bad;
+        } else {
+            line.skip((mark - dot) / 2);
+            if (RowPart *ring = line.shape(RowPart::Kind::Dot, dot, dot)) {
+                ring->colour =
+                    isCurrent && isWorking && !mayBeOver ? rowcolours::busy : rowcolours::neutral;
+                ring->isGuess = !isCurrent;
+            }
+            line.skip((mark - dot) / 2);
+        }
+        const QString lasts = isCurrent && isWorking && isSet(task.startedAt)
+                                  ? texts::age(task.startedAt, now)
+                                  : QString();
+        const int beside =
+            lasts.isEmpty() ? 0 : line.textWidth(lasts, Look::SmallDim) + RowLine::kGap;
+        const Look textLook = mayBeOver || isDone ? Look::Dim
+                              : isCurrent         ? Look::Strong
+                                                  : Look::Plain;
+        if (RowPart *text = line.text(task.text, textLook, line.room() - beside))
+            text->toolTip = task.text;
+        if (RowPart *text = line.text(lasts, mayBeOver ? Look::SmallFaint : Look::SmallDim))
+            text->toolTip =
+                SessionDetails::tr("Began at %1").arg(texts::fullMoment(task.startedAt));
+    }
+    return drawing;
+}
+
+void showSteps(PartsWidget *widget, const QList<Task> &tasks, const QString &name,
+               const StepsLook &look)
+{
+    widget->setArrange([tasks, look](int width, const RowStyle &style) {
+        return arrangeSteps(tasks, look, width, style);
+    });
+    QStringList said;
+    for (const Task &task : tasks) {
+        said << (task.status == Task::Status::Completed    ? SessionDetails::tr("%1: done")
+                 : task.status == Task::Status::Failed     ? SessionDetails::tr("%1: failed")
+                 : task.status == Task::Status::InProgress ? SessionDetails::tr("%1: in progress")
+                                                           : SessionDetails::tr("%1: to do"))
+                    .arg(task.text);
+    }
+    widget->setAccessibleName(name);
+    widget->setAccessibleDescription(said.join("; "_L1));
+}
+
 QVBoxLayout *inside(Card *card)
 {
     auto *column = new QVBoxLayout(card);
@@ -329,6 +399,22 @@ QWidget *SessionDetails::makeInfo()
     m_question = textLabel(question, u"question"_s);
     inside(question)->addWidget(m_question);
     m_questionSection = addSection(column, tr("Waits for an answer"), question);
+
+    auto *progress = new Card(info);
+    m_progressBar = new PartsWidget(progress);
+    m_progressBar->setObjectName(u"progressBar"_s);
+    m_progressSaid = textLabel(progress, u"progress"_s);
+    m_progressSteps = new PartsWidget(progress);
+    m_progressSteps->setObjectName(u"progressSteps"_s);
+    m_progressNote = caption({}, progress);
+    m_progressNote->setObjectName(u"progressNote"_s);
+    m_progressNote->setWordWrap(true);
+    QVBoxLayout *progressColumn = inside(progress);
+    progressColumn->addWidget(m_progressBar);
+    progressColumn->addWidget(m_progressSaid);
+    progressColumn->addWidget(m_progressSteps);
+    progressColumn->addWidget(m_progressNote);
+    m_progressSection = addSection(column, tr("Progress"), progress);
 
     auto *tasks = new Card(info);
     m_tasks = new PartsWidget(tasks);
@@ -618,8 +704,15 @@ void SessionDetails::show(const SessionPointer &known)
                                            : session.mayNeedInput() ? tr("May wait for you")
                                                                     : tr("Waits for an answer"));
     }
-    m_questionSection.setVisible(asks);
+    // One that failed waits for me too, and asks nothing.
+    const QString failure = SessionParts::failureLine(session, now);
+    if (!failure.isEmpty()) {
+        m_question->setText(failure);
+        m_questionSection.heading->setText(tr("Why it stopped"));
+    }
+    m_questionSection.setVisible(asks || !failure.isEmpty());
 
+    showProgress();
     showTasks();
 
     m_summary->setText(session.summary);
@@ -686,6 +779,51 @@ void SessionDetails::show(const SessionPointer &known)
     showNote();
 }
 
+// What the session said when it was asked how far it is.
+void SessionDetails::showProgress()
+{
+    const Session &session = m_known->session;
+    m_progressSection.setVisible(session.progress.has_value());
+    if (!session.progress)
+        return;
+    const Progress &progress = *session.progress;
+    const Time now = m_data.asOf();
+    const bool isOld = session.isProgressOutdated();
+    QStringList known;
+    if (progress.percent)
+        known << SessionParts::percent(*progress.percent, progress.isGuess);
+    if (progress.total > 0)
+        known << tr("%1 of %2 done").arg(progress.done).arg(progress.total);
+    m_progressSection.heading->setText(
+        known.isEmpty() ? tr("Progress") : tr("Progress: %1").arg(known.join(", "_L1)));
+    m_progressBar->setVisible(progress.percent.has_value());
+    if (progress.percent) {
+        RowPart bar;
+        bar.kind = RowPart::Kind::Meter;
+        bar.share = *progress.percent / 100.0;
+        bar.colour = SessionParts::progressColour(*progress.percent, isOld);
+        showBar(m_progressBar, bar);
+        m_progressBar->setAccessibleName(tr("Progress"));
+        m_progressBar->setAccessibleDescription(known.first());
+    }
+
+    QStringList said;
+    if (!progress.goal.isEmpty())
+        said << tr("Goal: %1").arg(progress.goal);
+    if (!progress.now.isEmpty())
+        said << tr("Now: %1").arg(progress.now);
+    if (!progress.next.isEmpty())
+        said << tr("Next: %1").arg(progress.next);
+    m_progressSaid->setText(said.join(u'\n'));
+    m_progressSaid->setVisible(!said.isEmpty());
+
+    m_progressSteps->setVisible(!progress.steps.isEmpty());
+    showSteps(m_progressSteps, progress.steps, tr("Steps"),
+              {.isWorking = !isOld, .mayBeOver = isOld, .now = now});
+    m_progressNote->setText(SessionParts::aboutReport(session, now));
+    m_progressNote->setToolTip(texts::fullMoment(session.progressAt));
+}
+
 // The list that the agent keeps of its work, as the agent's own app shows it.
 void SessionDetails::showTasks()
 {
@@ -700,48 +838,8 @@ void SessionDetails::showTasks()
     const bool isWorking = session.state == SessionState::Working;
     // Greyed, ticks and dots too: the agent may have lost it with its context.
     const bool mayBeOver = session.tasksMayBeOutOfDate();
-    m_tasks->setArrange(
-        [tasks, isWorking, mayBeOver, now = asOf](int width, const RowStyle &style) {
-            constexpr int mark = 14;
-            constexpr int dot = 8;
-            RowDrawing drawing;
-            for (const Task &task : tasks) {
-                const int height = style.lineHeight() + 2;
-                RowLine line(drawing, style, 0, width, drawing.height, height);
-                drawing.height += height;
-                const bool isCurrent = task.status == Task::Status::InProgress;
-                const bool isDone = task.status == Task::Status::Completed;
-                if (isDone) {
-                    if (RowPart *tick = line.shape(RowPart::Kind::Done, mark, mark))
-                        tick->colour = mayBeOver ? rowcolours::neutral : rowcolours::good;
-                } else if (task.status == Task::Status::Failed) {
-                    if (RowPart *cross = line.shape(RowPart::Kind::Failed, mark, mark))
-                        cross->colour = mayBeOver ? rowcolours::neutral : rowcolours::bad;
-                } else {
-                    line.skip((mark - dot) / 2);
-                    if (RowPart *ring = line.shape(RowPart::Kind::Dot, dot, dot)) {
-                        ring->colour = isCurrent && isWorking && !mayBeOver ? rowcolours::busy
-                                                                            : rowcolours::neutral;
-                        ring->isGuess = !isCurrent;
-                    }
-                    line.skip((mark - dot) / 2);
-                }
-                const QString lasts = isCurrent && isWorking && isSet(task.startedAt)
-                                          ? texts::age(task.startedAt, now)
-                                          : QString();
-                const int beside =
-                    lasts.isEmpty() ? 0 : line.textWidth(lasts, Look::SmallDim) + RowLine::kGap;
-                const Look look = mayBeOver   ? Look::Dim
-                                  : isCurrent ? Look::Strong
-                                  : isDone    ? Look::Dim
-                                              : Look::Plain;
-                if (RowPart *text = line.text(task.text, look, line.room() - beside))
-                    text->toolTip = task.text;
-                if (RowPart *text = line.text(lasts, mayBeOver ? Look::SmallFaint : Look::SmallDim))
-                    text->toolTip = tr("Began at %1").arg(texts::fullMoment(task.startedAt));
-            }
-            return drawing;
-        });
+    showSteps(m_tasks, tasks, tr("Tasks"),
+              {.isWorking = isWorking, .mayBeOver = mayBeOver, .now = asOf});
     QStringList notes;
     if (const QString outOfDate = SessionParts::tasksOutOfDate(session, asOf); !outOfDate.isEmpty())
         notes << outOfDate;
@@ -754,16 +852,6 @@ void SessionDetails::showTasks()
     m_tasksNote->setToolTip(isSet(session.tasksAt)
                                 ? tr("Last changed at %1").arg(texts::fullMoment(session.tasksAt))
                                 : QString());
-    QStringList said;
-    for (const Task &task : tasks) {
-        said << (task.status == Task::Status::Completed    ? tr("%1: done")
-                 : task.status == Task::Status::Failed     ? tr("%1: failed")
-                 : task.status == Task::Status::InProgress ? tr("%1: in progress")
-                                                           : tr("%1: to do"))
-                    .arg(task.text);
-    }
-    m_tasks->setAccessibleName(tr("Tasks"));
-    m_tasks->setAccessibleDescription(said.join("; "_L1));
 }
 
 void SessionDetails::showOpen()

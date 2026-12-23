@@ -1,6 +1,6 @@
 # Installing High Raven
 
-The installers for Windows and macOS and the archives for Linux are the files of a [release](https://github.com/rrgmc/highraven/releases). The installer for macOS is signed and notarised, the one for Windows is not signed yet. For Linux there are [two archives](#linux-and-wsl), and the collector also comes as a [container](#the-collector-in-a-container). For a phone or tablet there is an [app for Android](#android) and [one for iPhone and iPad](#iphone-and-ipad), which you sign yourself.
+The installers for Windows and macOS and the archives for Linux are the files of a [release](https://github.com/rrgmc/highraven/releases). The installer for macOS is signed and notarised, the one for Windows is not signed yet. For Linux there are [two archives](#linux-and-wsl), and the collector also comes as a [container](#the-collector-in-a-container). For a phone or tablet there is an [app for Android](#android) and [one for iPhone and iPad](#iphone-and-ipad), which no release has yet and which you sign yourself.
 
 ## Windows
 
@@ -180,7 +180,7 @@ What High Raven has stored stays in `.highraven` in your home folder: delete tha
 
 ## Android
 
-Android 14 or newer. The app watches the sessions of a collector on another computer, and reports nothing itself. **Now** has what waits for you, what works and what is idle, and **Views** has tabs of your own: the sessions by project and the activity to begin with. `+` adds one more, also of the notifications or of the hours of a day. A tap on a session opens its details, with its timeline, its links and **Open in Claude**. A session can be archived, or given a category, from its menu. The app also [notifies you](#notifications-on-the-phone). Releases up to 0.6.0 have no file for it.
+Android 14 or newer. The app watches the sessions of a collector on another computer, and reports nothing itself. **Now** has what waits for you, what works, what is left to finish and what is idle, and **Views** has tabs of your own: the sessions by project and the activity to begin with. `+` adds one more, also of the notifications or of the hours of a day. A tap on a session opens its details, with its timeline, its links and **Open in Claude**. A session can be archived, or given a category, from its menu. The app also [notifies you](#notifications-on-the-phone). Releases up to 0.6.0 have no file for it.
 
 1. On the phone, open the [release](https://github.com/rrgmc/highraven/releases) in the browser and download `highraven-<version>-android.apk`. Or copy the file to the phone, and open it with a file manager.
 2. Android does not let an app install others until you allow it: choose **Settings** in its question, and turn on **Allow from this source** for the browser or the file manager. You can turn it off again afterwards. The names differ a little between makers, and Play Protect may ask about an app that it does not know.
@@ -203,7 +203,7 @@ After the first pairing the app asks whether it may notify you. It then shows wh
 
 ## iPhone and iPad
 
-iOS or iPadOS 17 or newer. The app watches the sessions of a collector on another computer, and reports nothing itself. **Now** has what waits for you, what works and what is idle, and **Views** has the sessions by project. A tap on a session opens its details. In a wide window, as on an iPad, the list and the details are side by side. Releases up to 1.2.0 have no file for it.
+iOS or iPadOS 17 or newer. The app watches the sessions of a collector on another computer, and reports nothing itself. **Now** has what waits for you, what works and what is idle, and **Views** has the sessions by project. A tap on a session opens its details. In a wide window, as on an iPad, the list and the details are side by side. It is still being built, so no release has a file for it yet.
 
 It is not in the App Store. An iPhone or iPad only runs an app that was signed for it, so you sign this one with your own Apple account, on a Mac with Xcode. The account sets how long the app then runs:
 
@@ -225,6 +225,8 @@ The time starts when the **provisioning profile** is made. That is Apple's file 
 Then [pair it](#pairing-the-iphone-or-ipad). To install it again after 7 days, repeat step 4.
 
 ### The file of a release
+
+No release has this file yet. Until then, make it from the source with `mobile/ios/package.sh`, which puts it into `mobile/ios/build`.
 
 `highraven-<version>-ios-unsigned.ipa` has no signature, so it does not install as it is. Signing it needs two things on the Mac:
 
@@ -291,7 +293,7 @@ A tap on a notice opens its session in High Raven, which has to show the collect
 Up to version 0.5, the part that watches the agents was called Reporter, and had programs, a folder and an icon of its own name. Now it is all the collector. The upgrade does this by itself:
 
 - the folder `.highraven/reporter` becomes `.highraven/watcher`, so every computer stays paired and nothing that waits is lost;
-- the entry at sign-in, the hooks and `/highraven-summary` name the new program;
+- the entry at sign-in, the hooks and the two commands for sessions name the new program;
 - where version 0.4 or older had the collector as an app of its own, which ran or started at sign-in, this computer becomes the primary.
 
 What is left to you:
@@ -308,13 +310,19 @@ The collector hears of the sessions once its hooks are in the agent's settings. 
 
 1. Choose **Settings…** in the menu of the collector's icon, and then **Coding Agents**. The window also opens by itself when the collector starts for the first time, and when the hooks have to be put right, as after moving the apps.
 2. Pick a config folder.
-3. Press **Install Hooks**. With **Add the command /highraven-summary** ticked, a session can also send its status when you type that.
+3. Press **Install Hooks**. With **Add the commands /highraven-summary and /highraven-progress** ticked, a session can also send its status, or how far it is, when you type one of them.
 
 Sessions that already run take the hooks at their next start.
 
+Both commands can go on by themselves, in the session where you type them and while it is open:
+
+- `/highraven-progress every 10 minutes` sends the progress now and then every 10 minutes. Each one is a short turn of that session, so it uses a little of your plan.
+- The same with another interval replaces the first one, and `/highraven-progress stop` ends it.
+- The progress is what the session has at hand: a percentage, a count such as 13 of 20, the goal, the next step and a checklist, or only some of these.
+
 With more than one account, give each a name in a dashboard: **Name Accounts…** in the menu of its collector. The window lists an account once it has had a session, with the computers and folders where it is signed in. The same Claude account is one entry, whatever its folder is called on each computer, and every dashboard of that collector shows the names.
 
-On a computer without a display, or in a script, the commands do the same. `skill` in place of `install` adds `/highraven-summary`.
+On a computer without a display, or in a script, the commands do the same. `skill` in place of `install` adds the two commands for sessions.
 
 ```powershell
 & "$env:LOCALAPPDATA\Programs\HighRaven\highraven-collector.exe" install --dir "$HOME\.claude"

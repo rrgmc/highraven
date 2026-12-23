@@ -117,9 +117,15 @@ std::optional<TranscriptEnd> readTranscriptEnd(const QString &path, const Transc
     const QByteArray text = file.read(kEnd);
     if (!text.endsWith('\n'))
         return end;
-    const qsizetype start = text.lastIndexOf('\n', text.size() - 2);
-    if (start >= 0 || end.size <= kEnd)
-        end.step = format.stepOf(text.sliced(start + 1));
+    for (qsizetype behind = text.size(); behind > 0;) {
+        const qsizetype start = behind < 2 ? -1 : text.lastIndexOf('\n', behind - 2);
+        if (start < 0 && end.size > kEnd)
+            break; // the line began before what was read
+        end.step = format.stepOf(text.sliced(start + 1, behind - start - 1));
+        if (end.step || !format.stepsAreBetweenOthers)
+            break;
+        behind = start + 1;
+    }
     return end;
 }
 

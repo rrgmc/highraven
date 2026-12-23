@@ -1,3 +1,4 @@
+#include "dialogs/AppStyle.h"
 #include "notices/Notices.h"
 #include "platform/channel/AutostartCommand.h"
 #include "platform/channel/SessionLink.h"
@@ -22,8 +23,9 @@
 #include "ui/panels/DataPanelTypes.h"
 #include "ui/panels/PanelRegistry.h"
 #include "ui/rows/NoticeStrip.h"
+#include "ui/sessions/NextSession.h"
+#include "ui/sessions/SessionCommands.h"
 #include "ui/sessions/SessionWindows.h"
-#include "ui/style/AppStyle.h"
 
 #include <QApplication>
 #include <QDeadlineTimer>
@@ -187,6 +189,14 @@ int main(int argc, char *argv[])
         else
             openSession(id);
     });
+    NextSession next(data);
+    QObject::connect(&window, &MainWindow::nextWanted, &window, [&] {
+        const QString id = next.take();
+        if (id.isEmpty())
+            window.showInFront(); // none waits, which it shows
+        else if (!SessionCommands::openAtMiddleClick(data, id, Qt::NoModifier))
+            openSession(id);
+    });
     UiChannelServer channel(paths, [&](const QString &action, const QJsonObject &message) {
         const QString id = message.value(QLatin1String("id")).toString();
         if (action == QLatin1String(uichannel::openSession) && !id.isEmpty()) {
@@ -215,8 +225,8 @@ int main(int argc, char *argv[])
 
     data.start();
     notices.start();
-    window.useTray(systemTray(), std::make_unique<GlobalHotkey>(), systemAutostart(paths, App::Ui),
-                   &notices);
+    window.useTray(systemTray(), std::make_unique<GlobalHotkey>(), std::make_unique<GlobalHotkey>(),
+                   systemAutostart(paths, App::Ui), &notices);
     window.start(startHidden);
     if (!session.isEmpty())
         sessions.open(session);

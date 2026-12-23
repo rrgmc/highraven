@@ -8,7 +8,7 @@ If you run several sessions of Claude Code, OpenAI Codex or Google Antigravity a
 
 ## What it does
 
-- **Shows what depends on you.** A session that asks a question, waits for an approval or has finished its turn stands out from those that are still at work.
+- **Shows what depends on you.** A session that asks a question, waits for an approval or failed stands out from the others.
 - **Notifies you** when a session has waited for a minute, on the computer that you are using, or on your phone through [ntfy](docs/collector.md#ntfy).
 - **Follows pull requests and checks.** With a read-only token for GitHub or GitLab, each session shows its pull requests, their reviews and their CI.
 - **Keeps the story of each session:** its summaries, its task list, its timeline, the tokens it used, and the hours it worked.
@@ -38,9 +38,8 @@ Download the file for your system from the [latest release](https://github.com/r
 | Linux with a desktop, x86-64 | `highraven-<version>-linux-x86_64.tar.gz` |
 | Linux server or WSL, x86-64 | `highraven-collector-<version>-linux-x86_64.tar.gz`, or the [container](docs/install.md#the-collector-in-a-container) |
 | Android 14 or newer | `highraven-<version>-android.apk` |
-| iPhone or iPad, iOS 17 or newer | `highraven-<version>-ios-unsigned.ipa`, which [you sign yourself](docs/install.md#iphone-and-ipad) |
 
-The Windows installer is not signed yet, so SmartScreen warns about it: choose **More info**, then **Run anyway**. The app for iPhone and iPad comes with the first release after 1.2.0.
+The Windows installer is not signed yet, so SmartScreen warns about it: choose **More info**, then **Run anyway**. An app for iPhone and iPad is being built, and no release has it yet.
 
 The [installation guide](docs/install.md) has every step for each system, and how to upgrade and remove it.
 
@@ -67,7 +66,7 @@ High Raven is young, and still changes from release to release.
 | Linux desktop | new, not yet tried on a real one |
 | Gemini CLI, Cursor | planned |
 
-The [changelog](CHANGELOG.md) says what each release brought. Found a problem, or miss something? [Open an issue](https://github.com/rrgmc/highraven/issues).
+The [changelog](CHANGELOG.md) says what each release brought. Found a problem, or miss something? [Open an issue](https://github.com/rrgmc/highraven/issues). For a vulnerability, follow the [security policy](SECURITY.md) instead.
 
 ## For developers
 

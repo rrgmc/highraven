@@ -27,7 +27,8 @@ private slots:
     {
         const QTemporaryDir folder;
         const QString file = folder.filePath("ui/config.json");
-        UiSettings settings{true, true, QKeySequence("Ctrl+Alt+H"), {.state = true}};
+        UiSettings settings{
+            true, true, QKeySequence("Ctrl+Alt+H"), QKeySequence("Ctrl+Alt+N"), {.state = true}};
         settings.titlesBelow = true;
         settings.dock.left.isOn = true;
         settings.dock.right.filter.machine.include = {"laptop"};
@@ -42,6 +43,7 @@ private slots:
         QVERIFY((UiSettings{.closeToTray = true}.needsTray()));
         QVERIFY((UiSettings{.closeToTray = false, .minimiseToTray = true}.needsTray()));
         QVERIFY((UiSettings{.closeToTray = false, .globalKey = QKeySequence("F9")}.needsTray()));
+        QVERIFY(!(UiSettings{.closeToTray = false, .nextKey = QKeySequence("F9")}.needsTray()));
     }
 
     void keepsWhatItDoesNotKnow()

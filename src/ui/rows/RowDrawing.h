@@ -89,7 +89,8 @@ struct RowPart {
         Done,     // a tick in a circle of the colour
         Failed,   // a cross in one
         Segments, // a bar made of `segments`, by their sizes
-        Question  // the mark before one
+        Question, // the mark before one
+        Failure   // the mark before why a turn failed
     };
 
     Kind kind = Kind::Text;
@@ -137,7 +138,7 @@ inline const QColor unlanded{0xa1, 0x62, 0x07}; // work without a pull request
 inline const QColor neutral{0x78, 0x78, 0x80};
 // Of what a session belongs to: only in outlines and pale tints, since the
 // states have colours like these.
-inline const QColor agent{0xdb, 0x27, 0x77};
+inline const QColor agent{0x64, 0x74, 0x8b}; // slate: a pink one looked like an error
 inline const QColor project{0x3b, 0x82, 0xf6};
 inline const QColor machine{0x14, 0xa0, 0x92};
 inline const QColor account{0xa8, 0x55, 0xf7};

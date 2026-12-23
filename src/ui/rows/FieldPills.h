@@ -18,10 +18,7 @@ class FieldPills
     Q_DECLARE_TR_FUNCTIONS(FieldPills)
 
 public:
-    // Without the empty ones.
-    static std::vector<SessionField> fieldsOf(const QString &project, const QString &machine,
-                                              const QString &account = {});
-    // The agent too, before them.
+    // In their order, without the empty ones.
     static std::vector<SessionField> fieldsOf(const Session &session);
     // How one of them looks.
     static PillFace faceOf(const SessionField &field, const PillLooks &looks);
@@ -29,7 +26,7 @@ public:
     static int width(const RowLine &line, const std::vector<SessionField> &fields,
                      const PillLooks &looks);
     // In the room that is left. The longest are cut first. When there is no room to say anything in
-    // each, the last ones are left out, and of an agent alone only its icon stays.
+    // each, the last ones are left out, and at the least the icon of the first one stays.
     static void add(RowLine &line, const std::vector<SessionField> &fields, const PillLooks &looks);
 
     // At the right end of a line, in columns, so that they line up from row to row.

@@ -1,6 +1,7 @@
+#include "dialogs/AppStyle.h"
+#include "support/Wait.h"
 #include "ui/dashboard/Dashboard.h"
 #include "ui/dashboard/DashboardTabBar.h"
-#include "ui/style/AppStyle.h"
 #include "ui/style/Icons.h"
 
 #include <QCommonStyle>
@@ -8,7 +9,7 @@
 #include <QPainter>
 #include <QStyleFactory>
 #include <QStyleOptionTab>
-#include <QTest>
+#include <QTabWidget>
 #include <QToolBar>
 #include <QToolButton>
 
@@ -61,6 +62,8 @@ private slots:
     void tabsShowTheirNames_data() { bases(); }
     void noCloseButtonUnderTheArrows_data() { bases(); }
     void raisedButtonsShowTheirEdge_data() { bases(); }
+    void formTabsFillTheirTrack_data() { bases(); }
+    void tabGroupsKeepTheEmptyPart_data() { bases(); }
 
     // Also in a window behind another, which Windows gives the window's colour as accent in the
     // dark.
@@ -161,6 +164,81 @@ private slots:
         QCOMPARE(edge(flat, QStyle::State_None).alpha(), 0);
         QCOMPARE(edge(raised, QStyle::State_None).alpha(), 255);
         QVERIFY(edge(raised, QStyle::State_On) != edge(raised, QStyle::State_None));
+    }
+
+    // The tabs of a form share all of its width but the margins, and the track shows behind those
+    // that are not in front.
+    void formTabsFillTheirTrack()
+    {
+        QFETCH(QString, base);
+        AppStyle style;
+        style.setBaseStyle(QStyleFactory::create(base));
+        QTabWidget pages;
+        pages.setStyle(&style);
+        pages.tabBar()->setStyle(&style);
+        AppStyle::setFormTabs(&pages, 16);
+        for (const char *name : {"One", "Two", "Three"})
+            pages.addTab(new QWidget, QLatin1String(name));
+        pages.resize(600, 200);
+        pages.show();
+        QTabBar *bar = pages.tabBar();
+        QCOMPARE(bar->geometry().left(), 16);
+        QCOMPARE(bar->width(), 600 - 2 * 16);
+        QCOMPARE(bar->tabRect(0).left(), 0);
+        QCOMPARE(bar->tabRect(2).right(), bar->width() - 1);
+
+        // Beside a name, and beside the track.
+        const QPoint inLast =
+            bar->geometry().topLeft() + bar->tabRect(2).topLeft() + QPoint(12, bar->height() / 2);
+        const QPoint outside(4, inLast.y());
+        for (const bool isDark : {false, true}) {
+            QPalette palette;
+            palette.setColor(QPalette::Window, isDark ? QColor(30, 30, 30) : QColor(Qt::white));
+            palette.setColor(QPalette::WindowText, isDark ? Qt::white : Qt::black);
+            pages.setPalette(palette);
+            QImage image(pages.size(), QImage::Format_ARGB32_Premultiplied);
+            pages.render(&image);
+            const int track = image.pixelColor(inLast).lightness();
+            const int window = image.pixelColor(outside).lightness();
+            if (isDark)
+                QVERIFY(track > window + 10);
+            else
+                QVERIFY(track < window - 10);
+        }
+
+        // A button at the end of the row takes its room from the tabs.
+        auto *corner = new QToolButton;
+        pages.setCornerWidget(corner, Qt::TopRightCorner);
+        corner->show();
+        QTRY_COMPARE(corner->geometry().right(), 600 - 16 - 1);
+        QCOMPARE(bar->geometry().right(), corner->geometry().left() - 1);
+    }
+
+    // The tabs of a group in a dashboard keep their width: the empty part of the bar drags it. The
+    // panel is off the track, and takes all the room where the bar is hidden.
+    void tabGroupsKeepTheEmptyPart()
+    {
+        QFETCH(QString, base);
+        AppStyle style;
+        style.setBaseStyle(QStyleFactory::create(base));
+        QTabWidget group;
+        group.setStyle(&style);
+        group.tabBar()->setStyle(&style);
+        group.setDocumentMode(true);
+        group.setTabBarAutoHide(true);
+        AppStyle::setTabTrack(group.tabBar());
+        group.addTab(new QWidget, QStringLiteral("One"));
+        group.addTab(new QWidget, QStringLiteral("Two"));
+        group.resize(600, 200);
+        group.show();
+        const auto topOfPanel = [&] {
+            return group.currentWidget()->mapTo(&group, QPoint(0, 0)).y();
+        };
+        QCOMPARE(group.tabBar()->width(), 600);
+        QVERIFY(group.tabBar()->tabRect(1).right() < 300);
+        QVERIFY(topOfPanel() > group.tabBar()->geometry().bottom() + 1);
+        group.removeTab(1);
+        QTRY_COMPARE(topOfPanel(), 0);
     }
 
     // The toolbar asks for the width that a button would have in the other look.
