@@ -3,6 +3,7 @@
 #include "paired/CollectorLink.h"
 #include "paired/CollectorSearch.h"
 #include "paired/CollectorWatch.h"
+#include "platform/core/SteadyClock.h"
 #include "protocol/ProtocolVersion.h"
 #include "secure/PinnedClient.h"
 #include "secure/SecureRandom.h"
@@ -157,7 +158,7 @@ void CollectorMover::reconsider()
             isChanged = true;
         }
     }
-    const auto time = std::chrono::steady_clock::now();
+    const auto time = SteadyClock::now();
     bool mustSearch = false;
     for (const Old &old : now) {
         const QString from = old.link->id().toString();
@@ -182,7 +183,7 @@ void CollectorMover::look(const Old &old)
     const Fingerprint from = old.link->id();
     const QString key = from.toString();
     m_lookAgain.remove(key);
-    m_looked.insert(key, std::chrono::steady_clock::now());
+    m_looked.insert(key, SteadyClock::now());
     Look &look = m_looks[key];
     for (const Successor &candidate : old.candidates) {
         for (const HostPort &place : placesOf(old, candidate.id)) {

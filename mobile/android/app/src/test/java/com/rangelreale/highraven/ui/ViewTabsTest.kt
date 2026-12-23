@@ -298,7 +298,7 @@ class ViewTabsTest {
         assertEquals(emptyList<GroupLevel>(), settings(0).group)
         compose.onAllNodesWithText("Level 2 of the groups").assertCountEquals(0)
 
-        compose.onAllNodesWithText("Direction").assertCountEquals(0)
+        compose.onNodeWithText("Newest first").assertExists()
         choose("Sort by", "Title")
         choose("Direction", "Z to A")
         assertTrue(settings(0).isReversed)
@@ -306,6 +306,8 @@ class ViewTabsTest {
         compose.onNodeWithText("Oldest first").assertExists()
         choose("Sort by", "Finishes soonest")
         compose.onAllNodesWithText("Direction").assertCountEquals(0)
+        row("Needs input first").assertIsOn().performClick()
+        assertEquals(false to SessionOrder.Finish, settings(0).needsInputFirst to settings(0).order)
 
         choose("State as", "Coloured circle")
         choose("Status as", "Label")

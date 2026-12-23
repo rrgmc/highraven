@@ -60,6 +60,20 @@ bool isOver(const PullStatus &pull)
     return pull.state == "merged"_L1 || pull.state == "closed"_L1;
 }
 
+// How long a list shows a pull request after the session last linked it, or a session that goes on
+// for weeks fills its row with them. An open one stays, and so does one whose link has no time.
+constexpr auto kShowOver = std::chrono::hours(24);
+constexpr auto kShowUnknown = std::chrono::days(3); // no forge told of it: it can be open
+
+bool isOldNews(const PullStatus &pull, const Session &session, Time now)
+{
+    if (pull.isOpen())
+        return false;
+    const auto link = std::ranges::find(session.pulls, pull.url, &PullLink::url);
+    return link != session.pulls.end() && isSet(link->linkedAt) &&
+           now - link->linkedAt >= (isOver(pull) ? kShowOver : kShowUnknown);
+}
+
 // A tag whose checks run is a release that goes on.
 bool hasLivePull(const RepoLine &line)
 {
@@ -83,7 +97,7 @@ PullStatus linkOnly(const PullLink &link)
 }
 
 // Without the forges, a pull request that the session linked is known by its number only.
-std::vector<RepoLine> linesOf(const Session &session, SessionParts::Repos which)
+std::vector<RepoLine> linesOf(const Session &session, SessionParts::Repos which, Time now)
 {
     std::vector<RepoLine> lines;
     QSet<QString> shown;
@@ -131,6 +145,10 @@ std::vector<RepoLine> linesOf(const Session &session, SessionParts::Repos which)
         line->pulls.append(linkOnly(link));
     }
     if (which == SessionParts::Repos::Active) {
+        for (RepoLine &line : lines) {
+            line.pulls.removeIf(
+                [&](const PullStatus &pull) { return isOldNews(pull, session, now); });
+        }
         std::erase_if(lines,
                       [](const RepoLine &line) { return !line.isActive && !hasLivePull(line); });
     } else if (which == SessionParts::Repos::Places) {
@@ -364,7 +382,7 @@ bool isNews(const std::optional<Checks> &checks)
 
 } // namespace
 
-int SessionParts::repoLines(const Session &session, Repos which)
+int SessionParts::repoLines(const Session &session, Repos which, Time now)
 {
     // As many as linesOf() makes: it is counted for every row, and most have no pull request.
     if (session.forge.isEmpty() && session.pulls.isEmpty()) {
@@ -375,13 +393,13 @@ int SessionParts::repoLines(const Session &session, Repos which)
             count += isActive(session, i) ? 1 : 0;
         return count;
     }
-    return int(linesOf(session, which).size());
+    return int(linesOf(session, which, now).size());
 }
 
 void SessionParts::addRepoLine(RowLine &line, const Session &session, Repos which, int index,
                                Time now)
 {
-    const std::vector<RepoLine> lines = linesOf(session, which);
+    const std::vector<RepoLine> lines = linesOf(session, which, now);
     const RepoLine &repo = lines.at(size_t(index));
     const bool isAlone = which == Repos::Places || (repo.pulls.isEmpty() && !hasTags(repo));
     const int nameRoom = std::max(80, line.room() * 2 / 5);
@@ -400,7 +418,7 @@ void SessionParts::addPulls(RowLine &line, const Session &session, Time now)
 {
     if (session.forge.isEmpty() && session.pulls.isEmpty())
         return;
-    const std::vector<RepoLine> lines = linesOf(session, Repos::Active);
+    const std::vector<RepoLine> lines = linesOf(session, Repos::Active, now);
     QList<PullStatus> live;
     QList<PullStatus> over;
     for (const RepoLine &repo : lines) {
@@ -780,6 +798,8 @@ void SessionParts::addStep(RowLine &line, const Session &session, Time now)
     if (!step)
         return;
     const QString toolTip = tasksToolTip(session, now);
+    if (RowPart *icon = line.icon(icons::Icon::Tasks, Look::SmallFaint))
+        icon->toolTip = toolTip;
     // The step and its time may be long over: the agent may have lost its list.
     const bool mayBeOver = session.tasksMayBeOutOfDate();
     if (RowPart *progress =

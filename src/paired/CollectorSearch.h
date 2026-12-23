@@ -2,6 +2,7 @@
 
 #include "discovery/CollectorSeeker.h"
 #include "platform/core/AppPaths.h"
+#include "platform/core/SteadyClock.h"
 
 #include <QObject>
 
@@ -41,7 +42,7 @@ signals:
     void finished(const QList<highraven::FoundCollector> &found);
 
 private:
-    using Clock = std::chrono::steady_clock;
+    using Clock = SteadyClock;
 
     CollectorSeeker m_seeker;
     std::chrono::milliseconds m_firstPause = std::chrono::seconds(5);

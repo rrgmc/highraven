@@ -12,7 +12,7 @@ add_dependencies(tst_agentsdialog highraven-hook fake_codex)
 highraven_add_program(collector_starter_app
     SOURCES collector_starter_app.cpp TestCollector.h
     LIBRARIES highraven_collector_starter highraven_test_limits)
-highraven_add_test(tst_collectorstarter COST 20
+highraven_add_test(tst_collectorstarter COST 10 PARTS 2
     SOURCES tst_collectorstarter.cpp TestCollector.h
     LIBRARIES highraven_collector_starter highraven_test_support)
 target_compile_definitions(tst_collectorstarter PRIVATE

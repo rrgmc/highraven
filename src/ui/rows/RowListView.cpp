@@ -35,6 +35,12 @@ RowListView::RowListView(RowModel *model, RowDelegate *delegate, QWidget *parent
     connect(model, &RowModel::updated, this, &RowListView::restore);
 }
 
+void RowListView::showTimeAgain()
+{
+    scheduleDelayedItemsLayout();
+    viewport()->update();
+}
+
 void RowListView::remember()
 {
     m_wasReset = false;
@@ -72,6 +78,13 @@ void RowListView::restore()
     executeDelayedItemsLayout();
     QScrollBar *bar = verticalScrollBar();
     bar->setValue(bar->value() + visualRect(m_model->index(row)).top() - m_topOffset);
+}
+
+void RowListView::placeAgain()
+{
+    remember();
+    doItemsLayout();
+    restore();
 }
 
 QUrl RowListView::linkAt(const QPoint &position) const

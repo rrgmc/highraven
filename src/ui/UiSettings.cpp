@@ -19,6 +19,7 @@ const QString MinimiseToTrayKey = QStringLiteral("minimiseToTray");
 const QString GlobalKeyKey = QStringLiteral("globalKey");
 const QString StateAsCircleKey = QStringLiteral("stateAsCircle");
 const QString StatusAsSquareKey = QStringLiteral("statusAsSquare");
+const QString TitlesBelowKey = QStringLiteral("titlesBelow");
 const QString DockKey = QStringLiteral("dock");
 
 QJsonObject read(const QString &file)
@@ -40,6 +41,7 @@ UiSettings UiSettings::load(const QString &file)
         QKeySequence::fromString(json.value(GlobalKeyKey).toString(), QKeySequence::PortableText);
     settings.symbols = {json.value(StateAsCircleKey).toBool(),
                         json.value(StatusAsSquareKey).toBool()};
+    settings.titlesBelow = json.value(TitlesBelowKey).toBool();
     settings.dock = DockCounts::fromJson(json.value(DockKey).toObject());
     return settings;
 }
@@ -54,6 +56,7 @@ bool UiSettings::save(const QString &file, QString *error) const
     json.insert(GlobalKeyKey, globalKey.toString(QKeySequence::PortableText));
     json.insert(StateAsCircleKey, symbols.state);
     json.insert(StatusAsSquareKey, symbols.status);
+    json.insert(TitlesBelowKey, titlesBelow);
     json.insert(DockKey, dock.toJson(json.value(DockKey).toObject()));
     const QByteArray data = QJsonDocument(json).toJson();
     QSaveFile output(file);

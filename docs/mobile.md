@@ -69,6 +69,7 @@ A **view** is a tab with one panel: a name, a [panel type](design.md#panel-types
 - **A new view** has the desktop's default settings and its type's name, unless one writes another, and its form opens. "By project" does not come back by itself after it was deleted.
 - **A change counts at once and is kept.** The form says how many sessions it lets through, as the list is behind it.
 - **The form has every setting of the desktop's,** in the same tabs, but "Follow the dashboard's filter too": there are no dashboards here, and no [quick filters](design.md#quick-filters) either.
+- **The title is always on a line of its own,** under the status, so the desktop's choice for a list, `title_below`, has no switch here, and is kept as it was stored.
 - **The state and the status can be symbols alone** in the lists of Views, as on the [desktop](design.md#a-sessions-line): a coloured circle and a coloured square, each with a switch, off at first, in **State and status** below the collectors. A view can have its own choice for each, under **View** in its form: as in the whole app, a label, or the symbol. It is stored with the desktop's keys, `state_as_circle` and `status_as_square`, and only when it was chosen for the view. A phone has no tooltips, so TalkBack says the label, and a session's details have it in words. [Now](#now) always has the words.
 - **In the form,** a value that was chosen and that nothing has now has a broken outline, and stays until it is let go of. The values are those from when the form opened, so that none moves under the finger.
 - **A group** is pinned to the top by a long press, which also folds or unfolds all groups.
@@ -131,9 +132,9 @@ Up to three columns side by side, each with Now or one view. It is for a tablet 
 What the [desktop's row](design.md#a-sessions-line) has, in the order of its narrow form. The third of these is at the end of the first line, before the age, where all of it fits there, which is most often with [symbols](#views) in place of labels or pills without a text:
 
 1. the status and the age, with [the second one](design.md#a-sessions-line) as a badge with an outline beside it, and below them the title, which so has the whole width. A guessed wait has a broken outline;
-2. the question, when the session waits on one, else the step that it works on, else the summary, at most two lines;
+2. the question, when the session waits on one, else the step that it works on, else the summary, at most two lines. This line and the last one start with [the desktop's icon](design.md#a-sessions-line) for what they are about, but the question's is a ring, not filled;
 3. the project, machine and account that the groups don't name, as pills in the desktop's colours and with its icons, the category, and the context size. The context size and the age have a switch each;
-4. the most recent repository's pull request and checks, with "+2" for the others. The repository's name and the pull requests with their checks have a switch each, and either stands alone.
+4. the most recent repository's pull request and checks, with "+2" for the others. The repository's name and the pull requests with their checks have a switch each, and either stands alone. [Old pull requests](design.md#a-sessions-line) are left out as they are there.
 
 Possibly stuck, stale and failing checks show as they do there. There are no tooltips, so what the desktop has in them is in the details.
 
@@ -353,7 +354,7 @@ The same as V2 and V3, on the iPad, with [browse](#tablet-browse) and [board](#t
 
 #### The first version for daily use
 
-1. **The project:** an app that opens on Now and Views and says that it is not paired yet, with its icon. `mobile/ios/build.sh` tests `Core` and builds the app for the simulator, unsigned, and `task ios` runs it. CI has a job on macOS that runs only for this folder, `tests/cases` and `resources/icons`, as the component `ios` in `.github/personal-rules.yml` and `ci.yml`. **Built** (December 2026): it says so on Now and on Views. Not started on a real iPad yet. CI's job has not run either, as CI is paused.
+1. **The project:** an app that opens on Now and Views and says that it is not paired yet, with its icon. `mobile/ios/build.sh` tests `Core` and builds the app for the simulator, unsigned, and `task ios` runs it. CI has a job on macOS that runs only for this folder, `tests/cases` and `resources/icons`, as the component `ios` in `.github/personal-rules.yml` and `ci.yml`. **Built** (December 2026): it says so on Now and on Views. It was installed and started on a real iPad with iPadOS 17. CI's job has not finished a run yet.
    - **Xcode:** the job uses GitHub's runner `xcode-27`, as `macos-26` has no Xcode after 26. So the app is made with one main version everywhere. The project's format and the tools of `Core` are those of Xcode 26, with which nobody has built it.
    - **The app's own tests** are in `HighRavenTests`, and `build.sh` runs them in a simulator that it makes and deletes. The simulator gives the Keychain only to an app with a signature, so `build.sh` signs it without a certificate.
    - **The tests of `Core`** find `tests/cases` with `SharedCases`, in `Core/Tests/Support`. They also fail when `Meaning` imports more than Foundation and CryptoKit, or `Board` a toolkit for screens.
@@ -372,6 +373,15 @@ The same as V2 and V3, on the iPad, with [browse](#tablet-browse) and [board](#t
    - the stream ends when the app leaves the screen, and a new one starts when it comes back.
 
    The token is in the Keychain, for this device alone. The Keychain can outlive the app, so a new installation first deletes what an old one left. The last copy is left out of backups.
+
+   **Built** (December 2026): the module `Board`, and in the app the pages for pairing, scanning and the collectors, with what stands between the board and its collector above Now and Views. Those say only how many sessions there are. Pairing, the stream, a lost connection and removal were tried in the simulator against a real collector. The camera, the question for the local network and a change of Wi-Fi have not been tried on the iPad.
+   - **The screens see only `SessionBoard`.** `LiveBoard` is the real one, and `SampleBoard` has invented data. `CollectorList` and `PairingDesk` are the other two that a screen reads. Android's `Board`, `Link` and `KeyLost` are `SessionBoard`, `LinkState` and `tokenLost` here, as SwiftUI and the module have two of those names.
+   - **One connection is one queue.** `Following` takes what the stream, the loads and the network say one by one, on the main actor. JSON is read away from it.
+   - **A change of the network** gives up the connection and the client with it, and connects at once.
+   - **What was not reached is tried once more** when the app becomes active. A pairing that had begun is not, as each start costs the collector one of its few tries.
+   - **A list of collectors that cannot be read** is read again when the app becomes active, and is not written over. Only when there is no file are the tokens of an old installation deleted.
+   - **The tests** run a TLS server of their own in `BoardTests/Fake`, which counts the bytes of a request that reach it. The tests of the Keychain are with the app's own, as those of `Core` would use the Keychain of the person who runs them.
+   - **To look at a page** without a collector, start a debug build with `-sample <name>`. The names are in `Sample.swift`.
 4. **Now, the first view and the details,** in the phone's layout and in **browse**. "By project" has its rows and groups, with the pills and their icons. The icons are SVG paths, which SwiftUI cannot read, so `Core` reads them, arcs too. Browse keeps the view, the selected session and the place in the list when the iPad turns or its window changes.
 5. **The notifications,** while the app is open: asked for once after the first pairing, one for each session, and gone when the matter is settled. A tap opens the details, and so does the link in ntfy's message. The app says plainly that nothing comes while it is closed, and that ntfy can do that. The licenses are here too.
 6. **The release:** `package.sh` makes `highraven-<version>-ios-unsigned.ipa`, and a job without secrets attaches it to each release. [install.md](install.md) says how to sign and install it, how to install from Xcode instead, and how to set up ntfy. An app signed with a free Apple account runs for 7 days, with a paid one for up to a year.

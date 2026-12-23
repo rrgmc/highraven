@@ -1,12 +1,19 @@
 package com.rangelreale.highraven.ui
 
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -18,14 +25,18 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.Placeable
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.rangelreale.highraven.R
 import com.rangelreale.highraven.meaning.Checks
 import com.rangelreale.highraven.meaning.GroupLevel
@@ -159,20 +170,46 @@ internal fun Age(then: Instant?, now: Instant) {
     )
 }
 
+/**
+ * A line of what happens, with an icon that says of what kind it is, beside the first line of its
+ * text. The icons of a row are in one column. TalkBack has the text alone.
+ */
+@Composable
+private fun IconLine(@DrawableRes icon: Int, tint: Color, firstLine: Dp, content: @Composable RowScope.() -> Unit) =
+    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Box(Modifier.height(firstLine), contentAlignment = Alignment.Center) {
+            // It grows with the text.
+            Icon(painterResource(icon), contentDescription = null, Modifier.size(with(LocalDensity.current) { 14.sp.toDp() }), tint = tint)
+        }
+        content()
+    }
+
 /** The question, else the step that it works on, else the summary. */
 @Composable
 private fun Doing(session: Session, settings: SessionListSettings, now: Instant) {
     val question = session.needs?.takeIf { it.message.isNotEmpty() || it.isPlan }?.let { askText(session) }.orEmpty()
     val quiet = MaterialTheme.colorScheme.onSurfaceVariant
     val step = if (settings.tasks) stepText(session, now) else null
-    val (text, colour) = when {
-        question.isNotEmpty() && session.state == SessionState.NeedsInput -> question to MaterialTheme.colorScheme.onSurface
-        question.isNotEmpty() && session.asksMeanwhile -> question to quiet
-        step != null -> step to quiet
-        settings.summaries && session.summary.isNotEmpty() -> session.summary to quiet
+    val waits = question.isNotEmpty() && session.state == SessionState.NeedsInput
+    val (icon, text) = when {
+        waits || question.isNotEmpty() && session.asksMeanwhile -> R.drawable.ic_question to question
+        step != null -> R.drawable.ic_tasks to step
+        settings.summaries && session.summary.isNotEmpty() -> R.drawable.ic_summary to session.summary
         else -> return
     }
-    Text(text, color = colour, style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+    val style = MaterialTheme.typography.bodyMedium
+    val height = with(LocalDensity.current) { style.lineHeight.toDp() }
+    // A question that can wait does not stand out.
+    IconLine(icon, if (waits) Tone.Attention.shades.mark else quiet, height) {
+        Text(
+            text,
+            Modifier.weight(1f),
+            color = if (waits) MaterialTheme.colorScheme.onSurface else quiet,
+            style = style,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
 }
 
 /** "2/4 Share the database · 3 min". Null when it works on no step that is known. */
@@ -241,20 +278,27 @@ private fun ContextSize(tokens: Tokens) {
 /** "shop · search  #12 open  3 passed  +2", or only one half of it. */
 @Composable
 private fun RepoBriefLine(session: Session, settings: SessionListSettings, now: Instant) {
-    val brief = session.repoBrief(settings.repositories, settings.pulls) ?: return
-    BadgeLine(Modifier.heightIn(min = 20.dp)) {
-        if (settings.repositories) SmallText(listOf(brief.line.name, brief.line.branch).filter { it.isNotEmpty() }.joinToString(" · "))
-        if (!settings.pulls) return@BadgeLine
-        val pull = brief.pull
-        if (pull != null) {
-            PullBadge(pull)
-            if (pull.isOpen) pull.checks?.let { ChecksBrief(it, pull.polledAt, now) }
-        } else {
-            brief.line.status?.commit?.let { commit -> commit.checks?.let { ChecksBrief(it, commit.polledAt, now) } }
-        }
-        if (brief.others > 0) {
-            val spoken = pluralStringResource(R.plurals.pull_others_spoken, brief.others, brief.others)
-            SmallText(stringResource(R.string.pull_others, brief.others), Modifier.semantics { contentDescription = spoken })
+    val brief = session.repoBrief(settings.repositories, settings.pulls, now) ?: return
+    // As high as a badge, which has 2 dp above and below its text.
+    val height = with(LocalDensity.current) { MaterialTheme.typography.labelMedium.lineHeight.toDp() } + 4.dp
+    IconLine(R.drawable.ic_branch, MaterialTheme.colorScheme.onSurfaceVariant, height) {
+        BadgeLine(Modifier.weight(1f)) {
+            if (settings.repositories) {
+                val name = listOf(brief.line.name, brief.line.branch).filter { it.isNotEmpty() }.joinToString(" · ")
+                SmallText(name, Modifier.heightIn(min = height).wrapContentHeight())
+            }
+            if (!settings.pulls) return@BadgeLine
+            val pull = brief.pull
+            if (pull != null) {
+                PullBadge(pull)
+                if (pull.isOpen) pull.checks?.let { ChecksBrief(it, pull.polledAt, now) }
+            } else {
+                brief.line.status?.commit?.let { commit -> commit.checks?.let { ChecksBrief(it, commit.polledAt, now) } }
+            }
+            if (brief.others > 0) {
+                val spoken = pluralStringResource(R.plurals.pull_others_spoken, brief.others, brief.others)
+                SmallText(stringResource(R.string.pull_others, brief.others), Modifier.semantics { contentDescription = spoken })
+            }
         }
     }
 }

@@ -2,6 +2,7 @@
 
 #include "discovery/DiscoveryMessage.h"
 #include "discovery/DiscoveryScope.h"
+#include "platform/core/SteadyClock.h"
 
 #include <QHash>
 #include <QObject>
@@ -20,7 +21,7 @@ namespace highraven
 class AnswerLimiter
 {
 public:
-    using Time = std::chrono::steady_clock::time_point;
+    using Time = SteadyClock::time_point;
 
     static constexpr auto kPerSender = std::chrono::seconds(1);
     static constexpr int kPerAddress = 8;

@@ -707,6 +707,9 @@ private slots:
         QVERIFY(actionOf(*menu, "Home (main)")->isChecked());
         QVERIFY(!menu->findChild<QAction *>("reconnect"));
         QVERIFY(menu->findChild<QAction *>("nameAccounts"));
+        QTRY_VERIFY(live->data().hasLooks());
+        emit menu->aboutToShow();
+        QVERIFY(menu->findChild<QAction *>("customizePills"));
         // The main one answers, so it asks.
         answerNext(false);
         actionOf(*menu, "The office")->trigger();
@@ -907,6 +910,14 @@ private slots:
         QVERIFY(detached);
         auto *other = detached->findChild<AppToolBar *>("appToolBar");
         QCOMPARE(other->searchField()->text(), QStringLiteral("QUETZAL nowhere"));
+
+        // In both windows the toolbar is over the row of the dashboards.
+        for (const AppToolBar *top : {bar, other}) {
+            auto *row = top->window()->findChild<QToolBar *>("toolRow");
+            QVERIFY(row && row->isVisible());
+            QTRY_VERIFY(top->geometry().bottom() < row->geometry().top());
+        }
+
         other->searchField()->setText("quetzal");
         emit other->searchField()->returnPressed();
         QCOMPARE(field->text(), QStringLiteral("quetzal"));

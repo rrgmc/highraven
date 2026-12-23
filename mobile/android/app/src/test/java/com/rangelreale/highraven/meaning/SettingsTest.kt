@@ -32,7 +32,7 @@ class SettingsTest {
                 """
                 {"filter": {"mood": {"include": ["calm"]}, "project": {"include": ["shop"]}}, "group": ["project"],
                  "order": "title", "size": {"rows": 3}, "tasks": true, "summaries": true, "repositories": true, "pulls": true,
-                 "context": false, "times": true, "archived": false}
+                 "context": false, "times": true, "archived": false, "needs_input_first": false}
                 """,
             ),
             changed.toJson(),
@@ -44,11 +44,29 @@ class SettingsTest {
     fun groupsAndOrdersOfANewerVersionAreKeptUntilTheyAreChanged() {
         val stored = json("""{"group": ["mood", "project"], "order": "luck"}""")
         val settings = SessionListSettings.fromJson(stored)
-        assertEquals(listOf(GroupLevel.Project) to SessionOrder.NeedsInput, settings.group to settings.order)
+        assertEquals(listOf(GroupLevel.Project) to SessionOrder.LastActivity, settings.group to settings.order)
         val folded = settings.withCollapsed("project=a", true).toJson()
         assertEquals(stored["group"] to stored["order"], folded["group"] to folded["order"])
         val changed = settings.copy(group = listOf(GroupLevel.Machine), order = SessionOrder.Title).toJson()
         assertEquals(json("""{"group": ["machine"], "order": "title"}""").toMap(), changed.filterKeys { it == "group" || it == "order" })
+    }
+
+    /** "needs_input" was an order of its own once. Each view keeps the order that it had. */
+    @Test
+    fun theOldOrderIsASwitchNow() {
+        fun read(stored: String) = SessionListSettings.fromJson(json(stored))
+        fun SessionListSettings.sorting() = Triple(needsInputFirst, order, isReversed)
+        val first = Triple(true, SessionOrder.LastActivity, false)
+        // A direction kept beside it did not count.
+        for (stored in listOf("{}", """{"order": "needs_input"}""", """{"order": "needs_input", "reversed": true}""")) {
+            assertEquals(stored, first, read(stored).sorting())
+        }
+        assertEquals(Triple(false, SessionOrder.Title, true), read("""{"order": "title", "reversed": true}""").sorting())
+        // Turned round now, it is no longer the old one.
+        val turned = read("""{"order": "needs_input"}""").copy(reversed = true)
+        assertEquals(turned.sorting(), SessionListSettings.fromJson(turned.toJson()).sorting())
+        val off = turned.copy(needsInputFirst = false)
+        assertEquals(Triple(false, SessionOrder.LastActivity, true), SessionListSettings.fromJson(off.toJson()).sorting())
     }
 
     /** One saved before the pull requests had a switch keeps its look. */
@@ -160,6 +178,6 @@ class SettingsTest {
 
     private companion object {
         const val DEFAULT_SWITCHES =
-            """{"tasks": true, "summaries": true, "repositories": true, "pulls": true, "context": true, "times": true, "archived": false}"""
+            """{"tasks": true, "summaries": true, "repositories": true, "pulls": true, "context": true, "times": true, "archived": false, "needs_input_first": false}"""
     }
 }

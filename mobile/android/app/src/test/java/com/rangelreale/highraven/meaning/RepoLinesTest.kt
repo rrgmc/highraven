@@ -6,6 +6,8 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 class RepoLinesTest {
+    private val noon = Instant.parse("2026-12-01T12:00:00Z")
+
     private fun session(json: String) = Session.fromJson(checkNotNull(jsonObjectOf(json)))
 
     private fun shown(lines: List<RepoLine>) =
@@ -39,24 +41,24 @@ class RepoLinesTest {
     /** One that was not worked in since the prompt shows only for a pull request that is not over. */
     @Test
     fun theActiveOnesAreWorkedInOrHaveAnOpenPullRequest() {
-        assertEquals(listOf("shop search [3, 9]", "docs 0123456 [7]", "api [1]"), shown(several.activeRepoLines))
+        assertEquals(listOf("shop search [3, 9]", "docs 0123456 [7]", "api [1]"), shown(several.activeRepoLines(noon)))
     }
 
     @Test
     fun aRowHasTheFirstPullRequestAndCountsTheOthers() {
-        val brief = checkNotNull(several.repoBrief)
+        val brief = checkNotNull(several.repoBrief(noon))
         assertEquals("shop", brief.line.name)
         assertEquals(3, brief.pull?.number)
         assertEquals(3, brief.others)
-        assertNull(session("""{"id": "a"}""").repoBrief)
+        assertNull(session("""{"id": "a"}""").repoBrief(noon))
     }
 
     @Test
     fun aRowCanHaveOnlyTheRepositoryOrOnlyThePullRequest() {
-        assertEquals(several.repoBrief, several.repoBrief(repositories = true, pulls = true))
-        assertNull(several.repoBrief(repositories = false, pulls = false))
-        assertEquals(3, several.repoBrief(repositories = false, pulls = true)?.pull?.number)
-        val place = checkNotNull(several.repoBrief(repositories = true, pulls = false))
+        assertEquals(several.repoBrief(noon), several.repoBrief(repositories = true, pulls = true, now = noon))
+        assertNull(several.repoBrief(repositories = false, pulls = false, now = noon))
+        assertEquals(3, several.repoBrief(repositories = false, pulls = true, now = noon)?.pull?.number)
+        val place = checkNotNull(several.repoBrief(repositories = true, pulls = false, now = noon))
         assertEquals(Triple("shop", null, 0), Triple(place.line.name, place.pull, place.others))
 
         // A branch without a pull request: its checks only while they run or when they failed.
@@ -65,7 +67,7 @@ class RepoLinesTest {
             {"id": "a", "repos": [{"dir": ".", "repo": "github.com/example/shop", "branch": "main"}],
              "forge": [{"dir": ".", "repo": "github.com/example/shop", "commit": {"sha": "a", "checks": $checks}}]}
             """,
-        ).repoBrief(repositories = false, pulls = true)
+        ).repoBrief(repositories = false, pulls = true, now = noon)
         assertEquals("shop", branch("""{"total": 2, "passed": 1, "running": 1}""")?.line?.name)
         assertEquals("shop", branch("""{"total": 2, "passed": 1, "failed": 1}""")?.line?.name)
         assertNull(branch("""{"total": 2, "passed": 2}"""))
@@ -79,8 +81,8 @@ class RepoLinesTest {
              "pulls": [{"url": "https://github.com/example/shop/pull/3", "repo": "github.com/example/shop", "number": 3}]}
             """,
         )
-        assertEquals("shop", session.repoBrief?.line?.name)
-        assertEquals(0, session.repoBrief?.others)
+        assertEquals("shop", session.repoBrief(noon)?.line?.name)
+        assertEquals(0, session.repoBrief(noon)?.others)
     }
 
     @Test
@@ -92,8 +94,39 @@ class RepoLinesTest {
               {"dir": "wt", "repo": "github.com/example/shop", "branch": "fix", "worktree": true, "touched_at": "2026-12-01T12:04:00Z"}]}
             """,
         )
-        assertEquals(listOf("shop fix []"), shown(session.activeRepoLines))
+        assertEquals(listOf("shop fix []"), shown(session.activeRepoLines(noon)))
         assertEquals(2, session.repoLines.size)
+    }
+
+    /** A session that goes on for weeks would fill its row with them. */
+    @Test
+    fun aRowLeavesOutOldPullRequestsThatAreNotOpen() {
+        fun link(number: Int, linkedAt: String) =
+            """{"url": "https://github.com/example/shop/pull/$number", "repo": "github.com/example/shop", "number": $number$linkedAt}"""
+        fun told(number: Int, state: String) =
+            """{"url": "https://github.com/example/shop/pull/$number", "number": $number, "state": "$state"}"""
+        val at = """, "linked_at": "2026-12-01T12:00:00Z""""
+        // 4 is one that no forge has told of, and 5 has no time.
+        val session = session(
+            """
+            {"id": "a", "repos": [{"dir": ".", "repo": "github.com/example/shop", "branch": "search"}],
+             "pulls": [${link(1, at)}, ${link(2, at)}, ${link(3, at)}, ${link(4, at)}, ${link(5, "")}],
+             "forge": [{"dir": ".", "repo": "github.com/example/shop",
+                        "pulls": [${told(1, "open")}, ${told(2, "merged")}, ${told(3, "closed")}]}]}
+            """,
+        )
+        fun after(hours: Long) = session.activeRepoLines(noon.plusSeconds(hours * 3600)).single().pulls.map { it.number }
+        assertEquals(listOf(1, 2, 3, 4, 5), after(23))
+        assertEquals(listOf(1, 4, 5), after(24))
+        assertEquals(listOf(1, 4, 5), after(71))
+        assertEquals(listOf(1, 5), after(72))
+        assertEquals(1, session.repoBrief(noon.plusSeconds(72 * 3600))?.others)
+        assertEquals(5, session.repoLines.single().pulls.size)
+
+        // One that keeps the line of a repository that the session has left.
+        val left = session("""{"id": "a", "pulls": [${link(4, at)}]}""")
+        assertEquals(1, left.activeRepoLines(noon.plusSeconds(71 * 3600)).size)
+        assertEquals(0, left.activeRepoLines(noon.plusSeconds(72 * 3600)).size)
     }
 
     @Test

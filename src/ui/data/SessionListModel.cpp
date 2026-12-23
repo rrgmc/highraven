@@ -52,7 +52,18 @@ int rankOf(const SessionStatus &status)
     return int(status.kind); // as they are declared
 }
 
+// The parts of a list with what needs input first.
+int partOf(const Session &session)
+{
+    return session.mayNeedInput()                      ? 1 // after what is certain
+           : session.state == SessionState::NeedsInput ? 0
+           : session.asksMeanwhile()                   ? 2
+           : session.state == SessionState::Ended      ? 4
+                                                       : 3;
+}
+
 struct Order {
+    bool needsInputFirst;
     SessionOrder order;
     bool reversed = false; // only of the orders that canReverse()
     Time now{};            // of the order of what may finish soonest
@@ -61,19 +72,9 @@ struct Order {
     {
         const Session &a = left->session;
         const Session &b = right->session;
+        if (needsInputFirst && partOf(a) != partOf(b))
+            return partOf(a) < partOf(b);
         switch (order) {
-        case SessionOrder::NeedsInput: {
-            const auto part = [](const Session &session) {
-                return session.mayNeedInput()                      ? 1 // after what is certain
-                       : session.state == SessionState::NeedsInput ? 0
-                       : session.asksMeanwhile()                   ? 2
-                       : session.state == SessionState::Ended      ? 4
-                                                                   : 3;
-            };
-            if (part(a) != part(b))
-                return part(a) < part(b);
-            break;
-        }
         case SessionOrder::Status:
             if (a.status.kind != b.status.kind)
                 return rankOf(a.status) < rankOf(b.status);
@@ -327,7 +328,8 @@ SessionRows rowsOf(const QHash<QString, SessionPointer> &sessions, const Categor
         shown.push_back(known);
         needsInputCount += session.state == SessionState::NeedsInput ? 1 : 0;
     }
-    std::ranges::sort(shown, Order{settings.order, settings.isReversed(), now});
+    std::ranges::sort(shown,
+                      Order{settings.needsInputFirst, settings.order, settings.isReversed(), now});
     Builder builder(settings, categories);
     builder.add(shown, 0, {}, std::nullopt);
     return {std::move(builder.rows), int(shown.size()), needsInputCount};

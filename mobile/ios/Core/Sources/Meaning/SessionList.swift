@@ -68,10 +68,10 @@ public struct SessionList: Hashable, Sendable {
 extension [Session] {
     fileprivate func ordered(by settings: SessionListSettings, now: Instant) -> [Session] {
         // By a number or by a text, and each worked out once.
+        let parts = map { settings.needsInputFirst ? needsInputRank($0) : 0 }
         let keys = map { session -> (number: Int, letters: Letters) in
             let number =
                 switch settings.order {
-                case .needsInput: needsInputRank(session)
                 // What is certain goes before a guess.
                 case .status: 2 * session.status.kind.rank + (session.mayNeedInput ? 1 : 0)
                 case .finish: session.millisecondsLeft(now: now) ?? .max
@@ -82,7 +82,8 @@ extension [Session] {
             return (number, Letters(ignoringCase: settings.order == .title ? session.title : ""))
         }
         return indices.sorted { a, b in
-            // Only the order itself is turned round, never what decides between two that are alike.
+            if parts[a] != parts[b] { return parts[a] < parts[b] }
+            // Only the order itself is turned round, never its parts nor what decides between two that are alike.
             if keys[a] != keys[b] { return (keys[a] < keys[b]) != settings.isReversed }
             let (aLast, bLast) = (self[a].lastEventAt.orOldest, self[b].lastEventAt.orOldest)
             return aLast == bLast ? self[a].id < self[b].id : aLast > bLast

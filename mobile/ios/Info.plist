@@ -7,6 +7,24 @@
 	<!-- The version with its prerelease part, which CFBundleShortVersionString cannot have. -->
 	<key>HighRavenVersion</key>
 	<string>$(APP_VERSION)</string>
+	<!-- The code of a collector, which the system's camera app can read too. -->
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleTypeRole</key>
+			<string>Viewer</string>
+			<key>CFBundleURLName</key>
+			<string>$(PRODUCT_BUNDLE_IDENTIFIER)</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>highraven</string>
+			</array>
+		</dict>
+	</array>
+	<key>NSCameraUsageDescription</key>
+	<string>The camera reads the code that your collector shows. No picture is kept or sent.</string>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>Your sessions come straight from the collector on your own network. High Raven connects to the collectors that you pair with, and looks for nothing else.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

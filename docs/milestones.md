@@ -26,6 +26,7 @@ The order of work for the first version of [the design](design.md). Tick a miles
 | [x] | [M19 Hours settings and idle](#m19-hours-settings-and-idle) | M6 |
 | [x] | [M20 A second status, and work after a turn](#m20-a-second-status-and-work-after-a-turn) | M19 |
 | [ ] | [M21 Sessions elsewhere](#m21-sessions-elsewhere) | M3, M6; optional, not planned |
+| [ ] | [M22 Keeping the screen on](#m22-keeping-the-screen-on) | M5 |
 
 No milestone is tested on a Linux desktop ([decision](design.md#decisions)): there, code only has to build. The headless collector is tested on Linux, in a container.
 
@@ -299,7 +300,7 @@ Looks and behaviour of my own, beyond what M7 shows, on code made to be customiz
 
 ## M12 Phone and tablet apps
 
-Native viewers for Android and iOS. The design and its steps, V0 to V5, are in [mobile.md](mobile.md#steps). Most of V0, the checks on real devices, is done. V1, the collector's part, is built: a phone or tablet pairs as [a viewer](protocol.md#a-viewers-token). V2, the first Android APK for daily use, is built too, with the sessions, their details and the notifications. V3, the rest of the phone app, is built: changing a session, views of one's own, and a view of each type that the desktop has. Pairing worked on a real phone, with the question for the local network that Android 17 asks. The rest has yet to be tried on one. Of V4, the app for iPhone and iPad, the project and the meaning are built: an app with its icon and the two places, which cannot be paired yet, and the rules that its screens will use, which pass every shared case.
+Native viewers for Android and iOS. The design and its steps, V0 to V5, are in [mobile.md](mobile.md#steps). Most of V0, the checks on real devices, is done. V1, the collector's part, is built: a phone or tablet pairs as [a viewer](protocol.md#a-viewers-token). V2, the first Android APK for daily use, is built too, with the sessions, their details and the notifications. V3, the rest of the phone app, is built: changing a session, views of one's own, and a view of each type that the desktop has. Pairing worked on a real phone, with the question for the local network that Android 17 asks. The rest has yet to be tried on one. Of V4, the app for iPhone and iPad, the project, the meaning, and the connection with pairing are built: the app pairs with a collector and follows it, and its rules pass every shared case. It does not show the sessions yet, and scanning has not been tried on an iPad.
 
 ## M13 Account usage
 
@@ -594,3 +595,12 @@ A list of the Claude sessions that no hook of ours reports: those in the cloud, 
 - **Not the saved login.** The private API has all that this list lacks, and is [ruled out](claude-code.md#sessions-on-other-machines-and-in-the-cloud), as for [M13](#m13-account-usage). With a supported API these would become sessions of the board, matched to those of the hooks by the ID of Remote Control.
 
 To check first: a cloud session, one that waits for an answer, a helper that stays connected for a day, a second config folder, and whether the helper is in the way in Claude's apps.
+
+## M22 Keeping the screen on
+
+A setting in the desktop UI on macOS that keeps the screen on, so that a board stays in view on a Mac that nobody touches. **Off by default.** The iPad app gets a setting of its own for its [board](mobile.md#tablet-board).
+
+- It is a switch in **File > Settings…**, beside the other choices for the window.
+- While it is on, macOS neither dims the screen nor turns it off for being idle. Without it, the system's own settings hold.
+
+To decide when its turn comes: whether it counts only while the main window shows, and whether it also counts on battery. To check first: what it does to the screen saver and to the lock after idle time.

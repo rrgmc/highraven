@@ -39,7 +39,7 @@ class ViewListTest {
         assertEquals("sessions", list.first.type)
         assertEquals(listOf("ended"), list.settings.filter.state.exclude)
         assertEquals(listOf(GroupLevel.Project), list.settings.group)
-        assertEquals(SessionOrder.NeedsInput, list.settings.order)
+        assertEquals(true to SessionOrder.LastActivity, list.settings.needsInputFirst to list.settings.order)
         assertFalse(file.exists())
     }
 

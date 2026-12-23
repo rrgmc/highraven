@@ -1,0 +1,1 @@
+- manual: the choice of labels or symbols in the Android app, on a real phone.

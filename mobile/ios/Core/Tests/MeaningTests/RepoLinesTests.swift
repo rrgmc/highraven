@@ -11,6 +11,8 @@ import Testing
         }
     }
 
+    private let noon = time("2026-12-01T12:00:00Z")
+
     private let several = Session(
         json: json(
             """
@@ -40,20 +42,20 @@ import Testing
 
     /// One that was not worked in since the prompt shows only for a pull request that is not over.
     @Test func theActiveOnesAreWorkedInOrHaveAnOpenPullRequest() {
-        #expect(shown(several.activeRepoLines) == ["shop search [3, 9]", "docs 0123456 [7]", "api [1]"])
+        #expect(shown(several.activeRepoLines(now: noon)) == ["shop search [3, 9]", "docs 0123456 [7]", "api [1]"])
     }
 
     @Test func aRowHasTheFirstPullRequestAndCountsTheOthers() throws {
-        let brief = try #require(several.repoBrief)
+        let brief = try #require(several.repoBrief(now: noon))
         #expect(brief.line.name == "shop" && brief.pull?.number == 3 && brief.others == 3)
-        #expect(session(#"{"id": "a"}"#).repoBrief == nil)
+        #expect(session(#"{"id": "a"}"#).repoBrief(now: noon) == nil)
     }
 
     @Test func aRowCanHaveOnlyTheRepositoryOrOnlyThePullRequest() throws {
-        #expect(several.repoBrief(repositories: true, pulls: true) == several.repoBrief)
-        #expect(several.repoBrief(repositories: false, pulls: false) == nil)
-        #expect(several.repoBrief(repositories: false, pulls: true)?.pull?.number == 3)
-        let place = try #require(several.repoBrief(repositories: true, pulls: false))
+        #expect(several.repoBrief(repositories: true, pulls: true, now: noon) == several.repoBrief(now: noon))
+        #expect(several.repoBrief(repositories: false, pulls: false, now: noon) == nil)
+        #expect(several.repoBrief(repositories: false, pulls: true, now: noon)?.pull?.number == 3)
+        let place = try #require(several.repoBrief(repositories: true, pulls: false, now: noon))
         #expect(place.line.name == "shop" && place.pull == nil && place.others == 0)
 
         // A branch without a pull request: its checks only while they run or when they failed.
@@ -63,7 +65,7 @@ import Testing
                 {"id": "a", "repos": [{"dir": ".", "repo": "github.com/example/shop", "branch": "main"}],
                  "forge": [{"dir": ".", "repo": "github.com/example/shop", "commit": {"sha": "a", "checks": \(checks)}}]}
                 """
-            ).repoBrief(repositories: false, pulls: true)?.line.name
+            ).repoBrief(repositories: false, pulls: true, now: noon)?.line.name
         }
         #expect(branch(#"{"total": 2, "passed": 1, "running": 1}"#) == "shop")
         #expect(branch(#"{"total": 2, "passed": 1, "failed": 1}"#) == "shop")
@@ -76,7 +78,7 @@ import Testing
             {"id": "a", "repos": [{"dir": "docs", "repo": "github.com/example/docs", "branch": "main"}],
              "pulls": [{"url": "https://github.com/example/shop/pull/3", "repo": "github.com/example/shop", "number": 3}]}
             """
-        ).repoBrief
+        ).repoBrief(now: noon)
         #expect(brief?.line.name == "shop" && brief?.others == 0)
     }
 
@@ -88,8 +90,42 @@ import Testing
               {"dir": "wt", "repo": "github.com/example/shop", "branch": "fix", "worktree": true,
                "touched_at": "2026-12-01T12:04:00Z"}]}
             """)
-        #expect(shown(session.activeRepoLines) == ["shop fix []"])
+        #expect(shown(session.activeRepoLines(now: noon)) == ["shop fix []"])
         #expect(session.repoLines.count == 2)
+    }
+
+    /// A session that goes on for weeks would fill its row with them.
+    @Test func aRowLeavesOutOldPullRequestsThatAreNotOpen() {
+        func link(_ number: Int, _ linkedAt: String) -> String {
+            #"{"url": "https://github.com/example/shop/pull/\#(number)", "repo": "github.com/example/shop", "#
+                + #""number": \#(number)\#(linkedAt)}"#
+        }
+        func told(_ number: Int, _ state: String) -> String {
+            #"{"url": "https://github.com/example/shop/pull/\#(number)", "number": \#(number), "state": "\#(state)"}"#
+        }
+        let at = #", "linked_at": "2026-12-01T12:00:00Z""#
+        // 4 is one that no forge has told of, and 5 has no time.
+        let session = session(
+            """
+            {"id": "a", "repos": [{"dir": ".", "repo": "github.com/example/shop", "branch": "search"}],
+             "pulls": [\(link(1, at)), \(link(2, at)), \(link(3, at)), \(link(4, at)), \(link(5, ""))],
+             "forge": [{"dir": ".", "repo": "github.com/example/shop",
+                        "pulls": [\(told(1, "open")), \(told(2, "merged")), \(told(3, "closed"))]}]}
+            """)
+        func after(_ hours: Int) -> [Int] {
+            session.activeRepoLines(now: noon.adding(seconds: hours * 3600)).flatMap { $0.pulls.map(\.number) }
+        }
+        #expect(after(23) == [1, 2, 3, 4, 5])
+        #expect(after(24) == [1, 4, 5])
+        #expect(after(71) == [1, 4, 5])
+        #expect(after(72) == [1, 5])
+        #expect(session.repoBrief(now: noon.adding(seconds: 72 * 3600))?.others == 1)
+        #expect(session.repoLines.first?.pulls.count == 5)
+
+        // One that keeps the line of a repository that the session has left.
+        let left = self.session(#"{"id": "a", "pulls": [\#(link(4, at))]}"#)
+        #expect(left.activeRepoLines(now: noon.adding(seconds: 71 * 3600)).count == 1)
+        #expect(left.activeRepoLines(now: noon.adding(seconds: 72 * 3600)).isEmpty)
     }
 
     @Test func aFolderWithoutARepositoryHasTheNameOfTheProject() {

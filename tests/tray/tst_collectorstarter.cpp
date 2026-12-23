@@ -8,9 +8,11 @@
 #include "support/Program.h"
 #include "support/TestFolder.h"
 #include "support/TestLimits.h"
+#include "support/TestParts.h"
 #include "support/Wait.h" // above the first QTRY_*
 #include "tray/CollectorStarter.h"
 
+#include <QCoreApplication>
 #include <QDir>
 #include <QFile>
 #include <QSignalSpy>
@@ -107,6 +109,22 @@ void writeConfig(const AppPaths &paths, const QByteArray &content)
     file.write(content);
 }
 
+// How a test ends before its time.
+enum class End { Asked, Killed, Crashed };
+
+bool endAs(Program &test, End end)
+{
+    switch (end) {
+    case End::Asked:
+        return test.stop();
+    case End::Killed:
+        return test.kill();
+    case End::Crashed:
+        return test.crash();
+    }
+    return false;
+}
+
 // The number that follows `word` in what the stand-in for the app said, or 0.
 qint64 idAfter(const QByteArray &word, const QByteArray &said)
 {
@@ -144,6 +162,8 @@ private slots:
     void startsOneWhenTheFoundOneEnds();
     void outlivesTheAppThatIsKilled();
     void endsWithATestThatRunsOutOfTime();
+    void endsHoweverItsTestEnds_data();
+    void endsHoweverItsTestEnds();
     void leavesAServiceAlone();
     void saysWhenTheProgramIsMissing();
     void stopsOnItsEnd();
@@ -323,7 +343,7 @@ void CollectorStarterTest::outlivesTheAppThatIsKilled()
     const TestFolder folder;
     const AppPaths paths(folder.path());
     const LeftOver left{paths};
-    Program app(QString(), {folder.path(), collectorProgram()});
+    Program app(QString(), {u"app"_s, folder.path(), collectorProgram()});
     app.process().setProgram(QStringLiteral(HIGHRAVEN_STARTER_APP));
     app.start();
     // From its start on, as this test can run out of time before it answers.
@@ -356,7 +376,7 @@ void CollectorStarterTest::endsWithATestThatRunsOutOfTime()
 {
     const TestFolder folder;
     const LeftOver left{AppPaths(folder.path())};
-    Program test(QString(), {folder.path(), collectorProgram()});
+    Program test(QString(), {u"test"_s, folder.path(), collectorProgram()});
     test.process().setProgram(QStringLiteral(HIGHRAVEN_STARTER_APP));
     QProcessEnvironment environment = QProcessEnvironment::systemEnvironment();
     // Time enough to start it on a busy machine.
@@ -371,6 +391,37 @@ void CollectorStarterTest::endsWithATestThatRunsOutOfTime()
             test.process().waitForFinished(testing::waitLimitMs()));
     const QByteArray said = test.errorOutput();
     QVERIFY2(said.contains("Ended 1 programs"), said.constData());
+    QTRY_VERIFY_WITH_TIMEOUT(lookAtProcess(id).state != ProcessState::Running, kLimitMs);
+}
+
+void CollectorStarterTest::endsHoweverItsTestEnds_data()
+{
+    QTest::addColumn<End>("end");
+    QTest::addColumn<bool>("answers");
+    QTest::newRow("asked to stop at once") << End::Asked << false;
+    QTest::newRow("asked to stop later") << End::Asked << true;
+    QTest::newRow("killed at once") << End::Killed << false;
+    QTest::newRow("killed later") << End::Killed << true;
+    QTest::newRow("crashed at once") << End::Crashed << false;
+    QTest::newRow("crashed later") << End::Crashed << true;
+}
+
+// The same for a test that is stopped from outside, or that crashes: it has no time to end
+// anything. Its collector has only just started then, or answers already.
+void CollectorStarterTest::endsHoweverItsTestEnds()
+{
+    QFETCH(End, end);
+    QFETCH(bool, answers);
+    const TestFolder folder;
+    const LeftOver left{AppPaths(folder.path())};
+    Program test(QString(), {u"test"_s, folder.path(), collectorProgram()});
+    test.process().setProgram(QStringLiteral(HIGHRAVEN_STARTER_APP));
+    test.start();
+    QVERIFY2(test.waitForOutput(answers ? "running " : "\n"), test.errorOutput().constData());
+    const qint64 id = idAfter("started ", test.output());
+    QVERIFY(id != 0);
+
+    QVERIFY(endAs(test, end));
     QTRY_VERIFY_WITH_TIMEOUT(lookAtProcess(id).state != ProcessState::Running, kLimitMs);
 }
 
@@ -509,5 +560,11 @@ void CollectorStarterTest::endsOneThatTakesTooLongAtASignOut()
     QVERIFY(isClosedProperly(paths));
 }
 
-QTEST_GUILESS_MAIN(CollectorStarterTest)
+int main(int argc, char *argv[])
+{
+    QCoreApplication app(argc, argv);
+    CollectorStarterTest test;
+    return QTest::qExec(&test,
+                        testing::withPart(CollectorStarterTest::staticMetaObject, app.arguments()));
+}
 #include "tst_collectorstarter.moc"

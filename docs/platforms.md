@@ -27,6 +27,7 @@ How the hook and the watcher know the process of an agent, and notice its end (`
 - **On Windows a parent's ID can belong to another process** by now: the system keeps the number and not the process. One that started after its child is not its parent. On macOS and Linux a process whose parent ends gets another, `init` or the like.
 - **A process that has ended can still be there:** on Windows while a program holds its handle, on Linux and macOS until its parent asks how it ended. Its exit code or state says so.
 - **Where nothing tells of the end,** as on Linux where a container forbids `pidfd_open`, the watcher looks every 5 s.
+- **The environment that a process was started with tells what started it,** also once its parent has gone: `/proc/<id>/environ` on Linux, `sysctl` with `KERN_PROCARGS2` on macOS (seen on 27.3). Both give it for the user's own processes. The guard of the tests finds what a killed test left that way (`tests/support/TestGuard.h`).
 - **In a container the IDs are others.** The hook sends the machine's ID and the PID namespace, and a watcher elsewhere takes the process for one that it cannot see.
 
 ## The Desktop app's private folders
@@ -319,7 +320,11 @@ With `URLSession` and, beside it, Network.framework. What names no version was s
 - **With the app in front and the screen on, a stream stays open** (iPadOS 17): 47 minutes over Wi-Fi without an end, the rest of an hour that had a change of network in it.
 - **After 1 and after 10 minutes in the background** the app was still there, and its old stream ended with -1001 on coming back. A new one was connected 0.1 s later, and the full list was there 0.2 to 0.3 s after that.
 - **A change of network:** with Wi-Fi off the stream ended at once with -1005, and every new try with -1009. When Wi-Fi came back, the network path changed to usable, to not usable and to usable again within 4 s. The try that the last change started was connected after 0.1 s, while the next timed one was up to 30 s away. So follow the path, and expect it to change more than once.
-- **`bytes(for:)` asks in another place.** It did not use the delegate's `urlSession(_:didReceive:)`, and the system refused the certificate (-1202). It connects when `urlSession(_:task:didReceive:)` answers as well.
+- **`bytes(for:)` asks in another place.** It did not use the delegate's `urlSession(_:didReceive:)`, and the system refused the certificate (-1202). It connects when `urlSession(_:task:didReceive:)` answers as well. `data(for:)` asks the first, and the second only when the delegate has no first (macOS 27.3).
+- **A refused key shows only as "cancelled"** (-999), as a request does that the app itself gave up. So the check has to remember where it met another key (macOS 27.3).
+- **Two `URLSession`s share no TLS session:** one that expects another key refused the server that the first had just accepted, with TLS 1.2 and 1.3 (macOS 27.3). Within one, a resumed TLS session may skip the check, so each key has a `URLSession` of its own.
+- **A `POST` or `PUT` is not repeated** when the server takes it and then closes the connection, whether that is new or was used before (macOS 27.3). So what may be asked only once needs nothing more.
+- **On a busy Mac the simulator kills an app that leaves the screen,** as the app then gets too little processor time to end within the system's limit (iOS 27.0, seen twice at a load above 110 on 12 cores, and not in 16 tries as the load fell from there to 6). The log of SpringBoard or `runningboardd` says "watchdog provision violated", or that a background assertion timed out. Try again on a quiet Mac before looking for a fault in the app.
 - **The request's `timeoutInterval` wins over the session's.** A stream needs more than the 25 s between the collector's comments, set on the request itself.
 - The simulator does not ask for the local network.
 

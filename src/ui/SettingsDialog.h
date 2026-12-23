@@ -41,8 +41,8 @@ protected:
 private:
     void addGeneral(const UiSettings &settings, std::optional<bool> startAtSignIn, bool hasTray);
     void addNotifications();
-    void addDock(const CollectorData &data);
-    void addDockCount(QFormLayout *form, const CollectorData &data, DockCount DockCounts::*which,
+    void addDock(const CollectorData &board);
+    void addDockCount(QFormLayout *form, const CollectorData &board, DockCount DockCounts::*which,
                       const QString &name, const QString &text);
 
     Notices *const m_notices;
@@ -54,6 +54,7 @@ private:
     QKeySequenceEdit *m_key = nullptr;
     QCheckBox *m_stateAsCircle = nullptr;
     QCheckBox *m_statusAsSquare = nullptr;
+    QCheckBox *m_titlesBelow = nullptr;
     QCheckBox *m_notify = nullptr;
     QCheckBox *m_onlyInUse = nullptr;
     QLineEdit *m_machines = nullptr;

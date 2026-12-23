@@ -1,6 +1,7 @@
 #include "collector/QtHttpServer.h"
 
 #include "collector/SocketOptions.h"
+#include "platform/core/SteadyClock.h"
 
 #include <QAbstractHttpServer>
 #include <QHttpServerRequest>
@@ -46,7 +47,7 @@ QString keyOf(const QHostAddress &peer, quint16 peerPort, const QHostAddress &ow
 class QtHttpServer::Connection : public QObject
 {
 public:
-    using Clock = std::chrono::steady_clock;
+    using Clock = SteadyClock;
 
     Connection(QtHttpServer &owner, QSslSocket *socket)
         : QObject(socket),

@@ -1,11 +1,30 @@
 # The limits of the waits of every test (TestLimits.h). highraven_add_test links it to each.
-highraven_add_library(highraven_test_limits TestLimits.cpp TestLimits.h)
+# With it the guard that ends what a test started (TestGuard.h).
+highraven_add_library(highraven_test_limits TestLimits.cpp TestLimits.h TestGuard.cpp TestGuard.h)
 target_include_directories(highraven_test_limits PUBLIC ${PROJECT_SOURCE_DIR}/tests)
 target_link_libraries(highraven_test_limits PUBLIC Qt6::Core PRIVATE Qt6::Test)
 if(WIN32)
-    target_sources(highraven_test_limits PRIVATE TestLimits_windows.cpp)
+    target_sources(highraven_test_limits PRIVATE TestLimits_windows.cpp TestGuard_windows.cpp)
 else()
-    target_sources(highraven_test_limits PRIVATE TestLimits_posix.cpp)
+    target_sources(highraven_test_limits PRIVATE TestLimits_posix.cpp TestGuard_posix.cpp)
+    add_executable(highraven_test_guard GuardProgram_posix.cpp GuardMark.h
+        $<IF:$<BOOL:${APPLE}>,GuardMark_mac.cpp,GuardMark_linux.cpp>)
+    target_include_directories(highraven_test_guard PRIVATE ${PROJECT_SOURCE_DIR}/tests)
+    highraven_compile_options(highraven_test_guard)
+    target_compile_definitions(highraven_test_limits PRIVATE
+        HIGHRAVEN_TEST_GUARD="$<TARGET_FILE:highraven_test_guard>")
+    add_dependencies(highraven_test_limits highraven_test_guard)
+endif()
+
+# Time that a test moves itself (VirtualTime.h).
+highraven_add_library(highraven_virtual_time TestClock.h VirtualTime.cpp VirtualTime.h)
+target_include_directories(highraven_virtual_time PUBLIC ${PROJECT_SOURCE_DIR}/tests)
+target_link_libraries(highraven_virtual_time PUBLIC highraven_platform_core Qt6::Core
+    PRIVATE Qt6::CorePrivate)
+if(WIN32)
+    target_sources(highraven_virtual_time PRIVATE VirtualTime_windows.cpp)
+else()
+    target_sources(highraven_virtual_time PRIVATE VirtualTime_posix.cpp)
 endif()
 
 # The cases that the phone apps run too, read from tests/cases at each run.
@@ -33,3 +52,7 @@ endforeach()
 # Where the programs are: macOS puts some in bundles.
 file(GENERATE OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/$<CONFIG>/ProgramFiles.inc CONTENT "${programs}")
 target_include_directories(highraven_test_support PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/$<CONFIG>)
+
+highraven_add_test(tst_virtualtime
+    SOURCES tst_virtualtime.cpp
+    LIBRARIES highraven_virtual_time Qt6::Network)

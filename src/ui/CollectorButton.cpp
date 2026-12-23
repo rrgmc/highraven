@@ -167,6 +167,13 @@ void CollectorButton::fillMenu()
     });
     accounts->setObjectName(u"nameAccounts"_s);
     accounts->setMenuRole(QAction::NoRole);
+    if (m_data.hasLooks()) {
+        QAction *pills = menu->addAction(tr("Customize Pills..."), &m_data, [this] {
+            SessionCommands::customizePills(m_data, window());
+        });
+        pills->setObjectName(u"customizePills"_s);
+        pills->setMenuRole(QAction::NoRole);
+    }
 }
 
 // Going to the main collector needs no question. While that is away, the pick is the user's yes.

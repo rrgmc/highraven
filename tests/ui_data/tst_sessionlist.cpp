@@ -115,6 +115,7 @@ private slots:
 
         SessionListSettings settings = groupedBy({});
         settings.order = SessionOrder::Title;
+        settings.needsInputFirst = false;
         settings.filter.state.include = {u"idle"_s};
         show(settings);
         QCOMPARE(linesOf(*model), (QStringList{"finished", "opened"}));
@@ -156,6 +157,7 @@ private slots:
 
         SessionListSettings ordered = groupedBy({});
         ordered.order = SessionOrder::Status;
+        ordered.needsInputFirst = false;
         show(ordered);
         QCOMPARE(linesOf(*model), ids);
 
@@ -188,6 +190,7 @@ private slots:
                                                "[Idle 1]", " idle"}));
         SessionListSettings settings = groupedBy({});
         settings.order = SessionOrder::Status;
+        settings.needsInputFirst = false;
         show(settings);
         QCOMPARE(linesOf(*model), (QStringList{"left", "working", "idle"}));
         settings.filter.status.include = {u"pr_blocked"_s, u"ready_to_merge"_s};
@@ -200,35 +203,40 @@ private slots:
 
     void orders_data()
     {
+        QTest::addColumn<bool>("needsInputFirst");
         QTest::addColumn<int>("order");
         QTest::addColumn<bool>("reversed");
         QTest::addColumn<QStringList>("lines");
         QTest::newRow("needs input")
-            << int(SessionOrder::NeedsInput) << false
+            << true << int(SessionOrder::LastActivity) << false
             << QStringList{"asks", "guess", "meanwhile", "new", "old", "ended"};
-        // It cannot go the other way: what needs me would go last.
-        QTest::newRow("needs input, reversed")
-            << int(SessionOrder::NeedsInput) << true
-            << QStringList{"asks", "guess", "meanwhile", "new", "old", "ended"};
+        // The other way round holds within each part: what needs me never goes last.
+        QTest::newRow("needs input, oldest first")
+            << true << int(SessionOrder::LastActivity) << true
+            << QStringList{"asks", "guess", "meanwhile", "old", "new", "ended"};
+        QTest::newRow("needs input, title")
+            << true << int(SessionOrder::Title) << false
+            << QStringList{"asks", "guess", "meanwhile", "old", "new", "ended"};
         QTest::newRow("last activity")
-            << int(SessionOrder::LastActivity) << false
+            << false << int(SessionOrder::LastActivity) << false
             << QStringList{"ended", "new", "asks", "guess", "old", "meanwhile"};
         QTest::newRow("last activity, oldest first")
-            << int(SessionOrder::LastActivity) << true
+            << false << int(SessionOrder::LastActivity) << true
             << QStringList{"meanwhile", "old", "guess", "asks", "new", "ended"};
-        QTest::newRow("start") << int(SessionOrder::Start) << false
+        QTest::newRow("start") << false << int(SessionOrder::Start) << false
                                << QStringList{"guess", "old", "asks", "new", "ended", "meanwhile"};
         QTest::newRow("start, oldest first")
-            << int(SessionOrder::Start) << true
+            << false << int(SessionOrder::Start) << true
             << QStringList{"meanwhile", "ended", "new", "asks", "old", "guess"};
-        QTest::newRow("title") << int(SessionOrder::Title) << false
+        QTest::newRow("title") << false << int(SessionOrder::Title) << false
                                << QStringList{"old", "ended", "new", "asks", "guess", "meanwhile"};
         QTest::newRow("title, Z to A")
-            << int(SessionOrder::Title) << true
+            << false << int(SessionOrder::Title) << true
             << QStringList{"meanwhile", "guess", "asks", "new", "ended", "old"};
     }
     void orders()
     {
+        QFETCH(bool, needsInputFirst);
         QFETCH(int, order);
         QFETCH(bool, reversed);
         QFETCH(QStringList, lines);
@@ -256,6 +264,7 @@ private slots:
         add("new", SessionState::Ready, "Charlie", 30min, 2min);
         add("ended", SessionState::Ended, "bravo", 40min, 1min);
         SessionListSettings settings = groupedBy({});
+        settings.needsInputFirst = needsInputFirst;
         settings.order = SessionOrder(order);
         settings.reversed = reversed;
         show(settings);
@@ -278,6 +287,31 @@ private slots:
         QVERIFY(settings.isReversed() && !other.isReversed());
         settings.order = SessionOrder::Status;
         QVERIFY(!settings.isReversed());
+    }
+
+    // "needs_input" was an order of its own once. Each list keeps the order that it had.
+    void readsTheOldOrder()
+    {
+        const auto read = [](const QJsonObject &json) {
+            const SessionListSettings settings = SessionListSettings::fromJson(json);
+            return std::tuple(settings.needsInputFirst, settings.order, settings.isReversed());
+        };
+        const std::tuple first(true, SessionOrder::LastActivity, false);
+        QCOMPARE(read({}), first);
+        QCOMPARE(read({{"order", "needs_input"}}), first);
+        // A direction kept beside it did not count.
+        QCOMPARE(read({{"order", "needs_input"}, {"reversed", true}}), first);
+        QCOMPARE(read({{"order", "title"}, {"reversed", true}}),
+                 std::tuple(false, SessionOrder::Title, true));
+
+        SessionListSettings settings = SessionListSettings::fromJson({{"order", "needs_input"}});
+        settings.reversed = true;
+        const QJsonObject json = settings.toJson();
+        QCOMPARE(json.value("order"), QJsonValue("last_activity"));
+        QCOMPARE(json.value("needs_input_first"), QJsonValue(true));
+        QCOMPARE(read(json), std::tuple(true, SessionOrder::LastActivity, true));
+        settings.needsInputFirst = false;
+        QCOMPARE(read(settings.toJson()), std::tuple(false, SessionOrder::LastActivity, true));
     }
 
     void searchNarrowsEveryList()
@@ -440,6 +474,7 @@ private slots:
         add("older", 0min, 0min, 2min);
         SessionListSettings settings = groupedBy({});
         settings.order = SessionOrder::Finish;
+        settings.needsInputFirst = false;
         show(settings);
         QCOMPARE(linesOf(*model), (QStringList{"fast", "halfway", "slow", "none", "older"}));
         QVERIFY(!canReverse(SessionOrder::Finish));

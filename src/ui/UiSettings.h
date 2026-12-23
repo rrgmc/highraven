@@ -17,6 +17,7 @@ struct UiSettings {
     bool minimiseToTray = false; // a minimised window leaves the taskbar or the Dock
     QKeySequence globalKey = {}; // shows or hides the app from any program
     SymbolLook symbols = {};     // in every session list
+    bool titlesBelow = false;    // there too: the titles on a line of their own
     DockCounts dock = DockCounts::standard();
 
     // The icon is there only while something hides to it.

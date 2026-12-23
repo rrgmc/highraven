@@ -1,0 +1,1 @@
+- manual: `task sanitize` on a Mac, as `Desktop_mac.mm` changed; and numbers above 99 on the real Dock icon.

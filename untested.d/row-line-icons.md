@@ -1,0 +1,1 @@
+- manual: the icons in the Android app, on a real phone.
