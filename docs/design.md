@@ -256,7 +256,7 @@ Under the tabs, every window has a second row: **Pause Updates** (or Resume), **
 - **They narrow every panel of every dashboard,** Activity, Notifications and Hours included, on top of what each panel and its dashboard filter. A session shows only when all of them let it in. The list under the bell always shows everything.
 - **They change no panel's settings** and are never saved: like the search they are for the program, show in every window, and end with it.
 - **A panel with no filter of its own says so when they empty it,** with their values. One with a filter shows its empty list, as always: a filter such as "needs you" is often empty. The tooltip of a panel's filter button names all the filters that count in it.
-- Where the window is narrow the buttons lose their names, those with nothing chosen first, and then the search gets shorter. On macOS only what is chosen has a text.
+- Where the window is narrow the buttons lose their names, those with nothing chosen first, and the search gets shorter. When that is not enough, the commands before them lose theirs too, which can leave room again for what is chosen. On macOS only what is chosen has a text.
 
 ### The filter of a dashboard
 

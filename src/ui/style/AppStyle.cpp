@@ -197,6 +197,20 @@ void AppStyle::setRaised(QToolButton *button)
     button->setProperty(raisedProperty, true);
 }
 
+// As QToolButton::sizeHint() works it out.
+int AppStyle::toolButtonWidth(const QToolButton &button, QStyleOptionToolButton option,
+                              bool hasText)
+{
+    option.toolButtonStyle = hasText ? Qt::ToolButtonTextBesideIcon : Qt::ToolButtonIconOnly;
+    QSize size = button.iconSize();
+    if (hasText) {
+        const QFontMetrics metrics = button.fontMetrics();
+        size.rwidth() += metrics.size(Qt::TextShowMnemonic, button.text()).width() +
+                         metrics.horizontalAdvance(u' ') * 2 + 4;
+    }
+    return button.style()->sizeFromContents(CT_ToolButton, &option, size, &button).width();
+}
+
 void AppStyle::drawComplexControl(ComplexControl control, const QStyleOptionComplex *option,
                                   QPainter *painter, const QWidget *widget) const
 {
