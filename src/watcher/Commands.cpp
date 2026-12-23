@@ -648,7 +648,8 @@ int terminal(Command &command)
     }).detach();
     const ShownTerminal shown =
         showTerminal({answer->value("id"_L1).toInteger(), answer->value("started"_L1).toString(),
-                      answer->value("place"_L1).toString()});
+                      answer->value("place"_L1).toString()},
+                     command.paths().cacheFolder(App::Watcher) + u"/terminal-tabs.json"_s);
     switch (shown.what) {
     case ShownTerminal::What::Tab:
         return kDone;

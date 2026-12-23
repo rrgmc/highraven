@@ -25,9 +25,12 @@ inline constexpr int kExitOnlyWindow = 3;
 // (docs/platforms.md, "The terminal of a process"). It only moves windows and selects tabs, and
 // never writes to the terminal. A tab that cannot be told for sure is not selected.
 //
+// `tabsFile` keeps which tabs the consoles were in, so that one is found again when its title no
+// longer tells it (TabMemory).
+//
 // Only for a program that ends right after: on Windows it leaves its own console and joins that of
 // the process, and ends with it when it closes. Whoever starts that program must let it take the
 // foreground (allowForeground() in platform/channel/Foreground.h).
-ShownTerminal showTerminal(const ProcessIdentity &process);
+ShownTerminal showTerminal(const ProcessIdentity &process, const QString &tabsFile);
 
 } // namespace highraven

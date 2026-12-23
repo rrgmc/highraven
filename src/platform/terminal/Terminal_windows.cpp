@@ -67,42 +67,53 @@ private:
 // belongs to the terminal's.
 const QString kUnseenWindow = u"PseudoConsoleWindow"_s;
 
-// The titles of the other consoles in the terminal's window. Nothing when one cannot be read.
-std::optional<QStringList> titlesBeside(HWND console, HWND terminal)
+// Tells a console from every other one, also from a later one: its window, with a program that runs
+// in it and when that was started.
+QString idOf(HWND console)
+{
+    DWORD process = 0;
+    GetWindowThreadProcessId(console, &process);
+    const QString started = process == 0 ? QString() : lookAtProcess(process).started;
+    return started.isEmpty() ? QString()
+                             : u"%1 %2 %3"_s.arg(quintptr(console)).arg(process).arg(started);
+}
+
+// The other consoles in the terminal's window. Nothing when the title of one cannot be read.
+std::optional<QList<TitledConsole>> consolesBeside(HWND console, HWND terminal)
 {
     struct Search {
         HWND console;
         HWND terminal;
-        std::vector<DWORD> processes;
+        std::vector<HWND> windows;
     } search{console, terminal, {}};
     EnumWindows(
         [](HWND window, LPARAM data) -> BOOL {
             auto &search = *reinterpret_cast<Search *>(data);
             if (window != search.console && classOf(window) == kUnseenWindow &&
-                GetAncestor(window, GA_ROOTOWNER) == search.terminal) {
-                // Not the program that made it, but one that runs in this console.
-                DWORD process = 0;
-                GetWindowThreadProcessId(window, &process);
-                search.processes.push_back(process);
-            }
+                GetAncestor(window, GA_ROOTOWNER) == search.terminal)
+                search.windows.push_back(window);
             return TRUE;
         },
         reinterpret_cast<LPARAM>(&search));
-    QStringList titles;
-    for (const DWORD process : search.processes) {
+    QList<TitledConsole> consoles;
+    for (const HWND window : search.windows) {
+        // Not the program that made it, but one that runs in this console.
+        DWORD process = 0;
+        GetWindowThreadProcessId(window, &process);
+        const QString id = idOf(window); // before this program is one of those in it
         const JoinedConsole joined(process);
         if (joined.error() != ERROR_SUCCESS)
             return std::nullopt;
-        titles.append(JoinedConsole::title());
+        consoles.append({id, JoinedConsole::title()});
     }
-    return titles;
+    return consoles;
 }
 
 // The tabs of a window, as Windows tells them to screen readers.
 class Tabs
 {
 public:
-    explicit Tabs(HWND window)
+    explicit Tabs(HWND window) : m_window(window)
     {
         ComPtr<IUIAutomation2> automation;
         ComPtr<IUIAutomationElement> root;
@@ -120,9 +131,9 @@ public:
             m_tabs.Reset();
     }
 
-    QStringList names() const
+    QList<NamedTab> list() const
     {
-        QStringList names;
+        QList<NamedTab> tabs;
         int count = 0;
         if (m_tabs)
             m_tabs->get_Length(&count);
@@ -130,28 +141,57 @@ public:
             BSTR name = nullptr;
             const auto tab = at(i);
             if (tab && SUCCEEDED(tab->get_CurrentName(&name)))
-                names.append(QString::fromWCharArray(name));
+                tabs.append({idOf(tab.Get()), QString::fromWCharArray(name)});
             else
-                names.append(QString()); // so that the others keep their places
+                tabs.append(NamedTab()); // so that the others keep their places
             SysFreeString(name);
         }
-        return names;
+        return tabs;
     }
 
-    // Whether it is selected then.
+    // Whether it is selected then. One that is already stays as it is: selecting it again would
+    // take the keyboard from the terminal to the row of tabs.
     bool select(int index) const
     {
         const auto tab = at(index);
         ComPtr<IUIAutomationSelectionItemPattern> item;
         BOOL isSelected = FALSE;
-        return tab &&
-               SUCCEEDED(
-                   tab->GetCurrentPatternAs(UIA_SelectionItemPatternId, IID_PPV_ARGS(&item))) &&
-               item && SUCCEEDED(item->Select()) &&
-               SUCCEEDED(item->get_CurrentIsSelected(&isSelected)) && isSelected;
+        if (!tab ||
+            FAILED(tab->GetCurrentPatternAs(UIA_SelectionItemPatternId, IID_PPV_ARGS(&item))) ||
+            !item)
+            return false;
+        if (SUCCEEDED(item->get_CurrentIsSelected(&isSelected)) && isSelected)
+            return true;
+        return SUCCEEDED(item->Select()) && SUCCEEDED(item->get_CurrentIsSelected(&isSelected)) &&
+               isSelected;
     }
 
 private:
+    // Windows' own number for it, which it keeps while it is open in this window.
+    QString idOf(IUIAutomationElement *tab) const
+    {
+        SAFEARRAY *numbers = nullptr;
+        if (FAILED(tab->GetRuntimeId(&numbers)) || !numbers)
+            return {};
+        QStringList parts;
+        LONG first = 0;
+        LONG last = -1;
+        if (SUCCEEDED(SafeArrayGetLBound(numbers, 1, &first)) &&
+            SUCCEEDED(SafeArrayGetUBound(numbers, 1, &last))) {
+            for (LONG i = first; i <= last; ++i) {
+                int number = 0;
+                if (FAILED(SafeArrayGetElement(numbers, &i, &number))) {
+                    parts.clear();
+                    break;
+                }
+                parts.append(QString::number(number));
+            }
+        }
+        SafeArrayDestroy(numbers);
+        return parts.isEmpty() ? QString()
+                               : u"%1 %2"_s.arg(quintptr(m_window)).arg(parts.join(u'.'));
+    }
+
     ComPtr<IUIAutomationElement> at(int index) const
     {
         ComPtr<IUIAutomationElement> tab;
@@ -160,21 +200,25 @@ private:
         return tab;
     }
 
+    HWND m_window;
     ComPtr<IUIAutomationElementArray> m_tabs;
 };
 
 // Selects the tab of the console with this title. Gives why not, or nothing.
-QString selectTab(HWND console, const QString &title, HWND terminal)
+QString selectTab(HWND console, const QString &title, HWND terminal, const QString &tabsFile)
 {
-    const auto others = titlesBeside(console, terminal);
+    const auto others = consolesBeside(console, terminal);
     const Tabs tabs(terminal);
-    const QStringList names = tabs.names();
+    const QList<NamedTab> list = tabs.list();
     // A window without a row of tabs, or with a single one, which can have several panes.
-    if (names.size() == 1 || (names.isEmpty() && others && others->isEmpty()))
+    if (list.size() == 1 || (list.isEmpty() && others && others->isEmpty()))
         return {};
-    if (names.isEmpty())
+    if (list.isEmpty())
         return u"its tabs could not be read"_s;
-    const auto tab = others ? tabOfTitle(title, *others, names) : std::nullopt;
+    TabMemory memory = TabMemory::load(tabsFile);
+    const auto tab = findTab({idOf(console), title}, others, list, memory);
+    if (!memory.save(tabsFile))
+        qWarning("terminal: the tabs that were found could not be kept");
     if (!tab) {
         return title.trimmed().isEmpty()
                    ? u"the session's terminal has no title to find its tab by"_s
@@ -204,7 +248,7 @@ ShownTerminal nothing(const QString &why)
 
 } // namespace
 
-ShownTerminal showTerminal(const ProcessIdentity &process)
+ShownTerminal showTerminal(const ProcessIdentity &process, const QString &tabsFile)
 {
     if (!maySetUpSystem())
         return nothing(u"this copy leaves the desktop alone"_s);
@@ -232,7 +276,7 @@ ShownTerminal showTerminal(const ProcessIdentity &process)
     // One that is not in another window is the terminal itself, with nothing to choose in it.
     if (window != console) {
         const HRESULT started = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
-        why = selectTab(console, title, window);
+        why = selectTab(console, title, window, tabsFile);
         if (SUCCEEDED(started))
             CoUninitialize();
     }
