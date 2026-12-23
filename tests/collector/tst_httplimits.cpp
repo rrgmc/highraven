@@ -135,8 +135,11 @@ void HttpLimitsTest::endsAnIdleStranger()
                  kToken.toUtf8() + "\r\n\r\n");
     QTRY_VERIFY(known->bytesAvailable() > 0);
     const auto stranger = client(server);
-    for (int i = 0; i < 2; ++i) { // it may ask again on the same connection
-        VirtualTime::get().advance(kLimit / 2);
+    // It may ask again on the same connection. Its first answer says that TLS is there, before any
+    // time passes: Qt gives a handshake 5 s, which one step would use up.
+    for (int i = 0; i < 3; ++i) {
+        if (i > 0)
+            VirtualTime::get().advance(kLimit / 2);
         stranger->write("GET /healthz HTTP/1.1\r\nHost: x\r\n\r\n");
         QTRY_VERIFY(stranger->bytesAvailable() > 0);
         QVERIFY(stranger->readAll().startsWith("HTTP/1.1 200"));
