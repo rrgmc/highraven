@@ -213,6 +213,8 @@ void bringToCurrentDesktop(QWidget *window)
         moveTo(manager.Get(), window, target);
 }
 
+void followToCurrentSpace(QWidget * /*window*/) {}
+
 bool isInFront()
 {
     if (QGuiApplication::platformName() != QLatin1String("windows"))

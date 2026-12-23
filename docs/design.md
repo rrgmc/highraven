@@ -293,6 +293,7 @@ And what follows from them:
 - **The windows come back where they hid,** on the same monitor if it is there. A monitor switched off or taken by a KVM switch leaves Windows, which pushes a window that no longer overlaps any screen onto the ones left. When the monitor returns, Windows moves back the shown windows but not the hidden ones ([more](platforms.md#from-the-qt-6-guide)). With other monitors than at the hiding, the place kept for those monitors counts instead.
 - **A dialog that waits for an answer never hides.** The key and the icon bring it to the front, and Quit in the icon's menu does not end the program under it.
 - **On macOS the app leaves the Dock** while everything is hidden. Opening it again from the Finder shows it.
+- **On macOS the main window comes to the Space that the user looks at** whenever the app is activated, also by a click on its Dock icon. macOS would otherwise switch to the window's Space. It is so from the start of the app.
 
 ### The numbers on the Dock icon
 

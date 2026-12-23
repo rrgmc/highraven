@@ -93,6 +93,10 @@ public struct SessionListSettings: Hashable, Sendable {
 
     public var isReversed: Bool { reversed && order.canReverse }
 
+    /// Whether the minute that goes by can move a session too: a filter with an age, or an order by the time
+    /// that is left.
+    public var goesByTime: Bool { filter.maxAge != .zero || order == .finish }
+
     public mutating func setCollapsed(_ path: String, _ isCollapsed: Bool) { collapsed.set(path, isIn: isCollapsed) }
 
     public mutating func setPinned(_ path: String, _ isPinned: Bool) { pinned.set(path, isIn: isPinned) }
@@ -203,6 +207,16 @@ public struct SavedViews: Hashable, Sendable {
             guard let newValue, let at = place(of: id) else { return }
             views[at] = newValue
         }
+    }
+
+    /// With a new ID for each one that has none, or that of another: the tabs go by them.
+    public var withOwnIds: SavedViews {
+        var used: Set<String> = []
+        var changed = self
+        for at in views.indices where views[at].id.isEmpty || !used.insert(views[at].id).inserted {
+            changed.views[at].id = UUID().uuidString.lowercased()
+        }
+        return changed
     }
 
     private func place(of id: String?) -> Int? { views.firstIndex { $0.id == id } }

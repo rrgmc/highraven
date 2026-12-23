@@ -1,0 +1,118 @@
+import SwiftUI
+
+/// What is in it side by side, on as many lines as it needs, each in the middle of its line.
+struct Flow: Layout {
+    var spacing = 6.0
+    var lineSpacing = 4.0
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        lines(subviews, width: proposal.width ?? .infinity).size
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        for line in lines(subviews, width: bounds.width).lines {
+            for one in line.parts {
+                subviews[one.index].place(
+                    at: CGPoint(x: bounds.minX + one.x, y: bounds.minY + line.y + line.height / 2), anchor: .leading,
+                    proposal: ProposedViewSize(width: one.size.width, height: one.size.height))
+            }
+        }
+    }
+
+    private struct Line {
+        var y = 0.0
+        var height = 0.0
+        var width = 0.0
+        var parts: [(index: Int, x: Double, size: CGSize)] = []
+    }
+
+    private func lines(_ subviews: Subviews, width: Double) -> (lines: [Line], size: CGSize) {
+        var lines: [Line] = []
+        var line = Line()
+        for index in subviews.indices {
+            var size = subviews[index].sizeThatFits(.unspecified)
+            // One that is too long for a line of its own is cut.
+            if size.width > width { size = subviews[index].sizeThatFits(ProposedViewSize(width: width, height: nil)) }
+            // Less than a point is a number that lost its end.
+            if !line.parts.isEmpty && line.width + spacing + size.width > width + 0.5 {
+                lines.append(line)
+                line = Line(y: line.y + line.height + lineSpacing)
+            }
+            let x = line.parts.isEmpty ? 0 : line.width + spacing
+            line.parts.append((index, x, size))
+            line.width = x + size.width
+            line.height = max(line.height, size.height)
+        }
+        if !line.parts.isEmpty { lines.append(line) }
+        return (lines, CGSize(width: lines.map(\.width).max() ?? 0, height: lines.last.map { $0.y + $0.height } ?? 0))
+    }
+}
+
+/// The lines of a session's row. `place` is at the end of the first one, before the `age`, where all of it
+/// fits there beside the `badges`, and else has a line of its own below the `text`. VoiceOver reads them in
+/// the same order either way.
+struct RowLines: Layout {
+    enum Part: LayoutValueKey {
+        case badges
+        case age
+        case text
+        case place
+        case rest
+
+        static let defaultValue: Part? = nil
+    }
+
+    private static let gap = 8.0
+    private static let between = 4.0
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let width = proposal.width ?? 320
+        return CGSize(width: width, height: arranged(subviews, width: width).height)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        for one in arranged(subviews, width: bounds.width).parts {
+            one.view.place(
+                at: CGPoint(x: bounds.minX + one.at.x, y: bounds.minY + one.at.y),
+                proposal: ProposedViewSize(one.size))
+        }
+    }
+
+    private struct Placed {
+        let view: LayoutSubview
+        let at: CGPoint
+        let size: CGSize
+    }
+
+    private func arranged(_ subviews: Subviews, width: Double) -> (parts: [Placed], height: Double) {
+        func view(_ part: Part) -> LayoutSubview? { subviews.first { $0[Part.self] == part } }
+        func size(_ view: LayoutSubview?, in width: CGFloat?) -> CGSize {
+            view?.sizeThatFits(ProposedViewSize(width: width, height: nil)) ?? .zero
+        }
+        let age = size(view(.age), in: nil)
+        let forAge = age.width > 0 ? age.width + Self.gap : 0
+        let place = size(view(.place), in: nil)
+        let isBeside =
+            place.width > 0
+            && size(view(.badges), in: nil).width + Self.gap + place.width + forAge <= width
+        let badges = size(view(.badges), in: max(0, width - forAge - (isBeside ? place.width + Self.gap : 0)))
+        let first = max(badges.height, age.height, isBeside ? place.height : 0)
+
+        var parts: [Placed] = []
+        func put(_ part: Part, x: Double, y: Double, _ size: CGSize) {
+            if let view = view(part) { parts.append(Placed(view: view, at: CGPoint(x: x, y: y), size: size)) }
+        }
+        func putFirst(_ part: Part, x: Double, _ size: CGSize) { put(part, x: x, y: (first - size.height) / 2, size) }
+        putFirst(.badges, x: 0, badges)
+        putFirst(.age, x: width - age.width, age)
+        if isBeside { putFirst(.place, x: width - forAge - place.width, place) }
+        var y = first
+        // One that says nothing has no height, and leaves no gap.
+        for part in [Part.text, .place, .rest] where part != .place || !isBeside {
+            let size = size(view(part), in: width)
+            put(part, x: 0, y: size.height > 0 ? y + Self.between : y, size)
+            if size.height > 0 { y += Self.between + size.height }
+        }
+        return (parts, y)
+    }
+}

@@ -1,0 +1,143 @@
+import Meaning
+import SwiftUI
+import UIKit
+
+/// What a colour says. The same kinds and colours as on the desktop and on Android, and always beside a
+/// word: no state is told by its colour alone.
+enum Tone: Hashable {
+    /// Waits for me.
+    case attention
+    case bad
+    case good
+    case busy
+    /// Goes on without the session: in the background, or on a forge.
+    case elsewhere
+    case merged
+    /// Work without a pull request.
+    case notLanded
+    case neutral
+
+    /// Of a dot, a bar, an outline or an icon on the screen's own colour.
+    var mark: Color { shades.mark }
+    /// Behind a word in `ink`.
+    var fill: Color { shades.fill }
+    var ink: Color { shades.ink }
+
+    private struct Shades {
+        let mark: Color
+        let fill: Color
+        let ink: Color
+
+        /// In light, then in dark.
+        init(_ mark: (Int, Int), _ fill: (Int, Int), _ ink: (Int, Int)) {
+            self.mark = Color(light: mark.0, dark: mark.1)
+            self.fill = Color(light: fill.0, dark: fill.1)
+            self.ink = Color(light: ink.0, dark: ink.1)
+        }
+    }
+
+    // Made once, as every badge asks for them.
+    private static let attentionShades = Shades((0xD97706, 0xFBBF24), (0xFEF3C7, 0x78350F), (0x78350F, 0xFDE68A))
+    private static let badShades = Shades((0xDC2626, 0xF87171), (0xFEE2E2, 0x7F1D1D), (0x991B1B, 0xFECACA))
+    private static let goodShades = Shades((0x15803D, 0x4ADE80), (0xDCFCE7, 0x14532D), (0x166534, 0xBBF7D0))
+    private static let busyShades = Shades((0x2563EB, 0x60A5FA), (0xDBEAFE, 0x1E3A8A), (0x1E40AF, 0xBFDBFE))
+    private static let elsewhereShades = Shades((0x0F766E, 0x2DD4BF), (0xCCFBF1, 0x134E4A), (0x115E59, 0x99F6E4))
+    private static let mergedShades = Shades((0x9333EA, 0xC084FC), (0xF3E8FF, 0x581C87), (0x6B21A8, 0xE9D5FF))
+    private static let notLandedShades = Shades((0xA16207, 0xFACC15), (0xFEF9C3, 0x713F12), (0x713F12, 0xFEF08A))
+    private static let neutralShades = Shades((0x71717A, 0xA1A1AA), (0xE4E4E7, 0x3F3F46), (0x3F3F46, 0xE4E4E7))
+
+    private var shades: Shades {
+        switch self {
+        case .attention: Self.attentionShades
+        case .bad: Self.badShades
+        case .good: Self.goodShades
+        case .busy: Self.busyShades
+        case .elsewhere: Self.elsewhereShades
+        case .merged: Self.mergedShades
+        case .notLanded: Self.notLandedShades
+        case .neutral: Self.neutralShades
+        }
+    }
+}
+
+extension Tone {
+    init(_ state: SessionState) {
+        self =
+            switch state {
+            case .needsInput: .attention
+            case .working: .busy
+            case .background: .elsewhere
+            case .error: .bad
+            case .ready, .idle, .ended, .unknown: .neutral
+            }
+    }
+
+    init(_ kind: StatusKind) {
+        self =
+            switch kind {
+            case .needsYou: .attention
+            case .pullBlocked: .bad
+            case .readyToMerge, .yourTurn: .good
+            case .notLanded: .notLanded
+            case .merged: .merged
+            case .waiting: .elsewhere
+            case .working: .busy
+            case .idle, .ended, .unknown: .neutral
+            }
+    }
+
+    /// Of its status, or of its state where the status has several.
+    init(_ session: Session) {
+        switch session.status.kind {
+        case .needsYou, .working: self.init(session.state)
+        default: self.init(session.status.kind)
+        }
+    }
+
+    init(_ pull: PullStatus) {
+        if pull.isOpen {
+            self = pull.isDraft ? .neutral : .good
+        } else {
+            self =
+                switch pull.state {
+                case "merged": .merged
+                case "closed": .bad
+                default: .neutral
+                }
+        }
+    }
+
+    init(_ tag: TagStatus) {
+        guard let checks = tag.checks, tag.status.isEmpty else {
+            self = .neutral
+            return
+        }
+        self = checks.failed > 0 ? .bad : checks.isRunning ? .busy : .good
+    }
+
+    init(_ entry: Activity) {
+        switch entry.kind {
+        case .stuck: self = .attention
+        case .summary, .notice, .end: self = .neutral
+        case .start, .state: self.init(entry.state)
+        }
+    }
+
+    /// How full the context is.
+    init(_ tokens: Tokens) {
+        let share = tokens.window > 0 ? Double(tokens.context) / Double(tokens.window) : 0
+        self = share >= 0.9 ? .bad : share >= 0.8 ? .attention : .neutral
+    }
+}
+
+extension Color {
+    init(_ rgb: RGB) {
+        self.init(.sRGB, red: rgb.red, green: rgb.green, blue: rgb.blue)
+    }
+
+    /// 0xRRGGBB, for each look of the system.
+    init(light: Int, dark: Int) {
+        let (light, dark) = (UIColor(Color(RGB(light))), UIColor(Color(RGB(dark))))
+        self.init(uiColor: UIColor { $0.userInterfaceStyle == .dark ? dark : light })
+    }
+}
