@@ -282,8 +282,10 @@ struct Centered<Content: View>: View {
     }
 }
 
-#Preview("Not paired") { Sample.notPaired.view }
+#if DEBUG
+    #Preview("Not paired") { Sample.notPaired.view }
 
-#Preview("Now") { Sample.now.view }
+    #Preview("Now") { Sample.now.view }
 
-#Preview("Removed") { Sample.removed.view }
+    #Preview("Removed") { Sample.removed.view }
+#endif
