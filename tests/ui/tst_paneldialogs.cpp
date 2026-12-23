@@ -1,5 +1,6 @@
 // The window for the names of the accounts, over a session list.
 #include "SessionPanelFixture.h"
+#include "ui/sessions/PillsDialog.h"
 #include "ui/sessions/SessionCommands.h"
 
 #include <QDialog>
@@ -11,6 +12,7 @@
 #include <QMessageBox>
 #include <QPushButton>
 #include <QRadioButton>
+#include <QScrollBar>
 #include <QTreeWidget>
 
 using namespace highraven;
@@ -19,6 +21,56 @@ using namespace highraven::testing;
 class PanelDialogsTest : public SessionPanelFixture
 {
     Q_OBJECT
+
+    std::unique_ptr<QMenu> menuOf(const QString &text) const
+    {
+        const QModelIndex index = indexOf(list(), text);
+        list()->setCurrentIndex(index);
+        auto menu = std::make_unique<QMenu>();
+        sessions()->fillMenu(menu.get(), index);
+        return menu;
+    }
+
+    // Does something with the window for the pills, opened from a menu.
+    template <typename Does>
+    static void inPills(const QMenu *menu, Does does)
+    {
+        auto *action = menu->findChild<QAction *>("customizePills");
+        QVERIFY(action && action->isEnabled());
+        bool done = false;
+        inDialog("pillsDialog", [&](QWidget *dialog) {
+            does(qobject_cast<QDialog *>(dialog));
+            done = true;
+            // A failed check leaves it open.
+            qobject_cast<QDialog *>(dialog)->reject();
+        });
+        action->trigger();
+        QVERIFY(done);
+    }
+
+    static QStringList rowsOf(const QDialog *dialog)
+    {
+        const auto *list = dialog->findChild<QListWidget *>("pills");
+        QStringList texts;
+        for (int row = 0; row < list->count(); ++row) {
+            if (!list->item(row)->isHidden())
+                texts << list->item(row)->text();
+        }
+        return texts;
+    }
+
+    static void choose(const QDialog *dialog, const QString &text)
+    {
+        auto *list = dialog->findChild<QListWidget *>("pills");
+        const QList<QListWidgetItem *> found = list->findItems(text, Qt::MatchExactly);
+        QCOMPARE(found.size(), 1);
+        list->setCurrentItem(found.first());
+    }
+
+    static QPushButton *okOf(const QDialog *dialog)
+    {
+        return dialog->findChild<QDialogButtonBox *>()->button(QDialogButtonBox::Ok);
+    }
 
 private slots:
     // Only the collector has the names of the accounts.
@@ -71,49 +123,152 @@ private slots:
         QVERIFY(done);
     }
 
-    // docs/pills.md: from the menu of a session and of a group, for everybody.
-    void customizesAPill()
+    // docs/pills.md: every pill in one window, for everybody.
+    void customizesPills()
     {
         start();
         QTRY_VERIFY(live->data().hasLooks());
-        auto *list = panel->findChild<RowListView *>("sessionList");
-        const auto menuOf = [&](const QString &text) {
-            const QModelIndex index = indexOf(list, text);
-            list->setCurrentIndex(index);
-            auto menu = std::make_unique<QMenu>();
-            qobject_cast<SessionListPanel *>(panel.get())->fillMenu(menu.get(), index);
-            return menu;
-        };
-        const auto customize = [&](const QString &row, const QString &field, auto does) {
-            bool done = false;
-            inDialog("pillLookDialog", [&](QWidget *dialog) {
-                does(dialog);
-                done = true;
-                qobject_cast<QDialog *>(dialog)->accept();
-            });
-            const auto menu = menuOf(row);
-            auto *action = menu->findChild<QAction *>("customize_" + field);
-            QVERIFY(action && action->isEnabled());
-            action->trigger();
-            QVERIFY(done);
-        };
-        customize("First", "machine",
-                  [](QWidget *dialog) { dialog->findChild<QRadioButton *>("showsIcon")->click(); });
-        const PillLook icon{{}, PillLook::Shows::Icon, {}};
-        QTRY_COMPARE(live->data().looks().of("machine", "laptop"), icon);
-        QCOMPARE(live->board().looks().of("machine", "laptop"), icon);
-        customize("example/shop", "project", [](QWidget *dialog) {
-            dialog->findChild<QRadioButton *>("showsText")->click();
-            dialog->findChild<QLineEdit *>("text")->setText("Shop");
-        });
-        QTRY_COMPARE(live->data().looks().of("project", "example/shop"),
-                     (PillLook{{}, PillLook::Shows::Text, "Shop"}));
-        // It begins with what was chosen, and the full name takes it away.
-        customize("Second", "machine", [](QWidget *dialog) {
+        // From a session its own come first.
+        inPills(menuOf("First").get(), [&](QDialog *dialog) {
+            const QStringList rows = rowsOf(dialog);
+            QCOMPARE(rows.first(), QStringLiteral("This Session"));
+            QCOMPARE(dialog->findChild<QListWidget *>("pills")->verticalScrollBar()->value(), 0);
+            QVERIFY(rows.contains("Machine: laptop"));
+            QVERIFY(rows.contains("Project: example/shop"));
+            QVERIFY(rows.contains("example/site")); // of another one
+            QVERIFY(!rows.contains("laptop"));      // only once
+            choose(dialog, "Machine: laptop");
+            dialog->findChild<QRadioButton *>("showsIcon")->click();
+            choose(dialog, "example/site");
+            QVERIFY(dialog->findChild<QRadioButton *>("showsName")->isChecked());
+            QTest::keyClicks(dialog->findChild<QLineEdit *>("text"), "Site");
+            choose(dialog, "Machine: laptop"); // it is kept
             QVERIFY(dialog->findChild<QRadioButton *>("showsIcon")->isChecked());
-            dialog->findChild<QRadioButton *>("showsName")->click();
+            QVERIFY(live->board().looks().isEmpty()); // until OK
+            okOf(dialog)->click();
+            QTRY_VERIFY(!dialog->isVisible());
         });
-        QTRY_VERIFY(live->data().looks().of("machine", "laptop").isPlain());
+        const PillLook icon{{}, PillLook::Shows::Icon, {}};
+        QTRY_COMPARE(live->data().looks().size(), 2);
+        QCOMPARE(live->board().looks().of("machine", "laptop"), icon);
+        QCOMPARE(live->board().looks().of("project", "example/site"),
+                 (PillLook{{}, PillLook::Shows::Text, "Site"}));
+
+        // From a group its own is selected, with what was chosen. The full name takes it away.
+        inPills(menuOf("example/site").get(), [&](QDialog *dialog) {
+            auto *list = dialog->findChild<QListWidget *>("pills");
+            QCOMPARE(list->currentItem()->text(), QStringLiteral("example/site"));
+            QVERIFY(rowsOf(dialog).contains("laptop"));
+            QCOMPARE(dialog->findChild<QLineEdit *>("text")->text(), QStringLiteral("Site"));
+            dialog->findChild<QRadioButton *>("showsName")->click();
+            okOf(dialog)->click();
+            QTRY_VERIFY(!dialog->isVisible());
+        });
+        QTRY_COMPARE(live->data().looks().size(), 1);
+
+        // Cancel saves nothing.
+        inPills(menuOf("example/site").get(), [&](QDialog *dialog) {
+            dialog->findChild<QRadioButton *>("showsIcon")->click();
+            dialog->reject();
+        });
+        QCOMPARE(live->board().looks().size(), 1);
+    }
+
+    void searchesPills()
+    {
+        start();
+        QTRY_VERIFY(live->data().hasLooks());
+        // Of a machine that has no session any more.
+        live->board().setLook({"machine", "old-desktop", {{}, PillLook::Shows::Icon, {}}});
+        QTRY_COMPARE(live->data().looks().size(), 1);
+        PillsDialog dialog(live->data());
+        dialog.show();
+        auto *list = dialog.findChild<QListWidget *>("pills");
+        auto *search = dialog.findChild<QLineEdit *>("search");
+        auto *editor = dialog.findChild<QWidget *>("pillLookEditor");
+        QVERIFY(rowsOf(&dialog).contains("old-desktop"));
+        QVERIFY(editor->isEnabled());
+        search->setText("DESKTOP");
+        QCOMPARE(rowsOf(&dialog), (QStringList{"Machines", "old-desktop"}));
+        QCOMPARE(list->currentItem()->text(), QStringLiteral("old-desktop"));
+        search->setText("no such name");
+        QVERIFY(rowsOf(&dialog).isEmpty());
+        QVERIFY(dialog.findChild<QLabel *>("none")->isVisible());
+        QVERIFY(!editor->isEnabled());
+        search->clear();
+        QVERIFY(editor->isEnabled());
+        QVERIFY(!dialog.findChild<QLabel *>("none")->isVisible());
+
+        // The arrows pass over the headings.
+        list->setCurrentRow(1);
+        for (int press = 0; press < list->count(); ++press) {
+            QTest::keyClick(list, Qt::Key_Down);
+            QVERIFY(list->currentItem()->flags() & Qt::ItemIsEnabled);
+        }
+        QCOMPARE(list->currentRow(), list->count() - 1);
+    }
+
+    // What the archived sessions have is asked for with the window.
+    void listsPillsOfArchivedSessions()
+    {
+        start();
+        live->board().setArchived(three->key(), true);
+        QTRY_VERIFY(!live->data().find(three->key()));
+        PillsDialog dialog(live->data());
+        QTRY_VERIFY(rowsOf(&dialog).contains("example/site"));
+    }
+
+    void keepsThePillsThatFailed()
+    {
+        start();
+        QTRY_VERIFY(live->data().hasLooks());
+        // The collector takes no name this long.
+        const QString tooLong(ChosenLook::kMostValue + 1, 'x');
+        PillsDialog dialog(live->data(), {{GroupLevel::Project, tooLong}});
+        dialog.show();
+        auto *problem = dialog.findChild<QLabel *>("problem");
+        dialog.findChild<QRadioButton *>("showsIcon")->click();
+        choose(&dialog, "laptop");
+        dialog.findChild<QRadioButton *>("showsIcon")->click();
+        okOf(&dialog)->click();
+        QVERIFY(!okOf(&dialog)->isEnabled()); // until all have answered
+        QTRY_VERIFY(problem->isVisible());
+        QVERIFY(dialog.isVisible());
+        QVERIFY(okOf(&dialog)->isEnabled());
+        QCOMPARE(dialog.findChild<QListWidget *>("pills")->currentItem()->text(), tooLong);
+        QVERIFY(dialog.findChild<QRadioButton *>("showsIcon")->isChecked());
+        QTRY_VERIFY(!live->data().looks().of("machine", "laptop").isPlain());
+        // As it was: nothing is left to save.
+        dialog.findChild<QRadioButton *>("showsName")->click();
+        QVERIFY(!problem->isVisible());
+        okOf(&dialog)->click();
+        QVERIFY(!dialog.isVisible());
+    }
+
+    // Another computer's change comes in, but not over one that is under way here.
+    void pillsFollowTheCollector()
+    {
+        start();
+        QTRY_VERIFY(live->data().hasLooks());
+        PillsDialog dialog(live->data(), {{GroupLevel::Machine, "laptop"}});
+        dialog.show();
+        auto *text = dialog.findChild<QLineEdit *>("text");
+        live->board().setLook({"machine", "laptop", {{}, PillLook::Shows::Text, "Lap"}});
+        QTRY_COMPARE(text->text(), QStringLiteral("Lap"));
+        text->clear();
+        QTest::keyClicks(text, "Mine");
+        live->board().setLook({"machine", "laptop", {{}, PillLook::Shows::Text, "Theirs"}});
+        QTRY_COMPARE(live->data().looks().of("machine", "laptop").text, QStringLiteral("Theirs"));
+        QCOMPARE(text->text(), QStringLiteral("Mine"));
+
+        // Another collector has looks of its own.
+        TestServer other;
+        live->panels.choice.known.append({"two", "The office", other.place(), true, {}});
+        live->panels.choice.choose("two");
+        QTRY_VERIFY(dialog.findChild<QLabel *>("problem")->isVisible());
+        QTRY_VERIFY(live->data().isLive());
+        QVERIFY(text->text().isEmpty());
+        QVERIFY(other.board->looks().isEmpty());
     }
 
     // A secondary copies them from its primary, which is where they are changed. Its sessions' own
@@ -148,14 +303,6 @@ private slots:
         QVERIFY(done);
 
         // A project's default is copied; a session's category and archive are its own.
-        const auto menuOf = [this](const QString &text) {
-            auto *list = panel->findChild<RowListView *>("sessionList");
-            const QModelIndex index = indexOf(list, text);
-            list->setCurrentIndex(index);
-            auto menu = std::make_unique<QMenu>();
-            qobject_cast<SessionListPanel *>(panel.get())->fillMenu(menu.get(), index);
-            return menu;
-        };
         {
             const auto project = menuOf("example/shop");
             auto *choices = project->findChild<QMenu *>("projectCategoryMenu");
@@ -168,8 +315,11 @@ private slots:
         QVERIFY(session->findChild<QMenu *>("categoryMenu")->isEnabled());
         QTRY_VERIFY(live->data().hasLooks());
         const auto pills = menuOf("First");
-        QVERIFY(pills->findChild<QMenu *>("customizeMenu")->findChild<QAction *>("copied"));
-        QVERIFY(!pills->findChild<QAction *>("customize_machine")->isEnabled());
+        inPills(pills.get(), [](QDialog *dialog) {
+            QVERIFY(dialog->findChild<QLabel *>("copied")->isVisible());
+            QVERIFY(!dialog->findChild<QWidget *>("pillLookEditor")->isEnabled());
+            dialog->reject();
+        });
         QAction *work = actionOf(*session->findChild<QMenu *>("categoryMenu"), "Work");
         QVERIFY(work->isEnabled());
         work->trigger();

@@ -26,8 +26,8 @@ public:
     static void addCategory(QMenu *menu, CollectorData &data,
                             const QList<SessionPointer> &sessions);
     static void addProjectCategory(QMenu *menu, CollectorData &data, const QString &project);
-    // "Customize Pill", with an entry for each of these (docs/pills.md), which must be fields that
-    // have a pill. Adds nothing for a collector that is too old to keep looks.
+    // "Customize Pills...", which begins with these (docs/pills.md): fields that have a pill, of a
+    // session or a group. Adds nothing for a collector that is too old to keep looks.
     static void addLooks(QMenu *menu, CollectorData &data, const std::vector<SessionField> &fields);
     // "Open in Claude", where the session's question can be answered, and "Show the Terminal". Adds
     // nothing for a session that cannot be opened from this computer.
@@ -57,6 +57,9 @@ public:
     // The window for the names of the accounts. The categories are made and changed in the
     // collector's own settings (dialogs/CategoriesDialog.h).
     static void manageAccounts(CollectorData &data, QWidget *parent);
+    // The window for the looks of all pills, which begins with these.
+    static void customizePills(CollectorData &data, QWidget *parent,
+                               const std::vector<SessionField> &fields = {});
 };
 
 } // namespace highraven
