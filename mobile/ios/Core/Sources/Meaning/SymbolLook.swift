@@ -25,7 +25,7 @@ public struct SymbolChoice: Hashable, Sendable {
         self.status = status
     }
 
-    init(json: JSONObject) {
+    public init(json: JSONObject) {
         self.init(state: json.flagOrNil(Self.stateKey), status: json.flagOrNil(Self.statusKey))
     }
 
@@ -33,7 +33,7 @@ public struct SymbolChoice: Hashable, Sendable {
         SymbolLook(state: state ?? all.state, status: status ?? all.status)
     }
 
-    func write(to json: inout JSONObject) {
+    public func write(to json: inout JSONObject) {
         // Also when it is false, as nothing is another choice.
         json[Self.stateKey] = state.map(JSON.bool)
         json[Self.statusKey] = status.map(JSON.bool)

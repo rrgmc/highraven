@@ -7,6 +7,7 @@ struct PairingSheet: View {
     private enum Page: Hashable {
         case pair
         case scan
+        case symbols
     }
 
     let model: AppModel
@@ -41,6 +42,8 @@ struct PairingSheet: View {
                 switch page {
                 case .pair: pair
                 case .scan: ScanPage(found: found)
+                case .symbols:
+                    SymbolsPage(look: model.parts.settings.symbols, change: model.parts.change(symbols:))
                 }
             }
         }
@@ -56,7 +59,7 @@ struct PairingSheet: View {
     private var collectors: some View {
         CollectorsPage(
             collectors: model.collectors.state, show: { model.collectors.show($0.fingerprint) }, remove: model.remove,
-            pair: { path = [.pair] })
+            pair: { path = [.pair] }, symbols: { path = [.symbols] })
     }
 
     private var pair: some View {

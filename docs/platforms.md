@@ -327,6 +327,9 @@ With `URLSession` and, beside it, Network.framework. What names no version was s
 - **On a busy Mac the simulator kills an app that leaves the screen,** as the app then gets too little processor time to end within the system's limit (iOS 27.0, seen twice at a load above 110 on 12 cores, and not in 16 tries as the load fell from there to 6). The log of SpringBoard or `runningboardd` says "watchdog provision violated", or that a background assertion timed out. Try again on a quiet Mac before looking for a fault in the app.
 - **The request's `timeoutInterval` wins over the session's.** A stream needs more than the 25 s between the collector's comments, set on the request itself.
 - The simulator does not ask for the local network.
+- **`NavigationSplitView` with two of three columns** lays the list over the details when the window has no room for both (iPadOS 27.0). It has room when the least width of the list and about 447 points for the details fit: with 300 points for the list it covered them at 747 points of width, with 280 it did not. So give the layout for phones to every window below that.
+- **`scrollPosition(id:)` moves on its own** while a new list gets its bars and rows, and says so to its binding (iOS 27.0). What is kept from that is a few rows off after each change of the layout. So listen to it only once the list is still, and scroll to the kept row then.
+- **The binding of `scrollPosition(id:)` belongs in a `@State`** (iOS 27.0). With one that nothing observes, the list jumps back to the row it was last drawn with at the next change on the screen, also in the middle of a swipe.
 
 ### GET /sessions
 
@@ -338,7 +341,7 @@ On the iPad, measured in the same way: **0.7 to 0.9 s** in five cold starts of a
 
 ### QR codes
 
-Seen on Windows 11 (10.0.26300), 2026-12-22, with the code of the [pairing link](protocol.md#the-pairing-link). No phone's camera has read one yet.
+Seen on Windows 11 (10.0.26300), 2026-12-22, with the code of the [pairing link](protocol.md#the-pairing-link). The camera of a real iPad (iPadOS 17) read the code of a real collector on 2026-12-23. No phone's camera has read one yet.
 
 - **Two decoders of others read it,** zxing-cpp and OpenCV, and gave back the link: from pictures of the dialog in light and dark, at 100%, 125% and 150%, with a short name and one of 60 characters.
 - **In a terminal** the real `pair` ran in a pseudo console, and a picture was made of the cells that it left. Both decoders read it, on a dark and on a light background, as the code sets black on white itself (colours 16 and 231, which themes leave alone).
@@ -349,7 +352,7 @@ Seen on Windows 11 (10.0.26300), 2026-12-22, with the code of the [pairing link]
 
 - iOS: a real device with a version after iPadOS 17.
 - Tailscale on both systems, left out for now: the key check, App Transport Security and whether its address needs the permission.
-- An iPad that is locked, or away for longer than 10 minutes.
+- An iPad that is away for longer than 10 minutes. After a short lock the app connected again (iPadOS 17).
 - The energy that the app uses on an iPad. After the hour with the screen on and the stream open, the user saw that the charger did not keep up (iPad of the 6th generation). Nothing was measured, so whether the screen, the stream or the probe's own drawing caused it is not known.
 - The address of a session with Remote Control on, on an iPad that has the Claude app, and on either system with another account signed in. What was seen is in [claude-code.md](claude-code.md#remote-control).
 - ntfy on the iPad, and a tap on its notice, left out for now.

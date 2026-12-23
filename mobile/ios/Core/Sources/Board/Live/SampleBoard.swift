@@ -100,7 +100,7 @@ extension SampleBoard {
     /// Of the day of `now`, until then.
     public nonisolated static let someHours = HoursDay(json: read(hoursOfADay))
 
-    private nonisolated static func read(_ text: String) -> JSONObject { jsonObject(of: text) ?? [:] }
+    nonisolated static func read(_ text: String) -> JSONObject { jsonObject(of: text) ?? [:] }
 
     private nonisolated static let someSessions = """
         {"sessions": [

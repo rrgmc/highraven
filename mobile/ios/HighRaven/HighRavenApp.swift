@@ -20,9 +20,10 @@ private struct Root: View {
 
     var body: some View {
         Shell(
-            state: model.board.state,
+            parts: model.parts,
             actions: ShellActions(
-                collectors: { model.sheet = .collectors }, pair: { model.sheet = .pair }, scan: { model.sheet = .scan }
+                collectors: { model.sheet = .collectors }, pair: { model.sheet = .pair }, scan: { model.sheet = .scan },
+                show: { model.collectors.show($0) }, collectorName: { model.collectors.state[$0]?.name }
             )
         )
         .sheet(item: $model.sheet, onDismiss: model.sheetClosed) { PairingSheet(model: model, start: $0) }

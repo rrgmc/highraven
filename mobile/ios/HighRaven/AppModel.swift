@@ -20,6 +20,12 @@ final class AppModel {
     let collectors: CollectorList
     let board: LiveBoard
     let pairing: PairingDesk
+    /// What the screens of the board share.
+    @ObservationIgnored private(set) lazy var parts = makeParts()
+    /// Where the app keeps its files.
+    @ObservationIgnored private let folder: URL
+    /// Nil while the app is in front.
+    @ObservationIgnored private var leftAt: Instant?
 
     var sheet: Sheet?
     /// From a link that another app opened. Nothing happens before a yes to it.
@@ -29,6 +35,7 @@ final class AppModel {
 
     init() {
         let folder = (try? storageFolder()) ?? .applicationSupportDirectory
+        self.folder = folder
         let collectors = CollectorList(file: folder.appending(path: "collectors.json"), tokens: Keychain())
         collectors.load()
         self.collectors = collectors
@@ -36,6 +43,35 @@ final class AppModel {
         board = LiveBoard(collectors: collectors, copies: copies)
         // The system gives apps only "iPad" or "iPhone" for the name that a person gave the device.
         pairing = PairingDesk(collectors: collectors) { UIDevice.current.name }
+        comeBack()
+    }
+
+    private func makeParts() -> BoardParts {
+        let views = ViewList(file: folder.appending(path: "views.json"), firstName: "By project")
+        views.load()
+        let settings = AppSettings(file: folder.appending(path: "settings.json"))
+        settings.load()
+        return BoardParts(board: board, views: views, settings: settings) { [weak self] in self?.message = $0 }
+    }
+
+    private var lastLook: URL { folder.appending(path: "look.json") }
+
+    /// To where one was, when the system ended the app meanwhile.
+    private func comeBack() {
+        guard let last = LastLook(file: lastLook) else { return }
+        parts.look.view = last.view
+        guard last.isRecent(.now) else { return }
+        parts.look.place = last.place
+        if let session = last.session { parts.open(session) }
+    }
+
+    /// Opens a session's details, as a tap on a notice does. It can be one of another collector, which the
+    /// details then offer to show. The way back from them leads to Now.
+    func open(_ session: SessionTarget) {
+        endPairing()
+        sheet = nil
+        parts.look.reset()
+        parts.open(session)
     }
 
     func followTheNetwork() async {
@@ -47,6 +83,11 @@ final class AppModel {
     func phaseChanged(to phase: ScenePhase) {
         switch phase {
         case .active:
+            if let leftAt, !LastLook.isRecent(leftAt, now: .now) {
+                parts.look.reset()
+                parts.desk.close()
+            }
+            leftAt = nil
             collectors.readWhatIsMissing()
             board.setLookedAt(true)
             board.tryNow()
@@ -58,6 +99,10 @@ final class AppModel {
 
     /// The system stops the app soon, but lets it end what it has begun.
     private func leave() {
+        let now = Instant.now
+        leftAt = now
+        LastLook(at: now, place: parts.look.place, view: parts.look.view, session: parts.desk.open?.target)
+            .write(to: lastLook)
         let application = UIApplication.shared
         var id = UIBackgroundTaskIdentifier.invalid
         func end() {
