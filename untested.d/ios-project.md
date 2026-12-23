@@ -1,0 +1,2 @@
+- ios: the CI job has never finished on GitHub's runner; its first run was cancelled during "Test and build".
+- manual: the app on a real iPad, split screen, turning the device, and VoiceOver.
