@@ -118,6 +118,12 @@ void SettingsDialog::addGeneral(const UiSettings &settings, std::optional<bool> 
                                     "or Merged. Hold the mouse over it to read it."));
     form->addRow(m_stateAsCircle);
     form->addRow(m_statusAsSquare);
+    m_titlesBelow = new QCheckBox(tr("Show a session's t&itle on a line of its own"), page);
+    m_titlesBelow->setObjectName(u"titlesBelow"_s);
+    m_titlesBelow->setChecked(settings.titlesBelow);
+    m_titlesBelow->setToolTip(tr("In the session lists, under the status, so that all titles start "
+                                 "in the same place. The rows get higher."));
+    form->addRow(m_titlesBelow);
 }
 
 void SettingsDialog::addNotifications()
@@ -219,6 +225,7 @@ QString SettingsDialog::apply()
                                      .globalKey = m_key->keySequence(),
                                      .symbols = {.state = m_stateAsCircle->isChecked(),
                                                  .status = m_statusAsSquare->isChecked()},
+                                     .titlesBelow = m_titlesBelow->isChecked(),
                                      .dock = m_dock},
                                     m_startAtSignIn->isChecked());
     if (!problem.isEmpty()) {

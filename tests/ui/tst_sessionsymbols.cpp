@@ -1,5 +1,6 @@
-// What a list shows of each session: the state and the status as labels or as symbols alone, which
-// the settings of the program say, and the context and the times, which those of the list say.
+// What a list shows of each session, and where: the state and the status as labels or as symbols
+// alone, and the title beside them or below, which the settings of the program say, and the context
+// and the times, which those of the list say.
 #include "../platform_gui/FakeHotkey.h"
 #include "../tray/FakeTrayPlace.h"
 #include "SessionPanelFixture.h"
@@ -139,6 +140,69 @@ private slots:
         QCOMPARE(symbols(200)[0].symbol, Symbol::Circle);
     }
 
+    // On a line of its own, all titles start in the same place, whatever stands before them.
+    void titleBelow()
+    {
+        start({{"group", QJsonArray()}});
+        session = live->data().find(two->key())->session;
+        session.state = SessionState::Working;
+        session.status = {Kind::Working, Reason::None, {}, {}};
+        session.category = {1, "Errands", "#3366cc", SessionCategory::Source::Manual};
+        for (const int width : {1400, 500, 200}) {
+            const RowPart beside = part(width, "Second");
+            QVERIFY(beside.rect.left() > part(width, {}).rect.left());
+            const int height = heightAt(width);
+
+            live->data().setTitlesBelow(true);
+            session.statusAfterWork = SessionStatus{
+                Kind::PullBlocked, Reason::Conflict, "https://github.com/example/shop/pull/7", {}};
+            const RowPart status = part(width, {}); // the first of all
+            const RowPart title = part(width, "Second");
+            QCOMPARE(title.rect.left(), status.rect.left());
+            QVERIFY(title.rect.top() > status.rect.bottom());
+            // The pills stay on the first line, also in a narrow list, whose rows get no higher.
+            for (const RowPart &pill : partsAt(width, RowPart::Kind::Pill))
+                QVERIFY(pill.rect.bottom() < title.rect.top());
+            if (width < 600)
+                QCOMPARE(heightAt(width), height);
+            else
+                QVERIFY(heightAt(width) > height);
+
+            session.statusAfterWork.reset();
+            live->data().setTitlesBelow(false);
+            QCOMPARE(part(width, "Second").rect, beside.rect);
+        }
+    }
+
+    // The rows get their new places at once, from the settings of the app and from the list's own.
+    void placesOfTheRows()
+    {
+        start({{"group", QJsonArray()}});
+        panel->resize(1000, 400);
+        const auto second = [this] {
+            return list()->visualRect(list()->model()->index(1, 0)).top();
+        };
+        const auto first = [this] {
+            const QModelIndex index = list()->model()->index(0, 0);
+            const auto *delegate = qobject_cast<RowDelegate *>(list()->itemDelegate());
+            return delegate->heightOf(index, list()->width(), delegate->styleOf(*list()));
+        };
+        QTRY_COMPARE(second(), first());
+        const int beside = second();
+        live->data().setTitlesBelow(true);
+        QCOMPARE(second(), first());
+        QVERIFY(second() > beside);
+        // The list's own goes before.
+        sessions()->setSettings({{"group", QJsonArray()}, {"title_below", false}});
+        QCOMPARE(second(), beside);
+        live->data().setTitlesBelow(false);
+        sessions()->setSettings({{"group", QJsonArray()}, {"title_below", true}});
+        QCOMPARE(second(), first());
+        QVERIFY(second() > beside);
+        sessions()->setSettings({{"group", QJsonArray()}});
+        QCOMPARE(second(), beside);
+    }
+
     void chipsOfTheFilter()
     {
         QVERIFY(live->connect());
@@ -205,18 +269,23 @@ private slots:
         QCOMPARE(live->data().symbolLook(), SymbolLook());
         inDialog("settingsDialog", [](QWidget *dialog) {
             dialog->findChild<QCheckBox *>("stateAsCircle")->click();
+            dialog->findChild<QCheckBox *>("titlesBelow")->click();
             dialog->findChild<QDialogButtonBox *>()->button(QDialogButtonBox::Ok)->click();
         });
         window->showSettings();
         QCOMPARE(live->data().symbolLook(), (SymbolLook{.state = true}));
+        QVERIFY(live->data().areTitlesBelow());
         window.reset();
 
         live->data().setSymbolLook({});
+        live->data().setTitlesBelow(false);
         window = open();
+        QVERIFY(live->data().areTitlesBelow());
         QCOMPARE(live->data().symbolLook(), (SymbolLook{.state = true}));
         bool isRead = false;
         inDialog("settingsDialog", [&isRead](QWidget *dialog) {
             isRead = dialog->findChild<QCheckBox *>("stateAsCircle")->isChecked() &&
+                     dialog->findChild<QCheckBox *>("titlesBelow")->isChecked() &&
                      !dialog->findChild<QCheckBox *>("statusAsSquare")->isChecked();
             dialog->findChild<QDialogButtonBox *>()->button(QDialogButtonBox::Cancel)->click();
         });
@@ -226,15 +295,29 @@ private slots:
     }
 
 private:
-    std::vector<RowPart> partsAt(int width, RowPart::Kind kind)
+    RowDrawing drawn(int width)
     {
         live->data().put(session);
         QCoreApplication::processEvents();
         const auto *delegate = qobject_cast<RowDelegate *>(list()->itemDelegate());
+        return delegate->arrange(indexOf(list(), "Second"), width, width,
+                                 delegate->styleOf(*list()));
+    }
+    int heightAt(int width) { return drawn(width).height; }
+    // The one with this text, or with none the first from the left.
+    RowPart part(int width, const QString &text)
+    {
+        std::vector<RowPart> parts = drawn(width).parts;
+        const auto found =
+            text.isEmpty() ? std::ranges::min_element(
+                                 parts, {}, [](const RowPart &part) { return part.rect.left(); })
+                           : std::ranges::find(parts, text, &RowPart::text);
+        return found == parts.end() ? RowPart() : *found;
+    }
+    std::vector<RowPart> partsAt(int width, RowPart::Kind kind)
+    {
         std::vector<RowPart> parts;
-        for (const RowPart &part :
-             delegate->arrange(indexOf(list(), "Second"), width, width, delegate->styleOf(*list()))
-                 .parts) {
+        for (const RowPart &part : drawn(width).parts) {
             if (part.kind == kind)
                 parts.push_back(part);
         }

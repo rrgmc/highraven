@@ -54,10 +54,11 @@ private:
     QVBoxLayout *addPage(const QString &name, const QString &title);
     FilterForm *addFilter(QVBoxLayout *column, FilterForm::Part part);
     void addView();
-    // How the list shows a state or a status: as every list does, as a label, or as a symbol.
-    QComboBox *addSymbolChoice(CardForm *form, const QString &title, const QString &name,
-                               const QString &symbol, bool isSymbolInAll,
-                               std::optional<bool> chosen);
+    // How the list shows something that File > Settings has a switch for: as every list does, or in
+    // one of these two ways, whatever the switch says.
+    QComboBox *addChoice(CardForm *form, const QString &title, const QString &name,
+                         const QString &off, const QString &on, bool isOnInAll,
+                         std::optional<bool> chosen);
     QCheckBox *addSwitch(CardForm *form, const QString &text, const QString &name, bool isOn);
     void addTime(const HoursCount &count);
     QSpinBox *addMinutes(int at, int most, const QString &name);
@@ -88,6 +89,7 @@ private:
     QCheckBox *m_times = nullptr;
     QComboBox *m_stateLook = nullptr;
     QComboBox *m_statusLook = nullptr;
+    QComboBox *m_titlePlace = nullptr;
     QCheckBox *m_archived = nullptr;
     QList<std::pair<GroupLevel, QCheckBox *>> m_columns;
     QComboBox *m_counts = nullptr;

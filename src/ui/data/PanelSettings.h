@@ -75,6 +75,9 @@ struct SessionListSettings {
     // Written only when it was chosen for this list: {"state_as_circle": true,
     // "status_as_square": false}.
     SymbolChoice symbols;
+    // Whether the titles have a line of their own. Written only when chosen too: {"title_below":
+    // true}.
+    std::optional<bool> titlesBelow;
     bool archived = false;
     QStringList collapsed; // the paths of groups; the newest last
     QStringList pinned;    // the paths of groups that go before the others at their level
