@@ -1,6 +1,7 @@
 #pragma once
 
 #include "platform/core/Pace.h"
+#include "platform/core/SteadyClock.h"
 #include "secure/Fingerprint.h"
 
 #include <QList>
@@ -21,7 +22,7 @@ namespace highraven
 class CollectorRanking
 {
 public:
-    using Clock = std::chrono::steady_clock;
+    using Clock = SteadyClock;
     using Time = Clock::time_point;
 
     static constexpr auto kSteady = std::chrono::minutes(1);

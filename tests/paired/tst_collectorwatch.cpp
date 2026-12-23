@@ -6,6 +6,7 @@
 #include "secure/TestTls.h"
 #include "secure/Tls.h"
 #include "support/TestFolder.h"
+#include "support/VirtualTime.h"
 #include "support/Wait.h"
 
 #include <QSignalSpy>
@@ -55,6 +56,10 @@ KnownCollector pairedWith(const RunningCollector &collector, const QString &name
 class CollectorWatchTest : public QObject
 {
     Q_OBJECT
+
+public:
+    // Its links look again and again, so time has to pass while the test waits for one.
+    static void initMain() { VirtualTime::install().passWhileWaiting(); }
 
 private slots:
     void init();
@@ -116,7 +121,7 @@ void CollectorWatchTest::pairsOnceWithTheCollectorOfThisComputer()
     for (const CollectorWatch *watch : {&watcher, &ui})
         QTRY_COMPARE(watch->current()->state(), CollectorLink::State::Removed);
     // And it is not paired again behind the user's back.
-    QTest::qWait(300);
+    handleEventsFor(300ms);
     watcher.lookNow();
     QVERIFY(own->machines().list().isEmpty());
 }
@@ -133,7 +138,7 @@ void CollectorWatchTest::leavesAnOwnOneAloneThatWasTakenOff()
     QVERIFY(!watch.current());
     QTRY_VERIFY(own->machines().list().isEmpty()); // it was told
     watch.lookNow();
-    QTest::qWait(300);
+    handleEventsFor(300ms);
     QVERIFY(watch.links().empty());
 }
 
@@ -272,7 +277,7 @@ void CollectorWatchTest::asksNobodyWhilePaused()
     QVERIFY(store({main, pairedWith(laptop, u"Laptop"_s)}));
     watch.lookNow();
     QCOMPARE(watch.links().size(), size_t(2));
-    QTest::qWait(1000); // many times what passes between two looks
+    handleEventsFor(1s); // many times what passes between two looks
     QCOMPARE(told.size(), 0);
     for (const auto &link : watch.links())
         QCOMPARE(link->state(), CollectorLink::State::Looking);
@@ -316,14 +321,12 @@ void CollectorWatchTest::staysWhileItsStreamLives()
     comeBack.start(5ms);
     // Until a new connection is turned away: at once, and not after a wait.
     std::optional<PinnedAnswer> answer;
-    const QDeadlineTimer deadline(20s);
+    const QDeadlineTimer deadline(waitLimit());
     do {
         answer.reset();
         PinnedClient visitor(link.id()); // each with a connection of its own
         visitor.setAddress(u"127.0.0.1"_s, home.port());
-        // A busy machine can take seconds to turn one away: Unreachable, where a wait for an
-        // answer would end in TimedOut.
-        connect(visitor.send("GET", "/healthz", {}, scaled(10s)), &PinnedReply::finished, this,
+        connect(visitor.send("GET", "/healthz"), &PinnedReply::finished, this,
                 [&answer](const PinnedAnswer &given) { answer = given; });
         QTRY_VERIFY(answer);
     } while (answer->result == PinnedAnswer::Result::Answered && !deadline.hasExpired());
@@ -331,7 +334,7 @@ void CollectorWatchTest::staysWhileItsStreamLives()
     bool wasLost = false;
     connect(&link, &CollectorLink::stateChanged, this,
             [&] { wasLost = wasLost || !link.isAnswering(); });
-    QTest::qWait(500); // it looks every 50 ms, and a search would take 100
+    handleEventsFor(500ms); // it looks every 50 ms, and a search would take 100
     QVERIFY(stream);
     QVERIFY(!wasLost);
     QVERIFY(link.isAnswering());

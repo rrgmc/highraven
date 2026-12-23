@@ -1,0 +1,1 @@
+- The dashboards' tabs are now under the toolbar, right over the dashboard they show.

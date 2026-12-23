@@ -208,6 +208,27 @@ class ScreensTest {
         assertFalse(isAboveTheTitle())
     }
 
+    /** So its text starts further in than the title, and all of them in one column. */
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Test
+    fun eachLineBelowTheTitleHasAnIcon() {
+        val repo = """"repos": [{"dir": ".", "repo": "github.com/example/shop", "branch": "search"}]"""
+        fun one(rest: String) = session("""{"id": "claude:1", "title": "One", $rest, $repo}""")
+        val step = """"tasks": [{"text": "Draw it", "status": "in_progress"}], "summary": "The field is there.""""
+        var shown by mutableStateOf(one(""""state": "working", $step"""))
+        show { SessionRow(shown, SessionListSettings(), Instant.EPOCH, {}) }
+        fun left(of: String) = text(of).fetchSemanticsNode().boundsInRoot.left
+        fun check(line: String) {
+            assertTrue(line, left(line) > left("One"))
+            assertEquals(line, left(line), left("search"), 0.5f)
+        }
+        check("Draw it")
+        shown = one(""""state": "ready", $step""")
+        check("The field is there.")
+        shown = one(""""state": "needs_input", "needs": {"kind": "question", "message": "Which one?"}, $step""")
+        check("Which one?")
+    }
+
     /** TalkBack says what the label would have said. */
     @Test
     fun aRowHasSymbolsInPlaceOfLabelsWhereItsViewOrTheAppSaysSo() {
