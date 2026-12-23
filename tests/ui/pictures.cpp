@@ -104,16 +104,32 @@ using namespace highraven;
 namespace
 {
 
-// Keeps every window off the screen.
+// Keeps every window off the screen, and the user's key presses out of them: a window that is out
+// of sight can still have the keyboard, and a key that opens a menu there would wait for ever.
 class OffScreen : public QObject
 {
 protected:
     bool eventFilter(QObject *watched, QEvent *event) override
     {
-        auto *widget = event->type() == QEvent::Polish ? qobject_cast<QWidget *>(watched) : nullptr;
-        if (widget && widget->isWindow())
-            widget->setAttribute(Qt::WA_DontShowOnScreen);
-        return false;
+        switch (event->type()) {
+        case QEvent::Polish:
+            if (auto *widget = qobject_cast<QWidget *>(watched); widget && widget->isWindow())
+                widget->setAttribute(Qt::WA_DontShowOnScreen);
+            return false;
+        case QEvent::ShortcutOverride: // accepted, so that Qt looks for no shortcut either
+        case QEvent::KeyPress:
+        case QEvent::KeyRelease:
+            // The system's come to the QWindow first. QTest::keyClicks gives its own to the widget,
+            // and marks them as spontaneous too.
+            if (!watched->isWindowType())
+                return false;
+            event->accept();
+            return true;
+        case QEvent::InputMethod: // a composed letter, which goes straight to the widget
+            return true;
+        default:
+            return false;
+        }
     }
 };
 
@@ -1380,6 +1396,8 @@ struct Pictures {
 
 int main(int argc, char *argv[])
 {
+    // On macOS: stay in the background, so that the user's program keeps the keyboard.
+    qputenv("QT_MAC_DISABLE_FOREGROUND_APPLICATION_TRANSFORM", "1");
     QApplication application(argc, argv);
     if (argc != 2) {
         qWarning("usage: highraven_pictures <folder>");
