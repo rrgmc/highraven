@@ -14,7 +14,7 @@ namespace highraven
 
 class CollectorData;
 
-// The row under a window's tabs: the commands used most, the quick filters, and the search over
+// The row over a window's tabs: the commands used most, the quick filters, and the search over
 // the sessions (docs/design.md, "The toolbar"). Every window has one. Their search is the program's
 // one (CollectorData::search()), so what is typed in one shows in all.
 //

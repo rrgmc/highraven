@@ -907,6 +907,14 @@ private slots:
         QVERIFY(detached);
         auto *other = detached->findChild<AppToolBar *>("appToolBar");
         QCOMPARE(other->searchField()->text(), QStringLiteral("QUETZAL nowhere"));
+
+        // In both windows the toolbar is over the row of the dashboards.
+        for (const AppToolBar *top : {bar, other}) {
+            auto *row = top->window()->findChild<QToolBar *>("toolRow");
+            QVERIFY(row && row->isVisible());
+            QTRY_VERIFY(top->geometry().bottom() < row->geometry().top());
+        }
+
         other->searchField()->setText("quetzal");
         emit other->searchField()->returnPressed();
         QCOMPARE(field->text(), QStringLiteral("quetzal"));

@@ -52,6 +52,11 @@ DetachedWindow::DetachedWindow(const DashboardServices &services, DashboardPage 
             &DetachedWindow::duplicateRequested);
     addMacWindowMenu(this);
 
+    if (services.data) {
+        m_toolBar = new AppToolBar(*services.data, this);
+        addToolBar(Qt::TopToolBarArea, m_toolBar);
+        addToolBarBreak(Qt::TopToolBarArea);
+    }
     auto *tools = new ToolRow(this);
     auto *button = new QToolButton(tools);
     button->setObjectName(QStringLiteral("putBackButton"));
@@ -62,11 +67,6 @@ DetachedWindow::DetachedWindow(const DashboardServices &services, DashboardPage 
     tools->row()->addWidget(button);
     tools->row()->addStretch(1);
     tools->row()->addWidget(m_actions->makeButtons(tools));
-    if (services.data) {
-        m_toolBar = new AppToolBar(*services.data, this);
-        addToolBarBreak(Qt::TopToolBarArea);
-        addToolBar(Qt::TopToolBarArea, m_toolBar);
-    }
 
     auto *central = new QWidget(this);
     auto *column = new QVBoxLayout(central);
