@@ -21,11 +21,13 @@ class SessionParts
 public:
     // Which of a session's repositories. Active are the ones that it worked in since its last
     // prompt, else the one that it worked in last, and those with a pull request that is not over.
-    // The main checkout is not, while the session works in a worktree of it. Places are those that
-    // it worked in, with nothing of their pull requests and checks.
+    // The main checkout is not, while the session works in a worktree of it. Active leaves out the
+    // pull requests that are old news: over for a day, or not known of for three, since the session
+    // last linked them. Places are those that it worked in, with nothing of their pull requests
+    // and checks.
     enum class Repos { Active, All, Places };
     // How many lines its repositories take.
-    static int repoLines(const Session &session, Repos which);
+    static int repoLines(const Session &session, Repos which, Time now);
     // One of them: `shop · fix-login`, then each pull request's chip, its review, and the bar of
     // its checks.
     static void addRepoLine(RowLine &line, const Session &session, Repos which, int index,

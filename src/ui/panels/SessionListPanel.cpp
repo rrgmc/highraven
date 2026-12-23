@@ -68,7 +68,7 @@ SessionListPanel::SessionListPanel(const PanelServices &services, QWidget *paren
     connect(m_model, &RowModel::updated, this, &SessionListPanel::updateState);
     // The ages go on in the rows that are in sight, and stand still without a collector.
     const auto repaint = [this] { m_view->viewport()->update(); };
-    connect(&services.data, &CollectorData::clockTicked, this, repaint);
+    connect(&services.data, &CollectorData::clockTicked, m_view, &RowListView::showTimeAgain);
     connect(&services.data, &CollectorData::stateChanged, this, repaint);
     connect(&services.data, &CollectorData::symbolLookChanged, this, repaint);
     connect(&services.data, &CollectorData::titlesBelowChanged, m_view, &RowListView::placeAgain);

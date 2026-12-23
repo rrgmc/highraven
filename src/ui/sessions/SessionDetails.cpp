@@ -633,7 +633,7 @@ void SessionDetails::show(const SessionPointer &known)
     }
     m_summarySection.setVisible(!session.summary.isEmpty());
 
-    const int repos = SessionParts::repoLines(session, SessionParts::Repos::All);
+    const int repos = SessionParts::repoLines(session, SessionParts::Repos::All, now);
     m_repos->setArrange([known, now, repos](int width, const RowStyle &style) {
         RowDrawing drawing;
         for (int i = 0; i < repos; ++i) {

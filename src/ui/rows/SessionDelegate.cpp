@@ -48,9 +48,10 @@ SessionParts::Repos reposOf(const SessionRow &row)
 }
 
 // The lines of its repositories and branches, unless the list hides them.
-int repoLines(const SessionRow &row)
+int repoLines(const SessionRow &row, Time now)
 {
-    return row.showsRepositories ? SessionParts::repoLines(row.session->session, reposOf(row)) : 0;
+    return row.showsRepositories ? SessionParts::repoLines(row.session->session, reposOf(row), now)
+                                 : 0;
 }
 
 // Its pull requests are beside the title when they have no line to be in.
@@ -136,7 +137,7 @@ int SessionDelegate::heightOf(const QModelIndex &index, int viewWidth, const Row
     const Session &session = row->session->session;
     const int small = (viewWidth < kNarrow || isTitleBelow() ? 1 : 0) +
                       (hasQuestion(session) ? 1 : 0) + (hasStep(*row) || hasSummary(*row) ? 1 : 0) +
-                      repoLines(*row);
+                      repoLines(*row, m_data.asOf());
     return 2 * kPadding + style.lineHeight() + small * style.smallLineHeight();
 }
 
@@ -388,7 +389,7 @@ void SessionDelegate::arrangeSession(RowDrawing &drawing, const SessionRow &row,
                 badge->toolTip = tr("This summary was asked for");
         }
     }
-    const int repos = repoLines(row);
+    const int repos = repoLines(row, now);
     for (int i = 0; i < repos; ++i) {
         RowLine repo = nextLine();
         repo.icon(icons::Icon::Branch, Look::SmallFaint);

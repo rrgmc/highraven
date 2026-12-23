@@ -26,6 +26,9 @@ public:
     // For another height of the same rows. What is at the top stays there.
     void placeAgain();
 
+    // Places and draws the rows again: with time alone, one can have fewer lines.
+    void showTimeAgain();
+
     QSize minimumSizeHint() const override { return {60, 40}; }
     QSize sizeHint() const override { return {320, 240}; }
 
