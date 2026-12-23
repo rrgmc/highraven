@@ -12,6 +12,8 @@ struct SessionsView: View {
     let look: BoardLook
     var selected: String?
     let change: ((inout SessionListSettings) -> Void) -> Void
+    /// Opens the form.
+    let edit: () -> Void
     @Environment(\.parts) private var parts
     @State private var touch = Touch()
     @State private var newest = Memo<Key, SessionList>()
@@ -75,10 +77,7 @@ struct SessionsView: View {
         }
     }
 
-    /// Those that these settings can show: the archived ones too, once they are there.
-    private var sessions: [Session] {
-        settings.archived ? state.data.sessions + (state.data.archived ?? []) : state.data.sessions
-    }
+    private var sessions: [Session] { state.sessions(for: settings) }
 
     private var isWithoutArchived: Bool { settings.archived && state.data.archived == nil }
 
@@ -109,7 +108,12 @@ struct SessionsView: View {
             texts.append("\(state.collector?.name ?? "") has \(what) “\(names)”.")
         }
         if isWithoutArchived { texts.append(ArchivedMissing.text) }
-        return EmptyList(title: title, texts: texts)
+        return VStack(alignment: .leading, spacing: 0) {
+            EmptyList(title: title, texts: texts)
+            if hasAny && search.isEmpty {
+                Button("Change the filter…", action: edit).buttonStyle(.bordered).padding(.horizontal, 16)
+            }
+        }
     }
 }
 

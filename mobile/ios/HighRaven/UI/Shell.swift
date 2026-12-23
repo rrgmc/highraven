@@ -25,10 +25,6 @@ extension Place {
     }
 }
 
-extension SavedView {
-    var shownName: String { name.isEmpty ? "No name" : name }
-}
-
 /// Where the buttons on the board lead.
 struct ShellActions {
     var collectors: () -> Void = {}
@@ -55,6 +51,7 @@ struct Shell: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .modifier(SessionMenus(parts: parts))
+        .modifier(ViewPages(parts: parts))
         .environment(\.parts, parts)
         .environment(\.pillLooks, parts.board.state.data.looks ?? PillLooks())
         .environment(\.symbolLook, parts.settings.symbols)
@@ -85,7 +82,7 @@ private struct PhoneLayout: View {
         TabView(selection: $look.place) {
             ForEach(Place.allCases, id: \.self) { place in
                 NavigationStack(path: path(of: place)) {
-                    BoardPage(parts: parts, actions: actions, place: place)
+                    BoardPage(parts: parts, actions: actions, place: place, hasTabs: true)
                         .saysChanges(parts)
                         .navigationDestination(for: SessionTarget.self) { _ in
                             SessionPage(parts: parts, actions: actions, hasBanner: true)
@@ -116,6 +113,8 @@ struct BoardPage: View {
     let parts: BoardParts
     let actions: ShellActions
     let place: Place
+    /// My views have their tabs here. Browse has them in its first column.
+    var hasTabs = false
     /// The ID of the session whose details are open beside it.
     var selected: String?
     /// A place that is not seen does not follow the board.
@@ -128,7 +127,10 @@ struct BoardPage: View {
             page(state, collector)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .safeAreaInset(edge: .top, spacing: 0) {
-                    LinkBanner(state: state, name: collector.name, actions: actions)
+                    VStack(spacing: 0) {
+                        LinkBanner(state: state, name: collector.name, actions: actions)
+                        if hasTabs && place == .views { ViewTabs(parts: parts) }
+                    }
                 }
                 .navigationTitle(title)
                 .navigationBarTitleDisplayMode(.inline)
@@ -141,7 +143,7 @@ struct BoardPage: View {
 
     private var view: SavedView? { parts.look.shownView(of: parts.views.views) }
 
-    private var title: String { place == .now ? place.label : view?.shownName ?? place.label }
+    private var title: String { place == .now || hasTabs ? place.label : view?.shownName ?? place.label }
 
     @ViewBuilder
     private func page(_ state: BoardState, _ collector: ShownCollector) -> some View {
@@ -156,7 +158,12 @@ struct BoardPage: View {
         } else if place == .now {
             NowPage(state: state, search: search, look: parts.look, selected: selected)
         } else if let view {
-            ViewsPage(state: state, view: view, search: search, parts: parts, selected: selected)
+            ViewsPage(
+                shown: ShownView(state: state, view: view, parts: parts, search: search, selected: selected)
+            )
+            .background {
+                if hasTabs { SwipeWatch { places in withAnimation { parts.viewDesk.show(by: places) } } }
+            }
         }
     }
 
@@ -164,18 +171,30 @@ struct BoardPage: View {
     private func toolbar(_ collector: ShownCollector) -> some ToolbarContent {
         if collector.isOneOfSeveral {
             ToolbarItem(placement: .principal) {
-                VStack {
-                    Text(title).font(.headline)
-                    Text(collector.name).font(.caption).foregroundStyle(.secondary).lineLimit(1)
-                }
-                .accessibilityElement(children: .combine)
-                .accessibilityAddTraits(.isHeader)
+                BarTitle(title: title, below: collector.name)
             }
         }
-        // The form of a view belongs before it.
+        if place == .views {
+            ToolbarItem(placement: .primaryAction) { ViewFormButton(view: view, parts: parts) }
+        }
         ToolbarItem(placement: .primaryAction) {
             Button("Collectors", systemImage: "desktopcomputer", action: actions.collectors)
         }
+    }
+}
+
+/// The title of a page, and what it is about.
+struct BarTitle: View {
+    let title: String
+    let below: String
+
+    var body: some View {
+        VStack {
+            Text(title).font(.headline)
+            Text(below).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isHeader)
     }
 }
 

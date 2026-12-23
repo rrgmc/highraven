@@ -1,0 +1,93 @@
+import Board
+import Meaning
+import SwiftUI
+import Testing
+
+@testable import HighRaven
+
+@MainActor
+@Suite struct ViewTests {
+    private let folder = URL.temporaryDirectory.appending(path: UUID().uuidString)
+
+    private final class Said { var messages: [String] = [] }
+
+    private func parts(_ said: Said = Said()) -> BoardParts {
+        BoardParts(
+            board: SampleBoard(SampleBoard.busy),
+            views: ViewList(file: folder.appending(path: "views.json"), firstName: "By project"),
+            settings: AppSettings(file: folder.appending(path: "settings.json"))
+        ) { said.messages.append($0) }
+    }
+
+    private func shown(_ parts: BoardParts) throws -> ShownView {
+        ShownView(state: parts.board.state, view: try #require(parts.views.views.views.first), parts: parts)
+    }
+
+    @Test func aTypeIsStoredByTheNameOfTheDesktop() {
+        #expect(ViewType.sessions.rawValue == SavedView.sessions)
+        #expect(ViewType.sessions.newSettings == SessionListSettings().json)
+        #expect(SavedView(id: "a", name: "A", type: "weather").knownType == nil)
+    }
+
+    @Test func aViewWithoutANameGoesByItsType() {
+        func name(_ name: String, _ type: String) -> String { SavedView(id: "a", name: name, type: type).shownName }
+        #expect(name("Mine", "sessions") == "Mine")
+        #expect(name(" ", "sessions") == "Sessions")
+        #expect(name("", "weather") == "weather")
+        #expect(name("", "") == "No name")
+    }
+
+    /// The form gets them once and changes them many times, also before it is drawn again.
+    @Test func eachChangeOfTheFormStartsFromWhatIsStored() throws {
+        let parts = parts()
+        let settings = try shown(parts).settings(SessionListSettings.self)
+        settings.wrappedValue.tasks = false
+        settings.filter.wrappedValue.choose(.project, "example/shop", .only)
+        parts.viewDesk.change {
+            $0.change("by-project") { (other: inout SessionListSettings) in other.setCollapsed("project=a", true) }
+        }
+        settings.symbols.state.wrappedValue = true
+        settings.group.wrappedValue = [.machine]
+
+        let again = ViewList(file: folder.appending(path: "views.json"), firstName: "none")
+        again.load()
+        let read = SessionListSettings(json: try #require(again.views.views.first).settings)
+        #expect(!read.tasks && read.filter.project.include == ["example/shop"])
+        #expect(read.filter.state.exclude == ["ended"], "what it had")
+        #expect(read.collapsed == ["project=a"] && read.symbols.state == true && read.group == [.machine])
+        #expect(settings.wrappedValue == SessionListSettings(json: parts.views.views.views[0].settings))
+    }
+
+    @Test func whatIsChosenHasTheNamesOfTheDesktop() {
+        #expect(FilterField.state.text(of: "needs_input") == "Needs input")
+        #expect(FilterField.state.text(of: "dreaming") == "dreaming")
+        #expect(FilterField.status.text(of: "pr_blocked") == "PR blocked")
+        #expect(FilterField.agent.text(of: "claude") == "Claude Code")
+        #expect(FilterField.project.text(of: "example/shop") == "example/shop")
+        #expect(
+            [FilterField.category, .project, .machine, .account, .agent].map { $0.text(of: "") }
+                == ["Uncategorized", "No project", "No machine", "No account", "No agent"])
+        #expect(GroupLevel.text(nil, at: 0) == "No groups" && GroupLevel.text(nil, at: 1) == "No subgroups")
+        #expect(GroupLevel.text(.machine, at: 0) == "Machine" && GroupLevel.text(.machine, at: 2) == "then Machine")
+        #expect(SessionOrder.title.direction(reversed: true) == "Z to A")
+        #expect(SessionOrder.start.direction(reversed: false) == "Newest first")
+    }
+
+    /// A tap on a notice comes while the form is open.
+    @Test func aPageMakesRoomForASession() {
+        let parts = parts()
+        parts.viewDesk.openForm("by-project")
+        parts.open(SessionTarget("claude:search"))
+        #expect(parts.viewDesk.page == nil)
+    }
+
+    @Test func saysThatAChangeIsNotStored() throws {
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try Data(#"{"version": 9}"#.utf8).write(to: folder.appending(path: "views.json"))
+        let said = Said()
+        let parts = parts(said)
+        parts.views.load()
+        parts.viewDesk.duplicate("by-project")
+        #expect(said.messages.count == 1 && said.messages[0].hasPrefix("The change to your views could not be stored"))
+    }
+}

@@ -12,6 +12,8 @@ final class BoardParts {
     let marks: SessionMarks
     let menu: MenuDesk
     let views: ViewList
+    /// Every change of my views goes through it.
+    let viewDesk: ViewDesk
     let settings: AppSettings
     let links: Links
     /// Says something once.
@@ -30,13 +32,16 @@ final class BoardParts {
         self.desk = desk
         marks = SessionMarks(board) { desk.tryAgain() }
         menu = MenuDesk(board, details: desk)
+        viewDesk = ViewDesk(views, look: look) {
+            say("The change to your views could not be stored on this device. It lasts until the app ends.")
+        }
         links = Links(say: say)
     }
 
     /// The details of a session, over the list or beside it.
     func open(_ target: SessionTarget) {
-        // A tap on a notice comes also while the page of a menu is open.
-        menu.close()
+        // A tap on a notice comes also while a page is open.
+        closePages()
         if desk.open?.target == target { return }
         look.tops[SessionPage.list] = nil
         desk.open(target)
@@ -47,11 +52,10 @@ final class BoardParts {
         open(SessionTarget(session.id, of: board.state.collector?.fingerprint))
     }
 
-    /// A change of my views, which says it when it could not be stored.
-    func changeViews(_ how: (inout SavedViews) -> Void) {
-        if !views.change(how) {
-            say("The change to your views could not be stored on this device. It lasts until the app ends.")
-        }
+    /// What is open over the board makes room for something else.
+    func closePages() {
+        menu.close()
+        viewDesk.close()
     }
 
     func change(symbols: SymbolLook) {
