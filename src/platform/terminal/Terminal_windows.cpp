@@ -100,10 +100,11 @@ std::optional<QList<TitledConsole>> consolesBeside(HWND console, HWND terminal)
         // Not the program that made it, but one that runs in this console.
         DWORD process = 0;
         GetWindowThreadProcessId(window, &process);
+        const QString id = idOf(window); // before this program is one of those in it
         const JoinedConsole joined(process);
         if (joined.error() != ERROR_SUCCESS)
             return std::nullopt;
-        consoles.append({idOf(window), JoinedConsole::title()});
+        consoles.append({id, JoinedConsole::title()});
     }
     return consoles;
 }
