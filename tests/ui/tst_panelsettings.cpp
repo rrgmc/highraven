@@ -252,6 +252,34 @@ private slots:
         QCOMPARE(lines.filterSettings().toJson(), stored.stored);
     }
 
+    // As in the settings of the app until it is chosen here, and written only then.
+    void symbolsOfOneList()
+    {
+        QVERIFY(live->connect());
+        live->data().setSymbolLook({.state = true});
+        const QJsonObject stored{{"state_as_circle", false}, {"status_as_square", "later"}};
+        const PanelSettingsDialog dialog(live->data(), SessionListSettings::fromJson(stored),
+                                         nullptr);
+        auto *state = dialog.findChild<QComboBox *>("stateLook");
+        auto *status = dialog.findChild<QComboBox *>("statusLook");
+        QVERIFY(state && status);
+        QCOMPARE(state->currentText(), "Label");
+        QCOMPARE(state->itemText(0), "As in Settings (Coloured circle)");
+        QCOMPARE(status->currentText(), "As in Settings (Label)");
+        QCOMPARE(dialog.settings().symbols, (SymbolChoice{.state = false, .status = {}}));
+
+        state->setCurrentIndex(0);
+        status->setCurrentIndex(2);
+        const QJsonObject kept = dialog.settings().toJson();
+        QVERIFY(!kept.contains("state_as_circle"));
+        QCOMPARE(kept.value("status_as_square"), QJsonValue(true));
+        QCOMPARE(SessionListSettings::fromJson(kept).symbols,
+                 (SymbolChoice{.state = {}, .status = true}));
+        status->setCurrentIndex(1);
+        QCOMPARE(dialog.settings().toJson().value("status_as_square"), QJsonValue(false));
+        live->data().setSymbolLook({});
+    }
+
     // The filter is in two tabs, and each one that has something chosen is marked.
     void tabs()
     {

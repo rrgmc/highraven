@@ -50,6 +50,7 @@ import com.rangelreale.highraven.meaning.Session
 import com.rangelreale.highraven.meaning.SessionFilter
 import com.rangelreale.highraven.meaning.SessionListSettings
 import com.rangelreale.highraven.meaning.SessionOrder
+import com.rangelreale.highraven.meaning.SymbolChoice
 import com.rangelreale.highraven.meaning.View
 import com.rangelreale.highraven.meaning.Views
 import com.rangelreale.highraven.meaning.jsonObjectOf
@@ -305,6 +306,12 @@ class ViewTabsTest {
         compose.onNodeWithText("Oldest first").assertExists()
         choose("Sort by", "Finishes soonest")
         compose.onAllNodesWithText("Direction").assertCountEquals(0)
+
+        choose("State as", "Coloured circle")
+        choose("Status as", "Label")
+        assertEquals(SymbolChoice(state = true, status = false), settings(0).symbols)
+        choose("State as", "As in the whole app (Label)")
+        assertEquals(SymbolChoice(status = false), settings(0).symbols)
 
         val switches = listOf<Pair<String, (SessionListSettings) -> Boolean>>(
             "Show the step a session works on" to { it.tasks },

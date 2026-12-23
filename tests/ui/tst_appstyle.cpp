@@ -1,6 +1,7 @@
 #include "ui/dashboard/Dashboard.h"
 #include "ui/dashboard/DashboardTabBar.h"
 #include "ui/style/AppStyle.h"
+#include "ui/style/Icons.h"
 
 #include <QCommonStyle>
 #include <QImage>
@@ -8,6 +9,7 @@
 #include <QStyleFactory>
 #include <QStyleOptionTab>
 #include <QTest>
+#include <QToolBar>
 #include <QToolButton>
 
 #include <algorithm>
@@ -159,6 +161,32 @@ private slots:
         QCOMPARE(edge(flat, QStyle::State_None).alpha(), 0);
         QCOMPARE(edge(raised, QStyle::State_None).alpha(), 255);
         QVERIFY(edge(raised, QStyle::State_On) != edge(raised, QStyle::State_None));
+    }
+
+    // The toolbar asks for the width that a button would have in the other look.
+    void widthOfAToolButton_data() { bases(); }
+    void widthOfAToolButton()
+    {
+        QFETCH(const QString, base);
+        AppStyle style;
+        style.setBaseStyle(QStyleFactory::create(base));
+        QToolBar bar;
+        bar.setStyle(&style);
+        bar.setIconSize(QSize(16, 16));
+        auto *action =
+            bar.addAction(icons::icon(icons::Icon::Branch), QStringLiteral("Fold && Branches"));
+        auto *button = qobject_cast<QToolButton *>(bar.widgetForAction(action));
+        AppStyle::setRaised(button);
+        button->setStyle(&style);
+        QStyleOptionToolButton option;
+        option.initFrom(button);
+        for (const bool hasText : {true, false, true}) {
+            bar.setToolButtonStyle(hasText ? Qt::ToolButtonTextBesideIcon : Qt::ToolButtonIconOnly);
+            const int width = AppStyle::toolButtonWidth(*button, option, hasText);
+            QCOMPARE(width, button->sizeHint().width());
+            QVERIFY(AppStyle::toolButtonWidth(*button, option, true) >
+                    AppStyle::toolButtonWidth(*button, option, false));
+        }
     }
 
 private:

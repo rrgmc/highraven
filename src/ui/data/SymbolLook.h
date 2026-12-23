@@ -1,5 +1,7 @@
 #pragma once
 
+#include <optional>
+
 namespace highraven
 {
 
@@ -10,6 +12,19 @@ struct SymbolLook {
     bool status = false;
 
     bool operator==(const SymbolLook &) const = default;
+};
+
+// What one list has in place of that. What it does not say is as in every list.
+struct SymbolChoice {
+    std::optional<bool> state;
+    std::optional<bool> status;
+
+    SymbolLook over(const SymbolLook &all) const
+    {
+        return {state.value_or(all.state), status.value_or(all.status)};
+    }
+
+    bool operator==(const SymbolChoice &) const = default;
 };
 
 } // namespace highraven

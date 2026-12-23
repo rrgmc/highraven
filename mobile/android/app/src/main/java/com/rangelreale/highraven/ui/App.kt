@@ -41,7 +41,7 @@ import kotlin.time.Duration.Companion.minutes
 import kotlinx.coroutines.launch
 
 /** What is over the board, if anything. */
-private enum class Over { Nothing, Collectors, Pair, Scan, Network, Session, NoticeQuestion, Notices, Licenses }
+private enum class Over { Nothing, Collectors, Pair, Scan, Network, Session, NoticeQuestion, Notices, Symbols, Licenses }
 
 /** Every screen, and the ways between them. */
 @Composable
@@ -56,6 +56,7 @@ fun App(app: HighRaven, link: String?, onLinkTaken: () -> Unit, target: SessionT
     val pairing by app.pairing.state.collectAsStateWithLifecycle()
 
     val views by app.views.state.collectAsStateWithLifecycle()
+    val symbols by app.settings.symbols.collectAsStateWithLifecycle()
     val details by app.session.state.collectAsStateWithLifecycle()
 
     var over by rememberSaveable { mutableStateOf(Over.Nothing) }
@@ -144,7 +145,7 @@ fun App(app: HighRaven, link: String?, onLinkTaken: () -> Unit, target: SessionT
         when (over) {
             Over.Pair -> actions.close()
             Over.Scan -> over = Over.Pair
-            Over.Notices, Over.Licenses -> over = Over.Collectors
+            Over.Notices, Over.Symbols, Over.Licenses -> over = Over.Collectors
             else -> over = Over.Nothing
         }
     }
@@ -172,7 +173,7 @@ fun App(app: HighRaven, link: String?, onLinkTaken: () -> Unit, target: SessionT
         // Each place is where it was when one comes back to it. By name, as the hash of an enum is
         // another one in each process, and what was saved would not be found again.
         Over.Nothing -> behind.SaveableStateProvider(Over.Nothing.name) {
-            CompositionLocalProvider(LocalLinks provides links) {
+            CompositionLocalProvider(LocalLinks provides links, LocalSymbolLook provides symbols) {
                 WithSessionMenu(board, app.marks, setLook = app.board::setLook) { Shell(board, shellActions, messages, views, look, types) }
             }
         }
@@ -219,6 +220,7 @@ fun App(app: HighRaven, link: String?, onLinkTaken: () -> Unit, target: SessionT
             messages = messages,
         ) {
             NoticesLine(app.notices) { over = Over.Notices }
+            MoreLine(stringResource(R.string.symbols), stringResource(R.string.symbols_about)) { over = Over.Symbols }
             MoreLine(stringResource(R.string.licenses), stringResource(R.string.licenses_about)) { over = Over.Licenses }
         }
         Over.NoticeQuestion -> NoticeQuestion(app.notices) { isRefused ->
@@ -226,6 +228,14 @@ fun App(app: HighRaven, link: String?, onLinkTaken: () -> Unit, target: SessionT
             if (isRefused) scope.launch { messages.showSnackbar(resources.getString(R.string.notices_later)) }
         }
         Over.Notices -> NoticesPage(app.notices, onBack = { over = Over.Collectors })
+        Over.Symbols -> SymbolsPage(
+            symbols,
+            onChange = { how ->
+                scope.launch { if (!app.settings.changeSymbols(how)) messages.showSnackbar(resources.getString(R.string.symbols_not_kept)) }
+            },
+            onBack = { over = Over.Collectors },
+            messages = messages,
+        )
         Over.Licenses -> LicensesPage(onBack = { over = Over.Collectors })
         Over.Scan -> ScanScreen(
             onRead = {

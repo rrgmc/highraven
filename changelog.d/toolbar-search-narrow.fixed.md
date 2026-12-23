@@ -1,0 +1,1 @@
+- On Windows and Linux, the search stays in the toolbar of a narrow window when the text is large. **Pause Updates**, **Accounts**, **Fold Branches** and **Settings** now show only their icons there, after the quick filters do, and get their names back where there is room.
