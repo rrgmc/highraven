@@ -1,41 +1,29 @@
-# Managed by personal-rules (v1.2.0); /personal-rules:check compares it with the template.
+# Managed by personal-rules (v1.4.0); /personal-rules:check compares it with the template.
 name: CI
 
-# Pull request runs are titled "PR #<number>: <title>", and the merge queue's "Merge queue: " and the
-# message of the merge, which names the pull request; an empty run-name keeps GitHub's default.
+# Pull request runs are titled "PR #<number>: <title>".
 run-name: >-
   ${{ github.event_name == 'pull_request'
   && format('PR #{0}: {1}', github.event.pull_request.number, github.event.pull_request.title)
-  || github.event_name == 'merge_group'
-  && format('Merge queue: {0}', github.event.merge_group.head_commit.message)
-  || github.event_name == 'schedule' && 'Daily, every system'
-  || github.event_name == 'workflow_dispatch' && format('Every system, by hand: {0}', github.ref_name)
-  || '' }}
+  || format('Every system, by hand: {0}', github.ref_name) }}
 
+# CI costs money, so it runs only on a pull request into master: the promotion of a batch from `next`.
+# Pull requests into next, pushes and the clock start nothing; a release tests every system on its tag.
 on:
-  push:
-    branches: [master]
   # labeled/unlabeled: the labels ci:windows, ci:macos and ci:ios each add one platform, ci:full runs
   # them all, and ci:sanitizers the sanitizers; adding or removing one re-runs CI.
   pull_request:
+    branches: [master]
     types: [opened, synchronize, reopened, labeled, unlabeled]
-  # Only for a merge queue, which this repository has off: it uses the integration branch.
-  merge_group:
-  # Once a day: every platform and app on master, as the pull request that brought its newest code tests
-  # only Linux and what its labels asked for. It blocks nobody: what it finds takes one pull request to
-  # fix. It also keeps the compiler caches of Windows and macOS fresh. It builds nothing when no code
-  # reached master in the last 26 hours.
-  schedule:
-    - cron: '23 5 * * *'
-  # Every platform, whatever changed: gh workflow run ci.yml --ref master. A release does not need it:
-  # it tests every platform on its tag.
+  # Every platform, whatever changed: gh workflow run ci.yml --ref master. Only a run on master saves
+  # compiler caches that the promotions can read.
   workflow_dispatch:
 
 permissions:
   contents: read
 
 # A new push to a pull request cancels its older run; every other run has a group of its own, because
-# a group keeps one waiting run and cancels the rest, and the full runs on master must all finish.
+# a group keeps one waiting run and cancels the rest.
 concurrency:
   group: ci-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
@@ -43,21 +31,19 @@ concurrency:
 jobs:
   # docs, version or code, and which parts changed: docs-only and version-only changes skip builds.
   # Integration branch (`integration-branch` in .github/personal-rules.yml): pull requests go into
-  # `next`, and /personal-rules:promote brings a batch of them to master in one pull request. Both build
-  # Linux, and the Android app when it changed; Windows, macOS and the iOS app only with their label
-  # (ci:windows, ci:macos, ci:ios). A push to master builds Linux, and to next nothing. The daily run, a
-  # run by hand and the label ci:full build everything.
+  # `next`, and /personal-rules:promote brings a batch of them to master in one pull request. This job
+  # fails on any other pull request into master, unless the owner gave it the label hotfix. A promotion
+  # builds Linux, and the Android app when it changed; Windows, macOS and the iOS app only with their
+  # label. A run by hand and the label ci:full build everything.
   # The variable CI_PAUSED, "on" for the repository or its organization, pauses CI
   # (/personal-rules:ci-pause): this job is skipped, and with it every other, so no runner starts and
   # CI result, skipped too, lets the merge through. A release's tag and a run by hand test as always.
   changes:
     if: vars.CI_PAUSED != 'on' || github.ref_type == 'tag' || github.event_name == 'workflow_dispatch'
-    uses: RangelReale/personal-ai-rules/.github/workflows/changes.yml@v1.2.0
+    uses: RangelReale/personal-ai-rules/.github/workflows/changes.yml@v1.4.0
     with:
-      # A push to master skips these, and a pull request builds the iOS app only with its label: it
-      # needs a macOS runner.
-      skip-after-queue: windows macos ios
-      refresh: ${{ github.event_name == 'schedule' }}
+      # Of the components, a pull request builds this one only with its label: it needs a macOS runner.
+      skip-after-queue: ios
       version-files: CMakeLists.txt
       # What no build or test reads. The installers and the archives are only made and tried by the
       # release. packaging/linux/desktop has a test. No run of this workflow uses release.yml either.
@@ -103,7 +89,7 @@ jobs:
   build:
     needs: changes
     if: needs.changes.outputs.main == 'true'
-    uses: RangelReale/personal-ai-rules/.github/workflows/cpp-ci.yml@v1.2.0
+    uses: RangelReale/personal-ai-rules/.github/workflows/cpp-ci.yml@v1.4.0
     with:
       full: ${{ needs.changes.outputs.full }}
       platforms: ${{ needs.changes.outputs.platforms }}
@@ -113,23 +99,19 @@ jobs:
       # macOS programs are without their Intel half, which the release builds.
       # They give a failed test one more try. The log still has the first: "***Failed", then "Passed".
       # A repository variable LARGE_LINUX_RUNNER, LARGE_WINDOWS_RUNNER or LARGE_MACOS_RUNNER that is
-      # "on" gives a pull request into master, which someone waits for, a larger and dearer runner. One
-      # into next gets the standard one. The name here is the one that the runner has in the
-      # organization's settings.
+      # "on" gives a pull request, which someone waits for, a larger and dearer runner. The name here is
+      # the one that the runner has in the organization's settings.
       # A pull request from a fork gets the standard ones, which cost nothing in a public repository; so
       # does its sanitizer run. It can edit this file, though: approving its run is what guards the cost.
-      # Linux and Windows use it on master too: only master saves the compiler cache, so the sooner it
-      # is done, the more of it the others find. `cache` lets both runners of a system share one. The
-      # two of Windows cannot, as they keep the repository on different drives.
-      # The daily run saves the caches of Windows and macOS, so macOS uses the standard runner there,
-      # as its minutes cost ten of Linux's.
+      # Linux and Windows use it on master too, in a run by hand. `cache` lets both runners of a system
+      # share one. The two of Windows cannot, as they keep the repository on different drives.
       matrix: >-
         [
-          {"os": "${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.base_ref == 'master' || github.ref == 'refs/heads/master') && vars.LARGE_LINUX_RUNNER == 'on' && 'linux-8core' || 'ubuntu-24.04' }}",
+          {"os": "${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository || github.ref == 'refs/heads/master') && vars.LARGE_LINUX_RUNNER == 'on' && 'linux-8core' || 'ubuntu-24.04' }}",
            "cache": "ubuntu-24.04", "preset": "linux-ci", "setup": "sh scripts/setup.sh"},
-          {"os": "${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.base_ref == 'master' || github.ref == 'refs/heads/master') && vars.LARGE_WINDOWS_RUNNER == 'on' && 'windows-8core' || 'windows-2025' }}",
+          {"os": "${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository || github.ref == 'refs/heads/master') && vars.LARGE_WINDOWS_RUNNER == 'on' && 'windows-8core' || 'windows-2025' }}",
            "preset": "windows-ci", "setup": "pwsh -File scripts/setup.ps1 && pwsh -File scripts/ci-ccache.ps1"}
-          ,{"os": "${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.base_ref == 'master') && vars.LARGE_MACOS_RUNNER == 'on' && 'macos-26-xlarge' || 'macos-26' }}",
+          ,{"os": "${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository) && vars.LARGE_MACOS_RUNNER == 'on' && 'macos-26-xlarge' || 'macos-26' }}",
            "cache": "macos-26", "preset": "macos-ci", "setup": "sh scripts/setup.sh"}
         ]
       quick-matrix: '[]'
@@ -139,29 +121,27 @@ jobs:
         ninja-build libssl-dev libgssapi-krb5-2 libdbus-1-3 libegl-dev libfontconfig1 libfreetype6
         libgl-dev libopengl-dev libxkbcommon0 fonts-dejavu-core
 
-  # The address and the thread sanitizers, on Linux, on a pull request into master that changes the
-  # group above, and on any with the label ci:sanitizers or ci:full. master runs them daily, in a
-  # workflow of their own, which also keeps their compiler cache. Their result counts in CI result.
+  # The address and the thread sanitizers, on Linux, on a pull request that changes the group above or
+  # has the label ci:sanitizers or ci:full. Their result counts in CI result.
   sanitizers:
     needs: changes
     if: >-
       github.event_name == 'pull_request'
       && (contains(fromJSON(needs.changes.outputs.groups), 'sanitizers')
-          && (github.base_ref == 'master' || needs.changes.outputs.full == 'true')
           || contains(github.event.pull_request.labels.*.name, 'ci:sanitizers'))
     uses: ./.github/workflows/sanitizers.yml
 
-  # The Android app: its unit tests, lint and a debug build, on Linux. In pull requests and pushes to
-  # master, when it or the shared cases changed, and in the daily run.
+  # The Android app: its unit tests, lint and a debug build, on Linux. When it or the
+  # shared cases changed, and in a run by hand.
   android:
     needs: changes
     if: contains(fromJSON(needs.changes.outputs.components), 'android')
-    uses: RangelReale/personal-ai-rules/.github/workflows/android-ci.yml@v1.2.0
+    uses: RangelReale/personal-ai-rules/.github/workflows/android-ci.yml@v1.4.0
     with:
       working-directory: mobile/android
 
   # The iOS app: the tests of its package, a build for the simulator with no certificate, and the app's
-  # own tests. In a pull request only with the label ci:ios or ci:full; in the daily run, always.
+  # own tests. In a pull request only with the label ci:ios or ci:full; in a run by hand, always.
   # The runner is not macos-26, whose newest Xcode is 26: this one has the version that the app is made
   # with, and warnings are errors. It is a standard runner too.
   ios:
@@ -178,7 +158,7 @@ jobs:
   changelog:
     needs: changes
     if: github.event_name == 'pull_request'
-    uses: RangelReale/personal-ai-rules/.github/workflows/changelog-check.yml@v1.2.0
+    uses: RangelReale/personal-ai-rules/.github/workflows/changelog-check.yml@v1.4.0
 
   # The only check branch protection requires. Skipped jobs pass, so jobs can be added without
   # touching the protection: list every other job in needs. Skipped itself only when CI is paused.
