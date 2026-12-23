@@ -647,6 +647,13 @@ QString SessionParts::askedInFull(const Needs &needs)
     return lines.join(u'\n');
 }
 
+QString SessionParts::failureLine(const Session &session, Time now)
+{
+    return session.state == SessionState::Error && session.failure
+               ? failureText(*session.failure, now)
+               : QString();
+}
+
 QString SessionParts::whyItCanWait()
 {
     return tr("This can wait: its work goes on meanwhile.");
@@ -968,6 +975,8 @@ QString SessionParts::statusToolTip(const Session &session, Time now)
             !waits.isEmpty())
             lines[0] += u" · "_s + waits;
     }
+    if (const QString failure = failureLine(session, now); !failure.isEmpty())
+        lines[0] += u" · "_s + failure;
     const QString status = texts::status(session);
     const QString why = statusReason(session.status);
     if (const QString left = leftToolTip(session, now); !left.isEmpty())

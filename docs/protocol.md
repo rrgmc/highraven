@@ -109,7 +109,7 @@ One hook call can make two events, such as a turn's end and the summary taken fr
 | `tool.end` | a tool finished; the heartbeat of a working session | `PostToolUse` |
 | `turn.end` | the turn ended; carries `stop_reason`, and `needs` when it ended by asking me something | `Stop` |
 | `turn.idle` | the turn ended a while ago and I have not typed since: a reminder, not a new state | `Notification` `idle_prompt` |
-| `turn.error` | the turn ended with an error | `StopFailure` |
+| `turn.error` | the turn ended with an error; carries `failure` when it is known why | `StopFailure` |
 | `subagent.start`, `subagent.end` | a subagent started, finished | `SubagentStart`, `SubagentStop` |
 | `context.compact` | the context was compacted | `PreCompact` |
 | `session.end` | the session closed; `reason` says why. `process_exit` is the watcher's own: [the agent's process is gone](watcher.md#when-the-process-ends) | `SessionEnd`, the watcher |
@@ -125,6 +125,7 @@ The other agents' events are in [other-agents.md](other-agents.md#events). `tool
 |---|---|---|
 | `stop_reason` | `turn.end` | `end_turn`, `cancelled`, `max_tokens`, `max_turn_requests`, `refusal` or `error` (the Agent Client Protocol's names, plus `error`) |
 | `needs` | `input.required`, `turn.end` | `reason` (`approval`, `plan`, `question`, `confirmation`, `auth`, `other`; an agent's own are prefixed, such as `claude:elicitation`), `message` (the question), `tool`, `subagent_id`, and `can_wait`, `true` on a `turn.end` when the agent does not stop for the answer ([below](#questions-that-can-wait)). Also `options` and `questions` ([below](#questions)) |
+| `failure` | `turn.error`, `turn.end` | [why the turn failed](#why-a-turn-failed) |
 | `tool` | `tool.start`, `tool.end` | the tool's name, as the agent has it |
 | `worry_after_ms` | `tool.start` | for how long silence after it means nothing, when the agent says how long it waits for the tool. Between 1 s and 1 h. The watcher adds what the agent needs beyond its own limit |
 | `repos` | any but `session.end` | the repositories the session works in ([watcher.md](watcher.md#repositories)): `[{"dir", "repo", "branch", "head_sha", "touched_at", "worktree"}]`, at most 10. `worktree` is `true` for a git worktree, and left out for a main checkout |
@@ -155,6 +156,23 @@ What can be in `unreadable`; a name that is not known is shown as it is:
 | `tokens` | `tokens`, or what is new in them |
 | `steps` | that a turn was broken off, for an agent whose hooks do not say it |
 | `account` | `account_id`, unless it was known before |
+
+#### Why a turn failed
+
+`failure` is `{"reason", "limit", "until"}`. It is left out when the agent does not say why, or says something that the watcher does not know. The agent's own message is never sent. `GET /sessions` gives it while the state is `error`, and [a notice](#the-live-stream) of the kind `error` carries it.
+
+| `reason` | |
+|---|---|
+| `limit` | the account has used up what its plan allows. `limit` says which part, when it is known: `five_hours`, `week`, or `model_week` for the weekly limit of one model. `until` is when it is over |
+| `too_many` | too many requests in a short time |
+| `sign_in` | the agent's sign-in does not work |
+| `billing` | the payment, or the account is on hold |
+| `server` | the model's server failed or had too much to do |
+| `model` | the model is not there, or not for this account |
+| `too_long` | the reply was longer than it may be |
+| `refused` | the server took the request for a wrong one |
+
+A reason that is not known is shown as none. The UI writes the time in its own zone, and "over since" once it has passed. A limit that is over does not change the state: the session waits for me to go on.
 
 The question, the steps and the summary are cleaned the same way on both sides: runs of white space become one space, the ends are trimmed, and a longer line is cut to 300 characters, ending in "…". The watcher also cuts any absolute local path in them to its last part.
 

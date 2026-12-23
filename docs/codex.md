@@ -61,7 +61,7 @@ Every hook has `session_id`, `transcript_path`, `cwd` and `model`, and all but `
 - **An approval does not say which call it is about.** It has no `tool_use_id`, only the same `tool_name` and `command` as the call. The transcript gets the calls' outputs, and then a `token_count`, once all calls of that reply are over, declined ones too (stand-in).
 - **A question does not stop the turn.** The tool returns at once, so its `PostToolUse` is no answer. In the app the agent then waited with a tool of its own, and over the app server the turn ended with the question still open.
 - **The answer is a `UserPromptSubmit`** that begins with `<send_user_message_question_reply>`. In the app it had the `turn_id` of the running turn. It is neither a new turn nor a title.
-- **A failed request does not say whether the turn is over.** The transcript does: `task_complete` with the `turn_id` and an `error`, such as `usage_limit_exceeded` (stand-in). `codex exec` ends the session right after it, so there the error is often not seen.
+- **A failed request does not say whether the turn is over.** The transcript does: `task_complete` with the `turn_id` and an `error`, such as `usage_limit_exceeded` (stand-in). That one is shown as a usage limit, without the time when it is over. `codex exec` ends the session right after it, so there the error is often not seen.
 - Codex's own worktrees are in `worktrees/<id>/<project>` of `CODEX_HOME` (stand-in).
 - `permission_mode` was `default` everywhere, in plan mode too.
 

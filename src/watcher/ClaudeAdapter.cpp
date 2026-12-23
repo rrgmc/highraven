@@ -8,6 +8,7 @@
 
 #include <QDir>
 #include <QFileInfo>
+#include <QHash>
 #include <QJsonArray>
 #include <QRegularExpression>
 
@@ -394,6 +395,11 @@ std::optional<AgentEvent> readClaudeEvent(const HandOver &handOver)
                 event.runningSubagents = subagents;
         }
         break;
+    case EventType::TurnError:
+        event.failure = claudeFailure(input.value("error"_L1).toString());
+        // Only the transcript says which limit it was, and until when.
+        read.failureReasonInTranscript = !event.failure || event.failure->reason == "too_many"_L1;
+        break;
     case EventType::SubagentStart:
     case EventType::SubagentEnd:
         event.subagentType = input.value("agent_type"_L1).toString();
@@ -406,6 +412,25 @@ std::optional<AgentEvent> readClaudeEvent(const HandOver &handOver)
         break;
     }
     return read;
+}
+
+std::optional<Failure> claudeFailure(const QString &error)
+{
+    static const QHash<QString, QString> reasons{
+        {u"rate_limit"_s, u"too_many"_s}, // also a limit of the plan, which the transcript tells
+        {u"authentication_failed"_s, u"sign_in"_s},
+        {u"oauth_org_not_allowed"_s, u"sign_in"_s},
+        {u"cloud_credential_error"_s, u"sign_in"_s},
+        {u"account_on_hold"_s, u"billing"_s},
+        {u"billing_error"_s, u"billing"_s},
+        {u"server_error"_s, u"server"_s},
+        {u"model_not_found"_s, u"model"_s},
+        {u"max_output_tokens"_s, u"too_long"_s},
+        {u"invalid_request"_s, u"refused"_s}};
+    const auto reason = reasons.constFind(error);
+    if (reason == reasons.cend())
+        return std::nullopt;
+    return Failure{.reason = *reason, .limit = {}, .until = {}};
 }
 
 } // namespace highraven

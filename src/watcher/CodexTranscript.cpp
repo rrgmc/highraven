@@ -76,8 +76,12 @@ void addLine(const QByteArray &line, TranscriptKind, TranscriptRead &read)
     else if (event == "token_count"_L1) // null when it has no counts
         read.check.expect(Reading::Tokens, info.isNull(),
                           u"a token_count in the transcript has no info"_s);
-    else if (event == "task_complete"_L1 && payload.value("error"_L1).isObject())
+    else if (event == "task_complete"_L1 && payload.value("error"_L1).isObject()) {
         read.failedTurn = payload.value("turn_id"_L1).toString();
+        if (payload["error"_L1]["codex_error_info"_L1] == "usage_limit_exceeded"_L1)
+            read.failure =
+                Failure{.reason = QString::fromLatin1(kFailureLimit), .limit = {}, .until = {}};
+    }
 }
 
 } // namespace

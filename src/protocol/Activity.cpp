@@ -44,6 +44,8 @@ QJsonObject Activity::toJson() const
     put(json, "detail"_L1, detail);
     put(json, "question"_L1, question);
     put(json, "reason"_L1, reason);
+    if (failure)
+        json.insert("failure"_L1, failure->toJson());
     if (status.kind != SessionStatus::Kind::Unknown)
         json.insert("status"_L1, status.toJson());
     put(json, "subagents"_L1, qint64(subagents));
@@ -72,6 +74,8 @@ Activity Activity::fromJson(const QJsonObject &json)
     activity.detail = json.value("detail"_L1).toString();
     activity.question = json.value("question"_L1).toString();
     activity.reason = json.value("reason"_L1).toString();
+    if (json.value("failure"_L1).isObject())
+        activity.failure = Failure::fromJson(json.value("failure"_L1).toObject());
     activity.status = SessionStatus::fromJson(json.value("status"_L1).toObject());
     activity.subagents = json.value("subagents"_L1).toInt();
     activity.waitPr = json.value("wait_pr"_L1).toString();

@@ -85,6 +85,9 @@ public:
     // What it asks, in one line, and with the answers to choose from. Empty for an approval.
     static QString askedLine(const Needs &needs);
     static QString askedInFull(const Needs &needs);
+    // Why its last turn failed: "5-hour limit, resets at 07:00". Empty when it did not, or when it
+    // is not known.
+    static QString failureLine(const Session &session, Time now);
     // Of a question that the session goes on without.
     static QString whyItCanWait();
     // Why the state is thought to be so: "Known from Stop", or what a guess is made from.

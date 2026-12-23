@@ -251,7 +251,10 @@ QVariant ActivityModel::data(const QModelIndex &index, int role) const
         const QString text = u"%1 %2, %3"_s.arg(texts::clock(row->entry.time), row->entry.title,
                                                 texts::notice(row->entry));
         const QString asked = askedText(row->entry.reason, row->entry.question).simplified();
-        const QString about = asked.isEmpty() ? statusReason(row->entry.status) : asked;
+        const QString about = !asked.isEmpty() ? asked
+                              : row->entry.failure
+                                  ? failureText(*row->entry.failure, row->entry.time)
+                                  : statusReason(row->entry.status);
         return about.isEmpty() ? text : text + u": "_s + about;
     }
     return u"%1 %2, %3 %4"_s.arg(texts::clock(row->entry.time), row->entry.title,

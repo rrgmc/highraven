@@ -256,7 +256,8 @@ QList<Event> events(Time now)
         made.start(now - 6h);
         made.turn(now - 6h, now - 350min);
         made.work(now - 25min, now - 20min);
-        made.add(EventType::TurnError, now - 19min).reason = u"overloaded"_s;
+        made.add(EventType::TurnError, now - 19min).failure =
+            Failure{.reason = u"limit"_s, .limit = u"five_hours"_s, .until = now + 95min};
         made.tokens(189000);
     }
     {

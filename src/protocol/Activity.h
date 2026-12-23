@@ -32,9 +32,10 @@ struct Activity {
     // "conflict", "changes_requested"), that its work in the background went quiet ("quiet"),
     // or a notice's kind.
     QString detail;
-    QString question;     // for Notice: what the session waited on, when it asked something
-    QString reason;       // for Notice: what it waited for, as Needs::reason has it
-    SessionStatus status; // for a Notice that tells of it
+    QString question; // for Notice: what the session waited on, when it asked something
+    QString reason;   // for Notice: what it waited for, as Needs::reason has it
+    std::optional<Failure> failure; // for Notice: why the turn failed
+    SessionStatus status;           // for a Notice that tells of it
     // What a Background entry waits on.
     int subagents = 0;
     QString waitPr;
