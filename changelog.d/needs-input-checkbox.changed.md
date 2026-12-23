@@ -1,1 +1,0 @@
-- **Needs input first** is now a switch beside **Sort by** in the settings of a session list, on the desktop and in the Android app. The other sessions can then have any order. Saved lists keep the order that they had.

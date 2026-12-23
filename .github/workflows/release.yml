@@ -9,7 +9,8 @@ name: Release
 # The repository writes this file itself (`custom` in .github/personal-rules.yml), for the signing.
 # The rest comes from RangelReale/personal-ai-rules, by tag, as it is the same author's. Every other
 # action is pinned to a commit, and no job here reads a cache, which runs of other branches could have
-# written: what these jobs build is signed and published.
+# written: what these jobs build is signed and published. cpp-release.yml downloads Qt each time, as
+# .github/personal-rules.yml has an `integration-branch`.
 #
 # The builds use the larger runners, unless the repository variable RELEASE_LARGE_LINUX_RUNNER,
 # RELEASE_LARGE_WINDOWS_RUNNER or RELEASE_LARGE_MACOS_RUNNER is "off". The names linux-8core and
@@ -29,13 +30,13 @@ concurrency:
 
 jobs:
   check:
-    uses: RangelReale/personal-ai-rules/.github/workflows/release-check.yml@v1.4.0
+    uses: RangelReale/personal-ai-rules/.github/workflows/release-check.yml@v1.8.0
     with:
       version-files: CMakeLists.txt
 
   windows:
     needs: check
-    uses: RangelReale/personal-ai-rules/.github/workflows/cpp-release.yml@v1.4.0
+    uses: RangelReale/personal-ai-rules/.github/workflows/cpp-release.yml@v1.8.0
     with:
       version: ${{ needs.check.outputs.version }}
       # windows-2022 has NSIS, which makes the setup; the larger runner gets it from ci-nsis.ps1.
@@ -330,7 +331,7 @@ jobs:
     needs: [check, windows, linux, macos-sign, android-sign, ios]
     permissions:
       contents: write
-    uses: RangelReale/personal-ai-rules/.github/workflows/release-publish.yml@v1.4.0
+    uses: RangelReale/personal-ai-rules/.github/workflows/release-publish.yml@v1.8.0
     with:
       tag: ${{ needs.check.outputs.tag }}
       version: ${{ needs.check.outputs.version }}
