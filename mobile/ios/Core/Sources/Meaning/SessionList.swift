@@ -1,0 +1,212 @@
+import Foundation
+
+/// A view of the sessions, line by line. What is in a collapsed group has no line.
+public struct SessionList: Hashable, Sendable {
+    public var rows: [Row]
+    /// How many sessions there are, also in the collapsed groups.
+    public var count: Int
+    public var needsInput: Int
+
+    public enum Row: Hashable, Sendable, Identifiable {
+        /// With how many groups it is in.
+        case session(Session, depth: Int)
+        case group(GroupRow)
+
+        /// The same for as long as the row stands for the same thing, and no other row has it.
+        public var id: String {
+            switch self {
+            case .session(let session, _): session.id
+            // No session's ID begins like this.
+            case .group(let group): "/" + group.path
+            }
+        }
+
+        /// How many groups it is in.
+        public var depth: Int {
+            switch self {
+            case .session(_, let depth): depth
+            case .group(let group): group.depth
+            }
+        }
+    }
+
+    public struct GroupRow: Hashable, Sendable {
+        /// How many groups it is in.
+        public var depth: Int
+        public var level: GroupLevel
+        /// What the level has for its sessions: "example/shop", "needs_input".
+        public var value: String
+        public var label: String
+        /// Of a category; empty otherwise.
+        public var colour: String
+        /// Of the groups down to it: its name in the settings' `collapsed` and `pinned`.
+        public var path: String
+        public var count: Int
+        public var needsInput: Int
+        public var stuck: Int
+        public var isCollapsed: Bool
+        public var isPinned: Bool
+    }
+
+    /// Which of the sessions show now, in which groups and in which order. The same rule as on the
+    /// desktop, which `tests/cases/view.json` compares. The categories give the groups my own order. The
+    /// search comes after the filter, and is never saved with a view.
+    public init(
+        _ sessions: some Collection<Session>, categories: Categories, settings: SessionListSettings, now: Instant,
+        search: SessionSearch = SessionSearch()
+    ) {
+        let shown = sessions.filter {
+            (settings.archived || !$0.isArchived) && settings.filter.matches($0, now: now) && search.matches($0)
+        }
+        count = shown.count
+        needsInput = shown.count { $0.state == .needsInput }
+        let groups = Groups(settings: settings, categories: categories)
+        rows = groups.rows(of: shown.ordered(by: settings, now: now), depth: 0, path: "")
+    }
+}
+
+extension [Session] {
+    fileprivate func ordered(by settings: SessionListSettings, now: Instant) -> [Session] {
+        // By a number or by a text, and each worked out once.
+        let keys = map { session -> (number: Int, letters: Letters) in
+            let number =
+                switch settings.order {
+                case .needsInput: needsInputRank(session)
+                // What is certain goes before a guess.
+                case .status: 2 * session.status.kind.rank + (session.mayNeedInput ? 1 : 0)
+                case .finish: session.millisecondsLeft(now: now) ?? .max
+                case .lastActivity: -session.lastEventAt.orOldest.milliseconds
+                case .start: -session.startedAt.orOldest.milliseconds
+                case .title: 0
+                }
+            return (number, Letters(ignoringCase: settings.order == .title ? session.title : ""))
+        }
+        return indices.sorted { a, b in
+            // Only the order itself is turned round, never what decides between two that are alike.
+            if keys[a] != keys[b] { return (keys[a] < keys[b]) != settings.isReversed }
+            let (aLast, bLast) = (self[a].lastEventAt.orOldest, self[b].lastEventAt.orOldest)
+            return aLast == bLast ? self[a].id < self[b].id : aLast > bLast
+        }.map { self[$0] }
+    }
+}
+
+private func needsInputRank(_ session: Session) -> Int {
+    if session.mayNeedInput { return 1 }  // after what is certain
+    if session.asksMeanwhile { return 2 }
+    return switch session.state {
+    case .needsInput: 0
+    case .ended: 4
+    default: 3
+    }
+}
+
+private struct Groups {
+    let settings: SessionListSettings
+    let collapsed: Set<String>
+    let pinned: Set<String>
+    let categoryRanks: [Int: Int]
+
+    init(settings: SessionListSettings, categories: Categories) {
+        self.settings = settings
+        collapsed = Set(settings.collapsed)
+        pinned = Set(settings.pinned)
+        categoryRanks = Dictionary(
+            categories.categories.enumerated().map { ($1.id, $0) }, uniquingKeysWith: { $1 })
+    }
+
+    func rows(of sessions: [Session], depth: Int, path: String) -> [SessionList.Row] {
+        guard depth < settings.group.count else { return sessions.map { .session($0, depth: depth) } }
+        let level = settings.group[depth]
+        // By the exact letters of the value, which two groups can have the same label for.
+        let groups = Dictionary(grouping: sessions) { Letters(level.value(of: $0)) }.map { value, members in
+            let row = row(level, members, depth: depth, outer: path)
+            let order = (row.isPinned ? 0 : 1, rank(row, members[0]), Letters(ignoringCase: row.label), value)
+            return (order: order, row: row, members: members)
+        }
+        var rows: [SessionList.Row] = []
+        for group in groups.sorted(by: { $0.order < $1.order }) {
+            rows.append(.group(group.row))
+            if !group.row.isCollapsed { rows += self.rows(of: group.members, depth: depth + 1, path: group.row.path) }
+        }
+        return rows
+    }
+
+    private func row(_ level: GroupLevel, _ members: [Session], depth: Int, outer: String) -> SessionList.GroupRow {
+        let value = level.value(of: members[0])
+        // "project=example%2Fshop/machine=laptop"
+        let path = (outer.isEmpty ? "" : outer + "/") + level.rawValue + "=" + percentEncoded(value)
+        return SessionList.GroupRow(
+            depth: depth, level: level, value: value, label: level.label(of: members[0]),
+            colour: level == .category ? members[0].category.colour : "", path: path, count: members.count,
+            needsInput: members.count { $0.state == .needsInput }, stuck: members.count(where: \.isStuck),
+            isCollapsed: collapsed.contains(path), isPinned: pinned.contains(path))
+    }
+
+    /// Among the groups of its level, before their letters.
+    private func rank(_ row: SessionList.GroupRow, _ member: Session) -> Int {
+        switch row.level {
+        // Mine, then those that are not in my list, and Uncategorized last.
+        case .category: member.category.id == 0 ? .max : categoryRanks[member.category.id] ?? .max - 1
+        case .status: member.status.kind.rank
+        case .state: member.state.asSeen.rank
+        // One that needs input goes first, and the one without a name last.
+        case .project, .machine, .account, .agent: (row.needsInput > 0 ? 0 : 2) + (row.value.isEmpty ? 1 : 0)
+        }
+    }
+}
+
+extension GroupLevel {
+    fileprivate func value(of session: Session) -> String {
+        switch self {
+        case .category: session.category.name
+        case .project: session.project
+        case .machine: session.machine
+        case .account: session.account
+        case .status: session.status.kind.rawValue
+        case .state: session.state.asSeen.rawValue
+        case .agent: session.agent
+        }
+    }
+
+    fileprivate func label(of session: Session) -> String {
+        let value = value(of: session)
+        return switch self {
+        case .category: value.isEmpty ? Texts.uncategorized : value
+        case .project: value.isEmpty ? "(no project)" : value
+        case .machine: value.isEmpty ? "(no machine)" : value
+        case .account: value.isEmpty ? "(no account)" : value
+        case .status: Texts.status(session.status.kind)
+        case .state: Texts.state(session.state)
+        case .agent: Texts.agent(value)
+        }
+    }
+}
+
+extension SessionState {
+    /// What needs me first.
+    var rank: Int {
+        switch self {
+        case .needsInput: 0
+        case .error: 1
+        case .working: 2
+        case .background: 3
+        case .ready: 4
+        case .idle: 5
+        case .ended: 6
+        case .unknown: 7
+        }
+    }
+}
+
+/// UTF-8, with all but A-Z a-z 0-9 - . _ ~ as %XX.
+private func percentEncoded(_ text: String) -> String {
+    var encoded = ""
+    for byte in text.utf8 {
+        if isLetter(byte) || isDigit(byte) || "-._~".utf8.contains(byte) {
+            encoded.unicodeScalars.append(Unicode.Scalar(byte))
+        } else {
+            encoded += "%" + hexText([byte]).uppercased()
+        }
+    }
+    return encoded
+}

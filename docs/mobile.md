@@ -359,7 +359,11 @@ The same as V2 and V3, on the iPad, with [browse](#tablet-browse) and [board](#t
    - **The tests of `Core`** find `tests/cases` with `SharedCases`, in `Core/Tests/Support`. They also fail when `Meaning` imports more than Foundation and CryptoKit, or `Board` a toolkit for screens.
    - **The icon** is `AppIcon.icon`, a file of Icon Composer with the shapes of `AppPicture.cpp` as SVG. The system makes its tinted and clear looks.
    - **The version** comes from `VERSION`, which `version.sh` turns into Xcode's settings. A prerelease has the build number of its version. The whole text, such as 1.2.3-rc.1, is `HighRavenVersion` in the `Info.plist`.
-2. **The meaning:** the wire types, filter, groups, order, texts, links, pairing number, tasks, feed and hours. The tests run every file of `tests/cases`, those of `mobile` too, and refuse a key that they do not know.
+2. **The meaning:** the wire types, filter, groups, order, texts, links, pairing number, tasks, feed and hours. The tests run every file of `tests/cases`, those of `mobile` too, and refuse a key that they do not know. **Built** (December 2026): the module `Meaning`, with the names of the Android package, and its tests in `MeaningTests`. No screen uses it yet, and it has not run on an iPad.
+   - **Three types have other names,** as Swift, SwiftUI or the system's headers use those of Android: `OwnCategory`, `SessionTask` and `SavedView`. `NoticeText` is here too, not with the notifications.
+   - **The JSON reader** is its own, in `JSON.swift`. `JSONSerialization` refuses a whole answer for half an emoji in one text, and of two equal keys it keeps the first. Qt and Android keep the last. A view's settings keep what was read in `stored`, and write it back.
+   - **Times** are an `Instant`, in whole milliseconds, and days a `LocalDate`. No text comes from a formatter, a calendar or a locale of the system, and a test looks for those. Only the values in a filter's form are in the order of the user's language.
+   - **A new file of cases** needs a suite in `MeaningTests/Cases` and a place in the list of `SharedCasesTests`, which fails without it.
 3. **The connection and pairing:** the client that accepts one key, the live stream, the last copy on disk, the scanner, the digits, a typed address, and the list of collectors. From the [checks](platforms.md#ios):
    - both forms of the server trust challenge are answered, the session's and the task's, as `bytes(for:)` uses the second;
    - the stream's own time limit is longer than the 25 s between the collector's comments;

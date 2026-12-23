@@ -1,6 +1,28 @@
 import Foundation
+import Meaning
 import TestSupport
 import Testing
+
+/// The test of a file of cases, which runs every case that the file has.
+protocol CasesSuite {
+    static var file: String { get }
+    static func cases() throws -> [SharedCase]
+}
+
+private let suites: [any CasesSuite.Type] = [
+    CheckLinkCases.self, FeedCases.self, HoursCases.self, HoursSettingsCases.self, LinkCases.self, NowCases.self,
+    PairingCases.self, PairingLinkCases.self, SearchCases.self, SessionCases.self, StatusCases.self, TaskCases.self,
+    TextCases.self, TimesCases.self, ViewCases.self,
+]
+
+extension SharedCase {
+    /// Fails with the name of the case and with what differs.
+    func expect(_ actual: JSON, sourceLocation: SourceLocation = #_sourceLocation) {
+        if let difference = difference(to: actual) {
+            Issue.record(Comment(rawValue: difference), sourceLocation: sourceLocation)
+        }
+    }
+}
 
 @Suite struct SharedCasesTests {
     @Test func theFolderIsTheRepositorys() {
@@ -8,10 +30,29 @@ import Testing
         #expect(!SharedCases.files().isEmpty)
     }
 
+    /// None is left out on a phone.
+    @Test func everyFileHasItsTest() throws {
+        let files = SharedCases.files().map { $0.path.dropFirst(SharedCases.folder.path.count + 1) }
+        #expect(Set(files.map(String.init)) == Set(suites.map { $0.file }))
+        #expect(Set(suites.map { $0.file }).count == suites.count)
+        for suite in suites { #expect(try !suite.cases().isEmpty) }
+    }
+
+    /// The reader of this package reads the files as the system's does.
     @Test(arguments: SharedCases.files())
-    func aFileHasCases(_ file: URL) throws {
-        let content = try JSONSerialization.jsonObject(with: Data(contentsOf: file)) as? [String: Any]
-        let cases = try #require(content?["cases"] as? [Any])
-        #expect(!cases.isEmpty)
+    func theFileIsReadAsTheSystemReadsIt(_ file: URL) throws {
+        func json(_ value: Any) throws -> JSON {
+            switch value {
+            case is NSNull: .null
+            case let value as NSNumber where CFGetTypeID(value) == CFBooleanGetTypeID(): .bool(value.boolValue)
+            case let value as NSNumber:
+                CFNumberIsFloatType(value) ? .number(value.doubleValue) : .integer(value.intValue)
+            case let value as String: .text(value)
+            case let value as [Any]: .list(try value.map(json))
+            default: .object(try #require(value as? [String: Any]).mapValues(json))
+            }
+        }
+        let data = try Data(contentsOf: file)
+        #expect(try jsonObject(of: data).map(JSON.object) == json(JSONSerialization.jsonObject(with: data)))
     }
 }
