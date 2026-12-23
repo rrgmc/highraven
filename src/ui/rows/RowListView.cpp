@@ -35,6 +35,12 @@ RowListView::RowListView(RowModel *model, RowDelegate *delegate, QWidget *parent
     connect(model, &RowModel::updated, this, &RowListView::restore);
 }
 
+void RowListView::showTimeAgain()
+{
+    scheduleDelayedItemsLayout();
+    viewport()->update();
+}
+
 void RowListView::remember()
 {
     m_wasReset = false;
