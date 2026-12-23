@@ -1,0 +1,1 @@
+- The session list no longer keeps every pull request of a long session. A merged or closed one leaves it a day after the session last used it, and one whose state is not known after three days. Open ones stay, and the details show them all. The Android app does the same.
