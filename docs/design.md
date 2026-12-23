@@ -483,7 +483,7 @@ Each dashboard is a JSON file in the app's own folder, `ui/dashboards/<id>.json`
           "settings": {
             "filter": { "state": { "exclude": ["ended"] }, "category": { "include": ["Work"] } },
             "dashboard_filter": false, // only in a panel that does without the dashboard's
-            "state_as_circle": true, "status_as_square": false, // only where not as in ui/config.json
+            "state_as_circle": true, "status_as_square": false, // only when chosen for this list
             "group": ["project"], "order": "needs_input", "summaries": true } } },
       { "type": "tabs", "current": 0, "tabs": [
           { "title": "Activity", "node": { "type": "cell", "panel": { "id": "…", "type": "activity", "settings": {} } } },

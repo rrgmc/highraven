@@ -51,7 +51,7 @@ data class SessionListSettings(
     val context: Boolean = true,
     /** How long ago it was active. On the desktop also how long it worked, which no row here has. */
     val times: Boolean = true,
-    /** How the state and the status show. Written only where it is not as in the whole app. */
+    /** How the state and the status show. Written only when it was chosen for this view. */
     val symbols: SymbolChoice = SymbolChoice(),
     val archived: Boolean = false,
     /** The paths of groups; the newest last. */

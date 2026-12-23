@@ -72,7 +72,7 @@ struct SessionListSettings {
     bool pulls = true;
     bool context = true; // how full its context is
     bool times = true;   // how long it worked, and how long ago it was active
-    // Written only when it is not as in the settings of the app: {"state_as_circle": true,
+    // Written only when it was chosen for this list: {"state_as_circle": true,
     // "status_as_square": false}.
     SymbolChoice symbols;
     bool archived = false;

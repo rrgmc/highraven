@@ -252,7 +252,7 @@ private slots:
         QCOMPARE(lines.filterSettings().toJson(), stored.stored);
     }
 
-    // As in the settings of the app, and written only when it is not.
+    // As in the settings of the app until it is chosen here, and written only then.
     void symbolsOfOneList()
     {
         QVERIFY(live->connect());
