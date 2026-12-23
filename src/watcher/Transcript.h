@@ -65,7 +65,7 @@ enum class TranscriptKind {
     Subagent
 };
 
-// A step of a transcript whose agent numbers them.
+// A step of a transcript, by its number, or by its time in ms where the agent does not number them.
 struct TranscriptStep {
     enum class End {
         BrokenOff, // by me
@@ -74,6 +74,7 @@ struct TranscriptStep {
     };
     qint64 number = 0;
     End end = End::Other;
+    QDateTime written = {}; // when the line says so itself
 };
 
 // How one agent writes its transcripts.
@@ -85,6 +86,8 @@ struct TranscriptFormat {
     // The step that a whole line is, or null for an agent whose hooks say when a turn is broken
     // off.
     std::optional<TranscriptStep> (*stepOf)(const QByteArray &line) = nullptr;
+    // The agent writes lines of other kinds behind its steps, so the last step can be further back.
+    bool stepsAreBetweenOthers = false;
 };
 
 // The last line of a transcript, and when it was written.

@@ -111,12 +111,13 @@ void BrokenTurns::looked(const QString &key, const QString &event,
                                             m_options.most.count());
     silence->next = now + pause;
     if (end && session && end->step && isBrokenOff(*session, *end->step)) {
-        if (end->written.msecsTo(QDateTime::currentDateTimeUtc()) >= m_options.settle.count()) {
+        const QDateTime written = end->step->written.isValid() ? end->step->written : end->written;
+        if (written.msecsTo(QDateTime::currentDateTimeUtc()) >= m_options.settle.count()) {
             qCInfo(watcherLog).noquote()
                 << session->id.first(std::min<qsizetype>(session->id.size(), 8))
                 << ": its turn was broken off";
             m_silences.erase(silence);
-            m_queues.breakOffTurn(key, event, end->written);
+            m_queues.breakOffTurn(key, event, written);
             setTimer();
             return;
         }

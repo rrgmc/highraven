@@ -17,7 +17,7 @@ add_dependencies(tst_summaries fake_claude)
 highraven_add_test(tst_accountids SOURCES tst_accountids.cpp LIBRARIES highraven_watcher_core)
 add_dependencies(tst_accountids fake_claude)
 # Through to what the collector makes of it.
-foreach(test tst_antigravitysessions tst_codexsessions tst_liveness)
+foreach(test tst_antigravitysessions tst_claudesessions tst_codexsessions tst_liveness)
     highraven_add_test(${test}
         SOURCES ${test}.cpp
         LIBRARIES highraven_watcher_core highraven_collector_core)
