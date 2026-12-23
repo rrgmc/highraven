@@ -275,11 +275,20 @@ The collector could ask Apple to wake the app, with no ntfy. That needs a paid d
 
 ## Updates
 
-The Android app tells when a newer version is out, from the same `update.json` as [the desktop](design.md#updates). The iOS app does not do it yet.
+The apps tell when a newer version is out, from the same `update.json` as [the desktop](design.md#updates).
 
-- **It asks when the app is opened,** once a day at most, and never from the background service. A check that fails counts for that day and is silent. A build without a version (0.0.0) never asks by itself.
+- **It asks when the app is opened,** once a day at most, and never from the background service, or on iOS while the app is closed. A check that fails counts for that day and is silent. A build without a version (0.0.0) never asks by itself.
 - **The notice shows over the board,** with **Download**, which opens the APK in the browser, and **Later**. Either one ends the notice for that version.
 - **Collectors > Updates** has the version, the switch and **Check now**. A newer version stays there after Later.
+
+Two things differ on iOS:
+
+- **The button opens the page of the release,** not a file, and is called **Open its page**. A device takes an `.ipa` only once it is signed, so the browser cannot install it.
+- **Only a release with the app counts:** one whose `assets` in `update.json` have an entry `ios`. Releases have no iOS app until V4 is done, and no such entry until then. **Check now** then says that there is no newer version of this app.
+
+The request has the version of the app and nothing else about the device, the user or the collector. On iOS the app also replaces the list of the device's languages, which the system would send. It follows redirects only to `https`, and gives up after 15 seconds or 1 MB. It needs no exception from App Transport Security, and the app has no privacy manifest to change.
+
+On iOS the rules are in `Release.swift` of `Meaning`, and the check is `Updates` with `ManifestSource` in `Board`. The scheme sets `HIGHRAVEN_NO_SYSTEM` for the app's tests, so that they never ask the network.
 
 ## One meaning, three languages
 
@@ -448,7 +457,7 @@ Done when every shared case passes; when Now and "By project" show on the iPad w
    - **A list holds still** while one of its menus is open, as under a finger (`Touch`).
 8. **Views of one's own:** adding, renaming, moving, duplicating and deleting them, with the form for the sessions' filter, groups and order. In browse they are in the first column.
 9. **The other types:** activity, notifications and hours, each with its settings.
-10. **Board,** with its setting that keeps the screen on. Then an hour each with the board open and still, with the board open and sessions changing, and with the screen on without the app, for the charge that each costs. When the app costs much more than the screen alone, that is fixed before V4 is done. At the end, the release gets the app: what pull request 207 added comes back, with a changelog entry for all that the app can do.
+10. **Board,** with its setting that keeps the screen on. Then an hour each with the board open and still, with the board open and sessions changing, and with the screen on without the app, for the charge that each costs. When the app costs much more than the screen alone, that is fixed before V4 is done. At the end, the release gets the app: what pull request 207 added comes back, with a changelog entry for all that the app can do. `update-assets` in `release.yml` then also needs the line `ios highraven-[0-9]*-ios-unsigned.ipa`, or no installed app tells of a [newer version](#updates).
 
 Done when every setting of a desktop panel, of each type, gives the same list on the iPad, and when what the board costs is written in [platforms.md](platforms.md#ios).
 

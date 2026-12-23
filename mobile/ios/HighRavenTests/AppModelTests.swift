@@ -97,6 +97,36 @@ struct AppModelTests {
         #expect(model.message?.contains("not paired") == true)
     }
 
+    /// Only when it comes to the front, and never in these tests: the scheme says so to the app.
+    @Test func asksForUpdatesWhenItIsOpened() async throws {
+        let file = URL.temporaryDirectory.appending(path: "\(UUID().uuidString).json")
+        defer { try? FileManager.default.removeItem(at: file) }
+        var asked = 0
+        let updates = Updates(file: file, current: "1.3.0") {
+            asked += 1
+            return #"{"schema": 1, "version": "1.4.0", "url": "https://example.com/r", "assets": {"ios": {}}}"#
+        }
+        let model = AppModel(updates: updates)
+        model.phaseChanged(to: .background)
+        model.phaseChanged(to: .inactive)
+        try await Task.sleep(for: .milliseconds(100))
+        #expect(asked == 0)
+        model.phaseChanged(to: .active)
+        for _ in 1...6000 where !updates.state.isNews { try await Task.sleep(for: .milliseconds(5)) }
+        #expect(asked == 1)
+        #expect(updates.state.isNews)
+
+        // Nothing else may be over the board.
+        #expect(model.showsOnlyTheBoard)
+        model.sheet = .collectors
+        #expect(!model.showsOnlyTheBoard)
+        model.sheet = nil
+        model.message = "Something"
+        #expect(!model.showsOnlyTheBoard)
+
+        #expect(AppModel().updates.state.current == Updates.unversioned)
+    }
+
     /// A tap can come just before the system says that the app is in front.
     @Test func aTapAfterALongTimeStillOpensItsSession() {
         let model = AppModel()
