@@ -197,3 +197,17 @@ extension [GroupLevel] {
         return (prefix(depth) + [level] + dropFirst(depth + 1)).distinct { $0 }
     }
 }
+
+extension HoursCount {
+    /// In minutes, what a form takes at most, as on the desktop.
+    public static let mostWait = 24 * 60
+    public static let mostLeast = 60
+
+    /// Any whole number of minutes up to `most`, as it was typed. Nil for anything else.
+    public static func minutes(_ typed: String, most: Int) -> Duration? {
+        guard !typed.isEmpty, typed.utf8.allSatisfy(isDigit), let minutes = Int(typed), minutes <= most else {
+            return nil
+        }
+        return .seconds(minutes * 60)
+    }
+}
