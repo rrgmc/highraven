@@ -442,15 +442,20 @@ struct Pictures {
         panels.data.start();
         window.start();
         wait([&] { return panels.data.isLive(); });
-        for (const SessionPointer &known : panels.data.sessions().values()) {
-            Session session = samples::withForge(known->session, currentTime());
-            // Its details have the button that opens it, with a menu where the app is installed.
-            if (session.id == "claude:release") {
-                session.open.web = "https://claude.ai/code/session_01AB";
-                session.open.app = "claude://claude.ai/code/session_01AB";
+        // Only the UI knows these: whatever loads the sessions again takes them away.
+        const auto addForges = [&panels] {
+            for (const SessionPointer &known : panels.data.sessions().values()) {
+                Session session = samples::withForge(known->session, currentTime());
+                // Its details have the button that opens it, with a menu where the app is
+                // installed.
+                if (session.id == "claude:release") {
+                    session.open.web = "https://claude.ai/code/session_01AB";
+                    session.open.app = "claude://claude.ai/code/session_01AB";
+                }
+                panels.data.put(session);
             }
-            panels.data.put(session);
-        }
+        };
+        addForges();
         auto *list = window.findChild<RowListView *>("sessionList");
         wait([&] { return list->model()->rowCount() > 10; });
         wait([&] {
@@ -487,6 +492,12 @@ struct Pictures {
             picker.show();
             take(picker, "icon-picker");
         }
+        // The pills' window loaded the archived sessions too, and so all of them again.
+        wait([&] {
+            const SessionPointer checkout = panels.data.sessions().value("claude:checkout");
+            return checkout && checkout->session.forge.isEmpty();
+        });
+        addForges();
         for (const ChosenLook &chosen : looks.all())
             server.board->setLook({chosen.field, chosen.value, {}});
         wait([&] { return panels.data.looks().isEmpty(); });
