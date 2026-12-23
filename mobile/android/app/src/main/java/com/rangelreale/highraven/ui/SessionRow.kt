@@ -1,11 +1,13 @@
 package com.rangelreale.highraven.ui
 
 import androidx.annotation.DrawableRes
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -13,12 +15,14 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -44,14 +48,15 @@ import com.rangelreale.highraven.meaning.PullStatus
 import com.rangelreale.highraven.meaning.Session
 import com.rangelreale.highraven.meaning.SessionListSettings
 import com.rangelreale.highraven.meaning.SessionState
+import com.rangelreale.highraven.meaning.ShownProgress
 import com.rangelreale.highraven.meaning.StatusKind
 import com.rangelreale.highraven.meaning.Texts
 import com.rangelreale.highraven.meaning.Tokens
-import com.rangelreale.highraven.meaning.completed
 import com.rangelreale.highraven.meaning.current
 import com.rangelreale.highraven.meaning.hasFailingChecks
 import com.rangelreale.highraven.meaning.repoBrief
 import com.rangelreale.highraven.meaning.secondsLeft
+import com.rangelreale.highraven.meaning.shownProgress
 import java.time.Instant
 
 /** A session in a view: what the desktop's row has, in lines of their own (docs/mobile.md, "A session's row"). */
@@ -184,17 +189,25 @@ private fun IconLine(@DrawableRes icon: Int, tint: Color, firstLine: Dp, content
         content()
     }
 
-/** The question, else the step that it works on, else the summary. */
+/**
+ * The question, else how far it is and what it works on, else the summary. What it reported leaves
+ * the summary there, below it.
+ */
 @Composable
 private fun Doing(session: Session, settings: SessionListSettings, now: Instant) {
     val question = session.needs?.takeIf { it.message.isNotEmpty() || it.isPlan }?.let { askText(session) }.orEmpty()
     val quiet = MaterialTheme.colorScheme.onSurfaceVariant
-    val step = if (settings.tasks) stepText(session, now) else null
+    val progress = if (settings.tasks) session.shownProgress else null
+    val hasSummary = settings.summaries && session.summary.isNotEmpty()
     val waits = question.isNotEmpty() && session.state == SessionState.NeedsInput
     val (icon, text) = when {
         waits || question.isNotEmpty() && session.asksMeanwhile -> R.drawable.ic_question to question
-        step != null -> R.drawable.ic_tasks to step
-        settings.summaries && session.summary.isNotEmpty() -> R.drawable.ic_summary to session.summary
+        progress != null -> {
+            ProgressLine(progress, now)
+            if (!progress.isReport || !hasSummary) return
+            R.drawable.ic_summary to session.summary
+        }
+        hasSummary -> R.drawable.ic_summary to session.summary
         else -> return
     }
     val style = MaterialTheme.typography.bodyMedium
@@ -212,14 +225,52 @@ private fun Doing(session: Session, settings: SessionListSettings, now: Instant)
     }
 }
 
-/** "2/4 Share the database · 3 min". Null when it works on no step that is known. */
+/** A bar, "50%", and [progressText]. */
 @Composable
-internal fun stepText(session: Session, now: Instant): String? {
-    // In another state the list says where it stopped, not what goes on.
-    val step = session.tasks.current?.takeIf { session.state == SessionState.Working } ?: return null
-    val text = "${session.tasks.completed}/${session.tasks.size} ${step.text}"
-    if (session.tasksMayBeOutOfDate) return stringResource(R.string.step_out_of_date, text)
-    return if (step.startedAt == null) text else "$text · ${Texts.age(step.startedAt, now)}"
+private fun ProgressLine(progress: ShownProgress, now: Instant) {
+    val quiet = MaterialTheme.colorScheme.onSurfaceVariant
+    val style = MaterialTheme.typography.bodyMedium
+    val height = with(LocalDensity.current) { style.lineHeight.toDp() }
+    IconLine(R.drawable.ic_tasks, quiet, height) {
+        if (progress.percent != null) {
+            Box(Modifier.height(height), contentAlignment = Alignment.Center) {
+                ProgressBar(progress.percent, progress.isOld, Modifier.width(48.dp))
+            }
+            Text(percentText(progress.percent, progress.isGuess), color = quiet, style = style)
+        }
+        Text(
+            progressText(progress, now),
+            Modifier.weight(1f),
+            color = quiet,
+            style = style,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+/** Only drawn: the percentage beside it says the same. */
+@Composable
+internal fun ProgressBar(percent: Int, isOld: Boolean, modifier: Modifier = Modifier) {
+    val tone = if (isOld) Tone.Neutral else if (percent == 100) Tone.Good else Tone.Busy
+    val shape = RoundedCornerShape(3.dp)
+    Box(modifier.height(6.dp).clip(shape).background(MaterialTheme.colorScheme.surfaceVariant)) {
+        Box(Modifier.fillMaxHeight().fillMaxWidth(percent / 100f).background(tone.shades.mark))
+    }
+}
+
+/** "~60%" is a guess. */
+@Composable
+internal fun percentText(percent: Int, isGuess: Boolean): String =
+    stringResource(if (isGuess) R.string.percent_guess else R.string.percent, percent)
+
+/** "2/4 Share the database · 3 min", without what is not known. */
+@Composable
+internal fun progressText(progress: ShownProgress, now: Instant): String {
+    val count = if (progress.total > 0) "${progress.done}/${progress.total}" else ""
+    val text = listOf(count, progress.step).filter { it.isNotEmpty() }.joinToString(" ")
+    if (progress.isOld && !progress.isReport) return stringResource(R.string.step_out_of_date, text)
+    return listOf(text, Texts.age(progress.since, now)).filter { it.isNotEmpty() }.joinToString(" · ")
 }
 
 /** Where it is, but for what its groups say already, and how full its context is. */
@@ -229,6 +280,7 @@ private fun Place(session: Session, settings: SessionListSettings) {
     val fields = listOfNotNull(
         unless(GroupLevel.Project, Field.Project, session.project),
         unless(GroupLevel.Account, Field.Account, session.account),
+        unless(GroupLevel.Machine, Field.Machine, session.machine),
     )
     val category = session.category.takeIf { it.id != 0L && GroupLevel.Category !in settings.group }
     val tokens = session.tokens?.takeIf { settings.context && it.context > 0 }
@@ -280,7 +332,6 @@ private fun RepoBriefLine(session: Session, settings: SessionListSettings, now: 
     val brief = session.repoBrief(settings.repositories, settings.pulls, now) ?: return
     // As high as a badge, which has 2 dp above and below its text.
     val height = with(LocalDensity.current) { MaterialTheme.typography.labelMedium.lineHeight.toDp() } + 4.dp
-        unless(GroupLevel.Machine, Field.Machine, session.machine),
     IconLine(R.drawable.ic_branch, MaterialTheme.colorScheme.onSurfaceVariant, height) {
         BadgeLine(Modifier.weight(1f)) {
             if (settings.repositories) {

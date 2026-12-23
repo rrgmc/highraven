@@ -42,6 +42,8 @@ import com.rangelreale.highraven.meaning.TaskStatus
 import com.rangelreale.highraven.meaning.Texts
 import com.rangelreale.highraven.meaning.completed
 import com.rangelreale.highraven.meaning.hasFailingChecks
+import com.rangelreale.highraven.meaning.orOldest
+import com.rangelreale.highraven.meaning.shownProgress
 import com.rangelreale.highraven.meaning.SessionState
 
 /** How a badge is drawn. */
@@ -143,6 +145,8 @@ internal fun AttentionBadges(session: Session) {
 internal fun UnfinishedBadge(session: Session) {
     val isOver = session.tasks.all { it.status == TaskStatus.Completed }
     if (session.state == SessionState.Working || session.state == SessionState.Ended || isOver) return
+    // What it reported since says more, on a line of its own.
+    if (session.progressAt.orOldest() >= session.tasksAt.orOldest() && session.shownProgress != null) return
     val done = session.tasks.completed
     Badge("$done/${session.tasks.size}", Tone.Neutral, spoken = stringResource(R.string.tasks_title, done, session.tasks.size))
 }

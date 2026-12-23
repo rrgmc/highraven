@@ -1,0 +1,39 @@
+package com.rangelreale.highraven.meaning
+
+import com.rangelreale.highraven.SharedCase
+import com.rangelreale.highraven.SharedCases
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.junit.runners.Parameterized
+
+@RunWith(Parameterized::class)
+class ProgressCasesTest(private val case: SharedCase) {
+    @get:Rule
+    val elsewhere = ElsewhereRule()
+
+    @Test
+    fun showsTheProgress() {
+        val shown = Session.fromJson(case.input.obj("session")).shownProgress
+        case.expect(
+            if (shown == null) JsonNull else buildJsonObject {
+                put("source", JsonPrimitive(if (shown.isReport) "report" else "tasks"))
+                put("percent", JsonPrimitive(shown.percent))
+                put("guess", JsonPrimitive(shown.isGuess))
+                put("done", JsonPrimitive(shown.done))
+                put("total", JsonPrimitive(shown.total))
+                put("step", JsonPrimitive(shown.step))
+                put("old", JsonPrimitive(shown.isOld))
+            },
+        )
+    }
+
+    companion object {
+        @JvmStatic
+        @Parameterized.Parameters(name = "{0}")
+        fun cases() = SharedCases.of("progress.json", setOf("session"))
+    }
+}
