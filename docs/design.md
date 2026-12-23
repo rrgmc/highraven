@@ -532,7 +532,7 @@ The code is in [`mirante-core`](https://github.com/rrgmc/mirante-core), under th
 | The live stream to several clients | Qt's HTTP server held it for four hours in M0, with the [care it needs](platforms.md#the-http-server) |
 | Builds | one per system, and Qt ships with each package |
 | Notifications | `QSystemTrayIcon`'s messages do not say which one was clicked, so each system gets native code |
-| Data races | the address and thread sanitizers run in a Linux container: in CI on each pull request and each push to `master` that changes the code with threads and waits, and every day on `master`. The merge queue does not run them, so a race from a change elsewhere can be there for a day |
+| Data races | the address and thread sanitizers run in a Linux container: in CI on each pull request into `master` that changes the code with threads and waits, and every day on `master`. Pull requests into `next` do not run them, so a race can be there until the next promotion |
 
 ## Security and privacy
 
