@@ -289,9 +289,10 @@ private slots:
         const AppPaths paths(folder.path());
         FakeTrayPlace place;
         FakeHotkeys keys;
+        FakeHotkeys nextKeys;
         const auto open = [&] {
             auto window = std::make_unique<MainWindow>(paths, live->panels.registry, &live->data());
-            window->useTray(place.place(), keys.hotkey());
+            window->useTray(place.place(), keys.hotkey(), nextKeys.hotkey());
             window->start();
             return window;
         };

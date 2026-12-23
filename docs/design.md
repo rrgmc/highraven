@@ -280,7 +280,7 @@ One UI runs per user and data folder. A second start asks the first one to show 
 
 ### Hiding to the tray
 
-**File > Settings…** has four choices for this, beside [the symbols of the lists](#a-sessions-line). Only the first is on at first, as [the notifications](#notifications) need the program to run. The first three, and the two for the symbols, are kept in `ui/config.json`, and starting at sign-in is kept by the system (the per-user `Run` key on Windows, a LaunchAgent on macOS, an XDG autostart file on Linux), so changes made in the system's settings show here (`ui/config.json` also takes an optional `"ecapplog"` setting — off by default; `true`, `"host:port"`, or `{"enabled": true, "address": "127.0.0.1", "port": 13991, "app": "highraven"}` — which **Settings…** preserves):
+**File > Settings…** has four choices for this, beside [a key of its own](#the-next-session-that-needs-you) and [the symbols of the lists](#a-sessions-line). Only the first is on at first, as [the notifications](#notifications) need the program to run. The first three, and the two for the symbols, are kept in `ui/config.json`, and starting at sign-in is kept by the system (the per-user `Run` key on Windows, a LaunchAgent on macOS, an XDG autostart file on Linux), so changes made in the system's settings show here (`ui/config.json` also takes an optional `"ecapplog"` setting — off by default; `true`, `"host:port"`, or `{"enabled": true, "address": "127.0.0.1", "port": 13991, "app": "highraven"}` — which **Settings…** preserves):
 
 - **Closing the window keeps High Raven in the tray.** The detached dashboards and the details windows hide with it, and come back with it. Quit still ends the program.
 - **Minimising the window moves it to the tray.** Only that window: a detached dashboard may be there to stay in sight on another monitor. On Windows it hides instead of being minimised ([why](platforms.md#from-the-qt-6-guide)), so minimising all windows at once (Win+D, Win+M) leaves it in the taskbar.
@@ -295,6 +295,16 @@ And what follows from them:
 - **A dialog that waits for an answer never hides.** The key and the icon bring it to the front, and Quit in the icon's menu does not end the program under it.
 - **On macOS the app leaves the Dock** while everything is hidden. Opening it again from the Finder shows it.
 - **On macOS the main window comes to the Space that the user looks at** whenever the app is activated, also by a click on its Dock icon. macOS would otherwise switch to the window's Space. It is so from the start of the app.
+
+### The next session that needs you
+
+**File > Settings…** can also have a key that goes to the next session that needs you, from any program (Windows and macOS). There is no default, and the rules for the key are those of [the one that shows or hides the app](#hiding-to-the-tray). It is kept as `nextKey` in `ui/config.json`.
+
+- **Which:** the sessions that [depend on me](milestones.md#depends-on-me-or-not): those that need input or failed, and possibly stuck ones. Not archived or stale ones.
+- **The order:** the longest wait first. Each press goes to the next one, and after the last it starts again. A session that was answered and asks again comes once more, in its turn. One with [a limit](protocol.md#why-a-turn-failed) that is not over yet comes last, as there is nothing to do there.
+- **Where it opens:** as with [a middle click](#opening-a-session-in-its-own-app): in its agent's app, else its terminal, and never the browser. With neither, its details window opens.
+- **When none waits** it shows High Raven.
+- **It needs no icon in the tray,** as it hides nothing. While the app is hidden, it stays so when the session opens somewhere else.
 
 ### The numbers on the Dock icon
 

@@ -1,0 +1,1 @@
+- A key that goes to the next session that needs you, from any program, the longest wait first (Windows and macOS). Set it in **File > Settings…**.
