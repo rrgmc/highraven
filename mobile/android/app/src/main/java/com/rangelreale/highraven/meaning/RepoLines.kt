@@ -70,29 +70,46 @@ val Session.repoLines: List<RepoLine>
         return lines
     }
 
-/** Those that the session works in now, and those with a pull request that is not over. */
-val Session.activeRepoLines: List<RepoLine> get() = repoLines.filter { it.isActive || it.isLive }
+/**
+ * Those that the session works in now, and those with a pull request that is not over. Without the
+ * pull requests that are old news, or a session that goes on for weeks fills its row with them.
+ */
+fun Session.activeRepoLines(now: Instant): List<RepoLine> =
+    repoLines.map { line -> line.copy(pulls = line.pulls.filterNot { isOldNews(it, now) }) }.filter { it.isActive || it.isLive }
+
+/** How long a row shows a pull request after the session last linked it. */
+private val showOver = Duration.ofHours(24)
+
+/** No forge told of it: it can be open. */
+private val showUnknown = Duration.ofDays(3)
+
+/** An open one never is, nor one whose link has no time. */
+private fun Session.isOldNews(pull: PullStatus, now: Instant): Boolean {
+    if (pull.isOpen) return false
+    val linkedAt = pulls.find { it.url == pull.url }?.linkedAt ?: return false
+    val isOver = pull.state == "merged" || pull.state == "closed"
+    return Duration.between(linkedAt, now) >= if (isOver) showOver else showUnknown
+}
 
 /** What a row has room for: one repository's first pull request, and how many others there are. */
 data class RepoBrief(val line: RepoLine, val pull: PullStatus?, val others: Int)
 
 /** Of the most recent repository that has a pull request, else of the most recent one. */
-val Session.repoBrief: RepoBrief?
-    get() {
-        val lines = activeRepoLines
-        val line = lines.find { it.pulls.isNotEmpty() } ?: lines.firstOrNull() ?: return null
-        return RepoBrief(line, line.pulls.firstOrNull(), (lines.sumOf { it.pulls.size } - 1).coerceAtLeast(0))
-    }
+fun Session.repoBrief(now: Instant): RepoBrief? {
+    val lines = activeRepoLines(now)
+    val line = lines.find { it.pulls.isNotEmpty() } ?: lines.firstOrNull() ?: return null
+    return RepoBrief(line, line.pulls.firstOrNull(), (lines.sumOf { it.pulls.size } - 1).coerceAtLeast(0))
+}
 
 /**
  * With only the pull requests and checks, or only the repositories, as the view's switches say. Null
  * when nothing of it is left: a branch whose checks all passed is no news without its name.
  */
-fun Session.repoBrief(repositories: Boolean, pulls: Boolean): RepoBrief? = when {
-    repositories && pulls -> repoBrief
+fun Session.repoBrief(repositories: Boolean, pulls: Boolean, now: Instant): RepoBrief? = when {
+    repositories && pulls -> repoBrief(now)
     repositories -> repoLines.find { it.isActive }?.let { RepoBrief(it, null, 0) }
-    pulls -> repoBrief?.takeIf { it.pull != null }
-        ?: activeRepoLines.find { line -> line.status?.commit?.checks?.let { it.isRunning || it.failed > 0 } == true }
+    pulls -> repoBrief(now)?.takeIf { it.pull != null }
+        ?: activeRepoLines(now).find { line -> line.status?.commit?.checks?.let { it.isRunning || it.failed > 0 } == true }
             ?.let { RepoBrief(it, null, 0) }
     else -> null
 }
