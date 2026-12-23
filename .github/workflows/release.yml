@@ -39,9 +39,10 @@ jobs:
     uses: RangelReale/personal-ai-rules/.github/workflows/cpp-release.yml@v1.8.0
     with:
       version: ${{ needs.check.outputs.version }}
-      # windows-2022 has NSIS, which makes the setup; the larger runner gets it from ci-nsis.ps1.
+      # windows-2025, as in ci.yml: a promotion then tests on what the release runs on. The larger
+      # runner has the same image. Neither has NSIS, which makes the setup: ci-nsis.ps1 installs it.
       matrix: >-
-        [{"os": "${{ vars.RELEASE_LARGE_WINDOWS_RUNNER == 'off' && 'windows-2022' || 'windows-8core' }}",
+        [{"os": "${{ vars.RELEASE_LARGE_WINDOWS_RUNNER == 'off' && 'windows-2025' || 'windows-8core' }}",
           "preset": "windows-ninja",
           "setup": "pwsh -File scripts/setup.ps1 && pwsh -File packaging/windows/ci-nsis.ps1"}]
 
