@@ -3,6 +3,7 @@
 #include "secure/Der.h"
 
 #include <QCryptographicHash>
+#include <QScopeGuard>
 
 #include <windows.h>
 
@@ -36,6 +37,20 @@ PUCHAR bytesOf(QByteArray &data)
     return reinterpret_cast<PUCHAR>(data.data());
 }
 
+// So that no part of a private key stays in memory that is given back. Only for what is not shared,
+// as data() makes a copy of the rest.
+void wipe(QByteArray &data)
+{
+    SecureZeroMemory(data.data(), static_cast<SIZE_T>(data.size()));
+}
+
+void wipe(RsaNumbers &numbers)
+{
+    for (QByteArray *number : {&numbers.privateExponent, &numbers.prime1, &numbers.prime2,
+                               &numbers.exponent1, &numbers.exponent2, &numbers.coefficient})
+        wipe(*number);
+}
+
 } // namespace
 
 // These keys live in this process only: BCrypt, unlike NCrypt, has no store to put one in.
@@ -54,6 +69,11 @@ QByteArray makeRsaKey(int bits, QString *error)
     ULONG size = 0;
     status = BCryptExportKey(key.get(), nullptr, BCRYPT_RSAFULLPRIVATE_BLOB, nullptr, 0, &size, 0);
     QByteArray blob(static_cast<qsizetype>(size), '\0');
+    RsaNumbers numbers;
+    const auto wiped = qScopeGuard([&] {
+        wipe(blob);
+        wipe(numbers);
+    });
     if (BCRYPT_SUCCESS(status)) {
         status = BCryptExportKey(key.get(), nullptr, BCRYPT_RSAFULLPRIVATE_BLOB, bytesOf(blob),
                                  size, &size, 0);
@@ -69,7 +89,6 @@ QByteArray makeRsaKey(int bits, QString *error)
         at += static_cast<qsizetype>(count);
         return number;
     };
-    RsaNumbers numbers;
     numbers.publicExponent = take(header.cbPublicExp);
     numbers.modulus = take(header.cbModulus);
     numbers.prime1 = take(header.cbPrime1);
@@ -83,7 +102,7 @@ QByteArray makeRsaKey(int bits, QString *error)
 
 QByteArray signWithRsaKey(const QByteArray &key, const QByteArray &data, QString *error)
 {
-    const std::optional<RsaNumbers> numbers = readRsaPrivateKey(key);
+    std::optional<RsaNumbers> numbers = readRsaPrivateKey(key);
     if (!numbers) {
         *error = QStringLiteral("not an RSA key");
         return {};
@@ -95,8 +114,18 @@ QByteArray signWithRsaKey(const QByteArray &key, const QByteArray &data, QString
     header.cbModulus = static_cast<ULONG>(numbers->modulus.size());
     header.cbPrime1 = static_cast<ULONG>(numbers->prime1.size());
     header.cbPrime2 = static_cast<ULONG>(numbers->prime2.size());
-    QByteArray blob(reinterpret_cast<const char *>(&header), sizeof header);
-    blob += numbers->publicExponent + numbers->modulus + numbers->prime1 + numbers->prime2;
+    QByteArray blob;
+    const auto wiped = qScopeGuard([&] {
+        wipe(blob);
+        wipe(*numbers);
+    });
+    // Its whole size at once, or it would leave copies behind as it grows.
+    blob.reserve(static_cast<qsizetype>(sizeof header + header.cbPublicExp + header.cbModulus +
+                                        header.cbPrime1 + header.cbPrime2));
+    blob.append(reinterpret_cast<const char *>(&header), sizeof header);
+    for (const QByteArray *number :
+         {&numbers->publicExponent, &numbers->modulus, &numbers->prime1, &numbers->prime2})
+        blob += *number;
 
     BCRYPT_KEY_HANDLE handle = nullptr;
     NTSTATUS status =

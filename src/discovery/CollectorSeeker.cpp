@@ -76,17 +76,23 @@ void CollectorSeeker::readAll()
         // Invalid where the system reports that a target has no such port.
         if (!datagram.isValid() || datagram.senderPort() != m_port)
             continue;
+        // A collector answers only its own network and its own computer (DiscoveryScope), so none
+        // is lost.
+        const QHostAddress sender = datagram.senderAddress();
+        if (!sender.isLoopback() && !isOfALocalNetwork(sender))
+            continue;
         const std::optional<DiscoveryAnswer> answer = DiscoveryAnswer::parse(datagram.data());
         if (!answer)
             continue;
-        const FoundCollector found{*answer, datagram.senderAddress()};
+        const FoundCollector found{*answer, sender};
         const auto known = std::ranges::find_if(m_found, [&](const FoundCollector &other) {
             return other.address == found.address && other.answer.port == found.answer.port &&
                    other.answer.fingerprint == found.answer.fingerprint;
         });
         if (known != m_found.end())
             *known = found;
-        else if (m_found.size() < kMost)
+        else if (m_found.size() < kMost &&
+                 std::ranges::count(m_found, sender, &FoundCollector::address) < kMostOfOne)
             m_found.append(found);
         if (m_isFirstEnough) {
             end({});

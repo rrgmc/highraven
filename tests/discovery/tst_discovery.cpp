@@ -25,7 +25,9 @@ DiscoveryAnswer named(const QString &name, quint16 port = 47611)
 class FakeNetwork : public QObject
 {
 public:
-    explicit FakeNetwork(const QList<QByteArray> &answers) : m_answers(answers)
+    explicit FakeNetwork(const QList<QByteArray> &answers, const QHostAddress &address = kHere,
+                         quint16 port = 0)
+        : m_answers(answers)
     {
         connect(&m_socket, &QUdpSocket::readyRead, this, [this] {
             while (m_socket.hasPendingDatagrams()) {
@@ -41,11 +43,10 @@ public:
                 }
             }
         });
-        if (!m_socket.bind(kHere, 0))
-            qFatal("no free port");
+        m_socket.bind(address, port);
     }
 
-    quint16 port() const { return m_socket.localPort(); }
+    quint16 port() const { return m_socket.localPort(); } // 0 when it is taken
 
     int requests = 0;
     int ignored = 0; // of the first requests, as if they were lost
@@ -104,6 +105,7 @@ private slots:
     void asksTheOthersWhenOneCannotBeReached();
     void canBeCancelledAndStartedAgain();
     void ignoresAnotherSender();
+    void keepsOnlySoManyOfOneAddress();
     void keepsOnlySoMany();
     void answersOnlyTheRequest();
     void goesOnAfterASenderLeft();
@@ -245,13 +247,31 @@ void DiscoveryTest::ignoresAnotherSender()
     QVERIFY(seek(collector.localPort(), 300ms).found.isEmpty());
 }
 
-void DiscoveryTest::keepsOnlySoMany()
+void DiscoveryTest::keepsOnlySoManyOfOneAddress()
 {
     QList<QByteArray> answers;
     for (int i = 0; i < 200; ++i)
         answers.append(*named(QStringLiteral("collector %1").arg(i)).toDatagram());
     FakeNetwork network(answers);
-    QCOMPARE(seek(network.port()).found.size(), CollectorSeeker::kMost);
+    QCOMPARE(seek(network.port()).found.size(), CollectorSeeker::kMostOfOne);
+}
+
+void DiscoveryTest::keepsOnlySoMany()
+{
+    QList<QByteArray> answers;
+    for (int i = 0; i < CollectorSeeker::kMostOfOne; ++i)
+        answers.append(*named(QStringLiteral("collector %1").arg(i)).toDatagram());
+    std::vector<std::unique_ptr<FakeNetwork>> networks;
+    QList<QHostAddress> addresses;
+    quint16 port = 0;
+    for (quint32 i = 0; i < 10; ++i) {
+        addresses.append(QHostAddress(kHere.toIPv4Address() + i));
+        networks.push_back(std::make_unique<FakeNetwork>(answers, addresses.last(), port));
+        if (networks.back()->port() == 0)
+            QSKIP("this computer has only one loopback address, or another program has the port");
+        port = networks.back()->port();
+    }
+    QCOMPARE(seek(port, 600ms, addresses).found.size(), CollectorSeeker::kMost);
 }
 
 void DiscoveryTest::answersOnlyTheRequest()

@@ -66,11 +66,13 @@ QString read(DashboardStore &store, const QString &file, QString *error)
         *error = source.errorString();
         return {};
     }
-    if (source.size() > largestFile) {
+    // Not by its size, which a file may not tell, such as a pipe.
+    const QByteArray json = source.read(largestFile + 1);
+    if (json.size() > largestFile) {
         *error = tr("It is too large to be a dashboard.");
         return {};
     }
-    const std::optional<Dashboard> dashboard = dashboardFromJson(source.readAll(), error);
+    const std::optional<Dashboard> dashboard = dashboardFromJson(json, error);
     return dashboard ? store.add(withNewIds(*dashboard)) : QString();
 }
 

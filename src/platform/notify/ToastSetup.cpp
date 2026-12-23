@@ -12,6 +12,26 @@ using namespace Qt::StringLiterals;
 
 const QString kAppId = u"RangelReale.HighRaven"_s;
 
+namespace
+{
+
+// As a text of XML. That has no place for most control characters, escaped or not: Windows would
+// refuse the whole toast for one.
+QString escaped(const QString &text)
+{
+    QString kept;
+    const QList<uint> characters = text.toUcs4(); // which replaces half a pair of surrogates
+    for (const uint c : characters) {
+        const bool isXml =
+            c < 0x20 ? c == '\t' || c == '\n' || c == '\r' : c != 0xfffe && c != 0xffff;
+        if (isXml)
+            kept += QChar::fromUcs4(c);
+    }
+    return kept.toHtmlEscaped();
+}
+
+} // namespace
+
 bool registerApp(UserRegistry &registry, const QString &uiProgram, QString *error)
 {
     const QString classes = u"Software\\Classes\\"_s;
@@ -27,15 +47,15 @@ bool registerApp(UserRegistry &registry, const QString &uiProgram, QString *erro
 
 QString xml(const Notice &notice, const QString &strip)
 {
-    QString parts = u"<text>%1</text>"_s.arg(noticeTitle(notice).toHtmlEscaped());
+    QString parts = u"<text>%1</text>"_s.arg(escaped(noticeTitle(notice)));
     if (const QString about = noticeAbout(notice); !about.isEmpty())
-        parts += u"<text>%1</text>"_s.arg(about.toHtmlEscaped());
+        parts += u"<text>%1</text>"_s.arg(escaped(about));
     if (!strip.isEmpty()) {
         // Below the text, as wide as the toast. Its pills name the place.
         parts += u"<image src=\"%1\"/>"_s.arg(
             QUrl::fromLocalFile(strip).toString(QUrl::FullyEncoded).toHtmlEscaped());
     } else if (const QString place = noticePlace(notice); !place.isEmpty()) {
-        parts += u"<text placement=\"attribution\">%1</text>"_s.arg(place.toHtmlEscaped());
+        parts += u"<text placement=\"attribution\">%1</text>"_s.arg(escaped(place));
     }
     return u"<toast activationType=\"protocol\" launch=\"%1\"><visual>"
            "<binding template=\"ToastGeneric\">%2</binding></visual></toast>"_s.arg(

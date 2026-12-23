@@ -409,6 +409,11 @@ private slots:
         QCOMPARE(window->store().find(copy)->name, window->store().find(id)->name);
         QVERIFY(dashboardfiles::read(window->store(), folder->filePath("none"), &error).isEmpty());
         QVERIFY(!error.isEmpty());
+        QFile large(folder->filePath("large.json"));
+        QVERIFY(large.open(QIODevice::WriteOnly) && large.resize(16 * 1024 * 1024 + 1));
+        large.close();
+        QVERIFY(dashboardfiles::read(window->store(), large.fileName(), &error).isEmpty());
+        QVERIFY2(error.contains("too large"), qPrintable(error));
     }
 
     // The way to another dashboard for a panel that is dragged.

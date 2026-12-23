@@ -532,6 +532,24 @@ private slots:
         }
     }
 
+    // Whatever the message is made of, also when one piece has all of it.
+    void refusesAMessageThatIsTooLarge()
+    {
+        const auto takes = [](const QByteArrayList &pieces) {
+            EventStreamParser parser;
+            return std::ranges::all_of(pieces, [&parser](const QByteArray &piece) {
+                return parser.add(piece, [](const auto &) {});
+            });
+        };
+        const QByteArray half(EventStreamParser::kMaxSize / 2, 'x');
+        QVERIFY(takes({"data: " + half + "\n\n", "data: " + half + "\n\n"}));
+        QVERIFY(takes({"data: " + half + "\n\ndata: " + half + "\n\n"}));
+        QVERIFY(!takes({"data: " + half + "\ndata: " + half + "\n\n"}));
+        QVERIFY(!takes({"event: " + half + "\n", "data: " + half}));
+        QVERIFY(!takes({"id: " + half + "\n", "data: " + half + "\n"}));
+        QVERIFY(!takes({half, half + "x"}));
+    }
+
     // It loads what was there before, follows the stream, and knows nothing of another collector's.
     void troublesOfTheTokens()
     {

@@ -37,6 +37,13 @@ public:
     explicit CollectorPairer(const AppPaths &paths, QObject *parent = nullptr);
     ~CollectorPairer() override;
 
+    // The list of those that answered, those that can be picked first. Anybody can answer with the
+    // fingerprint of another collector. That only adds: a way to reach it, that it is open, or a
+    // row of its own beside the collector's, and never changes what the collector's own answer
+    // says.
+    static QList<Candidate> candidatesOf(const QList<FoundCollector> &answers,
+                                         const PairedList::Content &paired);
+
     // Asks the network, which takes a second. Then found().
     void seek();
     bool isSeeking() const { return m_seeker.isRunning(); }
@@ -69,6 +76,7 @@ signals:
     void failed(const QString &why); // in words for the user
 
 private:
+    void tryNext();
     void begin(const HostPort &place, const std::optional<Fingerprint> &claimed);
     void store(const PairedCollector &collector, const std::optional<HostPort> &byHand);
     void leave(const KnownCollector &old, const KnownCollector &now);
@@ -80,6 +88,8 @@ private:
     std::unique_ptr<MachinePairer> m_pairer;
     std::vector<std::unique_ptr<PinnedClient>> m_probes; // also the last one that says goodbye
     int m_waiting = 0;                                   // probes without an answer
+    Fingerprint m_tried;                                 // whom they look for
+    QList<HostPort> m_left;                              // where no probe looked yet
     std::optional<HostPort> m_byHand;
     bool m_isPairing = false;
     bool m_asksSecondary = false;
