@@ -1,0 +1,185 @@
+import Board
+import Meaning
+import SwiftUI
+import UIKit.UIGestureRecognizerSubclass
+
+/// What the times of a screen are counted to.
+struct Moment: Hashable {
+    var now: Instant
+    var zone: TimeZone
+
+    func text(_ time: Instant?) -> String { Texts.moment(time, now: now, in: zone) }
+    func age(_ time: Instant?) -> String { Texts.age(time, now: now) }
+    func isJustNow(_ time: Instant) -> Bool { time.seconds(to: now) < 60 }
+
+    /// "since 11:52 · 8 min". Empty when it is not known.
+    func since(_ time: Instant?) -> String {
+        guard let time else { return "" }
+        return "since \(text(time)) · \(isJustNow(time) ? "just now" : age(time))"
+    }
+}
+
+extension EnvironmentValues {
+    /// Of a board with invented data. Nil for the real clock.
+    @Entry var fixedNow: Instant?
+}
+
+/// Draws its content again as time goes on. While there is no connection, the moment is the one at which the
+/// copy was true, so an old copy does not grow older by itself.
+struct AtMoment<Content: View>: View {
+    let state: BoardState
+    @ViewBuilder var content: (Moment) -> Content
+    @Environment(\.fixedNow) private var fixedNow
+    @Environment(\.timeZone) private var zone
+
+    var body: some View {
+        // No text here changes more often than each minute, and this is how late one can be. Between two
+        // ticks the moment stays the same, so a change draws only what it changed.
+        TimelineView(.periodic(from: Date(timeIntervalSinceReferenceDate: 0), by: 10)) { tick in
+            let now = fixedNow ?? Instant(tick.date)
+            content(Moment(now: state.isLive ? now : state.dataAt ?? now, zone: zone))
+        }
+    }
+}
+
+/// The newest value, but while it is held the one from before.
+@MainActor
+final class Held<Value> {
+    private var value: Value?
+
+    func take(_ newest: Value, isHeld: Bool) -> Value {
+        if isHeld, let value { return value }
+        value = newest
+        return newest
+    }
+}
+
+/// What was worked out last, for as long as what it was worked out from is the same.
+@MainActor
+final class Memo<Key: Equatable, Value> {
+    private var last: (key: Key, value: Value)?
+
+    func callAsFunction(_ key: Key, _ work: () -> Value) -> Value {
+        if let last, last.key == key { return last.value }
+        let value = work()
+        last = (key, value)
+        return value
+    }
+}
+
+/// Whether a finger is on a list, or the list still runs on after it. Nothing should move there then.
+@MainActor
+@Observable
+final class Touch {
+    fileprivate(set) var isOn = false
+}
+
+/// A list that keeps its place: when something comes in above, when the device is turned, and when the
+/// other layout shows it. What is in it needs IDs that are texts.
+///
+/// It is no `List`, as that one does not say which row is at its top.
+struct KeptScroll<Content: View>: View {
+    /// The one that shows what comes in above the first row, as a list keeps its first line where it is.
+    private static var top: String { "top" }
+
+    let name: String
+    let look: BoardLook
+    var touch: Touch?
+    @ViewBuilder var content: Content
+
+    var body: some View {
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: 0) {
+                Color.clear.frame(height: 1).id(Self.top)
+                content
+            }
+            .scrollTargetLayout()
+            .background { if let touch { TouchWatch(touch: touch) } }
+        }
+        .scrollPosition(id: place, anchor: .top)
+    }
+
+    /// Kept where nothing watches it, so that scrolling draws nothing again.
+    private var place: Binding<String?> {
+        Binding(get: { look.tops[name] ?? Self.top }, set: { if let id = $0 { look.tops[name] = id } })
+    }
+}
+
+/// Watches the fingers on the scroll view that it is in, and takes nothing from them. SwiftUI has no way to:
+/// a gesture of its own on a list keeps the list from scrolling, and the phases of scrolling came with
+/// iOS 18.
+private struct TouchWatch: UIViewRepresentable {
+    let touch: Touch
+
+    func makeUIView(context: Context) -> WatchView { WatchView(touch: touch) }
+    func updateUIView(_ view: WatchView, context: Context) {}
+
+    final class WatchView: UIView {
+        private let recognizer: Recognizer
+
+        init(touch: Touch) {
+            recognizer = Recognizer(touch: touch)
+            super.init(frame: .zero)
+        }
+
+        required init?(coder: NSCoder) { nil }
+
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            recognizer.view?.removeGestureRecognizer(recognizer)
+            guard window != nil else {
+                recognizer.touch.isOn = false
+                return
+            }
+            var above = superview
+            while let view = above, !(view is UIScrollView) { above = view.superview }
+            above?.addGestureRecognizer(recognizer)
+        }
+    }
+
+    /// Never recognizes anything.
+    final class Recognizer: UIGestureRecognizer {
+        let touch: Touch
+        private var end: Task<Void, Never>?
+
+        init(touch: Touch) {
+            self.touch = touch
+            super.init(target: nil, action: nil)
+            cancelsTouchesInView = false
+            delaysTouchesEnded = false
+        }
+
+        override func canPrevent(_ other: UIGestureRecognizer) -> Bool { false }
+        override func canBePrevented(by other: UIGestureRecognizer) -> Bool { false }
+
+        override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) {
+            end?.cancel()
+            touch.isOn = true
+        }
+
+        override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent) { lifted(event) }
+        override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent) { lifted(event) }
+
+        private func lifted(_ event: UIEvent) {
+            let left = event.touches(for: self) ?? []
+            if left.allSatisfy({ $0.phase == .ended || $0.phase == .cancelled }) { state = .failed }
+        }
+
+        /// Also when the system ends the touch in another way.
+        override func reset() {
+            super.reset()
+            end = Task { [weak self] in
+                repeat {
+                    try? await Task.sleep(for: .milliseconds(100))
+                    if Task.isCancelled { return }
+                } while self?.isMoving == true
+                self?.touch.isOn = false
+            }
+        }
+
+        private var isMoving: Bool {
+            guard let list = view as? UIScrollView else { return false }
+            return list.isTracking || list.isDragging || list.isDecelerating
+        }
+    }
+}

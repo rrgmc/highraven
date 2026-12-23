@@ -6,6 +6,8 @@ struct CollectorsPage: View {
     var show: (PairedCollector) -> Void = { _ in }
     var remove: (PairedCollector) -> Void = { _ in }
     var pair: () -> Void = {}
+    /// How the lists show the state and the status.
+    var symbols: () -> Void = {}
     @State private var leaving: PairedCollector?
 
     var body: some View {
@@ -19,6 +21,25 @@ struct CollectorsPage: View {
             }
             Section {
                 Button(collectors.all.isEmpty ? "Pair with a collector" : "Pair with another…", action: pair)
+            }
+            Section {
+                Button(action: symbols) {
+                    HStack {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("State and status")
+                            Text("As labels or as coloured symbols in the lists")
+                                .font(.subheadline)
+                                .foregroundStyle(.secondary)
+                        }
+                        Spacer()
+                        Image(systemName: "chevron.forward")
+                            .font(.footnote.weight(.semibold))
+                            .foregroundStyle(.tertiary)
+                            .accessibilityHidden(true)
+                    }
+                    .contentShape(.rect)
+                }
+                .buttonStyle(.plain)
             }
         }
         .navigationTitle("Collectors")

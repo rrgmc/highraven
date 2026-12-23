@@ -1,0 +1,227 @@
+import Meaning
+import SwiftUI
+
+struct Badge: View {
+    enum Form {
+        /// What is so.
+        case filled
+        /// What waits beside the status.
+        case outlined
+        /// A guess.
+        case broken
+    }
+
+    let text: String
+    let tone: Tone
+    var form = Form.filled
+    /// When the text alone does not say it.
+    var spoken: String?
+
+    init(_ text: String, _ tone: Tone, form: Form = .filled, spoken: String? = nil) {
+        self.text = text
+        self.tone = tone
+        self.form = form
+        self.spoken = spoken
+    }
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: 6)
+        Text(text)
+            .font(.caption.weight(.medium))
+            .lineLimit(1)
+            // On the screen's own colour the words need no more than the usual ink.
+            .foregroundStyle(form == .filled ? tone.ink : .primary)
+            .padding(.horizontal, 7)
+            .padding(.vertical, 2)
+            .background {
+                switch form {
+                case .filled: shape.fill(tone.fill)
+                case .outlined: shape.strokeBorder(tone.mark)
+                case .broken: shape.strokeBorder(tone.mark, style: StrokeStyle(lineWidth: 1, dash: [4, 3]))
+                }
+            }
+            .accessibilityLabel(spoken ?? text)
+    }
+}
+
+extension Session {
+    /// Whether its badge says more than the state, which is a circle where the status is a square.
+    var isStatusItsOwn: Bool { Texts.badge(self) != Texts.state(self) }
+}
+
+/// What a session's status is, as a label, or as a symbol where `look` has them.
+struct StatusBadge: View {
+    let session: Session
+    var look = SymbolLook()
+
+    var body: some View {
+        let form = session.mayNeedInput ? Badge.Form.broken : .filled
+        let isSquare = session.isStatusItsOwn
+        if isSquare ? look.status : look.state {
+            SymbolAlone(spoken: Texts.badge(session), tone: Tone(session), isSquare: isSquare, form: form)
+        } else {
+            Badge(Texts.badge(session), Tone(session), form: form)
+        }
+    }
+}
+
+/// What waits beside the status.
+struct AfterWorkBadge: View {
+    let status: SessionStatus
+    var look = SymbolLook()
+
+    var body: some View {
+        let word = Texts.status(status)
+        let spoken = "Beside that: \(word)"
+        if look.status {
+            SymbolAlone(spoken: spoken, tone: Tone(status.kind), isSquare: true, form: .outlined)
+        } else {
+            Badge(word, Tone(status.kind), form: .outlined, spoken: spoken)
+        }
+    }
+}
+
+/// In place of a label, so it is a little larger than a dot beside one, and VoiceOver says the label.
+private struct SymbolAlone: View {
+    let spoken: String
+    let tone: Tone
+    let isSquare: Bool
+    let form: Badge.Form
+
+    var body: some View {
+        Dot(
+            tone.mark, size: 14, isOutline: form != .filled, isSquare: isSquare, isBroken: form == .broken
+        )
+        .accessibilityElement()
+        .accessibilityLabel(spoken)
+    }
+}
+
+/// Possibly stuck, failing checks, stale and archived.
+struct AttentionBadges: View {
+    let session: Session
+
+    var body: some View {
+        if session.isStuck { Badge("Possibly stuck", .attention) }
+        // The second status says it already, while the session is at work.
+        if session.forge.hasFailingChecks && session.statusAfterWork?.reason != .checksFailed {
+            Badge("Checks failing", .bad)
+        }
+        if session.isStale { Badge("Stale", .neutral) }
+        if session.isArchived { Badge("Archived", .neutral) }
+    }
+}
+
+/// "2/4", of a session that stopped before its list was done.
+struct UnfinishedBadge: View {
+    let session: Session
+
+    var body: some View {
+        let (done, all) = (session.tasks.completed, session.tasks.count)
+        if session.state != .working && session.state != .ended && done < all {
+            Badge("\(done)/\(all)", .neutral, spoken: "Tasks: \(done) of \(all) done")
+        }
+    }
+}
+
+/// Says nothing by itself: what it stands for is written beside it, or said by `SymbolAlone`. As on the
+/// desktop, a status is square, and a state is round.
+struct Dot: View {
+    let colour: Color
+    var isOutline: Bool
+    var isSquare: Bool
+    /// Of an outline: that of a guess.
+    var isBroken: Bool
+    @ScaledMetric(relativeTo: .caption) private var side = 10.0
+
+    init(_ colour: Color, size: Double = 10, isOutline: Bool = false, isSquare: Bool = false, isBroken: Bool = false) {
+        self.colour = colour
+        self.isOutline = isOutline
+        self.isSquare = isSquare
+        self.isBroken = isBroken
+        _side = ScaledMetric(wrappedValue: size, relativeTo: .caption)
+    }
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: isSquare ? side / 5 : side / 2)
+        Group {
+            if isOutline {
+                shape.strokeBorder(colour, style: StrokeStyle(lineWidth: 2, dash: isBroken ? [3, 2] : []))
+            } else {
+                shape.fill(colour)
+            }
+        }
+        .frame(width: side, height: side)
+        .accessibilityHidden(true)
+    }
+}
+
+/// Parts of a whole, in a thin bar. None when there is nothing to show. The words beside it say the same.
+struct PartsBar: View {
+    let parts: [(tone: Tone, count: Int)]
+
+    var body: some View {
+        let shown = parts.filter { $0.count > 0 }
+        let all = shown.reduce(0.0) { $0 + Double($1.count) }
+        if all > 0 {
+            GeometryReader { place in
+                let room = max(0, place.size.width - Double(shown.count - 1))
+                HStack(spacing: 1) {
+                    ForEach(shown.indices, id: \.self) { at in
+                        shown[at].tone.mark.frame(width: room * Double(shown[at].count) / all)
+                    }
+                }
+            }
+            .frame(height: 6)
+            .clipShape(.capsule)
+            .accessibilityHidden(true)
+        }
+    }
+}
+
+/// The checks by how they are. Skipped ones have no part.
+struct ChecksBar: View {
+    let checks: Checks
+
+    var body: some View {
+        PartsBar(parts: [
+            (.good, checks.passed), (.bad, checks.failed), (.attention, checks.running), (.neutral, checks.queued),
+        ])
+    }
+}
+
+/// How full it is, from 0 to 1.
+struct Meter: View {
+    let share: Double
+    let tone: Tone
+
+    var body: some View {
+        GeometryReader { place in
+            Capsule().fill(Color(.tertiarySystemFill))
+            Capsule().fill(tone.mark).frame(width: place.size.width * min(max(share, 0), 1))
+        }
+        .frame(height: 6)
+        .accessibilityHidden(true)
+    }
+}
+
+/// My own colour, which can be any, so the name stands beside it and not on it.
+struct CategoryMark: View {
+    let category: SessionCategory
+
+    var body: some View {
+        HStack(spacing: 4) {
+            Dot(RGB(text: category.colour).map(Color.init) ?? Tone.neutral.mark)
+            Text(category.name).quiet()
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("Category: \(category.name)")
+    }
+}
+
+extension View {
+    /// What goes with something, and is not what one looks for first.
+    func quiet(lines: Int? = 1) -> some View {
+        font(.footnote).foregroundStyle(.secondary).lineLimit(lines)
+    }
+}
