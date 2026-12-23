@@ -8,6 +8,7 @@
 #include <QPainter>
 #include <QStyleFactory>
 #include <QStyleOptionTab>
+#include <QTabWidget>
 #include <QTest>
 #include <QToolBar>
 #include <QToolButton>
@@ -61,6 +62,7 @@ private slots:
     void tabsShowTheirNames_data() { bases(); }
     void noCloseButtonUnderTheArrows_data() { bases(); }
     void raisedButtonsShowTheirEdge_data() { bases(); }
+    void formTabsFillTheirTrack_data() { bases(); }
 
     // Also in a window behind another, which Windows gives the window's colour as accent in the
     // dark.
@@ -161,6 +163,47 @@ private slots:
         QCOMPARE(edge(flat, QStyle::State_None).alpha(), 0);
         QCOMPARE(edge(raised, QStyle::State_None).alpha(), 255);
         QVERIFY(edge(raised, QStyle::State_On) != edge(raised, QStyle::State_None));
+    }
+
+    // The tabs of a form share all of its width but the margins, and the track shows behind those
+    // that are not in front.
+    void formTabsFillTheirTrack()
+    {
+        QFETCH(QString, base);
+        AppStyle style;
+        style.setBaseStyle(QStyleFactory::create(base));
+        QTabWidget pages;
+        pages.setStyle(&style);
+        pages.tabBar()->setStyle(&style);
+        AppStyle::setFormTabs(&pages, 16);
+        for (const char *name : {"One", "Two", "Three"})
+            pages.addTab(new QWidget, QLatin1String(name));
+        pages.resize(600, 200);
+        pages.show();
+        QTabBar *bar = pages.tabBar();
+        QCOMPARE(bar->geometry().left(), 16);
+        QCOMPARE(bar->width(), 600 - 2 * 16);
+        QCOMPARE(bar->tabRect(0).left(), 0);
+        QCOMPARE(bar->tabRect(2).right(), bar->width() - 1);
+
+        // Beside a name, and beside the track.
+        const QPoint inLast =
+            bar->geometry().topLeft() + bar->tabRect(2).topLeft() + QPoint(12, bar->height() / 2);
+        const QPoint outside(4, inLast.y());
+        for (const bool isDark : {false, true}) {
+            QPalette palette;
+            palette.setColor(QPalette::Window, isDark ? QColor(30, 30, 30) : QColor(Qt::white));
+            palette.setColor(QPalette::WindowText, isDark ? Qt::white : Qt::black);
+            pages.setPalette(palette);
+            QImage image(pages.size(), QImage::Format_ARGB32_Premultiplied);
+            pages.render(&image);
+            const int track = image.pixelColor(inLast).lightness();
+            const int window = image.pixelColor(outside).lightness();
+            if (isDark)
+                QVERIFY(track > window + 10);
+            else
+                QVERIFY(track < window - 10);
+        }
     }
 
     // The toolbar asks for the width that a button would have in the other look.

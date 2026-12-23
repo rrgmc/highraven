@@ -1,0 +1,2 @@
+- windows: the bar of tabs in the Edit panel window was seen on macOS only. Look at `tst_appstyle` and `tst_panelsettings`.
+- manual: on Windows, how that bar looks in light and dark.

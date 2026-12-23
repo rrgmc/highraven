@@ -338,6 +338,7 @@ The lock protects only the layout: a panel's filter, grouping and order can be c
   - **Project and machine:** category, project, machine, account and agent.
   - **View:** the groups, the order and what a line shows. The other panels have their columns there.
   - **Time:** what the hours count, in their panel alone.
+- **The row of tabs is a tinted track** as wide as the cards, shared by all tabs (`AppStyle::setFormTabs`). Without it the tabs that are not in front read as plain text.
 - **A tab of the filter is marked** with a funnel while something is chosen in it. **Clear Filter** clears both. The window is as high as its highest tab needs, so it keeps its size from one to the other.
 - **Ended sessions have no switch:** "Ended" among the states, left out, hides them. A panel saved with the old switch off is read as one with that filter.
 - **The tabs are made of cards** (`src/ui/style/Card.h`), as the details window is.

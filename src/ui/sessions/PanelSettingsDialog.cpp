@@ -3,6 +3,7 @@
 #include "ui/data/CollectorData.h"
 #include "ui/panels/PanelLookForm.h"
 #include "ui/sessions/GroupEditor.h"
+#include "ui/style/AppStyle.h"
 #include "ui/style/Card.h"
 #include "ui/style/Icons.h"
 #include "ui/style/SwitchBox.h"
@@ -292,7 +293,7 @@ void PanelSettingsDialog::build(const std::optional<PanelLook> &look)
 
     m_pages = new QTabWidget(this);
     m_pages->setObjectName(u"pages"_s);
-    m_pages->setDocumentMode(true); // no frame, as the window has none either
+    AppStyle::setFormTabs(m_pages, 16); // in line with the cards
 
     auto *buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, this);
     m_clear = buttons->addButton(tr("Clear Filter"), QDialogButtonBox::ResetRole);
@@ -311,6 +312,8 @@ void PanelSettingsDialog::build(const std::optional<PanelLook> &look)
         top->setContentsMargins(16, 14, 16, 10);
         top->addWidget(m_lookForm);
         layout->addLayout(top);
+    } else {
+        layout->addSpacing(14);
     }
     layout->addWidget(m_pages, 1);
     layout->addWidget(new Hairline(this));

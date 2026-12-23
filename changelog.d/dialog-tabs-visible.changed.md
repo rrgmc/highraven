@@ -1,0 +1,1 @@
+- The tabs of the Edit panel window are easier to see: they share a tinted bar as wide as the form.

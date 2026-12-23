@@ -17,6 +17,7 @@
 #include <QPushButton>
 #include <QStyleOption>
 #include <QTabBar>
+#include <QTabWidget>
 #include <QToolBar>
 #include <QToolButton>
 
@@ -41,6 +42,7 @@ QColor fill(const QPalette &palette, int alpha)
 
 constexpr int hoverAlpha = 18;
 constexpr int strongAlpha = 36;
+constexpr int trackAlpha = 24;
 
 // The current tab is filled with the active highlight, with the highlighted
 // text on it. The active group keeps the colour while the window is in the
@@ -86,13 +88,13 @@ QIcon tinted(const QIcon &icon, const QSize &size, qreal dpr, const QColor &colo
     return QIcon(pixmap);
 }
 
-void fillRounded(QPainter *painter, const QRectF &rect, const QColor &color)
+void fillRounded(QPainter *painter, const QRectF &rect, const QColor &color, qreal corner = radius)
 {
     painter->save();
     painter->setRenderHint(QPainter::Antialiasing);
     painter->setPen(Qt::NoPen);
     painter->setBrush(color);
-    painter->drawRoundedRect(rect, radius, radius);
+    painter->drawRoundedRect(rect, corner, corner);
     painter->restore();
 }
 
@@ -102,6 +104,21 @@ constexpr int raisedIndent = 4;
 bool isRaised(const QWidget *widget)
 {
     return widget && widget->property(raisedProperty).toBool();
+}
+
+// The margin of a form's tabs, on their widget and its bar.
+constexpr char formTabsProperty[] = "highravenFormTabs";
+
+bool isFormTabs(const QWidget *widget)
+{
+    return widget && widget->property(formTabsProperty).isValid();
+}
+
+// For the fills of tabs. The macOS style gives a tab bar a dark text colour in the dark too, which
+// leaves nothing to see of them (Qt 6.10).
+QPalette aroundTabs(const QStyleOption &option, const QWidget *bar)
+{
+    return bar && bar->parentWidget() ? bar->parentWidget()->palette() : option.palette;
 }
 
 QColor mixed(const QColor &one, const QColor &other, qreal part)
@@ -197,6 +214,14 @@ void AppStyle::setRaised(QToolButton *button)
     button->setProperty(raisedProperty, true);
 }
 
+void AppStyle::setFormTabs(QTabWidget *tabs, int margin)
+{
+    tabs->setProperty(formTabsProperty, margin);
+    tabs->tabBar()->setProperty(formTabsProperty, margin);
+    tabs->setDocumentMode(true); // no frame, and the bar draws its base: the track
+    tabs->tabBar()->setExpanding(true);
+}
+
 // As QToolButton::sizeHint() works it out.
 int AppStyle::toolButtonWidth(const QToolButton &button, QStyleOptionToolButton option,
                               bool hasText)
@@ -266,7 +291,7 @@ void AppStyle::drawControl(ControlElement element, const QStyleOption *option, Q
         if (tab->state & State_Selected)
             fillRounded(painter, rect, selectedTabFill(tab->palette));
         else if (enabled && (tab->state & State_MouseOver))
-            fillRounded(painter, rect, fill(tab->palette, hoverAlpha));
+            fillRounded(painter, rect, fill(aroundTabs(*tab, widget), hoverAlpha));
         return;
     }
     if (element == CE_TabBarTabLabel && tab) {
@@ -320,9 +345,14 @@ void AppStyle::drawPrimitive(PrimitiveElement element, const QStyleOption *optio
         }
         break;
     case PE_FrameTabBarBase: {
+        if (isFormTabs(widget)) {
+            fillRounded(painter, widget->rect(), fill(aroundTabs(*option, widget), trackAlpha),
+                        radius + 2);
+            return;
+        }
         // A hairline under the tabs instead of the platform's base.
         painter->save();
-        painter->setPen(fill(option->palette, strongAlpha));
+        painter->setPen(fill(aroundTabs(*option, widget), strongAlpha));
         const QRect &r = option->rect;
         painter->drawLine(r.left(), r.bottom(), r.right(), r.bottom());
         painter->restore();
@@ -397,6 +427,18 @@ QSize AppStyle::sizeFromContents(ContentsType type, const QStyleOption *option, 
         return tabSize;
     }
     return QProxyStyle::sizeFromContents(type, option, size, widget);
+}
+
+QRect AppStyle::subElementRect(SubElement element, const QStyleOption *option,
+                               const QWidget *widget) const
+{
+    const auto *frame = qstyleoption_cast<const QStyleOptionTabWidgetFrame *>(option);
+    if (element == SE_TabWidgetTabBar && frame && isFormTabs(widget)) {
+        const int margin = widget->property(formTabsProperty).toInt();
+        return {frame->rect.left() + margin, frame->rect.top(), frame->rect.width() - 2 * margin,
+                frame->tabBarSize.height()};
+    }
+    return QProxyStyle::subElementRect(element, option, widget);
 }
 
 int AppStyle::pixelMetric(PixelMetric metric, const QStyleOption *option,
