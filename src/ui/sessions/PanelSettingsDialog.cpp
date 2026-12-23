@@ -195,7 +195,9 @@ void PanelSettingsDialog::addView()
                                  tr("Beside the status"), tr("On a line of its own"),
                                  m_collector.areTitlesBelow(), m_settings.titlesBelow);
         m_tasks =
-            addSwitch(form, tr("Show the step a session works on"), u"tasks"_s, m_settings.tasks);
+            addSwitch(form, tr("Show the progress of sessions"), u"tasks"_s, m_settings.tasks);
+        m_tasks->setToolTip(tr("How far a session is and the step it works on, from its list of "
+                               "tasks or from /highraven-progress."));
         m_summaries = addSwitch(form, tr("Show summaries"), u"summaries"_s, m_settings.summaries);
         m_repositories = addSwitch(form, tr("Show repositories and branches"), u"repositories"_s,
                                    m_settings.repositories);
@@ -294,9 +296,9 @@ void PanelSettingsDialog::build(const std::optional<PanelLook> &look)
     m_pages = new QTabWidget(this);
     m_pages->setObjectName(u"pages"_s);
     m_pages->setDocumentMode(true); // no frame, as the window has none either
+    TabList::addTo(m_pages);
 
     auto *buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, this);
-    TabList::addTo(m_pages);
     m_clear = buttons->addButton(tr("Clear Filter"), QDialogButtonBox::ResetRole);
     m_clear->setObjectName(u"clearFilter"_s);
     connect(m_clear, &QPushButton::clicked, this, &PanelSettingsDialog::clearFilter);

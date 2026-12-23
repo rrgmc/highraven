@@ -31,15 +31,17 @@ bool hasQuestion(const Session &session)
            session.needs && !SessionParts::askedLine(*session.needs).isEmpty();
 }
 
-bool hasStep(const SessionRow &row)
+// Its line of progress, unless the list hides it.
+std::optional<ShownProgress> progressOf(const SessionRow &row)
 {
-    return row.showsTasks && SessionParts::currentStep(row.session->session);
+    return row.showsTasks ? row.session->session.shownProgress() : std::nullopt;
 }
 
-// What it does now says more than what it had done.
-bool hasSummary(const SessionRow &row)
+// What its list says it does now says more than what it had done.
+bool hasSummary(const SessionRow &row, const std::optional<ShownProgress> &progress)
 {
-    return row.showsSummary && !row.session->session.summary.isEmpty() && !hasStep(row);
+    return row.showsSummary && !row.session->session.summary.isEmpty() &&
+           (!progress || progress->isReport);
 }
 
 SessionParts::Repos reposOf(const SessionRow &row)
@@ -135,9 +137,10 @@ int SessionDelegate::heightOf(const QModelIndex &index, int viewWidth, const Row
     if (row->isGroup)
         return style.lineHeight() + 2 * kPadding;
     const Session &session = row->session->session;
+    const auto progress = progressOf(*row);
     const int small = (viewWidth < kNarrow || isTitleBelow() ? 1 : 0) +
-                      (hasQuestion(session) ? 1 : 0) + (hasStep(*row) || hasSummary(*row) ? 1 : 0) +
-                      repoLines(*row, m_data.asOf());
+                      (hasQuestion(session) ? 1 : 0) + (progress ? 1 : 0) +
+                      (hasSummary(*row, progress) ? 1 : 0) + repoLines(*row, m_data.asOf());
     return 2 * kPadding + style.lineHeight() + small * style.smallLineHeight();
 }
 
@@ -361,11 +364,12 @@ void SessionDelegate::arrangeSession(RowDrawing &drawing, const SessionRow &row,
                 text->toolTip = SessionParts::askedInFull(*session.needs);
         }
     }
-    if (hasStep(row)) {
-        RowLine step = nextLine();
-        SessionParts::addStep(step, session, now);
+    const auto progress = progressOf(row);
+    if (progress) {
+        RowLine line = nextLine();
+        SessionParts::addProgress(line, session, *progress, now);
     }
-    if (hasSummary(row)) {
+    if (hasSummary(row, progress)) {
         RowLine summary = nextLine();
         const bool isOld = session.isSummaryOutdated();
         const QString age = texts::age(session.summaryAt, now);
