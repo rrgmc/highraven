@@ -24,6 +24,7 @@ class NowCasesTest(private val case: SharedCase) {
             buildJsonObject {
                 put("depend_on_me", ids(now.dependOnMe))
                 put("working", ids(now.working))
+                put("to_finish", ids(now.toFinish))
                 put("idle", ids(now.idle))
             },
         )

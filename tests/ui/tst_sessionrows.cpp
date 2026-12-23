@@ -220,8 +220,8 @@ private slots:
         QVERIFY(badges.at(1).rect.height() < badges.at(0).rect.height());
         QCOMPARE(badges.at(1).toolTip,
                  QStringLiteral("#7 has a conflict. The session is still at work and may fix it. "
-                                "If it is still there a minute after the session stops, it needs "
-                                "you."));
+                                "If it is still there a minute after the session stops, it becomes "
+                                "the session's status."));
         QVERIFY(!drawing.edge.isValid());            // not red while it is not the status
         QVERIFY(hasText(drawing, "checks failing")); // which the conflict does not say
         // A failed check that the second badge says already has no badge of its own.
@@ -260,8 +260,8 @@ private slots:
         badges = partsOf(arranged(), RowPart::Kind::Badge);
         QCOMPARE(badges.at(1).text, QStringLiteral("PR blocked"));
         QVERIFY(badges.at(1).toolTip.contains("The session stopped at "));
-        QVERIFY(badges.at(1).toolTip.endsWith("If it is still there a minute after that, it needs "
-                                              "you."));
+        QVERIFY(badges.at(1).toolTip.endsWith("If it is still there a minute after that, it becomes "
+                                              "the session's status."));
 
         // Then it is the status, in red, and says since when.
         session.stateSince = live->data().asOf() - std::chrono::minutes(3);

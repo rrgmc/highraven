@@ -15,14 +15,14 @@
           "status": {"kind": "pr_blocked", "reason": "conflict", "pull": "https://github.com/example/shop/pull/8"}
         }
       },
-      "expected": {"status": {"kind": "pr_blocked", "reason": "conflict", "pull": "https://github.com/example/shop/pull/8"}, "depends_on_me": true}
+      "expected": {"status": {"kind": "pr_blocked", "reason": "conflict", "pull": "https://github.com/example/shop/pull/8"}, "depends_on_me": false}
     },
     {
       "name": "the collector says ready_to_merge",
       "input": {
         "session": {"id": "claude:s1", "state": "ready", "status": {"kind": "ready_to_merge", "pull": "https://github.com/example/shop/pull/8"}}
       },
-      "expected": {"status": {"kind": "ready_to_merge", "pull": "https://github.com/example/shop/pull/8"}, "depends_on_me": true}
+      "expected": {"status": {"kind": "ready_to_merge", "pull": "https://github.com/example/shop/pull/8"}, "depends_on_me": false}
     },
     {
       "name": "the collector says your_turn",
@@ -38,7 +38,7 @@
     {
       "name": "the collector says not_landed",
       "input": {"session": {"id": "claude:s1", "state": "ready", "status": {"kind": "not_landed", "reason": "no_pr", "branch": "cart"}}},
-      "expected": {"status": {"kind": "not_landed", "reason": "no_pr", "branch": "cart"}, "depends_on_me": true}
+      "expected": {"status": {"kind": "not_landed", "reason": "no_pr", "branch": "cart"}, "depends_on_me": false}
     },
     {
       "name": "the collector says merged",
@@ -130,7 +130,7 @@
           "status": {"kind": "dreaming", "reason": "moon", "pull": "https://github.com/example/shop/pull/8"}
         }
       },
-      "expected": {"status": {"kind": "pr_blocked", "reason": "conflict", "pull": "https://github.com/example/shop/pull/8"}, "depends_on_me": true}
+      "expected": {"status": {"kind": "pr_blocked", "reason": "conflict", "pull": "https://github.com/example/shop/pull/8"}, "depends_on_me": false}
     },
     {
       "name": "possibly stuck depends on me",
@@ -472,7 +472,7 @@
           ]
         }
       },
-      "expected": {"status": {"kind": "ready_to_merge", "pull": "https://github.com/example/shop/pull/8"}, "depends_on_me": true}
+      "expected": {"status": {"kind": "ready_to_merge", "pull": "https://github.com/example/shop/pull/8"}, "depends_on_me": false}
     },
     {
       "name": "approved",
@@ -510,7 +510,7 @@
           ]
         }
       },
-      "expected": {"status": {"kind": "ready_to_merge", "pull": "https://github.com/example/shop/pull/8"}, "depends_on_me": true}
+      "expected": {"status": {"kind": "ready_to_merge", "pull": "https://github.com/example/shop/pull/8"}, "depends_on_me": false}
     },
     {
       "name": "a check failed while others run",
@@ -549,7 +549,7 @@
       },
       "expected": {
         "status": {"kind": "pr_blocked", "reason": "checks_failed", "pull": "https://github.com/example/shop/pull/8"},
-        "depends_on_me": true
+        "depends_on_me": false
       }
     },
     {
@@ -587,7 +587,7 @@
           ]
         }
       },
-      "expected": {"status": {"kind": "pr_blocked", "reason": "conflict", "pull": "https://github.com/example/shop/pull/8"}, "depends_on_me": true}
+      "expected": {"status": {"kind": "pr_blocked", "reason": "conflict", "pull": "https://github.com/example/shop/pull/8"}, "depends_on_me": false}
     },
     {
       "name": "changes were requested",
@@ -627,7 +627,7 @@
       },
       "expected": {
         "status": {"kind": "pr_blocked", "reason": "changes_requested", "pull": "https://github.com/example/shop/pull/8"},
-        "depends_on_me": true
+        "depends_on_me": false
       }
     },
     {
@@ -1126,7 +1126,7 @@
           ]
         }
       },
-      "expected": {"status": {"kind": "pr_blocked", "reason": "conflict", "pull": "https://github.com/example/shop/pull/6"}, "depends_on_me": true}
+      "expected": {"status": {"kind": "pr_blocked", "reason": "conflict", "pull": "https://github.com/example/shop/pull/6"}, "depends_on_me": false}
     },
     {
       "name": "ready comes before a draft",
@@ -1171,7 +1171,7 @@
           ]
         }
       },
-      "expected": {"status": {"kind": "ready_to_merge", "pull": "https://github.com/example/shop/pull/7"}, "depends_on_me": true}
+      "expected": {"status": {"kind": "ready_to_merge", "pull": "https://github.com/example/shop/pull/7"}, "depends_on_me": false}
     },
     {
       "name": "of two alike the first one counts",
@@ -1215,7 +1215,7 @@
           ]
         }
       },
-      "expected": {"status": {"kind": "ready_to_merge", "pull": "https://github.com/example/shop/pull/8"}, "depends_on_me": true}
+      "expected": {"status": {"kind": "ready_to_merge", "pull": "https://github.com/example/shop/pull/8"}, "depends_on_me": false}
     },
     {
       "name": "an open one comes before a merged one",
@@ -1259,7 +1259,7 @@
           ]
         }
       },
-      "expected": {"status": {"kind": "ready_to_merge", "pull": "https://github.com/example/shop/pull/9"}, "depends_on_me": true}
+      "expected": {"status": {"kind": "ready_to_merge", "pull": "https://github.com/example/shop/pull/9"}, "depends_on_me": false}
     },
     {
       "name": "merged with another one closed",
@@ -1439,7 +1439,7 @@
           "forge": [{"dir": ".", "repo": "github.com/example/shop", "commit": {"sha": "b1"}}]
         }
       },
-      "expected": {"status": {"kind": "not_landed", "reason": "no_pr", "branch": "cart"}, "depends_on_me": true}
+      "expected": {"status": {"kind": "not_landed", "reason": "no_pr", "branch": "cart"}, "depends_on_me": false}
     },
     {
       "name": "a branch that is not pushed",
@@ -1462,7 +1462,7 @@
           "forge": [{"dir": ".", "repo": "github.com/example/shop", "status": "not_pushed", "commit": {"sha": "b1", "status": "not_pushed"}}]
         }
       },
-      "expected": {"status": {"kind": "not_landed", "reason": "not_pushed", "branch": "cart"}, "depends_on_me": true}
+      "expected": {"status": {"kind": "not_landed", "reason": "not_pushed", "branch": "cart"}, "depends_on_me": false}
     },
     {
       "name": "a branch that cannot be read",
@@ -1531,7 +1531,7 @@
           "forge": [{"dir": ".", "repo": "github.com/example/shop", "status": "not_pushed", "commit": {"sha": "b1", "status": "not_pushed"}}]
         }
       },
-      "expected": {"status": {"kind": "not_landed", "reason": "not_pushed", "branch": "cart"}, "depends_on_me": true}
+      "expected": {"status": {"kind": "not_landed", "reason": "not_pushed", "branch": "cart"}, "depends_on_me": false}
     },
     {
       "name": "a commit on the default branch",
@@ -1623,7 +1623,7 @@
           "forge": [{"dir": ".", "repo": "github.com/example/shop", "commit": {"sha": "b1"}}]
         }
       },
-      "expected": {"status": {"kind": "not_landed", "reason": "no_pr", "branch": "cart"}, "depends_on_me": true}
+      "expected": {"status": {"kind": "not_landed", "reason": "no_pr", "branch": "cart"}, "depends_on_me": false}
     },
     {
       "name": "a touch counts for ten minutes",
@@ -1647,7 +1647,7 @@
           "forge": [{"dir": ".", "repo": "github.com/example/shop", "commit": {"sha": "b1"}}]
         }
       },
-      "expected": {"status": {"kind": "not_landed", "reason": "no_pr", "branch": "cart"}, "depends_on_me": true}
+      "expected": {"status": {"kind": "not_landed", "reason": "no_pr", "branch": "cart"}, "depends_on_me": false}
     },
     {
       "name": "a touch of ten minutes before the prompt does not count",
@@ -1709,7 +1709,7 @@
           ]
         }
       },
-      "expected": {"status": {"kind": "not_landed", "reason": "not_pushed", "branch": "cart"}, "depends_on_me": true}
+      "expected": {"status": {"kind": "not_landed", "reason": "not_pushed", "branch": "cart"}, "depends_on_me": false}
     },
     {
       "name": "it waits on CI for what is ready",
