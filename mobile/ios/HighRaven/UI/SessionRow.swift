@@ -4,8 +4,7 @@ import SwiftUI
 
 /// Every session that can be tapped: a card, a short row, or a row of a view. A tap opens its details.
 ///
-/// The menu of a session (docs/mobile.md, "A session") belongs here, as a context menu, which VoiceOver
-/// then has as actions too.
+/// A long press has the menu of a session (docs/mobile.md, "A session").
 struct SessionButton<Content: View>: View {
     let session: Session
     /// Its details are open beside the list.
@@ -17,13 +16,19 @@ struct SessionButton<Content: View>: View {
         Button {
             parts?.open(session)
         } label: {
-            content
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .contentShape(.rect)
+            VStack(alignment: .leading, spacing: 0) {
+                content
+                if parts?.marks.underWay(session.id) != nil {
+                    ChangeUnderWay(sessionId: session.id).padding([.horizontal, .bottom], 16)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(.rect)
         }
         .buttonStyle(Tappable(isSelected: isSelected))
         .accessibilityAddTraits(isSelected ? .isSelected : [])
         .accessibilityHint("Opens the details")
+        .modifier(WithSessionMenu(session: session))
     }
 }
 

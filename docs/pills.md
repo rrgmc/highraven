@@ -41,6 +41,8 @@ The agent, project, machine and account of a session are [pills](design.md#a-ses
 - **There is no tooltip:** the details of a session have the full names, and TalkBack says them.
 - **The icon set is the same file,** which the app's build copies. It is read when the first pill needs an icon, and the search finds what the desktop's does.
 
+**On iOS** it is as on Android, in `UI/PillPage.swift`, with **Customize Pills…** in the menu of a session.
+
 ## The icon set
 
 `resources/icons/icons.tsv` has general line icons (Lucide), and logos (Simple Icons, and a few of Lobe Icons). Their licences are in `licenses/icons.txt`. The set is favdir's, made from its `resources/actionicons/icons.tsv`:

@@ -336,6 +336,8 @@ Done when every setting of a desktop panel, of each type, gives the same list on
 
 The same as V2 and V3, on the iPad, with [browse](#tablet-browse) and [board](#tablet-board), which are designed here on a real tablet. On an iPhone it is tried in the simulator only.
 
+One session builds all of V4, and no other one works on iOS until then: `CLAUDE.md` has the rule, and step 10 removes it. What other work leaves for the app is in the bullets `- ios:` of `untested.d/`, and has to be taken over before V4 is done.
+
 **What the test iPad decides.** It is of the 6th generation, whose last system is iPadOS 17.
 
 - **iOS 17 is the oldest version,** as this iPad gets no newer one. What came with iOS 18 or later needs an `if #available` and a way without it. Among it are `TabView` as a sidebar, `onScrollGeometryChange`, and `Mutex` of Swift's `Synchronization`.
@@ -388,7 +390,7 @@ The same as V2 and V3, on the iPad, with [browse](#tablet-browse) and [board](#t
    - **To look at a page** without a collector, start a debug build with `-sample <name>`. The names are in `Sample.swift`.
 4. **Now, the first view and the details,** in the phone's layout and in **browse**. "By project" has its rows and groups, with the pills and their icons. The icons are SVG paths, which SwiftUI cannot read, so `Core` reads them, arcs too. Browse keeps the view, the selected session and the place in the list when the iPad turns or its window changes.
 
-   **Built** (December 2026): the pages are in `HighRaven/UI`, and the rules and what is kept are in `Core`. Now and "By project" showed what a real collector says of 40 invented sessions, in the simulator. Not tried on a real iPad yet.
+   **Built** (December 2026): the pages are in `HighRaven/UI`, and the rules and what is kept are in `Core`. Now and "By project" showed what a real collector says of 40 invented sessions, in the simulator. On a real iPad with iPadOS 17, a long list in "By project" did not jump back when it was scrolled quickly. The selected session and the place in the list stayed when the iPad was turned upright. A card in Now did not move under a finger while sessions changed. Split screen and a larger text size looked good. **Open in Claude**, without the Claude app, opened claude.ai in the default browser, which was not Safari. VoiceOver, 600 sessions and the menu of a group were not tried there.
    - **What both layouts share** is in `BoardParts`: the board, `BoardLook` (where one is), `SessionDesk` (the open session), `ViewList` (`views.json`) and `AppSettings` (`settings.json`). `Shell` chooses the layout, and `Browse` has the widths.
    - **A notification opens a session** with `AppModel.open`, also one of another paired collector. The details then offer to show that collector.
    - **The menu of a session** has its places: `SessionButton`, which is every card and row, and the toolbar of `SessionPage`.
@@ -400,7 +402,7 @@ The same as V2 and V3, on the iPad, with [browse](#tablet-browse) and [board](#t
 5. **The notifications,** while the app is open: asked for once after the first pairing, one for each session, and gone when the matter is settled. A tap opens the details, and so does the link in ntfy's message. The app says plainly that nothing comes while it is closed, and that ntfy can do that. The licenses are here too.
 6. **The release:** `package.sh` makes `highraven-<version>-ios-unsigned.ipa`, and a job without secrets attaches it to each release. [install.md](install.md) says how to sign and install it, how to install from Xcode instead, and how to set up ntfy. An app signed with a free Apple account runs for 7 days, with a paid one for up to a year.
 
-   **Built** (December 2026), and not yet run by a release. A file from `package.sh` was signed by hand on a Mac with the steps of install.md, and got the same entitlements as a build from Xcode. It was not installed on a real iPad yet.
+   **Built** (December 2026), and not yet run by a release. A file from `package.sh` was signed by hand on a Mac with the steps of install.md, and got the same entitlements as a build from Xcode. Such a file (1.2.1-rc.1) was then installed on a real iPad with iPadOS 17, over the build from Xcode with the same profile. It opened and was still paired.
    - **`check.sh`** refuses a file for the simulator, of a debug build, of another version, with a signature or a profile, or with a path of the computer that made it.
    - **The job `ios`** of `release.yml` runs `build.sh`, then `package.sh`. It has no secrets and may only read the repository. A release waits for it as for every other system, and is not published when it fails.
    - **A preview** that uses `Sample` stands in `#if DEBUG`, or no release build compiles. CI's job for the iOS app makes the file too, to find that before a release.
@@ -411,6 +413,13 @@ Done when every shared case passes; when Now and "By project" show on the iPad w
 #### The rest
 
 7. **Changing a session:** Archive with its Undo, Category, and **Customize Pills**, in the menu and with a long press.
+
+   **Built** (December 2026): [as described above](#a-session). The rules are in `Core`: `SessionMarks`, which has the names of Android's, `SessionMenu` and `PillForm`. The menu is in `UI/SessionMenu.swift`, and its pages are in `MenuSheet.swift` and `PillPage.swift`. The rules and the connection were tried on a Mac against a real collector with invented sessions: each change arrived and came back, and with the collector stopped each one failed and said so. The pages were drawn by the app's tests. The user tried the menu on a real iPad with iPadOS 17 and says that it works. Not every part of it was reported on.
+   - **The menu is the system's,** for a long press and for the button in the details. VoiceOver has the same lines as actions of the row, while there is a connection.
+   - **Category and Customize Pills open a page,** as a menu has no room for what they say. `MenuDesk` has the page that is open, so it stays when the layout changes. It closes when another collector shows or a session is opened.
+   - **Customize Pills** goes back to the list of the session's pills after Save, so that several can be changed. A refusal is said on the page, and what was chosen stays.
+   - **The message after a change** is the app's own, as iOS has none: 10 seconds at the bottom of the page, and with VoiceOver until it is closed.
+   - **A list holds still** while one of its menus is open, as under a finger (`Touch`).
 8. **Views of one's own:** adding, renaming, moving, duplicating and deleting them, with the form for the sessions' filter, groups and order. In browse they are in the first column.
 9. **The other types:** activity, notifications and hours, each with its settings.
 10. **Board,** with its setting that keeps the screen on. Then an hour each with the board open and still, with the board open and sessions changing, and with the screen on without the app, for the charge that each costs. When the app costs much more than the screen alone, that is fixed before V4 is done.
@@ -425,7 +434,7 @@ These need the real iPad, unlocked and on the network of a collector. Each belon
 |---|---|
 | 1 | The app installs and starts on iPadOS 17 |
 | 3 | Scanning a code, the question for the local network, and refusing it. A collector that is off, and Wi-Fi off and on |
-| 4 | Turning the iPad, split screen, large text and VoiceOver. **Open in Claude**, with the Claude app and without it |
+| 4 | Turning the iPad, split screen, large text and VoiceOver. **Open in Claude** without the Claude app. With it, that needs a device with a newer system, as the app does not support iPadOS 17 (said by the user, not looked up) |
 | 5 | A notice while the app is open, a tap on it, and a tap on one of ntfy with the app closed. The iPad locked, and away for longer than 10 minutes |
 | 6 | The release's file, signed and installed over the one from Xcode, still paired |
 | 10 | The energy |

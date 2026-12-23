@@ -9,6 +9,8 @@ final class BoardParts {
     let board: any SessionBoard
     let look: BoardLook
     let desk: SessionDesk
+    let marks: SessionMarks
+    let menu: MenuDesk
     let views: ViewList
     let settings: AppSettings
     let links: Links
@@ -24,12 +26,17 @@ final class BoardParts {
         self.settings = settings
         self.look = look
         self.say = say
-        desk = SessionDesk(board)
+        let desk = SessionDesk(board)
+        self.desk = desk
+        marks = SessionMarks(board) { desk.tryAgain() }
+        menu = MenuDesk(board, details: desk)
         links = Links(say: say)
     }
 
     /// The details of a session, over the list or beside it.
     func open(_ target: SessionTarget) {
+        // A tap on a notice comes also while the page of a menu is open.
+        menu.close()
         if desk.open?.target == target { return }
         look.tops[SessionPage.list] = nil
         desk.open(target)
