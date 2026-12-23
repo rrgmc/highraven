@@ -77,12 +77,27 @@ extension Session {
         return lines
     }
 
-    /// Those that the session works in now, and those with a pull request that is not over.
-    public var activeRepoLines: [RepoLine] { repoLines.filter { $0.isActive || $0.isLive } }
+    /// Those that the session works in now, and those with a pull request that is not over. Without the
+    /// pull requests that are old news, or a session that goes on for weeks fills its row with them.
+    public func activeRepoLines(now: Instant) -> [RepoLine] {
+        repoLines.map { line in
+            var line = line
+            line.pulls.removeAll { isOldNews($0, now: now) }
+            return line
+        }.filter { $0.isActive || $0.isLive }
+    }
+
+    /// Whether a row leaves it out: over for a day since the session last linked it, or for three days when
+    /// no forge told of it, as it can be open. An open one never is, nor one whose link has no time.
+    private func isOldNews(_ pull: PullStatus, now: Instant) -> Bool {
+        guard !pull.isOpen, let linkedAt = pulls.first(where: { $0.url == pull.url })?.linkedAt else { return false }
+        let isOver = pull.state == "merged" || pull.state == "closed"
+        return linkedAt.seconds(to: now) >= (isOver ? 1 : 3) * 24 * 60 * 60
+    }
 
     /// Of the most recent repository that has a pull request, else of the most recent one.
-    public var repoBrief: RepoBrief? {
-        let lines = activeRepoLines
+    public func repoBrief(now: Instant) -> RepoBrief? {
+        let lines = activeRepoLines(now: now)
         guard let line = lines.first(where: { !$0.pulls.isEmpty }) ?? lines.first else { return nil }
         let count = lines.reduce(0) { $0 + $1.pulls.count }
         return RepoBrief(line: line, pull: line.pulls.first, others: max(0, count - 1))
@@ -90,12 +105,12 @@ extension Session {
 
     /// With only the pull requests and checks, or only the repositories, as the view's switches say. Nil
     /// when nothing of it is left: a branch whose checks all passed is no news without its name.
-    public func repoBrief(repositories: Bool, pulls: Bool) -> RepoBrief? {
-        if repositories && pulls { return repoBrief }
+    public func repoBrief(repositories: Bool, pulls: Bool, now: Instant) -> RepoBrief? {
+        if repositories && pulls { return repoBrief(now: now) }
         if repositories { return repoLines.first(where: \.isActive).map { RepoBrief(line: $0) } }
         guard pulls else { return nil }
-        if let brief = repoBrief, brief.pull != nil { return brief }
-        return activeRepoLines.first { line in
+        if let brief = repoBrief(now: now), brief.pull != nil { return brief }
+        return activeRepoLines(now: now).first { line in
             line.status?.commit?.checks.map { $0.isRunning || $0.failed > 0 } == true
         }.map { RepoBrief(line: $0) }
     }

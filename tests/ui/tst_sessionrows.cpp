@@ -592,10 +592,10 @@ private slots:
         session.repos.clear();
         session.forge[0].dir.clear();
         session.forge[0].commit.reset();
-        QCOMPARE(SessionParts::repoLines(session, Repos::Active), 0);
+        QCOMPARE(SessionParts::repoLines(session, Repos::Active, now), 0);
         session.forge[0].tags[0].checks->running = 1;
-        QCOMPARE(SessionParts::repoLines(session, Repos::Active), 1);
-        QCOMPARE(SessionParts::repoLines(session, Repos::All), 1);
+        QCOMPARE(SessionParts::repoLines(session, Repos::Active, now), 1);
+        QCOMPARE(SessionParts::repoLines(session, Repos::All, now), 1);
     }
 
     // The list has the repositories that the session works in now, and the details window all.
@@ -615,7 +615,7 @@ private slots:
         const auto lines = [&](Repos which) {
             const RowStyle style{QFont(), QPalette()};
             QStringList lines;
-            for (int i = 0; i < SessionParts::repoLines(session, which); ++i) {
+            for (int i = 0; i < SessionParts::repoLines(session, which, prompt); ++i) {
                 RowDrawing drawing;
                 RowLine line(drawing, style, 0, 600, 0, 20);
                 SessionParts::addRepoLine(line, session, which, i, prompt);
@@ -648,6 +648,74 @@ private slots:
         session.forge[0].pulls[0].state = "merged";
         QCOMPARE(lines(Repos::Active), QStringList{"now"});
         QCOMPARE(lines(Repos::All), all);
+    }
+
+    // A session that goes on for weeks would fill its row with pull requests: the list leaves out
+    // the old ones that are not open, and the details window has them all.
+    void leavesOutOldPullRequests()
+    {
+        using Repos = SessionParts::Repos;
+        const Time linked = timeFromText(u"2026-03-02T10:00:00Z");
+        const QString shop = "github.com/example/shop";
+        Session session;
+        Repo repo;
+        repo.dir = ".";
+        repo.repo = shop;
+        repo.branch = "search";
+        session.repos = {repo};
+        RepoStatus status;
+        status.dir = ".";
+        status.repo = shop;
+        const auto link = [&](int number, Time at) {
+            const QString url = QStringLiteral("https://%1/pull/%2").arg(shop).arg(number);
+            session.pulls.append({url, shop, number, at});
+            return url;
+        };
+        const auto tell = [&](int number, const QString &state) {
+            PullStatus pull;
+            pull.url = link(number, linked);
+            pull.number = number;
+            pull.state = state;
+            status.pulls.append(pull);
+        };
+        tell(1, "open");
+        tell(2, "merged");
+        tell(3, "closed");
+        link(4, linked); // no forge has told of it
+        link(5, kNoTime);
+        session.forge = {status};
+
+        const auto chips = [&](Repos which, std::chrono::hours after) {
+            RowDrawing drawing;
+            const RowStyle style{QFont(), QPalette()};
+            RowLine line(drawing, style, 0, 2000, 0, 20);
+            SessionParts::addRepoLine(line, session, which, 0, linked + after);
+            QStringList chips;
+            for (const RowPart &part : drawing.parts) {
+                if (part.kind == RowPart::Kind::Badge)
+                    chips.append(part.text);
+            }
+            return chips;
+        };
+        using std::chrono::hours;
+        const QStringList all{"#1", "#2", "#3", "#4", "#5"};
+        QCOMPARE(chips(Repos::Active, hours(23)), all);
+        QCOMPARE(chips(Repos::Active, hours(24)), (QStringList{"#1", "#4", "#5"}));
+        QCOMPARE(chips(Repos::Active, hours(71)), (QStringList{"#1", "#4", "#5"}));
+        QCOMPARE(chips(Repos::Active, hours(72)), (QStringList{"#1", "#5"}));
+        QCOMPARE(chips(Repos::All, hours(72)), all);
+
+        // Beside the title too, and an old one keeps no line for a repository that was left.
+        const RowStyle style{QFont(), QPalette()};
+        session.repos.clear();
+        session.forge.clear();
+        session.pulls.clear();
+        link(4, linked);
+        QCOMPARE(SessionParts::repoLines(session, Repos::Active, linked + hours(71)), 1);
+        QVERIFY(SessionParts::pullsWidth(session, linked + hours(71), style) > 0);
+        QCOMPARE(SessionParts::repoLines(session, Repos::Active, linked + hours(72)), 0);
+        QCOMPARE(SessionParts::pullsWidth(session, linked + hours(72), style), 0);
+        QCOMPARE(SessionParts::repoLines(session, Repos::All, linked + hours(72)), 1);
     }
 
     // What it works on now is in the place of the summary, and only while it works.
@@ -958,11 +1026,11 @@ private slots:
         const Time now = prompt + std::chrono::minutes(5);
         Session session;
         session.lastPromptAt = prompt;
-        const auto active = [&] { return SessionParts::repoLines(session, Repos::Active); };
+        const auto active = [&] { return SessionParts::repoLines(session, Repos::Active, now); };
 
         session.repos = {repo(".", shop, now, true), repo("shop", shop, now, false)};
         QCOMPARE(active(), 1);
-        QCOMPARE(SessionParts::repoLines(session, Repos::All), 2);
+        QCOMPARE(SessionParts::repoLines(session, Repos::All, now), 2);
         std::swap(session.repos[0], session.repos[1]); // a look back at it changes nothing
         QCOMPARE(active(), 1);
 
