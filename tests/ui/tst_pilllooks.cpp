@@ -1,7 +1,6 @@
 #include "ui/rows/FieldPills.h"
-#include "ui/rows/PartsWidget.h"
 #include "ui/sessions/IconPicker.h"
-#include "ui/sessions/PillLookDialog.h"
+#include "ui/sessions/PillLookEditor.h"
 #include "ui/style/IconLibrary.h"
 
 #include <QDialogButtonBox>
@@ -12,6 +11,7 @@
 #include <QPushButton>
 #include <QRadioButton>
 #include <QSet>
+#include <QSignalSpy>
 #include <QTest>
 
 #include <algorithm>
@@ -73,8 +73,8 @@ private slots:
     void anIconAloneMakesTheColumnNarrow();
     void aNarrowPillStaysWholeWhenOthersAreCut();
     void thePickerGivesTheChosenIcon();
-    void theDialogGivesTheLook();
-    void theDialogWantsAShortText();
+    void theEditorGivesTheLook();
+    void aShortTextThatSaysNothingIsTheFullName();
 };
 
 void PillLooksTest::everyIconDraws()
@@ -204,30 +204,30 @@ void PillLooksTest::thePickerGivesTheChosenIcon()
     QCOMPARE(picker.icon(), u"lucide:laptop"_s);
 }
 
-void PillLooksTest::theDialogGivesTheLook()
+void PillLooksTest::theEditorGivesTheLook()
 {
     const PillLook before{u"lucide:laptop"_s, PillLook::Shows::Icon, u"Lap"_s};
-    PillLookDialog dialog(kLaptop, before);
-    QCOMPARE(dialog.look(), before);
-    const auto *preview = dialog.findChild<PartsWidget *>(u"preview"_s);
-    QCOMPARE(preview->shown().parts.at(0).text, QString());
+    PillLookEditor editor;
+    QSignalSpy changed(&editor, &PillLookEditor::changed);
+    QVERIFY(editor.look().isPlain());
+    editor.setLook(before);
+    QCOMPARE(editor.look(), before);
+    QCOMPARE(changed.size(), 0); // only what the user does
 
-    dialog.findChild<QRadioButton *>(u"showsName"_s)->click();
-    dialog.findChild<QPushButton *>(u"ownIcon"_s)->click();
-    QVERIFY(dialog.look().isPlain());
-    QVERIFY(preview->shown().parts.at(0).chosenIcon.isEmpty());
+    editor.findChild<QRadioButton *>(u"showsName"_s)->click();
+    QCOMPARE(changed.size(), 1);
+    editor.findChild<QPushButton *>(u"ownIcon"_s)->click();
+    QCOMPARE(changed.size(), 2);
+    QCOMPARE(editor.look(), PillLook());
 }
 
-void PillLooksTest::theDialogWantsAShortText()
+void PillLooksTest::aShortTextThatSaysNothingIsTheFullName()
 {
-    PillLookDialog dialog(kLaptop, {});
-    auto *ok = dialog.findChild<QDialogButtonBox *>()->button(QDialogButtonBox::Ok);
-    QVERIFY(ok->isEnabled());
-    dialog.findChild<QRadioButton *>(u"showsText"_s)->click();
-    QVERIFY(!ok->isEnabled());
-    QTest::keyClicks(dialog.findChild<QLineEdit *>(u"text"_s), u"Lap"_s);
-    QVERIFY(ok->isEnabled());
-    QCOMPARE(dialog.look(), (PillLook{{}, PillLook::Shows::Text, u"Lap"_s}));
+    PillLookEditor editor;
+    editor.findChild<QRadioButton *>(u"showsText"_s)->click();
+    QCOMPARE(editor.look(), PillLook());
+    QTest::keyClicks(editor.findChild<QLineEdit *>(u"text"_s), u" My  lap "_s);
+    QCOMPARE(editor.look(), (PillLook{{}, PillLook::Shows::Text, u"My lap"_s}));
 }
 
 QTEST_MAIN(PillLooksTest)

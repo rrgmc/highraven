@@ -455,7 +455,7 @@ How the pill of one agent, project, machine or account looks ([pills.md](pills.m
 - **`field`** is `agent`, `project`, `machine` or `account`, and **`value`** its name, at most 256 characters. The name is in the body, as a project's holds slashes.
 - **What is left out** has its default: no `icon` is the field's own, and `shows` is `name`. With both, the look goes away.
 - **Refused with 400:** another field or `shows`, an `icon` over 64 characters, a `text` over 24, and a new look when there are 1000. The collector does not know the icon set, so it takes any ID.
-- **An older collector** answers 404. Then the UI offers no **Customize Pill**.
+- **An older collector** answers 404. Then the UI offers no **Customize Pills…**.
 
 ### Settings
 

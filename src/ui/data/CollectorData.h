@@ -116,7 +116,7 @@ public:
     // An empty name takes it away.
     void setAccountName(const QString &account, const QString &name, const Done &done);
     // A plain look takes away what was chosen.
-    void setLook(const ChosenLook &chosen);
+    void setLook(const ChosenLook &chosen, const Done &done = {});
 
     // For the client, and for pictures of what no collector says yet.
     void put(const Session &session);

@@ -4,9 +4,8 @@
 #include "protocol/PullRequestUrl.h"
 #include "ui/data/CollectorChoice.h"
 #include "ui/data/Texts.h"
-#include "ui/rows/FieldPills.h"
 #include "ui/sessions/AccountsDialog.h"
-#include "ui/sessions/PillLookDialog.h"
+#include "ui/sessions/PillsDialog.h"
 #include "ui/style/Icons.h"
 
 #include <QAction>
@@ -156,30 +155,12 @@ void SessionCommands::addLooks(QMenu *menu, CollectorData &data,
 {
     if (!data.hasLooks() || fields.empty())
         return;
-    QMenu *pills = menu->addMenu(tr("Customize Pill"));
-    pills->setObjectName(u"customizeMenu"_s);
-    pills->setEnabled(data.isLive());
-    if (data.isCopy()) {
-        QAction *why = pills->addAction(asItem(data.whyCopied()));
-        why->setObjectName(u"copied"_s);
-        why->setEnabled(false);
-        pills->addSeparator();
-    }
     const QPointer<QWidget> parent = menu->parentWidget();
-    for (const SessionField &field : fields) {
-        //: A pill in a menu, such as "Machine: laptop..."
-        QAction *action = pills->addAction(
-            tr("%1: %2...").arg(nameOf(field.level), asItem(FieldPills::faceOf(field, {}).text)),
-            &data, [&data, parent, field] {
-                PillLookDialog dialog(field, data.looks().of(toText(field.level), field.text),
-                                      parent ? parent->window() : nullptr);
-                if (dialog.exec() == QDialog::Accepted)
-                    data.setLook({toText(field.level), field.text, dialog.look()});
-            });
-        action->setObjectName(u"customize_"_s + toText(field.level));
-        action->setMenuRole(QAction::NoRole);
-        action->setEnabled(data.canChangeSettings());
-    }
+    QAction *pills = menu->addAction(tr("Customize Pills..."), &data, [&data, parent, fields] {
+        customizePills(data, parent ? parent->window() : nullptr, fields);
+    });
+    pills->setObjectName(u"customizePills"_s);
+    pills->setMenuRole(QAction::NoRole);
 }
 
 OpenPlan SessionCommands::openPlan(CollectorData &data, const Session &session)
@@ -326,6 +307,12 @@ void SessionCommands::addRepositories(QMenu *menu, const Session &session)
 void SessionCommands::manageAccounts(CollectorData &data, QWidget *parent)
 {
     AccountsDialog(data, parent).exec();
+}
+
+void SessionCommands::customizePills(CollectorData &data, QWidget *parent,
+                                     const std::vector<SessionField> &fields)
+{
+    PillsDialog(data, fields, parent).exec();
 }
 
 } // namespace highraven

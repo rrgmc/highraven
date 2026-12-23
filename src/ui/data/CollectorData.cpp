@@ -393,9 +393,9 @@ void CollectorData::setAccountName(const QString &account, const QString &name, 
     send("PUT", u"/accounts/%1/name"_s.arg(account), {{"name"_L1, name}}, done);
 }
 
-void CollectorData::setLook(const ChosenLook &chosen)
+void CollectorData::setLook(const ChosenLook &chosen, const Done &done)
 {
-    send("PUT", u"/looks"_s, chosen.toJson());
+    send("PUT", u"/looks"_s, chosen.toJson(), done);
 }
 
 } // namespace highraven
