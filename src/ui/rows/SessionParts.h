@@ -54,6 +54,7 @@ public:
     // Its status, "PR blocked" in its colour, or "May need you" in a broken outline. Then the state
     // that the agent reported, when that says something else: a badge, or only a dot. What `look`
     // asks for is a symbol alone. A status that says the same as the state counts as the state.
+    // Symbols go before labels, and the state's before all.
     enum class AgentState { Badge, Dot };
     static void addStatus(RowLine &line, const Session &session, Time now, AgentState state,
                           const SymbolLook &look = {});
