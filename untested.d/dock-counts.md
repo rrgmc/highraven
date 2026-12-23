@@ -1,0 +1,3 @@
+- windows: the empty `setDockCounts()` in `Desktop_windows.cpp` was never compiled.
+- linux: the empty `setDockCounts()` for Linux was never compiled.
+- manual: `task sanitize` on a Mac, as `Desktop_mac.mm` changed; and numbers above 99 on the real Dock icon.

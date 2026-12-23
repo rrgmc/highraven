@@ -1,22 +1,18 @@
 name: Sanitizers
 
-# The tests with the address and the thread sanitizers, in the container of `task linux`: once a day
-# on master, and from ci.yml on a pull request, or a push to master, that changes the code where
-# threads and waits live (its group `sanitizers`, which holds how the container and its Qt are made),
-# and on a pull request with the label ci:sanitizers. The merge queue does not run them. To run them
-# on a branch: gh workflow run sanitizers.yml --ref <branch>.
+# The tests with the address and the thread sanitizers, in the container of `task linux`: from ci.yml on
+# a pull request into master with the label ci:sanitizers or ci:full. To run them on a branch: gh workflow run sanitizers.yml --ref <branch>. Nothing else
+# runs them, as CI costs money.
 #
-# Nearly all their time is the build, so ccache serves it. Only master's runs keep its cache, which
-# every branch can read; a push to master runs them for that, and cache-prune.yml deletes the copies
-# a newer one replaced, as the repository's cache has room for only a few.
+# Nearly all their time is the build, so ccache serves it. Only runs on master keep its cache, which
+# every branch can read, so a run by hand there renews it; cache-prune.yml deletes the copies a newer one
+# replaced, as the repository's cache has room for only a few.
 #
 # The thread sanitizer needs a Qt built with it, which takes hours on a standard runner. Only master
 # keeps it in the cache, as other branches cannot read a pull request's copy: the job qt-tsan builds
-# it there when it is missing, every day, on a push from ci.yml, and when run by hand. A pull request
-# only reads it, and fails at once when it is missing, unless it changes how it is made.
+# it there when it is missing, when run by hand. GitHub drops it after 7 days without a use. A pull
+# request only reads it, and fails at once when it is missing, unless it changes how it is made.
 on:
-  schedule:
-    - cron: '30 6 * * *'
   workflow_call:
   workflow_dispatch:
 
@@ -24,8 +20,7 @@ permissions:
   contents: read
 
 # Called from ci.yml, github.ref is the pull request's: a new push cancels the older run. Every other
-# run has a group of its own, as a group keeps one waiting run and cancels the rest, and a cancelled
-# run on a push to master would fail its CI result.
+# run has a group of its own, as a group keeps one waiting run and cancels the rest.
 concurrency:
   group: sanitizers-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
@@ -92,21 +87,10 @@ jobs:
         with:
           fetch-depth: 0  # a pull request compares with its base
 
-      - name: Look for changes since yesterday
-        id: changes
-        run: |
-          age=$(( $(date +%s) - $(git log -1 --format=%ct) ))
-          if [ "$GITHUB_EVENT_NAME" = schedule ] && [ "$age" -gt 90000 ]; then
-            echo "The newest commit is $((age / 3600)) hours old: nothing to test."
-          else
-            echo "run=true" >> "$GITHUB_OUTPUT"
-          fi
-
       # Pull requests only read it: master's runs keep it, and a pull request's own copy, which no
       # other branch can read, would only crowd them out of the repository's cache. cache-prune.yml
       # knows the key's form: ccache-<name>-<number>.
       - name: Restore the compiler cache
-        if: steps.changes.outputs.run
         id: ccache
         uses: actions/cache/restore@v6
         with:
@@ -117,7 +101,7 @@ jobs:
       # Kept even when a test fails: it takes long to build, and no test changes it. qt-tsan made it
       # in this run, except on a pull request that changes how it is made.
       - name: Restore the Qt with the thread sanitizer
-        if: steps.changes.outputs.run && matrix.preset == 'linux-tsan'
+        if: matrix.preset == 'linux-tsan'
         id: qt
         uses: actions/cache/restore@v6
         with:
@@ -127,7 +111,7 @@ jobs:
       # Building it here would take hours, and a pull request's copy serves no other branch.
       - name: Check that it was there
         if: >-
-          steps.changes.outputs.run && matrix.preset == 'linux-tsan'
+          matrix.preset == 'linux-tsan'
           && github.event_name == 'pull_request' && steps.qt.outputs.cache-hit != 'true'
         env:
           BASE: ${{ github.event.pull_request.base.sha }}
@@ -145,7 +129,6 @@ jobs:
       # through them in the same order then misses every time. TRIM_CCACHE drops what the build did
       # not use instead.
       - name: Build and test
-        if: steps.changes.outputs.run
         env:
           PRESET: ${{ matrix.preset }}
         run: |
@@ -169,7 +152,7 @@ jobs:
           key: ${{ steps.qt.outputs.cache-primary-key }}
 
       - name: Keep the compiler cache
-        if: ${{ !cancelled() && steps.changes.outputs.run && github.event_name != 'pull_request' }}
+        if: ${{ !cancelled() && github.event_name != 'pull_request' }}
         uses: actions/cache/save@v6
         with:
           path: ccache

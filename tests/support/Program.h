@@ -27,15 +27,18 @@ public:
     bool waitForOutput(const QByteArray &text);
     // Asks it to stop as a service manager or Ctrl+Break does, and waits for the end.
     bool stop();
-    // Ends it the hard way, as a crash would.
+    // Ends it the hard way, with SIGKILL or TerminateProcess().
     bool kill();
+    // Ends it as a crash does, with SIGABRT or the code of one, as TerminateProcess() does too.
+    bool crash();
 
     QByteArray output();
     QByteArray errorOutput();
 
 private:
-    void prepare();   // one per system
-    bool askToStop(); // one per system
+    void prepare();     // one per system
+    bool askToStop();   // one per system
+    bool endAsACrash(); // one per system
 
     QProcess m_process;
     qint64 m_id = 0; // of the last start

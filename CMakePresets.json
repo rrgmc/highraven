@@ -112,7 +112,7 @@
       "name": "ci",
       "hidden": true,
       "inherits": "base",
-      "description": "A failed test gets one more try: a slow runner must not hold up the merge queue",
+      "description": "A failed test gets one more try: a slow runner must not hold up a pull request",
       "execution": { "noTestsAction": "error", "repeat": { "mode": "until-pass", "count": 2 } }
     },
     { "name": "windows", "inherits": "base", "configurePreset": "windows", "configuration": "Release" },
