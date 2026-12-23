@@ -31,8 +31,10 @@ public:
         // that nobody on the network can keep out its own programs.
         int strangers = 64;
         int strangersOfOneAddress = 16;
+        // With or without one. Many computers can be behind one address, but not this many.
+        int ofOneAddress = 256;
         // For a request of a stranger as a whole, the connection and TLS included, and for the next
-        // bytes of one with a token.
+        // one on the same connection to begin; and for the next bytes of one with a token.
         std::chrono::milliseconds strangersRequest = std::chrono::seconds(10);
         std::chrono::milliseconds silence = std::chrono::seconds(60);
     };

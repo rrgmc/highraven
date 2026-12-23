@@ -27,6 +27,7 @@ Where a fix differs from the remediation that the review proposes, it is because
 | H-06 | Fixed | A session belongs to the machine whose token its first event came with, and an event with another paired machine's token is refused. A machine cannot use the name of another one either ([protocol.md](protocol.md#whose-a-session-is)). |
 | M-01 | Fixed | Every tooltip with a name, a title or an error in it goes through `dialogs::plainToolTip()`. |
 | M-02 | Fixed | A transcript can be any regular file, wherever an agent keeps it, but no pipe, device or file of another server than the session's own. |
+| M-03 | Fixed | A connection without a token ends 10 seconds after its last answer, and only a socket that is new is watched. |
 | M-04 | Fixed | The token is a new one at each start, the old port goes out of the file as soon as the watcher has its lock, and the hook looks at the lock first. |
 | M-05 | Fixed | The listener reads little before it has seen the token, has a limit on connections, and refuses a header that can be read in two ways. |
 | M-06 | Fixed | A program or name with a line break or another control character is refused, and arguments are quoted when they need it. |
@@ -36,24 +37,27 @@ Where a fix differs from the remediation that the review proposes, it is because
 | M-10 | Fixed | A title is made in one pass. |
 | M-11 | Fixed | An event that is known already makes no session, and a row that was left without one is passed over. |
 | M-12 | Fixed | An event more than 10 minutes ahead counts with the time it arrived. A session's history looks only at the days that can have something, 1000 at most. |
+| M-13 | Fixed | Streams, connections, tokens, calls to forges at once, and an agent's data and subagents have limits. Nothing that is stored is deleted. |
+| M-14 | Fixed | A token for ntfy counts as one, a notice is looked up by its ID, and a computer that was told to show one keeps it. Who may change `owners` stays as it was, see [the decision](#design-decisions). |
 | M-15 | Fixed | A made-up answer can only add: a way to reach a collector, that it is open, or a row of its own. |
 | M-16 | Fixed | The installer pins its `PATH` and deletes nothing through a link. |
 | M-17 | Fixed | The Qt downloader is locked with its hashes, and every action of the release is pinned to a commit. Those pins are raised by hand. |
-| M-18 | In part | A group is ended as soon as its child has, and never when another process has its number. The notices of a forge are open. |
+| M-18 | Fixed | A group is ended as soon as its child has, and never when another process has its number. A forge's notice is told only once it is stored. |
 | L-01 | Fixed | The process that may come to the front is the one that the system says is at the other end of the pipe. |
 | L-02 | Fixed | An answer has 1 MB at most, a question 64 KB, and 64 may be asked at once. |
 | L-03 | Fixed | Questions and headings with names in them show plain text. |
 | L-04 | Fixed | The page is opened only for a plain host name, and the ID of a token is percent-encoded. |
 | L-05 | Fixed | The limit counts the event and the ID too, and is looked at before anything is kept. |
 | L-06 | Fixed | One address gets 8 answers a second and 8 places in the list of what was found, only the own network counts, and 8 addresses are tried at once. |
+| L-07 | Fixed | Plain HTTP is found however it is written, and no control character is taken in `owners`. A redirect on the same server is still followed, for projects that were renamed. |
+| L-08 | Fixed | An answer has 64 KB at most, and the token is checked. Titles stay in the messages. |
+| L-09 | Fixed | An unknown name gives a warning in the log and is no reason not to start, as it can be a newer version's. `rules` has to be an object. |
 | L-10 | Fixed | The program to start has a whole path, `git` gets no `GIT_` variable, and the hook takes only a token of the right form. `git` is still looked for in the `PATH`, as it can be in an unusual folder. |
 | L-11 | Fixed | A title names files and folders without their path. |
 | L-12 | Fixed | Arguments are quoted when they need it. The registry was read right already. |
-| L-13 | In part | A toast leaves out what XML cannot hold, and a notifier on macOS that is gone hears of no click. `LiveStream` is open. |
+| L-13 | Fixed | A toast leaves out what XML cannot hold, a notifier on macOS that is gone hears of no click, and a live stream that is closed is let go of. |
 | L-14 | Fixed | `highraven_harden()` sets the flags that are not the default. |
-| L-15 | In part | The spool, an imported file and its layout have limits, and copies of a private key are wiped on Windows. `OpenLinks` stays as it is, and the registered command has no `--`, as a link cannot become an option there. Who may remove a computer is open. |
-
-All others are open.
+| L-15 | Fixed | The spool, an imported file and its layout have limits, copies of a private key are wiped on Windows, and the collector's own computer is only removed there. `OpenLinks` stays as it is, and the registered command has no `--`, as a link cannot become an option there. |
 
 ## Summary
 

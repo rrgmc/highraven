@@ -338,7 +338,7 @@ HTTPS with JSON bodies, checked against the collector's [fingerprint](design.md#
 | `POST /pair` | [pairing](#pairing), from the machine. It needs no token, and is refused unless pairing is open |
 | `POST /move` | [a computer moving](#a-computer-moving) here from the collector that this one took the place of. It needs no token: the old ones are the proof |
 | `GET /machines` | the paired machines and viewers: `{"machines": [{"id", "name", "kind", "local", "you", "paired_at", "last_heard", "secondary", "step_down", "took_place_at"}]}`, where `kind` is `viewer` for [a phone or tablet](#a-viewers-token) and left out for a computer, `you` marks the one that asks, `secondary` is `asked` or `allowed` for [a secondary](#a-secondarys-token), and `step_down` is `asked` or `took_place` for one that asks this collector to [step down](#stepping-down), with `took_place_at` for the second. On a collector that [took another's place](#a-computer-moving), also `"waiting": [{"id", "name", "from"}]`: that one's machines that have not moved here yet |
-| `DELETE /machines/{id}` | revoke one. With `this` in place of the ID, the one that asks: what a machine sends when its user takes the collector off the list. That is all a viewer may remove |
+| `DELETE /machines/{id}` | revoke one. With `this` in place of the ID, the one that asks: what a machine sends when its user takes the collector off the list. That is all a viewer may remove. The collector's own computer is only removed from there, or by the owner: 403 `forbidden` for another |
 | `DELETE /machines/waiting/{id}` | forget one that has not moved here, so that it cannot any more |
 | `GET`, `POST`, `DELETE /pairing`, `PUT /pairing/{id}` | pairing, from the collector's own user: look, open, close, and `{"allow": true}` for the request with that ID, with `"secondary": true` for the tick of [a secondary](#a-secondarys-token). Each answers with the state: whether it is open, for how long, why not, and the machine that asks with its number, `"kind": "viewer"` for a phone or tablet, and `secondary` when it asks to work as one. While it is open, also `link`, [what a phone or tablet scans](#the-pairing-link), unless the collector knows no address for it |
 | `POST`, `DELETE /machines/this/secondary` | [a secondary](#a-secondarys-token), from the machine: ask for its collector's token, or give it up |
@@ -619,7 +619,7 @@ The answer is one of two, and comes at once:
 Its rules:
 
 - A machine that gets neither within **5 s**, for whatever reason, shows the notice: no answer, an error, or the 404 of a collector that does not know this path.
-- Asking again is harmless. The first claim of a machine counts, and the winner gets its yes as often as it asks.
+- Asking again is harmless. The first claim of a machine counts, and the winner gets its yes as often as it asks, also after another machine said `shown`.
 - Only for a notice of the last hour. Another one is answered 404.
 - It takes the token of a machine, since the collector must know who asks.
 - The claims also say whether [phones get the notice](collector.md#phones-only-when-away), which changes nothing of the answers.
@@ -645,6 +645,7 @@ Its rules:
 | 426 | `protocol_version` | another protocol; `version` is the collector's |
 | 500 | `store` | the database failed, or the config file cannot be written, and nothing has changed: try again |
 | 503 | `stopping` | the collector is stopping: try again |
+| 503 | `too_many_streams` | this machine has 64 [live streams](#the-live-stream) open already, which is far more than its programs need |
 | 503 | `others_off` | the token of another computer, at a secondary whose switch [for other computers](one-app.md#a-secondary-for-other-computers) is off: the machine stays paired, and its events wait until it is on again |
 
 ### The live stream
@@ -692,9 +693,10 @@ A program that shows a collector's board and its notices says that it follows it
 
 Anyone on the network reaches the port, and Qt's HTTP server reads a whole body before our code sees it ([platforms.md](platforms.md#the-http-server)). So a guard (`RequestGuard`) reads each connection first, and passes a request on only when its head is whole and what it announces is allowed:
 
-- **Without a valid token:** a body of 4 KB, which is more than pairing needs, and 10 s for the whole request.
+- **Without a valid token:** a body of 4 KB, which is more than pairing needs, 10 s for the whole request, and then 10 s for the next one to begin on the same connection.
 - **With one:** 16 MB, and 60 s without a byte.
 - **64 connections** that have not shown a valid token yet, 16 from one address. More are closed at once. A connection stops counting with its first valid token, and those from the collector's own computer are counted apart.
+- **256 connections** from one address, with or without a token, but for the collector's own computer. Behind a router or a proxy many computers can have one address, and this is enough for all of them.
 
 So strangers together can make it hold a few megabytes. What they cannot do is end the connections that paired machines have, or keep out the programs beside the collector. What they can do, from four addresses or more and only while they go on, is delay a new connection: nobody can tell whose it is before its token. The events wait in their queue meanwhile. A machine's regular look is such a new connection too. When it is turned away, a program stays with the collector as long as its live stream there still speaks.
 

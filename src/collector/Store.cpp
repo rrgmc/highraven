@@ -439,6 +439,13 @@ QList<Notice> Store::noticesAfter(qint64 id, Time since) const
     return noticesOf(query);
 }
 
+QList<Notice> Store::notice(qint64 id, Time since) const
+{
+    QSqlQuery query = run(u"SELECT id, payload FROM notices WHERE id = ? AND time >= ?"_s,
+                          {id, timeToText(since)});
+    return noticesOf(query);
+}
+
 QList<Notice> Store::phoneNoticesAfter(qint64 id, Time since) const
 {
     // One that is older than `since` holds up nothing, whatever became of it.

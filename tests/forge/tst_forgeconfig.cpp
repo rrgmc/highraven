@@ -142,6 +142,9 @@ void ForgeConfigTest::refusesWhatIsWrong_data()
     const auto one = [](const char *name, const QByteArray &fields, const QString &says) {
         QTest::newRow(name) << QByteArray("[{" + fields + "}]") << QStringList{u"entry 1"_s, says};
     };
+    one("an owner of two lines",
+        R"("host": "github.com", "kind": "github", "owners": ["a\nb"], "token": "SECRET")",
+        u"owners"_s);
     one("an unknown kind", R"("host": "g.example", "kind": "bitbucket", "token": "SECRET")",
         u"kind"_s);
     one("no token", R"("host": "github.com", "kind": "github")", u"token"_s);

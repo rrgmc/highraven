@@ -86,7 +86,10 @@ QStringList ownersOf(const QJsonObject &json)
             owner.slice(1);
         while (owner.endsWith(u'/'))
             owner.chop(1);
-        if (owner.isEmpty() || owner.contains("//"_L1))
+        // Neither a line break, which could make one name look like two.
+        if (owner.isEmpty() || owner.contains("//"_L1) || std::ranges::any_of(owner, [](QChar c) {
+                return c.category() == QChar::Other_Control;
+            }))
             throw WrongEntry{u"\"owners\" holds something that is not a name"_s};
         owners.append(owner);
     }

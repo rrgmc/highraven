@@ -29,6 +29,9 @@ public:
     // app nothing opens it, and a tap would no longer open ntfy.
     enum class Tap { OpensNtfy, OpensTheSession };
 
+    // Whether it can go into a header as it is: only letters, digits and signs.
+    static bool isToken(const QString &text);
+
     void send(const Notice &notice, Tap tap);
 
     // What is sent for it.
@@ -46,7 +49,7 @@ private:
 
     void next();
 
-    const NtfyAddress m_address;
+    NtfyAddress m_address;
     const std::chrono::milliseconds m_limit;
     QNetworkAccessManager m_network;
     QQueue<Waiting> m_waiting;

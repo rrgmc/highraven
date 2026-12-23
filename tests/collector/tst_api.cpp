@@ -87,6 +87,8 @@ private slots:
     void changesTheTokens();
     void refusesWrongTokens();
     void keepsOthersFromItsOwnAddresses();
+    void takesOnlySoManyTokens();
+    void keepsItsOwnComputer();
     void keepsTheRestOfTheConfig();
     void givesAndChangesTheSettings();
     void refusesWrongSettings();
@@ -976,6 +978,27 @@ void ApiTest::keepsOthersFromItsOwnAddresses()
     QCOMPARE(fileOf(server)["forges"_L1][1].toObject(), renewed);
 }
 
+// More than anyone has. The file may have more, by hand.
+void ApiTest::takesOnlySoManyTokens()
+{
+    TestServer server;
+    QJsonArray forges;
+    for (int i = 0; i < 99; ++i) {
+        forges.append(QJsonObject{{"host"_L1, u"gitlab%1.example"_s.arg(i)},
+                                  {"kind"_L1, "gitlab"_L1},
+                                  {"token"_L1, "SECRET-2"_L1}});
+    }
+    write(server, QJsonDocument(QJsonObject{{"forges"_L1, forges}}).toJson());
+    const QString path = u"/forges/tokens"_s;
+    QJsonObject other = kGitHub;
+    other.insert("owners"_L1, QJsonArray{QString(40'000, u'x')});
+    QCOMPARE(server.send("POST", path, other).status, 400);
+    QCOMPARE(server.send("POST", path, kGitHub).status, 201);
+    other.insert("owners"_L1, QJsonArray{"example-org"_L1});
+    QCOMPARE(server.send("POST", path, other).status, 409);
+    QCOMPARE(fileOf(server)["forges"_L1].toArray().size(), 100);
+}
+
 void ApiTest::keepsTheRestOfTheConfig()
 {
     TestServer server;
@@ -1128,6 +1151,8 @@ void ApiTest::refusesWrongSettings()
         refused({{"notify"_L1, QJsonObject{{"phones"_L1, "away"_L1}, {"computers"_L1, "all"_L1}}}},
                 "only with \"in_use\""_L1));
     QVERIFY(refused({{"ntfy"_L1, QJsonObject{{"address"_L1, "no address"_L1}}}}, "ntfy"_L1));
+    QVERIFY(refused({{"ntfy"_L1, QJsonObject{{"token"_L1, "tk\r\nX: 1"_L1}}}}, "token"_L1));
+    QVERIFY(refused({{"ntfy"_L1, QJsonObject{{"token"_L1, 1}}}}, "token"_L1));
     // Whoever does not know the token must not have it sent somewhere else.
     QVERIFY(
         refused({{"ntfy"_L1, QJsonObject{{"address"_L1, "https://elsewhere.example/topic"_L1}}}},
@@ -1412,6 +1437,41 @@ void ApiTest::refusesChangesOfACopy()
     QCOMPARE(fileOf(server), file);
     QCOMPARE(server.board->session(s.key()).category.name, u"Work"_s);
     QCOMPARE(server.board->session(s.key()).account, u"work"_s);
+}
+
+// Another computer can remove any but the collector's own.
+void ApiTest::keepsItsOwnComputer()
+{
+    TestServer server;
+    const auto idOf = [&server](const QString &name) {
+        const QList<Machine> list = server.machines.list();
+        for (const Machine &machine : list) {
+            if (machine.name == name)
+                return QString::number(machine.id);
+        }
+        return u"none"_s;
+    };
+    const auto addOwn = [&server](const QByteArray &token) {
+        server.machines.add({u"home"_s, TokenHash::of("hrr_" + token), TokenHash::of(token), true});
+    };
+    server.machines.add(
+        {u"attic"_s, TokenHash::of("hrr_attic"), TokenHash::of("hru_attic"), false});
+    addOwn("hru_1");
+    const auto refused = server.send("DELETE", u"/machines/"_s + idOf(u"home"_s));
+    QCOMPARE(refused.status, 403);
+    QVERIFY(refused.json["message"_L1].toString().contains("own computer"_L1));
+    QVERIFY(server.machines.hasLocal());
+    QCOMPARE(server.send("DELETE", u"/machines/"_s + idOf(u"attic"_s)).status, 204);
+    QCOMPARE(asOwner(server, "DELETE", u"/machines/"_s + idOf(u"home"_s), {}).status, 204);
+    QVERIFY(!server.machines.hasLocal());
+    for (const QString &name : {u"this"_s, QString()}) { // itself
+        const QByteArray token = name.isEmpty() ? "hru_2" : "hru_3";
+        addOwn(token);
+        QNetworkRequest request =
+            server.request(u"/machines/"_s + (name.isEmpty() ? idOf(u"home"_s) : name));
+        request.setRawHeader("Authorization", "Bearer " + token);
+        QCOMPARE(server.send("DELETE", request, {}).status, 204);
+    }
 }
 
 // Marks are no settings (docs/one-app.md, "Sessions' marks"), nor is what is its own.

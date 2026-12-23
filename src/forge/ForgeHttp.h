@@ -18,6 +18,7 @@ struct ForgeLimits {
     std::chrono::milliseconds request = std::chrono::seconds(30);
     std::chrono::milliseconds call = std::chrono::seconds(60);
     qint64 bytes = 8 * 1024 * 1024; // of one answer
+    int calls = 16;                 // that go on at the same time; the others wait for their turn
 };
 
 // The requests of one call, one after the other. Each waits for its answer, so it belongs to a

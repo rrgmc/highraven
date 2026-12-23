@@ -1,0 +1,6 @@
+- A program without a token can no longer keep its connection to the collector open by asking for next to nothing, and so take the place of others.
+- What one paired computer can make the collector hold has limits now, far above what anybody needs: live streams, connections, tokens for GitHub and GitLab, and what an agent adds to a session. No session is ever deleted for it.
+- Another computer can no longer remove the collector's own computer from the list of machines.
+- A name in `config.json` that the collector does not know, such as a typo, is now told in its log, and no longer stops it in `rules` and `notify`.
+- `config.json` is also kept from other users of the computer when only ntfy has a token in it.
+- A token for ntfy with a space or an odd character in it is refused, and an answer of ntfy without an end is cut off.

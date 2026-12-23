@@ -187,6 +187,13 @@ bool Machines::isViewer(qint64 id) const
     });
 }
 
+bool Machines::isLocal(qint64 id) const
+{
+    return std::ranges::any_of(m_rows, [id](const auto &row) {
+        return row.id == id && row.isLocal && !isSet(row.removedAt);
+    });
+}
+
 bool Machines::remove(qint64 id)
 {
     MachineStore::Row *row = find(id);

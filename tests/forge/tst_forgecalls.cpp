@@ -65,6 +65,8 @@ private slots:
     void answersLater();
     void asksOnceAtATime();
     void asksTwoForgesAtTheSameTime();
+    void asksOnlySoManyAtTheSameTime();
+    void followsOnlyOnTheSameServer();
     void givesUp_data();
     void givesUp();
     void givesUpWithoutAConnection_data();
@@ -131,6 +133,48 @@ void ForgeCallsTest::asksTwoForgesAtTheSameTime()
     QVERIFY(waitForSignal(answered));
     QCOMPARE(answered.first().at(0).toInt(), 1);
     QVERIFY(calls.isAsking(0));
+}
+
+// A renamed project of GitLab is still found, and the token goes nowhere else.
+void ForgeCallsTest::followsOnlyOnTheSameServer()
+{
+    int asked = 0;
+    FakeServer elsewhere([&asked](const FakeRequest &) {
+        ++asked;
+        return FakeReply{200, "{}", {}};
+    });
+    FakeServer server([&elsewhere](const FakeRequest &request) {
+        if (request.path == "/old")
+            return FakeReply{301, {}, {{"Location", "/new"}}};
+        if (request.path == "/away")
+            return FakeReply{301, {}, {{"Location", elsewhere.address().toUtf8() + "/new"}}};
+        return FakeReply{200, "here", {}};
+    });
+    ForgeHttp http({});
+    QCOMPARE(http.get(QNetworkRequest(QUrl(server.address() + u"/old"_s))).body, "here");
+    http.get(QNetworkRequest(QUrl(server.address() + u"/away"_s)));
+    QCOMPARE(asked, 0);
+}
+
+void ForgeCallsTest::asksOnlySoManyAtTheSameTime()
+{
+    m_forge->always = FakeReply{200, {}, {}, FakeReply::Way::Nothing};
+    ForgeLimits limits;
+    limits.request = 300ms;
+    limits.calls = 2;
+    ForgeCalls calls(limits);
+    QSignalSpy answered(&calls, &ForgeCalls::answered);
+    for (int key = 0; key < 5; ++key)
+        calls.ask(key, entryAt(m_forge->address()), {pullItem()});
+    QVERIFY(calls.isAsking(4)); // it waits for its turn
+    QVERIFY(waitForSignal(answered));
+    QVERIFY(m_forge->callCount() <= 3);
+    QTRY_COMPARE(answered.size(), 5);
+    QCOMPARE(answered.last().at(0).toInt(), 4);
+    // One that never began needs no waiting for.
+    for (int key = 0; key < 5; ++key)
+        calls.ask(key, entryAt(m_forge->address()), {pullItem()});
+    QCOMPARE(calls.stop().size(), 0);
 }
 
 void ForgeCallsTest::givesUp_data()

@@ -116,6 +116,7 @@ private slots:
     void marksASecondary();
     void offersNoSecondaryOfASecondary();
     void machines();
+    void leavesTheCollectorsOwnComputer();
     void allowsASecondaryLater();
     void stepsDownForASecondary();
     void closesWhileTheOwnerIsAsked();
@@ -659,6 +660,31 @@ void CollectorDialogsTest::machines()
 
     collector.stop();
     QTRY_VERIFY_WITH_TIMEOUT(textOf(dialog, u"problem"_s).contains("does not answer"_L1), 30000);
+}
+
+// It is only removed there, so another computer does not offer it.
+void CollectorDialogsTest::leavesTheCollectorsOwnComputer()
+{
+    RunningCollector collector(folder(u"this"_s), u"Home"_s);
+    collector->machines().add(
+        {u"home"_s, TokenHash::of("hrr_home"), TokenHash::of("hru_home"), true});
+    pairWith(collector);
+    const auto client = ownerOf(collector);
+    for (const bool isThere : {false, true}) {
+        MachinesDialog dialog(client.get(), u"Home"_s,
+                              isThere
+                                  ? MachinesDialog::OwnerClient([&] { return ownerOf(collector); })
+                                  : MachinesDialog::OwnerClient());
+        dialog.show();
+        auto *found = dialog.findChild<QTreeWidget *>(u"machines"_s);
+        QTRY_COMPARE(found->topLevelItemCount(), 2);
+        for (int i = 0; i < 2; ++i) {
+            QTreeWidgetItem *item = found->topLevelItem(i);
+            found->setCurrentItem(item);
+            const bool isOwn = item->text(0).contains("the collector's own"_L1);
+            QCOMPARE(button(dialog, u"removeMachine"_s)->isEnabled(), isThere || !isOwn);
+        }
+    }
 }
 
 void CollectorDialogsTest::allowsASecondaryLater()

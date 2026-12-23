@@ -69,6 +69,8 @@ public:
     std::optional<Successor> collectorOf(qint64 id) const;
     // Whether that one is paired, and a viewer.
     bool isViewer(qint64 id) const;
+    // Whether that one is paired, and the collector's own computer.
+    bool isLocal(qint64 id) const;
     // When it was paired; kNoTime for no such machine.
     Time pairedAt(qint64 id) const;
     // Whether the collector's own computer is paired with it: it has a Watcher beside it.

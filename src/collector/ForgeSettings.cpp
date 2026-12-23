@@ -22,8 +22,14 @@ namespace
 
 constexpr auto kForges = "forges"_L1;
 
+// Through the API alone: whoever writes the file by hand knows why.
+constexpr qsizetype kMaxEntries = 100;
+constexpr qsizetype kMaxEntry = 32 * 1024; // of JSON
+
 ForgeEntry entryOf(const QJsonObject &json)
 {
+    if (QJsonDocument(json).toJson(QJsonDocument::Compact).size() > kMaxEntry)
+        throw RequestError(RequestError::Kind::Invalid, u"it is too long for a token"_s);
     QString why;
     const auto entry = ForgeEntry::fromJson(json, why);
     if (!entry)
@@ -113,6 +119,11 @@ void ForgeSettings::add(const QJsonObject &json, bool isFromOther)
 {
     ForgeEntry entry = entryOf(json);
     edit([&entry, isFromOther](QJsonArray &array, const QList<ForgeEntry> &entries) {
+        if (entries.size() >= kMaxEntries) {
+            throw RequestError(
+                RequestError::Kind::Conflict,
+                u"there are %1 tokens already: remove one first"_s.arg(entries.size()));
+        }
         if (isFromOther)
             takeFromOther(entry, entries);
         array.append(entry.toJson());
