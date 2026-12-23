@@ -43,4 +43,48 @@ import Testing
         looks.choose(changed(chosen) { $0.look = PillLook() })
         #expect(looks == PillLooks())
     }
+
+    @Test func aSessionHasThePillsThatItHasNamesFor() {
+        var session = Session(id: "claude:1")
+        #expect(session.pillOwners.isEmpty)
+        session.project = "example/shop"
+        session.machine = "laptop"
+        #expect(session.pillOwners == [PillOwner(.project, "example/shop"), PillOwner(.machine, "laptop")])
+        session.account = "work"
+        #expect(session.pillOwners.last == PillOwner(.account, "work"))
+    }
+
+    @Test func theFormHasEveryChoice() {
+        let owner = PillOwner(.machine, "laptop")
+        var form = PillForm(owner, PillLook())
+        #expect(form.chosen == ChosenLook(field: "machine", value: "laptop", look: PillLook()))
+        form.icon = "lucide:laptop"
+        form.shows = .icon
+        #expect(form.isComplete)
+        #expect(form.chosen.look == PillLook(icon: "lucide:laptop", shows: .icon))
+        form.shows = .text
+        #expect(!form.isComplete, "a short text that says nothing")
+        form.text = "  "
+        #expect(!form.isComplete)
+        form.text = " Lap "
+        #expect(form.isComplete)
+        #expect(form.chosen.look == PillLook(icon: "lucide:laptop", shows: .text, text: "Lap"))
+        // What was typed stays while another choice is tried.
+        form.shows = .name
+        #expect(form.chosen.look.text == "Lap")
+        form.icon = ""
+        #expect(form.chosen.look.isPlain)
+        #expect(PillForm(owner, PillLook(icon: "later:thing", shows: .icon)).chosen.look.icon == "later:thing")
+    }
+
+    /// The limit is the collector's, which counts the characters of Unicode.
+    @Test func theFormTakesNoLongerText() {
+        var form = PillForm(PillOwner(.machine, "laptop"), PillLook(shows: .text))
+        form.text = String(repeating: "a", count: 24)
+        form.text += "b"
+        #expect(form.text == String(repeating: "a", count: 24))
+        form.text = String(repeating: "👩‍💻", count: 9)
+        #expect(form.text.unicodeScalars.count == 24)
+        #expect(form.chosen.look.text.unicodeScalars.count <= 24)
+    }
 }
