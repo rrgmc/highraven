@@ -681,6 +681,8 @@ void MainWindow::start(bool hidden)
     }
     d->keeper->restore();
     show();
+    // As after showInFront(), so that a click on the Dock icon does the same from the start.
+    desktop::followToCurrentSpace(this);
     const QStringList detachedBefore = d->state.detached;
     for (const QString &id : detachedBefore)
         detach(id);
