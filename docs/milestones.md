@@ -122,10 +122,10 @@ Headless.
 1. Build, and copy the programs out of the build folder, with the Qt files beside them, to a folder of their own: `<programs>`. The hooks point there, and a build cannot replace programs that run.
 2. Start `highraven-collector run` in a terminal, and leave it open. Without a `config.json` it listens on every address, so Windows may ask about the network; `{"listen": "localhost"}` in `~/.highraven/collector/config.json` keeps it to this computer.
 3. The watcher pairs with a collector on the same computer by itself. To try automatic summaries, which use the account's allowance, write `{"summaries": {"automatic": true}}` to `~/.highraven/watcher/config.json`.
-4. For each Claude account, **Coding Agents** in the settings of the collector's icon, or: `highraven-collector install --dir <config folder>`, and for `/highraven-summary` also `highraven-collector skill --dir <config folder>`. Other hooks in the file stay, and the old file is kept beside it.
+4. For each Claude account, **Coding Agents** in the settings of the collector's icon, or: `highraven-collector install --dir <config folder>`, and for `/highraven-summary` and `/highraven-progress` also `highraven-collector skill --dir <config folder>`. Other hooks in the file stay, and the old file is kept beside it.
 5. `highraven-collector start`, then work in new sessions. `highraven-collector status --dir <config folder>` shows the queue, the last error and the hooks.
 6. See the states in the UI, `highraven`. Stop and start each program now and then, and let the machine sleep.
-7. To undo it: `highraven-collector uninstall --dir <config folder>` for each account, then `highraven-collector stop`, and delete `<config folder>/skills/highraven-summary`.
+7. To undo it: `highraven-collector uninstall --dir <config folder>` for each account, then `highraven-collector stop`, and delete `highraven-summary` and `highraven-progress` in `<config folder>/skills`.
 
 Done when a day of normal work on Windows and macOS shows the right states, with no event lost across a restart of the watcher, a restart of the collector and a machine going to sleep.
 

@@ -6,6 +6,7 @@
 #include "tray/AgentsDialog.h"
 #include "watcher/AgentFolders.h"
 #include "watcher/AgentSetup.h"
+#include "watcher/ClaudeAdapter.h"
 #include "watcher/ClaudeHooks.h"
 #include "watcher/Skill.h"
 
@@ -152,7 +153,7 @@ void AgentsDialogTest::installsChangesAndRemoves()
     QTRY_COMPARE(textOf(dialog, 1, 2), u"installed"_s);
     QCOMPARE(list->currentItem(), list->topLevelItem(1));
     QVERIFY(settings(work).contains("highraven-hook"));
-    QVERIFY(QFile::exists(skillFile(work)));
+    QVERIFY(QFile::exists(skillFile(work, kSummarySkill)));
     QVERIFY(!settings(main).contains("highraven"));
     QVERIFY(!setUp->isEnabled()); // nothing to change
     QCOMPARE(agentFolders(*m_paths), QList<AgentFolder>({{kClaude, work}}));
@@ -161,7 +162,7 @@ void AgentsDialogTest::installsChangesAndRemoves()
     QCOMPARE(setUp->text(), u"Update Hooks"_s);
     setUp->click();
     QTRY_VERIFY(list->isEnabled()); // while it works, the buttons are off too
-    QVERIFY(!QFile::exists(skillFile(work)));
+    QVERIFY(!QFile::exists(skillFile(work, kSummarySkill)));
     QVERIFY(!setUp->isEnabled());
 
     list->setCurrentItem(list->topLevelItem(0));
@@ -171,7 +172,7 @@ void AgentsDialogTest::installsChangesAndRemoves()
     QTRY_COMPARE(textOf(dialog, 0, 2), u"not installed"_s);
     QVERIFY(!settings(main).contains("highraven"));
     QVERIFY(settings(main).contains(R"("model": "some-model")"));
-    QVERIFY(!QFile::exists(skillFile(main)));
+    QVERIFY(!QFile::exists(skillFile(main, kSummarySkill)));
     QCOMPARE(textOf(dialog, 1, 2), u"installed"_s);
 }
 
@@ -273,7 +274,7 @@ void AgentsDialogTest::bothAgents()
     const QByteArray text = hooks.readAll();
     hooks.close();
     QVERIFY(text.contains("--agent codex"));
-    QVERIFY(!QFile::exists(skillFile(codex)));
+    QVERIFY(!QFile::exists(skillFile(codex, kSummarySkill)));
     QCOMPARE(settings(claude), QByteArray());
     QCOMPARE(agentFolders(*m_paths), QList<AgentFolder>({{kCodex, codex}}));
 

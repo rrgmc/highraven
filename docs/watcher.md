@@ -224,7 +224,7 @@ A session's pull requests come from its own actions, so reading someone else's d
 
 - **Armed by** the Desktop app's `set_auto_merge` (`enabled`) and `set_monitor` (`auto_fix`), `gh pr merge --auto`, `gh pr merge` whose output mentions a merge queue, and `glab mr merge --auto-merge` or `--when-pipeline-succeeds`. Turning one off ends only that kind of wait on that pull request.
 - **A watch left running.** A command still `running` at the end of the turn is a wait while it runs when it watches CI: `gh run watch`, `gh pr checks --watch`, `glab ci status --live` or `glab ci trace`, or a loop or a `sleep` with `gh run|pr|api` or `glab ci|mr|api` in it. Its pull request is the link it names; `ci` when it names a pull request only by its number; else `run`. It is not other work in the background, and the next turn ends it, since the agent goes on when the command ends.
-- A new prompt clears them, except the summary skill's.
+- A new prompt clears them, except those of our two skills.
 - Every `turn.end` carries the newest wait that names a pull request, else `ci` when one does by number or not at all, else `run`.
 
 ### Tags
@@ -261,7 +261,9 @@ One line per session, written on its own machine, saying what is being worked on
 
 ### On demand
 
-- A skill, `/highraven-summary`, has the session's own Claude reply with its status and nothing else. It knows the whole conversation, and costs no extra call. A prompt that starts with the skill's name, or the agent's own call of the skill, marks the session, and on the turn's `Stop` the reply goes out as the summary.
+- Two skills have the session's own Claude reply with a report and nothing else: `/highraven-summary` with its status, and `/highraven-progress` with [how far it is](protocol.md#progress). Claude knows the whole conversation, and it costs no extra call. A prompt that starts with the skill's name, or the agent's own call of the skill, marks the session, and on the turn's `Stop` the reply goes out as that report.
+- **At an interval:** after the name, `every 10 minutes` has Claude Code's own scheduler run the skill again, in that session and while it is open ([claude-code.md](claude-code.md#scheduled-prompts)). It is one report at once and one at each interval. Another interval takes the place of the first, and `stop` ends it. The skill tells Claude how, so the watcher knows nothing of it: a scheduled prompt comes as a typed one does. The reply to `stop` is no report.
+- **The progress is best effort.** The skill asks for what Claude already knows, with no file read and nothing counted for it, and lets it leave out every line. `ProgressText` reads the lines: `Progress: 65%`, `Steps: 13/20`, `Goal:`, `Now:`, `Next:`, and a checklist whose steps can have a size, `- [x] Read the form (2)`. The percentage comes from the count, or else from the checklist by its sizes, where a step in progress counts half, or else it is Claude's own figure, marked as a guess. A reply with none of these lines sends nothing.
 - **It runs no command for that:** the text would be part of a command line, where a quote in it ends the argument and the rest is run. Only linking a pull request does, with an address.
 - `highraven-collector summary --text '…'` is for scripts and other agents. It finds the session in `CLAUDE_CODE_SESSION_ID`, Codex's `CODEX_SESSION_ID`, or Antigravity's `ANTIGRAVITY_CONVERSATION_ID`. The skill itself is for Claude Code only.
 - The command, and the one for a link, clear the mark, so a turn never sends two. The skill of older versions still runs the first one.
@@ -290,15 +292,15 @@ These are those about the watcher. `highraven-collector` has [the storing part's
 | `start`, `stop`, `status` `[watching]` | the running one; `status` shows the collectors, their queues, summaries, what it [cannot read](#when-a-format-changes) and the last error, and with `--dir <config folder>` or `--agent codex` whether the hooks are in it, and whether Codex runs them |
 | `pause`, `resume` | [whether the hooks do anything](#pausing), on this computer |
 | `autostart on`, `off`, `status` | starting the app at logon. The running watcher does it when there is one, since a session of the Desktop app on Windows [sees a registry of its own](platforms.md); without one, such a session is told to start it first. Where the app is not installed, as with the archive for Linux, `on` says so. |
-| `install`, `uninstall` | an agent's hooks in one config folder (`--agent claude\|codex\|antigravity --dir <config folder>`): write or remove only our own entries, after a backup; running it again is safe. For Codex, `--dir` can be left out: then it is `CODEX_HOME`, or `~/.codex`. For Antigravity too: it is `~/.gemini/config`. `uninstall` without `--dir` takes our hooks and our skill out of every folder that had them, or with `--agent` out of that agent's, as an installer needs: a hook whose program is gone shows an error in every session |
+| `install`, `uninstall` | an agent's hooks in one config folder (`--agent claude\|codex\|antigravity --dir <config folder>`): write or remove only our own entries, after a backup; running it again is safe. For Codex, `--dir` can be left out: then it is `CODEX_HOME`, or `~/.codex`. For Antigravity too: it is `~/.gemini/config`. `uninstall` without `--dir` takes our hooks and our skills out of every folder that had them, or with `--agent` out of that agent's, as an installer needs: a hook whose program is gone shows an error in every session |
 | `connect [<address>]` | [pair](design.md#pairing-a-machine) with a collector from a list, or at an address |
 | `move [<address>]` | [move](protocol.md#a-computer-moving) to the collector that took the place of a silent one, after a yes for each, without pairing again. The address is where to look for it, as discovery finds it only on the same network. It needs the running watcher |
 | `collectors` | list them in their order, with whether each answers. `collectors main <which>` makes one the main one, `collectors use <which>` uses another one until the main one is back, `collectors address <which> [<address>…]` sets where else to look for it, and `collectors remove <which>` takes it off the list |
 | `summary`, `link` | run by a session |
 | `summarize --session <id> [--dry-run]` | the automatic summary, once, by hand |
 | `terminal --session <id>` | bring the terminal of a running session [to the front](design.md#showing-the-terminal). The UI runs it. It can take the front only when the program that starts it has it |
-| `renew` | for the installers: the hooks, the skill and the entry at sign-in name the programs that are there |
-| `skill` | write the skill into a config folder (`--dir`), or print it; a file someone else wrote is kept, unless `--force` |
+| `renew` | for the installers: the hooks, the skills and the entry at sign-in name the programs that are there |
+| `skill` | write both skills into a config folder (`--dir`), or print one (`--name highraven-progress`, else the one for the summary); a file someone else wrote is kept, unless `--force` |
 
 The exit code is 0 when the command did its work, 1 when it could not, and 2 when the command line is wrong. `terminal` gives 3 when the window is in front, but maybe with another tab, and says why on stderr. `stop`, `status`, `summarize`, `terminal` and `autostart` reach the running watcher by a local socket that only its user can open. `summary` and `link` go the hooks' way, spool included.
 
@@ -306,7 +308,7 @@ The exit code is 0 when the command did its work, 1 when it could not, and 2 whe
 
 - Only `settings.json` of the folder given is changed, or the `hooks.json` of Codex or Antigravity, and in it only our own entries: those that run a program named `highraven-hook` with the same `--data`. So a hook whose program has moved is put right, and an installed copy and a test copy leave each other's alone.
 - Every other byte stays, with its order, spaces and line ends. `uninstall` takes out what `install` put in.
-- The folders that have our hooks or skill are noted in `watcher/agent-folders.json`, each with its agent.
+- The folders that have our hooks or skills are noted in `watcher/agent-folders.json`, each with its agent.
 - A file that is not valid JSON, has the same key twice, or has another shape than the agent's is refused and left alone.
 - The old file is kept beside it as `settings.json.<time>.highraven-backup`, readable by its owner only, whenever something changes. Claude Code writes this file too, so it is read once more right before it is replaced.
 - **Antigravity's file has named groups,** and ours is `highraven`. Every other group stays as it is. What somebody else wrote into ours, such as `"enabled": false`, stays until `uninstall` takes the group out, and `status` says when the group is turned off.
