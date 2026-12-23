@@ -1,5 +1,6 @@
 #include "ui/sessions/PanelSettingsDialog.h"
 
+#include "ui/data/CollectorData.h"
 #include "ui/panels/PanelLookForm.h"
 #include "ui/sessions/GroupEditor.h"
 #include "ui/style/Card.h"
