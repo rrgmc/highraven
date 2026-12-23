@@ -4,7 +4,7 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
-## [1.3.1] - 2026-12-23
+## [1.3.0] - 2026-12-23
 
 ### Added
 
@@ -21,7 +21,6 @@ All notable changes to this project are documented here. The format follows
 - The pills of a session are in the order project, account, agent and machine.
 - The pill of an agent is grey-blue instead of red, which looked like an error. The logo that you chose for an agent keeps its colour.
 - On macOS a click on the Dock icon always brings the main window to the desktop you are on. Until now it did so only after the window had been opened from the tray icon, the hotkey or a notification.
-- In a session's line, the state shown as a circle comes first, before the status, and symbols come before labels.
 
 ## [1.2.0] - 2026-12-23
 
