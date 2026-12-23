@@ -1,5 +1,6 @@
 #include "ui/Banner.h"
 
+#include "dialogs/PlainText.h"
 #include "ui/style/Colours.h"
 #include "ui/style/Icons.h"
 
@@ -37,7 +38,7 @@ Banner::Banner(QWidget *parent) : QFrame(parent), m_text(new QLabel(this))
 void Banner::say(const QString &text, const QString &details)
 {
     m_text->setText(text);
-    m_text->setToolTip(details);
+    m_text->setToolTip(dialogs::plainToolTip(details));
     show();
 }
 

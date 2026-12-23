@@ -1,5 +1,6 @@
 #include "platform/channel/UiChannel.h"
 
+#include "platform/channel/Channel.h"
 #include "platform/channel/Foreground.h"
 
 #include <QCoreApplication>
@@ -16,7 +17,6 @@ namespace highraven
 namespace
 {
 
-constexpr qint64 longestLine = 64 * 1024;
 constexpr int longestRequestMs = 5000;
 constexpr unsigned long retryMs = 50;
 
@@ -35,11 +35,11 @@ QByteArray line(const QJsonObject &json)
 QJsonObject readLine(QLocalSocket &socket, const QDeadlineTimer &deadline)
 {
     while (!socket.canReadLine()) {
-        if (socket.bytesAvailable() > longestLine ||
+        if (socket.bytesAvailable() > kLongestAnswer ||
             !socket.waitForReadyRead(int(deadline.remainingTime())))
             return {};
     }
-    return QJsonDocument::fromJson(socket.readLine(longestLine)).object();
+    return QJsonDocument::fromJson(socket.readLine()).object();
 }
 
 } // namespace
@@ -56,14 +56,13 @@ QJsonObject request(const char *action, QJsonObject arguments)
 Answer send(const AppPaths &paths, const QJsonObject &request, int timeoutMs)
 {
     const QDeadlineTimer deadline(timeoutMs);
-    const QString name = paths.socketName(App::Ui);
     do {
         QLocalSocket socket;
-        socket.connectToServer(name);
-        if (socket.waitForConnected(int(deadline.remainingTime()))) {
+        if (connectToProgram(socket, paths, App::Ui,
+                             std::chrono::milliseconds(deadline.remainingTime()))) {
             const QJsonObject hello = readLine(socket, deadline);
             if (!hello.isEmpty()) {
-                allowForeground(hello.value(kPid).toInteger());
+                allowForeground(serverProcessOf(socket));
                 socket.write(line(request));
                 socket.flush();
                 const QJsonObject answer = readLine(socket, deadline);
@@ -80,30 +79,26 @@ Answer send(const AppPaths &paths, const QJsonObject &request, int timeoutMs)
 
 UiChannelServer::UiChannelServer(const AppPaths &paths, Handler handler, QObject *parent)
     : QObject(parent),
-      m_name(paths.socketName(App::Ui)),
+      m_paths(paths),
       m_handler(std::move(handler)),
       m_server(std::make_unique<QLocalServer>())
 {
-    m_server->setSocketOptions(QLocalServer::UserAccessOption);
     connect(m_server.get(), &QLocalServer::newConnection, this, &UiChannelServer::connected);
 }
 
-UiChannelServer::~UiChannelServer() = default;
+UiChannelServer::~UiChannelServer()
+{
+    stopListening(*m_server);
+}
 
 bool UiChannelServer::listen()
 {
-    QLocalServer::removeServer(m_name);
-    return m_server->listen(m_name);
-}
-
-QString UiChannelServer::errorString() const
-{
-    return m_server->errorString();
+    return listenForPrograms(*m_server, m_paths, App::Ui, &m_error);
 }
 
 void UiChannelServer::connected()
 {
-    while (QLocalSocket *socket = m_server->nextPendingConnection()) {
+    while (QLocalSocket *socket = nextCaller(*m_server)) {
         connect(socket, &QLocalSocket::disconnected, socket, &QObject::deleteLater);
         // A caller that says nothing does not stay.
         QTimer::singleShot(longestRequestMs, socket, [socket] { socket->abort(); });
@@ -112,13 +107,13 @@ void UiChannelServer::connected()
 
         connect(socket, &QLocalSocket::readyRead, this, [this, socket] {
             if (!socket->canReadLine()) {
-                if (socket->bytesAvailable() > longestLine)
+                if (socket->bytesAvailable() > kLongestRequest)
                     socket->abort();
                 return;
             }
             disconnect(socket, &QLocalSocket::readyRead, this, nullptr);
             const QJsonObject request =
-                QJsonDocument::fromJson(socket->readLine(longestLine)).object();
+                QJsonDocument::fromJson(socket->readLine(kLongestRequest)).object();
             const QString action = request.value(kDo).toString();
             const bool done = action == QLatin1String(uichannel::ping) ||
                               (!action.isEmpty() && m_handler(action, request));

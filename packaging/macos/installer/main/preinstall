@@ -10,6 +10,7 @@
 . "$(dirname "$0")/common.sh"
 
 mkdir -p "/Library/Application Support/High Raven"
+rm -f "$TO_START" # never written through a link
 : > "$TO_START"
 
 # The first prerelease had the apps in a folder of their own.
@@ -70,10 +71,15 @@ for receipt in com.rangelreale.highraven.collector com.rangelreale.highraven.sta
         pkgutil --forget "$receipt" > /dev/null 2>&1 || true
     fi
 done
+# From within the folder, once it is certain where that is: every administrator's program may put a
+# link in its place at any time, and root would delete what that leads to.
 if [ -d "/Applications/High Raven/High Raven Reporter.app" ]; then
-    rm -rf "/Applications/High Raven/High Raven.app" \
-        "/Applications/High Raven/High Raven Reporter.app" \
-        "/Applications/High Raven/High Raven Collector.app"
+    (
+        real=$(cd "$APPS" && pwd -P) || exit
+        cd "/Applications/High Raven" || exit
+        [ "$(pwd -P)" = "$real/High Raven" ] || exit
+        rm -rf "High Raven.app" "High Raven Reporter.app" "High Raven Collector.app"
+    ) || true
     rmdir "/Applications/High Raven" 2> /dev/null || true # what else is in it stays
 fi
 exit 0

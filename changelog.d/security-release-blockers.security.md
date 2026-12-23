@@ -1,0 +1,3 @@
+- A repository or an agent's hook can no longer make the collector look at a file server of its choice, which on Windows gives that server something to guess the password from, or hang on a pipe or an endless file.
+- On macOS, the uninstaller asks for the password last, when no program of High Raven runs any more, and says what is left when it is not given. The installer deletes nothing through a link.
+- What builds a release is pinned: the program that downloads Qt with its hashes, and every action to its commit.

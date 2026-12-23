@@ -1,5 +1,6 @@
 #include "ui/sessions/SessionDetails.h"
 
+#include "dialogs/PlainText.h"
 #include "protocol/NoticeText.h"
 #include "ui/WindowMenu.h"
 #include "ui/data/ActivityModel.h"
@@ -793,7 +794,7 @@ void SessionDetails::showTokens()
     m_context->setText(
         hasWindow ? tr("%1 of %2 tokens in the context").arg(context, texts::count(tokens.window))
                   : tr("%1 tokens in the context").arg(context));
-    m_context->setToolTip(toolTip);
+    m_context->setToolTip(dialogs::plainToolTip(toolTip));
     m_context->setVisible(hasNumbers);
     m_contextShare->setText(hasWindow ? texts::percent(tokens.context, tokens.window) : QString());
     m_contextShare->setVisible(hasWindow);

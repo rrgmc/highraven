@@ -31,7 +31,7 @@ QString collectorServiceName(const AppPaths &paths)
 {
     const QString name = u"HighRavenCollector"_s;
     // The mark of its folder, as in the names that the whole computer shares.
-    return paths.isTest() ? name + u'-' + paths.socketName(App::Collector).section(u'-', -1) : name;
+    return paths.isTest() ? name + u'-' + paths.folderMark() : name;
 }
 
 QString serviceAccount(const QString &service)

@@ -3,6 +3,7 @@
 #include <QCryptographicHash>
 #include <QHash>
 #include <QJsonArray>
+#include <QJsonDocument>
 #include <QJsonObject>
 #include <QUrl>
 
@@ -156,6 +157,17 @@ QString toText(ForgeKind kind)
     return kind == ForgeKind::GitHub ? u"github"_s : u"gitlab"_s;
 }
 
+namespace
+{
+
+QString digestOf(const QByteArray &content)
+{
+    return QString::fromLatin1(
+        QCryptographicHash::hash(content, QCryptographicHash::Sha256).first(8).toHex());
+}
+
+} // namespace
+
 QString ForgeEntry::name() const
 {
     return u"%1 (%2)"_s.arg(host, owners.isEmpty() ? u"fallback"_s : owners.join(u", "_s));
@@ -164,10 +176,17 @@ QString ForgeEntry::name() const
 QString ForgeEntry::id() const
 {
     const QStringList parts{host, toText(kind), api, owners.join(u'\n')};
-    return QString::fromLatin1(
-        QCryptographicHash::hash(parts.join(u'\n').toUtf8(), QCryptographicHash::Sha256)
-            .first(8)
-            .toHex());
+    return digestOf(parts.join(u'\n').toUtf8());
+}
+
+QString ForgeEntry::digest() const
+{
+    return digestOf(QJsonDocument(toJson()).toJson(QJsonDocument::Compact));
+}
+
+bool ForgeEntry::goesWhere(const ForgeEntry &other) const
+{
+    return host == other.host && kind == other.kind && api == other.api;
 }
 
 bool ForgeEntry::hasUsualApi() const
@@ -226,6 +245,12 @@ std::optional<ForgeConfig> ForgeConfig::fromJson(const QJsonValue &json, QString
         }
     }
     return config;
+}
+
+void ForgeConfig::markByOthers(const QSet<QString> &digests)
+{
+    for (ForgeEntry &entry : m_entries)
+        entry.isByOther = digests.contains(entry.digest());
 }
 
 std::optional<int> ForgeConfig::choose(const QString &repo) const

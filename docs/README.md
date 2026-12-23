@@ -19,6 +19,6 @@ Start with the design, then the milestones. The rest is detail to read when work
 | [antigravity.md](antigravity.md) | how Antigravity's hooks behave, as seen |
 | [mobile.md](mobile.md) | the plan for the Android and iOS apps |
 | [one-app.md](one-app.md) | The watcher and the collector as one app, and secondary collectors, as built |
-| [security-review.md](security-review.md) | source-code security review, findings, open decisions and remediation roadmap |
+| [security-review.md](security-review.md) | source-code security review, findings, what became of each, and the decisions |
 
 Where documents disagree, the design wins, and the other one is corrected. When a build shows something different from what is written, correct the document in the same change.

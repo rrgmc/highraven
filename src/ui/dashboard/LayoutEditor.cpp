@@ -107,6 +107,7 @@ bool askToRemove(QWidget *parent, const QString &question)
 {
     QMessageBox box(QMessageBox::Question, LayoutEditor::tr("Remove"), question,
                     QMessageBox::Cancel, parent);
+    box.setTextFormat(Qt::PlainText);
     box.setObjectName(QStringLiteral("confirmRemove"));
     QPushButton *remove = box.addButton(LayoutEditor::tr("Remove"), QMessageBox::AcceptRole);
     box.setDefaultButton(remove);

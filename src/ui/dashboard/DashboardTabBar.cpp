@@ -3,6 +3,7 @@
 // Copyright (c) 2026 Rangel Reale, MIT license: licenses/mirante-core.txt
 #include "ui/dashboard/DashboardTabBar.h"
 
+#include "dialogs/PlainText.h"
 #include "ui/dashboard/Dashboard.h"
 #include "ui/layout/DragMime.h"
 #include "ui/layout/DropOverlay.h"
@@ -52,7 +53,7 @@ void DashboardTabBar::showDetails(int index, const Dashboard &dashboard)
     QString text = dashboard.name;
     text.replace(QLatin1Char('&'), QLatin1String("&&"));
     setTabText(index, text);
-    setTabToolTip(index, dashboard.name);
+    setTabToolTip(index, dialogs::plainToolTip(dashboard.name));
     setTabIcon(index, icons::colourDot(QColor(dashboard.colour)));
 }
 

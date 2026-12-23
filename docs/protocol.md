@@ -40,8 +40,19 @@ The envelope uses [CloudEvents](https://cloudevents.io/) attribute names, withou
 ```
 
 - **The session's key** is the pair (agent, the agent's own session ID), written `claude:<id>` in the API, which treats it as opaque. The machine and the account are attributes for grouping, not part of the key.
+- **The time** is the machine's own. One that is more than 10 minutes ahead of the collector's clock is wrong, and the event then [counts with the time it arrived](collector.md#late-events). None is refused for its time.
 - **The account** is [an ID that the watcher makes](watcher.md#accounts), opaque to everyone else and the same for one account on every machine. It can be missing: then what the session had counts. An event may have `account` in its place, a label, from a watcher of 0.3 or older. In a session and in the feed `account` is the name that the collector shows, left out while there is none, and a session has `account_id` and `account_place` too.
 - **The title** is the custom one when the session has it (`title_source` `custom`), else the first line of its first prompt (`prompt`), at most 80 characters. A custom title always wins; a prompt title is used only while the session has none.
+
+### Whose a session is
+
+The collector goes by the token that an event came with, not by what the event says of itself:
+
+- **A session belongs to the machine that sent the first of its events,** also when that is only a summary. While that machine is paired, an event for it with another machine's token is refused, one of `refused` in the answer. The rest of the request counts, and the watcher drops the event and logs why.
+- **It is free again when its machine is not paired any more.** The next machine that sends for it gets it. So a computer that was removed and pairs again goes on with its running sessions, whatever its name is then, as does one that moved to a new primary. A session from before the collector kept this belongs to nobody at first.
+- **A machine that is paired under the same name** may go on with it too: that is the same computer, paired again without having been removed. If it has another name by then, remove the old entry. Only the sessions of the collector's own computer are never another one's, as that has one entry however often it pairs.
+- **`machine` is the machine's to say,** as its user can change the name in the watcher's `config.json` after pairing, and the UI on it knows its own sessions by it. But the name of another paired machine is not taken: the event then counts with the name that its own machine was paired under.
+- **[The owner's token](#the-collectors-own-machine) is no machine's.** What it sends counts for every session, and gives it to nobody. So does what the collector finds out itself, such as the end of a wait on CI.
 
 ### How it is known
 
@@ -303,7 +314,7 @@ HTTPS with JSON bodies, checked against the collector's [fingerprint](design.md#
 
 | Request | What |
 |---|---|
-| `POST /events` | `{"events": […]}`, oldest first, applied in one transaction; answers which were refused, and why: `{"refused": [{"index", "id", "error"}]}` |
+| `POST /events` | `{"events": […]}`, oldest first, applied in one transaction; answers which were refused, such as those for [another machine's session](#whose-a-session-is), and why: `{"refused": [{"index", "id", "error"}]}` |
 | `GET /sessions` | every session with all its fields, as a flat list: the UI groups it. Archived ones too with `?archived=1` |
 | `GET /sessions/{id}` | one session, for the details window |
 | `GET /sessions/{id}/history?before=…&limit=…` | its timeline, in pages, and how it spent each day |
@@ -419,6 +430,7 @@ Each request answers with all of them, as they are after it: `{"tokens": [{"id",
 - `POST` and `PUT` take an entry as the config file has it: `host`, `kind`, `token`, and maybe `owners` and `api`.
 - **None of these answers holds a token.** [One request](#the-tokens-for-a-paired-computer) gives them, and [a secondary](#a-secondarys-token) gets them with the settings. A `PUT` without `token` keeps the one there is, and is refused when the host, the kind or the address changes. So a token never goes to another server by mistake.
 - The `id` is made from everything but the token. So it changes with what the token is for, and a `PUT` or `DELETE` for one that somebody else changed meanwhile is answered 404.
+- **Another computer than the collector's own** may add and change tokens too, also for a server in the local network and one with plain `http`. But it is refused, with 400 and a message to show, a `host` or an `api` that is the collector's own computer or that only that one reaches: `localhost`, a loopback, unspecified or link-local address, and where a cloud keeps a server's secrets, in any spelling. Where an entry of the collector's own user already sends a token, another computer may change it. What a name stands for is [looked at with each request](collector.md#tokens-and-forges).
 - 409 stands for a second fallback of a host, an owner that another entry has, or a config file with a mistake in it, which is left as it is.
 
 ### The tokens for a paired computer
@@ -466,7 +478,7 @@ What a collector's settings window changes, through the API as every program bes
 }
 ```
 
-- **No token is in it,** neither ntfy's nor those for GitHub and GitLab, which have [requests of their own](#the-tokens-for-github-and-gitlab). The one exception is the answer to [a secondary's token](#a-secondarys-token), which has `forges` too.
+- **No token is in it,** neither ntfy's nor those for GitHub and GitLab, which have [requests of their own](#the-tokens-for-github-and-gitlab). The one exception is the answer to [a secondary's token](#a-secondarys-token), which has `forges` too, and `forges_of_others`: the places in it, from 0, of those that another computer than the primary's own added. The secondary asks them with [the same care](collector.md#tokens-and-forges).
 - **The revision** grows with each change, whatever request made it: of the categories, the projects' defaults, the names of accounts, the looks of pills, the tokens for GitHub and GitLab, and of `PUT /settings`. A `config.json` changed by hand counts at the next start. A session's own category or archive is no setting.
 - **The stream** says `settings` at each change, so that a client asks again.
 - **`primary` and `copied_at`** are there for a secondary only. Its settings are [read-only](#api), and the UI and the settings window turn their commands off and say where they are changed. A client skips keys and rules that it does not know, and takes an older collector that answers 404 for a primary.

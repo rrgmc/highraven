@@ -1,6 +1,7 @@
 #pragma once
 
 #include "secure/TestServer.h"
+#include "support/TestParts.h"
 
 namespace highraven
 {
@@ -24,7 +25,9 @@ inline constexpr int kSkipped = 77;
         int result = 0;                                                                            \
         {                                                                                          \
             TestClass test;                                                                        \
-            result = QTest::qExec(&test, argc, argv);                                              \
+            result =                                                                               \
+                QTest::qExec(&test, highraven::testing::withPart(TestClass::staticMetaObject,      \
+                                                                 QCoreApplication::arguments()));  \
         }                                                                                          \
         highraven::forgetTestIdentities();                                                         \
         return result;                                                                             \

@@ -194,11 +194,26 @@ How [a session's terminal](design.md#showing-the-terminal) is found on Windows (
 
 ## Files
 
-- **Owner-only** is mode 600, or on Windows a protected access list with the user, SYSTEM and Administrators.
+- **Owner-only** is mode 600, or on Windows a protected access list with the user, SYSTEM and Administrators, and one of them as the owner.
+- **The owner of a file on Windows can always change its list,** also one that leaves them out. So who owns a file counts as much as the list. A program can give a file only to its own user, or to Administrators when it is elevated.
+- **After a backup is restored, or Windows is installed again,** the files belong to an account that has no name any more (`LookupAccountSid` gives `ERROR_NONE_MAPPED`), and nobody can sign in as it. `ensurePrivateFolder()` gives such a folder to the user, with what is in it. Where Windows does not allow that, its error has the two `icacls` commands for an administrator. The IDs of packaged apps (`S-1-15-…`) have no name either, and are in use.
+- **By its name, a junction's own list is read and set,** not that of the folder it leads to (`GetNamedSecurityInfo` and `SetNamedSecurityInfo`, seen). A link belongs to who made it. So a link of the user is followed, and one of another account is refused.
+- **Opening a file with `CreateFile` always asks for `SYNCHRONIZE` too,** which an owner whom the list leaves out does not have. Reading and setting the list by name works for them (seen).
+- **Looking at a folder's owner and list** takes about 0.1 ms.
 - **Locks** taken from the system (`flock`, `LockFileEx`) go away when a process dies, which lock files by name do not.
 - **Replace a file** by writing another and renaming it, so a reader never sees half of it.
 - Paths in hook input on Windows have backslashes.
 - **Windows signs in to a server** as soon as a program looks at a path on it (`\\server\share`), and waits seconds for one that is not there. Never look at such a path just because a text names it.
+
+## Local sockets
+
+How our programs reach each other ([design](design.md#files-and-the-test-mode)), in `src/platform/channel/Channel.h`. Seen with Qt 6.10.3.
+
+- **`QLocalServer` with a bare name** puts the socket in `QDir::tempPath()`, which is `/tmp` or what `TMPDIR` says, and on Windows makes a pipe that the whole computer shares. Any user can take such a name first, so ours are random, and in a file that only the user can read.
+- **A socket's path** has at most 104 characters on macOS and 108 on Linux, with one or two of them for zeros. With `UserAccessOption` Qt first makes it as `XXXXXX/s` in the same folder. Where the path is too long, or the disk takes no sockets, ours goes to a new folder of `mkdtemp()` in `/tmp`.
+- **Every user can list the pipes of Windows,** so a random name is a secret only until it is used. While its program runs, nobody else can add to the pipe. After a crash the name is free, so who connects looks at the owner of the pipe first.
+- **The owner of a pipe** cannot be set to somebody else's account, and whoever may open the pipe may read it. So it should also do for an elevated program that one without those rights asks (not tried). Elsewhere the system tells the user of the other end: `SO_PEERCRED` on Linux, `getpeereid()` on macOS (not tried there yet).
+- **`QLocalSocket` waits without an end for a pipe that is busy,** so ours opens the pipe itself. It also asks Windows not to let the other end act as this user (`SECURITY_IDENTIFICATION`).
 
 ## TLS
 
@@ -435,6 +450,7 @@ Not checked, and won't do as a check (2026-12-21): the Mac used had no collector
 - The native icon of favdir worked in M0 on macOS 27.3 with Qt 6.10.3: the icon showed, a click opened the menu, and its items ran.
 - With `AUTOMOC`, list `TrayIcon.h` among the sources: moc finds a header by itself only beside a source of the same name, and `TrayIcon_mac.mm` is not one.
 - `QSystemTrayIcon::messageClicked` does not say which message it was.
+- **Tooltips take text that looks like HTML for HTML**, with no way to turn it off (Qt 6.10.3). An `<img>` in a name from another computer would be fetched, on Windows also from a file server. So every tooltip with such a text goes through `dialogs::plainToolTip()`. A `QLabel` and a `QMessageBox` need `setTextFormat(Qt::PlainText)`, which in a `QMessageBox` also reaches the informative text, whichever of the two is set first.
 - Check again after every Qt upgrade whatever needed a workaround.
 - **`QSettings` with an organisation's name** always uses the system's own format, so on Windows the registry, whatever `setDefaultFormat` says. Only a `QSettings()` without arguments follows it (M1).
 - **`QCommandLineParser` shows a message box** for `--version` and for errors in a program without a console on Windows. The programs read their common options themselves, before the application object, so `--version` also works with no display.

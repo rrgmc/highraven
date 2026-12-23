@@ -1,5 +1,7 @@
 #include "watcher/Transcript.h"
 
+#include "watcher/OutsideFiles.h"
+
 #include <QFile>
 #include <QFileInfo>
 
@@ -16,6 +18,8 @@ constexpr qint64 kPiece = 64 * 1024;
 constexpr qsizetype kMaxLine = 16 * 1024 * 1024;
 // What is read for its last line, which is short when the turn was broken off.
 constexpr qint64 kEnd = 256 * 1024;
+// No transcript is this long. What follows is left for the next time.
+constexpr qint64 kMostAtOnce = 1024LL * 1024 * 1024;
 
 bool holdsAnyOf(const QByteArray &text, const QList<QByteArray> &marks)
 {
@@ -53,7 +57,7 @@ std::optional<TranscriptRead> readTranscript(const QString &path,
                                              TranscriptKind kind, const TranscriptFormat &format)
 {
     QFile file(path);
-    if (!file.open(QIODevice::ReadOnly | QIODevice::Unbuffered))
+    if (!openFile(file, QIODevice::ReadOnly | QIODevice::Unbuffered))
         return std::nullopt;
     TranscriptRead read;
     read.position = position;
@@ -67,7 +71,7 @@ std::optional<TranscriptRead> readTranscript(const QString &path,
     QByteArray line;       // what is kept of the line being read
     qint64 size = 0;       // how long that line is so far
     bool skipping = false; // it is long, and says nothing that counts
-    while (true) {
+    for (qint64 left = kMostAtOnce; left > 0; left -= kPiece) {
         const QByteArray piece = file.read(kPiece);
         if (piece.isEmpty())
             break;
@@ -107,7 +111,7 @@ std::optional<TranscriptEnd> readTranscriptEnd(const QString &path, const Transc
     if (!format.stepOf || (before && before->size == end.size && before->written == end.written))
         return end;
     QFile file(path);
-    if (!file.open(QIODevice::ReadOnly | QIODevice::Unbuffered) ||
+    if (!openFile(file, QIODevice::ReadOnly | QIODevice::Unbuffered) ||
         !file.seek(std::max<qint64>(end.size - kEnd, 0)))
         return std::nullopt;
     const QByteArray text = file.read(kEnd);

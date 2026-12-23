@@ -40,6 +40,7 @@ highraven_add_library(highraven_watcher_core
     Liveness.cpp Liveness.h
     Log.cpp Log.h
     Outbox.cpp Outbox.h
+    OutsideFiles.cpp OutsideFiles.h
     Projects.cpp Projects.h
     PullRequests.cpp PullRequests.h
     PushedTags.cpp PushedTags.h
@@ -66,11 +67,12 @@ highraven_add_library(highraven_watcher_core
 if(WIN32)
     target_sources(highraven_watcher_core PRIVATE
         AgentProgram_windows.cpp AntigravityHooks_windows.cpp ClaudeProgram_windows.cpp
-        CodexHooks_windows.cpp ToolPaths_windows.cpp)
+        CodexHooks_windows.cpp OutsideFiles_windows.cpp ToolPaths_windows.cpp)
+    target_link_libraries(highraven_watcher_core PRIVATE Mpr)
 else()
     target_sources(highraven_watcher_core PRIVATE
         AgentProgram_posix.cpp AntigravityHooks_posix.cpp ClaudeProgram_posix.cpp
-        CodexHooks_posix.cpp PosixCommand.cpp PosixCommand.h ToolPaths_posix.cpp)
+        CodexHooks_posix.cpp OutsideFiles_posix.cpp PosixCommand.cpp PosixCommand.h ToolPaths_posix.cpp)
 endif()
 target_link_libraries(highraven_watcher_core PUBLIC
     highraven_paired highraven_platform_channel highraven_platform_core highraven_platform_terminal

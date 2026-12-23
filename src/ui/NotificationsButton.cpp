@@ -37,6 +37,7 @@ public:
         column->setContentsMargins(1, 8, 1, 1); // the edge
         column->setSpacing(6);
         auto *title = new QLabel(type.name(), this);
+        title->setTextFormat(Qt::PlainText);
         title->setContentsMargins(10, 0, 10, 0);
         QFont bold = title->font();
         bold.setWeight(QFont::DemiBold);

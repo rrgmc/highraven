@@ -19,11 +19,11 @@ RUN dnf install -y --setopt=install_weak_deps=False epel-release dnf-plugins-cor
     && dnf clean all
 ENV PATH=/opt/rh/gcc-toolset-14/root/usr/bin:/usr/local/bin:/usr/bin:/usr/sbin
 
-RUN python3 -m venv /opt/uv && /opt/uv/bin/pip install --no-cache-dir uv \
-    && ln -s /opt/uv/bin/uvx /opt/uv/bin/uv /usr/local/bin/
+COPY --from=ghcr.io/astral-sh/uv:0.12.15@sha256:62f8c047d0a0e9ece6b53fc63df902585a67a47a7f318ddec4a37db586edc8e3 \
+    /uv /uvx /usr/local/bin/
 
 ENV QT_ROOT=/opt/qt LANG=C.UTF-8 CCACHE_DIR=/ccache
-COPY scripts/setup.sh /opt/highraven/scripts/setup.sh
+COPY scripts/setup.sh scripts/setup.qt.py scripts/setup.qt.py.lock /opt/highraven/scripts/
 RUN sh /opt/highraven/scripts/setup.sh && rm -rf /root/.cache/uv
 
 # Not root, as in tools/linux/Dockerfile.

@@ -17,6 +17,7 @@ highraven_add_library(highraven_dialogs
     PagedDialog.cpp PagedDialog.h
     PaintedIconEngine.h
     PairMachineDialog.cpp PairMachineDialog.h
+    PlainText.cpp PlainText.h
     QrCodeLabel.cpp QrCodeLabel.h)
 target_link_libraries(highraven_dialogs PUBLIC
     highraven_paired highraven_protocol highraven_qrcode highraven_secure Qt6::Widgets)

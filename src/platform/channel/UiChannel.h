@@ -16,8 +16,8 @@ namespace highraven
 
 // How another program of the same user and data folder talks to the UI that is running: a second
 // start of the UI, which asks it to show its window, and the tray programs, from their menus.
-// Over a local socket that only this user can open. Core and Network only, so a headless program
-// can use it.
+// Over a local socket that only this user can open (Channel.h). Core and Network only, so a
+// headless program can use it.
 //
 // One request per connection, as lines of JSON:
 //
@@ -25,10 +25,11 @@ namespace highraven
 //   Caller:  {"do":"show"}
 //   UI:      {"ok":true}
 //
-// "do" says what, and the other keys are its arguments: a clicked notification sends
+// The process ID is for callers of up to 1.0.0: those of today have it from the system. "do" says
+// what, and the other keys are its arguments: a clicked notification sends
 // {"do":"openSession","id":"..."}. A UI that does not know the action shows its window all the same
-// and answers {"ok":false,"error":"unknown"}. The UI speaks first, so that the caller can let that
-// process take the keyboard (Foreground.h) before it asks for a window.
+// and answers {"ok":false,"error":"unknown"}. Before it asks for a window, the caller lets the UI's
+// process take the keyboard (Foreground.h).
 namespace uichannel
 {
 
@@ -52,8 +53,8 @@ Answer send(const AppPaths &paths, const QJsonObject &request, int timeoutMs);
 
 } // namespace uichannel
 
-// The UI's end. Make it only while holding the UI's InstanceLock: it takes the place of a socket
-// that a crash left behind.
+// The UI's end. Make it only while holding the UI's InstanceLock: it takes the place of what a
+// crash left behind.
 class UiChannelServer : public QObject
 {
     Q_OBJECT
@@ -66,14 +67,15 @@ public:
     ~UiChannelServer() override;
 
     bool listen();
-    QString errorString() const;
+    QString errorString() const { return m_error; }
 
 private:
     void connected();
 
-    QString m_name;
+    const AppPaths m_paths;
     Handler m_handler;
     std::unique_ptr<QLocalServer> m_server;
+    QString m_error;
 };
 
 } // namespace highraven

@@ -14,6 +14,8 @@ QString repositoryOf(const QString &path);
 // Whether `folder` is a repository's own folder. False once it was deleted, as a worktree is when
 // its work is merged; one that is there and cannot be read is still one.
 bool isRepository(const QString &folder);
+// Whether its files lead to another server, which nothing may follow, or to nothing that can be read.
+bool leadsElsewhere(const QString &repository);
 // Whether it is a worktree and not the main checkout. False when it cannot be read.
 bool isWorktree(const QString &repository);
 // Whether both are checkouts of one repository: worktrees of it, or its main checkout.
