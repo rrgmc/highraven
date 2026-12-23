@@ -134,8 +134,12 @@ private slots:
         session.tokens->context = 31000;
         session.tokens->window = 200000;
         session.times.worked = 25 * 60;
+        // Its pills would come first, and leave no room for the numbers where the text is wide.
+        for (QString *field :
+             {&session.agent, &session.project, &session.machine, &session.account})
+            field->clear();
         const QString age = texts::age(session.lastEventAt, live->data().asOf());
-        for (const int width : {1400, 500}) {
+        for (const int width : {2800, 500}) {
             const auto shows = [&](bool context, bool times) {
                 const QStringList shown = textsAt(width);
                 // A narrow list may have no room for the meter.
