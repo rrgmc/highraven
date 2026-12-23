@@ -207,7 +207,6 @@ private slots:
 
         // A button at the end of the row takes its room from the tabs.
         auto *corner = new QToolButton;
-        corner->setFixedSize(20, 20);
         pages.setCornerWidget(corner, Qt::TopRightCorner);
         corner->show();
         QTRY_COMPARE(corner->geometry().right(), 600 - 16 - 1);
