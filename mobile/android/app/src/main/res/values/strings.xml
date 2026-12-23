@@ -224,7 +224,7 @@
     <string name="form_as_label">Label</string>
     <string name="form_as_circle">Coloured circle</string>
     <string name="form_as_square">Coloured square</string>
-    <string name="form_tasks">Show the step a session works on</string>
+    <string name="form_tasks">Show the progress of sessions</string>
     <string name="form_summaries">Show summaries</string>
     <string name="form_repositories">Show repositories and branches</string>
     <string name="form_pulls">Show pull requests and checks</string>
@@ -382,6 +382,18 @@
     <string name="tasks_updated_now">Updated just now.</string>
     <string name="tasks_soon">Its steps may end any moment.</string>
     <string name="tasks_left">Its steps may end in about %s, at the pace so far.</string>
+    <string name="percent">%d%%</string>
+    <string name="percent_guess">~%d%%</string>
+    <string name="progress">Progress</string>
+    <string name="progress_title">Progress: %s</string>
+    <string name="progress_count" tools:ignore="PluralsCandidate">%1$d of %2$d done</string>
+    <string name="progress_goal">Goal: %s</string>
+    <string name="progress_now">Now: %s</string>
+    <string name="progress_next">Next: %s</string>
+    <string name="progress_reported">Reported %s ago.</string>
+    <string name="progress_reported_now">Reported just now.</string>
+    <string name="progress_guess">The percentage is its own guess.</string>
+    <string name="progress_outdated">It was asked something else since.</string>
     <string name="summary">Summary</string>
     <string name="summary_on_request">on request</string>
     <string name="summary_outdated">older than your last prompt</string>

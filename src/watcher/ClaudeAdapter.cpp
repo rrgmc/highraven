@@ -55,13 +55,31 @@ std::optional<EventType> notificationType(const QString &type, Needs &needs)
     return EventType::InputRequired;
 }
 
-// "/highraven-summary", alone or with more behind it.
-bool runsOurSkill(const QString &prompt)
+// One of our skills, as a prompt or the agent itself runs it.
+struct OurSkill {
+    Report report = Report::None; // which its reply is: none when it only ends its schedule
+    bool isOurs = false;
+};
+
+OurSkill ourSkill(QStringView name, QStringView arguments)
 {
-    const QString command = u'/' + kSummarySkill;
+    const Report report = name == kSummarySkill    ? Report::Summary
+                          : name == kProgressSkill ? Report::Progress
+                                                   : Report::None;
+    const bool ends = arguments.trimmed().compare(kStopReports, Qt::CaseInsensitive) == 0;
+    return {.report = ends ? Report::None : report, .isOurs = report != Report::None};
+}
+
+// "/highraven-summary", alone or with more behind it.
+OurSkill ourSkillIn(const QString &prompt)
+{
     const QStringView text = QStringView(prompt).trimmed();
-    return text.startsWith(command) &&
-           (text.size() == command.size() || text[command.size()].isSpace());
+    if (!text.startsWith(u'/'))
+        return {};
+    const auto space =
+        std::ranges::find_if(text, [](QChar character) { return character.isSpace(); });
+    const qsizetype end = space - text.begin();
+    return ourSkill(text.sliced(1, end - 1), text.sliced(end));
 }
 
 QString cleanPath(const QJsonValue &path)
@@ -320,11 +338,15 @@ std::optional<AgentEvent> readClaudeEvent(const HandOver &handOver)
         break;
     case EventType::TurnStart:
         read.prompt = input.value("prompt"_L1).toString();
-        read.asksForSummary = runsOurSkill(read.prompt);
+        if (const OurSkill skill = ourSkillIn(read.prompt); skill.isOurs) {
+            read.report = skill.report;
+            read.isForReport = true;
+            event.forReport = true;
+        }
         read.isOwnPrompt = isOwnPrompt(read.prompt);
         if (read.isOwnPrompt)
             read.prompt.clear(); // not mine: no title, and nothing for a summary
-        if (event.title.isEmpty() && !read.asksForSummary && !read.isOwnPrompt) {
+        if (event.title.isEmpty() && !read.isForReport && !read.isOwnPrompt) {
             event.title = promptTitle(read.prompt);
             event.titleSource = TitleSource::Prompt;
         }
@@ -346,9 +368,12 @@ std::optional<AgentEvent> readClaudeEvent(const HandOver &handOver)
     case EventType::ToolEnd:
         event.tool = call.tool;
         read.call = call;
-        read.asksForSummary =
-            call.tool == "Skill"_L1 &&
-            input.value("tool_input"_L1).toObject().value("skill"_L1) == kSummarySkill;
+        if (call.tool == "Skill"_L1) {
+            const QJsonObject skill = input.value("tool_input"_L1).toObject();
+            read.report =
+                ourSkill(skill.value("skill"_L1).toString(), skill.value("args"_L1).toString())
+                    .report;
+        }
         // The other tool with a question, AskUserQuestion, has its answer once it ends.
         if (call.tool == "mcp__ccd_turn__wrap_up"_L1) {
             read.question = askedQuestion(call);

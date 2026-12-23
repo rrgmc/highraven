@@ -1,0 +1,3 @@
+- `/highraven-progress`, typed in a session of Claude Code, has it say how far it is. Its row then shows a bar with a percentage, a count such as 13/20 and what it works on, and its details have the goal, the next step and the checklist. The session sends only what it has at hand. The bar also shows for the list of tasks that an agent keeps itself. The Android app shows both too. To add the command, press **Install Hooks** again under **Coding Agents**, with the commands ticked.
+- `/highraven-summary` and `/highraven-progress` take an interval, such as `/highraven-summary every 10 minutes`. They then send a report every 10 minutes while the session is open. `stop` ends it.
+- When tabs do not all fit, a button beside their arrows lists all of them.

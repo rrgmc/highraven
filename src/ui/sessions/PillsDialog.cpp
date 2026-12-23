@@ -18,7 +18,6 @@
 #include <QVBoxLayout>
 
 #include <algorithm>
-#include <array>
 #include <iterator>
 
 namespace highraven
@@ -36,10 +35,6 @@ constexpr auto kRefresh = 500ms;
 constexpr int kLevelRole = Qt::UserRole; // none for a heading
 constexpr int kValueRole = Qt::UserRole + 1;
 constexpr int kChangedRole = Qt::UserRole + 2;
-
-// In the order of the pills in a line.
-constexpr std::array kLevels{GroupLevel::Agent, GroupLevel::Project, GroupLevel::Machine,
-                             GroupLevel::Account};
 
 QString headingOf(GroupLevel level)
 {
@@ -229,7 +224,7 @@ std::vector<PillsDialog::Row> PillsDialog::rows() const
     } else if (!m_first.empty()) {
         known[toText(m_first.front().level)].insert(m_first.front().text);
     }
-    for (const GroupLevel level : kLevels) {
+    for (const GroupLevel level : kPillLevels) {
         std::vector<Row> found;
         for (const QString &value : std::as_const(known[toText(level)])) {
             const SessionField field{level, value};

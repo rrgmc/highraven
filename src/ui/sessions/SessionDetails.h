@@ -62,6 +62,7 @@ private:
     void show(const SessionPointer &known);
     void showMessage(const QString &title, const QString &text);
     void showNote();
+    void showProgress();
     void showTasks();
     void showOpen();
     void showTokens();
@@ -90,6 +91,10 @@ private:
     QToolButton *m_categoryButton = nullptr;
     QToolButton *m_archiveButton = nullptr;
     QLabel *m_question = nullptr;
+    QLabel *m_progressSaid = nullptr; // the goal, and what it does now and next
+    PartsWidget *m_progressBar = nullptr;
+    PartsWidget *m_progressSteps = nullptr;
+    QLabel *m_progressNote = nullptr; // how old the report is, and whether it is a guess
     PartsWidget *m_tasks = nullptr;
     QLabel *m_tasksNote = nullptr; // how old the list is, and whether it may be out of date
     QLabel *m_summary = nullptr;
@@ -107,6 +112,7 @@ private:
     QFormLayout *m_facts = nullptr;
     PartsWidget *m_repos = nullptr;
     Section m_questionSection;
+    Section m_progressSection;
     Section m_tasksSection;
     Section m_summarySection;
     Section m_reposSection;
