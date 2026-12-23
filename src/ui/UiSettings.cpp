@@ -21,6 +21,7 @@ const QString StateAsCircleKey = QStringLiteral("stateAsCircle");
 const QString StatusAsSquareKey = QStringLiteral("statusAsSquare");
 const QString TitlesBelowKey = QStringLiteral("titlesBelow");
 const QString DockKey = QStringLiteral("dock");
+const QString CheckForUpdatesKey = QStringLiteral("checkForUpdates");
 
 QJsonObject read(const QString &file)
 {
@@ -43,6 +44,7 @@ UiSettings UiSettings::load(const QString &file)
                         json.value(StatusAsSquareKey).toBool()};
     settings.titlesBelow = json.value(TitlesBelowKey).toBool();
     settings.dock = DockCounts::fromJson(json.value(DockKey).toObject());
+    settings.checkForUpdates = json.value(CheckForUpdatesKey).toBool(settings.checkForUpdates);
     return settings;
 }
 
@@ -58,6 +60,7 @@ bool UiSettings::save(const QString &file, QString *error) const
     json.insert(StatusAsSquareKey, symbols.status);
     json.insert(TitlesBelowKey, titlesBelow);
     json.insert(DockKey, dock.toJson(json.value(DockKey).toObject()));
+    json.insert(CheckForUpdatesKey, checkForUpdates);
     const QByteArray data = QJsonDocument(json).toJson();
     QSaveFile output(file);
     if (output.open(QIODevice::WriteOnly) && output.write(data) == data.size() && output.commit())

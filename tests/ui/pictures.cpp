@@ -40,6 +40,7 @@
 #include "ui/MainWindow.h"
 #include "ui/NotificationsButton.h"
 #include "ui/SettingsDialog.h"
+#include "ui/UpdateNotifier.h"
 #include "ui/dashboard/DashboardDialog.h"
 #include "ui/dashboard/DashboardFilterDialog.h"
 #include "ui/dashboard/DashboardPage.h"
@@ -355,6 +356,33 @@ struct Pictures {
             take(settings, "settings-notifications");
             settings.showPage("dock");
             take(settings, "settings-dock");
+        }
+        {
+            const QString manifest = data.filePath("update.json");
+            QFile file(manifest);
+            if (!file.open(QIODevice::WriteOnly))
+                qFatal("No manifest");
+            file.write(R"({"schema": 1, "version": "999.1.0", "url": "https://example.com/r",
+                "notes": "### Added\n\n- A list can show the machine first.\n- **File > Settings…** has more.",
+                "assets": {"macos": {"url": "https://example.com/a.pkg"}}})");
+            file.close();
+            UpdateNotifier updates({.file = data.filePath("updates.json"),
+                                    .isOn = [] { return true; },
+                                    .manifest = QUrl::fromLocalFile(manifest),
+                                    .platform = shared::update_check::Platform{"macos", "aarch64"}},
+                                   &window);
+            updates.checkNow();
+            QMessageBox *notice = nullptr;
+            while (!(notice = window.findChild<QMessageBox *>("updateNotice")))
+                QCoreApplication::processEvents(QEventLoop::WaitForMoreEvents);
+            take(*notice, "update");
+            const auto buttons = notice->buttons();
+            for (QAbstractButton *button : buttons) {
+                if (notice->buttonRole(button) == QMessageBox::ActionRole)
+                    button->click();
+            }
+            take(*notice, "update-notes");
+            notice->close();
         }
 
         store.setDetails(first, "Work", "#3b82f6");

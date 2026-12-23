@@ -65,9 +65,15 @@ public:
     void showDashboards(); // the list of all of them
     void showSettings();
 
+    // Whether the user wants to hear of newer versions. After useTray().
+    bool checksForUpdates() const;
+
     QString current() const;
     QStringList openTabs() const;
     QStringList detached() const;
+
+signals:
+    void checkForUpdatesRequested(); // Help > Check for Updates...
 
 protected:
     void changeEvent(QEvent *event) override;

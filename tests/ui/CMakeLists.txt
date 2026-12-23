@@ -23,6 +23,8 @@ highraven_add_test(tst_appstyle SOURCES tst_appstyle.cpp LIBRARIES highraven_ui)
 
 highraven_add_test(tst_uisettings SOURCES tst_uisettings.cpp LIBRARIES highraven_ui)
 
+highraven_add_test(tst_updatenotifier SOURCES tst_updatenotifier.cpp LIBRARIES highraven_ui)
+
 highraven_add_test(tst_pilllooks SOURCES tst_pilllooks.cpp LIBRARIES highraven_ui)
 
 highraven_add_test(tst_noticestrip SOURCES tst_noticestrip.cpp LIBRARIES highraven_ui)

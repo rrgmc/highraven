@@ -29,6 +29,7 @@ list(APPEND CMAKE_MODULE_PATH ${CMAKE_SOURCE_DIR}/cmake)
 include(HighRavenCcache)
 include(HighRavenQt)
 include(HighRavenEcAppLog)
+include(HighRavenShared)
 include(HighRavenTargets)
 include(HighRavenPrecompiled)
 

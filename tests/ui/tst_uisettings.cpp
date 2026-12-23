@@ -21,6 +21,7 @@ private slots:
         QCOMPARE(settings, UiSettings());
         QVERIFY(settings.closeToTray);
         QVERIFY(settings.needsTray());
+        QVERIFY(settings.checkForUpdates);
     }
 
     void comesBack()
@@ -29,6 +30,7 @@ private slots:
         const QString file = folder.filePath("ui/config.json");
         UiSettings settings{true, true, QKeySequence("Ctrl+Alt+H"), {.state = true}};
         settings.titlesBelow = true;
+        settings.checkForUpdates = false;
         settings.dock.left.isOn = true;
         settings.dock.right.filter.machine.include = {"laptop"};
         QString error;
