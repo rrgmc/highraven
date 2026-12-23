@@ -433,10 +433,15 @@ QRect AppStyle::subElementRect(SubElement element, const QStyleOption *option,
                                const QWidget *widget) const
 {
     const auto *frame = qstyleoption_cast<const QStyleOptionTabWidgetFrame *>(option);
-    if (element == SE_TabWidgetTabBar && frame && isFormTabs(widget)) {
+    if (frame && isFormTabs(widget)) {
         const int margin = widget->property(formTabsProperty).toInt();
-        return {frame->rect.left() + margin, frame->rect.top(), frame->rect.width() - 2 * margin,
-                frame->tabBarSize.height()};
+        const QRect row(frame->rect.left() + margin, frame->rect.top(),
+                        frame->rect.width() - 2 * margin, frame->tabBarSize.height());
+        const QSize corner = frame->rightCornerWidgetSize;
+        if (element == SE_TabWidgetTabBar)
+            return row.adjusted(0, 0, -std::max(0, corner.width()), 0);
+        if (element == SE_TabWidgetRightCorner)
+            return alignedRect(Qt::LeftToRight, Qt::AlignRight | Qt::AlignVCenter, corner, row);
     }
     return QProxyStyle::subElementRect(element, option, widget);
 }

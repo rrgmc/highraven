@@ -1,3 +1,4 @@
+#include "support/Wait.h"
 #include "ui/dashboard/Dashboard.h"
 #include "ui/dashboard/DashboardTabBar.h"
 #include "ui/style/AppStyle.h"
@@ -9,7 +10,6 @@
 #include <QStyleFactory>
 #include <QStyleOptionTab>
 #include <QTabWidget>
-#include <QTest>
 #include <QToolBar>
 #include <QToolButton>
 
@@ -204,6 +204,14 @@ private slots:
             else
                 QVERIFY(track < window - 10);
         }
+
+        // A button at the end of the row takes its room from the tabs.
+        auto *corner = new QToolButton;
+        corner->setFixedSize(20, 20);
+        pages.setCornerWidget(corner, Qt::TopRightCorner);
+        corner->show();
+        QTRY_COMPARE(corner->geometry().right(), 600 - 16 - 1);
+        QCOMPARE(bar->geometry().right(), corner->geometry().left() - 1);
     }
 
     // The toolbar asks for the width that a button would have in the other look.
