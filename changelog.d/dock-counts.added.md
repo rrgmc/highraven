@@ -1,0 +1,1 @@
+- On macOS the icon in the Dock shows how many sessions need input. In **Settings > Dock Icon** you can turn on a second number at the other corner, and choose which sessions each one counts.

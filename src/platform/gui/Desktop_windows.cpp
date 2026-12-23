@@ -237,6 +237,8 @@ bool asksToMinimise(const QByteArray &eventType, const void *message)
 
 void setInDock(bool /*isThere*/) {}
 
+void setDockCounts(int /*left*/, int /*right*/) {}
+
 void whenReopened(std::function<void()> /*show*/) {}
 
 bool macLook()

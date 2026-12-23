@@ -447,6 +447,13 @@ Not checked, and won't do as a check (2026-12-21): the Mac used had no collector
 2. Its log says whether each step worked. Then look at System Settings > General > Login Items & Extensions, and `sfltool dumpbtm`: is the entry gone, or is High Raven Collector still listed?
 3. Sign out and in again: does the old collector start?
 
+### macOS: numbers on the Dock icon
+
+Seen on macOS 27.3, 2026-12-23, with a small AppKit app:
+
+- **The system has one badge** (`NSDockTile.badgeLabel`), always red and at the upper right corner. A second number has to be drawn, in a `contentView` of the tile that draws the whole icon.
+- **The two work together:** the Dock draws the badge over the `contentView`. A drawn badge of 46 points in the tile of 128 looks as large as the system's.
+
 ## Qt
 
 - Qt's tray icon on Windows needs a window and a message loop, not a console.

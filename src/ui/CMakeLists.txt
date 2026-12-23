@@ -5,6 +5,7 @@ highraven_add_library(highraven_ui
     Banner.cpp Banner.h
     CollectorButton.cpp CollectorButton.h
     CollectorCommands.cpp CollectorCommands.h
+    DockCounts.cpp DockCounts.h
     ForgeBanner.cpp ForgeBanner.h
     MainWindow.cpp MainWindow.h
     NotificationsButton.cpp NotificationsButton.h
@@ -66,6 +67,7 @@ highraven_add_library(highraven_ui
     rows/SessionParts.cpp rows/SessionParts.h
     rows/TimelineDelegate.cpp rows/TimelineDelegate.h
     sessions/AccountsDialog.cpp sessions/AccountsDialog.h
+    sessions/FilterDialog.cpp sessions/FilterDialog.h
     sessions/FilterForm.cpp sessions/FilterForm.h
     sessions/GroupEditor.cpp sessions/GroupEditor.h
     sessions/IconPicker.cpp sessions/IconPicker.h
