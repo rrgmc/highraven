@@ -217,6 +217,7 @@
     <string name="form_no_subgroups">No subgroups</string>
     <string name="form_order">Sort by</string>
     <string name="form_direction">Direction</string>
+    <string name="form_needs_input_first">Needs input first</string>
     <string name="form_state_as">State as</string>
     <string name="form_status_as">Status as</string>
     <string name="form_as_in_app">As in the whole app (%s)</string>
@@ -254,7 +255,6 @@
     <string name="no_machine">No machine</string>
     <string name="no_account">No account</string>
     <string name="no_agent">No agent</string>
-    <string name="order_needs_input">Needs input first</string>
     <string name="order_status">Status</string>
     <string name="order_finish">Finishes soonest</string>
     <string name="order_last_activity">Last activity</string>

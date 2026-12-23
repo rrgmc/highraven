@@ -79,8 +79,8 @@ fun sessionListOf(
 private val ByLetters: Comparator<String> = String.CASE_INSENSITIVE_ORDER
 
 private fun orderOf(settings: SessionListSettings, now: Instant): Comparator<Session> {
-    val first: Comparator<Session> = when (settings.order) {
-        SessionOrder.NeedsInput -> compareBy { needsInputRank(it) }
+    val part: Comparator<Session> = compareBy { if (settings.needsInputFirst) needsInputRank(it) else 0 }
+    val chosen: Comparator<Session> = when (settings.order) {
         // What is certain goes before a guess.
         SessionOrder.Status -> compareBy({ it.status.kind }, { it.mayNeedInput })
         SessionOrder.Finish -> compareBy(nullsLast<Duration>()) { it.timeLeft(now) }
@@ -88,8 +88,8 @@ private fun orderOf(settings: SessionListSettings, now: Instant): Comparator<Ses
         SessionOrder.Start -> compareByDescending { it.startedAt.orOldest() }
         SessionOrder.Title -> compareBy(ByLetters) { it.title }
     }
-    // Only the order itself is turned round, never what decides between two that are alike.
-    return (if (settings.isReversed) first.reversed() else first)
+    // Only the order itself is turned round, never its parts nor what decides between two that are alike.
+    return part.then(if (settings.isReversed) chosen.reversed() else chosen)
         .thenByDescending { it.lastEventAt.orOldest() }
         .thenBy { it.id }
 }

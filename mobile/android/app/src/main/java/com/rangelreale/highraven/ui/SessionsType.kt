@@ -95,6 +95,9 @@ private fun SessionsForm(
                     { stringResource(directionOf(settings.order, it)) },
                 ) { reversed -> onChange { it.copy(reversed = reversed) } }
             }
+            SwitchRow(stringResource(R.string.form_needs_input_first), settings.needsInputFirst) { isOn ->
+                onChange { it.copy(needsInputFirst = isOn) }
+            }
             val inAll = LocalSymbolLook.current
             SymbolRow(R.string.form_state_as, R.string.form_as_circle, inAll.state, settings.symbols.state) { choice ->
                 onChange { it.copy(symbols = it.symbols.copy(state = choice)) }
@@ -183,7 +186,6 @@ private fun nameOf(level: GroupLevel): Int = when (level) {
 
 @StringRes
 private fun nameOf(order: SessionOrder): Int = when (order) {
-    SessionOrder.NeedsInput -> R.string.order_needs_input
     SessionOrder.Status -> R.string.order_status
     SessionOrder.Finish -> R.string.order_finish
     SessionOrder.LastActivity -> R.string.order_last_activity

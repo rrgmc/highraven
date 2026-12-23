@@ -44,14 +44,14 @@ struct FilterSettings {
 };
 
 // Finish: what may end soonest, by Session::timeLeft(), and then those that it cannot tell of.
-enum class SessionOrder { NeedsInput, Status, Finish, LastActivity, Start, Title };
-inline constexpr SessionOrder kSessionOrders[] = {
-    SessionOrder::NeedsInput,   SessionOrder::Status, SessionOrder::Finish,
-    SessionOrder::LastActivity, SessionOrder::Start,  SessionOrder::Title};
+enum class SessionOrder { Status, Finish, LastActivity, Start, Title };
+inline constexpr SessionOrder kSessionOrders[] = {SessionOrder::Status, SessionOrder::Finish,
+                                                  SessionOrder::LastActivity, SessionOrder::Start,
+                                                  SessionOrder::Title};
 QString toText(SessionOrder order);
 QString nameOf(SessionOrder order);
-// Whether the order can go the other way: those of a time or of the title. Needs input first and
-// the status put what is mine to do first, and the other way round would only bury it.
+// Whether the order can go the other way: those of a time or of the title. The status puts what is
+// mine to do first, and the other way round would only bury it.
 bool canReverse(SessionOrder order);
 // "Newest first" and "Oldest first", or "A to Z" and "Z to A".
 QString directionName(SessionOrder order, bool reversed);
@@ -61,7 +61,10 @@ struct SessionListSettings {
     SessionFilter filter;
     bool usesDashboardFilter = true;              // as in FilterSettings
     QList<GroupLevel> group{GroupLevel::Project}; // outermost first
-    SessionOrder order = SessionOrder::NeedsInput;
+    // Those that need input go before the others and the ended ones after them, whatever the order
+    // and its direction, which then hold within each part.
+    bool needsInputFirst = true;
+    SessionOrder order = SessionOrder::LastActivity;
     // The other way than the order's own: the oldest first, or Z to A. Kept when the order cannot
     // go the other way, and only counts with one that can.
     bool reversed = false;

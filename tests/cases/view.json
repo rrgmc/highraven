@@ -925,7 +925,7 @@
       "expected": {"count": 6, "needs_input": 2, "list": ["asks", "guess", "meanwhile", "new", "old", "ended"]}
     },
     {
-      "name": "order: needs input cannot be reversed",
+      "name": "order: the old needs input cannot be reversed",
       "input": {
         "now": "2026-12-18T12:00:00.000Z",
         "settings": {"group": [], "order": "needs_input", "reversed": true},
@@ -1059,7 +1059,7 @@
       "expected": {"count": 6, "needs_input": 2, "list": ["asks", "guess", "meanwhile", "new", "old", "ended"]}
     },
     {
-      "name": "order: an unknown one is needs input",
+      "name": "order: an unknown one is last activity, with needs input first",
       "input": {
         "now": "2026-12-18T12:00:00.000Z",
         "settings": {"group": [], "order": "mood"},
@@ -1124,6 +1124,538 @@
         ]
       },
       "expected": {"count": 6, "needs_input": 2, "list": ["asks", "guess", "meanwhile", "new", "old", "ended"]}
+    },
+    {
+      "name": "needs input first: by last activity",
+      "input": {
+        "now": "2026-12-18T12:00:00.000Z",
+        "settings": {"group": [], "needs_input_first": true, "order": "last_activity"},
+        "sessions": [
+          {
+            "id": "later",
+            "state": "needs_input",
+            "project": "example/shop",
+            "machine": "laptop",
+            "last_event_at": "2026-12-18T11:57:00.000Z",
+            "title": "golf",
+            "started_at": "2026-12-18T11:15:00.000Z"
+          },
+          {
+            "id": "old",
+            "state": "working",
+            "project": "example/shop",
+            "machine": "laptop",
+            "last_event_at": "2026-12-18T11:51:00.000Z",
+            "title": "alpha",
+            "started_at": "2026-12-18T11:50:00.000Z"
+          },
+          {
+            "id": "asks",
+            "state": "needs_input",
+            "project": "example/shop",
+            "machine": "laptop",
+            "last_event_at": "2026-12-18T11:55:00.000Z",
+            "title": "delta",
+            "started_at": "2026-12-18T11:40:00.000Z"
+          },
+          {
+            "id": "guess",
+            "state": "needs_input",
+            "project": "example/shop",
+            "machine": "laptop",
+            "last_event_at": "2026-12-18T11:56:00.000Z",
+            "state_confidence": "inferred",
+            "title": "echo",
+            "started_at": "2026-12-18T11:55:00.000Z"
+          },
+          {
+            "id": "meanwhile",
+            "state": "background",
+            "project": "example/shop",
+            "machine": "laptop",
+            "last_event_at": "2026-12-18T11:50:00.000Z",
+            "needs": {"reason": "question", "message": "Which one?", "can_wait": true},
+            "subagents": 1,
+            "title": "foxtrot",
+            "started_at": "2026-12-18T11:10:00.000Z"
+          },
+          {
+            "id": "new",
+            "state": "ready",
+            "project": "example/shop",
+            "machine": "laptop",
+            "last_event_at": "2026-12-18T11:58:00.000Z",
+            "title": "Charlie",
+            "started_at": "2026-12-18T11:30:00.000Z"
+          },
+          {
+            "id": "ended",
+            "state": "ended",
+            "project": "example/shop",
+            "machine": "laptop",
+            "last_event_at": "2026-12-18T11:59:00.000Z",
+            "title": "bravo",
+            "started_at": "2026-12-18T11:20:00.000Z"
+          }
+        ]
+      },
+      "expected": {"count": 7, "needs_input": 3, "list": ["later", "asks", "guess", "meanwhile", "new", "old", "ended"]}
+    },
+    {
+      "name": "needs input first: the oldest activity first in each part",
+      "input": {
+        "now": "2026-12-18T12:00:00.000Z",
+        "settings": {"group": [], "needs_input_first": true, "order": "last_activity", "reversed": true},
+        "sessions": [
+          {
+            "id": "later",
+            "state": "needs_input",
+            "project": "example/shop",
+            "machine": "laptop",
+            "last_event_at": "2026-12-18T11:57:00.000Z",
+            "title": "golf",
+            "started_at": "2026-12-18T11:15:00.000Z"
+          },
+          {
+            "id": "old",
+            "state": "working",
+            "project": "example/shop",
+            "machine": "laptop",
+            "last_event_at": "2026-12-18T11:51:00.000Z",
+            "title": "alpha",
+            "started_at": "2026-12-18T11:50:00.000Z"
+          },
+          {
+            "id": "asks",
+            "state": "needs_input",
+            "project": "example/shop",
+            "machine": "laptop",
+            "last_event_at": "2026-12-18T11:55:00.000Z",
+            "title": "delta",
+            "started_at": "2026-12-18T11:40:00.000Z"
+          },
+          {
+            "id": "guess",
+            "state": "needs_input",
+            "project": "example/shop",
+            "machine": "laptop",
+            "last_event_at": "2026-12-18T11:56:00.000Z",
+            "state_confidence": "inferred",
+            "title": "echo",
+            "started_at": "2026-12-18T11:55:00.000Z"
+          },
+          {
+            "id": "meanwhile",
+            "state": "background",
+            "project": "example/shop",
+            "machine": "laptop",
+            "last_event_at": "2026-12-18T11:50:00.000Z",
+            "needs": {"reason": "question", "message": "Which one?", "can_wait": true},
+            "subagents": 1,
+            "title": "foxtrot",
+            "started_at": "2026-12-18T11:10:00.000Z"
+          },
+          {
+            "id": "new",
+            "state": "ready",
+            "project": "example/shop",
+            "machine": "laptop",
+            "last_event_at": "2026-12-18T11:58:00.000Z",
+            "title": "Charlie",
+            "started_at": "2026-12-18T11:30:00.000Z"
+          },
+          {
+            "id": "ended",
+            "state": "ended",
+            "project": "example/shop",
+            "machine": "laptop",
+            "last_event_at": "2026-12-18T11:59:00.000Z",
+            "title": "bravo",
+            "started_at": "2026-12-18T11:20:00.000Z"
+          }
+        ]
+      },
+      "expected": {"count": 7, "needs_input": 3, "list": ["asks", "later", "guess", "meanwhile", "old", "new", "ended"]}
+    },
+    {
+      "name": "needs input first: by start",
+      "input": {
+        "now": "2026-12-18T12:00:00.000Z",
+        "settings": {"group": [], "needs_input_first": true, "order": "start"},
+        "sessions": [
+          {
+            "id": "later",
+            "state": "needs_input",
+            "project": "example/shop",
+            "machine": "laptop",
+            "last_event_at": "2026-12-18T11:57:00.000Z",
+            "title": "golf",
+            "started_at": "2026-12-18T11:15:00.000Z"
+          },
+          {
+            "id": "old",
+            "state": "working",
+            "project": "example/shop",
+            "machine": "laptop",
+            "last_event_at": "2026-12-18T11:51:00.000Z",
+            "title": "alpha",
+            "started_at": "2026-12-18T11:50:00.000Z"
+          },
+          {
+            "id": "asks",
+            "state": "needs_input",
+            "project": "example/shop",
+            "machine": "laptop",
+            "last_event_at": "2026-12-18T11:55:00.000Z",
+            "title": "delta",
+            "started_at": "2026-12-18T11:40:00.000Z"
+          },
+          {
+            "id": "guess",
+            "state": "needs_input",
+            "project": "example/shop",
+            "machine": "laptop",
+            "last_event_at": "2026-12-18T11:56:00.000Z",
+            "state_confidence": "inferred",
+            "title": "echo",
+            "started_at": "2026-12-18T11:55:00.000Z"
+          },
+          {
+            "id": "meanwhile",
+            "state": "background",
+            "project": "example/shop",
+            "machine": "laptop",
+            "last_event_at": "2026-12-18T11:50:00.000Z",
+            "needs": {"reason": "question", "message": "Which one?", "can_wait": true},
+            "subagents": 1,
+            "title": "foxtrot",
+            "started_at": "2026-12-18T11:10:00.000Z"
+          },
+          {
+            "id": "new",
+            "state": "ready",
+            "project": "example/shop",
+            "machine": "laptop",
+            "last_event_at": "2026-12-18T11:58:00.000Z",
+            "title": "Charlie",
+            "started_at": "2026-12-18T11:30:00.000Z"
+          },
+          {
+            "id": "ended",
+            "state": "ended",
+            "project": "example/shop",
+            "machine": "laptop",
+            "last_event_at": "2026-12-18T11:59:00.000Z",
+            "title": "bravo",
+            "started_at": "2026-12-18T11:20:00.000Z"
+          }
+        ]
+      },
+      "expected": {"count": 7, "needs_input": 3, "list": ["asks", "later", "guess", "meanwhile", "old", "new", "ended"]}
+    },
+    {
+      "name": "needs input first: by title",
+      "input": {
+        "now": "2026-12-18T12:00:00.000Z",
+        "settings": {"group": [], "needs_input_first": true, "order": "title"},
+        "sessions": [
+          {
+            "id": "later",
+            "state": "needs_input",
+            "project": "example/shop",
+            "machine": "laptop",
+            "last_event_at": "2026-12-18T11:57:00.000Z",
+            "title": "golf",
+            "started_at": "2026-12-18T11:15:00.000Z"
+          },
+          {
+            "id": "old",
+            "state": "working",
+            "project": "example/shop",
+            "machine": "laptop",
+            "last_event_at": "2026-12-18T11:51:00.000Z",
+            "title": "alpha",
+            "started_at": "2026-12-18T11:50:00.000Z"
+          },
+          {
+            "id": "asks",
+            "state": "needs_input",
+            "project": "example/shop",
+            "machine": "laptop",
+            "last_event_at": "2026-12-18T11:55:00.000Z",
+            "title": "delta",
+            "started_at": "2026-12-18T11:40:00.000Z"
+          },
+          {
+            "id": "guess",
+            "state": "needs_input",
+            "project": "example/shop",
+            "machine": "laptop",
+            "last_event_at": "2026-12-18T11:56:00.000Z",
+            "state_confidence": "inferred",
+            "title": "echo",
+            "started_at": "2026-12-18T11:55:00.000Z"
+          },
+          {
+            "id": "meanwhile",
+            "state": "background",
+            "project": "example/shop",
+            "machine": "laptop",
+            "last_event_at": "2026-12-18T11:50:00.000Z",
+            "needs": {"reason": "question", "message": "Which one?", "can_wait": true},
+            "subagents": 1,
+            "title": "foxtrot",
+            "started_at": "2026-12-18T11:10:00.000Z"
+          },
+          {
+            "id": "new",
+            "state": "ready",
+            "project": "example/shop",
+            "machine": "laptop",
+            "last_event_at": "2026-12-18T11:58:00.000Z",
+            "title": "Charlie",
+            "started_at": "2026-12-18T11:30:00.000Z"
+          },
+          {
+            "id": "ended",
+            "state": "ended",
+            "project": "example/shop",
+            "machine": "laptop",
+            "last_event_at": "2026-12-18T11:59:00.000Z",
+            "title": "bravo",
+            "started_at": "2026-12-18T11:20:00.000Z"
+          }
+        ]
+      },
+      "expected": {"count": 7, "needs_input": 3, "list": ["asks", "later", "guess", "meanwhile", "old", "new", "ended"]}
+    },
+    {
+      "name": "needs input first: from Z to A in each part",
+      "input": {
+        "now": "2026-12-18T12:00:00.000Z",
+        "settings": {"group": [], "needs_input_first": true, "order": "title", "reversed": true},
+        "sessions": [
+          {
+            "id": "later",
+            "state": "needs_input",
+            "project": "example/shop",
+            "machine": "laptop",
+            "last_event_at": "2026-12-18T11:57:00.000Z",
+            "title": "golf",
+            "started_at": "2026-12-18T11:15:00.000Z"
+          },
+          {
+            "id": "old",
+            "state": "working",
+            "project": "example/shop",
+            "machine": "laptop",
+            "last_event_at": "2026-12-18T11:51:00.000Z",
+            "title": "alpha",
+            "started_at": "2026-12-18T11:50:00.000Z"
+          },
+          {
+            "id": "asks",
+            "state": "needs_input",
+            "project": "example/shop",
+            "machine": "laptop",
+            "last_event_at": "2026-12-18T11:55:00.000Z",
+            "title": "delta",
+            "started_at": "2026-12-18T11:40:00.000Z"
+          },
+          {
+            "id": "guess",
+            "state": "needs_input",
+            "project": "example/shop",
+            "machine": "laptop",
+            "last_event_at": "2026-12-18T11:56:00.000Z",
+            "state_confidence": "inferred",
+            "title": "echo",
+            "started_at": "2026-12-18T11:55:00.000Z"
+          },
+          {
+            "id": "meanwhile",
+            "state": "background",
+            "project": "example/shop",
+            "machine": "laptop",
+            "last_event_at": "2026-12-18T11:50:00.000Z",
+            "needs": {"reason": "question", "message": "Which one?", "can_wait": true},
+            "subagents": 1,
+            "title": "foxtrot",
+            "started_at": "2026-12-18T11:10:00.000Z"
+          },
+          {
+            "id": "new",
+            "state": "ready",
+            "project": "example/shop",
+            "machine": "laptop",
+            "last_event_at": "2026-12-18T11:58:00.000Z",
+            "title": "Charlie",
+            "started_at": "2026-12-18T11:30:00.000Z"
+          },
+          {
+            "id": "ended",
+            "state": "ended",
+            "project": "example/shop",
+            "machine": "laptop",
+            "last_event_at": "2026-12-18T11:59:00.000Z",
+            "title": "bravo",
+            "started_at": "2026-12-18T11:20:00.000Z"
+          }
+        ]
+      },
+      "expected": {"count": 7, "needs_input": 3, "list": ["later", "asks", "guess", "meanwhile", "new", "old", "ended"]}
+    },
+    {
+      "name": "needs input first: not chosen",
+      "input": {
+        "now": "2026-12-18T12:00:00.000Z",
+        "settings": {"group": [], "needs_input_first": false, "order": "last_activity"},
+        "sessions": [
+          {
+            "id": "later",
+            "state": "needs_input",
+            "project": "example/shop",
+            "machine": "laptop",
+            "last_event_at": "2026-12-18T11:57:00.000Z",
+            "title": "golf",
+            "started_at": "2026-12-18T11:15:00.000Z"
+          },
+          {
+            "id": "old",
+            "state": "working",
+            "project": "example/shop",
+            "machine": "laptop",
+            "last_event_at": "2026-12-18T11:51:00.000Z",
+            "title": "alpha",
+            "started_at": "2026-12-18T11:50:00.000Z"
+          },
+          {
+            "id": "asks",
+            "state": "needs_input",
+            "project": "example/shop",
+            "machine": "laptop",
+            "last_event_at": "2026-12-18T11:55:00.000Z",
+            "title": "delta",
+            "started_at": "2026-12-18T11:40:00.000Z"
+          },
+          {
+            "id": "guess",
+            "state": "needs_input",
+            "project": "example/shop",
+            "machine": "laptop",
+            "last_event_at": "2026-12-18T11:56:00.000Z",
+            "state_confidence": "inferred",
+            "title": "echo",
+            "started_at": "2026-12-18T11:55:00.000Z"
+          },
+          {
+            "id": "meanwhile",
+            "state": "background",
+            "project": "example/shop",
+            "machine": "laptop",
+            "last_event_at": "2026-12-18T11:50:00.000Z",
+            "needs": {"reason": "question", "message": "Which one?", "can_wait": true},
+            "subagents": 1,
+            "title": "foxtrot",
+            "started_at": "2026-12-18T11:10:00.000Z"
+          },
+          {
+            "id": "new",
+            "state": "ready",
+            "project": "example/shop",
+            "machine": "laptop",
+            "last_event_at": "2026-12-18T11:58:00.000Z",
+            "title": "Charlie",
+            "started_at": "2026-12-18T11:30:00.000Z"
+          },
+          {
+            "id": "ended",
+            "state": "ended",
+            "project": "example/shop",
+            "machine": "laptop",
+            "last_event_at": "2026-12-18T11:59:00.000Z",
+            "title": "bravo",
+            "started_at": "2026-12-18T11:20:00.000Z"
+          }
+        ]
+      },
+      "expected": {"count": 7, "needs_input": 3, "list": ["ended", "new", "later", "guess", "asks", "old", "meanwhile"]}
+    },
+    {
+      "name": "needs input first: not chosen, and no order",
+      "input": {
+        "now": "2026-12-18T12:00:00.000Z",
+        "settings": {"group": [], "needs_input_first": false},
+        "sessions": [
+          {
+            "id": "later",
+            "state": "needs_input",
+            "project": "example/shop",
+            "machine": "laptop",
+            "last_event_at": "2026-12-18T11:57:00.000Z",
+            "title": "golf",
+            "started_at": "2026-12-18T11:15:00.000Z"
+          },
+          {
+            "id": "old",
+            "state": "working",
+            "project": "example/shop",
+            "machine": "laptop",
+            "last_event_at": "2026-12-18T11:51:00.000Z",
+            "title": "alpha",
+            "started_at": "2026-12-18T11:50:00.000Z"
+          },
+          {
+            "id": "asks",
+            "state": "needs_input",
+            "project": "example/shop",
+            "machine": "laptop",
+            "last_event_at": "2026-12-18T11:55:00.000Z",
+            "title": "delta",
+            "started_at": "2026-12-18T11:40:00.000Z"
+          },
+          {
+            "id": "guess",
+            "state": "needs_input",
+            "project": "example/shop",
+            "machine": "laptop",
+            "last_event_at": "2026-12-18T11:56:00.000Z",
+            "state_confidence": "inferred",
+            "title": "echo",
+            "started_at": "2026-12-18T11:55:00.000Z"
+          },
+          {
+            "id": "meanwhile",
+            "state": "background",
+            "project": "example/shop",
+            "machine": "laptop",
+            "last_event_at": "2026-12-18T11:50:00.000Z",
+            "needs": {"reason": "question", "message": "Which one?", "can_wait": true},
+            "subagents": 1,
+            "title": "foxtrot",
+            "started_at": "2026-12-18T11:10:00.000Z"
+          },
+          {
+            "id": "new",
+            "state": "ready",
+            "project": "example/shop",
+            "machine": "laptop",
+            "last_event_at": "2026-12-18T11:58:00.000Z",
+            "title": "Charlie",
+            "started_at": "2026-12-18T11:30:00.000Z"
+          },
+          {
+            "id": "ended",
+            "state": "ended",
+            "project": "example/shop",
+            "machine": "laptop",
+            "last_event_at": "2026-12-18T11:59:00.000Z",
+            "title": "bravo",
+            "started_at": "2026-12-18T11:20:00.000Z"
+          }
+        ]
+      },
+      "expected": {"count": 7, "needs_input": 3, "list": ["ended", "new", "later", "guess", "asks", "old", "meanwhile"]}
     },
     {
       "name": "order: last activity",

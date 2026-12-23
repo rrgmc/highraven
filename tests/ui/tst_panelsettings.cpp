@@ -230,11 +230,18 @@ private slots:
         dialog.findChild<QCheckBox *>("context")->click();
         dialog.findChild<QCheckBox *>("times")->click();
         auto *order = dialog.findChild<QComboBox *>("order");
+        QCOMPARE(order->currentText(), "Last activity");
+        QCOMPARE(order->findText("Needs input first"), -1); // a switch, beside any order
+        auto *needsInputFirst = dialog.findChild<QCheckBox *>("needsInputFirst");
+        QVERIFY(needsInputFirst && needsInputFirst->isChecked());
         order->setCurrentIndex(order->findData(int(SessionOrder::Title)));
+        QVERIFY(dialog.settings().needsInputFirst);
+        needsInputFirst->click();
         const SessionListSettings chosen = dialog.settings();
         QVERIFY(chosen.archived && !chosen.summaries && !chosen.repositories && !chosen.pulls &&
                 !chosen.context && !chosen.times);
         QCOMPARE(chosen.order, SessionOrder::Title);
+        QVERIFY(!chosen.needsInputFirst);
         QCOMPARE(chosen.collapsed, settings.collapsed);
         QCOMPARE(chosen.toJson().value("later").toInt(), 1);
         // The other panels have a filter and the columns of their lines.

@@ -7,7 +7,7 @@ import Testing
     private let defaultSwitches = json(
         """
         {"tasks": true, "summaries": true, "repositories": true, "pulls": true, "context": true, "times": true,
-         "archived": false}
+         "archived": false, "needs_input_first": false}
         """)
 
     @Test func whatIsNotKnownIsKept() {
@@ -34,7 +34,8 @@ import Testing
                     """
                     {"filter": {"mood": {"include": ["calm"]}, "project": {"include": ["shop"]}}, "group": ["project"],
                      "order": "title", "size": {"rows": 3, "of": [1.5, null, "x"]}, "tasks": true, "summaries": true,
-                     "repositories": true, "pulls": true, "context": false, "times": true, "archived": false}
+                     "repositories": true, "pulls": true, "context": false, "times": true, "archived": false,
+                     "needs_input_first": false}
                     """))
     }
 
@@ -42,11 +43,29 @@ import Testing
     @Test func groupsAndOrdersOfANewerVersionAreKeptUntilTheyAreChanged() {
         let stored = json(#"{"group": ["mood", "project"], "order": "luck"}"#)
         let settings = SessionListSettings(json: stored)
-        #expect(settings.group == [.project] && settings.order == .needsInput)
+        #expect(settings.group == [.project] && settings.order == .lastActivity && settings.needsInputFirst)
         let folded = changed(settings) { $0.setCollapsed("project=a", true) }.json
         #expect(folded["group"] == stored["group"] && folded["order"] == stored["order"])
         let other = changed(settings) { ($0.group, $0.order) = ([.machine], .title) }.json
         #expect(other.texts("group") == ["machine"] && other.text("order") == "title")
+    }
+
+    /// "needs_input" was an order of its own once. Each view keeps the order that it had.
+    @Test func theOldOrderIsASwitchNow() {
+        func read(_ stored: String) -> SessionListSettings { SessionListSettings(json: json(stored)) }
+        // A direction kept beside it did not count.
+        for stored in ["{}", #"{"order": "needs_input"}"#, #"{"order": "needs_input", "reversed": true}"#] {
+            let settings = read(stored)
+            #expect(settings.needsInputFirst && settings.order == .lastActivity && !settings.isReversed)
+        }
+        let byTitle = read(#"{"order": "title", "reversed": true}"#)
+        #expect(!byTitle.needsInputFirst && byTitle.order == .title && byTitle.isReversed)
+        // Turned round now, it is no longer the old one.
+        let turned = changed(read(#"{"order": "needs_input"}"#)) { $0.reversed = true }
+        let again = SessionListSettings(json: turned.json)
+        #expect(again.needsInputFirst && again.order == .lastActivity && again.isReversed)
+        let off = SessionListSettings(json: changed(turned) { $0.needsInputFirst = false }.json)
+        #expect(!off.needsInputFirst && off.order == .lastActivity && off.isReversed)
     }
 
     /// One saved before the pull requests had a switch keeps its look.
