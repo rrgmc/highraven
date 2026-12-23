@@ -404,7 +404,7 @@ One session builds all of V4, and no other one works on iOS until then: `CLAUDE.
 
    **Built** (December 2026), and not yet run by a release. A file from `package.sh` was signed by hand on a Mac with the steps of install.md, and got the same entitlements as a build from Xcode. Such a file (1.2.1-rc.1) was then installed on a real iPad with iPadOS 17, over the build from Xcode with the same profile. It opened and was still paired.
    - **`check.sh`** refuses a file for the simulator, of a debug build, of another version, with a signature or a profile, or with a path of the computer that made it.
-   - **The job `ios`** of `release.yml` runs `build.sh`, then `package.sh`. It has no secrets and may only read the repository. A release waits for it as for every other system, and is not published when it fails.
+   - **No release has the app until V4 is done,** as the user decided on 2026-12-23. So `release.yml` has no job for it, and an app that lags behind stops no release. The job was built and never ran: [pull request 207](https://github.com/rrgmc/highraven/pull/207) has it, with the lines of `README.md`, `install.md` and `building.md` and the changelog entry. It runs `build.sh`, then `package.sh`, has no secrets, may only read the repository, and `publish` needs it.
    - **A preview** that uses `Sample` stands in `#if DEBUG`, or no release build compiles. CI's job for the iOS app makes the file too, to find that before a release.
    - **The Keychain** belongs to the profile's prefix and the bundle ID together ([seen](platforms.md#signing-for-iphone-and-ipad)), so a release's file stays paired over a build from Xcode when both have the same prefix, as they do with the same profile.
 
@@ -422,7 +422,7 @@ Done when every shared case passes; when Now and "By project" show on the iPad w
    - **A list holds still** while one of its menus is open, as under a finger (`Touch`).
 8. **Views of one's own:** adding, renaming, moving, duplicating and deleting them, with the form for the sessions' filter, groups and order. In browse they are in the first column.
 9. **The other types:** activity, notifications and hours, each with its settings.
-10. **Board,** with its setting that keeps the screen on. Then an hour each with the board open and still, with the board open and sessions changing, and with the screen on without the app, for the charge that each costs. When the app costs much more than the screen alone, that is fixed before V4 is done.
+10. **Board,** with its setting that keeps the screen on. Then an hour each with the board open and still, with the board open and sessions changing, and with the screen on without the app, for the charge that each costs. When the app costs much more than the screen alone, that is fixed before V4 is done. At the end, the release gets the app: what pull request 207 added comes back, with a changelog entry for all that the app can do.
 
 Done when every setting of a desktop panel, of each type, gives the same list on the iPad, and when what the board costs is written in [platforms.md](platforms.md#ios).
 
