@@ -120,33 +120,60 @@ private struct IconLine<Content: View>: View {
     }
 }
 
-/// The question, else the step that it works on, else the summary.
+/// The question, else how far it is and what it works on, else the summary. What it reported leaves the
+/// summary there, below it.
 private struct Doing: View {
     let session: Session
     let settings: SessionListSettings
     let moment: Moment
 
     var body: some View {
-        if let (icon, text) = what {
+        if let question {
             // A question that can wait does not stand out.
-            let waits = icon == .question && session.state == .needsInput
-            IconLine(icon: icon, tint: waits ? Tone.attention.mark : .secondary) {
-                Text(text)
-                    .font(.subheadline)
-                    .foregroundStyle(waits ? .primary : .secondary)
-                    .atMost(2)
+            let waits = session.state == .needsInput
+            line(
+                .question, question, tint: waits ? Tone.attention.mark : .secondary, ink: waits ? .primary : .secondary)
+        } else {
+            let progress = settings.tasks ? session.shownProgress : nil
+            if let progress { ProgressLine(progress: progress, moment: moment) }
+            if settings.summaries, !session.summary.isEmpty, progress?.isReport != false {
+                line(.summary, session.summary, tint: .secondary, ink: .secondary)
             }
         }
     }
 
-    private var what: (OwnIcon, String)? {
-        if session.state == .needsInput || session.asksMeanwhile, let needs = session.needs,
-            !needs.message.isEmpty || needs.isPlan, let question = session.askText
-        {
-            return (.question, question)
+    private func line(_ icon: OwnIcon, _ text: String, tint: Color, ink: HierarchicalShapeStyle) -> some View {
+        IconLine(icon: icon, tint: tint) { Text(text).font(.subheadline).foregroundStyle(ink).atMost(2) }
+    }
+
+    private var question: String? {
+        guard session.state == .needsInput || session.asksMeanwhile, let needs = session.needs,
+            !needs.message.isEmpty || needs.isPlan
+        else { return nil }
+        return session.askText
+    }
+}
+
+/// A bar where a percentage is known, and the words that say the same.
+private struct ProgressLine: View {
+    let progress: ShownProgress
+    let moment: Moment
+    /// From the line that the letters stand on to the bar, which so is at the middle of the small ones.
+    @ScaledMetric(relativeTo: .subheadline) private var lift = 2.0
+
+    var body: some View {
+        IconLine(icon: .tasks, tint: .secondary) {
+            if let percent = progress.percent {
+                Meter(percent: percent, isOld: progress.isOld)
+                    .frame(width: 48)
+                    .alignmentGuide(.firstTextBaseline) { [lift] in $0[.bottom] + lift }
+            }
+            Text(progress.text(moment))
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+                .atMost(2)
+                .accessibilityLabel(progress.spoken(moment))
         }
-        if settings.tasks, let step = session.stepText(moment) { return (.tasks, step) }
-        return settings.summaries && !session.summary.isEmpty ? (.summary, session.summary) : nil
     }
 }
 
@@ -155,11 +182,13 @@ private struct PlaceLine: View {
     let session: Session
     let settings: SessionListSettings
 
+    private var pills: [PillOwner] {
+        session.pillOwners.filter { pill in !settings.group.contains { $0.rawValue == pill.field.rawValue } }
+    }
+
     var body: some View {
         Flow {
-            if !settings.group.contains(.project) { FieldPill(.project, session.project) }
-            if !settings.group.contains(.machine) { FieldPill(.machine, session.machine) }
-            if !settings.group.contains(.account) { FieldPill(.account, session.account) }
+            ForEach(pills, id: \.self) { FieldPill($0.field, $0.name) }
             if session.category.id != 0 && !settings.group.contains(.category) {
                 CategoryMark(category: session.category)
             }

@@ -34,7 +34,7 @@ struct NowPage: View {
         if shown.dependOnMe.isEmpty {
             NothingDepends(
                 state: state, search: search, zone: moment.zone,
-                hasOthers: !shown.working.isEmpty || !shown.idle.isEmpty
+                hasOthers: !shown.working.isEmpty || !shown.toFinish.isEmpty || !shown.idle.isEmpty
             )
             .id("h:none")
         } else {
@@ -50,7 +50,14 @@ struct NowPage: View {
             SectionTitle("Working and waiting: \(shown.working.count)").id("h:working")
             ForEach(shown.working, id: \.rowId) { session in
                 ShortRow(
-                    session: session, text: session.workingText(moment), isSelected: session.id == selected)
+                    session: session, text: session.workingText(moment),
+                    spoken: session.progressAtWork?.spoken(moment), isSelected: session.id == selected)
+            }
+        }
+        if !shown.toFinish.isEmpty {
+            SectionTitle("Left to finish: \(shown.toFinish.count)").id("h:finish")
+            ForEach(shown.toFinish, id: \.rowId) { session in
+                ShortRow(session: session, text: session.finishText(moment), isSelected: session.id == selected)
             }
         }
         if !shown.idle.isEmpty {
@@ -77,15 +84,19 @@ extension Session {
 struct SectionTitle: View {
     let text: String
     var isLarge = false
+    /// When the text is not one to read aloud.
+    var spoken: String?
 
-    init(_ text: String, isLarge: Bool = false) {
+    init(_ text: String, isLarge: Bool = false, spoken: String? = nil) {
         self.text = text
         self.isLarge = isLarge
+        self.spoken = spoken
     }
 
     var body: some View {
         Text(text)
             .font(isLarge ? .title2.bold() : .headline)
+            .accessibilityLabel(spoken ?? text)
             .accessibilityAddTraits(.isHeader)
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 16)
@@ -211,6 +222,8 @@ struct LinkButton: View {
 private struct ShortRow: View {
     let session: Session
     let text: String
+    /// When the text is not one to read aloud.
+    var spoken: String?
     let isSelected: Bool
 
     var body: some View {
@@ -219,7 +232,7 @@ private struct ShortRow: View {
                 Dot(Tone(session).mark, isSquare: session.isStatusItsOwn)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(session.shownTitle).atMost(2)
-                    if !text.isEmpty { Text(text).quiet(lines: 2) }
+                    if !text.isEmpty { Text(text).quiet(lines: 2).accessibilityLabel(spoken ?? text) }
                     if let after = session.statusAfterWork { AfterWorkBadge(status: after) }
                 }
             }

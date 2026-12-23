@@ -118,6 +118,9 @@ private struct Details: View {
                 Group {
                     Header(session: session, moment: moment).id("header")
                     Question(session: session, others: state.data.sessions, moment: moment).id("ask")
+                    if let progress = session.progress {
+                        Reported(session: session, progress: progress, moment: moment).id("progress")
+                    }
                     if !session.tasks.isEmpty { Tasks(session: session, moment: moment).id("tasks") }
                     if !session.summary.isEmpty { Summary(session: session, moment: moment).id("summary") }
                     let repos = session.repoLines
@@ -188,16 +191,18 @@ private struct Header: View {
 /// A part of the details, with its name above it.
 private struct Part<Content: View>: View {
     let title: String
+    let spoken: String?
     @ViewBuilder var content: Content
 
-    init(_ title: String, @ViewBuilder content: () -> Content) {
+    init(_ title: String, spoken: String? = nil, @ViewBuilder content: () -> Content) {
         self.title = title
+        self.spoken = spoken
         self.content = content()
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            SectionTitle(title)
+            SectionTitle(title, spoken: spoken)
             VStack(alignment: .leading, spacing: 8) { content }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(16)
@@ -245,13 +250,37 @@ private struct Question: View {
     }
 }
 
+/// What the session said when it was asked how far it is.
+private struct Reported: View {
+    let session: Session
+    let progress: SessionProgress
+    let moment: Moment
+
+    var body: some View {
+        let isOld = session.isProgressOutdated
+        Part(progress.title, spoken: progress.spokenTitle) {
+            if let percent = progress.percent { Meter(percent: percent, isOld: isOld) }
+            ForEach(progress.lines, id: \.self) { Text($0).font(.subheadline).textSelection(.enabled) }
+            ForEach(progress.steps.indices, id: \.self) {
+                TaskLine(task: progress.steps[$0], isWorking: !isOld, mayBeOver: isOld, moment: moment)
+            }
+            let notes = session.reportText(moment)
+            if !notes.isEmpty { Text(notes).quiet(lines: nil) }
+        }
+    }
+}
+
 private struct Tasks: View {
     let session: Session
     let moment: Moment
 
     var body: some View {
         Part("Tasks: \(session.tasks.completed) of \(session.tasks.count) done") {
-            ForEach(session.tasks.indices, id: \.self) { line(session.tasks[$0]) }
+            ForEach(session.tasks.indices, id: \.self) {
+                TaskLine(
+                    task: session.tasks[$0], isWorking: session.state == .working,
+                    mayBeOver: session.tasksMayBeOutOfDate, moment: moment)
+            }
             let notes = joined(outOfDate, updated, left, by: " ")
             if !notes.isEmpty { Text(notes).quiet(lines: nil) }
         }
@@ -275,31 +304,38 @@ private struct Tasks: View {
                 : "Its steps may end in about \(Texts.duration(seconds: seconds)), at the pace so far."
         }
     }
+}
 
-    private func line(_ task: SessionTask) -> some View {
+/// A step of a list: how it stands, and for how long it goes on.
+private struct TaskLine: View {
+    let task: SessionTask
+    let isWorking: Bool
+    /// The list may be out of date.
+    let mayBeOver: Bool
+    let moment: Moment
+
+    var body: some View {
         let isCurrent = task.status == .inProgress
-        let mayBeOver = session.tasksMayBeOutOfDate
-        let isGoingOn = isCurrent && session.state == .working
-        return HStack(alignment: .firstTextBaseline, spacing: 10) {
-            mark(of: task.status, isGoingOn: isGoingOn)
+        let isGoingOn = isCurrent && isWorking
+        HStack(alignment: .firstTextBaseline, spacing: 10) {
+            mark(isGoingOn: isGoingOn)
                 .frame(width: 18)
             Text(task.text)
                 .font(.subheadline.weight(isCurrent && !mayBeOver ? .semibold : .regular))
                 .foregroundStyle(isCurrent || task.status == .pending ? .primary : .secondary)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .accessibilityLabel(spoken(task))
+                .accessibilityLabel(spoken)
             if isGoingOn, let since = task.startedAt { Text(moment.age(since)).quiet() }
         }
         .accessibilityElement(children: .combine)
     }
 
     @ViewBuilder
-    private func mark(of status: TaskStatus, isGoingOn: Bool) -> some View {
-        let isSure = !session.tasksMayBeOutOfDate
-        switch status {
-        case .completed: symbol("checkmark", isSure ? .good : .neutral)
-        case .failed: symbol("xmark", isSure ? .bad : .neutral)
-        case .inProgress: Dot((isSure && isGoingOn ? Tone.busy : .neutral).mark).asLetter()
+    private func mark(isGoingOn: Bool) -> some View {
+        switch task.status {
+        case .completed: symbol("checkmark", mayBeOver ? .neutral : .good)
+        case .failed: symbol("xmark", mayBeOver ? .neutral : .bad)
+        case .inProgress: Dot((isGoingOn && !mayBeOver ? Tone.busy : .neutral).mark).asLetter()
         case .pending: Dot(Tone.neutral.mark, isOutline: true).asLetter()
         }
     }
@@ -311,7 +347,7 @@ private struct Tasks: View {
             .accessibilityHidden(true)
     }
 
-    private func spoken(_ task: SessionTask) -> String {
+    private var spoken: String {
         switch task.status {
         case .completed: "Done: \(task.text)"
         case .failed: "Failed: \(task.text)"

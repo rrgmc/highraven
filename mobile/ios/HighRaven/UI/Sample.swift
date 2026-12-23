@@ -8,7 +8,7 @@
     /// `-sample <name>`, and with `-turned YES` to see them on their side.
     enum Sample: String, CaseIterable {
         case now, nowIdle, nothing, old, search, views, symbols, unknownView, many, live
-        case details, tests, merged, archived, gone, elsewhere, notThere, bright
+        case details, tests, progress, merged, archived, gone, elsewhere, notThere, bright
         case archiving, undo, refusedChange, categories, pills, pill, icons
         case notPaired, noAnswer, notAllowed, removed, moved
         case collectors, pair, cameraRefused, offer, connecting, compare, confirmed, localNetwork, failed, paired
@@ -64,6 +64,7 @@
             case .live: shell(SampleBoard.many(600)) { Self.keepChanging($0) }
             case .details: details("claude:search")
             case .tests: details("claude:tests")
+            case .progress: details("claude:links")
             case .merged: details("claude:start")
             case .archived:
                 details("claude:colours") { parts in

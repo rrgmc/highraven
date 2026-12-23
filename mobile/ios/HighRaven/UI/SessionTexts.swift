@@ -50,20 +50,17 @@ extension Session {
             ?? "Nothing has come from it for a while."
     }
 
-    /// "2/4 Share the database · 3 min". Nil when it works on no step that is known.
-    func stepText(_ moment: Moment) -> String? {
-        // In another state the list says where it stopped, not what goes on.
-        guard state == .working, let step = tasks.current else { return nil }
-        let text = "\(tasks.completed)/\(tasks.count) \(step.text)"
-        if tasksMayBeOutOfDate { return "\(text) (out of date?)" }
-        return joined(text, moment.age(step.startedAt))
+    /// How far a session is that works now. A report from before the last prompt says less than that it works.
+    var progressAtWork: ShownProgress? {
+        guard state == .working, status.kind != .waiting, let shown = shownProgress else { return nil }
+        return shown.isReport && shown.isOld ? nil : shown
     }
 
     /// What a session at work does, else how long it has, and what one that waits is waiting for.
     func workingText(_ moment: Moment) -> String {
         let age = moment.age(stateSince)
         if status.kind == .waiting { return joined(Texts.reason(status).nonEmpty ?? Texts.status(.waiting), age) }
-        if let step = stepText(moment) { return step }
+        if let progressAtWork { return progressAtWork.text(moment) }
         return joined(backgroundText ?? Texts.state(self), age)
     }
 
@@ -72,6 +69,17 @@ extension Session {
         state == .background
             ? Texts.background(subagents: subagents, waitPr: waitPr, background: background).nonEmpty : nil
     }
+
+    /// How old its report is, and how far it can be trusted.
+    func reportText(_ moment: Moment) -> String {
+        joined(
+            progressAt.map { moment.isJustNow($0) ? "Reported just now." : "Reported \(moment.age($0)) ago." },
+            progress?.isGuess == true ? "The percentage is its own guess." : nil,
+            isProgressOutdated ? "It was asked something else since." : nil, by: " ")
+    }
+
+    /// What is left to do, and for how long.
+    func finishText(_ moment: Moment) -> String { joined(status.troubleText, moment.age(stateSince)) }
 
     /// How long, after how its pull request stands when that is a draft or has no checks.
     func idleText(_ moment: Moment) -> String {
@@ -109,11 +117,51 @@ extension Session {
     ]
 }
 
+extension ShownProgress {
+    /// "50% 2/4 Share the database · 3 min", without what is not known.
+    func text(_ moment: Moment) -> String {
+        let count = total > 0 ? "\(done)/\(total)" : nil
+        let text = joined(percent.map { percentText($0, isGuess: isGuess) }, count, step, by: " ")
+        return isOld && !isReport ? "\(text) (out of date?)" : joined(text, moment.age(since))
+    }
+
+    /// The same for VoiceOver, which would read "2/4" as a fraction, and does not see that the bar is grey.
+    func spoken(_ moment: Moment) -> String {
+        let age = since.map { moment.isJustNow($0) ? "just now" : isReport ? "\(moment.age($0)) ago" : moment.age($0) }
+        let when = isReport ? age.map { "reported \($0)" } : isOld ? "maybe out of date" : age.map { "for \($0)" }
+        let known = joined(
+            percent.map { spokenPercent($0, isGuess: isGuess) }, total > 0 ? "\(done) of \(total) done" : nil, step,
+            when, isReport && isOld ? "before your last prompt" : nil, by: ", ")
+        return "Progress: \(known)"
+    }
+}
+
+extension SessionProgress {
+    /// "Progress: ~65%, 13 of 20 done"
+    var title: String { title(percent.map { percentText($0, isGuess: isGuess) }) }
+    var spokenTitle: String { title(percent.map { spokenPercent($0, isGuess: isGuess) }) }
+
+    private func title(_ percent: String?) -> String {
+        let known = joined(percent, total > 0 ? "\(done) of \(total) done" : nil, by: ", ")
+        return known.isEmpty ? "Progress" : "Progress: \(known)"
+    }
+
+    /// The goal, what it works on and what comes next, each only when it said so.
+    var lines: [String] {
+        [("Goal", goal), ("Now", now), ("Next", next)].filter { !$0.1.isEmpty }.map { "\($0.0): \($0.1)" }
+    }
+}
+
+/// "~60%" is a guess.
+private func percentText(_ percent: Int, isGuess: Bool) -> String { isGuess ? "~\(percent)%" : "\(percent)%" }
+
+private func spokenPercent(_ percent: Int, isGuess: Bool) -> String { isGuess ? "about \(percent)%" : "\(percent)%" }
+
 extension SessionStatus {
     /// "8", of the pull request that it is about.
     var pullNumber: String { pull.split(separator: "/").last.map(String.init) ?? "" }
 
-    /// What waits for me about a pull request or a branch. Nil for a status without a trouble.
+    /// What is left to do about a pull request or a branch. Nil for a status without a trouble.
     var troubleText: String? {
         let pull = "#\(pullNumber)"
         switch (kind, reason) {
@@ -134,9 +182,9 @@ extension SessionStatus {
     func afterWorkText(beside first: SessionStatus) -> String? {
         guard let text = troubleText else { return nil }
         if first.kind == .needsYou { return "\(text) The session waits for you first." }
-        // It asks for nothing, so it is not said to need me.
+        // It asks for nothing, so no more is said of it.
         return kind == .yourTurn
-            ? text : "\(text) If it is still there a minute after the session stops, it needs you."
+            ? text : "\(text) If it is still there a minute after the session stops, it becomes the session’s status."
     }
 }
 
