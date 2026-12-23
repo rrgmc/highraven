@@ -93,10 +93,16 @@ public:
     // What Watcher cannot read of it, in words: "the task list". Empty when all is well.
     static QStringList unreadable(const Session &session);
 
-    // What it works on now: the step in progress of its agent's list, or null.
-    static const Task *currentStep(const Session &session);
-    // "7/8", that step, and for how long; greyed, with "out of date?", when the list may be.
-    static void addStep(RowLine &line, const Session &session, Time now);
+    // A bar with "87%", when that is known, "7/8", the step that it works on, and for how long or
+    // how old: from its agent's list of tasks or from what it reported (Session::shownProgress()).
+    // Greyed when that may no longer be true. "~60%" is a guess.
+    static void addProgress(RowLine &line, const Session &session, const ShownProgress &shown,
+                            Time now);
+    // "~60%".
+    static QString percent(int percent, bool isGuess);
+    static QColor progressColour(int percent, bool isOld);
+    // "Reported 5 min ago", with why it may not be true. Empty without a report.
+    static QString aboutReport(const Session &session, Time now);
     // Of one that stopped before its list was done: how far it came.
     static std::optional<Tag> unfinishedTag(const Session &session, Time now);
     // "Updated 3 h ago": when the agent last changed its list. Empty when that is not known.

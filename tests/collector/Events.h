@@ -107,6 +107,12 @@ public:
         made.summarySource = SummarySource::Auto;
         return made;
     }
+    Event progress(Time time, int percent)
+    {
+        Event made = event(EventType::ProgressReport, time);
+        made.progress.emplace().percent = percent;
+        return made;
+    }
     Event end(Time time) { return event(EventType::SessionEnd, time); }
 
 private:

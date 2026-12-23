@@ -6,6 +6,7 @@
 #include "support/Program.h"
 #include "support/TestFolder.h"
 #include "support/Wait.h"
+#include "watcher/ClaudeAdapter.h"
 #include "watcher/Skill.h"
 #include "watcher/Spool.h"
 
@@ -268,7 +269,8 @@ void WatcherCommandsTest::uninstallsEverywhere()
                 !settings.readAll().contains("highraven-hook"));
     }
     QVERIFY(other.exists());
-    QVERIFY(!QFile::exists(skillFile(two)));
+    for (const QString &name : ourSkills())
+        QVERIFY(!QFile::exists(skillFile(two, name)));
     QVERIFY(!QFile::exists(gone));
 }
 
@@ -378,7 +380,7 @@ void WatcherCommandsTest::writesTheSkill()
     QVERIFY(QDir().mkpath(folder));
     Said said = run({u"skill"_s, u"--dir"_s, folder});
     QVERIFY2(said.code == 0, qPrintable(said.error));
-    QFile file(skillFile(folder));
+    QFile file(skillFile(folder, kSummarySkill));
     QVERIFY(file.open(QIODevice::ReadOnly));
     const QByteArray text = file.readAll();
     file.close();
@@ -397,6 +399,19 @@ void WatcherCommandsTest::writesTheSkill()
     QVERIFY2(said.error.contains("someone else"_L1), qPrintable(said.error));
     QCOMPARE(run({u"skill"_s, u"--dir"_s, folder, u"--force"_s}).code, 0);
     QVERIFY(run({u"skill"_s}).output.startsWith("---\nname: highraven-summary"_L1));
+
+    QFile progress(skillFile(folder, kProgressSkill));
+    QVERIFY(progress.open(QIODevice::ReadOnly));
+    const QByteArray other = progress.readAll();
+    QVERIFY(other.startsWith("---\nname: highraven-progress\n"));
+    QVERIFY(!other.contains("link --pr") && !other.contains("%COMMAND%")); // it runs nothing
+    for (const QByteArray &one : {text, other}) {
+        QVERIFY(one.contains("CronCreate"));
+        QVERIFY(one.contains("description: "));
+    }
+    QCOMPARE(run({u"skill"_s, u"--name"_s, u"highraven-progress"_s}).output.toUtf8(),
+             other.trimmed());
+    QCOMPARE(run({u"skill"_s, u"--name"_s, u"other"_s}).code, 1);
 }
 
 void WatcherCommandsTest::theSkillsCommandLine_data()

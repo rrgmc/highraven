@@ -3,6 +3,7 @@
 #include "platform/core/ProcessIdentity.h"
 #include "protocol/Capabilities.h"
 #include "protocol/Time.h"
+#include "watcher/AgentEvent.h"
 #include "watcher/CiWaits.h"
 #include "watcher/FormatCheck.h"
 #include "watcher/TaskList.h"
@@ -55,10 +56,10 @@ struct CachedSession {
     QDateTime summaryTried; // automatic ones
     QDateTime summarySent;
     QDateTime summaryByHand;
-    // The summary skill ran: its turn's reply is the summary, unless a command sent one first,
-    // which the skill of older versions runs.
-    bool summaryAsked = false;
-    bool summaryTurn = false; // the turn of that prompt, whose reply is no work of the session
+    // One of our skills ran: its turn's reply is that report, unless a command sent a summary
+    // first, which the skill of older versions runs.
+    Report reportAsked = Report::None;
+    bool reportTurn = false; // the turn of that prompt, whose reply is no work of the session
 
     QString question;    // asked through a tool, for the turn's end
     QStringList options; // as AgentEvent has it, and so the next two

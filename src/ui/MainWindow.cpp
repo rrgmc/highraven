@@ -1,5 +1,6 @@
 #include "ui/MainWindow.h"
 
+#include "dialogs/TabList.h"
 #include "platform/core/Autostart.h"
 #include "platform/gui/Desktop.h"
 #include "platform/gui/GlobalHotkey.h"
@@ -261,6 +262,7 @@ void MainWindow::Private::buildWindow()
     auto *tools = new ToolRow(q);
     tabs = new DashboardTabBar(tools);
     tools->row()->addWidget(tabs);
+    tools->row()->addWidget(new TabList(tabs, tools));
     const auto button = [tools](QAction *action, const QString &name, icons::Icon icon) {
         auto *result = new QToolButton(tools);
         result->setObjectName(name);

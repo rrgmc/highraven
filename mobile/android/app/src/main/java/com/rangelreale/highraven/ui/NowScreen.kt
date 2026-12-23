@@ -51,6 +51,7 @@ import com.rangelreale.highraven.meaning.StatusKind
 import com.rangelreale.highraven.meaning.Texts
 import com.rangelreale.highraven.meaning.mayOpen
 import com.rangelreale.highraven.meaning.nowListOf
+import com.rangelreale.highraven.meaning.shownProgress
 import com.rangelreale.highraven.meaning.waitsSince
 import java.time.Instant
 
@@ -178,7 +179,11 @@ private fun workingText(session: Session, now: Instant): String {
         return listOf(Texts.reason(session.status).ifEmpty { Texts.status(StatusKind.Waiting) }, age).filter { it.isNotEmpty() }
             .joinToString(" · ")
     }
-    stepText(session, now)?.let { return it }
+    // A report from before the last prompt says less than that it works.
+    session.shownProgress?.takeIf { session.state == SessionState.Working && !(it.isReport && it.isOld) }?.let { progress ->
+        val percent = progress.percent?.let { percentText(it, progress.isGuess) }
+        return listOfNotNull(percent, progressText(progress, now)).filter { it.isNotEmpty() }.joinToString(" ")
+    }
     val background = Texts.background(session.subagents, session.waitPr, session.background)
         .takeIf { session.state == SessionState.Background }.orEmpty()
     return listOf(background.ifEmpty { Texts.state(session) }, age).filter { it.isNotEmpty() }.joinToString(" · ")

@@ -11,6 +11,7 @@
 #include <algorithm>
 #include <limits>
 #include <map>
+#include <utility>
 
 namespace highraven
 {
@@ -119,12 +120,7 @@ class Builder
 {
 public:
     Builder(const SessionListSettings &settings, const Categories &categories)
-        : m_settings(settings),
-          m_groupsCategory(settings.group.contains(GroupLevel::Category)),
-          m_groupsProject(settings.group.contains(GroupLevel::Project)),
-          m_groupsMachine(settings.group.contains(GroupLevel::Machine)),
-          m_groupsAccount(settings.group.contains(GroupLevel::Account)),
-          m_groupsAgent(settings.group.contains(GroupLevel::Agent))
+        : m_settings(settings), m_groupsCategory(settings.group.contains(GroupLevel::Category))
     {
         int rank = 0;
         for (const Category &category : categories.categories)
@@ -159,14 +155,11 @@ private:
         row.key = session.id;
         row.depth = depth;
         row.session = known;
-        if (!m_groupsAgent && !session.agent.isEmpty())
-            row.fields.push_back({GroupLevel::Agent, session.agent, session.agentVersion});
-        if (!m_groupsProject && !session.project.isEmpty())
-            row.fields.push_back({GroupLevel::Project, session.project});
-        if (!m_groupsMachine && !session.machine.isEmpty())
-            row.fields.push_back({GroupLevel::Machine, session.machine});
-        if (!m_groupsAccount && !session.account.isEmpty())
-            row.fields.push_back({GroupLevel::Account, session.account});
+        for (const GroupLevel pill : kPillLevels) {
+            SessionField field = fieldOf(session, pill);
+            if (!field.text.isEmpty() && !m_settings.group.contains(pill))
+                row.fields.push_back(std::move(field));
+        }
         row.showsCategory = !m_groupsCategory;
         row.showsTasks = m_settings.tasks;
         row.showsSummary = m_settings.summaries;
@@ -292,10 +285,6 @@ private:
 
     const SessionListSettings &m_settings;
     const bool m_groupsCategory;
-    const bool m_groupsProject;
-    const bool m_groupsMachine;
-    const bool m_groupsAccount;
-    const bool m_groupsAgent;
     QHash<qint64, int> m_categoryRanks;
 };
 
@@ -313,6 +302,25 @@ QStringList sessionsIn(const QMimeData *mime)
 }
 
 } // namespace
+
+SessionField fieldOf(const Session &session, GroupLevel level)
+{
+    switch (level) {
+    case GroupLevel::Project:
+        return {level, session.project};
+    case GroupLevel::Account:
+        return {level, session.account};
+    case GroupLevel::Agent:
+        return {level, session.agent, session.agentVersion};
+    case GroupLevel::Machine:
+        return {level, session.machine};
+    case GroupLevel::Category:
+    case GroupLevel::Status:
+    case GroupLevel::State:
+        break; // these have badges
+    }
+    return {level, {}};
+}
 
 SessionRows rowsOf(const QHash<QString, SessionPointer> &sessions, const Categories &categories,
                    const SessionListSettings &settings, const SessionSearch &search, Time now)

@@ -114,6 +114,7 @@ One hook call can make two events, such as a turn's end and the summary taken fr
 | `context.compact` | the context was compacted | `PreCompact` |
 | `session.end` | the session closed; `reason` says why. `process_exit` is the watcher's own: [the agent's process is gone](watcher.md#when-the-process-ends) | `SessionEnd`, the watcher |
 | `summary` | a one-line summary | the watcher |
+| `progress` | [how far the session says that it is](#progress) | the watcher |
 | `pr.link` | pull requests linked by hand | the watcher |
 
 The other agents' events are in [other-agents.md](other-agents.md#events). `tool.start` (a tool is about to run) exists in the protocol for them, and is sent only where a rule needs it.
@@ -136,9 +137,11 @@ The other agents' events are in [other-agents.md](other-agents.md#events). `tool
 | `tokens` | `turn.end`, `subagent.end` | `model`, `context`, `window`, and the totals `input`, `cache_write`, `cache_read`, `output`, subagents included |
 | `tasks` | any of the session's own | the list that the agent keeps of its work, whole: `[{"text", "status", "started_at"}]`, at most 30, each text one line of at most 160 characters. `status` is `pending`, `in_progress`, `completed` or `failed`, and one that is not known counts as `pending`. `started_at` is there for one in progress. It is sent when the list changed, and `[]` says that there is none any more |
 | `unreadable` | any of the session's own | what the watcher [cannot read](watcher.md#when-a-format-changes) of this session, since the agent writes it in another way than it did: below. It is sent when that changed, and `[]` says that all is well again |
+| `progress` | `progress` | [below](#progress) |
+| `for_report` | `turn.start` | `true` when the prompt only asks for a summary or for the progress, by hand or [at an interval](watcher.md#on-demand). The session works, but it was asked nothing new: what it reported before is not out of date for it |
 | `summary`, `summary_source` | `summary` | one line of at most 300 characters; `auto` or `manual` |
 
-"The session's own" are all but `summary`, `pr.link` and `session.end`. `GET /sessions` gives `tasks` and `unreadable` as they are, and leaves out empty ones, with [how old the list is](#how-old-a-list-of-tasks-is).
+"The session's own" are all but `summary`, `progress`, `pr.link` and `session.end`. `GET /sessions` gives `tasks` and `unreadable` as they are, and leaves out empty ones, with [how old the list is](#how-old-a-list-of-tasks-is).
 
 What can be in `unreadable`; a name that is not known is shown as it is:
 
@@ -306,7 +309,7 @@ A turn often ends while GitHub works: the session turned on auto-merge, joined a
 
 ### What says nothing about the state
 
-`summary` and `pr.link` leave the state, the clocks, the archive and the title alone. A summary replaces the stored one only when it is newer. For a session the collector has never seen, a summary makes a placeholder: kept, archived, with no clocks, until the session's first real event sets them and brings it back. Refusing it would lose the summary, since its first events may still be in a queue.
+`summary`, `progress` and `pr.link` leave the state, the clocks, the archive and the title alone. A summary or a progress replaces the stored one only when it is newer. No progress is in the timeline. For a session the collector has never seen, one of the first two makes a placeholder: kept, archived, with no clocks, until the session's first real event sets them and brings it back. Refusing it would lose the summary, since its first events may still be in a queue.
 
 ## API
 
@@ -407,6 +410,26 @@ A session also says when its list began, so that a UI can tell at what pace its 
 - Like `tasks_at` it comes from events that the collector has already, and is kept in a session's base.
 
 `Session::timeLeft()` in `src/protocol` is the rule, for every app.
+
+### Progress
+
+What a session says of how far it is, when it is asked with [`/highraven-progress`](watcher.md#on-demand). It sends what it has at hand, so every field can be missing, the percentage too. An event with none of them is refused.
+
+| Field of `progress` | What |
+|---|---|
+| `percent` | 0 to 100 |
+| `guess` | `true` when the percentage is the agent's own figure, and was not counted. The UI writes "~60%" |
+| `done`, `total` | "13 of 20", when the session has such a count |
+| `goal`, `now`, `next` | one line each, at most 160 characters |
+| `steps` | its checklist, in the form of `tasks`, at most 30 |
+
+A session has the last one as `progress`, with `progress_at`. It is out of date when I asked the session something after it, other than a report (`for_report`).
+
+**What the line of a session shows** is its agent's own list of tasks or the report. `tests/cases/progress.json` has the cases for all apps:
+
+- The list counts only while the session works on a step of it. Its percentage is the steps done of all, rounded down, so that only a list that is all done has 100%.
+- With both, the newer one shows. A list that [may be out of date](#how-old-a-list-of-tasks-is) gives way to the report, and a report that is out of date gives way to the list.
+- A report that is out of date is greyed. One of 100% is then left out: it says nothing of what I asked since.
 
 ### Pull requests in a session
 

@@ -80,6 +80,23 @@ private slots:
                          {"left_ms"_L1, left ? QJsonValue(qint64(left->count())) : QJsonValue()}}));
     }
 
+    void showsTheProgress_data() { addSharedCases(u"progress.json"_s, {u"session"_s}); }
+    void showsTheProgress()
+    {
+        const auto shown =
+            Session::fromJson(caseInput().value("session"_L1).toObject()).shownProgress();
+        COMPARE_WITH_CASE(
+            shown ? QJsonValue(QJsonObject{
+                        {"source"_L1, shown->isReport ? u"report"_s : u"tasks"_s},
+                        {"percent"_L1, shown->percent ? QJsonValue(*shown->percent) : QJsonValue()},
+                        {"guess"_L1, shown->isGuess},
+                        {"done"_L1, shown->done},
+                        {"total"_L1, shown->total},
+                        {"step"_L1, shown->step},
+                        {"old"_L1, shown->isOld}})
+                  : QJsonValue());
+    }
+
     void opensOnlyKnownLinks_data()
     {
         const QStringList link{u"link"_s};

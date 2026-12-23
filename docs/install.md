@@ -293,7 +293,7 @@ A notice that says only "New message" means that the device could not reach your
 Up to version 0.5, the part that watches the agents was called Reporter, and had programs, a folder and an icon of its own name. Now it is all the collector. The upgrade does this by itself:
 
 - the folder `.highraven/reporter` becomes `.highraven/watcher`, so every computer stays paired and nothing that waits is lost;
-- the entry at sign-in, the hooks and `/highraven-summary` name the new program;
+- the entry at sign-in, the hooks and the two commands for sessions name the new program;
 - where version 0.4 or older had the collector as an app of its own, which ran or started at sign-in, this computer becomes the primary.
 
 What is left to you:
@@ -310,13 +310,19 @@ The collector hears of the sessions once its hooks are in the agent's settings. 
 
 1. Choose **Settings…** in the menu of the collector's icon, and then **Coding Agents**. The window also opens by itself when the collector starts for the first time, and when the hooks have to be put right, as after moving the apps.
 2. Pick a config folder.
-3. Press **Install Hooks**. With **Add the command /highraven-summary** ticked, a session can also send its status when you type that.
+3. Press **Install Hooks**. With **Add the commands /highraven-summary and /highraven-progress** ticked, a session can also send its status, or how far it is, when you type one of them.
 
 Sessions that already run take the hooks at their next start.
 
+Both commands can go on by themselves, in the session where you type them and while it is open:
+
+- `/highraven-progress every 10 minutes` sends the progress now and then every 10 minutes. Each one is a short turn of that session, so it uses a little of your plan.
+- The same with another interval replaces the first one, and `/highraven-progress stop` ends it.
+- The progress is what the session has at hand: a percentage, a count such as 13 of 20, the goal, the next step and a checklist, or only some of these.
+
 With more than one account, give each a name in a dashboard: **Name Accounts…** in the menu of its collector. The window lists an account once it has had a session, with the computers and folders where it is signed in. The same Claude account is one entry, whatever its folder is called on each computer, and every dashboard of that collector shows the names.
 
-On a computer without a display, or in a script, the commands do the same. `skill` in place of `install` adds `/highraven-summary`.
+On a computer without a display, or in a script, the commands do the same. `skill` in place of `install` adds the two commands for sessions.
 
 ```powershell
 & "$env:LOCALAPPDATA\Programs\HighRaven\highraven-collector.exe" install --dir "$HOME\.claude"

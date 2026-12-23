@@ -724,26 +724,26 @@ QStringList SessionParts::unreadable(const Session &session)
     return names;
 }
 
-const Task *SessionParts::currentStep(const Session &session)
-{
-    // In another state the list says where it stopped, not what goes on.
-    return session.state == SessionState::Working ? currentTask(session.tasks) : nullptr;
-}
-
 namespace
 {
 
-// The whole list, then how old it is, and whether it may be out of date.
-QString tasksToolTip(const Session &session, Time now)
+QStringList linesOf(const QList<Task> &tasks)
 {
     QStringList lines;
-    for (const Task &task : session.tasks) {
+    for (const Task &task : tasks) {
         const QChar mark = task.status == Task::Status::Completed    ? QChar(0x2713)
                            : task.status == Task::Status::Failed     ? QChar(0x2717)
                            : task.status == Task::Status::InProgress ? QChar(0x25B8)
                                                                      : QChar(0x2013);
         lines << mark + u' ' + task.text;
     }
+    return lines;
+}
+
+// The whole list, then how old it is, and whether it may be out of date.
+QString tasksToolTip(const Session &session, Time now)
+{
+    QStringList lines = linesOf(session.tasks);
     QStringList about;
     if (const QString outOfDate = SessionParts::tasksOutOfDate(session, now); !outOfDate.isEmpty())
         about << outOfDate;
@@ -753,6 +753,24 @@ QString tasksToolTip(const Session &session, Time now)
         about << left + u'.';
     if (!about.isEmpty())
         lines << QString() << about.join(u' ');
+    return lines.join(u'\n');
+}
+
+// All that it reported.
+QString reportToolTip(const Session &session, Time now)
+{
+    const Progress &progress = *session.progress;
+    QStringList lines;
+    if (!progress.goal.isEmpty())
+        lines << SessionParts::tr("Goal: %1").arg(progress.goal);
+    if (!progress.now.isEmpty())
+        lines << SessionParts::tr("Now: %1").arg(progress.now);
+    if (!progress.next.isEmpty())
+        lines << SessionParts::tr("Next: %1").arg(progress.next);
+    lines << linesOf(progress.steps);
+    if (!lines.isEmpty())
+        lines << QString();
+    lines << SessionParts::aboutReport(session, now);
     return lines.join(u'\n');
 }
 
@@ -792,30 +810,68 @@ QString SessionParts::tasksOutOfDate(const Session &session, Time now)
         .arg(texts::moment(session.compactedAt, now));
 }
 
-void SessionParts::addStep(RowLine &line, const Session &session, Time now)
+QString SessionParts::percent(int percent, bool isGuess)
 {
-    const Task *step = currentStep(session);
-    if (!step)
-        return;
-    const QString toolTip = tasksToolTip(session, now);
-    if (RowPart *icon = line.icon(icons::Icon::Tasks, Look::SmallFaint))
+    return isGuess ? tr("~%1%").arg(percent) : tr("%1%").arg(percent);
+}
+
+QColor SessionParts::progressColour(int percent, bool isOld)
+{
+    return isOld ? rowcolours::neutral : percent == 100 ? rowcolours::good : rowcolours::busy;
+}
+
+QString SessionParts::aboutReport(const Session &session, Time now)
+{
+    if (!session.progress)
+        return {};
+    QStringList said{now - session.progressAt < std::chrono::minutes(1)
+                         ? tr("Reported just now.")
+                         : tr("Reported %1 ago.").arg(texts::age(session.progressAt, now))};
+    if (session.progress->isGuess)
+        said << tr("The percentage is its own guess.");
+    if (session.isProgressOutdated())
+        said << tr("It was asked something else since.");
+    return said.join(u' ');
+}
+
+void SessionParts::addProgress(RowLine &line, const Session &session, const ShownProgress &shown,
+                               Time now)
+{
+    const QString toolTip =
+        shown.isReport ? reportToolTip(session, now) : tasksToolTip(session, now);
+    const Look faint = Look::SmallFaint;
+    if (RowPart *icon = line.icon(icons::Icon::Tasks, faint))
         icon->toolTip = toolTip;
-    // The step and its time may be long over: the agent may have lost its list.
-    const bool mayBeOver = session.tasksMayBeOutOfDate();
-    if (RowPart *progress =
-            line.text(progressOf(session), mayBeOver ? Look::SmallFaint : Look::SmallDim))
-        progress->toolTip = toolTip;
-    const QString lasts = mayBeOver                ? tr("out of date?")
-                          : isSet(step->startedAt) ? texts::age(step->startedAt, now)
-                                                   : QString();
-    const int beside = line.textWidth(lasts, Look::SmallFaint) + RowLine::kGap;
+    if (shown.percent) {
+        if (RowPart *bar = line.shape(RowPart::Kind::Meter, kBarWidth, kBarHeight)) {
+            bar->share = *shown.percent / 100.0;
+            bar->colour = progressColour(*shown.percent, shown.isOld);
+            bar->toolTip = toolTip;
+        }
+        if (RowPart *text = line.text(percent(*shown.percent, shown.isGuess),
+                                      shown.isOld ? faint : Look::Small))
+            text->toolTip = toolTip;
+    }
+    if (shown.total > 0) {
+        if (RowPart *text = line.text(u"%1/%2"_s.arg(shown.done).arg(shown.total),
+                                      shown.isOld ? faint : Look::SmallDim))
+            text->toolTip = toolTip;
+    }
+    // For how long it is at the step of its list, which may be long over, or how old its report is.
+    const Task *step = shown.isReport ? nullptr : currentTask(session.tasks);
+    const QString lasts = shown.isReport                   ? texts::age(session.progressAt, now)
+                          : shown.isOld                    ? tr("out of date?")
+                          : step && isSet(step->startedAt) ? texts::age(step->startedAt, now)
+                                                           : QString();
+    const int beside = line.textWidth(lasts, faint) + RowLine::kGap;
     if (RowPart *text =
-            line.text(step->text, mayBeOver ? Look::SmallFaint : Look::Small, line.room() - beside))
+            line.text(shown.step, shown.isOld ? faint : Look::Small, line.room() - beside))
         text->toolTip = toolTip;
-    if (RowPart *text = line.text(lasts, Look::SmallFaint)) {
-        text->toolTip = mayBeOver
-                            ? toolTip
-                            : tr("This step began at %1").arg(texts::fullMoment(step->startedAt));
+    if (RowPart *text = line.text(lasts, faint)) {
+        text->toolTip =
+            shown.isReport ? tr("Reported at %1").arg(texts::fullMoment(session.progressAt))
+            : shown.isOld  ? toolTip
+                           : tr("This step began at %1").arg(texts::fullMoment(step->startedAt));
     }
 }
 
@@ -823,6 +879,9 @@ std::optional<SessionParts::Tag> SessionParts::unfinishedTag(const Session &sess
 {
     if (session.state == SessionState::Working || session.state == SessionState::Ended ||
         completedTasks(session.tasks) == session.tasks.size())
+        return std::nullopt;
+    // What it reported since says more, on a line of its own.
+    if (session.progress && session.progressAt >= session.tasksAt && session.shownProgress())
         return std::nullopt;
     return Tag{.text = progressOf(session),
                .colour = rowcolours::neutral,

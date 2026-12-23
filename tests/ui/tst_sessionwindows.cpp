@@ -419,6 +419,36 @@ private slots:
         QVERIFY(button("today")->isHidden());
     }
 
+    void detailsHaveTheProgress()
+    {
+        QVERIFY(live->connect());
+        SessionDetails *details = live->panels.windows.open("claude:release");
+        QVERIFY(QTest::qWaitForWindowExposed(details));
+        const auto part = [&](const char *name) { return details->findChild<QWidget *>(name); };
+        const auto text = [&](const char *name) {
+            return qobject_cast<QLabel *>(part(name))->text();
+        };
+        QTRY_VERIFY(part("progress")->isVisible());
+        QCOMPARE(text("progress"),
+                 QStringLiteral("Goal: Release 4.2 is out\nNow: The checks of the release branch\n"
+                                "Next: Tag it, then write the notes"));
+        QVERIFY(part("progressBar")->isVisible());
+        QCOMPARE(part("progressBar")->accessibleDescription(), QStringLiteral("65%"));
+        QVERIFY(part("progressSteps")->accessibleDescription().contains("green: in progress"));
+        QVERIFY(!text("progressNote").isEmpty());
+
+        // Without a percentage there is no bar.
+        Script script("release");
+        Event report = script.event(EventType::ProgressReport, live->now());
+        report.id = "another-report";
+        report.progress = Progress{};
+        report.progress->now = "Writes the notes";
+        live->board().apply({report});
+        QTRY_COMPARE(text("progress"), QStringLiteral("Now: Writes the notes"));
+        QVERIFY(!part("progressBar")->isVisible());
+        QVERIFY(!part("progressSteps")->isVisible());
+    }
+
     void details()
     {
         QVERIFY(live->connect());
