@@ -63,6 +63,7 @@ private slots:
     void anEndForgets();
     void theSkillsReply();
     void theSkillsCommand();
+    void theSkillWithoutItsName();
     void theAccountStays();
     void commandsOfUnknownSessions();
     void theSameEventAgain();
@@ -669,6 +670,31 @@ void SessionQueuesTest::theSkillsCommand()
     // Known here, from the hooks: the command was not told it.
     QCOMPARE(m_fixture->sink.events[1].accountId, m_fixture->sink.events[0].accountId);
     QVERIFY(!m_fixture->sink.events[1].accountId.isEmpty());
+}
+
+// The user asks for it in other words, and the agent takes the skill itself.
+void SessionQueuesTest::theSkillWithoutItsName()
+{
+    const QJsonObject skill{{"tool_name"_L1, "Skill"_L1},
+                            {"tool_input"_L1, QJsonObject{{"skill"_L1, "highraven-summary"_L1}}}};
+    take(hook(1, u"UserPromptSubmit"_s, {{"prompt"_L1, "Send the status"_L1}}));
+    take(hook(2, u"PostToolUse"_s, skill));
+    take(hook(3, u"Stop"_s, {{"last_assistant_message"_L1, "The cart works."_L1}}));
+    QTRY_VERIFY(isDone());
+    QVERIFY(m_fixture->sink.types().endsWith(u"turn.end summary"_s));
+    QCOMPARE(m_fixture->sink.events.last().summary, u"The cart works."_s);
+
+    // For a link, whose reply is only what the command printed.
+    SessionCommand command;
+    command.agent = u"claude"_s;
+    command.sessionId = u"s1"_s;
+    command.pullRequests = {u"https://github.com/example/shop/pull/7"_s};
+    take(hook(4, u"UserPromptSubmit"_s, {{"prompt"_L1, "Link the pull request"_L1}}));
+    take(hook(5, u"PostToolUse"_s, skill));
+    take(command.handOver());
+    take(hook(7, u"Stop"_s, {{"last_assistant_message"_L1, "link sent"_L1}}));
+    QTRY_VERIFY(isDone());
+    QVERIFY(m_fixture->sink.types().endsWith(u"turn.end"_s));
 }
 
 // An event whose processes are hidden may be the app's or not.

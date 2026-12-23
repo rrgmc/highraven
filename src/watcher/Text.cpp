@@ -13,6 +13,14 @@ namespace highraven
 
 using namespace Qt::StringLiterals;
 
+namespace
+{
+
+constexpr qsizetype kMaxTitleSource = 4096;
+const QString kHidden = QStringLiteral("[secret]");
+
+} // namespace
+
 QString shortened(const QString &text, qsizetype length)
 {
     const QString trimmed = text.trimmed();
@@ -43,8 +51,12 @@ QStringList optionNames(const QJsonValue &options)
     return cleanOptions(names);
 }
 
-QString withoutLocalPaths(const QString &text)
+QString withoutLocalPaths(const QString &text, UnixPaths which)
 {
+    static const QStringList folders{u"home"_s, u"Users"_s,   u"root"_s,         u"tmp"_s,
+                                     u"var"_s,  u"private"_s, u"opt"_s,          u"srv"_s,
+                                     u"mnt"_s,  u"media"_s,   u"Volumes"_s,      u"usr"_s,
+                                     u"etc"_s,  u"Library"_s, u"Applications"_s, u"run"_s};
     // After the start, a space, a quote or a bracket, so that "and/or" and URLs stay: a drive path,
     // a UNC path, or a Unix path of at least two parts.
     static const QRegularExpression path(
@@ -58,6 +70,9 @@ QString withoutLocalPaths(const QString &text)
     qsizetype done = 0;
     for (const QRegularExpressionMatch &match : path.globalMatch(text)) {
         const QStringView whole = match.capturedView(2);
+        if (which == UnixPaths::OfFiles && whole.startsWith(u'/') &&
+            !folders.contains(whole.sliced(1, whole.indexOf(u'/', 1) - 1).toString()))
+            continue;
         qsizetype end = whole.size();
         while (end > 0 && ending.contains(whole[end - 1]))
             --end;
@@ -75,22 +90,82 @@ QString withoutLocalPaths(const QString &text)
     return result + QStringView(text).sliced(done);
 }
 
+QString withoutSecrets(const QString &text)
+{
+    static const QRegularExpression secret(
+        QStringLiteral(R"(-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z ]*-----|\z))"
+                       R"(|(?<![A-Za-z0-9_-])(?:)"
+                       R"(sk-[A-Za-z0-9_-]{20,})"
+                       R"(|gh[opsur]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{30,})"
+                       R"(|gl(?:pat|ptt|dt|rt|cbt)-[A-Za-z0-9_.-]{20,})"
+                       R"(|xox[abeoprs]-[A-Za-z0-9-]{10,})"
+                       R"(|A(?:KIA|SIA)[A-Z0-9]{16}(?![A-Z0-9]))"
+                       R"(|AIza[A-Za-z0-9_-]{35})"
+                       R"(|npm_[A-Za-z0-9]{36})"
+                       R"(|eyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]*))"));
+    // https://user:password@host keeps its host.
+    static const QRegularExpression password(
+        QStringLiteral(R"((?<=://)[^\s/:@]{1,200}:[^\s/@]{1,200}(?=@))"));
+    QString result = text;
+    result.replace(secret, kHidden);
+    result.replace(password, kHidden);
+    return result;
+}
+
+namespace
+{
+
+// `text` with a line break in the place of what an agent puts around or into a prompt, from
+// <system-reminder> to </system-reminder>. In one pass, as a prompt can be 16 MB of them.
+QString withoutAdded(const QString &text)
+{
+    static const QRegularExpression start(
+        QStringLiteral(R"(<(system-reminder|local-command-(?:caveat|stdout|stderr))\b[^<>]*>)"));
+    QString result;
+    QStringList endless; // the names that do not end any more from here on
+    qsizetype done = 0;
+    // match() with a place to start at would look through the whole text each time.
+    for (const QRegularExpressionMatch &match : start.globalMatch(text)) {
+        const QString name = match.captured(1);
+        if (match.capturedStart() < done || endless.contains(name))
+            continue;
+        const QString end = u"</"_s + name;
+        qsizetype place = match.capturedEnd();
+        qsizetype after = -1;
+        while (after < 0 && (place = text.indexOf(end, place)) >= 0) {
+            place += end.size();
+            while (place < text.size() && text[place].isSpace())
+                ++place;
+            if (place < text.size() && text[place] == u'>')
+                after = place + 1;
+        }
+        if (after < 0) {
+            endless.append(name);
+            continue;
+        }
+        result += QStringView(text).sliced(done, match.capturedStart() - done);
+        result += u'\n';
+        done = after;
+    }
+    return result + QStringView(text).sliced(done);
+}
+
+} // namespace
+
 QString promptTitle(const QString &prompt)
 {
-    static const QRegularExpression added(
-        QStringLiteral(R"(<(system-reminder|local-command-(?:caveat|stdout|stderr))\b[^<>]*>)"
-                       R"(.*?</\1\s*>)"),
-        QRegularExpression::DotMatchesEverythingOption);
     // <pasted_content id="1">, <command-name>: what wraps a text has a "_" or "-" in its name, and
     // what HTML a user writes about has none.
     static const QRegularExpression wrapper(
         QStringLiteral(R"(</?[A-Za-z][A-Za-z0-9]*[_-][A-Za-z0-9_-]*(?:\s[^<>]*)?/?>)"));
-    QString text = prompt;
-    text.replace(added, QStringLiteral("\n"));
+    QString text = withoutAdded(prompt);
     text.replace(wrapper, QStringLiteral(" "));
     for (const QStringView line : QStringTokenizer(text, u'\n')) {
-        if (const QStringView trimmed = line.trimmed(); !trimmed.isEmpty())
-            return shortened(trimmed.toString(), kMaxTitle);
+        // More than a title takes, also once its paths are only names.
+        const QString title =
+            withoutLocalPaths(line.trimmed().left(kMaxTitleSource).toString(), UnixPaths::OfFiles);
+        if (!title.trimmed().isEmpty())
+            return shortened(title, kMaxTitle);
     }
     return {};
 }

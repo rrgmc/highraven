@@ -2,9 +2,14 @@
 #include "watcher/HandOver.h"
 #include "watcher/HookListener.h"
 
+#include <QCoreApplication>
 #include <QHostAddress>
 #include <QSignalSpy>
 #include <QTcpSocket>
+
+#include <algorithm>
+#include <memory>
+#include <vector>
 
 using namespace highraven;
 
@@ -32,6 +37,7 @@ private slots:
     void takesItInPieces();
     void answersBeforeAnyWork();
     void takesAnotherPort();
+    void hasRoomForHooks();
     void dropsWhatIsNotWhole();
     void readsTheHandOver();
     void refusesWhatIsNone_data();
@@ -60,6 +66,14 @@ void HookListenerTest::answers_data()
                                          "\r\nContent-Length: 99999999999\r\n\r\n"
                                   << 413;
     QTest::newRow("not HTTP") << QByteArray("hello\r\n\r\n") << 400;
+    const QByteArray start = "POST /hook HTTP/1.1\r\nAuthorization: Bearer " + kToken + "\r\n";
+    QTest::newRow("a long header that ends")
+        << start + "X: " + QByteArray(20000, 'x') + "\r\nContent-Length: 0\r\n\r\n"
+        << 400;
+    QTest::newRow("two lengths") << start + "Content-Length: 0\r\nContent-Length: 9\r\n\r\n" << 400;
+    QTest::newRow("a length below 0") << start + "Content-Length: -5\r\n\r\n" << 400;
+    QTest::newRow("two tokens") << start + "Authorization: x\r\nContent-Length: 0\r\n\r\n" << 400;
+    QTest::newRow("a line without a name") << start + "hello\r\nContent-Length: 0\r\n\r\n" << 400;
     QTest::newRow("an endless header") << QByteArray(20000, 'x') << 400;
 }
 
@@ -127,6 +141,32 @@ void HookListenerTest::takesAnotherPort()
     QVERIFY(listener.listen(other.serverPort()));
     QVERIFY(listener.port() != 0);
     QVERIFY(listener.port() != other.serverPort());
+}
+
+// Connections that say nothing take up the places of strangers for a time, and no more.
+void HookListenerTest::hasRoomForHooks()
+{
+    HookListener listener(kToken);
+    QVERIFY(listener.listen(0));
+    std::vector<std::unique_ptr<QTcpSocket>> silent;
+    for (int i = 0; i < 520; ++i) {
+        silent.push_back(std::make_unique<QTcpSocket>());
+        silent.back()->connectToHost(QHostAddress::LocalHost, listener.port());
+        // macOS lets 128 wait to be taken at most, and refuses the others.
+        QCoreApplication::processEvents();
+    }
+    const auto open = [&silent] {
+        return std::ranges::count_if(silent, [](const auto &socket) {
+            return socket->state() == QTcpSocket::ConnectedState;
+        });
+    };
+    QTRY_COMPARE(open(), 512);
+    QTRY_COMPARE(open(), 0); // they never said who they are
+    QTcpSocket hook;
+    hook.connectToHost(QHostAddress::LocalHost, listener.port());
+    hook.write(request("{}"));
+    QTRY_COMPARE(hook.state(), QTcpSocket::UnconnectedState);
+    QVERIFY(hook.readAll().startsWith("HTTP/1.1 202 "));
 }
 
 void HookListenerTest::dropsWhatIsNotWhole()

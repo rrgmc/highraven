@@ -3,10 +3,12 @@
 #include "handover/HookCopy.h"
 #include "platform/core/InstanceLock.h"
 #include "support/Wait.h"
-#include "watcher/Endpoint.h"
 
 #include <QDeadlineTimer>
+#include <QFile>
 #include <QHostAddress>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QSet>
 #include <QTcpServer>
 #include <QTcpSocket>
@@ -226,8 +228,14 @@ void NothingLostTest::whileItIsSlow()
 {
     startIntake();
     const SlowAnswers slow(m_intake->port(), 300ms);
-    QString error;
-    QVERIFY(Endpoint(m_copy->paths()).announce(slow.port(), &error));
+    // Its port in the place of the intake's, with the token that the intake knows.
+    QFile file(m_copy->paths().watcherEndpointFile());
+    QVERIFY(file.open(QIODevice::ReadWrite));
+    QJsonObject endpoint = QJsonDocument::fromJson(file.readAll()).object();
+    endpoint[QStringLiteral("port")] = slow.port();
+    QVERIFY(file.resize(0) && file.seek(0));
+    QVERIFY(file.write(QJsonDocument(endpoint).toJson()) > 0);
+    file.close();
     HookCrowd crowd(*m_copy, 0, kHooks);
     RELEASE(crowd);
     WAIT_FOR_ALL(crowd);
