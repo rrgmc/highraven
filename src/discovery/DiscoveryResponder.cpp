@@ -1,5 +1,7 @@
 #include "discovery/DiscoveryResponder.h"
 
+#include "platform/core/SteadyClock.h"
+
 #include <QNetworkDatagram>
 
 #include <utility>
@@ -67,7 +69,7 @@ void DiscoveryResponder::answerAll()
         const QHostAddress source = request.senderAddress();
         const auto port = static_cast<quint16>(request.senderPort());
         if (port == 0 || !m_scope.allows(source, addresses()) ||
-            !m_limiter.allows(source, port, std::chrono::steady_clock::now()))
+            !m_limiter.allows(source, port, SteadyClock::now()))
             continue;
         if (const std::optional<QByteArray> answer = m_answer().toDatagram())
             m_socket.writeDatagram(*answer, source, port);
@@ -76,7 +78,7 @@ void DiscoveryResponder::answerAll()
 
 const QList<InterfaceAddress> &DiscoveryResponder::addresses()
 {
-    const auto now = std::chrono::steady_clock::now();
+    const auto now = SteadyClock::now();
     if (!m_lookedUp || now - *m_lookedUp >= kLookUpEvery) {
         m_addresses = m_lookUp();
         m_lookedUp = now;

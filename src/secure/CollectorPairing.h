@@ -1,5 +1,6 @@
 #pragma once
 
+#include "platform/core/SteadyClock.h"
 #include "secure/Fingerprint.h"
 #include "secure/SecureRandom.h"
 #include "secure/Tokens.h"
@@ -39,7 +40,7 @@ struct PairedMachine {
 class CollectorPairing
 {
 public:
-    using Clock = std::chrono::steady_clock;
+    using Clock = SteadyClock;
     using Time = Clock::time_point;
 
     static constexpr auto kOpenFor = std::chrono::minutes(5);

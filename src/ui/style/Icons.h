@@ -49,6 +49,9 @@ enum class Icon {
     Account,
     Category,
     Status,
+    // What a line of a session says, with Branch
+    Tasks,   // the step that it works on
+    Summary, // what it had done
     // The agents. Drawn by us, and none is its maker's logo.
     Agent, // one without an icon of its own
     AgentClaude,

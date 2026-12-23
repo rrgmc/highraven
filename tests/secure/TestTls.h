@@ -19,6 +19,7 @@ inline constexpr int kSkipped = 77;
 #define HIGHRAVEN_TLS_TEST_MAIN(TestClass)                                                         \
     int main(int argc, char **argv)                                                                \
     {                                                                                              \
+        QTest::Internal::callInitMain<TestClass>(); /* as QTEST_GUILESS_MAIN */                    \
         QCoreApplication app(argc, argv);                                                          \
         if (!highraven::chooseTestTls())                                                           \
             return highraven::kSkipped;                                                            \

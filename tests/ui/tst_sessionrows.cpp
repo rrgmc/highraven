@@ -773,7 +773,7 @@ private slots:
         QVERIFY(shows(arranged(), "feature-branch"));
     }
 
-    // Its line is set apart from the title and the summary: an icon goes first.
+    // An icon goes first.
     void repositoryLine()
     {
         start();
@@ -797,10 +797,55 @@ private slots:
         const RowPart &icon = *std::prev(name);
         QCOMPARE(icon.kind, RowPart::Kind::Icon);
         QCOMPARE(icon.icon, icons::Icon::Branch);
-        const auto leftmost = std::ranges::min_element(
-            drawing.parts, {}, [](const RowPart &part) { return part.rect.left(); });
-        QVERIFY(icon.rect.left() > leftmost->rect.left()); // where the title's line starts
         QVERIFY(name->rect.left() > icon.rect.right());
+    }
+
+    // What each line below the title is about can be told from its icon, and the icons are in one
+    // column.
+    void iconsOfLines()
+    {
+        start();
+        Session session = live->data().find(two->key())->session;
+        session.lastPromptAt = live->now() - std::chrono::minutes(5);
+        session.summary = "Something was done.";
+        session.summaryAt = live->now();
+        session.tasks = {{"Build", Task::Status::InProgress, live->now()}};
+        Repo repo;
+        repo.dir = ".";
+        repo.repo = "github.com/example/shop";
+        repo.branch = "feature-branch";
+        repo.touchedAt = live->now();
+        session.repos = {repo};
+        const auto *delegate = qobject_cast<RowDelegate *>(list()->itemDelegate());
+        const auto iconsAt = [&](int width) {
+            live->data().put(session);
+            QCoreApplication::processEvents();
+            std::vector<RowPart> icons;
+            for (const RowPart &part :
+                 delegate
+                     ->arrange(indexOf(list(), "Second"), width, width, delegate->styleOf(*list()))
+                     .parts) {
+                if (part.kind == RowPart::Kind::Icon)
+                    icons.push_back(part);
+            }
+            return icons;
+        };
+        for (const int width : {800, 400}) {
+            session.state = SessionState::Working;
+            const std::vector<RowPart> atWork = iconsAt(width);
+            QCOMPARE(atWork.size(), size_t(2));
+            QCOMPARE(atWork[0].icon, icons::Icon::Tasks);
+            QVERIFY(atWork[0].toolTip.contains("Build")); // the whole list
+            QCOMPARE(atWork[1].icon, icons::Icon::Branch);
+            QCOMPARE(atWork[1].rect.left(), atWork[0].rect.left());
+
+            session.state = SessionState::Ready;
+            const std::vector<RowPart> after = iconsAt(width);
+            QCOMPARE(after.size(), size_t(2));
+            QCOMPARE(after[0].icon, icons::Icon::Summary);
+            QCOMPARE(after[1].icon, icons::Icon::Branch);
+            QCOMPARE(after[1].rect.left(), after[0].rect.left());
+        }
     }
 
     // Without the repositories, the pull requests and checks are in the lines that are there

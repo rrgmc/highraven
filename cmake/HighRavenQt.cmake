@@ -29,8 +29,11 @@ endif()
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     set(OpenGL_GL_PREFERENCE LEGACY)
 endif()
+# CorePrivate is for tests/support/VirtualTime.h alone. The version is exact, so what is private in Qt
+# cannot change unseen.
+set(QT_NO_PRIVATE_MODULE_WARNING ON)
 find_package(Qt6 ${highraven_qt_version} EXACT REQUIRED
-    COMPONENTS Core Gui HttpServer Network Sql Svg Test Widgets
+    COMPONENTS Core CorePrivate Gui HttpServer Network Sql Svg Test Widgets
     PATHS "${HIGHRAVEN_QT_DIR}" NO_DEFAULT_PATH)
 
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux") # for the notifications
