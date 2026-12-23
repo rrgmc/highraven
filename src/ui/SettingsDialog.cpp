@@ -4,12 +4,15 @@
 #include "notices/Notices.h"
 #include "platform/gui/Desktop.h"
 #include "secure/ShownName.h"
+#include "ui/data/Texts.h"
+#include "ui/sessions/FilterDialog.h"
 
 #include <QCheckBox>
 #include <QFormLayout>
 #include <QKeySequenceEdit>
 #include <QLabel>
 #include <QLineEdit>
+#include <QPushButton>
 
 namespace highraven
 {
@@ -38,14 +41,17 @@ QStringList separated(const QString &text)
 } // namespace
 
 SettingsDialog::SettingsDialog(const UiSettings &settings, std::optional<bool> startAtSignIn,
-                               bool hasTray, Notices *notices, Apply apply, QWidget *parent)
-    : PagedDialog(parent), m_notices(notices), m_apply(std::move(apply))
+                               bool hasTray, Notices *notices, const CollectorData *inDock,
+                               Apply apply, QWidget *parent)
+    : PagedDialog(parent), m_notices(notices), m_apply(std::move(apply)), m_dock(settings.dock)
 {
     setObjectName(u"settingsDialog"_s);
     setWindowTitle(tr("Settings"));
     addGeneral(settings, startAtSignIn, hasTray);
     if (notices)
         addNotifications();
+    if (inDock)
+        addDock(*inDock);
     resize(560, 340);
 }
 
@@ -157,13 +163,63 @@ void SettingsDialog::addNotifications()
     update();
 }
 
+void SettingsDialog::addDock(const CollectorData &data)
+{
+    QFormLayout *form =
+        addForm(u"dock"_s, tr("Dock Icon"),
+                tr("The icon in the Dock can have two numbers. Each is how many sessions its own "
+                   "filter lets in, and does not show when there are none."));
+    addDockCount(form, data, &DockCounts::right, u"dockRight"_s,
+                 tr("Number at the &right, in red"));
+    addDockCount(form, data, &DockCounts::left, u"dockLeft"_s, tr("Number at the &left, in blue"));
+}
+
+void SettingsDialog::addDockCount(QFormLayout *form, const CollectorData &data,
+                                  DockCount DockCounts::*which, const QString &name,
+                                  const QString &text)
+{
+    QWidget *page = form->parentWidget();
+    auto *isOn = new QCheckBox(text, page);
+    isOn->setObjectName(name);
+    isOn->setChecked((m_dock.*which).isOn);
+    auto *choose = new QPushButton(tr("Choose Sessions..."), page);
+    choose->setObjectName(name + u"Filter"_s);
+    choose->setAutoDefault(false);
+    choose->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
+    QLabel *chosen = dialogs::makeText(page, name + u"Chosen"_s);
+    chosen->setForegroundRole(QPalette::PlaceholderText);
+    const auto show = [this, which, choose, chosen] {
+        const DockCount &count = m_dock.*which;
+        chosen->setText(count.filter.isEmpty() ? tr("Counts all sessions")
+                                               : tr("Counts: %1").arg(texts::filter(count.filter)));
+        choose->setEnabled(count.isOn);
+    };
+    show();
+    connect(isOn, &QCheckBox::toggled, this, [this, which, show](bool on) {
+        (m_dock.*which).isOn = on;
+        show();
+    });
+    connect(choose, &QPushButton::clicked, this, [this, which, show, &data] {
+        FilterDialog dialog(data, (m_dock.*which).filter,
+                            tr("The number on the Dock icon counts only these sessions."), this);
+        dialog.setWindowTitle(tr("Sessions to count"));
+        if (dialog.exec() != QDialog::Accepted)
+            return;
+        (m_dock.*which).filter = dialog.filter();
+        show();
+    });
+    form->addRow(isOn, choose);
+    form->addRow(chosen);
+}
+
 QString SettingsDialog::apply()
 {
     const QString problem = m_apply({.closeToTray = m_close->isChecked(),
                                      .minimiseToTray = m_minimise->isChecked(),
                                      .globalKey = m_key->keySequence(),
                                      .symbols = {.state = m_stateAsCircle->isChecked(),
-                                                 .status = m_statusAsSquare->isChecked()}},
+                                                 .status = m_statusAsSquare->isChecked()},
+                                     .dock = m_dock},
                                     m_startAtSignIn->isChecked());
     if (!problem.isEmpty()) {
         showPage(u"general"_s);

@@ -1,6 +1,6 @@
 # Shared cases
 
-What the sessions mean, as files that every app runs: the C++ tests, and the unit tests of the [Android and iOS apps](../../docs/mobile.md#one-meaning-three-languages), which have their own versions of the same rules. The iOS app has no rules yet: its tests only find these files. **A rule changes here first:** change or add the case, see it fail, then change the code of each language.
+What the sessions mean, as files that every app runs: the C++ tests, and the unit tests of the [Android and iOS apps](../../docs/mobile.md#one-meaning-three-languages), which have their own versions of the same rules. **A rule changes here first:** change or add the case, see it fail, then change the code of each language.
 
 Everything in them is invented. Never put in a real name, title, path, address or host.
 

@@ -1,0 +1,87 @@
+import Meaning
+import TestSupport
+import Testing
+
+@Suite struct SessionCases: CasesSuite {
+    static let file = "session.json"
+
+    static func cases() throws -> [SharedCase] { try SharedCases.of(file, keys: ["session"]) }
+
+    /// What is expected names only the fields that the case is about.
+    @Test(arguments: try cases())
+    func reads(_ one: SharedCase) throws {
+        guard case .object(let expected) = one.expected else { throw NoFields() }
+        #expect(!expected.isEmpty)
+        let read = Session(json: one.input.object("session")).json
+        one.expect(.object(Dictionary(uniqueKeysWithValues: expected.keys.map { ($0, read[$0] ?? .null) })))
+    }
+
+    private struct NoFields: Error {}
+
+    @Test(arguments: try cases())
+    func isTheSameAfterItsCopyWasReadAgain(_ one: SharedCase) {
+        let session = Session(json: one.input.object("session"))
+        #expect(jsonObject(of: session.json.jsonText).map(Session.init(json:)) == session)
+    }
+}
+
+@Suite struct StatusCases: CasesSuite {
+    static let file = "status.json"
+
+    static func cases() throws -> [SharedCase] { try SharedCases.of(file, keys: ["session"]) }
+
+    @Test(arguments: try cases())
+    func saysWhoseMoveItIs(_ one: SharedCase) {
+        let session = Session(json: one.input.object("session"))
+        var said: JSONObject = ["status": .object(session.status.json), "depends_on_me": .bool(session.dependsOnMe)]
+        said["status_after_work"] = session.statusAfterWork.map { .object($0.json) }
+        one.expect(.object(said))
+    }
+}
+
+@Suite struct TaskCases: CasesSuite {
+    static let file = "tasks.json"
+
+    static func cases() throws -> [SharedCase] { try SharedCases.of(file, keys: ["session", "now"]) }
+
+    @Test(arguments: try cases())
+    func followsTheTasks(_ one: SharedCase) throws {
+        let session = Session(json: one.input.object("session"))
+        let left = session.timeLeft(now: try #require(one.input.time("now")))
+        one.expect(
+            .object([
+                "completed": .integer(session.tasks.completed),
+                "current": session.tasks.current.map { .text($0.text) } ?? .null,
+                "may_be_out_of_date": .bool(session.tasksMayBeOutOfDate),
+                "left_ms": left.map { .integer(Int($0 / .milliseconds(1))) } ?? .null,
+            ]))
+    }
+}
+
+@Suite struct TimesCases: CasesSuite {
+    static let file = "times.json"
+
+    static func cases() throws -> [SharedCase] { try SharedCases.of(file, keys: ["session", "received_at", "now"]) }
+
+    @Test(arguments: try cases())
+    func countsOn(_ one: SharedCase) throws {
+        let times = Session(json: one.input.object("session")).times(
+            until: try #require(one.input.time("now")), receivedAt: try #require(one.input.time("received_at")))
+        one.expect(
+            .object([
+                "worked": .integer(times.worked), "waiting": .integer(times.waiting), "idle": .integer(times.idle),
+                "background": .integer(times.background),
+            ]))
+    }
+}
+
+@Suite struct SearchCases: CasesSuite {
+    static let file = "search.json"
+
+    static func cases() throws -> [SharedCase] { try SharedCases.of(file, keys: ["search", "session"]) }
+
+    @Test(arguments: try cases())
+    func finds(_ one: SharedCase) {
+        one.expect(.bool(SessionSearch(one.input.text("search")).matches(Session(json: one.input.object("session")))))
+    }
+}

@@ -51,6 +51,10 @@ bool asksToMinimise(const QByteArray &eventType, const void *message);
 // that lives in the menu bar, for while all of its windows are hidden. Elsewhere nothing.
 void setInDock(bool isThere);
 
+// macOS: a number at each upper corner of the app's icon in the Dock, blue at the left and red at
+// the right; none for 0. Elsewhere nothing.
+void setDockCounts(int left, int right);
+
 // macOS: calls `show` when the app is opened again while it runs, from the Finder or the Dock. No
 // second process starts there that could ask for the window. Once, before the event loop starts.
 void whenReopened(std::function<void()> show);

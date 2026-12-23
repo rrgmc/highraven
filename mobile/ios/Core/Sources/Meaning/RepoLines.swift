@@ -1,0 +1,118 @@
+import Foundation
+
+/// One of a session's repositories with what the forges say of it, or the pull requests of one that
+/// it does not work in. The same lines as in a row of the desktop.
+public struct RepoLine: Hashable, Sendable {
+    /// "shop"
+    public var name: String
+    /// "github.com/example/shop"; can be empty
+    public var repo: String
+    /// Within the session's folder; empty for the folder itself, or when it does not work there.
+    public var dir = ""
+    /// Or the commit, for a detached head.
+    public var branch = ""
+    public var pulls: [PullStatus] = []
+    public var status: RepoStatus?
+    /// The session works in it.
+    public var isActive = false
+
+    public init(name: String, repo: String) {
+        self.name = name
+        self.repo = repo
+    }
+
+    /// One that is not merged or closed, or a tag whose checks run: a release that goes on.
+    fileprivate var isLive: Bool {
+        pulls.contains { $0.state != "merged" && $0.state != "closed" }
+            || status?.tags.contains { $0.checks?.isRunning == true } == true
+    }
+}
+
+/// What a row has room for: one repository's first pull request, and how many others there are.
+public struct RepoBrief: Hashable, Sendable {
+    public var line: RepoLine
+    public var pull: PullStatus?
+    public var others: Int
+
+    public init(line: RepoLine, pull: PullStatus? = nil, others: Int = 0) {
+        self.line = line
+        self.pull = pull
+        self.others = others
+    }
+}
+
+extension Session {
+    /// Every one, the most recently touched first. Without the forges, a pull request that the session
+    /// linked is known by its number only.
+    public var repoLines: [RepoLine] {
+        var placed: Set<Int> = []
+        var lines = repos.enumerated().map { index, repo in
+            let at = forge.firstIndex { $0.dir == repo.dir && $0.repo == repo.repo }
+            if let at { placed.insert(at) }
+            let name = !repo.repo.isEmpty ? repo.repo : repo.dir != "." ? repo.dir : project
+            var line = RepoLine(name: lastPart(of: name), repo: repo.repo)
+            line.dir = repo.dir == "." ? "" : repo.dir
+            line.branch = repo.branch.isEmpty ? String(repo.headSha.prefix(7)) : repo.branch
+            line.status = at.map { forge[$0] }
+            line.pulls = line.status?.pulls ?? []
+            line.isActive = isWorkedIn(index) && !isStartingPoint(index)
+            return line
+        }
+        for (index, status) in forge.enumerated() where !placed.contains(index) {
+            var line = RepoLine(name: lastPart(of: status.repo), repo: status.repo)
+            line.pulls = status.pulls
+            line.status = status
+            lines.append(line)
+        }
+        var shown = Set(lines.flatMap { $0.pulls.map(\.url) })
+        for link in pulls where shown.insert(link.url).inserted {
+            let name = lastPart(of: link.repo)
+            let known = lines.firstIndex { $0.repo == link.repo } ?? lines.firstIndex { $0.name == name }
+            if known == nil { lines.append(RepoLine(name: name, repo: link.repo)) }
+            var pull = PullStatus()
+            pull.url = link.url
+            pull.number = link.number
+            lines[known ?? lines.count - 1].pulls.append(pull)
+        }
+        return lines
+    }
+
+    /// Those that the session works in now, and those with a pull request that is not over.
+    public var activeRepoLines: [RepoLine] { repoLines.filter { $0.isActive || $0.isLive } }
+
+    /// Of the most recent repository that has a pull request, else of the most recent one.
+    public var repoBrief: RepoBrief? {
+        let lines = activeRepoLines
+        guard let line = lines.first(where: { !$0.pulls.isEmpty }) ?? lines.first else { return nil }
+        let count = lines.reduce(0) { $0 + $1.pulls.count }
+        return RepoBrief(line: line, pull: line.pulls.first, others: max(0, count - 1))
+    }
+
+    /// With only the pull requests and checks, or only the repositories, as the view's switches say. Nil
+    /// when nothing of it is left: a branch whose checks all passed is no news without its name.
+    public func repoBrief(repositories: Bool, pulls: Bool) -> RepoBrief? {
+        if repositories && pulls { return repoBrief }
+        if repositories { return repoLines.first(where: \.isActive).map { RepoBrief(line: $0) } }
+        guard pulls else { return nil }
+        if let brief = repoBrief, brief.pull != nil { return brief }
+        return activeRepoLines.first { line in
+            line.status?.commit?.checks.map { $0.isRunning || $0.failed > 0 } == true
+        }.map { RepoBrief(line: $0) }
+    }
+
+    /// The main checkout, while the session works in a worktree of the same repository: it is only where
+    /// the work starts from.
+    private func isStartingPoint(_ index: Int) -> Bool {
+        let repo = repos[index]
+        return !repo.isWorktree && !repo.repo.isEmpty
+            && repos.indices.contains { repos[$0].isWorktree && repos[$0].repo == repo.repo && isWorkedIn($0) }
+    }
+}
+
+extension Checks {
+    /// The seconds until the checks end, as far as they were known at `polledAt`. Nil when they do not tell.
+    public func secondsLeft(polledAt: Instant?, now: Instant) -> Int? {
+        guard running > 0, let etaSeconds else { return nil }
+        return etaSeconds - (polledAt?.seconds(to: now) ?? 0)
+    }
+}

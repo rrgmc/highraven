@@ -328,11 +328,14 @@ struct Pictures {
                             std::make_unique<testing::FakeNotifier>(shown), {}, Notices::Options());
             SettingsDialog settings(
                 {.closeToTray = true, .globalKey = QKeySequence("Alt+Shift+H")}, true, true,
-                &notices, [](const UiSettings &, bool) { return QString(); }, &window);
+                &notices, &panels.data, [](const UiSettings &, bool) { return QString(); },
+                &window);
             settings.show();
             take(settings, "settings");
             settings.showPage("notifications");
             take(settings, "settings-notifications");
+            settings.showPage("dock");
+            take(settings, "settings-dock");
         }
 
         store.setDetails(first, "Work", "#3b82f6");

@@ -8,6 +8,7 @@
 #include "ui/AppTray.h"
 #include "ui/Banner.h"
 #include "ui/CollectorCommands.h"
+#include "ui/DockCounts.h"
 #include "ui/ForgeBanner.h"
 #include "ui/OfferBanner.h"
 #include "ui/SettingsDialog.h"
@@ -150,6 +151,7 @@ struct MainWindow::Private {
     std::unique_ptr<Autostart> autostart;
     Notices *notices = nullptr;
     std::unique_ptr<AppTray> tray;
+    DockCounter *dock = nullptr; // on macOS, with a collector
     struct Hidden {
         QPointer<QWidget> window;
         HiddenPlace place;
@@ -656,6 +658,11 @@ void MainWindow::useTray(TrayPlace place, std::unique_ptr<GlobalHotkey> key,
     d->settings = UiSettings::load(d->settingsFile());
     if (d->services.data)
         d->services.data->setSymbolLook(d->settings.symbols);
+    if (d->services.data && desktop::macLook()) {
+        d->dock = new DockCounter(*d->services.data, this);
+        connect(d->dock, &DockCounter::changed, this, &desktop::setDockCounts);
+        d->dock->setCounts(d->settings.dock);
+    }
     if (const QString problem = d->tray->apply(d->settings, true); !problem.isEmpty())
         d->banner->say(problem);
     d->settingsAction->setVisible(true);
@@ -893,6 +900,7 @@ void MainWindow::showSettings()
                      : std::nullopt;
     SettingsDialog dialog(
         d->settings, wasAtSignIn, d->tray->isPossible(), d->notices,
+        d->dock ? d->services.data : nullptr,
         [this, wasAtSignIn](const UiSettings &settings, bool startAtSignIn) {
             if (const QString problem = d->tray->apply(settings); !problem.isEmpty())
                 return problem;
@@ -907,6 +915,8 @@ void MainWindow::showSettings()
             d->settings = settings;
             if (d->services.data)
                 d->services.data->setSymbolLook(settings.symbols);
+            if (d->dock)
+                d->dock->setCounts(settings.dock);
             QString error;
             return settings.save(d->settingsFile(), &error)
                        ? QString()

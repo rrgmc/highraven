@@ -1,0 +1,286 @@
+import Foundation
+
+/// How the app writes what the collector says: short, and as the desktop does. In English, whatever
+/// the language of the system, so nothing here comes from a formatter that asks for it.
+public enum Texts {
+    public static let uncategorized = "Uncategorized"
+    private static let mayNeedYou = "May need you"
+
+    public static func state(_ state: SessionState) -> String {
+        switch state {
+        case .idle, .ready: "Idle"  // a finished turn asked nothing
+        case .working: "Working"
+        case .needsInput: "Needs input"
+        case .background: "Background"
+        case .error: "Error"
+        case .ended: "Ended"
+        case .unknown: "Unknown"
+        }
+    }
+
+    /// The state that its agent reported, or that it is a guess.
+    public static func state(_ session: Session) -> String {
+        session.mayNeedInput ? mayNeedYou : state(session.state)
+    }
+
+    public static func state(_ entry: Activity) -> String {
+        entry.isInferred && entry.state == .needsInput ? mayNeedYou : state(entry.state)
+    }
+
+    public static func status(_ kind: StatusKind) -> String {
+        switch kind {
+        case .needsYou: "Needs you"
+        case .pullBlocked: "PR blocked"
+        case .readyToMerge: "Ready to merge"
+        case .yourTurn: "Draft or no checks"
+        case .notLanded: "Not landed"
+        case .merged: "Merged"
+        case .waiting: "Waiting"
+        case .working: "Working"
+        case .idle: "Idle"
+        case .ended: "Ended"
+        case .unknown: "Unknown"
+        }
+    }
+
+    /// Of one session. It only says how the pull request stands, and asks for nothing.
+    public static func status(_ status: SessionStatus) -> String {
+        switch (status.kind, status.reason) {
+        case (.yourTurn, .draft): "Draft PR"
+        case (.yourTurn, .open): "PR has no checks"
+        case (.yourTurn, _): state(.idle)  // a finished turn, as an older collector says it
+        default: self.status(status.kind)
+        }
+    }
+
+    /// The status, or the state in place of "Needs you" and "Working", which say less.
+    public static func badge(_ session: Session) -> String {
+        switch session.status.kind {
+        case .needsYou, .working: state(session)
+        default: status(session.status)
+        }
+    }
+
+    /// What a status is about: "#8: conflict", "cart: not pushed". Empty when its name says it all.
+    public static func reason(_ status: SessionStatus) -> String {
+        let what = status.pull.isEmpty ? status.branch : pullNumber(status.pull)
+        let why =
+            switch status.reason {
+            case .notSaid: ""
+            case .checksFailed: "a check failed"
+            case .conflict: "conflict"
+            case .changesRequested: "changes requested"
+            case .queue: "in the merge queue"
+            case .checks: "waits on its checks"
+            case .review: "waits on a review"
+            case .forge: "not known yet whether it can be merged"
+            case .open: "open"
+            case .draft: "a draft"
+            case .noPull: "no pull request"
+            case .notPushed: "not pushed"
+            }
+        return [what, why].filter { !$0.isEmpty }.joined(separator: ": ")
+    }
+
+    /// What goes on in the background: "2 subagents, waits on CI". Empty when nothing does.
+    public static func background(subagents: Int, waitPr: String, background: Bool) -> String {
+        var parts: [String] = []
+        if subagents > 0 { parts.append(subagents == 1 ? "1 subagent" : "\(subagents) subagents") }
+        if background { parts.append("a background task") }
+        switch waitPr {
+        case "": break
+        case Session.waitOnCI, Session.waitOnRun: parts.append("waits on CI")
+        default: parts.append("waits on CI of \(pullNumber(waitPr))")
+        }
+        return parts.joined(separator: ", ")
+    }
+
+    /// What happened, in a few words: "Started", "was working".
+    public static func activity(_ entry: Activity) -> String {
+        switch entry.kind {
+        case .start:
+            switch entry.detail {
+            case "resume": return "Resumed"
+            case "clear": return "Started after a clear"
+            default: return "Started"
+            }
+        case .end: return "Ended"
+        case .stuck: return "Possibly stuck"
+        case .summary: return entry.summarySource == .manual ? "Summary, on request" : "Summary"
+        case .notice:
+            switch entry.detail {
+            case "needs_input": return "Notified: needs input"
+            case "may_need_input": return "Notified: may need input"
+            case "error": return "Notified: error"
+            case "stuck": return "Notified: possibly stuck"
+            case "ci_failed": return "Notified: CI failed"
+            case "pr_merged": return "Notified: merged"
+            default: return "Notified"
+            }
+        case .state:
+            let reason = activityReason(entry)
+            return reason.isEmpty ? entry.from.map { "was \(state($0).lowercased())" } ?? "" : reason
+        }
+    }
+
+    /// Of a change of state, what there is to say besides the two states: "waits on CI". Mostly empty.
+    public static func activityReason(_ entry: Activity) -> String {
+        switch entry.detail {
+        case "cap": return "gave up waiting on CI"
+        case "merged": return "the wait on CI is over: merged"
+        case "closed": return "the wait on CI is over: closed"
+        case "failed": return "the wait on CI is over: a check failed"
+        case "conflict": return "the wait on CI is over: a conflict"
+        case "changes_requested": return "the wait on CI is over: changes requested"
+        case "quiet": return "its work in the background went quiet"
+        default: break
+        }
+        let goesOn = background(subagents: entry.subagents, waitPr: entry.waitPr, background: entry.background)
+        if !goesOn.isEmpty { return goesOn }
+        guard entry.from == entry.state else { return "" }
+        // It was a guess until the agent said so itself. Else it moved after being possibly stuck.
+        return entry.state == .needsInput ? "it says so now" : "going on"
+    }
+
+    /// The state of a line of the activity: "Idle after 2 min", or what happened when that is no change of
+    /// state. `worked` is that of the line (`Feed.Row.entry`).
+    public static func feed(_ entry: Activity, worked: Int?) -> String {
+        guard entry.kind == .state else { return activity(entry) }
+        let state = state(entry)
+        if entry.isForMe { return state }
+        let reason = activityReason(entry)
+        if !reason.isEmpty { return "\(state): \(reason)" }
+        return worked.map { "\(state) after \(silence($0))" } ?? state
+    }
+
+    /// What a session asks: its question, or that it has a plan to approve. Empty for any other wait.
+    public static func asked(reason: String, question: String) -> String {
+        question.isEmpty && reason == Needs.planReason ? "Plan to approve" : question
+    }
+
+    /// "Claude Code"
+    public static func agent(_ agent: String) -> String {
+        switch agent {
+        case "claude": "Claude Code"
+        case "gemini": "Gemini CLI"
+        default: agent.prefix(1).uppercased() + agent.dropFirst()
+        }
+    }
+
+    /// "Claude": the agent's own app or page.
+    public static func app(_ agent: String) -> String { agent == "claude" ? "Claude" : self.agent(agent) }
+
+    /// Of tokens: "870", "9.5k", "252k", "1.3M". Cut, never rounded up.
+    public static func tokens(_ count: Int) -> String {
+        switch count {
+        case ..<1_000: "\(count)"
+        case ..<10_000: oneDecimal(count, 1_000) + "k"
+        case ..<1_000_000: "\(count / 1_000)k"
+        case ..<10_000_000: oneDecimal(count, 1_000_000) + "M"
+        default: "\(count / 1_000_000)M"
+        }
+    }
+
+    public static func percent(_ part: Int, of all: Int) -> String {
+        if all <= 0 || part <= 0 { return "0%" }
+        if part >= all { return "100%" }
+        // In double width, as a number from another computer can be of any size.
+        return "\(all.dividingFullWidth(part.multipliedFullWidth(by: 100)).quotient)%"
+    }
+
+    /// How long ago: "now", "3 min", "2 h", "5 d". Empty when it is not known.
+    public static func age(_ then: Instant?, now: Instant) -> String {
+        guard let then else { return "" }
+        // A little in the future is another computer's clock, and reads as now.
+        let seconds = then.seconds(to: now)
+        switch seconds {
+        case ..<minute: return "now"
+        case ..<hour: return "\(seconds / minute) min"
+        case ..<(2 * day): return "\(seconds / hour) h"
+        default: return "\(seconds / day) d"
+        }
+    }
+
+    /// "0 min", "45 min", "1 h 5 min"
+    public static func duration(seconds: Int) -> String {
+        let minutes = max(0, seconds) / minute
+        if minutes < 60 { return "\(minutes) min" }
+        return minutes % 60 == 0 ? "\(minutes / 60) h" : "\(minutes / 60) h \(minutes % 60) min"
+    }
+
+    /// The same, with short ones in seconds: "20 s".
+    public static func silence(_ seconds: Int) -> String {
+        seconds < 2 * minute ? "\(seconds) s" : duration(seconds: seconds)
+    }
+
+    /// Until the checks end: "<1 min", "~3 min".
+    public static func checksLeft(seconds: Int) -> String {
+        seconds < minute ? "<1 min" : "~\((seconds + minute - 1) / minute) min"
+    }
+
+    /// Of a filter: "last 24 h".
+    public static func maxAge(_ age: Duration) -> String {
+        let seconds = age.wholeSeconds
+        if seconds <= 0 { return "any time" }
+        if seconds % day == 0 && seconds > day { return "last \(seconds / day) d" }
+        if seconds % hour == 0 { return "last \(seconds / hour) h" }
+        return "last \(max(1, seconds / minute)) min"
+    }
+
+    /// The time of day in the zone: "14:32". Empty when it is not known.
+    public static func clock(_ time: Instant?, in zone: TimeZone) -> String {
+        guard let minutes = time?.minuteOfDay(in: zone) else { return "" }
+        return "\(digits(minutes / 60)):\(digits(minutes % 60))"
+    }
+
+    /// The same, with its day when that is another one than today: "7 Sept 10:00".
+    public static func moment(_ time: Instant?, now: Instant, in zone: TimeZone) -> String {
+        guard let time else { return "" }
+        let day = LocalDate(time, in: zone)
+        let clock = clock(time, in: zone)
+        return day == LocalDate(now, in: zone) ? clock : "\(shortDay(day)) \(clock)"
+    }
+
+    /// "7 Sept"
+    public static func shortDay(_ day: LocalDate) -> String { "\(day.day) \(shortMonths[day.month - 1])" }
+
+    /// A heading: "Today", "Yesterday", "Monday 14 December".
+    public static func day(_ day: LocalDate, today: LocalDate) -> String {
+        if day == today { return "Today" }
+        if day.adding(days: 1) == today { return "Yesterday" }
+        let name = "\(days[day.weekday]) \(day.day) \(months[day.month - 1])"
+        return day.year == today.year ? name : "\(name) \(day.year)"
+    }
+
+    /// What a view of the hours counts, as the beginning of "Working, of all sessions together".
+    public static func counted(_ count: HoursCount) -> String {
+        var parts = [count.waiting ? "Working and waiting for my answer" : "Working"]
+        if count.waiting && count.longestWait != .zero {
+            parts.append("a wait for \(duration(seconds: count.longestWait.wholeSeconds)) at most")
+        }
+        if !count.background { parts.append("not while only subagents or its own tasks run") }
+        return parts.joined(separator: ", ") + ","
+    }
+
+    private static let minute = 60
+    private static let hour = 60 * minute
+    private static let day = 24 * hour
+
+    private static let days = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
+    private static let months = [
+        "January", "February", "March", "April", "May", "June", "July", "August", "September", "October",
+        "November", "December",
+    ]
+    private static let shortMonths = [
+        "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sept", "Oct", "Nov", "Dec",
+    ]
+
+    /// Rounded down, and without the decimal when it is zero.
+    private static func oneDecimal(_ value: Int, _ unit: Int) -> String {
+        let tenths = value * 10 / unit
+        return tenths % 10 == 0 ? "\(tenths / 10)" : "\(tenths / 10).\(tenths % 10)"
+    }
+
+    /// "#8", of a pull request's address.
+    private static func pullNumber(_ url: String) -> String { "#" + lastPart(of: url) }
+}
