@@ -413,6 +413,7 @@ One session builds all of V4, and no other one works on iOS until then: `CLAUDE.
 
    **Built** (December 2026): what shows and what is settled is in `Core`, as `NoticeDesk`, `NoticeMemory` (`notices.json`) and `isSettled`. The app has `SystemNotices`, which is all that asks the system, and the pages for the question, the notifications and the licenses.
    - **The desk does one thing after the other:** it shows what came, and then takes back what is settled, at most once a second. So nothing is taken back while a newer notice takes its place.
+   - **A failed check that no status tells of** stays until a newer notice or the session's end: one of a tag, or one that is not required. Without that it would go in the moment it comes, as the status is the only sign that a trouble is over.
    - **A tap can come before the app has started,** or just before it is in front. `SystemNotices` keeps it until the app can open the session, and coming back after a long time does not close that session again.
    - **A link is untrusted,** as any app and any web page can open one. It opens the details of a session and does nothing else, and nothing at all while a pairing runs. `OpenedLink` refuses an ID that is too long, or that has control characters in it, and the ID is one part of a path, whatever is in it. The link names no collector, so it means the one that shows.
    - **A device that was paired before this version** is not asked. The permission is under **Collectors > Notifications**.

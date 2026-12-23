@@ -65,6 +65,9 @@ public final class NoticeDesk {
     private var arrived: [Arrived] = []
     /// Of what this run has shown, by its ID. The system may not say yet that a newer one took the place.
     private var kinds: [String: String] = [:]
+    /// The IDs of failed checks that no status told of when they came: of a tag, or of a check that is not
+    /// required. So no status says either when they are over.
+    private var untold: Set<String> = []
     private var hasBegun = false
 
     public convenience init(
@@ -142,7 +145,10 @@ public final class NoticeDesk {
             newest[about.id] = one.notice
         }
         for notice in order.compactMap({ newest[$0] }) {
-            kinds[ShownNotice(notice).id] = notice.notice.kind
+            let about = ShownNotice(notice)
+            kinds[about.id] = about.kind
+            untold.remove(about.id)
+            if about.kind == "ci_failed" && isSettled(about, in: state) { untold.insert(about.id) }
             await system.show(notice)
         }
         // First shown, then remembered: twice is better than never, and takes its own place.
@@ -156,9 +162,15 @@ public final class NoticeDesk {
         let over = shown.filter {
             var one = $0
             one.kind = kinds[one.id] ?? one.kind
-            return collectors.state[one.collector] == nil || (state.isLive && isSettled(one, in: state))
+            if collectors.state[one.collector] == nil { return true }
+            // An archived session is over in any case.
+            let isKept = untold.contains(one.id) && state.data.session(one.sessionId) != nil
+            return state.isLive && !isKept && isSettled(one, in: state)
         }.map(\.id)
-        for id in over { kinds[id] = nil }
+        for id in over {
+            kinds[id] = nil
+            untold.remove(id)
+        }
         if !over.isEmpty { system.takeBack(over) }
     }
 

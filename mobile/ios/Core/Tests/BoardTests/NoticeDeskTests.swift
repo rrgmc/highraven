@@ -207,6 +207,31 @@ import Testing
         withExtendedLifetime(desk) {}
     }
 
+    /// The status of a session says nothing of a tag, or of a check that is not required.
+    @Test func aFailedCheckThatNoStatusTellsOfStays() async throws {
+        let desk = follow()
+        tell(1, "claude:2", "ci_failed")
+        try await shows("claude:2 ci_failed")
+        try await settle()
+        #expect(system.notices.count == 1)
+        change("claude:2") {
+            $0.state = .ready
+            $0.status = SessionStatus(.pullBlocked)
+        }
+        tell(2, "claude:2", "ci_failed")
+        try await told("claude:2 ci_failed", "claude:2 ci_failed")
+        try await settle()
+        #expect(system.notices.count == 1)
+        // The status told of this one, and tells when it is over.
+        change("claude:2") { $0.status = SessionStatus(.readyToMerge) }
+        try await shows()
+        tell(3, "claude:2", "ci_failed")
+        try await shows("claude:2 ci_failed")
+        board.state.data.sessions.removeAll { $0.id == "claude:2" }
+        try await shows()
+        withExtendedLifetime(desk) {}
+    }
+
     /// Only the shown one's come, and only it says what is settled.
     @Test func theNoticesOfAnotherCollectorAreLeftAlone() async throws {
         await system.show(
