@@ -23,6 +23,7 @@ final class AppModel {
     let board: LiveBoard
     let pairing: PairingDesk
     let notices: Notices
+    let updates: Updates
     /// What the screens of the board share.
     @ObservationIgnored private(set) lazy var parts = makeParts()
     /// Where the app keeps its files.
@@ -40,7 +41,8 @@ final class AppModel {
     /// To say once.
     var message: String?
 
-    init() {
+    /// `updates` only in a test.
+    init(updates: Updates? = nil) {
         let folder = (try? storageFolder()) ?? .applicationSupportDirectory
         self.folder = folder
         let collectors = CollectorList(file: folder.appending(path: "collectors.json"), tokens: Keychain())
@@ -51,7 +53,15 @@ final class AppModel {
         // The system gives apps only "iPad" or "iPhone" for the name that a person gave the device.
         pairing = PairingDesk(collectors: collectors) { UIDevice.current.name }
         notices = Notices(board: board, collectors: collectors, file: folder.appending(path: "notices.json"))
+        self.updates = updates ?? Updates(file: folder.appending(path: "updates.json"), current: Self.version)
         comeBack()
+    }
+
+    /// The scheme says so for its tests, which start the app too and never ask the network. Without a version
+    /// the app does not ask by itself.
+    private static var version: String {
+        if ProcessInfo.processInfo.environment["HIGHRAVEN_NO_SYSTEM"] != nil { return Updates.unversioned }
+        return Bundle.main.object(forInfoDictionaryKey: "HighRavenVersion") as? String ?? Updates.unversioned
     }
 
     private func makeParts() -> BoardParts {
@@ -103,6 +113,7 @@ final class AppModel {
             board.tryNow()
             pairing.becameActive()
             Task { await notices.look() }
+            Task { await updates.appOpened() }
         case .background: leave()
         default: break
         }
@@ -153,6 +164,12 @@ final class AppModel {
             open(SessionTarget(sessionId, of: list.shown?.fingerprint))
         }
     }
+
+    /// So that a notice about an update has a place.
+    var showsOnlyTheBoard: Bool { sheet == nil && message == nil && parts.menu.page == nil }
+
+    /// In the browser, which has the file to sign.
+    func openPage(of release: Release) { parts.links.open(.web, release.link) }
 
     func followNotices() async {
         notices.follow { [weak self] in self?.open($0) }

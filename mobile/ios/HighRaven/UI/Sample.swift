@@ -15,6 +15,7 @@
         case collectors, pair, cameraRefused, offer, connecting, compare, confirmed, localNetwork, failed, paired
         case scan, choice
         case noticeQuestion, notices, noticesNotAsked, noticesRefused, licenses, license
+        case updates, updatesNone, updateNotice
 
         static var asked: Sample? { UserDefaults.standard.string(forKey: "sample").flatMap(Sample.init) }
 
@@ -104,11 +105,20 @@
                         .moved(to: NamedCollector(name: "Laptop", fingerprint: SampleBoard.home.fingerprint))))
             case .choice:
                 sheet { SymbolsPage(look: SymbolLook(state: true)) { _ in } }
-            case .collectors: sheet { CollectorsPage(collectors: Self.several, permission: .allowed) }
+            case .collectors:
+                sheet {
+                    CollectorsPage(
+                        collectors: Self.several, permission: .allowed, updates: Self.newer.versionWords)
+                }
             case .noticeQuestion: sheet { NoticeQuestionPage(ask: {}, later: {}) }
             case .notices: sheet { NoticesPage(permission: .allowed) {} }
             case .noticesNotAsked: sheet { NoticesPage(permission: .canAsk) {} }
             case .noticesRefused: sheet { NoticesPage(permission: .refused) {} }
+            case .updates: sheet { UpdatesPage(state: Self.newer) }
+            case .updatesNone: sheet { UpdatesPage(state: UpdateState(current: "1.3.0", answer: .latest)) }
+            case .updateNotice:
+                shell(SampleBoard.busy)
+                    .modifier(UpdateNotice(state: Self.newer, isHere: true, open: { _ in }, dismiss: {}))
             case .licenses: sheet { LicensesPage { _ in } }
             case .license: sheet { LicensePage(license: .icons) }
             case .pair: sheet { page(.nothing) }
@@ -123,6 +133,14 @@
             case .scan: sheet { ScanPage { _ in } }
             }
         }
+
+        private static let newer = UpdateState(
+            current: "1.3.0",
+            release: Release(
+                version: "1.4.0",
+                notes: "Added\n\n• A list can show the machine first.\n• The board keeps the screen on.",
+                link: "https://example.com/r"),
+            isNews: true)
 
         private static let oldBoard: BoardState = {
             var state = SampleBoard.busy
