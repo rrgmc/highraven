@@ -128,7 +128,7 @@ Up to three columns side by side, each with Now or one view. It is for a tablet 
 
 ### A session's row
 
-What the [desktop's row](design.md#a-sessions-line) has, in the order of its narrow form:
+What the [desktop's row](design.md#a-sessions-line) has, in the order of its narrow form. The third of these is at the end of the first line, before the age, where all of it fits there, which is most often with [symbols](#views) in place of labels or pills without a text:
 
 1. the status and the age, with [the second one](design.md#a-sessions-line) as a badge with an outline beside it, and below them the title, which so has the whole width. A guessed wait has a broken outline;
 2. the question, when the session waits on one, else the step that it works on, else the summary, at most two lines;

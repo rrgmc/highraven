@@ -16,11 +16,14 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.Placeable
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.rangelreale.highraven.R
@@ -46,34 +49,84 @@ internal fun SessionRow(session: Session, settings: SessionListSettings, now: In
     val isFaded = session.isStale || session.state == SessionState.Ended
     val quiet = MaterialTheme.colorScheme.onSurfaceVariant
     val look = settings.symbols.over(LocalSymbolLook.current)
-    Column(
+    RowLines(
         modifier
             .fillMaxWidth()
             .clicks(sessionClicks(session, onOpen))
             .edge(edgeOf(session))
             .padding(horizontal = 16.dp, vertical = 10.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            BadgeLine(Modifier.weight(1f)) {
+        badges = {
+            BadgeLine {
                 StatusBadge(session, look)
                 session.statusAfterWork?.let { AfterWorkBadge(it, look) }
                 AttentionBadges(session)
                 if (settings.tasks) UnfinishedBadge(session)
             }
-            if (settings.times) Age(session.lastEventAt, now)
+        },
+        age = { if (settings.times) Age(session.lastEventAt, now) },
+        text = {
+            Text(
+                titleOf(session),
+                color = if (isFaded) quiet else MaterialTheme.colorScheme.onSurface,
+                style = MaterialTheme.typography.titleSmall,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Doing(session, settings, now)
+        },
+        place = { Place(session, settings) },
+        rest = {
+            RepoBriefLine(session, settings, now)
+            ChangeUnderWay(session)
+        },
+    )
+}
+
+/**
+ * The lines of a row. [place] is at the end of the first one, before the [age], where all of it fits
+ * there beside the [badges], and else has a line of its own below the [text]. TalkBack reads them in
+ * the same order either way.
+ */
+@Composable
+private fun RowLines(
+    modifier: Modifier,
+    badges: @Composable () -> Unit,
+    age: @Composable () -> Unit,
+    text: @Composable () -> Unit,
+    place: @Composable () -> Unit,
+    rest: @Composable () -> Unit,
+) {
+    @Composable
+    fun Lines(content: @Composable () -> Unit) = Column(verticalArrangement = Arrangement.spacedBy(4.dp)) { content() }
+    Layout(listOf(badges, age, { Lines(text) }, place, { Lines(rest) }), modifier) { (badgesPart, agePart, textPart, placePart, restPart), constraints ->
+        val width = constraints.maxWidth
+        val loose = Constraints(maxWidth = width)
+        val gap = 8.dp.roundToPx()
+        val ageBox = agePart.firstOrNull()?.measure(loose)
+        val forAge = ageBox?.let { it.width + gap } ?: 0
+        val wanted = badgesPart.first().maxIntrinsicWidth(Constraints.Infinity)
+        val placeWanted = placePart.firstOrNull()?.maxIntrinsicWidth(Constraints.Infinity) ?: 0
+        val placeBox = placePart.firstOrNull()?.measure(loose)
+        val isBeside = placeBox != null && wanted + gap + placeWanted + forAge <= width
+        val forPlace = if (isBeside) placeWanted + gap else 0
+        val badgesBox = badgesPart.first().measure(Constraints(maxWidth = (width - forAge - forPlace).coerceAtLeast(0)))
+        val first = listOfNotNull(badgesBox, ageBox, placeBox.takeIf { isBeside })
+        val firstHeight = first.maxOf { it.height }
+        // One that says nothing has no height, and leaves no gap.
+        val below = listOfNotNull(textPart.first().measure(loose), placeBox.takeUnless { isBeside }, restPart.first().measure(loose))
+            .filter { it.height > 0 }
+        val between = 4.dp.roundToPx()
+        layout(width, firstHeight + below.sumOf { it.height + between }) {
+            fun Placeable.placeFirst(x: Int) = placeRelative(x, (firstHeight - height) / 2)
+            badgesBox.placeFirst(0)
+            ageBox?.let { it.placeFirst(width - it.width) }
+            if (isBeside) placeBox?.let { it.placeFirst(width - forAge - it.width) }
+            var y = firstHeight
+            for (box in below) {
+                box.placeRelative(0, y + between)
+                y += between + box.height
+            }
         }
-        Text(
-            titleOf(session),
-            color = if (isFaded) quiet else MaterialTheme.colorScheme.onSurface,
-            style = MaterialTheme.typography.titleSmall,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-        )
-        Doing(session, settings, now)
-        Place(session, settings)
-        RepoBriefLine(session, settings, now)
-        ChangeUnderWay(session)
     }
 }
 

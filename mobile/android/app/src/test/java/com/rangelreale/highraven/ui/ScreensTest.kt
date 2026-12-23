@@ -43,12 +43,14 @@ import com.rangelreale.highraven.store.BoardData
 import com.rangelreale.highraven.store.ViewList
 import java.time.Instant
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = "w411dp-h891dp")
@@ -179,6 +181,31 @@ class ScreensTest {
         pill("Project: example/shop").assertIsDisplayed()
         pill("Account: work").assertIsDisplayed()
         pill("Machine: laptop").assertDoesNotExist()
+    }
+
+    // A letter has its real width only so.
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Test
+    fun thePillsAreOnTheFirstLineOnlyWhereTheyFit() {
+        var machine by mutableStateOf("laptop")
+        var look by mutableStateOf(SymbolLook(state = true))
+        show {
+            CompositionLocalProvider(LocalSymbolLook provides look) {
+                SessionRow(
+                    session("""{"id": "claude:1", "title": "One", "state": "working", "machine": "$machine", "account": "work"}"""),
+                    SessionListSettings(), Instant.EPOCH, {},
+                )
+            }
+        }
+        fun isAboveTheTitle(): Boolean {
+            val pill = compose.onNodeWithContentDescription("Machine: $machine", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+            return pill.bottom <= text("One").fetchSemanticsNode().boundsInRoot.top
+        }
+        assertTrue(isAboveTheTitle())
+        look = SymbolLook()
+        assertTrue("beside a label too", isAboveTheTitle())
+        machine = "a machine with quite a long name in the office"
+        assertFalse(isAboveTheTitle())
     }
 
     /** TalkBack says what the label would have said. */
