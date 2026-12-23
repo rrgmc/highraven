@@ -69,17 +69,47 @@ private slots:
         live->data().setSymbolLook({.state = true, .status = true});
         QCOMPARE(labels(), QStringList());
         QCOMPARE(symbols().size(), size_t(2));
-        QCOMPARE(symbols()[0].symbol, Symbol::Square);
-        QCOMPARE(symbols()[0].colour, colourOf(Kind::PullBlocked));
-        QVERIFY(symbols()[0].toolTip.startsWith("PR blocked"));
-        QCOMPARE(symbols()[1].symbol, Symbol::Circle);
-        QCOMPARE(symbols()[1].colour, colourOf(SessionState::Ready));
+        QCOMPARE(symbols()[0].symbol, Symbol::Circle);
+        QCOMPARE(symbols()[0].colour, colourOf(SessionState::Ready));
+        QCOMPARE(symbols()[1].symbol, Symbol::Square);
+        QCOMPARE(symbols()[1].colour, colourOf(Kind::PullBlocked));
+        QVERIFY(symbols()[1].toolTip.startsWith("PR blocked"));
 
         // A status that says the same as the state is the state.
         session.status = {Kind::Idle, Reason::None, {}, {}};
         QCOMPARE(symbols().size(), size_t(1));
         QCOMPARE(symbols()[0].symbol, Symbol::Circle);
         QVERIFY(symbols()[0].toolTip.startsWith("Idle"));
+    }
+
+    // Symbols go before labels, and the state's before all.
+    void symbolsFirst()
+    {
+        start({{"group", QJsonArray()}});
+        session = live->data().find(two->key())->session;
+        session.state = SessionState::Ready;
+        session.status = {Kind::PullBlocked, Reason::Conflict, {}, {}};
+        QCOMPARE(order(), (QStringList{"PR blocked", "Idle"}));
+        live->data().setSymbolLook({.state = true});
+        QCOMPARE(order(), (QStringList{"circle", "PR blocked"}));
+        live->data().setSymbolLook({.status = true});
+        QCOMPARE(order(), (QStringList{"square", "Idle"}));
+        live->data().setSymbolLook({.state = true, .status = true});
+        QCOMPARE(order(), (QStringList{"circle", "square"}));
+        live->data().setSymbolLook({});
+        QCOMPARE(order(500), (QStringList{"circle", "PR blocked"})); // narrow
+
+        // What waits beside the work, too.
+        session.state = SessionState::Working;
+        session.statusAfterWork = session.status;
+        session.status = {Kind::Working, Reason::None, {}, {}};
+        QCOMPARE(order(), (QStringList{"Working", "PR blocked"}));
+        live->data().setSymbolLook({.state = true});
+        QCOMPARE(order(), (QStringList{"circle", "PR blocked"}));
+        live->data().setSymbolLook({.status = true});
+        QCOMPARE(order(), (QStringList{"square", "Working"}));
+        live->data().setSymbolLook({.state = true, .status = true});
+        QCOMPARE(order(), (QStringList{"circle", "square"}));
     }
 
     // A list can have its own, whatever the settings of the app say.
@@ -337,6 +367,23 @@ private:
         QStringList shown;
         for (const RowPart &part : partsAt(width, RowPart::Kind::Badge)) {
             if (known.contains(part.text))
+                shown << part.text;
+        }
+        return shown;
+    }
+    // The symbols and the labels, from the left.
+    QStringList order(int width = 1400)
+    {
+        std::vector<RowPart> parts = symbols(width);
+        for (const RowPart &part : partsAt(width, RowPart::Kind::Badge))
+            parts.push_back(part);
+        std::ranges::sort(parts, {}, [](const RowPart &part) { return part.rect.left(); });
+        const QStringList known = labels(width);
+        QStringList shown;
+        for (const RowPart &part : parts) {
+            if (part.kind == RowPart::Kind::Dot)
+                shown << (part.symbol == Symbol::Circle ? "circle" : "square");
+            else if (known.contains(part.text))
                 shown << part.text;
         }
         return shown;

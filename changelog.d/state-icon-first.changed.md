@@ -1,0 +1,1 @@
+- In a session's line, the state shown as a circle comes first, before the status, and symbols come before labels.

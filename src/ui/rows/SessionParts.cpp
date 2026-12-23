@@ -516,26 +516,39 @@ void SessionParts::addStatus(RowLine &line, const Session &session, Time now, Ag
 {
     const QString toolTip = statusToolTip(session, now);
     const Symbol symbol = statusSymbol(session);
-    const bool isAlone = symbol == Symbol::Circle ? look.state : look.status;
-    const QColor colour = statusColour(session);
-    if (RowPart *part = isAlone ? line.dot(colour, symbol, dotSize(look))
-                                : line.badge(texts::status(session), colour)) {
-        part->isGuess = session.mayNeedInput();
-        part->isOutline = isAlone && part->isGuess; // broken, as a badge's is
-        part->toolTip = toolTip;
-    }
-    // In a narrow line it is an outline beside the state's dot.
-    if (state == AgentState::Badge)
-        addAfterWork(line, session, now, state, look);
-    if (symbol != Symbol::Circle) {
+    const bool saysMore = symbol != Symbol::Circle; // than the state, which then shows too
+    const bool isAlone = saysMore ? look.status : look.state;
+    const bool isStateAlone = state == AgentState::Dot || look.state;
+    const bool isAfterWorkAlone = state == AgentState::Dot || look.status;
+    const auto addReported = [&] {
         const QColor reported = colourOf(session.state);
-        if (RowPart *part = state == AgentState::Dot || look.state
-                                ? line.dot(reported, Symbol::Circle, dotSize(look))
-                                : line.badge(texts::state(session), reported))
+        if (RowPart *part = isStateAlone ? line.dot(reported, Symbol::Circle, dotSize(look))
+                                         : line.badge(texts::state(session), reported))
             part->toolTip = toolTip;
-    }
-    if (state == AgentState::Dot)
+    };
+    const auto addOwn = [&] {
+        const QColor colour = statusColour(session);
+        if (RowPart *part = isAlone ? line.dot(colour, symbol, dotSize(look))
+                                    : line.badge(texts::status(session), colour)) {
+            part->isGuess = session.mayNeedInput();
+            part->isOutline = isAlone && part->isGuess; // broken, as a badge's is
+            part->toolTip = toolTip;
+        }
+    };
+
+    // The symbols, the state's first, and then the labels.
+    if (saysMore && isStateAlone)
+        addReported();
+    if (isAlone)
+        addOwn();
+    if (isAfterWorkAlone)
         addAfterWork(line, session, now, state, look);
+    if (!isAlone)
+        addOwn();
+    if (!isAfterWorkAlone)
+        addAfterWork(line, session, now, state, look);
+    if (saysMore && !isStateAlone)
+        addReported();
 }
 
 void SessionParts::addAfterWork(RowLine &line, const Session &session, Time now, AgentState state,
