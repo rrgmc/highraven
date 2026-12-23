@@ -2,6 +2,7 @@
 
 #include <QJsonArray>
 #include <QJsonObject>
+#include <QList>
 #include <QMap>
 #include <QString>
 
@@ -56,6 +57,7 @@ public:
     void set(const QString &field, const QString &value, const PillLook &look);
     bool isEmpty() const { return m_looks.isEmpty(); }
     qsizetype size() const { return m_looks.size(); }
+    QList<ChosenLook> all() const;
 
     // More than anybody has machines, accounts and projects, and few enough to send whole.
     static constexpr int kMost = 1000;

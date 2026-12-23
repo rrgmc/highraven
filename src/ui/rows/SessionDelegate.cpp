@@ -22,7 +22,8 @@ constexpr int kTiny = 280;        // the state is only a dot
 constexpr int kLeastOptions = 60; // for the answers after a question
 constexpr int kMeterWidth = 34;
 constexpr int kMeterHeight = 5;
-constexpr int kTitleLetters = 40; // that the status and the title keep, before what is in columns
+constexpr int kTitleLetters = 40;  // that the status and the title keep, before what is in columns
+constexpr int kStatusLetters = 26; // that the status keeps when the title is below it
 
 bool hasQuestion(const Session &session)
 {
@@ -47,9 +48,10 @@ SessionParts::Repos reposOf(const SessionRow &row)
 }
 
 // The lines of its repositories and branches, unless the list hides them.
-int repoLines(const SessionRow &row)
+int repoLines(const SessionRow &row, Time now)
 {
-    return row.showsRepositories ? SessionParts::repoLines(row.session->session, reposOf(row)) : 0;
+    return row.showsRepositories ? SessionParts::repoLines(row.session->session, reposOf(row), now)
+                                 : 0;
 }
 
 // Its pull requests are beside the title when they have no line to be in.
@@ -120,6 +122,11 @@ const SessionDelegate::Widest &SessionDelegate::widest(const RowLine &line,
     return *m_widest;
 }
 
+bool SessionDelegate::isTitleBelow() const
+{
+    return m_model.settings().titlesBelow.value_or(m_data.areTitlesBelow());
+}
+
 int SessionDelegate::heightOf(const QModelIndex &index, int viewWidth, const RowStyle &style) const
 {
     const SessionRow *row = m_model.at(index);
@@ -128,8 +135,9 @@ int SessionDelegate::heightOf(const QModelIndex &index, int viewWidth, const Row
     if (row->isGroup)
         return style.lineHeight() + 2 * kPadding;
     const Session &session = row->session->session;
-    const int small = (viewWidth < kNarrow ? 1 : 0) + (hasQuestion(session) ? 1 : 0) +
-                      (hasStep(*row) || hasSummary(*row) ? 1 : 0) + repoLines(*row);
+    const int small = (viewWidth < kNarrow || isTitleBelow() ? 1 : 0) +
+                      (hasQuestion(session) ? 1 : 0) + (hasStep(*row) || hasSummary(*row) ? 1 : 0) +
+                      repoLines(*row, m_data.asOf());
     return 2 * kPadding + style.lineHeight() + small * style.smallLineHeight();
 }
 
@@ -196,8 +204,17 @@ void SessionDelegate::arrangeSession(RowDrawing &drawing, const SessionRow &row,
     const int left = textLeft(row);
     const int right = width - kRight;
     int top = kPadding;
-    RowLine line(drawing, style, left, right, top, style.lineHeight());
-    top += style.lineHeight();
+    const auto lineOf = [&](int height) {
+        RowLine next(drawing, style, left, right, top, height);
+        top += height;
+        return next;
+    };
+    // Those that say what happens have an icon first, in one column, as their texts are of the same
+    // size and as dim.
+    const auto nextLine = [&] { return lineOf(style.smallLineHeight()); };
+    // With the title below, all that is on the first line is small.
+    const bool isBelow = isTitleBelow();
+    RowLine line = isBelow ? nextLine() : lineOf(style.lineHeight());
 
     if (row.showsTimes) {
         if (RowPart *age = line.column(texts::age(session.lastEventAt, now), Look::SmallDim,
@@ -255,8 +272,8 @@ void SessionDelegate::arrangeSession(RowDrawing &drawing, const SessionRow &row,
         // By the width and the whole list, never by this row, so that every row has the same
         // columns.
         const Widest &all = widest(line, style);
-        const int forRight =
-            line.room() - kTitleLetters * style.metrics(Look::Strong).averageCharWidth();
+        const int forRight = line.room() - (isBelow ? kStatusLetters : kTitleLetters) *
+                                               style.metrics(Look::Strong).averageCharWidth();
         columns.fitInto(forRight - FieldPills::width(all.fields) - RowLine::kGap,
                         all.isContextHigh);
         const int forFields = std::max(line.room() / 3, forRight - columns.width() - RowLine::kGap);
@@ -277,6 +294,7 @@ void SessionDelegate::arrangeSession(RowDrawing &drawing, const SessionRow &row,
         SessionParts::addAfterWork(line, session, now, SessionParts::AgentState::Dot);
     }
 
+    RowLine titled = isBelow ? lineOf(style.lineHeight()) : line;
     // The title gives way to what stands after it, as far as a third of the room.
     std::vector<SessionParts::Tag> tags = SessionParts::tagsOf(session);
     if (const auto unfinished = SessionParts::unfinishedTag(session, now);
@@ -288,28 +306,21 @@ void SessionDelegate::arrangeSession(RowDrawing &drawing, const SessionRow &row,
 
     int needed = 0;
     for (const SessionParts::Tag &tag : tags)
-        needed += line.badgeWidth(tag.text) + RowLine::kGap;
+        needed += titled.badgeWidth(tag.text) + RowLine::kGap;
     const int pulls =
         !isNarrow && hasPullsBeside(row) ? SessionParts::pullsWidth(session, now, style) : 0;
     needed += pulls;
     const QString title = session.title.isEmpty() ? tr("(no title)") : session.title;
     if (RowPart *text =
-            line.text(title, Look::Strong, std::max(line.room() / 3, line.room() - needed)))
+            titled.text(title, Look::Strong, std::max(titled.room() / 3, titled.room() - needed)))
         text->toolTip = title;
     for (const SessionParts::Tag &tag : tags)
-        SessionParts::addTag(line, tag);
+        SessionParts::addTag(titled, tag);
     if (pulls > 0)
-        SessionParts::addPulls(line, session, now);
+        SessionParts::addPulls(titled, session, now);
 
-    // Those that say what happens have an icon first, in one column, as their texts are of the same
-    // size and as dim.
-    const auto nextLine = [&] {
-        RowLine next(drawing, style, left, right, top, style.smallLineHeight());
-        top += style.smallLineHeight();
-        return next;
-    };
     if (isNarrow) {
-        RowLine second = nextLine();
+        RowLine second = isBelow ? line : nextLine();
         // The numbers are for what the rest leaves. Here a missing one needs no place.
         if (!hasContext)
             columns.count = 0;
@@ -378,7 +389,7 @@ void SessionDelegate::arrangeSession(RowDrawing &drawing, const SessionRow &row,
                 badge->toolTip = tr("This summary was asked for");
         }
     }
-    const int repos = repoLines(row);
+    const int repos = repoLines(row, now);
     for (int i = 0; i < repos; ++i) {
         RowLine repo = nextLine();
         repo.icon(icons::Icon::Branch, Look::SmallFaint);

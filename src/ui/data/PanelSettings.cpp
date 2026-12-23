@@ -184,8 +184,6 @@ SessionFilter::Field SessionFilter::*filterFieldOf(GroupLevel level)
 QString toText(SessionOrder order)
 {
     switch (order) {
-    case SessionOrder::NeedsInput:
-        return u"needs_input"_s;
     case SessionOrder::Status:
         return u"status"_s;
     case SessionOrder::Finish:
@@ -203,8 +201,6 @@ QString toText(SessionOrder order)
 QString nameOf(SessionOrder order)
 {
     switch (order) {
-    case SessionOrder::NeedsInput:
-        return tr("Needs input first");
     case SessionOrder::Status:
         return tr("Status");
     case SessionOrder::Finish:
@@ -258,9 +254,14 @@ SessionListSettings SessionListSettings::fromJson(const QJsonObject &json)
     settings.usesDashboardFilter = json.value("dashboard_filter"_L1).toBool(true);
     if (json.value("group"_L1).isArray())
         settings.group = levelsAt(json, "group"_L1);
-    settings.order =
-        fromText(kSessionOrders, json.value("order"_L1).toString()).value_or(settings.order);
-    settings.reversed = json.value("reversed"_L1).toBool(settings.reversed);
+    const QString orderText = json.value("order"_L1).toString();
+    const std::optional<SessionOrder> order = fromText(kSessionOrders, orderText);
+    settings.order = order.value_or(settings.order);
+    // Once "needs_input" was an order of its own, and the others did without it.
+    settings.needsInputFirst = json.value("needs_input_first"_L1).toBool(!order);
+    // That one had no other way, whatever was kept beside it.
+    settings.reversed =
+        orderText != "needs_input"_L1 && json.value("reversed"_L1).toBool(settings.reversed);
     settings.tasks = json.value("tasks"_L1).toBool(settings.tasks);
     settings.summaries = json.value("summaries"_L1).toBool(settings.summaries);
     settings.repositories = json.value("repositories"_L1).toBool(settings.repositories);
@@ -270,6 +271,7 @@ SessionListSettings SessionListSettings::fromJson(const QJsonObject &json)
     settings.times = json.value("times"_L1).toBool(settings.times);
     settings.symbols = {choiceAt(json, "state_as_circle"_L1),
                         choiceAt(json, "status_as_square"_L1)};
+    settings.titlesBelow = choiceAt(json, "title_below"_L1);
     // Once a switch hid the ended ones. Now the filter alone says it, and lets in the same.
     if (const QString ended = highraven::toText(SessionState::Ended);
         !json.value("ended"_L1).toBool(true) && !settings.filter.state.exclude.contains(ended))
@@ -285,6 +287,7 @@ QJsonObject SessionListSettings::toJson() const
     QJsonObject json = stored;
     putFilter(json, filter, usesDashboardFilter);
     json.insert("group"_L1, highraven::toJson(group));
+    json.insert("needs_input_first"_L1, needsInputFirst);
     json.insert("order"_L1, toText(order));
     if (reversed) // not written otherwise, so that the settings of older versions stay as they were
         json.insert("reversed"_L1, true);
@@ -298,6 +301,7 @@ QJsonObject SessionListSettings::toJson() const
     json.insert("times"_L1, times);
     putChoice(json, "state_as_circle"_L1, symbols.state);
     putChoice(json, "status_as_square"_L1, symbols.status);
+    putChoice(json, "title_below"_L1, titlesBelow);
     json.remove("ended"_L1); // see fromJson()
     json.insert("archived"_L1, archived);
     if (collapsed.isEmpty())

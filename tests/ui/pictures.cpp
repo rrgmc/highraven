@@ -52,6 +52,7 @@
 #include "ui/layout/Presets.h"
 #include "ui/panels/PanelRegistry.h"
 #include "ui/panels/SessionListPanel.h"
+#include "ui/rows/FieldPills.h"
 #include "ui/rows/NoticeStrip.h"
 #include "ui/rows/RowDelegate.h"
 #include "ui/rows/RowListView.h"
@@ -59,7 +60,7 @@
 #include "ui/sessions/AccountsDialog.h"
 #include "ui/sessions/IconPicker.h"
 #include "ui/sessions/PanelSettingsDialog.h"
-#include "ui/sessions/PillLookDialog.h"
+#include "ui/sessions/PillsDialog.h"
 #include "ui/sessions/SessionDetails.h"
 #include "ui/style/AppStyle.h"
 #include "watcher/ClaudeHooks.h"
@@ -81,9 +82,11 @@
 #include <QMessageBox>
 #include <QMimeData>
 #include <QPainter>
+#include <QRadioButton>
 #include <QStyleHints>
 #include <QTabWidget>
 #include <QTemporaryDir>
+#include <QTest>
 #include <QThread>
 #include <QTimeZone>
 #include <QTimer>
@@ -455,18 +458,25 @@ struct Pictures {
                           {"lucide:briefcase", PillLook::Shows::Text, of.account.left(1)});
         }
         wait([&] { return panels.data.hasLooks(); }); // which would take these away
-        panels.data.setLooks(looks);
+        for (const ChosenLook &chosen : looks.all())
+            server.board->setLook(chosen);
+        wait([&] { return panels.data.looks() == looks; });
         take(window, "sessions-looks");
-        panels.data.setLooks({});
         {
-            const SessionField laptop{GroupLevel::Machine, "Laptop-of-Somebody"};
-            PillLookDialog look(laptop, {"lucide:laptop", PillLook::Shows::Text, "Lap"}, &window);
-            look.show();
-            take(look, "pill-look");
-            IconPicker picker("lucide:laptop", &look);
+            const SessionPointer shown = *panels.data.sessions().cbegin();
+            PillsDialog pills(panels.data, FieldPills::fieldsOf(shown->session), &window);
+            pills.show();
+            pills.select({GroupLevel::Machine, shown->session.machine});
+            pills.findChild<QRadioButton *>("showsText")->click();
+            QTest::keyClicks(pills.findChild<QLineEdit *>("text"), "Lap");
+            take(pills, "pills");
+            IconPicker picker("lucide:laptop", &pills);
             picker.show();
             take(picker, "icon-picker");
         }
+        for (const ChosenLook &chosen : looks.all())
+            server.board->setLook({chosen.field, chosen.value, {}});
+        wait([&] { return panels.data.looks().isEmpty(); });
         testing::FakeForges forges;
         forges.trouble = {
             {"github.com", "github", {"example"}, "rejected", now + std::chrono::hours(1)},
@@ -834,7 +844,11 @@ struct Pictures {
         auto *panel = window.findChild<SessionListPanel *>();
         panel->setSettings({{"group", QJsonArray()}, {"summaries", false}});
         take(window, "sessions-second-status");
+        panels.data.setTitlesBelow(true);
+        take(window, "sessions-title-below");
         window.resize(560, 800);
+        take(window, "sessions-title-below-narrow");
+        panels.data.setTitlesBelow(false);
         take(window, "sessions-second-status-narrow");
         panels.data.setSymbolLook({.state = true, .status = true});
         take(window, "sessions-symbols-narrow");

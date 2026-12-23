@@ -70,6 +70,9 @@ public:
     // How every session list shows the states and the statuses, from the settings of the program.
     void setSymbolLook(const SymbolLook &look);
     const SymbolLook &symbolLook() const { return m_symbolLook; }
+    // Whether they have the titles on a line of their own, under the statuses. From there too.
+    void setTitlesBelow(bool areBelow);
+    bool areTitlesBelow() const { return m_titlesBelow; }
 
     const QHash<QString, SessionPointer> &sessions() const { return m_sessions; }
     SessionPointer find(const QString &id) const { return m_sessions.value(id); }
@@ -113,7 +116,7 @@ public:
     // An empty name takes it away.
     void setAccountName(const QString &account, const QString &name, const Done &done);
     // A plain look takes away what was chosen.
-    void setLook(const ChosenLook &chosen);
+    void setLook(const ChosenLook &chosen, const Done &done = {});
 
     // For the client, and for pictures of what no collector says yet.
     void put(const Session &session);
@@ -133,6 +136,7 @@ signals:
     void searchChanged();
     void quickFilterChanged();
     void symbolLookChanged();
+    void titlesBelowChanged();
     void foldsBranchesChanged();
     void commandFailed(const QString &message);
     // The user wants the terminal of a session in front (ui/sessions/TerminalShower.h).
@@ -164,6 +168,7 @@ private:
     SessionSearch m_search;
     SessionFilter m_quickFilter;
     SymbolLook m_symbolLook;
+    bool m_titlesBelow = false;
     bool m_foldsBranches = false;
     Categories m_categories;
     PillLooks m_looks;

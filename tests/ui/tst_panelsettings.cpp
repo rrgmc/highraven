@@ -230,11 +230,18 @@ private slots:
         dialog.findChild<QCheckBox *>("context")->click();
         dialog.findChild<QCheckBox *>("times")->click();
         auto *order = dialog.findChild<QComboBox *>("order");
+        QCOMPARE(order->currentText(), "Last activity");
+        QCOMPARE(order->findText("Needs input first"), -1); // a switch, beside any order
+        auto *needsInputFirst = dialog.findChild<QCheckBox *>("needsInputFirst");
+        QVERIFY(needsInputFirst && needsInputFirst->isChecked());
         order->setCurrentIndex(order->findData(int(SessionOrder::Title)));
+        QVERIFY(dialog.settings().needsInputFirst);
+        needsInputFirst->click();
         const SessionListSettings chosen = dialog.settings();
         QVERIFY(chosen.archived && !chosen.summaries && !chosen.repositories && !chosen.pulls &&
                 !chosen.context && !chosen.times);
         QCOMPARE(chosen.order, SessionOrder::Title);
+        QVERIFY(!chosen.needsInputFirst);
         QCOMPARE(chosen.collapsed, settings.collapsed);
         QCOMPARE(chosen.toJson().value("later").toInt(), 1);
         // The other panels have a filter and the columns of their lines.
@@ -278,6 +285,22 @@ private slots:
         status->setCurrentIndex(1);
         QCOMPARE(dialog.settings().toJson().value("status_as_square"), QJsonValue(false));
         live->data().setSymbolLook({});
+    }
+
+    void titlesOfOneList()
+    {
+        QVERIFY(live->connect());
+        const PanelSettingsDialog dialog(live->data(), {}, nullptr);
+        auto *title = dialog.findChild<QComboBox *>("titlePlace");
+        QVERIFY(title);
+        QCOMPARE(title->currentText(), "As in Settings (Beside the status)");
+        QVERIFY(!dialog.settings().toJson().contains("title_below"));
+        for (const bool isBelow : {false, true}) {
+            title->setCurrentIndex(isBelow ? 2 : 1);
+            const QJsonObject kept = dialog.settings().toJson();
+            QCOMPARE(kept.value("title_below"), QJsonValue(isBelow));
+            QCOMPARE(SessionListSettings::fromJson(kept).titlesBelow, std::optional(isBelow));
+        }
     }
 
     // The filter is in two tabs, and each one that has something chosen is marked.

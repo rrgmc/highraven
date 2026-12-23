@@ -278,7 +278,7 @@ private fun ContextSize(tokens: Tokens) {
 /** "shop · search  #12 open  3 passed  +2", or only one half of it. */
 @Composable
 private fun RepoBriefLine(session: Session, settings: SessionListSettings, now: Instant) {
-    val brief = session.repoBrief(settings.repositories, settings.pulls) ?: return
+    val brief = session.repoBrief(settings.repositories, settings.pulls, now) ?: return
     // As high as a badge, which has 2 dp above and below its text.
     val height = with(LocalDensity.current) { MaterialTheme.typography.labelMedium.lineHeight.toDp() } + 4.dp
     IconLine(R.drawable.ic_branch, MaterialTheme.colorScheme.onSurfaceVariant, height) {

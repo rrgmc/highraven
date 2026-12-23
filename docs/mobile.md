@@ -69,6 +69,7 @@ A **view** is a tab with one panel: a name, a [panel type](design.md#panel-types
 - **A new view** has the desktop's default settings and its type's name, unless one writes another, and its form opens. "By project" does not come back by itself after it was deleted.
 - **A change counts at once and is kept.** The form says how many sessions it lets through, as the list is behind it.
 - **The form has every setting of the desktop's,** in the same tabs, but "Follow the dashboard's filter too": there are no dashboards here, and no [quick filters](design.md#quick-filters) either.
+- **The title is always on a line of its own,** under the status, so the desktop's choice for a list, `title_below`, has no switch here, and is kept as it was stored.
 - **The state and the status can be symbols alone** in the lists of Views, as on the [desktop](design.md#a-sessions-line): a coloured circle and a coloured square, each with a switch, off at first, in **State and status** below the collectors. A view can have its own choice for each, under **View** in its form: as in the whole app, a label, or the symbol. It is stored with the desktop's keys, `state_as_circle` and `status_as_square`, and only when it was chosen for the view. A phone has no tooltips, so TalkBack says the label, and a session's details have it in words. [Now](#now) always has the words.
 - **In the form,** a value that was chosen and that nothing has now has a broken outline, and stays until it is let go of. The values are those from when the form opened, so that none moves under the finger.
 - **A group** is pinned to the top by a long press, which also folds or unfolds all groups.
@@ -133,7 +134,7 @@ What the [desktop's row](design.md#a-sessions-line) has, in the order of its nar
 1. the status and the age, with [the second one](design.md#a-sessions-line) as a badge with an outline beside it, and below them the title, which so has the whole width. A guessed wait has a broken outline;
 2. the question, when the session waits on one, else the step that it works on, else the summary, at most two lines. This line and the last one start with [the desktop's icon](design.md#a-sessions-line) for what they are about, but the question's is a ring, not filled;
 3. the project, machine and account that the groups don't name, as pills in the desktop's colours and with its icons, the category, and the context size. The context size and the age have a switch each;
-4. the most recent repository's pull request and checks, with "+2" for the others. The repository's name and the pull requests with their checks have a switch each, and either stands alone.
+4. the most recent repository's pull request and checks, with "+2" for the others. The repository's name and the pull requests with their checks have a switch each, and either stands alone. [Old pull requests](design.md#a-sessions-line) are left out as they are there.
 
 Possibly stuck, stale and failing checks show as they do there. There are no tooltips, so what the desktop has in them is in the details.
 

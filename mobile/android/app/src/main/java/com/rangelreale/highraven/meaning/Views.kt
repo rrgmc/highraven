@@ -18,12 +18,11 @@ enum class GroupLevel(override val wire: String) : Named {
 enum class SessionOrder(
     override val wire: String,
     /**
-     * Whether it can go the other way. Those that put what is mine to do first cannot: the other way
+     * Whether it can go the other way. The status puts what is mine to do first, and the other way
      * round would only bury it.
      */
     val canReverse: Boolean = false,
 ) : Named {
-    NeedsInput("needs_input"),
     Status("status"),
 
     /** What may end soonest, by [Session.timeLeft], and then those that it cannot tell of. */
@@ -38,7 +37,12 @@ data class SessionListSettings(
     val filter: SessionFilter = SessionFilter(),
     /** Outermost first. */
     val group: List<GroupLevel> = listOf(GroupLevel.Project),
-    val order: SessionOrder = SessionOrder.NeedsInput,
+    /**
+     * Those that need input go before the others and the ended ones after them, whatever the order
+     * and its direction, which then hold within each part.
+     */
+    val needsInputFirst: Boolean = true,
+    val order: SessionOrder = SessionOrder.LastActivity,
     /** The oldest first, or Z to A. Kept with an order that cannot go the other way. */
     val reversed: Boolean = false,
     /** Whether the step that a session works on shows. */
@@ -77,7 +81,8 @@ data class SessionListSettings(
             if (merged.isNotEmpty()) put("filter", merged)
             // What was not changed stays as a newer version wrote it, with the names that are not known here.
             put("group", stored["group"]?.takeIf { group == before.group } ?: jsonTexts(group.map { it.wire }))
-            put("order", stored["order"]?.takeIf { order == before.order } ?: JsonPrimitive(order.wire))
+            put("needs_input_first", JsonPrimitive(needsInputFirst))
+            put("order", stored["order"]?.takeIf { order == before.order && !hasOldOrder(stored) } ?: JsonPrimitive(order.wire))
             say("reversed", reversed)
             put("tasks", JsonPrimitive(tasks))
             put("summaries", JsonPrimitive(summaries))
@@ -97,6 +102,7 @@ data class SessionListSettings(
     companion object {
         fun fromJson(json: JsonObject): SessionListSettings {
             val default = SessionListSettings()
+            val order = named<SessionOrder>(json.text("order"))
             return SessionListSettings(
                 filter = filterOf(json),
                 group = if (json["group"] is JsonArray) {
@@ -104,8 +110,10 @@ data class SessionListSettings(
                 } else {
                     default.group
                 },
-                order = named<SessionOrder>(json.text("order")) ?: default.order,
-                reversed = json.flagOrNull("reversed") ?: default.reversed,
+                needsInputFirst = json.flagOrNull("needs_input_first") ?: (order == null),
+                order = order ?: default.order,
+                // The old order had no other way, whatever was kept beside it.
+                reversed = !hasOldOrder(json) && json.flagOrNull("reversed") ?: default.reversed,
                 tasks = json.flagOrNull("tasks") ?: default.tasks,
                 summaries = json.flagOrNull("summaries") ?: default.summaries,
                 repositories = json.flagOrNull("repositories") ?: default.repositories,
@@ -120,6 +128,9 @@ data class SessionListSettings(
                 stored = json,
             )
         }
+
+        /** Once "needs_input" was an order of its own, and the others did without it. */
+        private fun hasOldOrder(json: JsonObject) = json.text("order") == "needs_input"
 
         /** Once there was a switch of its own for the ended ones. Off, it was the same as leaving them out here. */
         private fun filterOf(json: JsonObject): SessionFilter {
