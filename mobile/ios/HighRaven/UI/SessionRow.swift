@@ -179,7 +179,7 @@ private struct ContextSize: View {
     }
 }
 
-/// "shop · search  #12 open  3 passed  +2", or only one half of it.
+/// "shop · search  #12 open  +2  3 passed", or only one half of it.
 private struct BriefLine: View {
     let session: Session
     let settings: SessionListSettings
@@ -203,12 +203,21 @@ private struct BriefLine: View {
     private func pulls(_ brief: RepoBrief) -> some View {
         if let pull = brief.pull {
             PullBadge(pull: pull)
+            others(brief)
             if pull.isOpen, let checks = pull.checks {
                 ChecksBrief(checks: checks, polledAt: pull.polledAt, now: moment.now)
             }
         } else if let commit = brief.line.status?.commit, let checks = commit.checks {
             ChecksBrief(checks: checks, polledAt: commit.polledAt, now: moment.now)
+            others(brief)
+        } else {
+            others(brief)
         }
+    }
+
+    /// Before the checks, whose text can take the rest of the line.
+    @ViewBuilder
+    private func others(_ brief: RepoBrief) -> some View {
         if brief.others > 0 {
             Text("+\(brief.others)")
                 .quiet()

@@ -7,9 +7,21 @@ extension SampleBoard {
     public nonisolated static let busy = BoardState(
         collector: home, link: .connected,
         data: BoardData(
-            sessions: Session.list(from: read(busySessions)), categories: Categories(json: read(busyCategories)),
+            sessions: Session.list(from: read(busySessions)).map(withTotals),
+            categories: Categories(json: read(busyCategories)),
             looks: PillLooks(json: read(busyLooks))),
         dataAt: now, isLoaded: true)
+
+    /// As the days of `history` have some, all have.
+    private nonisolated static func withTotals(_ session: Session) -> Session {
+        var session = session
+        session.times = WorkTimes(worked: 9300, waiting: 1500, idle: 2400)
+        session.tokens?.input = 184_000
+        session.tokens?.cacheWrite = 910_000
+        session.tokens?.cacheRead = 12_400_000
+        session.tokens?.output = 96_000
+        return session
+    }
 
     /// So many of them, in projects of 15, to see how fast the lists are.
     public nonisolated static func many(_ count: Int) -> BoardState {
@@ -66,9 +78,7 @@ extension SampleBoard {
                       "started_at": "2026-12-01T11:40:00Z"},
                      {"text": "Write the tests", "status": "pending"}],
            "tasks_at": "2026-12-01T11:40:00Z", "tasks_since": "2026-12-01T10:40:00Z",
-           "tokens": {"model": "claude-opus", "context": 142000, "window": 200000, "input": 184000,
-             "cache_write": 910000, "cache_read": 12400000, "output": 96000},
-           "worked_seconds": 9300, "waiting_seconds": 1500, "idle_seconds": 2400,
+           "tokens": {"model": "claude-opus", "context": 142000, "window": 200000},
            "category": {"id": 1, "name": "Client work", "colour": "#e11d48", "source": "project"},
            "repos": [{"dir": ".", "repo": "github.com/example/shop", "branch": "order-search",
                       "touched_at": "2026-12-01T11:50:00Z"},

@@ -86,22 +86,49 @@ struct KeptScroll<Content: View>: View {
     let look: BoardLook
     var touch: Touch?
     @ViewBuilder var content: Content
+    @State private var settling = Settling()
+    @State private var width = 0.0
 
     var body: some View {
-        ScrollView {
-            LazyVStack(alignment: .leading, spacing: 0) {
-                Color.clear.frame(height: 1).id(Self.top)
-                content
+        ScrollViewReader { scroller in
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 0) {
+                    Color.clear.frame(height: 1).id(Self.top)
+                    content
+                }
+                .scrollTargetLayout()
+                .background { if let touch { TouchWatch(touch: touch) } }
             }
-            .scrollTargetLayout()
-            .background { if let touch { TouchWatch(touch: touch) } }
+            .scrollPosition(id: place, anchor: .top)
+            .onGeometryChange(for: Double.self, of: { $0.size.width }) {
+                settling.isOn = true
+                width = $0
+            }
+            .task(id: width) { await settle(scroller) }
+            .onDisappear { settling.isOn = true }
         }
-        .scrollPosition(id: place, anchor: .top)
     }
 
     /// Kept where nothing watches it, so that scrolling draws nothing again.
     private var place: Binding<String?> {
-        Binding(get: { look.tops[name] ?? Self.top }, set: { if let id = $0 { look.tops[name] = id } })
+        Binding(
+            get: { look.tops[name] ?? Self.top },
+            set: { if let id = $0, !settling.isOn { look.tops[name] = id } })
+    }
+
+    /// A new list, and one of another width, moves until its bars and its rows have their heights. What is at
+    /// its top until then is not where one was.
+    private func settle(_ scroller: ScrollViewProxy) async {
+        settling.isOn = true
+        try? await Task.sleep(for: .milliseconds(300))
+        if Task.isCancelled { return }
+        if let id = look.tops[name] { scroller.scrollTo(id, anchor: .top) }
+        try? await Task.sleep(for: .milliseconds(100))
+        if !Task.isCancelled { settling.isOn = false }
+    }
+
+    private final class Settling {
+        var isOn = true
     }
 }
 

@@ -6,6 +6,9 @@ import SwiftUI
 struct Browse: View {
     /// From this width on there is room for all three. Below it the first one folds away.
     nonisolated static let widthForAll = 980.0
+    /// From this width on there is room for the list beside the details. In a narrower window the system would
+    /// lay the list over them, so that one has the phone's layout.
+    nonisolated static let widthForTwo = 735.0
 
     let parts: BoardParts
     let actions: ShellActions
@@ -22,7 +25,7 @@ struct Browse: View {
             sidebar(state).navigationSplitViewColumnWidth(min: 180, ideal: 210, max: 280)
         } content: {
             BoardPage(parts: parts, actions: actions, place: parts.look.place, selected: selected(state))
-                .navigationSplitViewColumnWidth(min: 300, ideal: 350, max: 440)
+                .navigationSplitViewColumnWidth(min: 280, ideal: 350, max: 440)
         } detail: {
             NavigationStack {
                 if parts.desk.open == nil {
@@ -55,10 +58,10 @@ struct Browse: View {
 
     private func sidebar(_ state: BoardState) -> some View {
         List(selection: choice) {
-            Label(Place.now.label, systemImage: Place.now.symbol).tag(Choice.now)
+            PlaceLabel(text: Place.now.label, place: .now).tag(Choice.now)
             Section(Place.views.label) {
                 ForEach(parts.views.views.views) { view in
-                    Label(view.shownName, systemImage: Place.views.symbol).tag(Choice.view(view.id))
+                    PlaceLabel(text: view.shownName, place: .views).tag(Choice.view(view.id))
                 }
             }
         }
@@ -79,5 +82,15 @@ struct Browse: View {
             case nil: break
             }
         }
+    }
+}
+
+/// VoiceOver has the text alone. A hidden icon would still be read.
+private struct PlaceLabel: View {
+    let text: String
+    let place: Place
+
+    var body: some View {
+        Label(text, systemImage: place.symbol).accessibilityElement(children: .ignore).accessibilityLabel(text)
     }
 }

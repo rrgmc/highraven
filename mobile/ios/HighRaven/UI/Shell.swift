@@ -44,12 +44,23 @@ struct ShellActions {
 struct Shell: View {
     let parts: BoardParts
     var actions = ShellActions()
-    @Environment(\.horizontalSizeClass) private var width
+    @Environment(\.horizontalSizeClass) private var sizeClass
 
     var body: some View {
+        GeometryReader { window in
+            layout(isWide: sizeClass == .regular && window.size.width >= Browse.widthForTwo)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+        .environment(\.parts, parts)
+        .environment(\.pillLooks, parts.board.state.data.looks ?? PillLooks())
+        .environment(\.symbolLook, parts.settings.symbols)
+    }
+
+    @ViewBuilder
+    private func layout(isWide: Bool) -> some View {
         let state = parts.board.state
         Group {
-            if width != .regular {
+            if !isWide {
                 PhoneLayout(parts: parts, actions: actions)
             } else if state.collector != nil {
                 Browse(parts: parts, actions: actions)
@@ -57,9 +68,6 @@ struct Shell: View {
                 NotPaired(text: Place.now.notPaired, pair: actions.pair)
             }
         }
-        .environment(\.parts, parts)
-        .environment(\.pillLooks, state.data.looks ?? PillLooks())
-        .environment(\.symbolLook, parts.settings.symbols)
     }
 }
 
