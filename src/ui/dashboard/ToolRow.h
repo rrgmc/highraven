@@ -8,9 +8,9 @@ class QMainWindow;
 namespace highraven
 {
 
-// The row along the top of a window: the dashboards' tabs and the buttons. It is the window's one
-// toolbar, so on macOS it is one area with the title bar. It gives way when the window is narrow,
-// instead of hiding behind the toolbar's arrow.
+// The row right over a window's dashboard: the dashboards' tabs and the buttons. It is a toolbar,
+// as the AppToolBar over it is, so on macOS both are one area with the title bar. It gives way when
+// the window is narrow, instead of hiding behind the toolbar's arrow.
 class ToolRow : public QWidget
 {
     Q_OBJECT
