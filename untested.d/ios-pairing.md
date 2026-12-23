@@ -4,4 +4,3 @@
   refused, and split screen, where most iPads give the app no camera. Pairing by a scanned code worked.
 - manual: the question for the local network on a real iPad: Don't Allow with a later change in the settings, and
   pairing by a name. Allow, while pairing by a code, worked.
-- manual: a real iPad that is locked while the app shows, and whether it reads its token again afterwards.
