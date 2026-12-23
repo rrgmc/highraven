@@ -79,15 +79,28 @@ import Testing
         tokens.isLocked = true
         let list = open()
         #expect(list.state.shown?.needsPairing == true)
-        list.readMissingTokens()
+        list.readWhatIsMissing()
         #expect(list.state.shown?.token == nil)
         tokens.isLocked = false
         var changes = 0
         list.onChange { changes += 1 }
-        list.readMissingTokens()
+        list.readWhatIsMissing()
         #expect(list.state.shown?.needsPairing == false)
-        list.readMissingTokens()
+        list.readWhatIsMissing()
         #expect(changes == 1)
+    }
+
+    @Test func aFileThatCannotBeReadNowIsReadLater() throws {
+        try open().add(newlyPaired("1", "Home"))
+        let path = file.path
+        try FileManager.default.setAttributes([.posixPermissions: 0], ofItemAtPath: path)
+        let list = open()
+        #expect(list.state == Collectors(isLoaded: true))
+        #expect(tokens.tokens.count == 1)
+        #expect(throws: (any Error).self) { try list.add(newlyPaired("2", "Desk")) }
+        try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: path)
+        list.readWhatIsMissing()
+        #expect(list.state.all.map(\.name) == ["Home"])
     }
 
     @Test func aNewPrimaryTakesThePlaceOfTheOneThatNamedIt() throws {

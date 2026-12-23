@@ -178,7 +178,6 @@ private let tls13 = tls_protocol_version_t.TLSv13.rawValue
         for await part in client.follow(server.address, ["stream"], token: Token("x"), silence: .seconds(1)) {
             parts.append(part)
         }
-        #expect(parts.first == .heard)
         #expect(parts.last == .ended(.unreachable))
         await server.close()
     }

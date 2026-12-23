@@ -559,7 +559,7 @@ import Testing
         await board.settle()
         #expect(board.state.link == .tokenLost)
         tokens.isLocked = false
-        again.readMissingTokens()
+        again.readWhatIsMissing()
         await board.settle()
         #expect(board.state.link == .closed)
         await end(board)

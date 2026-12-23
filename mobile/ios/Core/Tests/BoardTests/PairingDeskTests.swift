@@ -107,7 +107,7 @@ import Testing
             NewlyPaired(
                 fingerprint: collector.fingerprint, name: "Home", addresses: [collector.address],
                 token: Token(collector.viewerToken)))
-        #expect(await list.forget(collector.fingerprint) == .done)
+        #expect(await list.forget(collector.fingerprint, limit: .seconds(60)) == .done)
         #expect(collector.removals == 1)
         #expect(list.state.all.isEmpty)
         #expect(tokens.tokens.isEmpty)

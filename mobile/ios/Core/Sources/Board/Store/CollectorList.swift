@@ -63,6 +63,8 @@ public final class CollectorList {
 
     @ObservationIgnored private let file: URL
     @ObservationIgnored private let tokens: any TokenKeeper
+    /// The file is there, and could not be read.
+    @ObservationIgnored private var isUnreadable = false
     /// Told after each change, in the same moment.
     @ObservationIgnored private var listeners: [() -> Void] = []
 
@@ -86,22 +88,26 @@ public final class CollectorList {
         // A new installation has no file, and the Keychain may have the tokens of an old one. It is not
         // done for a file that cannot be read now, whose tokens are still good.
         if case .nothing = stored { try? tokens.removeAll(but: []) }
+        if case .unreadable = stored { isUnreadable = true } else { isUnreadable = false }
         if json != nil { try? tokens.removeAll(but: Set(all.map(\.fingerprint))) }
         set(all, shown: Fingerprint(text: json?.text("shown") ?? ""))
     }
 
-    /// For a token that the Keychain did not give, as while the device was locked.
-    public func readMissingTokens() {
+    /// For what could not be read before, as while the device was locked.
+    public func readWhatIsMissing() {
+        if isUnreadable { return load() }
         var all = state.all
         for place in all.indices where all[place].token == nil {
             all[place].token = tokens.token(of: all[place].fingerprint)
         }
-        set(all, shown: state.shown?.fingerprint, isLoaded: state.isLoaded)
+        set(all, shown: state.shown?.fingerprint)
     }
 
     /// Adds one, or takes the place of the entry that it had. A collector that has stepped down for
     /// it leaves the list, and the new one shows if that one did. Otherwise what shows stays.
     public func add(_ new: NewlyPaired) throws {
+        // One that could not be read is not written over: it has the others.
+        if isUnreadable { throw CocoaError(.fileReadNoPermission) }
         let entry = PairedCollector(
             fingerprint: new.fingerprint, name: new.name, addresses: Array(new.addresses.prefix(Self.mostAddresses)),
             token: new.token)
@@ -165,9 +171,9 @@ public final class CollectorList {
         set(all, shown: shown)
     }
 
-    private func set(_ all: [PairedCollector], shown: Fingerprint?, isLoaded: Bool = true) {
+    private func set(_ all: [PairedCollector], shown: Fingerprint?) {
         let next = Collectors(
-            all: all, shown: all.first { $0.fingerprint == shown } ?? all.first, isLoaded: isLoaded)
+            all: all, shown: all.first { $0.fingerprint == shown } ?? all.first, isLoaded: true)
         if next == state { return }
         state = next
         for tell in listeners { tell() }
