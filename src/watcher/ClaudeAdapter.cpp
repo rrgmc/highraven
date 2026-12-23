@@ -99,13 +99,6 @@ constexpr QLatin1StringView kOwnPromptTags[] = {"<task-notification>"_L1};
 // turned off then.
 constexpr bool kStopCountsSubagents = true;
 
-bool isOwnPrompt(const QString &prompt)
-{
-    const QStringView text = QStringView(prompt).trimmed();
-    return std::ranges::any_of(kOwnPromptTags,
-                               [text](QLatin1StringView tag) { return text.startsWith(tag); });
-}
-
 // What still runs of the turn's work and has no events of its own, as a subagent has: a command, a
 // monitor, a workflow. What of it watches CI goes to `watches`, whether anything else is left to
 // `leaves`, and how many subagents run to the result. Nothing more of the list leaves the machine.
@@ -252,6 +245,13 @@ const Agent &claudeAgent()
     return agent;
 }
 
+bool isClaudesOwnPrompt(const QString &prompt)
+{
+    const QStringView text = QStringView(prompt).trimmed();
+    return std::ranges::any_of(kOwnPromptTags,
+                               [text](QLatin1StringView tag) { return text.startsWith(tag); });
+}
+
 QString claudeRemoteId(const QString &remoteSession)
 {
     static const QRegularExpression known(
@@ -337,13 +337,15 @@ std::optional<AgentEvent> readClaudeEvent(const HandOver &handOver)
         event.source = input.value("source"_L1).toString();
         break;
     case EventType::TurnStart:
+        // No hook says that a turn was broken off, so its transcript is looked at (BrokenTurns).
+        read.knownSteps = handOver.at.toMSecsSinceEpoch();
         read.prompt = input.value("prompt"_L1).toString();
         if (const OurSkill skill = ourSkillIn(read.prompt); skill.isOurs) {
             read.report = skill.report;
             read.isForReport = true;
             event.forReport = true;
         }
-        read.isOwnPrompt = isOwnPrompt(read.prompt);
+        read.isOwnPrompt = isClaudesOwnPrompt(read.prompt);
         if (read.isOwnPrompt)
             read.prompt.clear(); // not mine: no title, and nothing for a summary
         if (event.title.isEmpty() && !read.isForReport && !read.isOwnPrompt) {

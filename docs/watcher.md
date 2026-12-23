@@ -124,12 +124,18 @@ Only [an agent that cannot announce an approval](protocol.md#guessed-waits) has 
 
 ### Turns that end without a word
 
-Antigravity says nothing when I cancel a turn, or decline an approval over ACP. Its transcript does, so the watcher looks there (`src/watcher/BrokenTurns`):
+Some agents say nothing when I break a turn off, and the session would seem to work, or to wait for me, until its next event. Their transcripts do say it, so the watcher looks there (`src/watcher/BrokenTurns`):
+
+- **Antigravity:** I cancel a turn, or decline an approval over ACP.
+- **Claude Code:** I press Esc, stop the session in the app, or decline an approval without a word ([what it writes](claude-code.md#a-turn-that-is-broken-off)).
+
+How it looks:
 
 - **Only while a turn is open and silent.** The first look is 3 s after the session's last event, and the next ones each after a tenth of the silence so far, between 3 s and 5 min. A wait of an hour is some 60 looks.
-- **Only at the last line,** and only when the file has changed since the last look. A look has 2 s.
-- **What counts:** a step that was cancelled and is not older than the turn, or the failed step of the very call that nothing was heard of since. A tool that fails is no end. The line has to be 2 s old, since another one may follow it.
+- **Only at the last step,** in the last 256 KB, and only when the file has changed since the last look. For Antigravity that is the last line. Claude Code writes lines of other kinds behind it, so there the search goes back to the last one of the conversation. A look has 2 s.
+- **What counts** for Antigravity: a step that was cancelled and is not older than the turn, or the failed step of the very call that nothing was heard of since. A tool that fails is no end. For Claude Code: the line that says so, when it is not older than the turn's prompt and nothing of the conversation follows it. A command such as `/model` is nothing of the conversation. The line has to be 2 s old, since another one may follow it.
 - The end is a `turn.end` with `cancelled` and the origin `text`. It has the time of that line, and the same ID for the same turn, so one that is sent again after a crash counts once. When the session goes on meanwhile, nothing is sent.
+- **Not known:** whether Claude Code reports the end of the subagents that such a break takes with it. If it does not, the session shows "Background" until the collector [drops them](protocol.md#background).
 
 ### What can block
 

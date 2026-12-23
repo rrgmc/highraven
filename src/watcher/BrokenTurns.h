@@ -21,7 +21,7 @@ struct CachedSession;
 
 // Ends the turns that I broke off, or whose approval I declined, where the agent's hooks say
 // nothing of that and its transcript does (docs/watcher.md, "Turns that end without a word"). It
-// looks only once an open turn is silent, at the last line alone, and ever less often.
+// looks only once an open turn is silent, at its last step alone, and ever less often.
 class BrokenTurns : public QObject
 {
     Q_OBJECT

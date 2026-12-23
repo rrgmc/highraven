@@ -1,0 +1,3 @@
+- linux: `tst_claudesessions` is new, and was run on macOS only.
+- windows: the same. It reads transcripts through `readTranscriptEnd()`, as `tst_antigravitysessions` does.
+- manual: Esc in a real session, in the Desktop app and in a terminal, at an approval too: the board shows it as idle some seconds later, or after a tenth of the silence before it. Also with subagents running, since it is not known whether Claude Code reports their end.
