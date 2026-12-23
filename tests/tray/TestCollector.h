@@ -2,6 +2,7 @@
 
 #include "platform/channel/StopProgram.h"
 #include "platform/core/AppPaths.h"
+#include "support/TestGuard.h"
 #include "support/TestLimits.h"
 #include "tray/CollectorStarter.h"
 
@@ -12,7 +13,8 @@
 #include <utility>
 
 // The real collectors that the app's own code starts in a test. They are made to outlive the app,
-// so nothing ends them when the test runs out of time and exits without its destructors.
+// so nothing else ends them when the test ends without its destructors: when it runs out of time
+// (support/TestLimits.h), is killed or crashes (support/TestGuard.h).
 namespace highraven::testing
 {
 
@@ -45,12 +47,20 @@ inline void endCollectorsWithTheTest(const CollectorStarter &starter)
     QObject::connect(&starter, &QObject::destroyed, [known] { forgetProgram(*known); });
 }
 
+// `paths`, once what is started from now on ends with the test, however that ends. For the first
+// argument of a base class, as OwnCollector starts its collector in its constructor.
+inline const AppPaths &guarded(const AppPaths &paths)
+{
+    guardPrograms();
+    return paths;
+}
+
 // A CollectorStarter for a test.
 class TestStarter : public CollectorStarter
 {
 public:
     TestStarter(const AppPaths &paths, Options options)
-        : CollectorStarter(paths, std::move(options))
+        : CollectorStarter(guarded(paths), std::move(options))
     {
         endCollectorsWithTheTest(*this);
     }

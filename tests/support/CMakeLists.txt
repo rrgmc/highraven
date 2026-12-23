@@ -1,11 +1,19 @@
 # The limits of the waits of every test (TestLimits.h). highraven_add_test links it to each.
-highraven_add_library(highraven_test_limits TestLimits.cpp TestLimits.h)
+# With it the guard that ends what a test started (TestGuard.h).
+highraven_add_library(highraven_test_limits TestLimits.cpp TestLimits.h TestGuard.cpp TestGuard.h)
 target_include_directories(highraven_test_limits PUBLIC ${PROJECT_SOURCE_DIR}/tests)
 target_link_libraries(highraven_test_limits PUBLIC Qt6::Core PRIVATE Qt6::Test)
 if(WIN32)
-    target_sources(highraven_test_limits PRIVATE TestLimits_windows.cpp)
+    target_sources(highraven_test_limits PRIVATE TestLimits_windows.cpp TestGuard_windows.cpp)
 else()
-    target_sources(highraven_test_limits PRIVATE TestLimits_posix.cpp)
+    target_sources(highraven_test_limits PRIVATE TestLimits_posix.cpp TestGuard_posix.cpp)
+    add_executable(highraven_test_guard GuardProgram_posix.cpp GuardMark.h
+        $<IF:$<BOOL:${APPLE}>,GuardMark_mac.cpp,GuardMark_linux.cpp>)
+    target_include_directories(highraven_test_guard PRIVATE ${PROJECT_SOURCE_DIR}/tests)
+    highraven_compile_options(highraven_test_guard)
+    target_compile_definitions(highraven_test_limits PRIVATE
+        HIGHRAVEN_TEST_GUARD="$<TARGET_FILE:highraven_test_guard>")
+    add_dependencies(highraven_test_limits highraven_test_guard)
 endif()
 
 # Time that a test moves itself (VirtualTime.h).

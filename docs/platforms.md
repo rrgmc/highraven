@@ -27,6 +27,7 @@ How the hook and the watcher know the process of an agent, and notice its end (`
 - **On Windows a parent's ID can belong to another process** by now: the system keeps the number and not the process. One that started after its child is not its parent. On macOS and Linux a process whose parent ends gets another, `init` or the like.
 - **A process that has ended can still be there:** on Windows while a program holds its handle, on Linux and macOS until its parent asks how it ended. Its exit code or state says so.
 - **Where nothing tells of the end,** as on Linux where a container forbids `pidfd_open`, the watcher looks every 5 s.
+- **The environment that a process was started with tells what started it,** also once its parent has gone: `/proc/<id>/environ` on Linux, `sysctl` with `KERN_PROCARGS2` on macOS (seen on 27.3). Both give it for the user's own processes. The guard of the tests finds what a killed test left that way (`tests/support/TestGuard.h`).
 - **In a container the IDs are others.** The hook sends the machine's ID and the PID namespace, and a watcher elsewhere takes the process for one that it cannot see.
 
 ## The Desktop app's private folders
