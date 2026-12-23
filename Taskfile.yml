@@ -150,6 +150,12 @@ tasks:
         {{if eq OS "windows"}}cmd /c '.\gradlew.bat'{{else}}./gradlew{{end}}
         {{.CLI_ARGS | default "testDebugUnitTest lintDebug assembleDebug"}}
 
+  ios:
+    desc: 'Test and build the iOS app for the simulator, as CI does (or: task ios -- core, for its rules alone)'
+    platforms: [darwin]
+    cmds:
+      - bash mobile/ios/build.sh {{.CLI_ARGS}}
+
   clang-check:
     desc: "On Windows, find compile errors that else only CI's Linux and macOS jobs report, in what changed (all files: task clang-check -- -DALL=ON)"
     platforms: [windows]

@@ -1,0 +1,6 @@
+build/
+.build/
+.swiftpm/
+xcuserdata/
+# The team that signs.
+/Local.xcconfig

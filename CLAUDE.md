@@ -20,6 +20,7 @@ Qt 6.10.3 comes from `scripts/setup.ps1` or `setup.sh`, into `$QT_ROOT` or `.qt/
 - `master` takes only pull requests, through the merge queue, which needs the check `CI result` (`.github/workflows/ci.yml`). When you add a folder or a file for one system, update its path rules. The repository variables `LARGE_LINUX_RUNNER`, `LARGE_WINDOWS_RUNNER` and `LARGE_MACOS_RUNNER` give the queue and pull requests, except those from forks, larger, dearer runners when `on`; anything else is the standard runner. Warnings are errors. `task format` runs clang-format.
 - `task package` makes the installer. After a change to `cmake/HighRavenPackage*` or `packaging/`, run `packaging/windows/check-setup.ps1` on the Windows one, `packaging/macos/check-package.sh` on the macOS one, and `task linux-package check-linux-package linux-container` for the Linux archives and the container, which works on any system with Docker. After one to the Windows service, ask the user to run `packaging/windows/check-service.ps1`, which needs an administrator. A tag `vX.Y.Z` makes the release (`.github/workflows/release.yml`), on the larger runners unless `RELEASE_LARGE_LINUX_RUNNER`, `RELEASE_LARGE_WINDOWS_RUNNER` or `RELEASE_LARGE_MACOS_RUNNER` is `off`.
 - `task android` tests, lints and builds the Android app in `mobile/android` (Kotlin, Compose), which CI builds only when it or `tests/cases` changes. A change in `tests/cases` runs the C++ tests too.
+- `task ios`, on a Mac with Xcode 27, tests and builds the iOS app in `mobile/ios` (Swift, SwiftUI), which CI builds only when it, `tests/cases` or `resources/icons` changes. `task ios -- core` runs only the tests of its rules, in seconds.
 - `task run -- highraven-collector run` starts a test copy with `--data`.
 
 ### When CI is paused
@@ -28,10 +29,10 @@ The variable `CI_PAUSED` is `on` (`/personal-rules:ci-pause`): `CI result` passe
 
 - On Windows `task test` and `task clang-check`; on a Mac `task test`, and `task sanitize` for the Mac's own code.
 - `task linux -- linux` in Docker, always; also `linux-asan linux-tsan` when the change is in the group `sanitizers` of `ci.yml`.
-- `task android` when `mobile/android` or `tests/cases` changed.
+- `task android` when `mobile/android` or `tests/cases` changed, and on a Mac `task ios` when `mobile/ios`, `tests/cases` or `resources/icons` did.
 - `actionlint` when a workflow changed.
 
-A change to one system's own code needs that system: `*_mac.*`, `*_posix.*` and `scripts/setup.sh` need the Mac. Say in the pull request what was not tested. Before a release, run all of it on the commit to tag.
+A change to one system's own code needs that system: `*_mac.*`, `*_posix.*`, `scripts/setup.sh` and `mobile/ios` need the Mac. Say in the pull request what was not tested. Before a release, run all of it on the commit to tag.
 
 ## Layout
 

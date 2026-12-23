@@ -26,3 +26,6 @@ components:
     language: android
     path: mobile/android
     native: none
+  - name: ios
+    language: ios
+    path: mobile/ios

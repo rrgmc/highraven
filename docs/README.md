@@ -5,7 +5,7 @@ Start with the design, then the milestones. The rest is detail to read when work
 | Document | What |
 |---|---|
 | [install.md](install.md) | installing, upgrading and removing it, the hooks, pairing more computers, a secondary for a laptop or a second home, moving to a new primary |
-| [building.md](building.md) | building and testing it, the Android app, making the installers, the pictures in the README |
+| [building.md](building.md) | building and testing it, the Android and iOS apps, making the installers, the pictures in the README |
 | [design.md](design.md) | the decisions, the apps, several collectors, the UI, security, open questions |
 | [milestones.md](milestones.md) | the order of work, and when each step is done |
 | [protocol.md](protocol.md) | events, session states and their rules, the collector's API and live stream, pairing and tokens |

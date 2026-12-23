@@ -353,7 +353,12 @@ The same as V2 and V3, on the iPad, with [browse](#tablet-browse) and [board](#t
 
 #### The first version for daily use
 
-1. **The project:** an app that opens on Now and Views and says that it is not paired yet, with its icon. `mobile/ios/build.sh` tests `Core` and builds the app for the simulator, unsigned, and `task ios` runs it. CI gets a job on macOS that runs only for this folder, `tests/cases` and `resources/icons`, as the component `ios` in `.github/personal-rules.yml` and `ci.yml`. Its runner has an older Xcode than the Mac here, so the project must build with both, or the job must choose its Xcode.
+1. **The project:** an app that opens on Now and Views and says that it is not paired yet, with its icon. `mobile/ios/build.sh` tests `Core` and builds the app for the simulator, unsigned, and `task ios` runs it. CI has a job on macOS that runs only for this folder, `tests/cases` and `resources/icons`, as the component `ios` in `.github/personal-rules.yml` and `ci.yml`. **Built** (December 2026): it says so on Now and on Views. Not started on a real iPad yet. CI's job has not run either, as CI is paused.
+   - **Xcode:** the job uses GitHub's runner `xcode-27`, as `macos-26` has no Xcode after 26. So the app is made with one main version everywhere. The project's format and the tools of `Core` are those of Xcode 26, with which nobody has built it.
+   - **The app's own tests** are in `HighRavenTests`, and `build.sh` runs them in a simulator that it makes and deletes. The simulator gives the Keychain only to an app with a signature, so `build.sh` signs it without a certificate.
+   - **The tests of `Core`** find `tests/cases` with `SharedCases`, in `Core/Tests/Support`. They also fail when `Meaning` imports more than Foundation and CryptoKit, or `Board` a toolkit for screens.
+   - **The icon** is `AppIcon.icon`, a file of Icon Composer with the shapes of `AppPicture.cpp` as SVG. The system makes its tinted and clear looks.
+   - **The version** comes from `VERSION`, which `version.sh` turns into Xcode's settings. A prerelease has the build number of its version. The whole text, such as 1.2.3-rc.1, is `HighRavenVersion` in the `Info.plist`.
 2. **The meaning:** the wire types, filter, groups, order, texts, links, pairing number, tasks, feed and hours. The tests run every file of `tests/cases`, those of `mobile` too, and refuse a key that they do not know.
 3. **The connection and pairing:** the client that accepts one key, the live stream, the last copy on disk, the scanner, the digits, a typed address, and the list of collectors. From the [checks](platforms.md#ios):
    - both forms of the server trust challenge are answered, the session's and the task's, as `bytes(for:)` uses the second;
