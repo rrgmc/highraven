@@ -2,14 +2,15 @@
 @MainActor
 final class Signal {
     private var isSet = false
-    private var waiting: [Int: CheckedContinuation<Void, Never>] = [:]
+    /// Each is told whether it was set.
+    private var waiting: [Int: CheckedContinuation<Bool, Never>] = [:]
     private var count = 0
 
     func set() {
         isSet = waiting.isEmpty
         let woken = waiting
         waiting = [:]
-        for one in woken.values { one.resume() }
+        for one in woken.values { one.resume(returning: true) }
     }
 
     func clear() { isSet = false }
@@ -22,17 +23,19 @@ final class Signal {
         }
         count += 1
         let number = count
-        await withTaskCancellationHandler {
+        let wasSet = await withTaskCancellationHandler {
             await withCheckedContinuation { continuation in
                 if Task.isCancelled {
-                    continuation.resume()
+                    continuation.resume(returning: false)
                 } else {
                     waiting[number] = continuation
                 }
             }
         } onCancel: {
-            Task { @MainActor in waiting.removeValue(forKey: number)?.resume() }
+            Task { @MainActor in waiting.removeValue(forKey: number)?.resume(returning: false) }
         }
+        // A cancelled one waits for a moment longer, and must not take what is meant for the next.
+        if wasSet && Task.isCancelled { set() }
     }
 
     func wait(atMost limit: Duration) async {
