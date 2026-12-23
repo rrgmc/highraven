@@ -1,6 +1,6 @@
 # Shared cases
 
-What the sessions mean, as files that every app runs: the C++ tests today, then the unit tests of the [Android and iOS apps](../../docs/mobile.md#one-meaning-three-languages), which have their own versions of the same rules. **A rule changes here first:** change or add the case, see it fail, then change the code of each language.
+What the sessions mean, as files that every app runs: the C++ tests, and the unit tests of the [Android and iOS apps](../../docs/mobile.md#one-meaning-three-languages), which have their own versions of the same rules. The iOS app has no rules yet: its tests only find these files. **A rule changes here first:** change or add the case, see it fail, then change the code of each language.
 
 Everything in them is invented. Never put in a real name, title, path, address or host.
 
@@ -110,4 +110,4 @@ The texts are English, with the days and months of British English ("7 Sept"), w
 2. Run the C++ test: `ctest --preset windows -R cases` (or `macos`, `linux`). The files are read when it runs, so there is nothing to build.
 3. For a new kind, a new `text` or a new key, change this file and the test of every language in the same change.
 
-In CI a change of a JSON file here runs the C++ tests and those of the Android app: both on Linux in a pull request, and the C++ on all systems in the merge queue. The folder is in `platforms` of `ci.yml` for that. It must not be in the paths of an app's component, as those build no C++. The one exception is the folder `mobile`, for rules that only the phone apps have, such as the order of the cards on [Now](../../docs/mobile.md#now): no C++ test reads it, so a change there builds no C++. A rule that the desktop gets too moves its cases out of it.
+In CI a change of a JSON file here runs the C++ tests and those of both apps, in a pull request and in the merge queue: the C++ and the Android app on Linux, and the iOS app on macOS. The folder is in `platforms` of `ci.yml` for that. It must not be in the paths of an app's component, as those build no C++. The one exception is the folder `mobile`, for rules that only the phone apps have, such as the order of the cards on [Now](../../docs/mobile.md#now): no C++ test reads it, so a change there builds no C++. It is in the component of the Android app and, as a file counts for one component only, in the group `phone-cases` for the iOS app. A rule that the desktop gets too moves its cases out of it.
