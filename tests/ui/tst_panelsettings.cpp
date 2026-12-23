@@ -287,6 +287,22 @@ private slots:
         live->data().setSymbolLook({});
     }
 
+    void titlesOfOneList()
+    {
+        QVERIFY(live->connect());
+        const PanelSettingsDialog dialog(live->data(), {}, nullptr);
+        auto *title = dialog.findChild<QComboBox *>("titlePlace");
+        QVERIFY(title);
+        QCOMPARE(title->currentText(), "As in Settings (Beside the status)");
+        QVERIFY(!dialog.settings().toJson().contains("title_below"));
+        for (const bool isBelow : {false, true}) {
+            title->setCurrentIndex(isBelow ? 2 : 1);
+            const QJsonObject kept = dialog.settings().toJson();
+            QCOMPARE(kept.value("title_below"), QJsonValue(isBelow));
+            QCOMPARE(SessionListSettings::fromJson(kept).titlesBelow, std::optional(isBelow));
+        }
+    }
+
     // The filter is in two tabs, and each one that has something chosen is marked.
     void tabs()
     {

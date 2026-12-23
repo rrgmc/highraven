@@ -271,6 +271,7 @@ SessionListSettings SessionListSettings::fromJson(const QJsonObject &json)
     settings.times = json.value("times"_L1).toBool(settings.times);
     settings.symbols = {choiceAt(json, "state_as_circle"_L1),
                         choiceAt(json, "status_as_square"_L1)};
+    settings.titlesBelow = choiceAt(json, "title_below"_L1);
     // Once a switch hid the ended ones. Now the filter alone says it, and lets in the same.
     if (const QString ended = highraven::toText(SessionState::Ended);
         !json.value("ended"_L1).toBool(true) && !settings.filter.state.exclude.contains(ended))
@@ -300,6 +301,7 @@ QJsonObject SessionListSettings::toJson() const
     json.insert("times"_L1, times);
     putChoice(json, "state_as_circle"_L1, symbols.state);
     putChoice(json, "status_as_square"_L1, symbols.status);
+    putChoice(json, "title_below"_L1, titlesBelow);
     json.remove("ended"_L1); // see fromJson()
     json.insert("archived"_L1, archived);
     if (collapsed.isEmpty())

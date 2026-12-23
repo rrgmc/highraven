@@ -132,6 +132,14 @@ void CollectorData::setSymbolLook(const SymbolLook &look)
     emit symbolLookChanged();
 }
 
+void CollectorData::setTitlesBelow(bool areBelow)
+{
+    if (areBelow == m_titlesBelow)
+        return;
+    m_titlesBelow = areBelow;
+    emit titlesBelowChanged();
+}
+
 QString CollectorData::whyCopied() const
 {
     return isCopy()

@@ -1091,7 +1091,10 @@ private slots:
         const auto *delegate = qobject_cast<RowDelegate *>(list()->itemDelegate());
         const RowStyle &style = delegate->styleOf(*list());
         bool hasTime = false;
-        for (int width = 120; width < 900; width += 20) {
+        for (int at = 120; at < 1680; at += 20) {
+            const bool isBelow = at >= 900; // the same widths again, with the titles below
+            const int width = isBelow ? at - 780 : at;
+            live->data().setTitlesBelow(isBelow);
             for (int row = 0; row < list()->model()->rowCount(); ++row) {
                 const QModelIndex index = list()->model()->index(row, 0);
                 const RowDrawing drawing = delegate->arrange(index, width, width, style);

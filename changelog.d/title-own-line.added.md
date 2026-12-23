@@ -1,0 +1,1 @@
+- The session lists can show the title on a line of its own, under the status, so that all titles start in the same place: with **File > Settings…** for all lists, or in the tab **View** of the settings of one list.

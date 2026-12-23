@@ -59,18 +59,17 @@ QCheckBox *PanelSettingsDialog::addSwitch(CardForm *form, const QString &text, c
     return box;
 }
 
-QComboBox *PanelSettingsDialog::addSymbolChoice(CardForm *form, const QString &title,
-                                                const QString &name, const QString &symbol,
-                                                bool isSymbolInAll, std::optional<bool> chosen)
+QComboBox *PanelSettingsDialog::addChoice(CardForm *form, const QString &title, const QString &name,
+                                          const QString &off, const QString &on, bool isOnInAll,
+                                          std::optional<bool> chosen)
 {
     auto *box = new QComboBox(form);
     box->setObjectName(name);
     box->setAttribute(Qt::WA_LayoutUsesWidgetRect); // in line with the groups
-    const QString label = tr("Label");
     // Its data is the choice, and none for the first.
-    box->addItem(tr("As in Settings (%1)").arg(isSymbolInAll ? symbol : label));
-    box->addItem(label, false);
-    box->addItem(symbol, true);
+    box->addItem(tr("As in Settings (%1)").arg(isOnInAll ? on : off));
+    box->addItem(off, false);
+    box->addItem(on, true);
     box->setCurrentIndex(chosen ? (*chosen ? 2 : 1) : 0);
     box->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
     box->setToolTip(tr("In this list alone. File > Settings has it for every list."));
@@ -187,11 +186,13 @@ void PanelSettingsDialog::addView()
                                          "ended ones after them, whatever the list is sorted "
                                          "by."));
         const SymbolLook &inAll = m_collector.symbolLook();
-        m_stateLook = addSymbolChoice(form, tr("State as"), u"stateLook"_s, tr("Coloured circle"),
-                                      inAll.state, m_settings.symbols.state);
-        m_statusLook =
-            addSymbolChoice(form, tr("Status as"), u"statusLook"_s, tr("Coloured square"),
-                            inAll.status, m_settings.symbols.status);
+        m_stateLook = addChoice(form, tr("State as"), u"stateLook"_s, tr("Label"),
+                                tr("Coloured circle"), inAll.state, m_settings.symbols.state);
+        m_statusLook = addChoice(form, tr("Status as"), u"statusLook"_s, tr("Label"),
+                                 tr("Coloured square"), inAll.status, m_settings.symbols.status);
+        m_titlePlace = addChoice(form, tr("Session titles"), u"titlePlace"_s,
+                                 tr("Beside the status"), tr("On a line of its own"),
+                                 m_collector.areTitlesBelow(), m_settings.titlesBelow);
         m_tasks =
             addSwitch(form, tr("Show the step a session works on"), u"tasks"_s, m_settings.tasks);
         m_summaries = addSwitch(form, tr("Show summaries"), u"summaries"_s, m_settings.summaries);
@@ -413,6 +414,7 @@ SessionListSettings PanelSettingsDialog::settings() const
             return choice.isValid() ? std::optional(choice.toBool()) : std::nullopt;
         };
         settings.symbols = {chosen(m_stateLook), chosen(m_statusLook)};
+        settings.titlesBelow = chosen(m_titlePlace);
         settings.archived = m_archived->isChecked();
     }
     return settings;
