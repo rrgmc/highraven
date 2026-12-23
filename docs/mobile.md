@@ -405,6 +405,13 @@ Done when every shared case passes; when Now and "By project" show on the iPad w
 #### The rest
 
 7. **Changing a session:** Archive with its Undo, Category, and **Customize Pills**, in the menu and with a long press.
+
+   **Built** (December 2026): [as described above](#a-session). The rules are in `Core`: `SessionMarks`, which has the names of Android's, `SessionMenu` and `PillForm`. The menu is in `UI/SessionMenu.swift`, and its pages are in `MenuSheet.swift` and `PillPage.swift`. The rules and the connection were tried on a Mac against a real collector with invented sessions: each change arrived and came back, and with the collector stopped each one failed and said so. The pages were drawn by the app's tests. Nobody has used the menu by hand yet, neither in a simulator nor on the iPad.
+   - **The menu is the system's,** for a long press and for the button in the details. VoiceOver has the same lines as actions of the row, while there is a connection.
+   - **Category and Customize Pills open a page,** as a menu has no room for what they say. `MenuDesk` has the page that is open, so it stays when the layout changes. It closes when another collector shows or a session is opened.
+   - **Customize Pills** goes back to the list of the session's pills after Save, so that several can be changed. A refusal is said on the page, and what was chosen stays.
+   - **The message after a change** is the app's own, as iOS has none: 10 seconds at the bottom of the page, and with VoiceOver until it is closed.
+   - **A list holds still** while one of its menus is open, as under a finger (`Touch`).
 8. **Views of one's own:** adding, renaming, moving, duplicating and deleting them, with the form for the sessions' filter, groups and order. In browse they are in the first column.
 9. **The other types:** activity, notifications and hours, each with its settings.
 10. **Board,** with its setting that keeps the screen on. Then an hour each with the board open and still, with the board open and sessions changing, and with the screen on without the app, for the charge that each costs. When the app costs much more than the screen alone, that is fixed before V4 is done.
