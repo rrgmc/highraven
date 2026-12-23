@@ -3,6 +3,7 @@
 #include "protocol/Category.h"
 #include "protocol/NoticeRules.h"
 #include "protocol/NtfyAddress.h"
+#include "protocol/PillLook.h"
 #include "protocol/Rules.h"
 #include "protocol/Time.h"
 
@@ -43,6 +44,7 @@ struct SharedSettings {
     std::optional<Copy> copy;            // a secondary's alone
     Categories categories;               // as GET /categories gives them
     QMap<QString, QString> accountNames; // by the account's ID
+    PillLooks looks;                     // of the pills, as GET /looks gives them
     Rules rules;
     NoticeRules notices; // "notify"
     NtfyAddress ntfy;    // never with its token

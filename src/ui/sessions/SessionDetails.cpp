@@ -187,10 +187,12 @@ SessionDetails::SessionDetails(CollectorData &collector, const QString &session,
         else
             refresh();
     });
-    connect(&collector, &CollectorData::categoriesChanged, this, [this] {
+    const auto showAgain = [this] {
         if (m_known)
             show(m_known);
-    });
+    };
+    connect(&collector, &CollectorData::categoriesChanged, this, showAgain);
+    connect(&collector, &CollectorData::looksChanged, this, showAgain);
     connect(&collector, &CollectorData::terminalAnswered, this,
             [this](const QString &about, const QString &message) {
                 if (about != m_session)
@@ -198,10 +200,7 @@ SessionDetails::SessionDetails(CollectorData &collector, const QString &session,
                 m_terminalNote->setText(message);
                 m_terminalNote->show();
             });
-    connect(&collector, &CollectorData::clockTicked, this, [this] {
-        if (m_known)
-            show(m_known);
-    });
+    connect(&collector, &CollectorData::clockTicked, this, showAgain);
     refresh();
 }
 
@@ -250,6 +249,16 @@ QWidget *SessionDetails::makeHeader()
     m_tags->setObjectName(u"sessionTags"_s);
     column->addWidget(m_tags);
     m_fields = new PartsWidget(header);
+    m_fields->setObjectName(u"sessionFields"_s);
+    m_fields->setContextMenuPolicy(Qt::CustomContextMenu);
+    connect(m_fields, &QWidget::customContextMenuRequested, this, [this](const QPoint &position) {
+        if (!m_known)
+            return;
+        QMenu menu(this);
+        SessionCommands::addLooks(&menu, m_data, FieldPills::fieldsOf(m_known->session));
+        if (!menu.isEmpty())
+            menu.exec(m_fields->mapToGlobal(position));
+    });
     column->addWidget(m_fields);
     m_header->addLayout(column, 1);
 
@@ -291,8 +300,6 @@ QWidget *SessionDetails::makeHeader()
             return;
         SessionCommands::addCategory(menu, m_data, {m_known});
         SessionCommands::addProjectCategory(menu, m_data, m_known->session.project);
-        menu->addSeparator();
-        SessionCommands::addManage(menu, m_data);
     });
     commands->addWidget(m_categoryButton);
     m_archiveButton = new CommandButton(CommandButton::Kind::Plain, header);
@@ -580,11 +587,11 @@ void SessionDetails::show(const SessionPointer &known)
         return drawing;
     });
     const std::vector<SessionField> fields = FieldPills::fieldsOf(session);
-    m_fields->setArrange([fields](int width, const RowStyle &style) {
+    m_fields->setArrange([fields, looks = m_data.looks()](int width, const RowStyle &style) {
         RowDrawing drawing;
         drawing.height = style.lineHeight();
         RowLine line(drawing, style, 0, width, 0, drawing.height);
-        FieldPills::add(line, fields);
+        FieldPills::add(line, fields, looks);
         return drawing;
     });
 

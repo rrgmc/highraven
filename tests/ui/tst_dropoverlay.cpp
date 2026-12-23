@@ -178,6 +178,14 @@ private slots:
         QVERIFY(!send<QDragMoveEvent>(view.get(), at, mime.get()));
         send<QDropEvent>(view.get(), at, mime.get());
         QCOMPARE(spy.count(), 2);
+
+        // Unless it is unlocked for it.
+        connect(view.get(), &LayoutView::draggedOverLocked, this,
+                [this] { view->setEditMode(true); });
+        send<QDragEnterEvent>(view.get(), at, mime.get());
+        QVERIFY(overlay->isVisible());
+        send<QDropEvent>(view.get(), at, mime.get());
+        QCOMPARE(spy.count(), 3);
     }
 
     // A panel that takes drags itself does not keep one of ours from the overlay. Other drags still

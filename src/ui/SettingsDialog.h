@@ -43,6 +43,8 @@ private:
     QCheckBox *m_minimise = nullptr;
     QCheckBox *m_startAtSignIn = nullptr;
     QKeySequenceEdit *m_key = nullptr;
+    QCheckBox *m_stateAsCircle = nullptr;
+    QCheckBox *m_statusAsSquare = nullptr;
     QCheckBox *m_notify = nullptr;
     QCheckBox *m_onlyInUse = nullptr;
     QLineEdit *m_machines = nullptr;

@@ -184,7 +184,7 @@ void ReplayTest::initTestCase()
 {
     const QString real = qEnvironmentVariable("HIGHRAVEN_REPLAY_LOG");
     m_isReal = !real.isEmpty();
-    m_log = readLog(m_isReal ? real : QFINDTESTDATA("fixtures/replay.jsonl"));
+    m_log = readLog(m_isReal ? real : QStringLiteral(HIGHRAVEN_REPLAY_FIXTURES "/replay.jsonl"));
     QVERIFY(!m_log.isEmpty());
     const auto newest = std::max_element(
         m_log.begin(), m_log.end(), [](const Event &a, const Event &b) { return a.time < b.time; });
@@ -238,7 +238,7 @@ void ReplayTest::tellsWhatIsExpected()
     TestBoard board({}, QTimeZone::UTC, noNotices());
     board->apply(m_log); // as one batch, which is one more way to arrive
     QCOMPARE(settled(board), m_expected);
-    QFile file(QFINDTESTDATA("fixtures/replay.expected.txt"));
+    QFile file(QStringLiteral(HIGHRAVEN_REPLAY_FIXTURES "/replay.expected.txt"));
     QVERIFY(file.open(QIODevice::ReadOnly | QIODevice::Text));
     const QStringList expected = QString::fromUtf8(file.readAll()).split(u'\n');
     const QStringList got = told(board).split(u'\n');

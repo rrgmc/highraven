@@ -12,6 +12,8 @@ class QToolButton;
 namespace highraven
 {
 
+class EditBar;
+
 // The commands on the dashboard that a window shows, for its menus and for its row of buttons. The
 // main window and every detached one has a set of its own, so a key acts in the window that has it.
 class DashboardActions : public QObject
@@ -36,9 +38,11 @@ public:
     QAction *duplicate() const { return m_duplicate; }
     QAction *exportFile() const { return m_export; }
 
-    // The buttons for the end of the tool row: the collector, the last notifications, those for
-    // editing, shown while the dashboard is unlocked, the dashboard's filter, and the lock.
+    // The buttons for the end of the tool row: the collector, the last notifications, the
+    // dashboard's filter, and the pencil that turns editing on and off.
     QWidget *makeButtons(QWidget *parent);
+    // For the place above the dashboard. Shown while its layout is being edited.
+    QWidget *makeEditBar(QWidget *parent);
 
 signals:
     // The main window makes the copy, as it shows it.
@@ -72,7 +76,7 @@ private:
     QAction *m_duplicate = nullptr;
     QAction *m_export = nullptr;
     QMenu *m_layouts = nullptr;
-    QWidget *m_editButtons = nullptr;
+    EditBar *m_editBar = nullptr;
     QToolButton *m_addButton = nullptr;
 };
 

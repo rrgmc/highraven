@@ -68,6 +68,11 @@ DashboardPage::DashboardPage(const DashboardServices &services, const QString &d
         m_view->setEditMode(unlocked);
     });
 
+    // Editing goes with a panel that is dragged here. Such a drag starts only from a dashboard that
+    // is being edited.
+    connect(m_view, &LayoutView::draggedOverLocked, this,
+            [this] { m_services.locks.setUnlocked(m_dashboard, true); });
+
     connect(m_factory.get(), &PanelCellFactory::panelPicked, this,
             [this](QWidget *cell, const QString &type) {
                 m_focused = cell;

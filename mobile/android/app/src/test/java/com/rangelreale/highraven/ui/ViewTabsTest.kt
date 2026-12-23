@@ -16,6 +16,7 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -23,6 +24,7 @@ import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
@@ -136,6 +138,9 @@ class ViewTabsTest {
         compose.onNode(hasText(choice) and SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Not chosen")).performClick()
     }
 
+    private fun formTab(name: String) =
+        compose.onNode(hasText(name) and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab)).performScrollTo()
+
     private fun openForm() = compose.onNodeWithContentDescription("Filter and groups").performClick()
     private fun back() = compose.onNodeWithContentDescription("Back").performClick()
 
@@ -203,7 +208,7 @@ class ViewTabsTest {
         val edit = tab("Third").can().getValue("Filter and groups")
         compose.runOnIdle { edit() }
         compose.onNodeWithText("Third").assertIsDisplayed()
-        compose.onNodeWithText("Sort by").assertExists()
+        compose.onNodeWithText("Show archived sessions").assertExists()
     }
 
     @Test
@@ -250,6 +255,8 @@ class ViewTabsTest {
         show()
         compose.onNodeWithText("Change the filter…").performClick()
         compose.onNodeWithText("This shows 0 sessions").assertIsDisplayed()
+        formTab("State").assert(hasContentDescription("Filters by something here").not())
+        formTab("Project and machine").assert(hasContentDescription("Filters by something here")).performClick()
         val gone = compose.onNodeWithContentDescription("attic, which no session has now").performScrollTo()
         compose.onNodeWithText("With a broken outline", substring = true).assertExists()
         repeat(2) { gone.performClick() }
@@ -263,8 +270,10 @@ class ViewTabsTest {
         row("desk").performClick()
         assertEquals(listOf("desk"), settings(0).filter.machine.exclude)
         compose.onNodeWithText("This shows 1 session").assertIsDisplayed()
+        formTab("State").performClick()
         choose("Last active", "Last 4 h")
         assertEquals(4L, settings(0).filter.maxAge.toHours())
+        formTab("State").assert(hasContentDescription("Filters by something here"))
         row("Clear the filter").performClick()
         assertEquals(SessionFilter(), settings(0).filter)
         row("Clear the filter").assertIsNotEnabled()
@@ -274,6 +283,9 @@ class ViewTabsTest {
     fun theGroupsTheOrderAndTheSwitchesAreThoseOfTheDesktop() {
         show()
         openForm()
+        row("Show archived sessions").assertIsOff().performClick()
+        assertTrue(settings(0).archived)
+        formTab("View").performClick()
         choose("Group by", "Machine")
         assertEquals(listOf(GroupLevel.Machine), settings(0).group)
         choose("Level 2 of the groups", "then Project")
@@ -299,8 +311,8 @@ class ViewTabsTest {
             "Show summaries" to { it.summaries },
             "Show repositories and branches" to { it.repositories },
             "Show pull requests and checks" to { it.pulls },
-            "Show ended sessions" to { it.ended },
-            "Show archived sessions" to { it.archived },
+            "Show the context size" to { it.context },
+            "Show the last activity" to { it.times },
         )
         for ((name, of) in switches) {
             val was = of(settings(0))

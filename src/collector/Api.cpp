@@ -266,8 +266,9 @@ qint64 idIn(const QJsonValue &value)
 
 // Whether the request changes what a secondary copies from its primary (docs/one-app.md, "What is
 // copied"): the categories with their order and colours, the projects' defaults, the names of the
-// accounts, the tokens for GitHub and GitLab, `rules` and `notify`. Not ntfy, which is no copy, and
-// not the marks of a session, its archive and category. Only reading is left of them.
+// accounts, the looks of the pills, the tokens for GitHub and GitLab, `rules` and `notify`. Not
+// ntfy, which is no copy, and not the marks of a session, its archive and category. Only reading is
+// left of them.
 bool changesCopied(const HttpRequest &request)
 {
     if (request.method == "GET")
@@ -275,7 +276,7 @@ bool changesCopied(const HttpRequest &request)
     const QString &path = request.path;
     if (path == "/categories"_L1 || path.startsWith("/categories/"_L1) ||
         path.startsWith("/projects/"_L1) || path.startsWith("/accounts/"_L1) ||
-        path == "/forges/tokens"_L1 || path.startsWith("/forges/tokens/"_L1))
+        path == "/looks"_L1 || path == "/forges/tokens"_L1 || path.startsWith("/forges/tokens/"_L1))
         return true;
     if (path == "/settings"_L1 && request.method == "PUT") {
         const QJsonObject body = QJsonDocument::fromJson(request.body).object();
@@ -578,6 +579,8 @@ HttpResponse Api::route(const HttpRequest &request, const Access &access)
         return categoryRoute(request);
     if (path == "/accounts"_L1 || path.startsWith("/accounts/"_L1))
         return accountRoute(request);
+    if (path == "/looks"_L1)
+        return looksRoute(request);
     if (path.startsWith("/projects/"_L1))
         return projectRoute(request);
     if (path == "/machines"_L1 || path.startsWith("/machines/"_L1))
@@ -896,6 +899,20 @@ HttpResponse Api::accountRoute(const HttpRequest &request)
                                    m_board.setAccountName(*id, *name);
                                    return nothing();
                                }}});
+}
+
+HttpResponse Api::looksRoute(const HttpRequest &request)
+{
+    return byMethod(request,
+                    {{"GET", [&] { return json({{"looks"_L1, m_board.looks().toJson()}}); }},
+                     {"PUT", [&] {
+                          QString error;
+                          const auto chosen = ChosenLook::fromJson(bodyOf(request), error);
+                          if (!chosen)
+                              refuse(error);
+                          m_board.setLook(*chosen);
+                          return nothing();
+                      }}});
 }
 
 HttpResponse Api::projectRoute(const HttpRequest &request)

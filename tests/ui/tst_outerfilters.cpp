@@ -4,6 +4,7 @@
 #include "ui/AppToolBar.h"
 #include "ui/MainWindow.h"
 #include "ui/dashboard/DashboardStore.h"
+#include "ui/dashboard/DashboardTabBar.h"
 #include "ui/data/PanelSettings.h"
 #include "ui/panels/ActivityPanel.h"
 #include "ui/panels/SessionListPanel.h"
@@ -12,15 +13,19 @@
 #include "ui/style/MessageView.h"
 
 #include <QCheckBox>
+#include <QContextMenuEvent>
 #include <QDialog>
 #include <QDialogButtonBox>
 #include <QJsonArray>
 #include <QJsonObject>
 #include <QLineEdit>
+#include <QMenu>
 #include <QPushButton>
 #include <QTemporaryDir>
 #include <QTest>
 #include <QToolButton>
+
+#include <algorithm>
 
 using namespace highraven;
 using namespace highraven::testing;
@@ -96,8 +101,7 @@ private slots:
         popup->close();
 
         QCOMPARE(sessions()->settings(), before);
-        QCOMPARE(sessions()->saved(), QJsonObject());
-        QCOMPARE(activity->saved(), QJsonObject());
+        QCOMPARE(activity->settings(), FilterSettings().toJson());
         QVERIFY(filterButton()->toolTip().contains("not example/shop"));
 
         // With the panel's own filter, only what both let in.
@@ -143,16 +147,22 @@ private slots:
         window->putBack(dashboard);
     }
 
-    // The buttons lose their names before the search goes out of sight.
+    // The buttons lose their names before the search goes out of sight. The widths come from the
+    // toolbar's own, as the text is much wider on some systems.
     void quickFiltersInANarrowWindow()
     {
+        auto *bar = window->findChild<AppToolBar *>();
         auto *button = window->findChild<QToolButton *>("quickFilter-status");
-        auto *field = window->findChild<AppToolBar *>()->searchField();
-        QVERIFY(button->isVisible() && field->isVisible());
+        const auto *filters = button->parentWidget();
+        auto *field = bar->searchField();
+        const int wide = bar->sizeHint().width();
+        window->resize(std::max(wide + 20, 1500), 600);
 #ifndef Q_OS_MACOS // icons only
-        QCOMPARE(button->toolButtonStyle(), Qt::ToolButtonTextBesideIcon);
+        QTRY_COMPARE(button->toolButtonStyle(), Qt::ToolButtonTextBesideIcon);
 #endif
-        window->resize(760, 600);
+        QVERIFY(button->isVisible() && field->isVisible());
+        const int names = filters->sizeHint().width() - filters->minimumSizeHint().width();
+        window->resize(wide - names - 100, 600); // the search gives up the 100
         QTRY_COMPARE(button->toolButtonStyle(), Qt::ToolButtonIconOnly);
         QVERIFY(button->isVisible() && field->isVisible());
         QVERIFY(window->rect().contains(field->mapTo(window.get(), field->rect().bottomRight())));
@@ -175,7 +185,7 @@ private slots:
         QCOMPARE(window->store().find(id)->filter, only("project", "example/site")["filter"]);
         QCOMPARE(titles(), (QStringList{"example/site", "Third"}));
         QVERIFY(button->toolTip().contains("example/site"));
-        QCOMPARE(sessions()->saved(), QJsonObject());
+        QCOMPARE(sessions()->settings(), SessionListSettings().toJson());
 
         // On top of it, a panel's own.
         sessions()->setSettings(only("project", "example/shop"));
@@ -196,23 +206,47 @@ private slots:
         QVERIFY(window->current() != id);
         QVERIFY(window->store().find(window->current())->filter.isEmpty());
         QVERIFY(!button->toolTip().contains("example/site"));
+
+        // Its own filter opens from the menu of its tab too, and that tab stays behind.
+        auto *tabs = window->findChild<DashboardTabBar *>();
+        const QPoint at = tabs->tabRect(tabs->indexOf(id)).center();
+        QContextMenuEvent event(QContextMenuEvent::Mouse, at, tabs->mapToGlobal(at));
+        QApplication::sendEvent(tabs, &event);
+        auto *menu = tabs->findChild<QMenu *>("dashboardTabMenu");
+        QVERIFY(menu);
+        QString chosen;
+        inDialog("dashboardFilterDialog", [&](QWidget *dialog) {
+            chosen = chipOf(dialog, "example/site")->choice() == ValueChip::Choice::Only
+                         ? "example/site"
+                         : "another";
+            chipOf(dialog, "laptop")->click();
+            dialog->findChild<QDialogButtonBox *>()->button(QDialogButtonBox::Ok)->click();
+        });
+        for (QAction *action : menu->actions()) {
+            if (action->text() == "Dashboard Filter...")
+                action->trigger();
+        }
+        menu->close();
+        QTRY_VERIFY(!chosen.isEmpty());
+        QCOMPARE(chosen, QStringLiteral("example/site"));
+        QTRY_VERIFY(window->store().find(id)->filter.contains("machine"));
+        QVERIFY(window->store().find(window->current())->filter.isEmpty());
     }
 
     void theSwitchInThePanelsForm()
     {
         const SessionListSettings list;
-        const PanelSettingsDialog ofList(live->data(), list, list, nullptr);
+        const PanelSettingsDialog ofList(live->data(), list, nullptr);
         auto *follows = ofList.findChild<QCheckBox *>("dashboardFilter");
         QVERIFY(follows && follows->isChecked());
         QVERIFY(!ofList.settings().toJson().contains("dashboard_filter"));
         follows->click();
-        QVERIFY(!ofList.findChild<QWidget *>("notSaved")->isHidden());
         const QJsonObject kept = ofList.settings().toJson();
         QCOMPARE(kept.value("dashboard_filter"), QJsonValue(false));
         QVERIFY(!SessionListSettings::fromJson(kept).usesDashboardFilter);
 
         const FilterSettings without = FilterSettings::fromJson({{"dashboard_filter", false}});
-        const PanelSettingsDialog ofFeed(live->data(), without, without, {}, nullptr);
+        const PanelSettingsDialog ofFeed(live->data(), without, {}, nullptr);
         QVERIFY(!ofFeed.findChild<QCheckBox *>("dashboardFilter")->isChecked());
         QCOMPARE(ofFeed.filterSettings().toJson(), without.stored);
     }

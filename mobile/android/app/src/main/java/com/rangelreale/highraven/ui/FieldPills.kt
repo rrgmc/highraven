@@ -14,52 +14,76 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.rangelreale.highraven.R
+import com.rangelreale.highraven.meaning.PillLook
+import com.rangelreale.highraven.meaning.PillLooks
 
 /** What a session belongs to, in the desktop's colours (`rowcolours` in src/ui/rows/RowDrawing.h). */
-internal enum class Field(val colour: Color, @param:DrawableRes val icon: Int, @param:StringRes val spoken: Int) {
-    Project(Color(0xFF3B82F6), R.drawable.ic_project, R.string.project_spoken),
-    Machine(Color(0xFF14A092), R.drawable.ic_machine, R.string.machine_spoken),
-    Account(Color(0xFFA855F7), R.drawable.ic_account, R.string.account_spoken),
+internal enum class Field(
+    /** What the collector calls it. */
+    val wire: String,
+    val colour: Color,
+    @param:DrawableRes val icon: Int,
+    @param:StringRes val spoken: Int,
+) {
+    Project("project", Color(0xFF3B82F6), R.drawable.ic_project, R.string.project_spoken),
+    Machine("machine", Color(0xFF14A092), R.drawable.ic_machine, R.string.machine_spoken),
+    Account("account", Color(0xFFA855F7), R.drawable.ic_account, R.string.account_spoken),
 }
 
-/** Quieter than a badge: it names something, and says nothing of how it goes. Nothing for an empty [text]. */
+/** How the pills below look, as the shown collector has it (docs/pills.md). */
+internal val LocalPillLooks = compositionLocalOf { PillLooks() }
+
+/**
+ * Quieter than a badge: it names something, and says nothing of how it goes. Nothing for an empty
+ * [text]. TalkBack says the full name, whatever the [look] shows.
+ */
 @Composable
-internal fun FieldPill(field: Field, text: String) {
+internal fun FieldPill(field: Field, text: String, look: PillLook = LocalPillLooks.current.of(field.wire, text)) {
     if (text.isEmpty()) return
     val isDark = isSystemInDarkTheme()
     val ink = MaterialTheme.colorScheme.onSurface
     val spoken = stringResource(field.spoken, text)
+    val label = look.labelFor(text)
+    val fill = field.colour.copy(alpha = if (isDark) 0.16f else 0.08f)
+    val shape = Modifier
+        .background(fill, CircleShape)
+        .border(1.dp, field.colour.copy(alpha = 0.5f), CircleShape)
+        .padding(horizontal = 8.dp, vertical = 2.dp)
     Row(
-        Modifier
-            .background(field.colour.copy(alpha = if (isDark) 0.16f else 0.08f), CircleShape)
-            .border(1.dp, field.colour.copy(alpha = 0.5f), CircleShape)
-            .padding(horizontal = 8.dp, vertical = 2.dp),
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        if (label.isEmpty()) shape.clearAndSetSemantics { contentDescription = spoken } else shape,
+        horizontalArrangement = Arrangement.spacedBy(if (label.isEmpty()) 0.dp else 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(
-            painterResource(field.icon),
-            contentDescription = null,
-            // It grows with the text.
-            Modifier.size(with(LocalDensity.current) { 12.sp.toDp() }),
-            tint = lerp(field.colour, ink, if (isDark) 0.45f else 0.25f),
-        )
+        // It grows with the text.
+        val size = Modifier.size(with(LocalDensity.current) { 12.sp.toDp() })
+        val tint = lerp(field.colour, ink, if (isDark) 0.45f else 0.25f)
+        // Until the set is read, and for one that only a newer version has, the field's own.
+        val chosen = iconLibrary(look.icon.isNotEmpty())?.find(look.icon)
+        if (chosen != null) {
+            PillIcon(chosen, colourOf(chosen, tint, fill.compositeOver(MaterialTheme.colorScheme.surface)), size)
+        } else {
+            Icon(painterResource(field.icon), contentDescription = null, size, tint = tint)
+        }
+        // Without a name it is as high as the others.
         Text(
-            text,
-            Modifier.weight(1f, fill = false).semantics { contentDescription = spoken },
+            label,
+            if (label.isEmpty()) Modifier else Modifier.weight(1f, fill = false).semantics { contentDescription = spoken },
             color = ink,
             style = MaterialTheme.typography.labelMedium,
             maxLines = 1,

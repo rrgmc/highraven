@@ -2745,7 +2745,7 @@
       "expected": {"count": 2, "needs_input": 0, "list": ["a", "b"]}
     },
     {
-      "name": "filter: the switch for the ended ones",
+      "name": "filter: the switch for the ended ones, which older versions saved",
       "input": {
         "now": "2026-12-18T12:00:00.000Z",
         "settings": {"group": [], "order": "last_activity", "ended": false},
@@ -2801,7 +2801,7 @@
       "expected": {"count": 4, "needs_input": 0, "list": ["a", "b", "c", "d"]}
     },
     {
-      "name": "filter: the switch counts beside the filter",
+      "name": "filter: that switch counts beside the filter",
       "input": {
         "now": "2026-12-18T12:00:00.000Z",
         "settings": {"group": [], "order": "last_activity", "ended": false, "filter": {"state": {"include": ["ended"]}}},
