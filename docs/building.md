@@ -29,13 +29,15 @@ The APK is then `app/build/outputs/apk/debug/app-debug.apk`.
 
 ## The iOS app
 
-It is in `mobile/ios`, for iPhone and iPad with iOS 17 or later. It shows only Now and Views so far, and cannot be paired yet. It needs a Mac with Xcode 27. `task ios` tests its rules on the Mac, builds the app for the simulator, and runs the app's own tests in a simulator that it makes and deletes. Without go-task, run `mobile/ios/build.sh`. `task ios -- core` runs only the tests of the rules.
+It is in `mobile/ios`, for iPhone and iPad with iOS 17 or later. It can be paired with a collector, and shows only the number of its sessions so far. It needs a Mac with Xcode 27. `task ios` tests its rules and its connection on the Mac, builds the app for the simulator, and runs the app's own tests in a simulator that it makes and deletes. Without go-task, run `mobile/ios/build.sh`. `task ios -- core` runs only the tests on the Mac.
 
 To run it, open `mobile/ios/HighRaven.xcodeproj` in Xcode. For a real device, Xcode needs a team that signs: make `mobile/ios/Local.xcconfig`, which git ignores, with this line, and the ID of your own team.
 
 ```
 DEVELOPMENT_TEAM = <your team's ID>
 ```
+
+To look at a page without a collector, start a debug build with `-sample <name>`, such as `-sample compare`. The names are in `HighRaven/UI/Sample.swift`.
 
 The project follows its folders, so a new file does not change it. Its settings are in `Config.xcconfig`, and what the system reads of the app is in `Info.plist`. Both are beside the project. `xcrun swift format --in-place --recursive Core HighRaven HighRavenTests` in `mobile/ios` formats the code.
 
