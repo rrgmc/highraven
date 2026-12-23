@@ -1,0 +1,2 @@
+- ios: the app was built and its rule tests passed, but the app's own tests did not run: `HighRavenTests`, of which `SessionTextsTests` and `ScreensTests` see this change.
+- manual: "Left to finish" on Now, on a real phone and on an iPad.
