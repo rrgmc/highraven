@@ -1,0 +1,41 @@
+// The settings of the app and its tests. The project itself has only those in which the two differ.
+
+SWIFT_VERSION = 6.0
+SWIFT_TREAT_WARNINGS_AS_ERRORS = YES
+GCC_TREAT_WARNINGS_AS_ERRORS = YES
+SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES
+
+SDKROOT = iphoneos
+IPHONEOS_DEPLOYMENT_TARGET = 17.0
+TARGETED_DEVICE_FAMILY = 1,2
+SUPPORTED_PLATFORMS = iphoneos iphonesimulator
+SUPPORTS_MACCATALYST = NO
+SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO
+SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD = NO
+
+PRODUCT_NAME = $(TARGET_NAME)
+ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon
+ENABLE_USER_SCRIPT_SANDBOXING = YES
+ALWAYS_SEARCH_USER_PATHS = NO
+
+ONLY_ACTIVE_ARCH[config=Debug] = YES
+ENABLE_TESTABILITY[config=Debug] = YES
+SWIFT_OPTIMIZATION_LEVEL[config=Debug] = -Onone
+SWIFT_ACTIVE_COMPILATION_CONDITIONS[config=Debug] = DEBUG
+DEBUG_INFORMATION_FORMAT[config=Debug] = dwarf
+SWIFT_COMPILATION_MODE[config=Release] = wholemodule
+DEBUG_INFORMATION_FORMAT[config=Release] = dwarf-with-dsym
+VALIDATE_PRODUCT[config=Release] = YES
+
+// The Info.plist of the app has what is written there, and what Xcode adds, such as the identifier.
+GENERATE_INFOPLIST_FILE = YES
+
+// version.sh works these out from a release's version. They are never written here.
+APP_VERSION = 0.0.0
+MARKETING_VERSION = 0.0.0
+CURRENT_PROJECT_VERSION = 1
+
+// The team that signs, for a real device: make Local.xcconfig with the line
+//   DEVELOPMENT_TEAM = <your team's ID>
+CODE_SIGN_STYLE = Automatic
+#include? "Local.xcconfig"
