@@ -330,7 +330,7 @@ With `URLSession` and, beside it, Network.framework. What names no version was s
 - **`NavigationSplitView` with two of three columns** lays the list over the details when the window has no room for both (iPadOS 27.0). It has room when the least width of the list and about 447 points for the details fit: with 300 points for the list it covered them at 747 points of width, with 280 it did not. So give the layout for phones to every window below that.
 - **`scrollPosition(id:)` moves on its own** while a new list gets its bars and rows, and says so to its binding (iOS 27.0). What is kept from that is a few rows off after each change of the layout. So listen to it only once the list is still, and scroll to the kept row then.
 - **The binding of `scrollPosition(id:)` belongs in a `@State`** (iOS 27.0). With one that nothing observes, the list jumps back to the row it was last drawn with at the next change on the screen, also in the middle of a swipe.
-- **SwiftUI's `contextMenu` is a `UIContextMenuInteraction` of the hosting view,** the one that a whole page is in, not of the row (iOS 27.0, in a test). SwiftUI does not say when such a menu opens or closes. By UIKit's header, `menuAppearance` is known only while a menu is active, so the app looks at that. It has not been tried with a real menu yet.
+- **SwiftUI's `contextMenu` is a `UIContextMenuInteraction` of the hosting view,** the one that a whole page is in, not of the row (iOS 27.0, in a test). SwiftUI does not say when such a menu opens or closes. By UIKit's header, `menuAppearance` is known only while a menu is active, so the app looks at that. On a real iPad with iPadOS 17 the user saw nothing wrong with it.
 
 ### Signing for iPhone and iPad
 
