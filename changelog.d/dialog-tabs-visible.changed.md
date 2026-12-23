@@ -1,1 +1,1 @@
-- The tabs of the Edit panel window are easier to see: they share a tinted bar as wide as the form.
+- Tabs are easier to see: those of the Edit panel and Settings windows, and of the tab groups in a dashboard, lie on a tinted bar.

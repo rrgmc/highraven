@@ -106,8 +106,13 @@ bool isRaised(const QWidget *widget)
     return widget && widget->property(raisedProperty).toBool();
 }
 
-// The margin of a form's tabs, on their widget and its bar.
-constexpr char formTabsProperty[] = "highravenFormTabs";
+constexpr char trackProperty[] = "highravenTabTrack";    // on a bar
+constexpr char formTabsProperty[] = "highravenFormTabs"; // on a tab widget: its margin
+
+bool hasTrack(const QWidget *bar)
+{
+    return bar && bar->property(trackProperty).toBool();
+}
 
 bool isFormTabs(const QWidget *widget)
 {
@@ -214,10 +219,15 @@ void AppStyle::setRaised(QToolButton *button)
     button->setProperty(raisedProperty, true);
 }
 
+void AppStyle::setTabTrack(QTabBar *bar)
+{
+    bar->setProperty(trackProperty, true);
+}
+
 void AppStyle::setFormTabs(QTabWidget *tabs, int margin)
 {
     tabs->setProperty(formTabsProperty, margin);
-    tabs->tabBar()->setProperty(formTabsProperty, margin);
+    setTabTrack(tabs->tabBar());
     tabs->setDocumentMode(true); // no frame, and the bar draws its base: the track
     tabs->tabBar()->setExpanding(true);
 }
@@ -345,7 +355,7 @@ void AppStyle::drawPrimitive(PrimitiveElement element, const QStyleOption *optio
         }
         break;
     case PE_FrameTabBarBase: {
-        if (isFormTabs(widget)) {
+        if (hasTrack(widget)) {
             fillRounded(painter, widget->rect(), fill(aroundTabs(*option, widget), trackAlpha),
                         radius + 2);
             return;

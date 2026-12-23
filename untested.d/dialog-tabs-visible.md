@@ -1,2 +1,2 @@
-- windows: the bar of tabs in the Edit panel window was seen on macOS only. Look at `tst_appstyle` and `tst_panelsettings`.
-- manual: on Windows, how that bar looks in light and dark.
+- windows: the tinted bar behind tabs was seen on macOS only. Look at `tst_appstyle`, `tst_panelsettings` and `tst_layoutview`.
+- manual: on Windows, how that bar looks in the Edit panel and Settings windows and in a dashboard's tab group, in light and dark.
