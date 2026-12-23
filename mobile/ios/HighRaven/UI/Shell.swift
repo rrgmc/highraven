@@ -285,6 +285,7 @@ struct Centered<Content: View>: View {
     }
 }
 
+// A release has no Sample.
 #if DEBUG
     #Preview("Not paired") { Sample.notPaired.view }
 

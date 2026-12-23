@@ -156,6 +156,12 @@ tasks:
     cmds:
       - bash mobile/ios/build.sh {{.CLI_ARGS}}
 
+  ios-package:
+    desc: 'Make the unsigned file of the iOS app that a release has, in mobile/ios/build (VERSION=1.2.3 task ios-package)'
+    platforms: [darwin]
+    cmds:
+      - bash mobile/ios/package.sh
+
   clang-check:
     desc: "On Windows, find compile errors that else only CI's Linux and macOS jobs report, in what changed (all files: task clang-check -- -DALL=ON)"
     platforms: [windows]

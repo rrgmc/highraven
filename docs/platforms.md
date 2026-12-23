@@ -332,6 +332,17 @@ With `URLSession` and, beside it, Network.framework. What names no version was s
 - **The binding of `scrollPosition(id:)` belongs in a `@State`** (iOS 27.0). With one that nothing observes, the list jumps back to the row it was last drawn with at the next change on the screen, also in the middle of a swipe.
 - **SwiftUI's `contextMenu` is a `UIContextMenuInteraction` of the hosting view,** the one that a whole page is in, not of the row (iOS 27.0, in a test). SwiftUI does not say when such a menu opens or closes. By UIKit's header, `menuAppearance` is known only while a menu is active, so the app looks at that. It has not been tried with a real menu yet.
 
+### Signing for iPhone and iPad
+
+Seen with Xcode 27.3 on macOS 27.3, 2026-12-23. How long a signature lasts comes from [Apple's documentation](https://developer.apple.com/support/compare-memberships/), and from [TN3125](https://developer.apple.com/documentation/technotes/tn3125-inside-code-signing-provisioning-profiles).
+
+- **An archive with `CODE_SIGNING_ALLOWED=NO`** needs no team, certificate or profile. Its program has no signature at all.
+- **It had no path of the files that it was made from.** A debug build has them.
+- **`#Preview` is compiled in a release build too,** so what it uses has to exist there.
+- **Xcode claims three entitlements for this app:** `application-identifier`, `com.apple.developer.team-identifier` and `get-task-allow`. There is no `keychain-access-groups`, so the app's items in the Keychain belong to the first of the three.
+- **The prefix of `application-identifier` need not be the team's ID.** The team's profile for every app (`*`) had another one, and its profiles for single apps had the team's ID. So take it from `ApplicationIdentifierPrefix` of the profile. With another prefix the app would not find its tokens and would have to be paired again.
+- **`devicectl device install app`** takes the `.app`, says its help, not the `.ipa`.
+
 ### GET /sessions
 
 600 invented sessions, with summaries of 200 characters and no pull requests, are **465 KB, not compressed**. With gzip they would be 20 KB, but invented ones are much alike, so real ones would shrink less.
@@ -356,6 +367,7 @@ Seen on Windows 11 (10.0.26300), 2026-12-22, with the code of the [pairing link]
 - An iPad that is away for longer than 10 minutes. After a short lock the app connected again (iPadOS 17).
 - The energy that the app uses on an iPad. After the hour with the screen on and the stream open, the user saw that the charger did not keep up (iPad of the 6th generation). Nothing was measured, so whether the screen, the stream or the probe's own drawing caused it is not known.
 - The address of a session with Remote Control on, on an iPad that has the Claude app, and on either system with another account signed in. What was seen is in [claude-code.md](claude-code.md#remote-control).
+- A release's file, signed by hand and installed over a build from Xcode. That the app stays paired follows from the entitlements, and was not seen.
 - ntfy on the iPad, and a tap on its notice, left out for now.
 - The time from opening over mobile data, which needs a way in from outside such as Tailscale.
 - The notice service through a night on a real phone, in the deep sleep that comes by itself: the delay of each notice, the battery it uses with a comment from the collector every 25 s, whether the maker's own battery saver ends it, and whether it needs the exemption. A restart of a real phone. Its other types for longer than a few seconds.
