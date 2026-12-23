@@ -138,7 +138,7 @@ What the [desktop's row](design.md#a-sessions-line) has, in the order of its nar
 
 1. the status and the age, with [the second one](design.md#a-sessions-line) as a badge with an outline beside it, and below them the title, which so has the whole width. A guessed wait has a broken outline;
 2. the question, when the session waits on one, else [how far it is](protocol.md#progress) with a bar, the count and the step, else the summary, at most two lines. The summary stays under what the session reported. The iOS app has the step without a bar, and only from the agent's own list: it does not read the reports yet. This line and the last one start with [the desktop's icon](design.md#a-sessions-line) for what they are about, but the question's is a ring, not filled;
-3. the project, account and machine that the groups don't name, in this order (on iOS still project, machine and account), as pills in the desktop's colours and with its icons, the category, and the context size. The context size and the age have a switch each;
+3. the project, account and machine that the groups don't name, in this order, as pills in the desktop's colours and with its icons, the category, and the context size. The context size and the age have a switch each;
 4. the most recent repository's pull request and checks, with "+2" for the others. The repository's name and the pull requests with their checks have a switch each, and either stands alone. [Old pull requests](design.md#a-sessions-line) are left out as they are there.
 
 Possibly stuck, stale and failing checks show as they do there. There are no tooltips, so what the desktop has in them is in the details.

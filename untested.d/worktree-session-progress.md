@@ -3,4 +3,3 @@
 - manual: on a phone, the bar in a row and the progress in the details, in light and dark.
 - manual: a real mouse wheel and touchpad over the dashboard tabs. Only made-up wheel events were tried.
 - ios: the app must take over `tests/cases/progress.json` and the `progress` of a session in `session.json`. Until its list of case files names `progress.json`, `everyFileHasItsTest` fails. Commit 4fdb8ebc has the reader and its tests, which were taken out again: the 240 tests of Core passed with them on macOS, and the app itself was never tested.
-- ios: the pills of a row and of its menu are to be in the order project, account and machine, as on the desktop (`SessionRow.swift`, `pillOwners`).

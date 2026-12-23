@@ -155,11 +155,13 @@ private struct PlaceLine: View {
     let session: Session
     let settings: SessionListSettings
 
+    private var pills: [PillOwner] {
+        session.pillOwners.filter { pill in !settings.group.contains { $0.rawValue == pill.field.rawValue } }
+    }
+
     var body: some View {
         Flow {
-            if !settings.group.contains(.project) { FieldPill(.project, session.project) }
-            if !settings.group.contains(.machine) { FieldPill(.machine, session.machine) }
-            if !settings.group.contains(.account) { FieldPill(.account, session.account) }
+            ForEach(pills, id: \.self) { FieldPill($0.field, $0.name) }
             if session.category.id != 0 && !settings.group.contains(.category) {
                 CategoryMark(category: session.category)
             }
