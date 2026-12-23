@@ -8,6 +8,7 @@ Start with the design, then the milestones. The rest is detail to read when work
 | [building.md](building.md) | building and testing it, the Android and iOS apps, making the installers, the pictures in the README |
 | [design.md](design.md) | the decisions, the apps, several collectors, the UI, security, open questions |
 | [milestones.md](milestones.md) | the order of work, and when each step is done |
+| [ideas.md](ideas.md) | what could be built one day, and is not planned |
 | [protocol.md](protocol.md) | events, session states and their rules, the collector's API and live stream, pairing and tokens |
 | [watcher.md](watcher.md) | the hook, the spool, the watcher's queues, repositories, tokens, summaries, commands |
 | [collector.md](collector.md) | storage, clocks, categories, feed, working time, digest, notification rules, GitHub and GitLab, discovery |
