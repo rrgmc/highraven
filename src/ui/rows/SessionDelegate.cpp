@@ -270,7 +270,7 @@ void SessionDelegate::arrangeSession(RowDrawing &drawing, const SessionRow &row,
         SessionParts::addStatus(line, session, now,
                                 isNarrow ? SessionParts::AgentState::Dot
                                          : SessionParts::AgentState::Badge,
-                                m_data.symbolLook());
+                                m_model.settings().symbols.over(m_data.symbolLook()));
     else {
         if (RowPart *dot =
                 line.dot(SessionParts::statusColour(session), SessionParts::statusSymbol(session)))
