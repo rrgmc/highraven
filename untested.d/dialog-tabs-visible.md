@@ -1,2 +1,2 @@
-- windows: the tinted bar behind tabs was seen on macOS only. Look at `tst_appstyle`, `tst_panelsettings` and `tst_layoutview`.
-- manual: on Windows, how that bar looks in the Edit panel and Settings windows and in a dashboard's tab group, in light and dark.
+- windows: the tinted bar behind tabs was seen on macOS only. Look at `tst_appstyle`, `tst_panelsettings`, `tst_layoutview` and `tst_programtrays`.
+- manual: on Windows, how that bar looks in the Edit panel window, the Settings windows of both apps and a dashboard's tab group, in light and dark. The collector app has the UI's style now, so look at its other windows too.

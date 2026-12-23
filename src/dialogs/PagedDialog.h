@@ -43,8 +43,6 @@ protected:
     // meanwhile. By default with what apply() gives.
     virtual void applyThen(const Done &done) { done(apply()); }
 
-    QTabWidget *pages() const { return m_tabs; }
-
     void showEvent(QShowEvent *event) override;
     bool eventFilter(QObject *watched, QEvent *event) override;
 

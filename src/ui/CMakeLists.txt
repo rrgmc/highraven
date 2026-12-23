@@ -80,7 +80,6 @@ highraven_add_library(highraven_ui
     sessions/SessionWindows.cpp sessions/SessionWindows.h
     sessions/TerminalShower.cpp sessions/TerminalShower.h
     sessions/ValueChip.cpp sessions/ValueChip.h
-    style/AppStyle.cpp style/AppStyle.h
     style/Card.cpp style/Card.h
     style/Colours.h
     style/CommandButton.cpp style/CommandButton.h

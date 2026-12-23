@@ -2,10 +2,10 @@
 // and adapted. Copyright (c) 2026 Rangel Reale, MIT license: licenses/mirante-core.txt
 #include "ui/layout/LayoutView.h"
 
+#include "dialogs/AppStyle.h"
 #include "dialogs/TabList.h"
 #include "ui/layout/CellFactory.h"
 #include "ui/layout/CellFrame.h"
-#include "ui/style/AppStyle.h"
 
 #include <QApplication>
 #include <QEvent>

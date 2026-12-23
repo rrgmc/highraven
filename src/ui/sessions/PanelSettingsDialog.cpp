@@ -1,10 +1,10 @@
 #include "ui/sessions/PanelSettingsDialog.h"
 
+#include "dialogs/AppStyle.h"
 #include "dialogs/TabList.h"
 #include "ui/data/CollectorData.h"
 #include "ui/panels/PanelLookForm.h"
 #include "ui/sessions/GroupEditor.h"
-#include "ui/style/AppStyle.h"
 #include "ui/style/Card.h"
 #include "ui/style/Icons.h"
 #include "ui/style/SwitchBox.h"

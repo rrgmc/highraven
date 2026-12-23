@@ -1,10 +1,10 @@
 // Copied from src/ui/AppStyle.cpp of mirante-core (https://github.com/rrgmc/mirante-core), and
 // adapted. Copyright (c) 2026 Rangel Reale, MIT license: licenses/mirante-core.txt
-#include "ui/style/AppStyle.h"
+#include "dialogs/AppStyle.h"
 
+#include "dialogs/ColourDot.h"
 #include "dialogs/TabWheel.h"
 #include "platform/gui/Desktop.h"
-#include "ui/style/Icons.h"
 
 #include <QAbstractButton>
 #include <QCursor>
