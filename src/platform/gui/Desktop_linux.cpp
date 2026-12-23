@@ -9,6 +9,8 @@ void install() {}
 
 void bringToCurrentDesktop(QWidget * /*window*/) {}
 
+void followToCurrentSpace(QWidget * /*window*/) {}
+
 bool isInFront()
 {
     return QApplication::activeWindow() != nullptr;

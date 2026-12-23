@@ -221,13 +221,19 @@ protected:
 namespace highraven::desktop
 {
 
-void bringToCurrentDesktop(QWidget *window)
+void followToCurrentSpace(QWidget *window)
 {
     // AppKit moves a window that is on another Space when it is activated next.
+    if (NSWindow *native = nativeWindow(window))
+        native.collectionBehavior |= NSWindowCollectionBehaviorMoveToActiveSpace;
+}
+
+void bringToCurrentDesktop(QWidget *window)
+{
     NSWindow *native = nativeWindow(window);
     if (!native)
         return;
-    native.collectionBehavior |= NSWindowCollectionBehaviorMoveToActiveSpace;
+    followToCurrentSpace(window);
     // Qt activates the app only when it raises a window that is on screen. One that comes out of
     // the Dock is not there yet, and would open behind the other apps.
     [NSApp activateIgnoringOtherApps:YES];

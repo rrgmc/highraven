@@ -33,6 +33,12 @@ void showInFront(QWidget *window);
 // does this.
 void bringToCurrentDesktop(QWidget *window);
 
+// macOS: from now on, activating the app moves the window, once it was shown, to the Space that the
+// user looks at, instead of taking the user to the window's Space. A click on the Dock icon does
+// this too. bringToCurrentDesktop() does it as well, so a window that calls this first acts the
+// same before and after. Elsewhere nothing.
+void followToCurrentSpace(QWidget *window);
+
 // Whether the user works in a window of this program. Windows is asked itself: Qt can be late to
 // notice that another program took over.
 bool isInFront();
