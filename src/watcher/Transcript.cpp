@@ -64,6 +64,7 @@ std::optional<TranscriptRead> readTranscript(const QString &path,
     if (file.size() < position.offset) {
         read.restarted = true;
         read.position = {};
+        read.position.forkedAt = position.forkedAt;
     }
     if (!file.seek(read.position.offset))
         return std::nullopt;
@@ -187,6 +188,8 @@ QJsonObject SessionTokens::toJson() const
                          {QStringLiteral("use"), useToJson(file.use)}};
         if (file.position.total)
             json.insert(QStringLiteral("total"), useToJson(*file.position.total));
+        if (file.position.forkedAt > 0)
+            json.insert(QStringLiteral("forked_at"), file.position.forkedAt);
         return json;
     };
     QJsonObject subagents;
@@ -205,7 +208,10 @@ QJsonObject SessionTokens::toJson() const
 SessionTokens SessionTokens::fromJson(const QJsonObject &object)
 {
     const auto fileFromJson = [](const QJsonObject &file) {
-        File read{.position = {file[u"offset"].toInteger(), file[u"last_reply"].toString(), {}},
+        File read{.position = {.offset = file[u"offset"].toInteger(),
+                               .lastReply = file[u"last_reply"].toString(),
+                               .total = {},
+                               .forkedAt = file[u"forked_at"].toInteger()},
                   .use = useFromJson(file[u"use"].toObject())};
         if (file[u"total"].isObject())
             read.position.total = useFromJson(file[u"total"].toObject());

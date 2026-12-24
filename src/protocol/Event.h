@@ -136,6 +136,8 @@ inline constexpr char kWaitOnRun[] = "run";
 
 // Event::source of a session that only goes on after a compaction.
 inline constexpr char kSourceCompact[] = "compact";
+// Event::source of a session that begins as a copy of another one.
+inline constexpr char kSourceFork[] = "fork";
 
 // The limits of Event::worryAfter.
 inline constexpr std::chrono::milliseconds kLeastWorryAfter = std::chrono::seconds(1);
