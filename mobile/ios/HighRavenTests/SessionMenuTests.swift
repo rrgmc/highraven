@@ -54,6 +54,8 @@ extension WindowTests {
             #expect(try await text(.setCategory(2)) == "Category Tools: Add a search field to the order list")
             #expect(try await text(.setCategory(0)) == "No category: Add a search field to the order list")
             #expect(try await text(.setCategory(nil)) == "The project’s category: Add a search field to the order list")
+            #expect(try await text(.setAside("e1")) == "Set aside: Add a search field to the order list")
+            #expect(try await text(.setAside(nil)) == "Taken back: Add a search field to the order list")
             #expect(try await text(.archive(true), title: "") == "Archived: (no title)")
             let long = try await text(.archive(true), title: String(repeating: "word ", count: 30))
             #expect(long.hasSuffix("word…") && long.count < 75)
@@ -64,6 +66,10 @@ extension WindowTests {
                 try await text(.archive(true), .noAnswer)
                     == "Home did not answer, so the change may not have been made.")
             #expect(try await text(.archive(true), .refused) == "Home did not take the change.")
+            #expect(
+                try await text(.setAside("e1"), .outdated)
+                    == "It waits for something else by now: Add a search field to the order list")
+            #expect(try await text(.setAside("e1"), .unknown) == "Home does not know this session any more.")
             #expect(try await text(.archive(true), .unknown) == "Home does not know this session any more.")
             #expect(
                 try await text(.setCategory(2), .unknown)
@@ -73,6 +79,17 @@ extension WindowTests {
             for answer in [LookAnswer.tooOld, .refused, .noAnswer] {
                 #expect(answer.trouble("Home")?.hasPrefix("Home ") == true)
             }
+        }
+
+        @Test func onlyWhatNeedsMeCanBeSetAside() throws {
+            #expect(session.asideChange == .setAside("e1"))
+            var aside = session
+            aside.status = SessionStatus(.setAside)
+            #expect(aside.asideChange == .setAside(nil))
+            var tooOld = session  // its collector
+            tooOld.wait = ""
+            #expect(tooOld.asideChange == nil)
+            #expect(try #require(SampleBoard.busy.data.session("claude:tests")).asideChange == nil)
         }
 
         @Test func saysWhyNothingCanBeChanged() {

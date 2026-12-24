@@ -27,12 +27,17 @@ public struct ChangeResult: Hashable, Sendable, Identifiable {
     public let asked: AskedChange
     public let answer: ChangeAnswer
 
-    /// What takes it back. Only for the archive, which is quickly done by accident.
+    /// What takes it back. Only for what can take the session out of the view, as by accident.
     public var undo: SessionChange? {
-        answer == .done && asked.change == .archive(true) ? .archive(false) : nil
+        guard answer == .done else { return nil }
+        return switch asked.change {
+        case .archive(true): .archive(false)
+        case .setAside(.some): .setAside(nil)
+        default: nil
+        }
     }
 
-    /// Whether it can be offered: only on the collector where the session was archived.
+    /// Whether it can be offered: only on the collector where the session was changed.
     public func canUndo(on board: BoardState) -> Bool {
         undo != nil && board.collector?.fingerprint == asked.collector
     }
@@ -49,8 +54,8 @@ public struct MarksState: Hashable, Sendable {
     }
 }
 
-/// Archives sessions and sets their categories. It changes nothing by itself: the board does when the
-/// collector says so. Nothing is tried again or kept for later.
+/// Archives sessions, sets them aside and sets their categories. It changes nothing by itself: the board
+/// does when the collector says so. Nothing is tried again or kept for later.
 @MainActor
 @Observable
 public final class SessionMarks {
@@ -131,6 +136,8 @@ extension AskedChange {
                 return true
             }
             return session.category.chosen == category
+        case .setAside(let wait):
+            return state.data.session(sessionId).map { $0.isSetAside == (wait != nil) } ?? true
         }
     }
 }

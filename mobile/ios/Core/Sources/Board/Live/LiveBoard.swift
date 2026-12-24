@@ -199,6 +199,7 @@ public final class LiveBoard: SessionBoard {
         switch await ask("PUT", ["sessions", sessionId, change.path], body: change.body, of: collector) {
         case .ok: .done
         case .refused(status: 404, _): .unknown
+        case .refused(status: 409, _): .outdated
         case .refused: .refused
         default: .noAnswer
         }

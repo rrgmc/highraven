@@ -55,7 +55,7 @@ struct StatusBadge: View {
     var look = SymbolLook()
 
     var body: some View {
-        let form = session.mayNeedInput ? Badge.Form.broken : .filled
+        let form = session.mayNeedInput && !session.isSetAside ? Badge.Form.broken : .filled
         let isSquare = session.isStatusItsOwn
         if isSquare ? look.status : look.state {
             SymbolAlone(spoken: Texts.badge(session), tone: Tone(session), isSquare: isSquare, form: form)
@@ -102,7 +102,7 @@ struct AttentionBadges: View {
     let session: Session
 
     var body: some View {
-        if session.isStuck { Badge("Possibly stuck", .attention) }
+        if session.isStuck { Badge("Possibly stuck", session.isSetAside ? .neutral : .attention) }
         // The second status says it already, while the session is at work.
         if session.forge.hasFailingChecks && session.statusAfterWork?.reason != .checksFailed {
             Badge("Checks failing", .bad)

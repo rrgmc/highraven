@@ -110,7 +110,8 @@ final class FakeCollector {
             let now = sessions
             await beforeSessions()
             return .text(200, now)
-        case ("PUT", "/sessions/claude:1/archived"), ("PUT", "/sessions/claude:1/category"), ("PUT", "/looks"):
+        case ("PUT", "/sessions/claude:1/archived"), ("PUT", "/sessions/claude:1/category"),
+            ("PUT", "/sessions/claude:1/aside"), ("PUT", "/looks"):
             changes.append("\(request.path.split(separator: "/").last ?? "") \(body.jsonText)")
             return changed
         case (_, "/sessions/claude:1"):

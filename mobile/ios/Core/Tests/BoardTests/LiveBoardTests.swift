@@ -227,13 +227,17 @@ import os
         #expect(board.state.data.sessions.count == 2)
         stream.event("session", session(1, "One", #","archived": true"#))
         try await shows(board, "Two")
-        for change in [SessionChange.archive(false), .setCategory(3), .setCategory(0), .setCategory(nil)] {
+        let others: [SessionChange] = [
+            .archive(false), .setCategory(3), .setCategory(0), .setCategory(nil), .setAside("e1"), .setAside(nil),
+        ]
+        for change in others {
             #expect(await board.change("claude:1", of: collector.fingerprint, change) == .done)
         }
         #expect(
             collector.changes == [
                 #"archived {"archived":true}"#, #"archived {"archived":false}"#, #"category {"category":3}"#,
                 #"category {"category":0}"#, #"category {"category":null}"#,
+                #"aside {"wait":"e1"}"#, #"aside {"wait":null}"#,
             ])
         await end(board)
     }
@@ -246,12 +250,14 @@ import os
         #expect(await board.change("claude:9", of: collector.fingerprint, archive) == .unknown)
         collector.changed = refusal(500, "store")
         #expect(await board.change("claude:1", of: collector.fingerprint, archive) == .refused)
+        collector.changed = refusal(409, "conflict")
+        #expect(await board.change("claude:1", of: collector.fingerprint, .setAside("e1")) == .outdated)
         // It takes the request, and then the connection breaks.
         collector.changed = .broken
         #expect(await board.change("claude:1", of: collector.fingerprint, archive) == .noAnswer)
         // The same ID can be another session on another collector.
         #expect(await board.change("claude:1", of: fingerprint("9"), archive) == .noAnswer)
-        #expect(collector.changes.count == 2)
+        #expect(collector.changes.count == 3)
         await end(board)
     }
 
