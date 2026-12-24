@@ -3782,6 +3782,21 @@
       "expected": {"count": 3, "needs_input": 0, "list": ["a", "b", "c"]}
     },
     {
+      "name": "filter: only the archived ones and what needs input, without what is set aside",
+      "why": "Set aside, a session is left out where only those that need me are asked for. An archived one shows as it is archived.",
+      "input": {
+        "now": "2026-12-18T12:00:00.000Z",
+        "settings": {"group": [], "order": "last_activity", "archived": true, "archived_only": true, "filter": {"state": {"include": ["needs_input"]}}},
+        "sessions": [
+          {"id": "asks", "state": "needs_input", "project": "example/shop", "last_event_at": "2026-12-18T11:55:00.000Z", "status": {"kind": "needs_you"}},
+          {"id": "aside", "state": "needs_input", "project": "example/shop", "last_event_at": "2026-12-18T11:54:00.000Z", "status": {"kind": "set_aside"}},
+          {"id": "old", "state": "needs_input", "project": "example/shop", "last_event_at": "2026-12-18T11:53:00.000Z", "status": {"kind": "set_aside"}, "archived": true},
+          {"id": "older", "state": "ended", "project": "example/shop", "last_event_at": "2026-12-18T11:52:00.000Z", "status": {"kind": "ended"}, "archived": true}
+        ]
+      },
+      "expected": {"count": 3, "needs_input": 1, "list": ["asks", "old", "older"]}
+    },
+    {
       "name": "filter: groups are made of what is left",
       "input": {
         "now": "2026-12-18T12:00:00.000Z",
