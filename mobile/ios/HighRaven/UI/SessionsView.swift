@@ -26,9 +26,6 @@ struct SessionsView: View {
         var now: Instant?
     }
 
-    /// The groups already say where a row is, so on a phone they take little of its width.
-    private static var indent: Double { 6 }
-
     var body: some View {
         AtMoment(state: state) { moment in
             let newest = newest(
@@ -44,13 +41,9 @@ struct SessionsView: View {
                     nothing.id("h:none")
                 } else {
                     if isWithoutArchived { ArchivedMissing().id("h:archived") }
-                    ForEach(shown.rows, id: \.key) { row in
-                        VStack(spacing: 0) {
-                            line(row, moment)
-                            Divider()
-                        }
-                        .padding(.leading, Self.indent * Double(row.depth))
-                    }
+                    SessionRows(
+                        rows: shown.rows, settings: settings, moment: moment, selected: selected, change: change,
+                        foldAll: { foldAll($0, now: moment.now) })
                 }
             }
         }
@@ -59,35 +52,22 @@ struct SessionsView: View {
         }
     }
 
-    @ViewBuilder
-    private func line(_ row: SessionList.Row, _ moment: Moment) -> some View {
-        switch row {
-        case .group(let group):
-            GroupHeader(row: group) {
-                change { $0.setCollapsed(group.path, !group.isCollapsed) }
-            } pin: {
-                change { $0.setPinned(group.path, !group.isPinned) }
-            } foldAll: { isFolded in
-                foldAll(isFolded, now: moment.now)
-            }
-        case .session(let session, _):
-            SessionButton(session: session, isSelected: session.id == selected) {
-                SessionRow(session: session, settings: settings, moment: moment)
-            }
-        }
-    }
-
     private var sessions: [Session] { state.sessions(for: settings) }
 
     private var isWithoutArchived: Bool { settings.archived && state.data.archived == nil }
 
     private func foldAll(_ isFolded: Bool, now: Instant) {
-        // Those inside of a folded one too.
-        var open = settings
-        open.collapse(all: [])
-        let rows = SessionList(sessions, categories: state.data.categories, settings: open, now: now).rows
-        let paths = rows.compactMap { if case .group(let group) = $0 { group.path } else { nil } }
-        change { $0.collapse(all: isFolded ? paths : []) }
+        // The rows are not told of each change of the board.
+        let state = parts?.board.state ?? state
+        change { settings in
+            // Those inside of a folded one too.
+            settings.collapse(all: [])
+            if !isFolded { return }
+            let rows = SessionList(
+                state.sessions(for: settings), categories: state.data.categories, settings: settings, now: now
+            ).rows
+            settings.collapse(all: rows.compactMap { if case .group(let group) = $0 { group.path } else { nil } })
+        }
     }
 
     private var nothing: some View {
@@ -108,6 +88,61 @@ struct SessionsView: View {
             if hasAny && search.isEmpty {
                 ChangeFilter(edit: edit)
             }
+        }
+    }
+}
+
+/// Is drawn again only when something in it is another one, and then only the rows that are.
+private struct SessionRows: View, Equatable {
+    /// The groups already say where a row is, so on a phone they take little of its width.
+    private static var indent: Double { 6 }
+
+    let rows: [SessionList.Row]
+    let settings: SessionListSettings
+    let moment: Moment
+    let selected: String?
+    // These do the same whenever they were made.
+    let change: ((inout SessionListSettings) -> Void) -> Void
+    let foldAll: (Bool) -> Void
+
+    nonisolated static func == (one: Self, other: Self) -> Bool {
+        one.rows == other.rows && one.settings == other.settings && one.moment == other.moment
+            && one.selected == other.selected
+    }
+
+    var body: some View {
+        let _ = drawn("list")
+        ForEach(rows, id: \.key) { row in
+            VStack(spacing: 0) {
+                switch row {
+                case .group(let group):
+                    GroupHeader(row: group) {
+                        change { $0.setCollapsed(group.path, !group.isCollapsed) }
+                    } pin: {
+                        change { $0.setPinned(group.path, !group.isPinned) }
+                    } foldAll: {
+                        foldAll($0)
+                    }
+                case .session(let session, _):
+                    SessionLine(
+                        session: session, settings: settings, moment: moment, isSelected: session.id == selected)
+                }
+                Divider()
+            }
+            .padding(.leading, Self.indent * Double(row.depth))
+        }
+    }
+}
+
+private struct SessionLine: View, Equatable {
+    let session: Session
+    let settings: SessionListSettings
+    let moment: Moment
+    let isSelected: Bool
+
+    var body: some View {
+        SessionButton(session: session, isSelected: isSelected) {
+            SessionRow(session: session, settings: settings, moment: moment)
         }
     }
 }

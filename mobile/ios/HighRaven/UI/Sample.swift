@@ -8,6 +8,7 @@
     /// `-sample <name>`, and with `-turned YES` to see them on their side.
     enum Sample: String, CaseIterable {
         case now, nowIdle, nothing, old, search, views, symbols, unknownView, many, live
+        case board, boardOld, boardRemoved, boardNothing, boardOpen, boardSettings, boardMore, boardStill, boardLive
         case manyViews, form, formPlace, formView, addView, renameView, deleteView, nothingInView
         case activity, activityEmpty, activityOffline, notifications, activityForm
         case hours, hoursUnfolded, hoursYesterday, hoursOffline, hoursForm
@@ -28,9 +29,12 @@
         /// With the clock and the zone of the invented day.
         @MainActor
         var view: some View {
-            screen.environment(\.fixedNow, SampleBoard.now).environment(\.timeZone, .gmt)
+            screen.environment(\.fixedNow, hasClock ? nil : SampleBoard.now).environment(\.timeZone, .gmt)
                 .onAppear { if UserDefaults.standard.bool(forKey: "turned") { Self.turn() } }
         }
+
+        /// To measure what the board costs: its times go on as those of a real one.
+        private var hasClock: Bool { self == .boardStill || self == .boardLive }
 
         @MainActor
         private static func turn() {
@@ -64,6 +68,19 @@
                     $0.viewDesk.change { $0.add(SavedView(id: "x", name: "Later", type: "later")) }
                     $0.look.view = "x"
                 }
+            case .board: board(SampleBoard.busy)
+            case .boardOld: board(Self.oldBoard)
+            case .boardRemoved: board(SampleBoard.with(.removed))
+            case .boardNothing:
+                board(BoardState(collector: SampleBoard.home, link: .connected, dataAt: .now, isLoaded: true))
+            case .boardOpen:
+                board(SampleBoard.busy) {
+                    $0.open(SessionTarget("claude:search", of: SampleBoard.home.fingerprint))
+                }
+            case .boardSettings: board(SampleBoard.busy) { $0.look.showsBoardSettings = true }
+            case .boardMore: board(SampleBoard.busy) { $0.look.column = 1 }
+            case .boardStill: board(SampleBoard.many(600))
+            case .boardLive: board(SampleBoard.many(600)) { Self.keepChanging($0) }
             case .manyViews: views { $0.show("4") }
             case .form: views { $0.openForm("4") }
             case .formPlace: sessionsForm(.filter(.place))
@@ -236,6 +253,20 @@
                     }
                 }
                 open(parts.viewDesk)
+            }
+        }
+
+        /// With three columns.
+        @MainActor
+        private func board(_ state: BoardState, _ change: (BoardParts) -> Void = { _ in }) -> some View {
+            shell(state) { parts in
+                var mine = SessionListSettings()
+                mine.group = [.machine]
+                parts.viewDesk.change {
+                    $0.add(SavedView(id: "2", name: "By machine", type: SavedView.sessions, settings: mine.json))
+                }
+                parts.changeBoard { $0.isOn = true }
+                change(parts)
             }
         }
 

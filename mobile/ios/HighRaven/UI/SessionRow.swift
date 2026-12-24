@@ -56,6 +56,7 @@ struct SessionRow: View {
     @Environment(\.symbolLook) private var symbolLook
 
     var body: some View {
+        let _ = drawn("row")
         let look = settings.symbols.over(symbolLook)
         let isFaded = session.isStale || session.state == .ended
         RowLines {

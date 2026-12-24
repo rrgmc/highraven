@@ -136,6 +136,7 @@ struct SwipeWatch: UIViewRepresentable {
     final class WatchView: UIView, UIGestureRecognizerDelegate {
         var swiped: (Int) -> Void = { _ in }
         private var recognizers: [UISwipeGestureRecognizer] = []
+        private weak var touch: UITouch?
 
         override func didMoveToWindow() {
             super.didMoveToWindow()
@@ -155,6 +156,7 @@ struct SwipeWatch: UIViewRepresentable {
         }
 
         @objc private func swipe(_ recognizer: UISwipeGestureRecognizer) {
+            endOtherTouches(than: recognizer)
             // As one reads: the next one is where the text goes on.
             let isOn = (recognizer.direction == .left) == (effectiveUserInterfaceLayoutDirection == .leftToRight)
             swiped(isOn ? 1 : -1)
@@ -162,7 +164,28 @@ struct SwipeWatch: UIViewRepresentable {
 
         /// Not on the tabs, which scroll to the side themselves.
         func gestureRecognizer(_ recognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
-            bounds.contains(touch.location(in: self))
+            guard bounds.contains(touch.location(in: self)) else { return false }
+            self.touch = touch
+            return true
+        }
+
+        /// The rows take each touch at once, and would keep a swipe from being seen.
+        func gestureRecognizer(
+            _ recognizer: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer
+        ) -> Bool {
+            true
+        }
+
+        /// Without this, a swipe that ends on the row where it began opens that row too.
+        private func endOtherTouches(than recognizer: UIGestureRecognizer) {
+            guard let page = recognizer.view else { return }
+            for other in touch?.gestureRecognizers ?? [] {
+                // The one of a list only follows the finger, and has to see it go.
+                if other === recognizer || other is TouchWatch.Recognizer { continue }
+                guard other.isEnabled, other.view?.isDescendant(of: page) == true else { continue }
+                other.isEnabled = false
+                other.isEnabled = true
+            }
         }
     }
 }

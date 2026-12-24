@@ -133,6 +133,18 @@ Up to three columns side by side, each with Now or one view. It is for a tablet 
 - A tap on a session opens its details over the board.
 - A setting keeps the screen on while the board shows, off at first. An old iPad [lost charge](platforms.md#not-tried-yet) that way even on its charger, so its energy use is measured in V4.
 
+Built on iOS:
+
+- **A button in browse shows the board,** and one on the board leads back. The choice stays, also after a start, until one makes the other. With the largest text sizes, which have the phone's layout in place of browse, the button is in the bar of that one.
+- **A window without room for browse** has the phone's layout here too. The columns, the open session and the place in each list are still there when it is wide again.
+- **At first the columns are Now and the first two views.** A header can also add a column, up to three, and remove one. What a header chooses that another column shows changes places with it, so no two columns show the same. A column goes when its view is deleted.
+- **A column is at least 300 points wide,** and more with a larger text: then fewer of them fit, and each still holds whole words. The other columns are reached by a swipe or with two buttons in the bar. One that is not seen does no work.
+- **The details** are on the right, over the board. A tap beside them closes them. A tap on a notification opens them there too.
+- **From afar:** without a connection the words that say why are large, on a coloured ground, and the columns lose their colours. The first try of a connection says so in small words only.
+- **The search is not on the board,** and what was typed in browse does not count there: a session that it leaves out would be missed.
+- **Keep the screen on** is behind the gear on the board, with what it costs. It holds only while the board shows and the app is in front.
+- **Nothing moves or ticks without a reason:** the times change once a minute, so an age can be a minute late, and a change draws only the session that it is about.
+
 ### A session's row
 
 What the [desktop's row](design.md#a-sessions-line) has, in the order of its narrow form. The third of these is at the end of the first line, before the age, where all of it fits there, which is most often with [symbols](#views) in place of labels or pills without a text:
@@ -467,13 +479,18 @@ Done when every shared case passes; when Now and "By project" show on the iPad w
    - **On a phone** `ViewTabs` has the tabs, and `SwipeWatch` tells of a swipe to the next one. Only the view that shows exists. A menu closes after each step of a move, unlike Android's.
 9. **The other types:** activity, notifications and hours, each with its settings.
 
-   **Built** (December 2026): [as described above](#views), with the texts of the Android app. The tests lead each form from a new view to the settings of the shared cases, a tap or a number at a time, and compare what is then asked of the collector. No real collector has answered these views yet.
+   **Built** (December 2026): [as described above](#views), with the texts of the Android app. The tests lead each form from a new view to the settings of the shared cases, a tap or a number at a time, and compare what is then asked of the collector. On a real iPad with iPadOS 17 and a real collector, the user found that all three work.
    - **Activity and notifications** are one list, in `UI/FeedView.swift`. `FeedDesk`, in `Core`, loads it, with Android's pages and limits.
    - **Hours** are in `UI/HoursView.swift`, with `HoursDesk` in `Core`. The day is chosen from a menu of the system. The form has one tab of its own, **Time and view**, where Android has two.
    - **A desk works only while something follows it,** which the view does in a `task`. Two columns with the same list, or a form over its view, share one desk and so ask once.
    - **The place in a list** of what happened stays when its top row goes, as the start of a turn does when it ends: the next row that is still there takes its place (`Jump` in `UI/Moment.swift`).
    - **What an entry opens** needs only the session's ID. The details say when the collector does not know the session any more.
 10. **Board,** with its setting that keeps the screen on. Then an hour each with the board open and still, with the board open and sessions changing, and with the screen on without the app, for the charge that each costs. When the app costs much more than the screen alone, that is fixed before V4 is done. At the end, the release gets the app: what pull request 207 added comes back, with a changelog entry for all that the app can do. `update-assets` in `release.yml` then also needs the line `ios highraven-[0-9]*-ios-unsigned.ipa`, or no installed app tells of a [newer version](#updates).
+
+    **The layout is built** (December 2026): [as described above](#tablet-board), in `UI/BoardLayout.swift`, with its columns in `BoardChoice` in `Core`. Left are the three hours of measuring and the return to the release.
+    - **How much it draws** was counted in the simulator, with three columns and 600 sessions. In a minute without a change nothing was drawn, but for the times once a minute. With two changes a second, each one drew the row of its session in the columns that show it, and none when it was off the screen. `BoardLayoutTests` keeps it so.
+    - **A row compares what it shows** (`Equatable`), or each change would draw every row of every column. [The first seconds of a process are different](platforms.md#ios).
+    - **Not tried on a real iPad yet,** and so not with iPadOS 17.
 
 Done when every setting of a desktop panel, of each type, gives the same list on the iPad, and when what the board costs is written in [platforms.md](platforms.md#ios).
 
