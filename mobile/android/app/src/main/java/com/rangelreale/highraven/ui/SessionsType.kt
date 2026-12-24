@@ -100,7 +100,7 @@ private fun SessionsForm(
     )
     val view = FormTab(R.string.form_view) {
         Column {
-            GroupLevels(settings.group) { depth, level -> onChange { it.copy(group = withLevel(it.group, depth, level)) } }
+            GroupLevels(settings.group, state.data.attention.levels.isNotEmpty()) { depth, level -> onChange { it.copy(group = withLevel(it.group, depth, level)) } }
             ChoiceRow(stringResource(R.string.form_order), SessionOrder.entries, settings.order, { stringResource(nameOf(it)) }) { order ->
                 onChange { it.copy(order = order) }
             }
@@ -127,7 +127,7 @@ private fun SessionsForm(
 private fun WhatShows(state: BoardState, settings: SessionListSettings) {
     val now = momentOf(state)
     val count = remember(state.data, settings, now) {
-        sessionListOf(state.sessionsFor(settings), state.data.categories, settings.copy(group = emptyList()), now).count
+        sessionListOf(state.sessionsFor(settings), state.data.categories, settings.copy(group = emptyList()), now, attention = state.data.attention).count
     }
     Surface(color = MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
         Text(
@@ -140,11 +140,11 @@ private fun WhatShows(state: BoardState, settings: SessionListSettings) {
 
 /** A row for each level, and one more for the next. */
 @Composable
-private fun GroupLevels(group: List<GroupLevel>, onChoose: (depth: Int, GroupLevel?) -> Unit) {
-    for (depth in 0..minOf(group.size, GroupLevel.entries.lastIndex)) {
+private fun GroupLevels(group: List<GroupLevel>, hasAttention: Boolean, onChoose: (depth: Int, GroupLevel?) -> Unit) {
+    for (depth in 0..minOf(group.size, levelsAt(group, 0, hasAttention).lastIndex)) {
         ChoiceRow(
             if (depth == 0) stringResource(R.string.form_group) else stringResource(R.string.form_group_level, depth + 1),
-            listOf<GroupLevel?>(null) + levelsAt(group, depth),
+            listOf<GroupLevel?>(null) + levelsAt(group, depth, hasAttention),
             group.getOrNull(depth),
             { level ->
                 when {
@@ -166,6 +166,7 @@ private fun nameOf(level: GroupLevel): Int = when (level) {
     GroupLevel.Account -> R.string.field_account
     GroupLevel.Status -> R.string.field_status
     GroupLevel.State -> R.string.field_state
+    GroupLevel.Attention -> R.string.field_attention
     GroupLevel.Agent -> R.string.field_agent
 }
 

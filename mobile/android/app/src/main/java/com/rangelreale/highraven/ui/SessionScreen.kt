@@ -64,6 +64,7 @@ import com.rangelreale.highraven.meaning.Tokens
 import com.rangelreale.highraven.meaning.WorkTimes
 import com.rangelreale.highraven.meaning.changesState
 import com.rangelreale.highraven.meaning.completed
+import com.rangelreale.highraven.meaning.isLeftOut
 import com.rangelreale.highraven.meaning.isSetAside
 import com.rangelreale.highraven.meaning.longText
 import com.rangelreale.highraven.meaning.mayOpen
@@ -161,6 +162,7 @@ private fun Details(state: BoardState, open: OpenSession, session: Session, acti
     val rows = remember(timeline, zone) { timeline?.rows(zone).orEmpty() }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
         item("header") { Header(session, now) }
+        item("attention") { AttentionOnPage(session, canChange = open.found != Found.Unknown, now) }
         item("ask") { Question(session, state.data.sessions, now) }
         session.progress?.let { progress -> item("progress") { Reported(session, progress, now) } }
         if (session.tasks.isNotEmpty()) item("tasks") { Tasks(session, now) }
@@ -187,7 +189,7 @@ private fun Header(session: Session, now: Instant) {
         BadgeLine {
             StatusBadge(session)
             // What its agent reported, where the status says something else.
-            if (Texts.state(session) != Texts.badge(session)) Badge(Texts.state(session), if (session.isSetAside) Tone.Neutral else toneOf(session.state))
+            if (Texts.state(session) != Texts.badge(session)) Badge(Texts.state(session), if (session.isLeftOut) Tone.Neutral else toneOf(session.state))
             session.statusAfterWork?.let { AfterWorkBadge(it) }
             AttentionBadges(session)
             if (session.category.id != 0L) CategoryMark(session.category.name, session.category.colour)
@@ -256,7 +258,9 @@ private fun Question(session: Session, others: Collection<Session>, now: Instant
         SelectionContainer { Text(ask, style = MaterialTheme.typography.bodyLarge) }
         for (answer in answersOf(session)) Text("• $answer", style = MaterialTheme.typography.bodyMedium)
         if (session.mayNeedInput) SmallText(guessText(session, now), maxLines = Int.MAX_VALUE)
-        if (session.isSetAside) SmallText(stringResource(R.string.ask_aside_text), maxLines = Int.MAX_VALUE)
+        if (session.isLeftOut) {
+            SmallText(stringResource(if (session.isSetAside) R.string.ask_aside_text else R.string.ask_left_out), maxLines = Int.MAX_VALUE)
+        }
         if (session.asksMeanwhile) SmallText(stringResource(R.string.ask_can_wait), maxLines = Int.MAX_VALUE)
         when {
             page.isNotEmpty() -> OpenButton(openText(session, others)) { links?.openSession(session) }

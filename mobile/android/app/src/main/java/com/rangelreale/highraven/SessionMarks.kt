@@ -51,8 +51,8 @@ data class MarksState(
 }
 
 /**
- * Archives sessions, sets them aside and sets their categories. It changes nothing by itself: the board does when the
- * collector says so. Nothing is tried again or kept for later. It goes on when the screen is made anew.
+ * Archives sessions, sets them aside, and sets their levels, switches and categories. It changes nothing by itself: the
+ * board does when the collector says so. Nothing is tried again or kept for later. It goes on when the screen is made anew.
  */
 class SessionMarks(
     private val scope: CoroutineScope,
@@ -107,5 +107,10 @@ private fun AskedChange.shows(state: BoardState, before: BoardState): Boolean {
             else -> session.category.source == CategorySource.Manual && session.category.id == change.category
         } || before.session() == null
         is SessionChange.SetAside -> session == null || session.isSetAside == (change.wait != null)
+        is SessionChange.SetLevel -> session == null || when {
+            change.level.isDefault -> session.attention == null
+            else -> session.attention?.level == change.level.id && change.note in setOf(null, session.attention.note)
+        }
+        is SessionChange.SetSwitch -> session == null || (change.choice.id in session.switches) == change.isOn
     }
 }

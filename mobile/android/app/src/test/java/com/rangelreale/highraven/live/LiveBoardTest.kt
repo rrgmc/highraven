@@ -17,6 +17,7 @@ import com.rangelreale.highraven.meaning.PillLooks
 import com.rangelreale.highraven.meaning.ChosenLook
 import com.rangelreale.highraven.meaning.SessionFilter
 import com.rangelreale.highraven.newKey
+import com.rangelreale.highraven.sampleAttention
 import com.rangelreale.highraven.store.CollectorList
 import com.rangelreale.highraven.store.Ended
 import com.rangelreale.highraven.store.LastCopies
@@ -275,6 +276,9 @@ class LiveBoardTest {
         board.change(collector.fingerprint, "claude:1", SessionChange.Archive(false))
         for (category in listOf(3L, 0L, null)) board.change(collector.fingerprint, "claude:1", SessionChange.SetCategory(category))
         for (wait in listOf("e1", null)) board.change(collector.fingerprint, "claude:1", SessionChange.SetAside(wait))
+        val level = sampleAttention.levels[2]
+        for (note in listOf(null, "The vendor", "")) board.change(collector.fingerprint, "claude:1", SessionChange.SetLevel(level, note))
+        for (isOn in listOf(true, false)) board.change(collector.fingerprint, "claude:1", SessionChange.SetSwitch(sampleAttention.switches[0], isOn))
         assertEquals(
             listOf(
                 """archived {"archived":true}""",
@@ -284,6 +288,11 @@ class LiveBoardTest {
                 """category {"category":null}""",
                 """aside {"wait":"e1"}""",
                 """aside {"wait":null}""",
+                """attention {"level":"held"}""",
+                """attention {"level":"held","note":"The vendor"}""",
+                """attention {"level":"held","note":""}""",
+                """switches {"endless":true}""",
+                """switches {"endless":false}""",
             ),
             collector.changes.toList(),
         )
@@ -346,6 +355,46 @@ class LiveBoardTest {
         board.setLookedAt(true)
         connected(board)
         assertNull(board.state.value.data.looks)
+    }
+
+    @Test
+    fun theLevelsAndSwitchesAreLoadedAndASessionHasThem() = test {
+        pair()
+        collector.sessions = """{"sessions": [${session(1, "One")}]}"""
+        val board = board()
+        board.setLookedAt(true)
+        val stream = connected(board)
+        assertEquals(sampleAttention, board.state.value.data.attention)
+        stream.event("session", session(1, "One", ""","attention": {"level": "held", "note": "The vendor", "counts": false, "dimmed": false}, "switches": ["endless"]"""))
+        val changed = board.state.waitFor { it.data.sessions.single().attention != null }.data.sessions.single()
+        assertEquals("The vendor" to listOf("endless"), changed.attention?.note to changed.switches)
+        // It cannot say now: what it said before still stands.
+        collector.attentionAnswer = { refusal(500, "store") }
+        collector.sessions = """{"sessions": [${session(1, "Again")}]}"""
+        stream.event("reset")
+        board.titles("Again")
+        assertEquals(sampleAttention, board.state.value.data.attention)
+        // An older one took its place, which has none.
+        collector.attentionAnswer = null
+        collector.attention = null
+        collector.sessions = """{"sessions": [${session(1, "Older")}]}"""
+        stream.event("reset")
+        board.titles("Older")
+        assertTrue(board.state.value.data.attention.isEmpty)
+    }
+
+    @Test
+    fun aRefusedLevelIsAnAnswerAndNothingIsSentWithoutAConnection() = test {
+        pair()
+        val board = board()
+        val change = SessionChange.SetLevel(sampleAttention.levels[2])
+        assertEquals(ChangeAnswer.NoAnswer, board.change(collector.fingerprint, "claude:1", change))
+        assertTrue(collector.changes.isEmpty())
+        board.setLookedAt(true)
+        connected(board)
+        collector.changed = { refusal(400, "malformed") }
+        assertEquals(ChangeAnswer.Refused, board.change(collector.fingerprint, "claude:1", change))
+        assertEquals(1, collector.changes.size)
     }
 
     /** A change that comes while the list is on its way counts after it. */

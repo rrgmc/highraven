@@ -52,6 +52,7 @@ import com.rangelreale.highraven.meaning.RepoLine
 import com.rangelreale.highraven.meaning.RepoStatus
 import com.rangelreale.highraven.meaning.RowGround
 import com.rangelreale.highraven.meaning.Session
+import com.rangelreale.highraven.meaning.SessionAttention
 import com.rangelreale.highraven.meaning.SessionLook
 import com.rangelreale.highraven.meaning.SessionState
 import com.rangelreale.highraven.meaning.ShownProgress
@@ -61,7 +62,8 @@ import com.rangelreale.highraven.meaning.Tokens
 import com.rangelreale.highraven.meaning.branches
 import com.rangelreale.highraven.meaning.current
 import com.rangelreale.highraven.meaning.hasFailingChecks
-import com.rangelreale.highraven.meaning.isSetAside
+import com.rangelreale.highraven.meaning.isApart
+import com.rangelreale.highraven.meaning.isLeftOut
 import com.rangelreale.highraven.meaning.problem
 import com.rangelreale.highraven.meaning.repoBrief
 import com.rangelreale.highraven.meaning.secondsLeft
@@ -83,7 +85,7 @@ internal fun SessionRow(
     modifier: Modifier = Modifier,
     ground: RowGround? = null,
 ) {
-    val isFaded = session.isStale || session.state == SessionState.Ended
+    val isFaded = session.attention?.dimmed == true || session.isStale || session.state == SessionState.Ended
     val quiet = MaterialTheme.colorScheme.onSurfaceVariant
     val look = list.look
     RowLines(
@@ -98,6 +100,7 @@ internal fun SessionRow(
                 StatusBadge(session, look)
                 session.statusAfterWork?.let { AfterWorkBadge(it, look) }
                 AttentionBadges(session)
+                AttentionMarks(session, look, now)
                 CountBadge(session, look.progress, now)
             }
         },
@@ -180,15 +183,21 @@ private fun RowLines(
     }
 }
 
-/** A colour at the row's beginning, for what the badges say too. */
+/**
+ * A colour at the row's beginning, for what the badges say too. Not for what does not count as mine to
+ * do, nor for the pull requests of one that is out of my way.
+ */
 @Composable
 private fun edgeOf(session: Session): Color? = when {
-    session.state == SessionState.Error && !session.isSetAside || session.status.kind == StatusKind.PullBlocked -> Tone.Bad.shades.mark
-    // Not while a failed check waits beside the work: the session may fix it.
-    session.forge.hasFailingChecks && session.statusAfterWork?.kind != StatusKind.PullBlocked -> Tone.Bad.shades.mark
-    session.state == SessionState.NeedsInput && !session.isSetAside -> Tone.Attention.shades.mark
+    session.state == SessionState.Error && !session.isLeftOut || session.isBlocked && !session.isApart -> Tone.Bad.shades.mark
+    session.state == SessionState.NeedsInput && !session.isLeftOut -> Tone.Attention.shades.mark
     else -> null
 }
+
+private val Session.isBlocked: Boolean
+    // Not while a failed check waits beside the work: the session may fix it.
+    get() = status.kind == StatusKind.PullBlocked ||
+        forge.hasFailingChecks && statusAfterWork?.kind != StatusKind.PullBlocked
 
 private fun Modifier.edge(colour: Color?): Modifier = if (colour == null) this else drawBehind {
     val width = 4.dp.toPx()
@@ -225,18 +234,25 @@ private fun IconLine(@DrawableRes icon: Int, tint: Color, firstLine: Dp, content
 
 /**
  * Why it failed or the question, else how far it is and what it works on, else the summary. What it
- * reported leaves the summary there, below it. No look hides the first two.
+ * reported leaves the summary there, below it. No look hides the first two. My note is below any of
+ * them, in place of the summary: it says more than what the agent wrote.
  */
 @Composable
 private fun Doing(session: Session, look: SessionLook, now: Instant) {
+    val attention = session.attention?.takeIf { look.summary && it.note.isNotEmpty() }
+    AgentsLine(session, look, now, hasSummary = attention == null && look.summary && session.summary.isNotEmpty())
+    if (attention != null) NoteLine(attention, now)
+}
+
+@Composable
+private fun AgentsLine(session: Session, look: SessionLook, now: Instant, hasSummary: Boolean) {
     val failure = failureText(session, now)
-    if (failure.isNotEmpty()) return FailureLine(failure, session.isSetAside)
+    if (failure.isNotEmpty()) return FailureLine(failure, session.isLeftOut)
     val question = session.needs?.takeIf { it.message.isNotEmpty() || it.isPlan }?.let { askText(session, now) }.orEmpty()
     val quiet = MaterialTheme.colorScheme.onSurfaceVariant
     val progress = if (look.progress == SessionLook.Progress.Bar) session.shownProgress(now) else null
-    val hasSummary = look.summary && session.summary.isNotEmpty()
     val asks = question.isNotEmpty() && (session.state == SessionState.NeedsInput || session.asksMeanwhile)
-    val waits = asks && session.state == SessionState.NeedsInput && !session.isSetAside
+    val waits = asks && session.state == SessionState.NeedsInput && !session.isLeftOut
     val (icon, text) = when {
         asks -> R.drawable.ic_question to question
         progress != null -> {
@@ -249,7 +265,7 @@ private fun Doing(session: Session, look: SessionLook, now: Instant) {
     }
     val style = MaterialTheme.typography.bodyMedium
     val height = with(LocalDensity.current) { style.lineHeight.toDp() }
-    // A question that can wait, or that is set aside, does not stand out.
+    // A question that can wait, or that does not count, does not stand out.
     IconLine(icon, if (waits) Tone.Attention.shades.mark else quiet, height) {
         Text(
             text,
@@ -269,6 +285,25 @@ private fun FailureLine(text: String, isQuiet: Boolean) {
     val style = MaterialTheme.typography.bodyMedium
     IconLine(R.drawable.ic_failure, colour, with(LocalDensity.current) { style.lineHeight.toDp() }) {
         Text(text, Modifier.weight(1f), color = colour, style = style, maxLines = 2, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+/** What I noted, and how long the session has had its level. */
+@Composable
+private fun NoteLine(attention: SessionAttention, now: Instant) {
+    val quiet = MaterialTheme.colorScheme.onSurfaceVariant
+    val style = MaterialTheme.typography.bodyMedium
+    val spoken = stringResource(R.string.attention_note_spoken, attention.note)
+    IconLine(R.drawable.ic_note, quiet, with(LocalDensity.current) { style.lineHeight.toDp() }) {
+        Text(
+            listOf(attention.note, Texts.age(attention.since, now)).filter { it.isNotEmpty() }.joinToString(" · "),
+            // The level before it says how long.
+            Modifier.weight(1f).semantics { contentDescription = spoken },
+            color = quiet,
+            style = style,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 
