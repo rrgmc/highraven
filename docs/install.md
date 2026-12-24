@@ -193,6 +193,8 @@ After the first pairing the app asks whether it may notify you. It then shows wh
 
 **Also while it is closed:** turn that on under **Collectors > Notifications**. The app then keeps a connection to the collector, also after a restart of the phone, and Android shows "Connected to" and the collector's name for as long as it does. It is new and was not tried through a night on a real phone yet. **When that line is gone, nothing comes:** some makers end such apps to save battery. Open the app to start it again, and set its battery use to unrestricted in Android's settings. If you use [ntfy](collector.md#ntfy) for the same phone, turn one of the two off, or each notice comes twice. A tap on one of ntfy opens the session in the app too.
 
+**Claude with several accounts:** the Claude app does not change its account for a link. Turn on the switch under **Collectors > Claude's accounts**, and **Open in Claude** opens Claude's own notification of the session when there is one, which offers to change the account. It needs Android's notification access. When Android refuses that, open High Raven's page in Android's settings and choose **Allow restricted settings** in its menu.
+
 ### Upgrade and removal
 
 The app tells you when a newer version is out, and **Collectors > Updates** looks at once. **To upgrade,** install the newer file over the app, which keeps what is paired. Android refuses an older version, and a file that is not signed with the same key as the installed one. To go back to an older version, remove the app first, and pair again afterwards.

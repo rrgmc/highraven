@@ -585,6 +585,17 @@
     <string name="symbols_views">A view can have its own choice, under View in its filter and groups.</string>
     <string name="symbols_not_kept">The change could not be stored on this device. It lasts until the app ends.</string>
 
+    <!-- Opening a session through the notification of Claude's own app -->
+    <string name="agent_notices">Claude’s accounts</string>
+    <string name="agent_notices_on">Opens Claude’s notification, which can change the account</string>
+    <string name="agent_notices_off">Opens a link, which cannot change the account</string>
+    <string name="agent_notices_why">The Claude app shows the sessions of one account at a time. When you open a session of another account, it says that the session is not available, and you have to change the account there.</string>
+    <string name="agent_notices_switch">Open Claude’s notification</string>
+    <string name="agent_notices_text">When Claude shows a notification of the session, High Raven opens that in place of the link, and Claude offers to change the account. Without one, or when two sessions have the same title, it opens the link.</string>
+    <string name="agent_notices_access">You turn this on and off in Android’s settings, as notification access. Android gives that only for the notifications of all apps. High Raven uses Claude’s alone, only while it is open, and stores and sends nothing of them.</string>
+    <string name="agent_notices_restricted">Android may refuse it, as this app does not come from a store. Then open the app’s settings, and choose “Allow restricted settings” in the menu at the top.</string>
+    <string name="agent_notices_app">The app’s settings…</string>
+
     <!-- Newer versions of the app -->
     <string name="updates">Updates</string>
     <string name="updates_have">You have version %s.</string>

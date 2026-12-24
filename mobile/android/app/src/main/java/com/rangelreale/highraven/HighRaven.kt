@@ -17,6 +17,7 @@ import com.rangelreale.highraven.store.KeystoreKeys
 import com.rangelreale.highraven.store.LastCopies
 import com.rangelreale.highraven.store.TokenSeal
 import com.rangelreale.highraven.store.ViewList
+import com.rangelreale.highraven.system.AgentNotices
 import com.rangelreale.highraven.system.LocalNetwork
 import com.rangelreale.highraven.system.hasNetwork
 import com.rangelreale.highraven.system.networkChanges
@@ -57,6 +58,8 @@ class HighRaven : Application() {
         private set
     lateinit var notices: Notices
         private set
+    lateinit var agentNotices: AgentNotices
+        private set
     lateinit var views: ViewList
         private set
     lateinit var settings: AppSettings
@@ -82,6 +85,7 @@ class HighRaven : Application() {
             this, scope, folder.resolve("notices.json"), collectors, board, networkChanges(this), { hasNetwork(this) }, localNetwork::mayReach,
         )
         notices.follow()
+        agentNotices = AgentNotices(this)
         views = ViewList(
             folder.resolve("views.json"),
             now = ViewList.nowView(getString(R.string.view_now)),
@@ -116,6 +120,7 @@ class HighRaven : Application() {
                 private fun show(isOpen: Boolean) {
                     board.setLookedAt(isOpen)
                     notices.setOpen(isOpen)
+                    agentNotices.setOpen(isOpen)
                 }
             },
         )

@@ -1,0 +1,2 @@
+- manual: on a phone, signed in to two accounts in the Claude app: turn on **Collectors > Claude's accounts**, then press **Open in Claude** for a session of the account that is not in use, once with Claude's notification of it and once without. Only a throwaway app opened such a notification so far (Android 17, Claude 1.261222.19).
+- manual: whether Android refuses the access to an app installed from a file, and whether "Allow restricted settings" is where the page says.

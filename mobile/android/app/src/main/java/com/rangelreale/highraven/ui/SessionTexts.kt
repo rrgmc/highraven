@@ -18,6 +18,7 @@ import com.rangelreale.highraven.meaning.StatusReason
 import com.rangelreale.highraven.meaning.Texts
 import com.rangelreale.highraven.meaning.accountToOpenWith
 import com.rangelreale.highraven.meaning.mayOpen
+import com.rangelreale.highraven.system.AgentNotices
 import java.time.Duration
 import java.time.Instant
 import java.time.ZoneId
@@ -101,7 +102,16 @@ internal fun openText(session: Session, others: Collection<Session>): String {
 }
 
 /** Opens a link of another computer, once it was looked at. */
-internal class LinkOpener(private val context: Context, private val onFailed: (link: String) -> Unit) {
+internal class LinkOpener(
+    private val context: Context,
+    private val notices: AgentNotices,
+    private val onFailed: (link: String) -> Unit,
+) {
+    /** In its agent's own app: through that app's notification where there is one, else by its page. */
+    fun openSession(session: Session, others: Collection<Session>) {
+        if (!notices.open(session, others)) open(LinkKind.Web, session.open.web)
+    }
+
     fun open(kind: LinkKind, link: String) {
         if (!mayOpen(kind, link)) return
         try {
