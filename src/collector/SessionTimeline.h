@@ -84,6 +84,18 @@ public:
     Time nextGuess() const;
     const std::vector<Entry> &entries() const { return m_entries; }
 
+    // That the last turn finished: nothing of what it was asked goes on or waits for me. Not one
+    // that only gave a summary or the progress, nor one that I broke off.
+    struct Finish {
+        Time at{};
+        QString eventId; // the same on every collector that has the same events
+    };
+    // As long as it stays so.
+    std::optional<Finish> finish() const;
+    // The first one from after `known` that stayed so for `held` before another turn began. Only
+    // the latest ones are kept.
+    std::optional<Finish> pastFinish(Time known, std::chrono::milliseconds held) const;
+
     // Within [from, to), where `to` is at most the time of the last advance().
     WorkTimes timesIn(Time from, Time to) const;
     // Of the same, in seconds, what `count` counts: working time, without the background when it
@@ -142,6 +154,12 @@ private:
     void count(int running, Time time);
     void watch(const Event &event, const Rules &rules); // the silent tools
     void rememberTurn(const Event &event);
+    void followTurn(const Event &event); // to its finish, once the state is that after the event
+    struct PastFinish {
+        Finish finish;
+        Time until; // when the next turn began
+    };
+    void nothingGoesOn(Time time, const QString &eventId);
     void guessAWait(Time time);
     void dueQuestion(Time time); // the open question has waited for long enough
     // Only tasks of its own go on, and were silent for long enough: such as a server, which never
@@ -169,10 +187,15 @@ private:
     std::optional<SessionState> m_guessedFrom; // the state that a guessed wait took the place of
     QString m_turn;                            // the ID of the latest turn, when the agent has one
     bool m_turnEnded = false;
-    QStringList m_pastTurns; // that ended before another one began; the newest last
-    QString m_lastSaid;      // the turn's end or the question that nothing came after
-    Event m_last;            // only what isNext() compares
-    Time m_derivedUntil{};   // the last change that advance() made
+    QStringList m_pastTurns;   // that ended before another one began; the newest last
+    QString m_lastSaid;        // the turn's end or the question that nothing came after
+    bool m_turnGoesOn = false; // or waits for me, or for what it left in the background
+    // What goes on finishes no turn: only a report, or what a turn left that I broke off.
+    bool m_isUncounted = false;
+    Finish m_finish; // of the last turn, unless another one goes on; not set for none
+    QList<PastFinish> m_pastFinishes; // of the turns before, the newest last
+    Event m_last;                     // only what isNext() compares
+    Time m_derivedUntil{};            // the last change that advance() made
     std::vector<Entry> m_entries;
     quint32 m_nextNumber = 0;
     std::vector<Stretch> m_stretches;

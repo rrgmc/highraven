@@ -30,6 +30,9 @@ bool isQuestion(const Event &event);
 // Whether `event` is a turn's end with a question that can wait for as long as work goes on.
 bool asksMeanwhile(const Event &event);
 
+// Whether I broke the session's turn off, which ends it without having finished.
+bool isBrokenOff(const Event &event);
+
 // The state that `event` leads to. Nothing when it leaves the state, and an open question, alone.
 std::optional<SessionState> stateAfter(const Event &event, const Situation &before);
 
