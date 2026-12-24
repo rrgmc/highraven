@@ -1,13 +1,15 @@
 The packages hold the libraries of Qt 6.10.3 (https://www.qt.io), as the Qt Project publishes them.
 Copyright (C) The Qt Company Ltd. and other contributors.
 
-High Raven uses them under the GNU Lesser General Public License version 3, which adds permissions
-to the GNU General Public License version 3 (the file LICENSE). Its text is at
-https://www.gnu.org/licenses/lgpl-3.0.html, and Qt's source code at
-https://download.qt.io/archive/qt/6.10/6.10.3/. The libraries are files of their own, so they can be
-replaced by others that were built from it.
+High Raven uses them, all but one, under the GNU Lesser General Public License version 3
+(lgpl-3.0.txt), which adds permissions to the GNU General Public License version 3 (gpl-3.0.txt).
+Qt's source code is at https://download.qt.io/archive/qt/6.10/6.10.3/. The libraries are files of
+their own, so they can be replaced by others that were built from it.
+
+The one is Qt HTTP Server, which is under the GNU General Public License version 3. Only the program
+highraven-collector uses it (highraven-collector.txt).
 
 The packages for Windows and macOS also hold Qt WebEngine, which shows the web pages of sessions. It is
-under the same license, and contains Chromium (https://www.chromium.org), the work of The Chromium
+under the Lesser license too, and contains Chromium (https://www.chromium.org), the work of The Chromium
 Authors and of many other projects, under the licenses that https://doc.qt.io/qt-6.10/qtwebengine-licensing.html
 lists.

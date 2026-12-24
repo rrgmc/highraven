@@ -56,7 +56,7 @@ Done when each check has its answer written down, in [claude-code.md](claude-cod
 
 ## M1 Skeleton
 
-- The repository: CMake with presets, the Qt setup scripts, the GPLv3 `LICENSE`, formatting, and the commands in `CLAUDE.md`.
+- The repository: CMake with presets, the Qt setup scripts, the `LICENSE` (the GPLv3 then, [now MIT](design.md#the-license)), formatting, and the commands in `CLAUDE.md`.
 - The libraries, split so that headless code never sees the GUI: the protocol, the watcher, the collector, the UI, and the platform code behind its own headers.
 - All six executables, each starting and printing its version, with the `--data <folder>` test mode.
 - Qt pinned at 6.10.3, as in the other apps.

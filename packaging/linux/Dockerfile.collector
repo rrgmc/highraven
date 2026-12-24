@@ -9,6 +9,7 @@ RUN rm /opt/highraven-collector/new/highraven-collector.service \
     /opt/highraven-collector/new/highraven-hook
 
 FROM debian:13-slim
+# The built collector's license, not that of its source code (licenses/highraven-collector.txt).
 LABEL org.opencontainers.image.source=https://github.com/rrgmc/highraven \
     org.opencontainers.image.licenses=GPL-3.0-only
 # OpenSSL and Kerberos are what the archive leaves to the system. The certificates are for GitHub,

@@ -1,0 +1,9 @@
+The program highraven-collector is distributed under the GNU General Public License, version 3
+
+High Raven's own source code is under the MIT License (the file LICENSE), and so are the other
+programs: highraven, highraven-collector-tray and highraven-hook.
+
+The program highraven-collector is linked with Qt HTTP Server, which the Qt Project publishes only
+under the GNU General Public License version 3. So the built program as a whole is distributed under
+that license, whose text is in gpl-3.0.txt. The source code of each version is at
+https://github.com/rrgmc/highraven, under the tag of that version.

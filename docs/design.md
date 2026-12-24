@@ -30,7 +30,7 @@ In the tables and lists, **Decided** was chosen on purpose. **Proposed** is a de
 |---|---|---|
 | Language | All C++ (C++20), with Qt 6 | Decided |
 | Qt version | 6.10.3, the one my other Qt apps use. All of them move to a newer one together, never this one alone ([what that needs](platforms.md#qt)) | Decided |
-| License | GPLv3 | Decided |
+| License | MIT for all of the source code. The built `highraven-collector` is distributed under the GPLv3, because it links Qt HTTP Server ([why](#the-license)) | Decided |
 | Main UI | Qt Widgets | Decided |
 | Apps | The watcher and the collector are [one app](one-app.md), in two processes. The UI and a small hook are apart | Decided |
 | Tray | One icon for the watcher and the collector, on every platform. Both also run without it, in one command-line program | Decided |
@@ -761,9 +761,17 @@ Each dashboard is a JSON file in the app's own folder, `ui/dashboards/<id>.json`
 }
 ```
 
+### The license
+
+- **All of the source code is under the MIT License** (`LICENSE`), since December 2026. Versions up to 1.4.0 were released under the GPLv3.
+- **Qt HTTP Server is under the GPLv3 or a commercial license,** unlike the rest of Qt that we ship, which is also under the LGPLv3 (Qt 6.10.3). A program that links it can only be distributed under the GPLv3 as a whole. The MIT License allows that.
+- **Only `highraven-collector` links it.** `tests/links` checks that the UI, the collector's app and the hook do not. The phone and tablet apps have no Qt.
+- **With another HTTP server** behind `src/collector/HttpServer.h`, the built collector could be under the MIT License too. Boost.Beast would fit, but Boost was too large a dependency (December 2026).
+- `licenses/` goes into every package. `highraven-collector.txt` in it says which program is under which license.
+
 ### What is copied from Mirante
 
-The code is in [`mirante-core`](https://github.com/rrgmc/mirante-core), under the MIT license, which GPLv3 accepts. Each copied file starts with a comment naming its source.
+The code is in [`mirante-core`](https://github.com/rrgmc/mirante-core), under the MIT license. Each copied file starts with a comment naming its source.
 
 | Mirante | Here |
 |---|---|
