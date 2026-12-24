@@ -110,9 +110,10 @@ internal fun ViewsScreen(
     val scope = rememberCoroutineScope()
     LaunchedEffect(pager, ids) { snapshotFlow { pager.currentPage }.collect { look.view = ids.getOrNull(it) } }
     LaunchedEffect(look.nextView, ids) {
-        val at = ids.indexOf(look.nextView)
+        val at = if (look.nextView == Look.FIRST) 0 else ids.indexOf(look.nextView)
         if (at >= 0) {
             pager.scrollToPage(at)
+            look.view = ids[at]
             look.nextView = null
         }
     }

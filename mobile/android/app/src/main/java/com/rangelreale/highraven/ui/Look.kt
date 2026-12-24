@@ -28,32 +28,40 @@ import androidx.compose.ui.text.input.ImeAction
 import com.rangelreale.highraven.R
 
 /** Where one is on the board, and what one looks for there. It stays when the device is turned. */
-internal class Look(place: Place = Place.Now, search: String? = null, view: String? = null, editing: String? = null) {
-    var place by mutableStateOf(place)
-
-    /** As it is typed, for both places. Null while there is no search. */
+internal class Look(nextView: String? = null, search: String? = null, view: String? = null, editing: String? = null) {
+    /** As it is typed, for every view. Null while there is no search. */
     var search by mutableStateOf(search)
 
-    /** The ID of the view whose tab shows. */
+    /** The ID of the view whose tab shows. Null until one does. */
     var view by mutableStateOf(view)
 
-    /** That of a view to show next, as one that was just made. */
-    var nextView by mutableStateOf<String?>(null)
+    /** That of a view to show next, as one that was just made, or [FIRST]. */
+    var nextView by mutableStateOf(nextView)
 
     /** That of the view whose form is open. */
     var editing by mutableStateOf(editing)
 
     val isSearching: Boolean get() = search != null
 
+    /** The place where the app opens. */
+    fun showFirst() {
+        // Also where no tab shows that could say so, as without a collector.
+        view = null
+        nextView = FIRST
+    }
+
     fun reset() {
-        place = Place.Now
+        showFirst()
         search = null
         editing = null
     }
 
     companion object {
-        val Saver = listSaver<Look, String?>({ listOf(it.place.name, it.search, it.view, it.editing) }) { (place, search, view, editing) ->
-            Look(Place.entries.find { it.name == place } ?: Place.Now, search, view, editing)
+        /** The first view, whichever that is. No view has this ID. */
+        const val FIRST = ""
+
+        val Saver = listSaver<Look, String?>({ listOf(it.nextView, it.search, it.view, it.editing) }) { (nextView, search, view, editing) ->
+            Look(nextView, search, view, editing)
         }
     }
 }

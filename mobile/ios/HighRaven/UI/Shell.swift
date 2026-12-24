@@ -2,29 +2,6 @@ import Board
 import Meaning
 import SwiftUI
 
-extension Place {
-    var label: String {
-        switch self {
-        case .now: "Now"
-        case .views: "Views"
-        }
-    }
-
-    var symbol: String {
-        switch self {
-        case .now: "smallcircle.filled.circle"
-        case .views: "rectangle.stack"
-        }
-    }
-
-    var notPaired: String {
-        switch self {
-        case .now: "What waits for you shows here once this device is paired with a collector."
-        case .views: "Your views of the sessions show here once this device is paired with a collector."
-        }
-    }
-}
-
 /// Where the buttons on the board lead.
 struct ShellActions {
     var collectors: () -> Void = {}
@@ -69,13 +46,13 @@ struct Shell: View {
             } else if isPaired {
                 Browse(parts: parts, actions: actions)
             } else if state.isLoaded {
-                NotPaired(text: Place.now.notPaired, pair: actions.pair)
+                NotPaired(pair: actions.pair)
             }
         }
     }
 }
 
-/// Now and Views at the bottom, and the details of a session over them.
+/// My views, a tab each, and the details of a session over them.
 private struct PhoneLayout: View {
     let parts: BoardParts
     let actions: ShellActions
@@ -83,83 +60,71 @@ private struct PhoneLayout: View {
     let hasBoard: Bool
 
     var body: some View {
-        @Bindable var look = parts.look
-        TabView(selection: $look.place) {
-            ForEach(Place.allCases, id: \.self) { place in
-                NavigationStack(path: path(of: place)) {
-                    BoardPage(parts: parts, actions: actions, place: place, hasTabs: true, hasBoard: hasBoard)
+        NavigationStack(path: path) {
+            BoardPage(parts: parts, actions: actions, hasTabs: true, hasBoard: hasBoard)
+                .saysChanges(parts)
+                .navigationDestination(for: SessionTarget.self) { _ in
+                    SessionPage(parts: parts, actions: actions, hasBanner: true)
                         .saysChanges(parts)
-                        .navigationDestination(for: SessionTarget.self) { _ in
-                            SessionPage(parts: parts, actions: actions, hasBanner: true)
-                                .saysChanges(parts)
-                                .navigationTitle("Session")
-                                .navigationBarTitleDisplayMode(.inline)
-                                .toolbar(.hidden, for: .tabBar)
-                        }
+                        .navigationTitle("Session")
+                        .navigationBarTitleDisplayMode(.inline)
                 }
-                .tabItem { Label(place.label, systemImage: place.symbol) }
-                .tag(place)
-            }
         }
     }
 
     /// The open session is in the desk alone, so that the other layout shows it too.
-    private func path(of place: Place) -> Binding<[SessionTarget]> {
+    private var path: Binding<[SessionTarget]> {
         Binding {
-            place == parts.look.place ? parts.desk.open.map { [$0.target] } ?? [] : []
+            parts.desk.open.map { [$0.target] } ?? []
         } set: { path in
-            if path.isEmpty && place == parts.look.place { parts.desk.close() }
+            if path.isEmpty { parts.desk.close() }
         }
     }
 }
 
-/// One place of the board with its bar: the list that a phone shows alone, and browse in its middle.
+/// The view that shows, with its bar: the list that a phone shows alone, and browse in its middle.
 struct BoardPage: View {
     let parts: BoardParts
     let actions: ShellActions
-    let place: Place
     /// My views have their tabs here. Browse has them in its first column.
     var hasTabs = false
     /// The board is offered here.
     var hasBoard = false
     /// The ID of the session whose details are open beside it.
     var selected: String?
-    /// A place that is not seen does not follow the board.
-    @State private var seen = Held<BoardState>()
 
     var body: some View {
-        let isShown = parts.look.place == place
-        let state = seen.take(parts.board.state, isHeld: !isShown)
+        let state = parts.board.state
         if let collector = state.collector {
             page(state)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .safeAreaInset(edge: .top, spacing: 0) {
                     VStack(spacing: 0) {
                         LinkBanner(state: state, name: collector.name, actions: actions)
-                        if hasTabs && place == .views { ViewTabs(parts: parts) }
+                        if hasTabs { ViewTabs(parts: parts) }
                     }
                 }
                 .navigationTitle(title)
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar { toolbar(collector) }
-                .modifier(Search(look: parts.look, place: place))
+                .modifier(Search(look: parts.look))
         } else if state.isLoaded {
-            NotPaired(text: place.notPaired, pair: actions.pair)
+            NotPaired(pair: actions.pair)
         }
     }
 
     private var view: SavedView? { parts.look.shownView(of: parts.views.views) }
 
-    private var title: String { place == .now || hasTabs ? place.label : view?.shownName ?? place.label }
+    /// The tabs say the name of the view.
+    private var title: String { hasTabs ? "High Raven" : view?.shownName ?? "" }
 
     @ViewBuilder
     private func page(_ state: BoardState) -> some View {
-        PlaceList(
-            state: state, view: place == .now ? nil : view, parts: parts, search: SessionSearch(parts.look.search),
-            selected: selected
+        ViewOnBoard(
+            state: state, view: view, parts: parts, search: SessionSearch(parts.look.search), selected: selected
         )
         .background {
-            if hasTabs && place == .views {
+            if hasTabs {
                 SwipeWatch { places in withAnimation { parts.viewDesk.show(by: places) } }
             }
         }
@@ -172,9 +137,7 @@ struct BoardPage: View {
                 BarTitle(title: title, below: collector.name)
             }
         }
-        if place == .views {
-            ToolbarItem(placement: .primaryAction) { ViewFormButton(view: view, parts: parts) }
-        }
+        ToolbarItem(placement: .primaryAction) { ViewFormButton(view: view, parts: parts) }
         if hasBoard { ToolbarItem(placement: .primaryAction) { ShowBoardButton(parts: parts) } }
         ToolbarItem(placement: .primaryAction) {
             Button("Collectors", systemImage: "desktopcomputer", action: actions.collectors)
@@ -182,10 +145,10 @@ struct BoardPage: View {
     }
 }
 
-/// Now or one view, once there is something to show of the collector.
-struct PlaceList: View {
+/// One view, once there is something to show of the collector.
+struct ViewOnBoard: View {
     let state: BoardState
-    /// Nil for Now.
+    /// Nil shows nothing. There is always one, but for a moment as it goes.
     let view: SavedView?
     let parts: BoardParts
     var search = SessionSearch()
@@ -203,8 +166,6 @@ struct PlaceList: View {
         } else if let view {
             ViewsPage(
                 shown: ShownView(state: state, view: view, parts: parts, search: search, selected: selected))
-        } else {
-            NowPage(state: state, search: search, look: parts.look, selected: selected)
         }
     }
 }
@@ -224,28 +185,19 @@ struct BarTitle: View {
     }
 }
 
-/// The same search for both places.
+/// The same search for every view.
 private struct Search: ViewModifier {
     @Bindable var look: BoardLook
-    let place: Place
 
     func body(content: Content) -> some View {
         content
             .searchable(
-                text: $look.search, isPresented: isPresented, placement: .navigationBarDrawer(displayMode: .always),
-                prompt: "Title, project, branch, #123…"
+                text: $look.search, isPresented: $look.isSearching,
+                placement: .navigationBarDrawer(displayMode: .always), prompt: "Title, project, branch, #123…"
             )
             // No learning from what is typed: it can be the title of a session.
             .autocorrectionDisabled()
             .textInputAutocapitalization(.never)
-    }
-
-    private var isPresented: Binding<Bool> {
-        Binding {
-            look.isSearching && look.place == place
-        } set: {
-            if look.place == place { look.isSearching = $0 }
-        }
     }
 }
 
@@ -302,7 +254,6 @@ struct LinkBanner: View {
 }
 
 private struct NotPaired: View {
-    let text: String
     let pair: () -> Void
 
     var body: some View {
@@ -310,7 +261,7 @@ private struct NotPaired: View {
             Text("Not paired yet")
                 .font(.title2.bold())
                 .accessibilityAddTraits(.isHeader)
-            Text(text)
+            Text("Your views of the sessions show here once this device is paired with a collector.")
                 .foregroundStyle(.secondary)
             Button("Pair with a collector", action: pair)
                 .buttonStyle(.borderedProminent)

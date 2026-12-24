@@ -5,7 +5,6 @@ import com.rangelreale.highraven.meaning.FeedCasesTest
 import com.rangelreale.highraven.meaning.HoursCasesTest
 import com.rangelreale.highraven.meaning.HoursSettingsCasesTest
 import com.rangelreale.highraven.meaning.LinkCasesTest
-import com.rangelreale.highraven.meaning.NowCasesTest
 import com.rangelreale.highraven.meaning.PairingCasesTest
 import com.rangelreale.highraven.meaning.PairingLinkCasesTest
 import com.rangelreale.highraven.meaning.ProgressCasesTest
@@ -36,7 +35,6 @@ class SharedCasesTest {
             "hours_settings.json" to HoursSettingsCasesTest.cases(),
             "link.json" to LinkCasesTest.cases(),
             "mobile/check_link.json" to CheckLinkCasesTest.cases(),
-            "mobile/now.json" to NowCasesTest.cases(),
             "pairing.json" to PairingCasesTest.cases(),
             "pairing_link.json" to PairingLinkCasesTest.cases(),
             "search.json" to SearchCasesTest.cases(),

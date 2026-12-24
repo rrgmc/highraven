@@ -92,15 +92,6 @@ internal fun troubleText(status: SessionStatus): String? {
 
 internal fun pullNumber(status: SessionStatus): String = status.pull.substringAfterLast('/')
 
-/** Why it depends on me: the question, or the reason. */
-@Composable
-internal fun cardText(session: Session, now: Instant): String = askText(session).takeIf { session.status.kind == StatusKind.NeedsYou }
-    ?: when {
-        session.isStuck -> session.lastEventAt?.let { stringResource(R.string.stuck_since, momentText(it, now)) }
-            ?: stringResource(R.string.stuck_text)
-        else -> troubleText(session.status).orEmpty()
-    }
-
 /** "Open in Claude", with the account where there are several. */
 @Composable
 internal fun openText(session: Session, others: Collection<Session>): String {

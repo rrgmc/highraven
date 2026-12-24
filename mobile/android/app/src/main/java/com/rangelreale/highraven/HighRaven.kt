@@ -82,7 +82,11 @@ class HighRaven : Application() {
             this, scope, folder.resolve("notices.json"), collectors, board, networkChanges(this), { hasNetwork(this) }, localNetwork::mayReach,
         )
         notices.follow()
-        views = ViewList(folder.resolve("views.json"), getString(R.string.view_by_project)) {
+        views = ViewList(
+            folder.resolve("views.json"),
+            now = ViewList.nowView(getString(R.string.view_now)),
+            first = ViewList.byProjectView(getString(R.string.view_by_project)),
+        ) {
             // Who has paired before has an app of their own by now, so a new tab would be in their way.
             if (folder.resolve("collectors.json").exists()) null else ViewList.activityView(getString(R.string.type_activity))
         }

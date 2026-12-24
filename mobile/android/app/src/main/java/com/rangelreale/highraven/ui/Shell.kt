@@ -1,7 +1,5 @@
 package com.rangelreale.highraven.ui
 
-import androidx.annotation.DrawableRes
-import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -14,8 +12,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -49,16 +45,6 @@ import com.rangelreale.highraven.meaning.Views
 import java.time.Instant
 import java.time.ZoneId
 
-/** The two places at the bottom of the phone's layout. */
-enum class Place(
-    @param:StringRes val label: Int,
-    @param:DrawableRes val icon: Int,
-    @param:StringRes val notPaired: Int,
-) {
-    Now(R.string.place_now, R.drawable.ic_place_now, R.string.not_paired_now),
-    Views(R.string.place_views, R.drawable.ic_place_views, R.string.not_paired_views),
-}
-
 /** Where the buttons on the board lead. */
 class ShellActions(
     val onCollectors: () -> Unit = {},
@@ -81,8 +67,8 @@ internal fun Shell(
     look: Look = rememberLook(),
     types: ViewTypes = remember { viewTypesOf(SampleBoard()) },
 ) {
-    val place = look.place
-    val places = rememberSaveableStateHolder()
+    // Each view is where it was when its form closes, which takes the whole page.
+    val behind = rememberSaveableStateHolder()
     val collector = state.collector
     val edited = look.editing?.let { views?.get(it) }
     val editedType = edited?.let { types[it.type] }
@@ -90,13 +76,13 @@ internal fun Shell(
         ViewFormPage(state, edited, editedType, messages, actions.onViews) { look.editing = null }
         return
     }
-    val shownView = look.view?.let { views?.get(it) }.takeIf { place == Place.Views && state.dataAt != null }
+    val shownView = look.view?.let { views?.get(it) }.takeIf { state.dataAt != null }
     Scaffold(
         topBar = {
             TopAppBar(
                 title = {
                     if (look.isSearching) SearchField(look) else Column {
-                        Text(stringResource(place.label))
+                        Text(stringResource(R.string.app_name))
                         if (collector?.isOneOfSeveral == true) {
                             Text(collector.name, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
@@ -119,23 +105,11 @@ internal fun Shell(
                 },
             )
         },
-        bottomBar = {
-            NavigationBar {
-                Place.entries.forEach {
-                    NavigationBarItem(
-                        selected = it == place,
-                        onClick = { look.place = it },
-                        icon = { Icon(painterResource(it.icon), contentDescription = null) },
-                        label = { Text(stringResource(it.label)) },
-                    )
-                }
-            }
-        },
         snackbarHost = { SnackbarHost(messages) },
     ) { padding ->
         when {
             !state.isLoaded -> Unit // for a moment, as the app starts
-            collector == null -> NotPaired(stringResource(place.notPaired), actions.onPair, Modifier.padding(padding))
+            collector == null -> NotPaired(stringResource(R.string.not_paired), actions.onPair, Modifier.padding(padding))
             else -> Column(Modifier.padding(padding).fillMaxSize()) {
                 LinkBanner(state, collector.name, actions)
                 if (state.dataAt == null) {
@@ -143,11 +117,10 @@ internal fun Shell(
                     return@Column
                 }
                 val search = remember(look.search) { SessionSearch(look.search.orEmpty()) }
-                places.SaveableStateProvider(place.name) { // by name, as in App
-                    when (place) {
-                        Place.Now -> NowScreen(state, search, actions.onOpen)
-                        // Null for a moment, as the app starts.
-                        Place.Views -> if (views != null) ViewsScreen(state, views, types, search, look, actions.onOpen, actions.onViews)
+                // Null for a moment, as the app starts.
+                if (views != null) {
+                    behind.SaveableStateProvider("views") {
+                        ViewsScreen(state, views, types, search, look, actions.onOpen, actions.onViews)
                     }
                 }
             }

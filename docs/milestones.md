@@ -480,7 +480,7 @@ Every session reads as one or the other: in the list, the panels, the counts of 
 | | a finished turn with none of the above (`ready`): it asked nothing |
 | | a session open with no prompt yet (`idle`) |
 | | a draft, or an open one with no check that passed (`your_turn`): it says how the pull request stands, and nothing has to be done now. It counted until December 2026 |
-| | a pull request that is blocked (`pr_blocked`) or ready to merge (`ready_to_merge`), and work left on a branch without one (`not_landed`): they ask for no decision, and can wait for as long as I like. They counted until December 2026. The phone apps list them as [Left to finish](mobile.md#now) |
+| | a pull request that is blocked (`pr_blocked`) or ready to merge (`ready_to_merge`), and work left on a branch without one (`not_landed`): they ask for no decision, and can wait for as long as I like. They counted until December 2026. The lists have them under their status |
 
 **Only what waits for a decision of mine depends on me.** The status still says how a pull request or a branch stands, and its notices, colours, filters and groups are not changed by this. The rest of M19 and M20 was written while such a trouble still counted.
 

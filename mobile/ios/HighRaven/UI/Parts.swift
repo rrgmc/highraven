@@ -1,3 +1,4 @@
+import Meaning
 import SwiftUI
 import UIKit
 
@@ -188,5 +189,91 @@ final class ScreenKeeper {
     func set(_ id: UUID, _ isWanted: Bool) {
         if isWanted { wanting.insert(id) } else { wanting.remove(id) }
         keepOn(!wanting.isEmpty)
+    }
+}
+
+struct SectionTitle: View {
+    let text: String
+    /// When the text is not one to read aloud.
+    var spoken: String?
+
+    init(_ text: String, spoken: String? = nil) {
+        self.text = text
+        self.spoken = spoken
+    }
+
+    var body: some View {
+        Text(text)
+            .font(.headline)
+            .accessibilityLabel(spoken ?? text)
+            .accessibilityAddTraits(.isHeader)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 16)
+            .padding(.top, 16)
+            .padding(.bottom, 8)
+    }
+}
+
+/// Why a list is empty, at its top.
+struct EmptyList: View {
+    let title: String
+    var texts: [String] = []
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(title)
+                .font(.title3.bold())
+                .accessibilityAddTraits(.isHeader)
+            ForEach(texts, id: \.self) { Text($0).font(.subheadline).foregroundStyle(.secondary) }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(16)
+    }
+}
+
+struct LinkButton: View {
+    let text: String
+    let kind: LinkKind
+    let link: String
+    @Environment(\.parts) private var parts
+
+    init(_ text: String, _ kind: LinkKind, _ link: String) {
+        self.text = text
+        self.kind = kind
+        self.link = link
+    }
+
+    var body: some View {
+        Button(text) { parts?.links.open(kind, link) }
+            .buttonStyle(.bordered)
+            .accessibilityAddTraits(.isLink)
+    }
+}
+
+/// A heading that folds what is under it.
+struct FoldRow<Content: View>: View {
+    let isUnfolded: Bool
+    let fold: () -> Void
+    @ViewBuilder var content: Content
+
+    var body: some View {
+        Button(action: fold) {
+            HStack(spacing: 8) {
+                Image(systemName: "chevron.right")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(.secondary)
+                    .rotationEffect(.degrees(isUnfolded ? 90 : 0))
+                    .accessibilityHidden(true)
+                content
+            }
+            .frame(maxWidth: .infinity, minHeight: 28, alignment: .leading)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 8)
+            .contentShape(.rect)
+        }
+        .buttonStyle(Tappable())
+        .accessibilityAddTraits(.isHeader)
+        .accessibilityValue(isUnfolded ? "Unfolded" : "Folded")
+        .accessibilityHint(isUnfolded ? "Folds it" : "Unfolds it")
     }
 }

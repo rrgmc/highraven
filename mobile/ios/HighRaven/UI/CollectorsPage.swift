@@ -23,7 +23,7 @@ struct CollectorsPage: View {
                 Section {
                     ForEach(collectors.all) { row(of: $0) }
                 } footer: {
-                    if collectors.all.count > 1 { Text("The one that is chosen shows on Now and in Views.") }
+                    if collectors.all.count > 1 { Text("The one that is chosen shows in your views.") }
                 }
             }
             Section {
