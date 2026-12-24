@@ -12,7 +12,7 @@ SQLite, in the collector's data folder. Times are stored so that they sort as te
 | `primary_machines` | on a secondary, its primary's machines as [it gave them](protocol.md#what-the-old-primary-prepares) last: names, the hashes of their tokens, which may be secondaries, and their collectors |
 | `events` | the log: each event as it came, with its ID, session and time |
 | `sessions` | what the log does not say: archived, the category set by hand, and the **base**, which is what the session's deleted events had made of it. Also [the marks](protocol.md#marks) made by hand, each with its time: the archive by hand apart from `archived`, which the clocks change too, and when the category was given; the number of their last change, for `GET /marks`; and, on a secondary, which of them the primary has not taken yet, which a secondary made the primary forgets. Whether an event of the session came with the token of another computer than the collector's own, as a secondary [never sends or takes](one-app.md#a-secondary-for-other-computers) the marks of those. Its owner, the machine [that it belongs to](protocol.md#whose-a-session-is). And what it waited for when it was [set aside](#set-aside) |
-| `session_attention` | what I said of a session by hand (migration 18): [its level](#attention), and each switch, in a row of its own: the value, the note, since when it counts, when I last changed it, and what the session waited for when I set the level |
+| `session_attention` | what I said of a session by hand (migration 18): [its level](#attention), and each switch, in a row of its own: the value, the note, since when it counts, when I last changed it, and, of a level, what the session waited for when I set it and how far it had come. As [marks](protocol.md#marks) (migration 19), also the number of the row's last change, and on a secondary whether the primary has not taken it yet |
 | `categories`, `project_categories` | my labels, and the projects' defaults |
 | `account_names` | my name for each account, by its ID |
 | `notices` | what was notified; IDs never used again. Also whether [phones get it](#phones-only-when-away): yes, not decided yet, or held back |
@@ -45,7 +45,7 @@ The sessions are kept in memory. A start goes through the log once: 4.3 s for 18
 - A tick applies them: every tenth of the stuck limit, between 1 and 30 s, and at least every quarter of the notification delay and of the minute after work. For a silent tool there is a timer of its own, so that it shows in time and nothing ticks faster without one.
 - In `config.json` they are `rules`: `stuck`, `background_stuck`, `subagent_quiet`, `silent_tool`, `ci_wait`, `pr_after_work`, `stale`, `archive_ended`, `archive_idle` and `keep_events`, each a text such as `"20s"`, `"2h"` or `"35d"`.
 - Any event newer than a session's last one brings it back from the archive; a late one does not. Bringing it back by hand restarts its clock, so the next tick does not archive it again.
-- **Archive and stale leave out a session that is [kept on the board](#attention).** It still goes stale when it was at work and went silent. When I end the level myself, the clocks of the archive start again. When the archive was mine, a level does not bring the session back.
+- **Archive and stale leave out a session that is [kept on the board](#attention).** It still goes stale when it was at work and went silent. When I end the level myself, the clocks of the archive start again. When the archive was mine, a level does not bring the session back. When it was the clocks', a level that comes [from the other collector](protocol.md#a-level-as-a-mark) does, if it was set before they were due.
 - **A session that ended without a prompt counts as archived** at once, and leaves the feed: an agent opened and closed again, such as a new session in the Claude Desktop app that was left before anything was typed. This is worked out, not stored, so a prompt that comes late brings it back. Its history keeps its start and end, and bringing it back by hand shows it, with the clock of an ended session.
 - Sessions are never deleted.
 
@@ -109,9 +109,9 @@ I can say [how much a session may disturb me](protocol.md#attention): it has a l
 - **When a level ends or changes,** nothing from before notifies. What is still open counts again at once.
 - **What On Hold sets aside** has the status `set_aside`, so an app that knows no levels shows it rightly too. **Take Back** makes it count again, and the level stays. What I [set aside](#set-aside) myself stays so when the level ends.
 - **The archive is apart from it:** archiving by hand works as ever, and the level is still there when the session comes back.
-- **A level that this version does not have** is kept in the database, and counts as Normal.
+- **A level that this version does not have,** such as one from [a newer collector](protocol.md#which-kinds-of-marks-a-collector-takes), is kept in the database, and counts as Normal.
 - **The [hours](#hours-and-the-digest) and the [working time](#working-time) do not know of it.**
-- **It stays on the collector where I said it.** A [secondary](one-app.md#what-is-copied) neither copies it from its primary nor sends it there. It is no [mark](protocol.md#marks) yet.
+- **A primary and its secondary have the same:** the level, its note and the switches are [marks](protocol.md#a-level-as-a-mark), and the later change by hand counts. That a level ended is no mark, as each collector works it out.
 
 ## Accounts
 

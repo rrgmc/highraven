@@ -652,27 +652,55 @@ How it ends:
 
 ### Marks
 
-A session's archive and its category, given by hand, are its **marks** ([one-app.md](one-app.md#sessions-marks)). Each has the time when it was made, on whichever collector, and they go between a primary and the collector of [a secondary](#a-secondarys-token), with that one's token alone. Only for the sessions of its computer: those whose `machine` is the name that the computer was paired with. On a secondary, never a session that had an event with the token of another computer: two computers can have the same name, and the sessions of [the others](one-app.md#a-secondary-for-other-computers) stay there. A collector that is a secondary itself answers both 409 `read_only`.
+A session's archive, its category, [its level and its switches](#attention), given by hand, are its **marks** ([one-app.md](one-app.md#sessions-marks)). Each has the time when it was made, on whichever collector, and they go between a primary and the collector of [a secondary](#a-secondarys-token), with that one's token alone. Only for the sessions of its computer: those whose `machine` is the name that the computer was paired with. On a secondary, never a session that had an event with the token of another computer: two computers can have the same name, and the sessions of [the others](one-app.md#a-secondary-for-other-computers) stay there. A collector that is a secondary itself answers both 409 `read_only`.
 
 | Request | What |
 |---|---|
-| `GET /marks?since=…` | the marks of those sessions that changed on the primary after the change numbered `since`; all of them without it: `{"marks": […], "newest": 12}`, where `newest` is the `since` of the next time |
+| `GET /marks?since=…&kinds=…` | the marks of those sessions that changed on the primary after the change numbered `since`; all of them without it: `{"marks": […], "newest": 12, "kinds": ["archived", "category", "attention", "switch"]}`, where `newest` is the `since` of the next time, and `kinds` are [the kinds](#which-kinds-of-marks-a-collector-takes) that the primary takes. The `kinds` of the request are those that the secondary takes, with commas between them |
 | `POST /marks` | `{"marks": […]}`, the secondary's own. Answers `{"unknown": ["claude:…"]}`: the sessions that the primary does not know yet |
 
-A mark is `{"session", "at"}` with `"archived": true` or `false`, or with `"category"`: a category's ID, `0` for Uncategorized, or `null` for the project's default, as `PUT /sessions/{id}/category` takes it. An entry may hold both, made at the same time; `GET` gives one entry for each.
+A mark is `{"session", "at"}` with one of these kinds. An entry may hold several, made at the same time; `GET` gives one entry for each.
 
-- **The latest one counts,** of each kind for itself, by `at`. **A tie goes to the primary's:** the primary keeps its own, and the secondary takes the primary's. `at` is the clock of the collector where the mark was made.
+| Kind | Value |
+|---|---|
+| `archived` | `true` or `false` |
+| `category` | a category's ID, `0` for Uncategorized, or `null` for the project's default, as `PUT /sessions/{id}/category` takes it |
+| `attention` | the level: `{"level": "on_hold", "note": "The vendor", "since": "…", "wait": "…", "known_until": "…"}`. The default level is one too |
+| `switch` | one switch: `{"id": "…", "on": true}` |
+
+- **The latest one counts,** of each kind and of each switch for itself, by `at`. **A tie goes to the primary's:** the primary keeps its own, and the secondary takes the primary's. `at` is the clock of the collector where the mark was made.
 - **A mark does what it did at its time.** An archive leaves a session that had an event after it as it is, as that event brought it back. Bringing one back starts the clocks of the archive at that time, so a session that they would have archived since is archived at the next tick.
 - **What the clocks archive, and what a new event brings back, is no mark,** and never goes anywhere: each collector does it by itself. A secondary does not send back what it took from the primary.
 - **A mark that cannot count is skipped:** for a session of another computer, or for a category that is not there, deleted meanwhile. The rest of the request counts.
-- **A mark for a session that the primary does not know** is in `unknown`. The secondary keeps it and sends it again, until the session's events have arrived, and for 30 days at most after it was made. Sending a mark again changes nothing.
+- **A mark for a session that the primary does not know** is in `unknown`. The secondary keeps it and sends it again, until the session's events have arrived, and for 30 days at most after it was made. A level or a switch that waited longer, for an older primary, is sent once all the same. Sending a mark again changes nothing.
 - **A malformed entry** refuses the whole request with 400, and nothing changes.
 - **A mark that does not count, as the primary's is later or as late, and says something else,** makes the primary give its own again with the next `GET /marks`, so that both end the same: the secondary may have fetched that one already, before it sent its own.
-- **Marks from before this version:** a category given by hand has the time of the session's last event, which is the same on every collector that has it, so two such marks are a tie. An archive from before has no time, as it cannot be told from one of the clocks: it is no mark.
+- **Marks from before there were marks:** a category given by hand has the time of the session's last event, which is the same on every collector that has it, so two such marks are a tie. An archive from before has no time, as it cannot be told from one of the clocks: it is no mark.
+
+#### Which kinds of marks a collector takes
+
+A collector refuses a whole request with a kind of mark that it does not know. So each side says which it takes, and gets no other:
+
+- **A secondary asks before it sends.** The first answer to `GET /marks` on each connection has the primary's `kinds`. It sends only those. The others wait on the secondary, however long, and go once the primary is updated.
+- **A primary without `kinds` in its answer** is older, and takes `archived` and `category`.
+- **A secondary without `kinds` in its request** is older, and gets `archived` and `category`. Once it is updated, it asks for all marks again, without `since`.
+- **A level or a switch that a collector does not have** is of a kind that it takes: it keeps it, passes it on as it came, and it counts as Normal there. It counts in full once that collector is updated.
+
+#### A level as a mark
+
+- **`at`** is the last change by hand, also of the note alone, and also when I [take back](#setting-a-session-aside) what On Hold set aside. The whole level goes with it, so the later change counts, whatever it changed.
+- **`since`** is what the level ends by, as the collector where I set it worked it out. The other one takes it as it is, so both end the level at the same prompt. That it ended is no mark.
+- **It does what setting it there would have done:** the notifications that it silences go away on every device of that collector too, and it counts from then on. A level that has ended already does nothing.
+- **`wait`** is [what the session waited for](#setting-a-session-aside) when I set the level, and is left out for nothing. **`known_until`** is how far the session had come then, as that collector knew it, by the clock of the session's computer. With both, each collector tells an open question from a new one in the same way:
+  - The one that it waited for is left out where the level says so, also when its event reaches the other collector only after the level.
+  - A question from after `known_until` is new. It counts and notifies on both, also when it was there before the level arrived, and a notification of it stays.
+  - Without that event, the other collector knows the same question by another one, such as a repeat. So one that was asked until `known_until` is the open one too, unless it came after the event `wait`, where the collector has that.
+- **A session that the clocks archived** on the other collector comes back when the level keeps it on the board, and was set before the clocks would have archived it. One that I archived stays there.
+- **A level that I end** starts the clocks of the archive at `at`, on both.
 
 #### How a secondary sends and takes them
 
-- **Over the connection that it copies on** ([above](#how-a-secondary-copies)), with the same token. A round sends the marks that the primary has not taken yet with `POST /marks`, at most 500 in a request, keeps those of the sessions in `unknown`, and then asks `GET /marks?since=` the `newest` of the last answer, and takes what comes.
+- **Over the connection that it copies on** ([above](#how-a-secondary-copies)), with the same token. A round sends the marks that the primary has not taken yet with `POST /marks`, at most 500 in a request, keeps those of the sessions in `unknown`, and then asks `GET /marks?since=` the `newest` of the last answer, and takes what comes. The first round of each connection begins with that request, for [the kinds](#which-kinds-of-marks-a-collector-takes) that the primary takes, and asks again only when it sent something.
 - **A round begins** once the settings were asked for at the start of each stream, so that the categories are the primary's first; 2 s after a mark made on the secondary, so that a few clicks go together; and every 5 minutes while the stream is open, as the stream does not tell of the primary's marks. Never before the first copy from that primary: a category's ID would name another one there.
 - **Its sessions** are those whose `machine` is the computer's name as the primary has it, the one that it paired with: the watcher's `machine` in its `config.json`, beside the list of collectors, or else the system's name. The watcher names the sessions' machine so too. Never one that had an event with another computer's token, whatever its name.
 - **Every request has a limit of 30 s.** A round that fails leaves the marks as they were, for the next one: 401 makes it look whether the token was taken back, 404 is a primary too old for marks, and 409 `read_only` one that is a secondary itself. The collector's `status` has `marks`, with `synced_at`, when a round ended well last, and `error`, why the last one did not.
