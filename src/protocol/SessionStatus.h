@@ -83,7 +83,8 @@ SessionStatus statusOf(const Session &session);
 
 // Whether it waits for a decision of mine (docs/milestones.md, "Depends on me, or not"): it asks
 // something, failed or may be stuck. How its pull requests or branch stand never counts: a blocked
-// or ready one can wait for as long as I like. Nor does one that I set aside.
+// or ready one can wait for as long as I like. Nor does one that I set aside, or whose level leaves
+// it out (Session::attention).
 bool dependsOnMe(const Session &session);
 
 // Whether the session works in that one of its repositories: since its last prompt, or else last of

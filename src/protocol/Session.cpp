@@ -153,6 +153,9 @@ QJsonObject Session::toJson() const
     if (statusAfterWork)
         json.insert("status_after_work"_L1, statusAfterWork->toJson());
     put(json, "wait"_L1, wait);
+    if (attention)
+        json.insert("attention"_L1, attention->toJson());
+    put(json, "switches"_L1, switches);
     put(json, "stuck"_L1, stuck);
     put(json, "stale"_L1, stale);
     put(json, "archived"_L1, archived);
@@ -223,6 +226,9 @@ Session Session::fromJson(const QJsonObject &json)
         session.capabilities = Capabilities::fromJson(json.value("capabilities"_L1).toObject());
     session.agentData = json.value(session.agent).toObject();
     session.wait = json.value("wait"_L1).toString();
+    if (json.value("attention"_L1).isObject())
+        session.attention = SessionAttention::fromJson(json.value("attention"_L1).toObject());
+    session.switches = textsAt(json, "switches"_L1);
     session.stuck = json.value("stuck"_L1).toBool();
     session.stale = json.value("stale"_L1).toBool();
     session.archived = json.value("archived"_L1).toBool();
