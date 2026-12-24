@@ -83,6 +83,7 @@ class ScreensTest {
         val actions = ShellActions(
             onOpen = { opened += it.id },
             onViews = { how -> views = how(views) },
+            onPause = { pauses -> board = board.copy(link = if (pauses) Link.Paused(SampleBoard.now) else Link.Connected) },
         )
         show { Shell(board, actions, views = views, look = rememberLook()) }
     }
@@ -106,6 +107,22 @@ class ScreensTest {
         text("Write the install steps").assertIsDisplayed()
         text("Speed up the tests").performClick()
         assertEquals(listOf("claude:2"), opened)
+    }
+
+    @Test
+    fun oneTapPausesAndOneResumes() {
+        showShell()
+        compose.onNodeWithContentDescription("Pause updates and notifications").performClick()
+        text("Paused since").assertIsDisplayed()
+        text("Share the database").assertExists()
+        compose.onNodeWithText("Resume").performClick()
+        text("Paused since").assertDoesNotExist()
+        // The same button of the bar goes both ways.
+        compose.onNodeWithContentDescription("Pause updates and notifications").performClick()
+        compose.onNodeWithContentDescription("Resume").performClick()
+        text("Paused since").assertDoesNotExist()
+        board = SampleBoard.with(Link.Removed)
+        compose.onNodeWithContentDescription("Pause updates and notifications").assertDoesNotExist()
     }
 
     @Test

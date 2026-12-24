@@ -10,14 +10,17 @@ import com.rangelreale.highraven.live.CollectorNotice
 import com.rangelreale.highraven.live.HandledNotices
 import com.rangelreale.highraven.store.CollectorList
 import java.io.File
+import java.time.Instant
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
@@ -25,6 +28,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * What tells the user of a session while the app does not show it (docs/mobile.md, "Notifications"):
@@ -39,6 +43,8 @@ class Notices(
     private val networkChanges: Flow<Unit>,
     private val hasNetwork: () -> Boolean,
     private val mayReach: (List<Address>) -> Boolean,
+    /** Since when the user has paused the app. The service then ends itself. */
+    val pausedSince: StateFlow<Instant?>,
 ) {
     val system = SystemNotices(context)
     val memory = NoticeMemory(file)
@@ -80,8 +86,31 @@ class Notices(
             collectors.state.filter { it.isLoaded }.map { it.all.map { one -> one.fingerprint.text } }.distinctUntilChanged()
                 .collect { paired -> system.withdraw { it.collector !in paired } }
         }
+        scope.launch {
+            var wasPaused = false
+            pausedSince.collect { since ->
+                if (since == null && wasPaused) resume()
+                wasPaused = since != null
+            }
+        }
         // A collector that was paired just now, or chosen in place of one that needs pairing.
         scope.launch { collectors.state.collect { if (isOpen) startIfWanted() } }
+    }
+
+    private suspend fun resume() {
+        withContext(Dispatchers.IO) {
+            load()
+            memory.skipMissed()
+        }
+        // One that the pause has ended may still be about to go, as after two quick taps.
+        withTimeoutOrNull(2.seconds) { watching.first { it == null } }
+        startIfWanted()
+    }
+
+    /** Known once the app has read its files. */
+    suspend fun isPaused(): Boolean {
+        collectors.state.first { it.isLoaded }
+        return pausedSince.value != null
     }
 
     /** Whether the app shows. Only then does Android always let the service start. */
@@ -155,7 +184,7 @@ class Notices(
         load()
         val shown = collectors.state.first { it.isLoaded }.shown
         val isOfUse = memory.inBackground.value && system.mayShow() && shown?.needsPairing == false
-        if (!isOfUse || watching.value != null) return
+        if (!isOfUse || isPaused() || watching.value != null) return
         try {
             context.startForegroundService(NoticeService.start(context))
         } catch (_: IllegalStateException) { // Android does not let it start from where the app is now

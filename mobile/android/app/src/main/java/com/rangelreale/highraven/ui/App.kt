@@ -41,8 +41,11 @@ import com.rangelreale.highraven.meaning.ReadLink
 import com.rangelreale.highraven.meaning.SessionLayouts
 import com.rangelreale.highraven.meaning.Views
 import com.rangelreale.highraven.meaning.readPairingLink
+import java.time.Instant
 import kotlin.time.Duration.Companion.minutes
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /** What is over the board, if anything. */
 private enum class Over { Nothing, Collectors, Pair, Scan, Network, Session, NoticeQuestion, Notices, AgentNotices, Layouts, Updates, Licenses }
@@ -182,6 +185,12 @@ fun App(
             openCamera()
         },
         onAllow = { over = Over.Network },
+        onPause = { pauses ->
+            scope.launch {
+                val isStored = withContext(Dispatchers.IO) { app.pause.set(if (pauses) Instant.now() else null) }
+                if (!isStored) messages.showSnackbar(resources.getString(R.string.pause_not_kept))
+            }
+        },
         onOpen = {
             val session = SessionTarget(it.id, board.collector?.fingerprint?.text)
             opened = session

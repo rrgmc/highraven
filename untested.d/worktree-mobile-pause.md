@@ -1,0 +1,2 @@
+- manual: the pause button on an iPhone and an iPad (`BoardPage.toolbar` in iOS's `Shell.swift`, `BoardBar` in `BoardLayout.swift`): its place in each layout, the banner, and that a pause is still there after the app was ended. No screen of it was looked at.
+- manual: on an Android phone with the background service on, that a pause takes the lasting notification away, that it stays away after a restart of the phone, and that **Resume** starts the service again (`Notices.resume`).

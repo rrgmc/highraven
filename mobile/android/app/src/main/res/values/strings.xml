@@ -16,6 +16,7 @@
     <string name="no_data">Nothing was loaded from this collector yet.</string>
     <string name="data_from">What shows is from %s.</string>
     <string name="link_connecting">Connecting to %s…</string>
+    <string name="link_paused">Paused since %s. No updates and no notifications come until you resume.</string>
     <string name="link_no_answer">%1$s has not answered since %2$s.</string>
     <string name="link_wrong_key">Something else answers where %s was. If it has a new address, scan its code again.</string>
     <string name="link_no_permission">High Raven may not reach your local network, so it cannot ask %s.</string>
@@ -27,6 +28,8 @@
     <string name="link_moved_unnamed">Another collector took the place of %s. Pair with it to go on.</string>
     <string name="link_key_lost">This device cannot read its token for %s any more. Pair again to see its sessions.</string>
     <string name="action_allow">Allow…</string>
+    <string name="action_pause">Pause updates and notifications</string>
+    <string name="action_resume">Resume</string>
     <string name="action_pair">Pair…</string>
     <string name="action_scan">Scan…</string>
 
@@ -148,6 +151,7 @@
     <string name="view_empty">No sessions</string>
     <string name="view_empty_filter">The filter of this view lets no session through.</string>
     <string name="view_empty_text">They show here as soon as an agent starts one.</string>
+    <string name="pause_not_kept">This could not be stored on this device. It lasts until the app ends.</string>
     <string name="view_not_kept">The change to your views could not be stored on this device. It lasts until the app ends.</string>
     <string name="view_change_filter">Change the filter…</string>
     <string name="view_no_archived">The archived sessions are not loaded yet.</string>
@@ -578,6 +582,7 @@
         <item quantity="other">After %d minutes</item>
     </plurals>
     <string name="notices_warn_never">Never</string>
+    <string name="notices_paused">Paused, until you resume on the first page.</string>
     <string name="notices_hide_text">Swipe the “Connected” notification away, and it stays away until High Raven starts again. To hide it for good, turn off its category in the system’s settings. The notifications of your sessions still come.</string>
     <string name="notices_hide">Hide “Connected”…</string>
     <string name="notices_background_number">The app’s icon counts the notifications of the sessions that wait for you, where your launcher shows a number. Some show only a dot, or want the number turned on in the system’s settings.</string>

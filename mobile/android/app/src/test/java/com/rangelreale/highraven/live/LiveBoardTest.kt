@@ -25,6 +25,7 @@ import com.rangelreale.highraven.store.TokenSeal
 import com.rangelreale.highraven.waitFor
 import com.rangelreale.highraven.waitUntil
 import java.io.File
+import java.time.Instant
 import java.time.LocalDate
 import java.util.concurrent.TimeUnit
 import kotlin.time.Duration
@@ -41,6 +42,8 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.take
 import kotlinx.coroutines.flow.toList
@@ -87,6 +90,7 @@ class LiveBoardTest {
         wait: Duration = 20.milliseconds,
         silence: Duration = 40.seconds,
         followAgain: Duration = 15.seconds,
+        paused: StateFlow<Instant?> = MutableStateFlow(null),
     ) = LiveBoard(
         scope,
         list,
@@ -94,6 +98,7 @@ class LiveBoardTest {
         network,
         { mayReach },
         LiveBoard.Timing(firstWait = wait, lastWait = wait, followAgain = followAgain, silence = silence),
+        pausedSince = paused,
     )
 
     private suspend fun pair(with: FakeCollector = collector, addresses: List<Address> = listOf(with.address)) =
@@ -376,6 +381,37 @@ class LiveBoardTest {
         board.titles("One")
         stream.event("session", session(2, "Two", ""","account_id": "b2""""))
         waitUntil("the accounts are asked for") { collector.asked.count { it == "GET /accounts" } > before }
+    }
+
+    @Test
+    fun aPauseClosesTheStreamAndAsksNobodyUntilItEnds() = test {
+        pair()
+        collector.sessions = """{"sessions": [${session(1, "One")}]}"""
+        val since = Instant.parse("2026-12-01T12:00:00Z")
+        val paused = MutableStateFlow<Instant?>(null)
+        val board = board(paused = paused)
+        board.setLookedAt(true)
+        connected(board)
+        waitUntil("it follows") { collector.following.size == 1 }
+        paused.value = since
+        val state = board.state.waitFor { it.link == Link.Paused(since) }
+        assertNotNull(state.dataAt)
+        assertEquals("One", state.data.sessions.single().title)
+        waitUntil("it says that it does not follow any more") { collector.following.toList() == listOf("true", "false") }
+
+        // Neither another network nor a look at the app ends it.
+        val before = collector.asked.size
+        network.emit(Unit)
+        board.tryNow()
+        board.setLookedAt(false)
+        board.setLookedAt(true)
+        delay(300.milliseconds)
+        assertEquals(before, collector.asked.size)
+        assertEquals(Link.Paused(since), board.state.value.link)
+
+        paused.value = null
+        connected(board)
+        board.titles("One")
     }
 
     @Test
