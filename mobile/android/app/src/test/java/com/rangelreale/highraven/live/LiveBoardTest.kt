@@ -274,6 +274,7 @@ class LiveBoardTest {
         board.titles("Two")
         board.change(collector.fingerprint, "claude:1", SessionChange.Archive(false))
         for (category in listOf(3L, 0L, null)) board.change(collector.fingerprint, "claude:1", SessionChange.SetCategory(category))
+        for (wait in listOf("e1", null)) board.change(collector.fingerprint, "claude:1", SessionChange.SetAside(wait))
         assertEquals(
             listOf(
                 """archived {"archived":true}""",
@@ -281,6 +282,8 @@ class LiveBoardTest {
                 """category {"category":3}""",
                 """category {"category":0}""",
                 """category {"category":null}""",
+                """aside {"wait":"e1"}""",
+                """aside {"wait":null}""",
             ),
             collector.changes.toList(),
         )
@@ -296,15 +299,17 @@ class LiveBoardTest {
         assertEquals(ChangeAnswer.Unknown, change("claude:9"))
         collector.changed = { refusal(500, "store") }
         assertEquals(ChangeAnswer.Refused, change())
+        collector.changed = { refusal(409, "conflict") }
+        assertEquals(ChangeAnswer.Outdated, change())
         // It takes the request, and then the connection breaks.
         collector.changed = {
             mockwebserver3.MockResponse.Builder().onResponseStart(mockwebserver3.SocketEffect.ShutdownConnection).build()
         }
         assertEquals(ChangeAnswer.NoAnswer, change())
-        assertEquals(2, collector.changes.size)
+        assertEquals(3, collector.changes.size)
         // The same ID can be another session on another collector.
         assertEquals(ChangeAnswer.NoAnswer, board.change(fingerprintOf(newKey()), "claude:1", SessionChange.Archive(true)))
-        assertEquals(2, collector.changes.size)
+        assertEquals(3, collector.changes.size)
     }
 
     @Test

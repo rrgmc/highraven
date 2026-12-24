@@ -199,6 +199,7 @@ class LiveBoard(
         return when {
             answer is Answer.Ok -> ChangeAnswer.Done
             answer is Answer.Refused && answer.status == 404 -> ChangeAnswer.Unknown
+            answer is Answer.Refused && answer.status == 409 -> ChangeAnswer.Outdated
             answer is Answer.Refused -> ChangeAnswer.Refused
             else -> ChangeAnswer.NoAnswer
         }

@@ -20,6 +20,9 @@ enum class StatusKind(override val wire: String) : Named {
     /** It stopped, with work on a branch that has no pull request. */
     NotLanded("not_landed"),
 
+    /** It needs me, and I said that I see to it later. */
+    SetAside("set_aside"),
+
     /** Every pull request is merged, and nothing is left open. */
     Merged("merged"),
 
@@ -89,7 +92,13 @@ data class SessionStatus(
  * How its pull requests or branch stand never counts.
  */
 val Session.dependsOnMe: Boolean
-    get() = (isStuck && state != SessionState.Ended) || status.kind == StatusKind.NeedsYou
+    get() = !isSetAside && (isStuck && state != SessionState.Ended || status.kind == StatusKind.NeedsYou)
+
+/** It still waits, and does not count as one that needs me until it asks something new. */
+val Session.isSetAside: Boolean get() = status.kind == StatusKind.SetAside
+
+/** Whether it needs me, and its collector knows how to set it aside. */
+val Session.canBeSetAside: Boolean get() = wait.isNotEmpty() && dependsOnMe
 
 /**
  * The status of a session whose collector says none, from its state and from what the forges say.

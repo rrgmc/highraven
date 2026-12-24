@@ -339,6 +339,8 @@ data class Session(
     val status: SessionStatus = SessionStatus(),
     /** What its pull requests or branch wait for, beside the status. Only a collector says it. */
     val statusAfterWork: SessionStatus? = null,
+    /** The ID of what it needs me for. Empty when it does not, or when the collector is too old to say it. */
+    val wait: String = "",
     /** Possibly. */
     val isStuck: Boolean = false,
     val isStale: Boolean = false,
@@ -453,6 +455,7 @@ data class Session(
         say("unreadable", jsonTexts(unreadable))
         if (status.kind != StatusKind.Unknown) put("status", status.toJson())
         if (statusAfterWork != null) put("status_after_work", statusAfterWork.toJson())
+        say("wait", wait)
         say("stuck", isStuck)
         say("stale", isStale)
         say("archived", isArchived)
@@ -513,6 +516,7 @@ data class Session(
                 status = SessionStatus.fromJson(json.obj("status")),
                 statusAfterWork = SessionStatus.fromJson(json.obj("status_after_work"))
                     .takeUnless { it.kind == StatusKind.Unknown },
+                wait = json.text("wait"),
                 isStuck = json.flag("stuck"),
                 isStale = json.flag("stale"),
                 isArchived = json.flag("archived"),

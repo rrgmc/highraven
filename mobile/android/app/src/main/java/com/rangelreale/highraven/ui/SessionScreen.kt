@@ -64,6 +64,7 @@ import com.rangelreale.highraven.meaning.Tokens
 import com.rangelreale.highraven.meaning.WorkTimes
 import com.rangelreale.highraven.meaning.changesState
 import com.rangelreale.highraven.meaning.completed
+import com.rangelreale.highraven.meaning.isSetAside
 import com.rangelreale.highraven.meaning.longText
 import com.rangelreale.highraven.meaning.mayOpen
 import com.rangelreale.highraven.meaning.repoLines
@@ -185,7 +186,7 @@ private fun Header(session: Session, now: Instant) {
         BadgeLine {
             StatusBadge(session)
             // What its agent reported, where the status says something else.
-            if (Texts.state(session) != Texts.badge(session)) Badge(Texts.state(session), toneOf(session.state))
+            if (Texts.state(session) != Texts.badge(session)) Badge(Texts.state(session), if (session.isSetAside) Tone.Neutral else toneOf(session.state))
             session.statusAfterWork?.let { AfterWorkBadge(it) }
             AttentionBadges(session)
             if (session.category.id != 0L) CategoryMark(session.category.name, session.category.colour)
@@ -202,7 +203,7 @@ private fun Header(session: Session, now: Instant) {
         session.statusAfterWork?.let { after ->
             troubleText(after)?.let {
                 val text = when {
-                    session.status.kind == StatusKind.NeedsYou -> stringResource(R.string.after_work_waits, it)
+                    session.status.kind == StatusKind.NeedsYou || session.isSetAside -> stringResource(R.string.after_work_waits, it)
                     // It asks for nothing, so it is not said to need me.
                     after.kind == StatusKind.YourTurn -> it
                     else -> stringResource(R.string.after_work_text, it)
@@ -244,6 +245,7 @@ private fun Question(session: Session, others: Collection<Session>, now: Instant
         return
     }
     val title = when {
+        session.isSetAside -> R.string.ask_aside
         session.state == SessionState.Error -> R.string.ask_error
         session.asksMeanwhile -> R.string.ask_meanwhile
         session.mayNeedInput -> R.string.ask_may_wait
@@ -253,6 +255,7 @@ private fun Question(session: Session, others: Collection<Session>, now: Instant
         SelectionContainer { Text(ask, style = MaterialTheme.typography.bodyLarge) }
         for (answer in answersOf(session)) Text("• $answer", style = MaterialTheme.typography.bodyMedium)
         if (session.mayNeedInput) SmallText(guessText(session, now), maxLines = Int.MAX_VALUE)
+        if (session.isSetAside) SmallText(stringResource(R.string.ask_aside_text), maxLines = Int.MAX_VALUE)
         if (session.asksMeanwhile) SmallText(stringResource(R.string.ask_can_wait), maxLines = Int.MAX_VALUE)
         when {
             page.isNotEmpty() -> OpenButton(openText(session, others)) { links?.open(LinkKind.Web, page) }

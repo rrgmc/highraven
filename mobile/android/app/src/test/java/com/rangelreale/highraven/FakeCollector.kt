@@ -141,7 +141,7 @@ class FakeCollector(val key: HeldCertificate = newKey(), port: Int = 0, tls: Lis
                 beforeSessions()
                 json(200, now)
             }
-            "/sessions/claude:1/archived", "/sessions/claude:1/category" -> {
+            "/sessions/claude:1/archived", "/sessions/claude:1/category", "/sessions/claude:1/aside" -> {
                 check(request.method == "PUT") { asked.last() }
                 changes += "${path.substringAfterLast('/')} $body"
                 changed()
