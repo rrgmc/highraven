@@ -7,6 +7,7 @@
 #include <QStringList>
 
 #include <algorithm>
+#include <array>
 
 namespace highraven
 {
@@ -47,12 +48,54 @@ std::optional<Task> stepIn(const QString &line, int &size)
     return step.text.isEmpty() ? std::nullopt : std::optional(step);
 }
 
+// "45m", "1h 30m", "about 2 hours", "30-45 min". Nothing for one without a unit, or that cannot be:
+// no time is better than a wrong one.
+std::optional<int> secondsIn(const QString &text)
+{
+    static const QString amount =
+        uR"((?:(\d{1,4}(?:[.,]\d{1,2})?)\s*d(?:ays?)?(?![a-z]))?\s*)"
+        uR"((?:(\d{1,4}(?:[.,]\d{1,2})?)\s*h(?:(?:ou)?rs?)?(?![a-z]))?\s*)"
+        uR"((?:(\d{1,5}(?:[.,]\d{1,2})?)\s*m(?:in(?:ute)?s?)?(?![a-z]))?)"_s;
+    // The first of a range can leave its unit to the second. A number behind it all means that
+    // something was not understood, as in "1h30".
+    static const QRegularExpression pattern(
+        uR"(\A(?:(?:about|around|roughly|~|≈)\s*)?)"_s +
+            uR"((?:(?:(\d{1,4}(?:[.,]\d{1,2})?)|%1)\s*(?:-|–|to)\s*(?=\d))?%1(?!\s*[-–:.]?\s*\d))"_s
+                .arg(amount),
+        QRegularExpression::CaseInsensitiveOption);
+    const auto found = pattern.match(text);
+    if (!found.hasMatch())
+        return std::nullopt;
+    constexpr std::array units{24 * 60 * 60.0, 60 * 60.0, 60.0};
+    const auto number = [&found](int group) {
+        return found.captured(group).replace(u',', u'.').toDouble();
+    };
+    const auto sum = [&](int first) {
+        double seconds = 0;
+        for (int i = 0; i < int(units.size()); ++i)
+            seconds += number(first + i) * units[i];
+        return seconds;
+    };
+    const double last = sum(5);
+    double first = sum(2);
+    if (found.hasCaptured(1)) {
+        int unit = 0;
+        while (unit < 2 && !found.hasCaptured(5 + unit))
+            ++unit;
+        first = number(1) * units[unit];
+    }
+    if (last <= 0 || last > kMaxReportSeconds || first > last)
+        return std::nullopt;
+    return int(first > 0 ? (first + last) / 2 : last);
+}
+
 } // namespace
 
 std::optional<Progress> progressIn(const QString &reply)
 {
-    static const QRegularExpression named(uR"(\A(progress|steps|goal|now|next)\s*:\s*(.+)\z)"_s,
-                                          QRegularExpression::CaseInsensitiveOption);
+    static const QRegularExpression named(
+        uR"(\A(progress|steps|eta|every|goal|now|next)\s*:\s*(.+)\z)"_s,
+        QRegularExpression::CaseInsensitiveOption);
     static const QRegularExpression percentage(uR"(\A~?\s*(\d{1,3})(?:[.,]\d+)?\s*%)"_s);
     static const QRegularExpression counted(uR"(\A(\d{1,6})\s*(?:/|of)\s*(\d{1,6})\b)"_s);
 
@@ -91,6 +134,10 @@ std::optional<Progress> progressIn(const QString &reply)
                 progress.done = count.captured(1).toInt();
                 progress.total = total;
             }
+        } else if (name == "eta"_L1) {
+            progress.etaSeconds = secondsIn(value).value_or(0);
+        } else if (name == "every"_L1) {
+            progress.everySeconds = secondsIn(value).value_or(0);
         } else {
             QString &field = name == "goal"_L1  ? progress.goal
                              : name == "now"_L1 ? progress.now

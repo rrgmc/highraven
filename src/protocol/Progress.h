@@ -6,6 +6,7 @@
 #include <QJsonObject>
 #include <QString>
 
+#include <chrono>
 #include <optional>
 
 namespace highraven
@@ -18,6 +19,8 @@ struct Progress {
     bool isGuess = false;       // the percentage is the agent's; else it was counted
     int done = 0;               // "13/20": of how many things, when it has such a count
     int total = 0;              // 0 for no count
+    int etaSeconds = 0;         // until all of it is done, from when it said so; 0 for not known
+    int everySeconds = 0;       // how often it reports; 0 when it does so only when it is asked
     QString goal;
     QString now; // what it works on
     QString next;
@@ -34,6 +37,9 @@ struct Progress {
     bool operator==(const Progress &) const = default;
 };
 
+// The longest time that a report may give: more is no rough figure of a session's work.
+inline constexpr int kMaxReportSeconds = 7 * 24 * 60 * 60;
+
 // The share of `done` in `total`, rounded down: only what is all done is 100 %.
 int percentOf(qint64 done, qint64 total);
 
@@ -47,6 +53,7 @@ struct ShownProgress {
     int total = 0;
     QString step;
     bool isOld = false; // the list may be out of date, or I asked something else since the report
+    std::optional<std::chrono::seconds> left; // of a report: Session::reportedLeft()
 
     bool operator==(const ShownProgress &) const = default;
 };

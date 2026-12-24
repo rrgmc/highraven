@@ -234,6 +234,8 @@ QList<Event> events(Time now)
         report.percent = 65;
         report.done = 13;
         report.total = 20;
+        report.etaSeconds = 45 * 60;
+        report.everySeconds = 15 * 60;
         report.goal = u"Release 4.2 is out"_s;
         report.now = u"The checks of the release branch"_s;
         report.next = u"Tag it, then write the notes"_s;

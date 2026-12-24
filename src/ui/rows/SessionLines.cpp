@@ -37,9 +37,9 @@ bool hasDetails(const SessionRow &row, const SessionLook &look, Time now)
 
 } // namespace
 
-std::optional<ShownProgress> progressOf(const Session &session, const SessionLook &look)
+std::optional<ShownProgress> progressOf(const Session &session, const SessionLook &look, Time now)
 {
-    return look.progress == SessionLook::Progress::Bar ? session.shownProgress() : std::nullopt;
+    return look.progress == SessionLook::Progress::Bar ? session.shownProgress(now) : std::nullopt;
 }
 
 bool hasPullsBeside(const SessionLook &look)
@@ -68,7 +68,7 @@ std::vector<SessionLine> linesOf(const SessionRow &row, const SessionLook &look,
         lines.push_back({Kind::Question});
     if (!SessionParts::failureLine(session, now).isEmpty())
         lines.push_back({Kind::Failure});
-    const auto progress = progressOf(session, look);
+    const auto progress = progressOf(session, look, now);
     if (progress)
         lines.push_back({Kind::Progress});
     if (hasSummary(session, look, progress))

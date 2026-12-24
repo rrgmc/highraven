@@ -435,7 +435,13 @@ private slots:
         QVERIFY(part("progressBar")->isVisible());
         QCOMPARE(part("progressBar")->accessibleDescription(), QStringLiteral("65%"));
         QVERIFY(part("progressSteps")->accessibleDescription().contains("green: in progress"));
-        QVERIFY(!text("progressNote").isEmpty());
+        QVERIFY2(text("progressNote").contains("The next report is due in ~"),
+                 qPrintable(text("progressNote")));
+        const auto headings = details->findChildren<QLabel *>();
+        QVERIFY(std::ranges::any_of(headings, [](const QLabel *label) {
+            return label->text().startsWith("Progress: 65%, 13 of 20 done, ~") &&
+                   label->text().endsWith(" min left");
+        }));
 
         // Without a percentage there is no bar.
         Script script("release");

@@ -49,7 +49,7 @@ int heightOf(const std::vector<SessionLine> &lines, const SessionLook &look, con
 
 // What more than the lines themselves goes by.
 // Its line of progress, unless the look has none.
-std::optional<ShownProgress> progressOf(const Session &session, const SessionLook &look);
+std::optional<ShownProgress> progressOf(const Session &session, const SessionLook &look, Time now);
 // Its pull requests are beside the title when they have no line to be in.
 bool hasPullsBeside(const SessionLook &look);
 

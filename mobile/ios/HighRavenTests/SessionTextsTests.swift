@@ -99,18 +99,18 @@ import Testing
     }
 
     @Test func saysHowFarItIs() throws {
-        let list = try #require(try session("claude:tests").shownProgress)
+        let list = try #require(try session("claude:tests").shownProgress(now: moment.now))
         #expect(list.text(moment) == "33% 1/3 Share the database · 5 min")
         #expect(list.spoken(moment) == "Progress: 33%, 1 of 3 done, Share the database, for 5 min")
-        let report = try #require(try session("claude:links").shownProgress)
-        #expect(report.text(moment) == "~65% 13/20 The pages about maps · 10 min")
+        let report = try #require(try session("claude:links").shownProgress(now: moment.now))
+        #expect(report.text(moment) == "~65% 13/20 · ~30 min left · The pages about maps · 10 min")
         #expect(
             report.spoken(moment)
-                == "Progress: about 65%, 13 of 20 done, The pages about maps, reported 10 min ago")
-        let bare = try #require(reporting({ $0.percent = 100 }, minutesAgo: 0).shownProgress)
+                == "Progress: about 65%, 13 of 20 done, about 30 min left, The pages about maps, reported 10 min ago")
+        let bare = try #require(reporting({ $0.percent = 100 }, minutesAgo: 0).shownProgress(now: moment.now))
         #expect(bare.text(moment) == "100% · now")
         #expect(bare.spoken(moment) == "Progress: 100%, reported just now")
-        let unknown = try #require(reporting { $0.goal = "Ship it" }.shownProgress)
+        let unknown = try #require(reporting { $0.goal = "Ship it" }.shownProgress(now: moment.now))
         #expect(unknown.text(moment) == "Ship it · 10 min")
         #expect(unknown.spoken(moment) == "Progress: Ship it, reported 10 min ago")
     }
@@ -119,10 +119,10 @@ import Testing
     @Test func saysWhatMayNotBeSoAnyMore() throws {
         var lost = try session("claude:tests")
         lost.compactedAt = SampleBoard.now
-        let list = try #require(lost.shownProgress)
+        let list = try #require(lost.shownProgress(now: moment.now))
         #expect(list.text(moment) == "33% 1/3 Share the database (out of date?)")
         #expect(list.spoken(moment) == "Progress: 33%, 1 of 3 done, Share the database, maybe out of date")
-        let report = try #require(try session("claude:draft").shownProgress)
+        let report = try #require(try session("claude:draft").shownProgress(now: moment.now))
         #expect(report.text(moment) == "40% 2/5 Read the old headers · 3 h")
         #expect(
             report.spoken(moment)
@@ -132,21 +132,27 @@ import Testing
     @Test func theDetailsHaveAllThatWasReported() throws {
         let session = try session("claude:links")
         let progress = try #require(session.progress)
-        #expect(progress.title == "Progress: ~65%, 13 of 20 done")
-        #expect(progress.spokenTitle == "Progress: about 65%, 13 of 20 done")
+        #expect(progress.title() == "Progress: ~65%, 13 of 20 done")
+        #expect(progress.spokenTitle() == "Progress: about 65%, 13 of 20 done")
+        #expect(progress.title(left: 1800) == "Progress: ~65%, 13 of 20 done, ~30 min left")
+        #expect(progress.spokenTitle(left: 59) == "Progress: about 65%, 13 of 20 done, less than a minute left")
         #expect(
             progress.lines == [
                 "Goal: Every link of the guide leads somewhere", "Now: The pages about maps",
                 "Next: Mend the links that are left",
             ])
-        #expect(session.reportText(moment) == "Reported 10 min ago. The percentage is its own guess.")
+        #expect(session.reportText(moment) == "Reported 10 min ago. The percentage is its own guess. The next report is due in ~5 min.")
         #expect(
             try self.session("claude:draft").reportText(moment)
                 == "Reported 3 h ago. It was asked something else since.")
         let bare = reporting({ $0.goal = "Ship it" }, minutesAgo: 0)
-        #expect(bare.progress?.title == "Progress")
+        #expect(bare.progress?.title() == "Progress")
         #expect(bare.progress?.lines == ["Goal: Ship it"])
         #expect(bare.reportText(moment) == "Reported just now.")
+        // One that comes late, and one that was left out.
+        #expect(
+            reporting({ $0.everySeconds = 540 }).reportText(moment) == "Reported 10 min ago. The next report is due.")
+        #expect(reporting({ $0.everySeconds = 300 }).reportText(moment) == "Reported 10 min ago.")
     }
 
     @Test func explainsAGuess() throws {
