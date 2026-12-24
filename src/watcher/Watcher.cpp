@@ -257,6 +257,8 @@ bool Watcher::changeConfig(const WatcherConfig &before, const WatcherConfig &aft
     m_config = *config;
     if (m_queues)
         m_queues->followConfig();
+    if (m_summaries)
+        m_summaries->considerProgress();
     if (m_usage)
         m_usage->followConfig();
     return true;
@@ -293,8 +295,10 @@ void Watcher::answer(const QJsonObject &request,
     } else if (action == "process"_L1) {
         done(processOf(request.value("session"_L1).toString()));
     } else if (action == "summarize"_L1) {
+        const bool isProgress = request.value("what"_L1).toString() == "progress"_L1;
         m_summaries->write(
-            request.value("session"_L1).toString(), request.value("dry_run"_L1).toBool(),
+            request.value("session"_L1).toString(), isProgress ? Report::Progress : Report::Summary,
+            request.value("dry_run"_L1).toBool(),
             [done](const QString &summary, const QString &error) {
                 done(error.isEmpty() ? QJsonObject{{"ok"_L1, true}, {"summary"_L1, summary}}
                                      : QJsonObject{{"ok"_L1, false}, {"error"_L1, error}});
@@ -435,13 +439,17 @@ QJsonObject Watcher::status() const
             {"offered"_L1, offered ? offered->name() : QString()},
             {"moves"_L1, m_mover->status()},
             {"unreadable"_L1, m_queues->formats().toJson()},
-            {"usage"_L1, QJsonObject{{"on"_L1, m_config.usage.read},
-                                     {"accounts"_L1, m_usage->status()}}},
+            {"usage"_L1,
+             QJsonObject{{"on"_L1, m_config.usage.read}, {"accounts"_L1, m_usage->status()}}},
             {"summaries"_L1, QJsonObject{{"automatic"_L1, m_config.summaries.automatic},
                                          {"running"_L1, m_summaries->running()},
                                          {"waiting"_L1, m_summaries->waiting()},
                                          {"last_sent"_L1, toText(m_summaries->lastSent())},
-                                         {"last_error"_L1, m_summaries->lastError()}}}};
+                                         {"last_error"_L1, m_summaries->lastError()}}},
+            {"progress"_L1,
+             QJsonObject{{"automatic"_L1, m_config.progress.automatic},
+                         {"last_sent"_L1, toText(m_summaries->lastSent(Report::Progress))},
+                         {"last_error"_L1, m_summaries->lastError(Report::Progress)}}}};
 }
 
 } // namespace highraven

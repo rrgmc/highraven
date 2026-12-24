@@ -676,6 +676,9 @@ void SessionQueuesTest::theProgressSkillsReply()
     QVERIFY(report.progress);
     QCOMPARE(report.progress->percent.value_or(-1), 75); // by its count
     QVERIFY(!report.progress->now.contains(u"/Users"_s));
+    const CachedSession *known = m_fixture->cache.find(u"claude:s1"_s);
+    QVERIFY(known && known->progressByHand.isValid()); // which holds automatic ones back
+    QCOMPARE(known->progress, report.progress);
     QVERIFY(!report.accountId.isEmpty());
 }
 

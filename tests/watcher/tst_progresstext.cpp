@@ -44,6 +44,8 @@ private slots:
         QTest::newRow("its guess") << u"Progress: 60%"_s << 60 << true << u"0/0"_s;
         QTest::newRow("as it may write it")
             << u"Sure!\n\n**progress:** ~60.5 % or so"_s << 60 << true << u"0/0"_s;
+        QTest::newRow("in words") << u"Progress: 60 percent."_s << 60 << true << u"0/0"_s;
+        QTest::newRow("no share") << u"Progress: 3 pages"_s << -1 << false << QString();
         QTest::newRow("too much") << u"Progress: 250%"_s << 100 << true << u"0/0"_s;
         QTest::newRow("the count goes first")
             << u"Progress: 90%\nSteps: 1 of 3"_s << 33 << false << u"1/3"_s;

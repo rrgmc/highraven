@@ -950,8 +950,11 @@ void SessionQueues::finish(const WorkPointer &work)
     bool safe = send(event, session);
     if (event.type == EventType::TurnEnd && session) {
         if (session->reportAsked != Report::None) {
-            if (const auto report = reportFrom(event, session->reportAsked, read.reply))
+            if (const auto report = reportFrom(event, session->reportAsked, read.reply)) {
                 safe = m_sink.send(*report) && safe;
+                if (report->progress)
+                    session->progressedByHand(*report->progress, QDateTime::currentDateTimeUtc());
+            }
             if (session->reportAsked == Report::Summary)
                 session->summarizedByHand(QDateTime::currentDateTimeUtc());
             session->reportAsked = Report::None;
@@ -960,6 +963,8 @@ void SessionQueues::finish(const WorkPointer &work)
             m_summaries->consider(work->key, event);
         }
     }
+    if (m_summaries && session && !work->gone)
+        m_summaries->considerProgress(work->key);
     // Only now: until it is safe, the cache is all that knows of this end.
     if (work->gone && safe) {
         qCInfo(watcherLog).noquote()

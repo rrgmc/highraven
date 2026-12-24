@@ -96,7 +96,9 @@ std::optional<Progress> progressIn(const QString &reply)
     static const QRegularExpression named(
         uR"(\A(progress|steps|eta|every|goal|now|next)\s*:\s*(.+)\z)"_s,
         QRegularExpression::CaseInsensitiveOption);
-    static const QRegularExpression percentage(uR"(\A~?\s*(\d{1,3})(?:[.,]\d+)?\s*%)"_s);
+    static const QRegularExpression percentage(
+        uR"(\A~?\s*(\d{1,3})(?:[.,]\d+)?\s*(?:%|per\s?cent\b))"_s,
+        QRegularExpression::CaseInsensitiveOption);
     static const QRegularExpression counted(uR"(\A(\d{1,6})\s*(?:/|of)\s*(\d{1,6})\b)"_s);
 
     Progress progress;

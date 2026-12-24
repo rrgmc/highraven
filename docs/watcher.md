@@ -175,10 +175,10 @@ An agent that is killed or crashes says nothing, and some never do. So the watch
 
 Per session, in a file readable by its owner only, and **never sent**:
 
-- the last 5 prompts (2,000 characters each) and the last reply (4,000), for the summaries;
-- whether either changed since the last summary, and when summaries were tried and sent;
+- the last 5 prompts (2,000 characters each) and the last reply (4,000), for the summaries and [how far it is](#how-far-it-is-automatically);
+- whether either changed since the last summary, and when summaries were tried and sent, and the same for how far it is, with the last report;
 - the open question, and the CI waits;
-- the list of tasks, what cannot be read, and whether the collector was told of both;
+- the list of tasks with when it began, what cannot be read, and whether the collector was told of both;
 - the repositories, the transcript positions, the token totals, and the ID of Remote Control;
 - the process that runs it, whether that is in a terminal, the time of its newest event, and its link in the agent's own app;
 - for an agent whose turns can end without a word: the open turn's place in the transcript, and a hash of the last prompt.
@@ -290,6 +290,19 @@ One line per session, written on its own machine, saying what is being worked on
 - **A session of another agent** is summarized by Claude Code too, under its usual account, and the instruction names the agent.
 - Off by default, set per machine: it uses the account's allowance, though little of it (about 2,200 tokens of Haiku each).
 
+### How far it is, automatically
+
+The watcher can also write [how far a session is](protocol.md#progress), so that nothing shows in the session's chat. It is a call of `claude -p` like that for a summary, with the same model, program, account and limits, and one after the other for the same session.
+
+- **When:** after a turn's end, and while a turn goes on when the list of tasks changed. At most one for a session every **10 minutes** (a setting). What changes sooner is told once that time is over, without another event. A failed try counts.
+- **Not when I only asked something:** nothing is known yet of how far that is. The report from before is then out of date, until the turn ends or the list changes.
+- **What it reads:** the cached prompts and the last reply, the list of tasks with how many are done and how long the rest takes [at the pace so far](protocol.md#when-a-list-of-tasks-may-end), and the last report with its age. Each is a part of its own, as for a summary.
+- **What it answers:** the lines of the [skill's reply](#on-demand), without a checklist. The percentage is written "65 percent", as a percent sign does not pass through `cmd.exe`. `ProgressText` reads them. The time left is asked for only when the texts name a time or a pace.
+- **"None"** is the answer for a session without work to measure, such as a question that was answered. Then nothing is sent, and it is no failure.
+- **It knows less than the session does:** a long turn without a list of tasks says nothing until it ends. `/highraven-progress` asks the session itself, and holds automatic reports back for the interval, or for two of its own intervals.
+- The report goes out without `every_seconds`, since the next one comes only when something changed.
+- **Off by default,** set per machine: it uses the account's allowance, about 2,000 tokens of Haiku each. Without it, the [list of tasks](protocol.md#progress) alone says how far a session is, which costs nothing.
+
 ### On demand
 
 - Two skills have the session's own Claude reply with a report and nothing else: `/highraven-summary` with its status, and `/highraven-progress` with [how far it is](protocol.md#progress). Claude knows the whole conversation, and it costs no extra call. A prompt that starts with the skill's name, or the agent's own call of the skill, marks the session, and on the turn's `Stop` the reply goes out as that report.
@@ -329,7 +342,7 @@ These are those about the watcher. `highraven-collector` has [the storing part's
 | `move [<address>]` | [move](protocol.md#a-computer-moving) to the collector that took the place of a silent one, after a yes for each, without pairing again. The address is where to look for it, as discovery finds it only on the same network. It needs the running watcher |
 | `collectors` | list them in their order, with whether each answers. `collectors main <which>` makes one the main one, `collectors use <which>` uses another one until the main one is back, `collectors address <which> [<address>…]` sets where else to look for it, and `collectors remove <which>` takes it off the list |
 | `summary`, `link` | run by a session |
-| `summarize --session <id> [--dry-run]` | the automatic summary, once, by hand |
+| `summarize --session <id> [--progress] [--dry-run]` | the automatic summary, or how far the session is, once, by hand |
 | `terminal --session <id>` | bring the terminal of a running session [to the front](design.md#showing-the-terminal). The UI runs it. It can take the front only when the program that starts it has it |
 | `renew` | for the installers: the hooks, the skills and the entry at sign-in name the programs that are there |
 | `skill` | write both skills into a config folder (`--dir`), or print one (`--name highraven-progress`, else the one for the summary); a file someone else wrote is kept, unless `--force` |
@@ -358,6 +371,7 @@ The exit code is 0 when the command did its work, 1 when it could not, and 2 whe
 | `machine` | this machine's name, which a collector learns when they pair | the system's | no |
 | `heartbeat_seconds` | the throttle; 0 sends every tool's end | 30 | yes |
 | `summaries` | `automatic`, `interval_minutes`, `model`, `claude` (the program), `prompts` (how many are kept) | off, 15, `haiku`, found, 5 | yes |
+| `progress` | `automatic`, `interval_minutes` (from 1). It uses the `model`, `claude` and `prompts` of `summaries` | off, 10 | yes |
 | `usage` | `read`, `interval_minutes` (from 5 to 60) | on, 10 | yes |
 | `ecapplog` | send logs to [ECAppLog](https://github.com/RangelReale/ecapplog): `true`, `"host:port"`, or `{"enabled": true, "address": "127.0.0.1", "port": 13991, "app": "highraven-collector"}` | off (`false`) | no |
 

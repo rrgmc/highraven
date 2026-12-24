@@ -258,6 +258,12 @@ void printStatus(const QJsonObject &status, const AppPaths &paths)
         ago(summaries.value("last_sent"_L1).toString())));
     if (const QString error = summaries.value("last_error"_L1).toString(); !error.isEmpty())
         printLine(u"  last error: "_s + error);
+    const QJsonObject progress = status.value("progress"_L1).toObject();
+    printLine(u"automatic progress reports: %1, last sent %2"_s.arg(
+        progress.value("automatic"_L1).toBool() ? u"on"_s : u"off"_s,
+        ago(progress.value("last_sent"_L1).toString())));
+    if (const QString error = progress.value("last_error"_L1).toString(); !error.isEmpty())
+        printLine(u"  last error: "_s + error);
     const QJsonObject usage = status.value("usage"_L1).toObject();
     printLine(u"reading how much of the accounts' plans is used: %1"_s.arg(
         usage.value("on"_L1).toBool() ? u"on"_s : u"off"_s));
@@ -614,17 +620,20 @@ int summarize(Command &command)
 {
     command.option(u"session"_s, u"id"_s);
     command.option(u"agent"_s, agentNames(u"|"_s));
+    command.option(u"progress"_s);
     command.option(u"dry-run"_s);
     if (!command.parse())
         return command.wrong();
     const QString session = sessionOf(command);
     if (session.isEmpty())
         return command.failed(kNoSession);
-    const auto answer = askWatcher(command.paths(),
-                                   {{"do"_L1, "summarize"_L1},
-                                    {"session"_L1, agentOf(command) + u':' + session},
-                                    {"dry_run"_L1, command.isSet(u"dry-run"_s)}},
-                                   kSummaryTime);
+    const auto answer =
+        askWatcher(command.paths(),
+                   {{"do"_L1, "summarize"_L1},
+                    {"session"_L1, agentOf(command) + u':' + session},
+                    {"what"_L1, command.isSet(u"progress"_s) ? "progress"_L1 : "summary"_L1},
+                    {"dry_run"_L1, command.isSet(u"dry-run"_s)}},
+                   kSummaryTime);
     if (!answer)
         return command.failed(u"the collector does not run, or did not answer"_s);
     if (!answer->value("ok"_L1).toBool())
