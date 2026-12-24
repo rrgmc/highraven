@@ -51,8 +51,12 @@ struct NoticesPage: View {
             }
             Heading("While High Raven is open")
             Explanation(
-                "Your collector decides what is worth a notification. There is one for each session, and it goes away "
-                    + "once the matter is settled. A tap on it opens the session.")
+                "Your collector decides what is worth a notification, and when. A question has to wait for a minute "
+                    + "first, unless its settings say another time. There is one notification for each session, and it "
+                    + "goes away once the matter is settled. A tap on it opens the session.")
+            Explanation(
+                "While a Focus is on, such as Do Not Disturb, one can come without a banner. It is in the "
+                    + "Notification Center then.")
             Heading("While it is closed")
             Explanation(
                 nothingWhileClosed + " What showed before stays until you open High Raven again, also when it is "
