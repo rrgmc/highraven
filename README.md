@@ -77,7 +77,7 @@ The [changelog](CHANGELOG.md) says what each release brought. Found a problem, o
 
 ## License
 
-[GPLv3](LICENSE).
+The source code is under the [MIT License](LICENSE). One of the programs, `highraven-collector`, is linked with Qt HTTP Server, which is under the GPLv3. So that program, as built, is [distributed under the GPLv3](licenses/highraven-collector.txt).
 
 ## Author
 

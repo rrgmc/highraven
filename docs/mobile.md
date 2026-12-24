@@ -588,7 +588,7 @@ Still open:
 
 - A web page.
 - Answering a question, or controlling a session in any other way.
-- TestFlight and the App Store, whose terms are widely held to conflict with the GPLv3. The author can allow them for code of their own, so decide that before taking contributions to `mobile/ios`.
+- TestFlight and the App Store. The app's code is under the MIT License, which does not stand in their way.
 - Push of our own, widgets, Live Activities, and watch apps.
 - Syncing views, or taking them from a desktop dashboard. The shared format keeps both possible.
 - Managing categories, machines or the collector.

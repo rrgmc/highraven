@@ -1,5 +1,6 @@
 # What the finished programs load, read from the programs themselves: the headless ones no Qt Gui or
-# Widgets, the hook no Qt at all. Two more tests see that the check does fail when it should.
+# Widgets, the hook no Qt at all, and only the collector Qt HTTP Server. More tests see that the check
+# does fail when it should.
 
 if(WIN32)
     # Beside the compiler, whatever the generator.
@@ -34,6 +35,11 @@ endfunction()
 check_links(links_collector highraven-collector "${gui}")
 # The hook's C runtime is inside it on Windows.
 check_links(links_hook highraven-hook ".+" FILES "^(vcruntime|msvcp|ucrtbase|api-ms-win-crt)")
+# Qt HTTP Server is under the GPLv3 alone, and so is every program that links it, as built
+# (docs/design.md, "The license").
+check_links(links_ui_license highraven "HttpServer")
+check_links(links_tray_license highraven-collector-tray "HttpServer")
+check_links(links_check_finds_http highraven-collector "HttpServer" FAILS_ON HttpServer)
 check_links(links_check_finds_gui highraven "${gui}" FAILS_ON Gui)
 check_links(links_check_finds_any_qt highraven-collector ".+" FAILS_ON Core)
 
