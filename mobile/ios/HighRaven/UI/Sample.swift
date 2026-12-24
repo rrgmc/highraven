@@ -5,31 +5,36 @@
     import UIKit
 
     /// The screens with invented data, to look at them without a collector: start the app with
-    /// `-sample <name>`, and with `-turned YES` to see them on their side. `-layout <ID>` shows the lists of
-    /// sessions in a built-in session layout, such as `compact`, or in one with the choices of a layout's file:
-    /// `-layout '{"stripes": true}'`.
+    /// `-sample <name>`, and with `-turned YES` to see them on their side, or with `-scrolled YES` to see the end
+    /// of a page. `-layout <ID>` makes a built-in session layout the default, such as `compact`, or one with the
+    /// choices of a layout's file: `-layout '{"stripes": true}'`.
     enum Sample: String, CaseIterable {
-        case now, nowIdle, nothing, old, search, views, symbols, unknownView, many, live
+        case now, nowIdle, nothing, old, search, views, unknownView, many, live
         case board, boardOld, boardRemoved, boardNothing, boardOpen, boardSettings, boardMore, boardStill, boardLive
-        case manyViews, form, formPlace, formView, addView, renameView, deleteView, nothingInView
+        case manyViews, form, formPlace, formView, viewLayout, addView, renameView, deleteView, nothingInView
         case activity, activityEmpty, activityOffline, notifications, activityForm
         case hours, hoursUnfolded, hoursYesterday, hoursOffline, hoursForm
         case details, tests, progress, turnFailed, merged, archived, gone, elsewhere, notThere, bright
         case archiving, undo, refusedChange, categories, pills, pill, icons
         case notPaired, noAnswer, notAllowed, removed, moved
         case collectors, pair, cameraRefused, offer, connecting, compare, confirmed, localNetwork, failed, paired
-        case scan, choice
+        case scan
+        case layouts, layout, layoutBuiltIn, layoutDelete
         case noticeQuestion, notices, noticesNotAsked, noticesRefused, licenses, license
         case updates, updatesNone, updateNotice
 
         static var asked: Sample? { UserDefaults.standard.string(forKey: "sample").flatMap(Sample.init) }
 
-        private static var layout: SessionLook? {
+        @MainActor
+        private static func setLayout(_ layouts: LayoutList) {
             // UserDefaults has no value for one in braces, as it reads that as a property list.
             let arguments = ProcessInfo.processInfo.arguments
-            guard let at = arguments.firstIndex(of: "-layout"), at + 1 < arguments.count else { return nil }
+            guard let at = arguments.firstIndex(of: "-layout"), at + 1 < arguments.count else { return }
             let text = arguments[at + 1]
-            return SessionLayouts()[text]?.look ?? jsonObject(of: text).map(SessionLook.init(json:))
+            layouts.change {
+                if let choices = jsonObject(of: text) { $0.add(text, name: "Asked", look: SessionLook(json: choices)) }
+                $0.setDefault(text)
+            }
         }
 
         private static let target = PairingTarget(
@@ -39,18 +44,56 @@
         /// With the clock and the zone of the invented day.
         @MainActor
         var view: some View {
-            screen.environment(\.fixedNow, hasClock ? nil : SampleBoard.now).environment(\.timeZone, .gmt)
-                .environment(\.fixedLook, Self.layout)
-                .onAppear { if UserDefaults.standard.bool(forKey: "turned") { Self.turn() } }
+            Turned { screen }.environment(\.fixedNow, hasClock ? nil : SampleBoard.now).environment(\.timeZone, .gmt)
+                .task { if UserDefaults.standard.bool(forKey: "scrolled") { await Self.scroll() } }
         }
 
         /// To measure what the board costs: its times go on as those of a real one.
         private var hasClock: Bool { self == .boardStill || self == .boardLive }
 
+        /// Shows it once the phone is on its side, as the system does not turn one whose sheet is open. An iPad
+        /// stays as it is.
+        private struct Turned<Content: View>: View {
+            @ViewBuilder let content: () -> Content
+            @State private var waits = UserDefaults.standard.bool(forKey: "turned")
+
+            var body: some View {
+                if waits {
+                    Color.clear.task {
+                        for case let scene as UIWindowScene in UIApplication.shared.connectedScenes {
+                            scene.requestGeometryUpdate(.iOS(interfaceOrientations: .landscapeRight)) { _ in }
+                        }
+                        try? await Task.sleep(for: .seconds(1))
+                        waits = false
+                    }
+                } else {
+                    content()
+                }
+            }
+        }
+
+        /// To the end of the list that is in front.
         @MainActor
-        private static func turn() {
+        private static func scroll() async {
+            // Once the page is there.
+            try? await Task.sleep(for: .seconds(3))
             for case let scene as UIWindowScene in UIApplication.shared.connectedScenes {
-                scene.requestGeometryUpdate(.iOS(interfaceOrientations: .landscapeRight)) { _ in }
+                var top = scene.keyWindow?.rootViewController
+                while let next = top?.presentedViewController { top = next }
+                var views = top.map { [$0.view!] } ?? []
+                while !views.isEmpty {
+                    let view = views.removeFirst()
+                    if let list = view as? UICollectionView {
+                        // The first time its height is a guess.
+                        for _ in 1...3 {
+                            let end = list.contentSize.height + list.adjustedContentInset.bottom - list.bounds.height
+                            list.setContentOffset(CGPoint(x: 0, y: end), animated: false)
+                            list.layoutIfNeeded()
+                        }
+                        break
+                    }
+                    views += view.subviews
+                }
             }
         }
 
@@ -73,11 +116,6 @@
                     $0.look.isSearching = true
                 }
             case .views: shell(SampleBoard.busy) { $0.look.view = "by-project" }
-            case .symbols:
-                shell(SampleBoard.busy) {
-                    $0.look.view = "by-project"
-                    $0.settings.change(symbols: SymbolLook(state: true, status: true))
-                }
             case .unknownView:
                 shell(SampleBoard.busy) {
                     $0.viewDesk.change { $0.add(SavedView(id: "x", name: "Later", type: "later")) }
@@ -100,6 +138,7 @@
             case .form: views { $0.openForm("4") }
             case .formPlace: sessionsForm(.filter(.place))
             case .formView: sessionsForm(.own)
+            case .viewLayout: views { $0.openForm("4", isAboutTheLayout: true) }
             case .addView: views { $0.openAdd() }
             case .renameView: views { $0.openRename("4") }
             case .deleteView: views { $0.askToDelete("4") }
@@ -166,8 +205,10 @@
                 shell(
                     SampleBoard.with(
                         .moved(to: NamedCollector(name: "Laptop", fingerprint: SampleBoard.home.fingerprint))))
-            case .choice:
-                sheet { SymbolsPage(look: SymbolLook(state: true)) { _ in } }
+            case .layouts: layouts()
+            case .layout: layouts(Self.ownLayout)
+            case .layoutBuiltIn: layouts("compact")
+            case .layoutDelete: layouts(leaving: Self.ownLayout)
             case .collectors:
                 sheet {
                     CollectorsPage(
@@ -220,11 +261,13 @@
             let board = SampleBoard(state)
             board.histories = { _, before in SampleBoard.history(before: before) }
             board.feeds = { query, before, limit in SampleBoard.feed(query, before: before, limit: limit) }
+            let layouts = LayoutList(file: folder.appending(path: "layouts.json"))
+            Self.setLayout(layouts)
             return BoardParts(
                 board: board,
                 views: ViewList(
                     file: folder.appending(path: "views.json"), nowName: "Now", byProjectName: "By project"),
-                settings: AppSettings(file: folder.appending(path: "settings.json")))
+                layouts: layouts, settings: AppSettings(file: folder.appending(path: "settings.json")))
         }
 
         @MainActor
@@ -310,7 +353,8 @@
         @MainActor
         private func sessionsForm(_ start: FormTab) -> some View {
             form(.sessions) {
-                SessionsForm(state: $0, settings: .constant(SessionListSettings()), start: start)
+                SessionsForm(
+                    state: $0, settings: .constant(SessionListSettings()), layouts: parts($0).layouts, start: start)
             }
         }
 
@@ -322,6 +366,40 @@
                     .navigationBarTitleDisplayMode(.inline)
             }
         }
+
+        private static let ownLayout = "mine"
+
+        /// With two of my own, and the page of this one or the question before it is deleted.
+        @MainActor
+        private func layouts(_ opened: String? = nil, leaving: String? = nil) -> some View {
+            let folder = URL.temporaryDirectory.appending(path: UUID().uuidString)
+            let list = LayoutList(file: folder.appending(path: "layouts.json"))
+            let views = ViewList(
+                file: folder.appending(path: "views.json"), nowName: "Now", byProjectName: "By project")
+            list.change {
+                $0.add(Self.ownLayout, name: "Beside the desk", look: Self.ownLook)
+                $0.add("other", name: "On the train", look: SessionLook())
+            }
+            views.change { views in
+                for id in views.views.map(\.id) {
+                    views.change(id) { (one: inout SessionListSettings) in one.layout = Self.ownLayout }
+                }
+                views.add(ViewList.byProjectView("Work"))
+            }
+            let desk = LayoutDesk(list, views: views) {}
+            return sheet { LayoutsPage(desk: desk, opened: opened, leaving: leaving.flatMap { list.layouts[$0] }) }
+        }
+
+        private static let ownLook: SessionLook = {
+            var look = SessionLook()
+            look.state = .symbol
+            look.account = .icon
+            look.agent = .icon
+            (look.repositories, look.mostRepositories) = (.atMost, 3)
+            look.stripes = true
+            look.highlightsLatest = true
+            return look
+        }()
 
         private static let changed = "claude:search"
 

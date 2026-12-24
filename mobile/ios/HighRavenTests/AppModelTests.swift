@@ -80,6 +80,28 @@ struct AppModelTests {
         #expect(AppModel().parts.views.views.views.map(\.type) == ["sessions", "sessions"])
     }
 
+    /// The first start after an update. The files are those of the app that this runs in.
+    @Test func theSwitchesOfAnOlderVersionBecomeLayouts() throws {
+        let folder = try storageFolder()
+        let names = ["views.json", "settings.json", "layouts.json"]
+        func removeAll() { for name in names { try? FileManager.default.removeItem(at: folder.appending(path: name)) } }
+        removeAll()
+        defer { removeAll() }
+        try Data(
+            #"""
+            {"version": 1, "has_now": true, "views": [
+              {"id": "a", "name": "Short", "type": "sessions", "settings": {"summaries": false}}]}
+            """#.utf8
+        ).write(to: folder.appending(path: "views.json"))
+        try Data(#"{"version": 1, "status_as_square": true}"#.utf8).write(to: folder.appending(path: "settings.json"))
+        for _ in 1...2 {
+            let layouts = AppModel().parts.layouts
+            #expect(layouts.layouts.own.map(\.name) == ["Short", "From Settings"])
+            #expect(layouts.layouts.standard.look.status == .symbol && layouts.layouts.standard.look.summary)
+            #expect(layouts.uses(of: layouts.layouts.own[0].id) == 1)
+        }
+    }
+
     private func open(_ link: String, in model: AppModel) throws { model.open(try #require(URL(string: link))) }
 
     @Test func theLinkOfASessionOnlyOpensItsDetails() throws {

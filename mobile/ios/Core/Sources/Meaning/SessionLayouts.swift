@@ -112,6 +112,17 @@ public struct SessionLayouts: Hashable, Sendable {
     /// The one of a view that names this ID: the default when that is empty, or gone.
     public func used(_ id: String) -> SessionLayout { self[id] ?? standard }
 
+    /// The ID for a choice among all of them: empty for a view that follows the default, also because the one
+    /// that it names is gone.
+    public func chosen(_ id: String) -> String { self[id] == nil ? "" : id }
+
+    /// How many of these views look so, with those that follow the default when it is that.
+    public func count(of views: SavedViews, using id: String) -> Int {
+        views.views.count {
+            $0.type == SavedView.sessions && used($0.settings.text(SessionListSettings.layoutKey)).id == id
+        }
+    }
+
     /// The one that has this look and nothing that is not known here.
     public func first(with look: SessionLook) -> SessionLayout? {
         let choices = look.json

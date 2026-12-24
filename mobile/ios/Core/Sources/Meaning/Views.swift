@@ -44,6 +44,8 @@ public struct SessionListSettings: ViewSettings {
     public var order = SessionOrder.lastActivity
     /// The oldest first, or Z to A. Kept with an order that cannot go the other way.
     public var reversed = false
+    // How a session looks is said by the layout. These switches are from before there were any: only
+    // `convertLooks` reads them, and they stay for an older version.
     /// Whether the step that a session works on shows.
     public var tasks = true
     public var summaries = true
@@ -56,8 +58,7 @@ public struct SessionListSettings: ViewSettings {
     public var times = true
     /// How the state and the status show. Written only when it was chosen for this view.
     public var symbols = SymbolChoice()
-    /// The ID of its `SessionLayout`; empty to follow the default. No list goes by it yet (docs/milestones.md,
-    /// M24).
+    /// The ID of its `SessionLayout`; empty to follow the default.
     public var layout = ""
     public var archived = false
     /// Only the archived ones, and those in the other states that the filter asks for. Counts only with

@@ -175,7 +175,7 @@ What the [desktop's row](design.md#a-sessions-line) has, in the order of its nar
 - **What a row has comes from a [session layout](milestones.md#what-a-layout-says-there),** the one of [its view](#session-layouts). Its list works it out once (`ListLook`), and not each row.
 - **Without its status,** a session shows its state in that place. With neither, what is left of the first line stays there, and the pills begin it. The line goes when nothing is left.
 - **The stripes and the highlight** of the last active session go by [the desktop's rules](design.md#a-sessions-line): the stripes start again in each group, and the highlight goes before them.
-- **To look at a layout** without a collector: on iOS start the app with `-sample now -layout compact`, or with a layout's choices in place of its ID (`-layout '{"stripes": true}'`). Android Studio shows `LayoutPreview`.
+- **To look at a layout** without a collector: on iOS start the app with `-sample now -layout compact`, or with a layout's choices in place of its ID (`-layout '{"stripes": true}'`). It is then the default layout. `-sample layouts`, `layout`, `layoutBuiltIn` and `viewLayout` show the pages, `-scrolled YES` their end, and `-turned YES` an iPhone on its side. Android Studio shows `LayoutPreview`.
 
 Possibly stuck, stale and failing checks show as they do there. There are no tooltips, so what the desktop has in them is in the details.
 
@@ -488,12 +488,12 @@ What other work leaves for the app is in the bullets `- ios:` of `untested.d/`.
 4. **Now, the first view and the details,** in the phone's layout and in **browse**. "By project" has its rows and groups, with the pills and their icons. The icons are SVG paths, which SwiftUI cannot read, so `Core` reads them, arcs too. Browse keeps the view, the selected session and the place in the list when the iPad turns or its window changes.
 
    **Built** (December 2026): the pages are in `HighRaven/UI`, and the rules and what is kept are in `Core`. Now and "By project" showed what a real collector says of 40 invented sessions, in the simulator. On a real iPad with iPadOS 17, a long list in "By project" did not jump back when it was scrolled quickly. The selected session and the place in the list stayed when the iPad was turned upright. A card in Now did not move under a finger while sessions changed. Split screen and a larger text size looked good. **Open in Claude**, without the Claude app, opened claude.ai in the default browser, which was not Safari. VoiceOver, 600 sessions and the menu of a group were not tried there.
-   - **What both layouts share** is in `BoardParts`: the board, `BoardLook` (where one is), `SessionDesk` (the open session), `ViewList` (`views.json`) and `AppSettings` (`settings.json`). `Shell` chooses the layout, and `Browse` has the widths.
+   - **What both layouts share** is in `BoardParts`: the board, `BoardLook` (where one is), `SessionDesk` (the open session), `ViewList` (`views.json`), `LayoutDesk` (`layouts.json`) and `AppSettings` (`settings.json`). `Shell` chooses the layout, and `Browse` has the widths.
    - **A notification opens a session** with `AppModel.open`, also one of another paired collector. The details then offer to show that collector.
    - **The menu of a session** has its places: `SessionButton`, which is every card and row, and the toolbar of `SessionPage`.
    - **A list is a `ScrollView`, not a `List`,** as a `List` does not say which row is at its top. `KeptScroll` keeps that row, and `TouchWatch` holds changes back while a finger is on the list.
    - **The icons** come from `resources/icons/icons.tsv`, which the project takes from there. `pathSteps` in `Meaning` reads their paths, and a test reads all of them.
-   - **The choice of labels or symbols** for the agent state and the work status is under **Collectors**, for all views. What one view chooses for itself is in its form.
+   - **Session layouts** are under **Collectors**, and the form of a view leads there too.
    - **The tokens for GitHub and GitLab** are not used, as on Android.
 5. **The notifications,** while the app is open: asked for once after the first pairing, one for each session, and gone when the matter is settled. A tap opens the details, and so does the link in ntfy's message. The app says plainly that nothing comes while it is closed, and that ntfy can do that. The licenses are here too.
 
@@ -528,6 +528,11 @@ Done when every shared case passes; when Now and "By project" show on the iPad w
 
    **Built** (December 2026): [as described above](#views), with the names, choices and defaults of the desktop. For every shared case of a view, a test begins with a new view and taps its way through the form's rules to the same list. Left out are the two cases that both ask for a value and leave it out, which the desktop's form cannot make either. The app's tests draw the pages in both layouts, and they were looked at in the simulator. On a real iPad with iPadOS 17, the user found that renaming, moving, duplicating and deleting a view work, and turning the iPad with the form open. So does a swipe to the next view in split screen that begins on a session.
    - **`ViewDesk`,** in `Core`, makes every change of the views and has the page that is open, so it stays when the layout changes. After the view that shows was deleted, the one that takes its place shows, or the one before it.
+   - **Session layouts** came later, with [M24](milestones.md#m24-session-layouts-on-phones-and-tablets) (December 2026). `LayoutList` reads and writes `layouts.json`, in the same way as `views.json` (`KeptFile`). `LayoutDesk` makes every change, and the pages are in `UI/LayoutsPage.swift`.
+     - **The conversion** is `loadChoices`, when the app starts. It writes the layouts, then the views, then the flag `converted`. When the app is stopped in between, the next start does it again, and finds the layouts that are there already by their choices. It writes nothing when one of the two files is damaged or of a newer version.
+     - **The preview stands beside the choices** when the page has 640 points or more, which it has on an iPad. A sheet is narrower since iPadOS 18, so there the page asks for a wide one.
+     - **"All" branches,** which only the desktop offers, shows as "At most" with 5. It is kept until another choice is made.
+     - **With VoiceOver** the actions of a view's tab have one **Layout…**, which opens the form at that row.
    - **A type of view** is a case of the enum `ViewType`, in `UI/ViewTypes.swift`: its name, its symbol, its settings, their form and what it shows. A new case does not compile until it has all of them. The page for a new view asks for the type.
    - **`FilterForm`** has the two tabs of the filter that every type has, and takes a third one from the type.
    - **A form changes its settings through a `Binding`** that reads what is stored each time, so two quick taps both count.

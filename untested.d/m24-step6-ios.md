@@ -1,0 +1,5 @@
+- manual: VoiceOver on an iPhone and an iPad: the page of the layouts with its actions, the page of one layout, its preview, and "Layout…" among the actions of a view's tab. Only the texts were checked.
+- manual: the update of an app with views of its own, on a real device: every view must look as before. The conversion was only tested with invented files.
+- manual: an iPad with iPadOS 17, turned both ways and in split screen: the preview must stand beside the choices in the sheet, or above them where it is narrow. Only iPadOS 27 was seen, in the simulator.
+- manual: typing the name of a layout with the keyboard on the screen, and duplicating or deleting it right after. No touch or keyboard was tried, only pictures and tests.
+- manual: the agent's look in Customize Pills with a real collector.

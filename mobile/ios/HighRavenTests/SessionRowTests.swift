@@ -1,5 +1,4 @@
 import Board
-import Darwin
 import Meaning
 import SwiftUI
 import Testing
@@ -215,44 +214,5 @@ extension WindowTests {
             let latest = try colours(row(asking, bare, ground: .latest), [1, 10])
             #expect(striped[1] != white && latest[1] != white && striped[1] != latest[1])
         }
-    }
-}
-
-/// What VoiceOver reads of a view.
-@MainActor
-private enum Spoken {
-    /// Nothing asks SwiftUI for it otherwise, as VoiceOver is off.
-    private static let isOn: Bool = {
-        typealias Switch = @convention(c) (Int32) -> Void
-        guard let library = dlopen("/usr/lib/libAccessibility.dylib", RTLD_NOW),
-            let symbol = dlsym(library, "_AXSSetAutomationEnabled")
-        else { return false }
-        unsafeBitCast(symbol, to: Switch.self)(1)
-        return true
-    }()
-
-    static func text(of view: some View) async throws -> String {
-        #expect(isOn)
-        let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
-        let window = UIWindow(windowScene: scene)
-        window.frame = CGRect(x: 0, y: 0, width: 400, height: 700)
-        window.rootViewController = UIHostingController(rootView: view)
-        window.isHidden = false
-        defer { window.isHidden = true }
-        window.layoutIfNeeded()
-        for _ in 0..<100 {
-            let labels = labels(window)
-            if !labels.isEmpty { return labels.joined(separator: ", ") }
-            try await Task.sleep(for: .milliseconds(20))
-        }
-        return ""
-    }
-
-    private static func labels(_ element: NSObject) -> [String] {
-        if element.isAccessibilityElement {
-            return [element.accessibilityLabel, element.accessibilityValue].compactMap(\.self)
-        }
-        let children = element.accessibilityElements?.compactMap { $0 as? NSObject } ?? []
-        return (children.isEmpty ? (element as? UIView)?.subviews ?? [] : children).flatMap(labels)
     }
 }
