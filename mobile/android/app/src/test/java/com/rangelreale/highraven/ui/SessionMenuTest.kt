@@ -176,11 +176,11 @@ class SessionMenuTest {
         text("Archiving…").assertIsDisplayed()
         text("1/2 Share the database").assertIsDisplayed()
         press("Speed up the tests")
-        inMenu("It leaves Now").assertIsNotEnabled()
+        inMenu("It leaves the views").assertIsNotEnabled()
         answers.complete(ChangeAnswer.Refused)
         text("Home did not take the change.").assertIsDisplayed()
         text("Archiving…").assertDoesNotExist()
-        inMenu("It leaves Now").assertHasClickAction()
+        inMenu("It leaves the views").assertHasClickAction()
     }
 
     @Test
