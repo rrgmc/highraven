@@ -1,5 +1,6 @@
 package com.rangelreale.highraven.meaning
 
+import java.time.Duration
 import java.time.Instant
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -7,6 +8,9 @@ import kotlinx.serialization.json.buildJsonObject
 
 private const val MAX_TEXT = 160
 private const val MAX_COUNT = 1_000_000
+
+/** The longest time that a report may give, 7 days: more is no rough figure of a session's work. */
+private const val MAX_SECONDS = 7 * 24 * 60 * 60
 
 /**
  * How far a session says that it is, when it is asked (docs/protocol.md, "Progress"). It sends what
@@ -20,13 +24,17 @@ data class Progress(
     /** "13/20", when it has such a count: [total] is 0 for none. */
     val done: Int = 0,
     val total: Int = 0,
+    /** Until all of it is done, from when it said so: 0 for not known. */
+    val etaSeconds: Int = 0,
+    /** How often it reports: 0 when it does so only when it is asked. */
+    val everySeconds: Int = 0,
     val goal: String = "",
     /** What it works on. */
     val now: String = "",
     val next: String = "",
     val steps: List<Task> = emptyList(),
 ) {
-    val isEmpty: Boolean get() = this == Progress()
+    val isEmpty: Boolean get() = copy(everySeconds = 0) == Progress()
 
     /** What it works on: [now], or else the step in progress, the next one, or the goal. */
     val current: String get() = now.ifEmpty { steps.current?.text ?: next.ifEmpty { goal } }
@@ -38,6 +46,8 @@ data class Progress(
             put("done", JsonPrimitive(done))
             put("total", JsonPrimitive(total))
         }
+        if (etaSeconds > 0) put("eta_seconds", JsonPrimitive(etaSeconds))
+        if (everySeconds > 0) put("every_seconds", JsonPrimitive(everySeconds))
         say("goal", goal)
         say("now", now)
         say("next", next)
@@ -54,12 +64,17 @@ data class Progress(
                 percent != null && json.flag("guess"),
                 json.int("done").coerceIn(0, total),
                 total,
+                json.seconds("eta_seconds"),
+                json.seconds("every_seconds"),
                 cleanLine(json.text("goal"), MAX_TEXT),
                 cleanLine(json.text("now"), MAX_TEXT),
                 cleanLine(json.text("next"), MAX_TEXT),
                 tasksFrom(json.objects("steps")),
             ).takeUnless { it.isEmpty }
         }
+
+        /** 0 for one that cannot be. */
+        private fun JsonObject.seconds(key: String): Int = int(key).takeIf { it in 1..MAX_SECONDS } ?: 0
     }
 }
 
@@ -78,21 +93,48 @@ data class ShownProgress(
     val isOld: Boolean,
     /** When the step of the list began, or the report was made. */
     val since: Instant?,
+    /** Of a report: [reportedLeft]. */
+    val secondsLeft: Long? = null,
 )
 
-/** Null when neither its list of tasks nor a report says anything of now. */
-val Session.shownProgress: ShownProgress?
-    get() {
-        // In another state the list says where it stopped, not what goes on.
-        val step = tasks.current?.takeIf { state == SessionState.Working }
-        // One that was all done says nothing of what I asked since.
-        val report = progress?.takeUnless { isProgressOutdated && it.percent == 100 }
-        val isListNewer = !tasksMayBeOutOfDate && (progressAt.orOldest() < tasksAt.orOldest() || isProgressOutdated)
-        if (step != null && (report == null || isListNewer)) {
-            val done = tasks.completed
-            return ShownProgress(false, done * 100 / tasks.size, false, done, tasks.size, step.text, tasksMayBeOutOfDate, step.startedAt)
-        }
-        return report?.let {
-            ShownProgress(true, it.percent, it.isGuess, it.done, it.total, it.current, isProgressOutdated, progressAt)
-        }
+/** One that was all done says nothing of what I asked since. */
+private val Session.currentReport: Progress?
+    get() = progress?.takeUnless { wasAskedSinceReport && it.percent == 100 }
+
+/** It stopped before its list was done, and what it reported since does not say more, on a line of its own. */
+val Session.hasUnfinishedTasks: Boolean
+    get() = state != SessionState.Working && state != SessionState.Ended &&
+        tasks.any { it.status != TaskStatus.Completed } &&
+        (progressAt.orOldest() < tasksAt.orOldest() || currentReport == null)
+
+/**
+ * How many seconds it may still need, by what it reported (docs/protocol.md, "Progress"). Null when
+ * it did not say, when that time is over, or when the report says nothing of now.
+ */
+fun Session.reportedLeft(now: Instant): Long? {
+    val eta = progress?.etaSeconds ?: 0
+    if (eta == 0 || progress?.percent == 100 || progressAt == null) return null
+    val until = when (state) {
+        SessionState.Ended -> return null
+        // While nothing goes on, the work that is left stays as much as it was.
+        SessionState.Ready, SessionState.Idle, SessionState.NeedsInput, SessionState.Error -> minOf(stateSince ?: now, now)
+        else -> now
     }
+    if (isProgressOutdated(now)) return null
+    return (eta - Duration.between(progressAt, until).seconds.coerceAtLeast(0)).takeIf { it > 0 }
+}
+
+/** Null when neither its list of tasks nor a report says anything of now. */
+fun Session.shownProgress(now: Instant): ShownProgress? {
+    // In another state the list says where it stopped, not what goes on.
+    val step = tasks.current?.takeIf { state == SessionState.Working }
+    val report = currentReport
+    val isListNewer = !tasksMayBeOutOfDate && (progressAt.orOldest() < tasksAt.orOldest() || wasAskedSinceReport)
+    if (step != null && (report == null || isListNewer)) {
+        val done = tasks.completed
+        return ShownProgress(false, done * 100 / tasks.size, false, done, tasks.size, step.text, tasksMayBeOutOfDate, step.startedAt)
+    }
+    return report?.let {
+        ShownProgress(true, it.percent, it.isGuess, it.done, it.total, it.current, isProgressOutdated(now), progressAt, reportedLeft(now))
+    }
+}
