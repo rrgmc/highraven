@@ -529,7 +529,7 @@ It opens from **Edit…** beside the choice in a panel's settings and from **Edi
 | Checks | always, unless all passed, or hidden |
 | Context size | number and bar, number, only from 80%, or hidden |
 | Working time, and last activity | shown or hidden, for each |
-| Rows | the space between them (three sizes), stripes, and the highlight of the last active session |
+| Rows | the space between them (three sizes), stripes, the highlight of the last active session, and whether it fades |
 
 - **A hidden state or status** leaves the coloured edge of the row, and the details window has both.
 - **With a limit on the branches,** those with a problem come first, then the usual order. In a line with several pull requests, too. The last line ends with "+5 more", with their names in the tooltip. When some of those have a problem it is red and says "+7 more, 1 with a problem", and the tooltip says which. Where room is short, only "+7 more" or "+7" is left, still in red.
@@ -572,7 +572,7 @@ The layouts are in `ui/layouts.json`, one file for the program. Choices are save
         "context": "bar", // or "number", "from_80", "hidden"
         "working_time": true, "last_activity": true,
         "spacing": "tight", // or "medium", "wide"
-        "highlight_latest": true, "stripes": true } }
+        "highlight_latest": true, "highlight_fades": true, "stripes": true } }
   ]
 }
 ```
@@ -599,7 +599,7 @@ These lists have a line for everything that happened, so each line is quiet: pil
 
 All of these are backgrounds, faint enough for the text and the badges on them:
 
-- **The last active session of each group** has a pale cyan background, unless the [layout](#session-layouts) leaves it out. It shows only in a list that is not sorted by last activity, where it would always be the first, and in groups of two or more. The tooltip of its age says what the colour means.
+- **The last active session of each group** has a pale cyan background, unless the [layout](#session-layouts) leaves it out. It shows only in a list that is not sorted by last activity, where it would always be the first, and in groups of two or more. The tooltip of its age says what the colour means. It fades within 2 s once the session's last event is 15 s old, and comes back with the next one. Where the system is set to less motion, it goes at once. A layout can keep it (`highlight_fades`). The preview of a layout always shows it.
 - **Stripes** shade every other session, when the layout has them. They start again in each group. The highlight goes before them.
 - **Group rows** have no colour at first. A list can give all of them one, or another one to each. A category, a status and a state then have their own colour. The other groups get the one of twelve that the fewest have, and keep it.
 - **A group's own colour** is in its menu, under **Group Colour**. It goes before what the list says, and shows in every list of this computer. Both kinds are in `ui/config.json`, not in the dashboard and not on the collector, so an exported dashboard has none of them.

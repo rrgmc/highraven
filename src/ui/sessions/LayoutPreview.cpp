@@ -99,6 +99,10 @@ public:
             part.link.clear();
         return drawing;
     }
+
+protected:
+    // Its time stands still, and its sessions were last active minutes ago.
+    bool fadesHighlight() const override { return false; }
 };
 
 } // namespace

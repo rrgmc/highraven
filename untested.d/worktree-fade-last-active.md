@@ -1,0 +1,1 @@
+- manual: how the fade of the last active session's highlight looks in motion (`SessionDelegate::highlightOf`), on a real screen in light and dark.
