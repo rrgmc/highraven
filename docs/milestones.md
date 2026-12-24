@@ -753,7 +753,7 @@ The keys and values are [the desktop's](design.md#the-file), with one value more
 
 ### Layouts and views
 
-- **Built-in layouts** are the desktop's four, with the same IDs, names and purposes: **Full**, **Compact**, **Calm** and **Pull requests**. Their values suit a small screen. Full looks as the row did before this milestone, so it differs from the desktop's. The values of the other three are decided on pictures, in step 4.
+- **Built-in layouts** are the desktop's four, with the same IDs, names and purposes: **Full**, **Compact**, **Calm** and **Pull requests**. Their values suit a small screen. Full looks as the row did before this milestone, so it differs from the desktop's. The values of the other three [were decided on pictures](mobile.md#what-the-built-in-layouts-show), in step 4.
 - **One layout is the default,** at first Full. A view that has chosen none follows it, and so does one whose layout is gone.
 - **A view chooses its layout** in its form, where one row **Layout** takes the place of the switches, and in the menu of its tab.
 - **The page Session layouts** takes the place of **Agent state and work status** in the settings. It adds, duplicates, renames and deletes layouts, and sets the default. Deleting asks first.

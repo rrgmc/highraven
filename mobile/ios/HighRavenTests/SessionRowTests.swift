@@ -249,7 +249,9 @@ private enum Spoken {
     }
 
     private static func labels(_ element: NSObject) -> [String] {
-        if element.isAccessibilityElement { return [element.accessibilityLabel, element.accessibilityValue].compactMap(\.self) }
+        if element.isAccessibilityElement {
+            return [element.accessibilityLabel, element.accessibilityValue].compactMap(\.self)
+        }
         let children = element.accessibilityElements?.compactMap { $0 as? NSObject } ?? []
         return (children.isEmpty ? (element as? UIView)?.subviews ?? [] : children).flatMap(labels)
     }
