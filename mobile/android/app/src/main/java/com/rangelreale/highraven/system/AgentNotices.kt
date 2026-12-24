@@ -1,7 +1,6 @@
 package com.rangelreale.highraven.system
 
 import android.app.ActivityOptions
-import android.app.Notification
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.ComponentName
@@ -12,8 +11,8 @@ import android.os.Bundle
 import android.provider.Settings
 import android.service.notification.NotificationListenerService
 import com.rangelreale.highraven.meaning.Session
-import com.rangelreale.highraven.meaning.noticeAmong
-import com.rangelreale.highraven.meaning.packageOfAgent
+import com.rangelreale.highraven.meaning.agentApp
+import com.rangelreale.highraven.meaning.markIn
 
 /**
  * The way to the notifications that show now, which the system gives only once the user allowed it.
@@ -60,33 +59,27 @@ class AgentNotices(private val context: Context) {
     fun settings(): Intent = Intent(Settings.ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS)
         .putExtra(Settings.EXTRA_NOTIFICATION_LISTENER_COMPONENT_NAME, listener.flattenToString())
 
-    /** False when there is no such notification, or it is not certain which one it is. */
-    fun open(session: Session, others: Collection<Session>): Boolean {
-        val app = packageOfAgent(session.agent) ?: return false
+    /** False when that app shows no notification of the session. */
+    fun open(session: Session): Boolean {
+        val app = session.agentApp() ?: return false
+        val mark = session.markIn(app) ?: return false
         val shown = try {
             AgentNoticeListener.connected?.activeNotifications.orEmpty()
         } catch (_: SecurityException) { // taken back just now
             return false
         }
-        val notices = shown.filter { it.packageName == app }.map { it.notification }.filter { opensAScreen(it, app) }
-        val found = session.noticeAmong(notices.map(::titleOf), others) ?: return false
+        // The system says whose a notification is. Of who made its tap it says nothing here, as this
+        // app does not see the other one.
+        val tap = shown.filter { it.packageName == app.packageName && it.notification.extras.getString(app.sessionMark) == mark }
+            .firstNotNullOfOrNull { shownOne -> shownOne.notification.contentIntent?.takeIf { it.isActivity } }
+            ?: return false
         return try {
-            notices[found].contentIntent.send(context, 0, null, null, null, null, mayStart())
+            tap.send(context, 0, null, null, null, null, mayStart())
             true
         } catch (_: PendingIntent.CanceledException) {
             false
         }
     }
-
-    private fun opensAScreen(notice: Notification, app: String): Boolean {
-        val tap = notice.contentIntent ?: return false
-        return tap.isActivity && tap.creatorPackage == app && notice.flags and Notification.FLAG_GROUP_SUMMARY == 0
-    }
-
-    /** The session's title. The usual title of a conversation has the name of who writes too. */
-    private fun titleOf(notice: Notification): String =
-        (notice.extras.getCharSequence(Notification.EXTRA_CONVERSATION_TITLE) ?: notice.extras.getCharSequence(Notification.EXTRA_TITLE))
-            ?.toString().orEmpty()
 
     /** Without it the system does not let the other app's screen come to the front. */
     private fun mayStart(): Bundle {

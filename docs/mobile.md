@@ -161,7 +161,7 @@ From the top: the state and its question in full, with the names of [its answers
 - **Open in Claude** uses only [`open.web`](design.md#opening-a-session-in-its-own-app), as the other two addresses are for computers. It names the account when the agent has several.
 - **On Android it can open Claude's own notification** in place of the link (`AgentNotices`), when that is turned on under **Collectors > Claude's accounts**. The Claude app offers to change the account for its notifications, and [for no link](claude-code.md#remote-control).
   - **It needs Android's notification access,** which covers the notifications of all apps. The app reads Claude's alone, when the button is pressed, and keeps and sends nothing of them. The switch shows that access and leads to the system's settings, so there is no setting of the app's own that could differ from it. The system connects the app to the notifications only while it is open.
-  - **The session's title finds the notification.** When there is none, or two sessions or two notifications have that title, the link opens as before.
+  - **The session's ID finds the notification,** which has [a hash of it](claude-code.md#remote-control). When there is none, the link opens as before.
   - iOS lets no app see the notifications of another.
 
 The menu has **Archive**, **Category** and **Customize Pills**, the three [changes a viewer may make](#what-a-viewer-may-do). A long press on a row has them too, and so has TalkBack's list of actions. As on the desktop, the row changes when the collector says so, not before.

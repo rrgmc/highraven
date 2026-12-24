@@ -5,31 +5,26 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 class AgentNoticeTest {
-    private fun session(id: String, title: String, agent: String = "claude", page: String = "https://claude.ai/code/session_$id") =
-        Session.fromJson(checkNotNull(jsonObjectOf("""{"id": "$id", "agent": "$agent", "title": "$title", "open": {"web": "$page"}}""")))
-
-    private val shop = session("1", "Shop")
+    private fun session(agent: String, page: String) =
+        Session.fromJson(checkNotNull(jsonObjectOf("""{"id": "$agent:1", "agent": "$agent", "open": {"web": "$page"}}""")))
 
     @Test
-    fun theOneWithItsTitleIsItsNotification() {
-        assertEquals(1, shop.noticeAmong(listOf("Garden", " Shop"), listOf(shop, session("2", "Garden"))))
-        assertNull(shop.noticeAmong(listOf("Garden", "Shop window"), listOf(shop)))
-        assertNull(shop.noticeAmong(emptyList(), listOf(shop)))
+    fun theMarkOfAClaudeSessionIsTheHashOfItsRemoteId() {
+        val session = session("claude", "https://claude.ai/code/session_01AB")
+        assertEquals(AgentApp.Claude, session.agentApp())
+        // printf session_01AB | shasum -a 256
+        assertEquals("d39deaaa8b592c456a08f058375188c1f4ef1c4ad7ab25a17945699a07a89fcc", session.markIn(AgentApp.Claude))
     }
 
     @Test
-    fun aTitleOfTwoIsNotGuessedAt() {
-        assertNull(shop.noticeAmong(listOf("Shop"), listOf(shop, session("2", "Shop"))))
-        assertNull(shop.noticeAmong(listOf("Shop", "Shop"), listOf(shop)))
+    fun withoutItsPageItHasNone() {
+        assertNull(session("claude", "").markIn(AgentApp.Claude))
+        assertNull(session("claude", "https://claude.ai/code/session_01AB?x=1").markIn(AgentApp.Claude))
+        assertNull(session("claude", "https://example.com/code/session_01AB").markIn(AgentApp.Claude))
     }
 
     @Test
-    fun oneThatIsNotInTheAppDoesNotCount() {
-        assertEquals(0, shop.noticeAmong(listOf("Shop"), listOf(shop, session("2", "Shop", page = ""), session("3", "Shop", agent = "codex"))))
-    }
-
-    @Test
-    fun withoutATitleNothingIsFound() {
-        assertNull(session("1", "").noticeAmong(listOf(""), emptyList()))
+    fun anotherAgentHasNoSuchApp() {
+        assertNull(session("codex", "").agentApp())
     }
 }

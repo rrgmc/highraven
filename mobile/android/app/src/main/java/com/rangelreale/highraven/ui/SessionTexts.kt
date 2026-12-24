@@ -108,8 +108,8 @@ internal class LinkOpener(
     private val onFailed: (link: String) -> Unit,
 ) {
     /** In its agent's own app: through that app's notification where there is one, else by its page. */
-    fun openSession(session: Session, others: Collection<Session>) {
-        if (!notices.open(session, others)) open(LinkKind.Web, session.open.web)
+    fun openSession(session: Session) {
+        if (!notices.open(session)) open(LinkKind.Web, session.open.web)
     }
 
     fun open(kind: LinkKind, link: String) {
