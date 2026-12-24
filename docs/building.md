@@ -53,7 +53,7 @@ The project follows its folders, so a new file does not change it. Its settings 
 
 The APK for Android is built in one job and signed in another, which alone has the key: the secrets `ANDROID_KEYSTORE_BASE64` (the keystore, as base64), `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` and `ANDROID_KEY_PASSWORD` of the same environment. An app installs over another only with the same key, so keep a copy of it. To try those steps, run `task android -- assembleRelease -Punsigned -PappVersion=1.2.3`, then `sign.sh` and `check.sh` in `mobile/android/packaging` with a key of your own, never the real one. Without `-Punsigned`, a release build is signed with the debug key, or with the one in `SIGNING_STORE_FILE`, `SIGNING_STORE_PASSWORD`, `SIGNING_KEY_ALIAS` and `SIGNING_KEY_PASSWORD`.
 
-The app for iPhone and iPad is not part of a release until [V4](mobile.md#v4-ios) is done.
+The app for iPhone and iPad is made without a signature, in a job that has no secrets: whoever installs it signs it. The job also runs the app's tests, on GitHub's runner `xcode-27`. As with every other system, nothing is published when it fails.
 
 The macOS installer that `task package` makes is not signed. A Mac that downloaded it refuses to open it until it is allowed under **System Settings > Privacy & Security**. What it offers is in `packaging/macos/installer`.
 
