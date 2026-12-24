@@ -46,6 +46,7 @@ AttentionLevel::Notify AttentionLevel::notifyOf(QStringView kind) const
         {"ready_to_merge"_L1, &AttentionLevel::goodNews},
         {"pr_merged"_L1, &AttentionLevel::goodNews},
         {"all_merged"_L1, &AttentionLevel::goodNews},
+        {"turn_finished"_L1, &AttentionLevel::finished},
     };
     const auto group =
         std::ranges::find_if(kGroups, [kind](const Group &one) { return kind == one.kind; });
@@ -60,6 +61,16 @@ AttentionTable AttentionTable::builtIn()
     using Ends = AttentionLevel::Ends;
     AttentionTable table;
     table.levels = {
+        {.choice = {.id = u"priority"_s,
+                    .name = u"Priority"_s,
+                    .about = u"Always notifies of questions, errors and a stuck session, until it "
+                             "has told you that the turn finished."_s,
+                    .icon = u"lucide:bell-ring"_s},
+         .questions = Always,
+         .errors = Always,
+         .stuck = Always,
+         .finished = Always,
+         .ends = Ends::Finished},
         {.choice = {.id = u"normal"_s,
                     .name = u"Normal"_s,
                     .about = u"Notifies and counts as your settings say."_s,
@@ -73,6 +84,7 @@ AttentionTable AttentionTable::builtIn()
                     .icon = u"lucide:circle-pause"_s},
          .stuck = Silent,
          .trouble = Silent,
+         .finished = Silent,
          .counts = Counts::New,
          .open = Open::SetAside,
          .isKept = true,
@@ -86,6 +98,7 @@ AttentionTable AttentionTable::builtIn()
          .stuck = Silent,
          .trouble = Silent,
          .goodNews = Silent,
+         .finished = Silent,
          .counts = Counts::None,
          .open = Open::LeftOut,
          .isDimmed = true,

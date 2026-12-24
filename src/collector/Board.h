@@ -348,7 +348,8 @@ private:
     void tellStatuses(Time now);
     bool isDue(Member &member, const Session &session, Time now);
     static Notice noticeOf(const Session &session, const QString &kind, Time now);
-    // What it waits for and nobody was told, whichever kinds are on.
+    // What it waits for and nobody was told, whichever kinds are on. That its turn finished is one
+    // too, for as long as it stays so.
     QList<Wait> openUntold(const Member &member, Time now) const;
     // Those of them that are to be told.
     QList<Wait> untoldWaits(const Member &member, Time now) const;
@@ -366,6 +367,8 @@ private:
     const AttentionLevel &levelOf(const Member &member) const;
     bool isKept(const Member &member) const;
     NoticeWay noticeWay(const Member &member, const QString &kind) const;
+    // The first turn that finished after I set its level, and held until the next one began.
+    std::optional<Wait> pastFinish(const Member &member) const;
     // It waited for `wait`, as it does now, already when I set its level, which leaves that out.
     bool isLeftOut(const Member &member, const QString &wait) const;
     // What it waits for now depends on me.
