@@ -1,0 +1,1 @@
+- The switches for how sessions look have moved from **Edit Panel…** and **File > Settings…** into session layouts. Your lists look as before: what you had chosen was made into layouts, named after your panels.

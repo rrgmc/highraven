@@ -286,7 +286,7 @@ One UI runs per user and data folder. A second start asks the first one to show 
 
 ### Hiding to the tray
 
-**File > Settings…** has four choices for this, beside [a key of its own](#the-next-session-that-needs-you) and [the symbols of the lists](#a-sessions-line). Only the first is on at first, as [the notifications](#notifications) need the program to run. The first three, and the two for the symbols, are kept in `ui/config.json`, and starting at sign-in is kept by the system (the per-user `Run` key on Windows, a LaunchAgent on macOS, an XDG autostart file on Linux), so changes made in the system's settings show here (`ui/config.json` also takes an optional `"ecapplog"` setting — off by default; `true`, `"host:port"`, or `{"enabled": true, "address": "127.0.0.1", "port": 13991, "app": "highraven"}` — which **Settings…** preserves):
+**File > Settings…** has four choices for this, beside [a key of its own](#the-next-session-that-needs-you). Only the first is on at first, as [the notifications](#notifications) need the program to run. The first three are kept in `ui/config.json`, and starting at sign-in is kept by the system (the per-user `Run` key on Windows, a LaunchAgent on macOS, an XDG autostart file on Linux), so changes made in the system's settings show here (`ui/config.json` also takes an optional `"ecapplog"` setting — off by default; `true`, `"host:port"`, or `{"enabled": true, "address": "127.0.0.1", "port": 13991, "app": "highraven"}` — which **Settings…** preserves):
 
 - **Closing the window keeps High Raven in the tray.** The detached dashboards and the details windows hide with it, and come back with it. Quit still ends the program.
 - **Minimising the window moves it to the tray.** Only that window: a detached dashboard may be there to stay in sight on another monitor. On Windows it hides instead of being minimised ([why](platforms.md#from-the-qt-6-guide)), so minimising all windows at once (Win+D, Win+M) leaves it in the taskbar.
@@ -342,7 +342,7 @@ A dashboard's layout is a tree of three kinds of node, nested in any combination
 - **Locked by default.** The pencil or `F2` turns editing on for the current dashboard. A bar in the accent colour above it says so, and has the buttons for it: **Add Panel**, the starting layouts, undo, redo and **Done**. Splits can be resized while locked.
 - **One dashboard at a time.** Going to another tab ends editing, and so does starting it in another window. Going to another window does not, as the dashboard stays in sight.
 - **Dragging.** A cell is dragged by its header, a tab by its tab, a tab group by the empty part of its bar. Five zones show on the cell under the cursor: an edge splits it on that side, and the centre makes a tab, or fills an empty cell. Holding `Ctrl` replaces the cell's content. Dropping on a tab bar inserts a tab there, and holding over a tab opens it; holding over a dashboard's tab opens that dashboard, so a panel can move there. Editing goes with the panel, to a dashboard in a window of its own too.
-- **Menus.** Split right, split down, wrap in tabs, add tab, duplicate panel, clear cell and remove cell; on a tab, rename, move, delete and ungroup. The menu of a panel also has **Edit Panel…**, for [all its settings](#panel-settings), and **Maximise**, locked or not.
+- **Menus.** Split right, split down, wrap in tabs, add tab, duplicate panel, clear cell and remove cell; on a tab, rename, move, delete and ungroup. The menu of a panel also has **Edit Panel…**, for [all its settings](#panel-settings), for a session list **[Session Layout](#session-layouts)**, and **Maximise**, locked or not.
 - **Maximise** shows one cell over the whole dashboard, and back.
 - **Starting layouts:** full, two side by side, two stacked, grid of four, one large with two small, tabs.
 
@@ -365,7 +365,7 @@ The lock protects only the layout: a panel's filter, grouping and order can be c
 - **The form has tabs,** under the title and the colour, as one page of it all was too much to look through:
   - **State:** state, status and age, the switch for archived sessions, and "Follow the dashboard's filter too".
   - **Project and machine:** category, project, machine, account and agent.
-  - **View:** the groups, the order and what a line shows. The other panels have their columns there.
+  - **View:** the groups, the order and the [session layout](#session-layouts), with a button to edit the layouts. The other panels have their columns there.
   - **Colours and details:** the [colours of the rows](#the-colours-of-the-rows), and the switch for [the details beside the list](#the-details-beside-the-list). Only the session list has it.
   - **Time:** what the hours count, in their panel alone.
 - **The row of tabs is a tinted track** as wide as the cards, shared by all tabs (`AppStyle::setFormTabs`). Without it the tabs that are not in front read as plain text. The Settings windows of both apps have the same, and so do the tab groups in a dashboard, whose tabs keep their own width: the empty part of the bar drags the group. The dashboards' own tabs have none.
@@ -382,7 +382,7 @@ The lock protects only the layout: a panel's filter, grouping and order can be c
 | **Notifications** | the last [notices](collector.md#notifications), with their question: what the collector sent, whichever computer showed it, and not what the watcher says by itself | yes | none | newest first |
 | **Hours** | the [hourly digests](collector.md#hours-and-the-digest) with each session's time, and a day picker. Its tab **Time** says what it counts and which sessions an hour lists ([M19](milestones.md#hours-settings)) | yes | by hour | newest first |
 
-- The session list can have [its state and its status as labels or symbols](#a-sessions-line), and its titles beside them or below, whatever File > Settings says. It also has its own switches for the progress, summaries, repositories and branches, pull requests and checks, the context size, the times (how long it worked, and its last activity) and archived sessions, and remembers which groups are collapsed.
+- The session list has a [session layout](#session-layouts), which says how its sessions look and which parts they have. It also has its own switch for archived sessions, and remembers which groups are collapsed.
 - It changes things too: archive, set a category, drag a session to another category group, set a project's default category.
 - **A row's menu opens a repository's home page** in the browser: "Open example/shop in the Browser", or a menu of them when the session has several, from the repositories it works in and those of its pull requests. Only a host with plain names after it is opened (`OpenLinks.cpp` is as strict with the agents' links), over `https` unless the repository's pull requests are on plain `http`.
 - **Needs input first is a switch beside the order,** on at first. It parts the list, or each innermost group: those that need input, those that may, those that ask something while they work, the others, and the ended ones last. The order and its direction hold within each part, so turning it round never puts what is mine to do last. Once it was an order of its own: a list saved with it has the switch on and goes by last activity, and one saved with another order has it off.
@@ -400,8 +400,8 @@ The lock protects only the layout: a panel's filter, grouping and order can be c
 
 - **Always:** the badge of [its status](protocol.md#status), the title, the category's badge in its colour (italic when it comes from the project's default), the project, account, agent and machine that its groups don't already name, and the age.
 - **The status** is what I look for: "PR blocked", "Ready to merge", "Merged", "Draft PR", "PR has no checks". Its names say how things stand: none but "Needs you" may sound as if I had to do something now. Its tooltip gives the reason, and the state. A finished turn reads "Idle", as a session with no prompt yet ([M19](milestones.md#idle)). Its tooltip says for how long and since when: "Idle for 25 min, since its last reply at 14:02 (worked 40 min)", or "Opened 5 min ago, no prompt yet". The state that the agent reported follows in a badge of its own where it says something else. In a narrow panel it is a dot before the status. "Needs you" and "Working" are not used there, as the state says more.
-- **As symbols alone,** for shorter lines: **File > Settings…** has a switch for the state and one for the status, both off at first, for the lists of every dashboard. A list can have its own choice for each, in the tab **View** of its settings: as in Settings, a label, or the symbol. A state is a circle and a status a square, here and in the filter, so that the two are told apart where both show. The text is in the tooltip. Symbols go before labels, and the state's circle before all, so that the circles are in one column. Where both say the same, such as "Idle", it is the state's circle. A guess is a broken ring, and a trouble beside the work an outlined square. Several share a colour, such as "Draft PR" and "Ready to merge", so only the tooltip tells those apart.
-- **The title on a line of its own,** so that all titles start in the same place: a switch in **File > Settings…**, off at first, and a choice of each list in its tab **View**, as for the symbols. The status, and what waits beside it, stay on the first line with the pills, the numbers and the age. The title is under them, with what stands after it: the badges, the category and the pull requests. In a wide panel each session is one line higher. In a narrow one the two lines change places, so the category and the pull requests are on the first, and the height stays.
+- **As symbols alone,** for shorter lines: a [layout](#session-layouts) has a choice for the state and one for the status. A state is a circle and a status a square, here and in the filter, so that the two are told apart where both show. The text is in the tooltip. Symbols go before labels, and the state's circle before all, so that the circles are in one column. Where both say the same, such as "Idle", it is the state's circle. A guess is a broken ring, and a trouble beside the work an outlined square. Several share a colour, such as "Draft PR" and "Ready to merge", so only the tooltip tells those apart.
+- **The title on a line of its own,** so that all titles start in the same place: another choice of the layout. The status, and what waits beside it, stay on the first line with the pills, the numbers and the age. The title is under them, with what stands after it: the badges, the category and the pull requests. In a wide panel each session is one line higher. In a narrow one the two lines change places, so the category and the pull requests are on the first, and the height stays.
 - **A trouble beside the work** ([the second status](protocol.md#at-work-and-a-second-status), M20): while the session is at work, beside a question, and for a minute after it stopped, a blocked or ready pull request, a draft, or work without one follows the status's badge, with the same words, smaller, in an outline of its colour with no fill. Its outline is whole, as a broken one is "May need you". In a narrow panel it is an outlined square in its colour, before the status's badge and after the state's dot. Its tooltip says what it is and why it waits: "#123 has a conflict. The session is still at work and may fix it. If it is still there a minute after the session stops, it becomes the session's status." Once it is the status, the status's tooltip says since when: "#123 has a conflict. The session stopped 3 min ago and left it." The filter, groups, order and the tray go by the status alone: a session at work with a blocked pull request is in "Working".
 - **The project, account, agent and machine** are pills, in this order: an outline and a pale tint in the field's colour, with its icon, and its name in the tooltip. The tint is half as strong as a badge's fill, because filled badges say how a session is doing, in colours much like these. With no tint and dimmed text, the pills were hard to read. When room is short the longest are cut first, then the last are left out, and at the least the icon of the first stays. The agent's is slate: in the pink that it had before, it looked like an error.
 - **The pills are in columns at the right,** before the numbers, one for each field that a session of the list has, as wide as its widest pill, so that a machine or an account is found by looking down the list. A field that a session has nothing for leaves its place empty. The status and the title keep room for about 40 letters before them. What says how the session is doing (the badges, the category, the pull requests) stays beside the title.
@@ -420,13 +420,46 @@ The lock protects only the layout: a panel's filter, grouping and order can be c
 - **Working time** beside the age, with the waiting and idle times in its tooltip.
 - **One line per active repository,** most recently touched first. Active are those that the session worked in since its last prompt, else the one that it worked in last, and any with a pull request that is not merged or closed. A repository's main checkout is left out while the session or its subagents work in a worktree of the same repository: it is only where the work starts from. The [details window](#session-details) has them all. The line: `shop · fix-login`, the pull request's chip (`#123` in its state's colour, with "approved" or "changes requested", "conflict", "queue 2"), and for an open one a thin bar of its checks, sized by count (passed, failed, running, queued), with "~3 min" when the time left is known. Skipped checks get no segment. Pull requests that do not fit are counted at the end ("+2"), with their names in the tooltip.
 - **Old pull requests leave the list,** or a session that goes on for weeks would fill its row with them: a merged or closed one a day after the session last linked it, and one that no forge told of after three days, as it can still be open. An open one always stays, and the [details window](#session-details) has them all. Without the repositories and branches the same ones are left out.
-- **Without the repositories and branches,** the pull requests and checks have a switch of their own, and go beside the title, before the pills, so that a session can still be one line: the chips of those that are not over, or else of one that is, with "+2" for the others. A tag or a branch with no pull request shows only while its checks run or when one failed. With the repositories but without the pull requests, the lines have only the names. A list saved before there were two switches, with the repositories off, has both off.
+- **Without the repositories and branches,** the pull requests and checks are a choice of their own, and go beside the title, before the pills, so that a session can still be one line: the chips of those that are not over, or else of one that is, with "+2" for the others. A tag or a branch with no pull request shows only while its checks run or when one failed. With the repositories but without the pull requests, the lines have only the names.
 - **Attention:** a blocked pull request gives the row the same edge as an error, and a failing check on an open one also a "checks failing" badge, without changing the state. Not while the trouble is only beside the work: then neither the edge, nor the badge where the second badge says the same. The exception is a head commit on the default branch: that failure is the branch's, and would mark every session whose checkout sits on it. A tag that the session pushed, such as a release, counts on any branch, and shows as a chip with its own checks.
 - **Possibly stuck** and **stale** badges; stale and ended rows are faded.
 - **When room is short** the numbers go before the pills are cut: first the context's bar, then its number, then the working time. The age always stays. From 80% of the window the context's number stays too, and the working time goes in its place. In a wide panel all rows leave out the same ones, so that the columns line up, and one such context keeps the number in all of them.
 - **In a narrow panel** (below 600 pixels) the category, the pills and the numbers go to a line of their own, so that the title keeps its room. There the pills start at the left, under the title, and each row leaves out the numbers that it has no room for.
 
 Default grouping: by project alone. Groups holding a session that needs input come first, then by name; status groups go needs you, PR blocked, ready to merge, draft or no checks, not landed, merged, waiting, working, idle, ended; state groups go needs input, error, working, background, idle (a finished turn with it), ended; category groups follow my own order, with Uncategorized last. Group headers count their sessions, and those needing input or possibly stuck.
+
+### Session layouts
+
+A **session layout** says how [a session's line](#a-sessions-line) looks in a list: which parts it has, and how each one shows ([M23](milestones.md#m23-session-layouts)). Layouts have names and belong to the program, not to a panel.
+
+- **Each session list chooses one,** in the tab **View** of its settings, or under **Session Layout** in the panel's menu. A change of a layout shows at once in every list that uses it.
+- **The choices:** the state and the status as labels or symbols, the title beside them or on a line of its own, and whether these show: the progress, the summary, the repositories and branches, the pull requests and checks, the context size, the times (how long it worked, and its last activity), the highlight of the last active session, and stripes.
+- **No layout hides** the title, a question, why a session failed, the badges such as "possibly stuck", or the edge of a row.
+- **Full is built in,** with every part, and cannot be changed, renamed or deleted, only duplicated.
+- **One layout is the default,** at first Full. A list that has chosen none follows it, as a new one does, and so does a list whose layout is gone.
+- **Edit…** beside the choice, and **Edit Layouts…** in the menu, open the window **Session Layouts**, where layouts are added, duplicated, changed, renamed and deleted, and the default is set. **Cancel** drops every change.
+- **[Fold Branches](#the-toolbar)** stays on top of any layout. The filter, groups, order, group colours, archived sessions and the details beside the list are the panel's own.
+- **One list of lines** (`SessionLines`) says which lines a row has, for the layout and the width. Both the height of the row and its drawing come from it.
+
+The layouts are in `ui/layouts.json`, one file for the program. Choices are saved as texts, so that they can get more values. A value or a key that a version does not know shows as in Full, and is written back. A file that cannot be read, or that a newer version made in a way this one could damage, is left alone, and every list then looks as in Full.
+
+```jsonc
+{
+  "version": 1, "default": "…", // the ID of a layout; "full" is the built-in one
+  "converted": true, // the lists of an older version have their layouts
+  "layouts": [ // without the built-in ones
+    { "id": "…", "name": "Calm", "choices": {
+        "state": "symbol", "status": "label", // or the other
+        "title": "beside", // or "below"
+        "progress": "bar", "repositories": "all", "pulls": "all", "context": "bar", // or "hidden"
+        "summary": false, "times": true, "highlight_latest": true, "stripes": false } }
+  ]
+}
+```
+
+- **An exported dashboard** has the layouts that its lists use, under `layouts`. A list that follows the default names it there, so that it looks the same on the other computer. An import adds the layouts that are missing, and uses the one that is there when it has the same choices, and the same ID or name. When only the ID is the same, both stay.
+- **Before there were layouts,** each list had switches of its own, and File > Settings had three choices for all. The first start of a version with layouts gives each list a layout that looks the same: Full, or one named after the first panel that has it, or after the dashboard when the panel has no title. Equal choices share a layout. Those of File > Settings become the default. A dashboard exported by such a version is converted when it is imported. What it does not say then comes from the default layout here.
+- **The old keys stay** in the settings of the panels and in `ui/config.json`, for an older version.
 
 ### A line of Activity, Notifications and Hours
 
@@ -444,8 +477,8 @@ These lists have a line for everything that happened, so each line is quiet: pil
 
 All of these are backgrounds, faint enough for the text and the badges on them:
 
-- **The last active session of each group** has a pale cyan background, on at first. It shows only in a list that is not sorted by last activity, where it would always be the first, and in groups of two or more. The tooltip of its age says what the colour means.
-- **Stripes** shade every other session, off at first. They start again in each group. The highlight goes before them.
+- **The last active session of each group** has a pale cyan background, unless the [layout](#session-layouts) leaves it out. It shows only in a list that is not sorted by last activity, where it would always be the first, and in groups of two or more. The tooltip of its age says what the colour means.
+- **Stripes** shade every other session, when the layout has them. They start again in each group. The highlight goes before them.
 - **Group rows** have no colour at first. A list can give all of them one, or another one to each. A category, a status and a state then have their own colour. The other groups get the one of twelve that the fewest have, and keep it.
 - **A group's own colour** is in its menu, under **Group Colour**. It goes before what the list says, and shows in every list of this computer. Both kinds are in `ui/config.json`, not in the dashboard and not on the collector, so an exported dashboard has none of them.
 
@@ -583,7 +616,7 @@ The tabs and the web folders follow [Mirante Pages](https://github.com/rrgmc/mir
 
 ### Storage
 
-Each dashboard is a JSON file in the app's own folder, `ui/dashboards/<id>.json`: ID, name, colour, order, filter and layout. Open tabs, detached dashboards, window positions (one set per monitor setup) and the current dashboard are kept apart from it, in `ui/state.json`, so an exported dashboard is only the dashboard. Importing gives it new IDs. Panel settings that are not saved are in neither file, nor in an export. Keys that a version does not know are written back, and a file that it cannot read is left alone and mentioned in the window.
+Each dashboard is a JSON file in the app's own folder, `ui/dashboards/<id>.json`: ID, name, colour, order, filter and layout. Open tabs, detached dashboards, window positions (one set per monitor setup) and the current dashboard are kept apart from it, in `ui/state.json`, so an exported dashboard is only the dashboard, and the [session layouts](#session-layouts) that its lists use. Importing gives it new IDs. Panel settings that are not saved are in neither file, nor in an export. Keys that a version does not know are written back, and a file that it cannot read is left alone and mentioned in the window.
 
 ```jsonc
 {
@@ -597,12 +630,10 @@ Each dashboard is a JSON file in the app's own folder, `ui/dashboards/<id>.json`
           "settings": {
             "filter": { "state": { "exclude": ["ended"] }, "category": { "include": ["Work"] } },
             "dashboard_filter": false, // only in a panel that does without the dashboard's
-            "state_as_circle": true, "status_as_square": false, // only when chosen for this list
-            "title_below": true, // so too
-            "highlight_latest": false, "stripes": true, // only when not as at first, as all below
-            "group_colouring": "one", "group_colour": "#3b82f6", // or "each", without a colour
+            "layout": "…", // the ID of a session layout; left out when it follows the default
+            "group_colouring": "one", "group_colour": "#3b82f6", // or "each", without a colour; only when not as at first, as all below
             "details_beside": true, "details_share": 40, // percent of the panel's width
-            "group": ["project"], "order": "needs_input", "summaries": true } } },
+            "group": ["project"], "order": "needs_input" } } },
       { "type": "tabs", "current": 0, "tabs": [
           { "title": "Activity", "node": { "type": "cell", "panel": { "id": "…", "type": "activity", "settings": {} } } },
           { "title": "Hours", "node": { "type": "cell", "panel": { "id": "…", "type": "hours", "settings": {} } } }
