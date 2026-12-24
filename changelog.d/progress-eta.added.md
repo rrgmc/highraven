@@ -1,0 +1,2 @@
+- `/highraven-progress` can also send a rough time left, and High Raven shows it beside the progress, such as "~45 min". It goes down while the session works. Write the command again for it, with **Update Hooks** in **Coding Agents** or `highraven-collector skill`.
+- When a session sends its progress at an interval, High Raven says when the next report is due.

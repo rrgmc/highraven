@@ -318,7 +318,8 @@ Both commands can go on by themselves, in the session where you type them and wh
 
 - `/highraven-progress every 10 minutes` sends the progress now and then every 10 minutes. Each one is a short turn of that session, so it uses a little of your plan.
 - The same with another interval replaces the first one, and `/highraven-progress stop` ends it.
-- The progress is what the session has at hand: a percentage, a count such as 13 of 20, the goal, the next step and a checklist, or only some of these.
+- The progress is what the session has at hand: a percentage, a count such as 13 of 20, a rough time left, the goal, the next step and a checklist, or only some of these.
+- After an update that changes these commands, High Raven says that the hooks are out of date. Press **Update Hooks**, or run `highraven-collector skill --dir <config folder>`.
 
 With more than one account, give each a name in a dashboard: **Name Accounts…** in the menu of its collector. The window lists an account once it has had a session, with the computers and folders where it is signed in. The same Claude account is one entry, whatever its folder is called on each computer, and every dashboard of that collector shows the names.
 
