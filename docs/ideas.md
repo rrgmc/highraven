@@ -36,6 +36,28 @@ Coral goes further and can resume such agents by itself. High Raven only watches
 - **To keep in mind:** the time is not always known. Codex's failed request has none, so there it needs the limits of [M13](milestones.md#m13-account-usage).
 - **It goes well with** M13, which could also count how often each account reached a limit, for each day. Coral shows such a count.
 
+## OpenCode as another agent
+
+Sessions of [OpenCode](https://opencode.ai) beside those of the [other agents](other-agents.md). It tells its approvals, its questions and how a turn ended by itself, so no wait would need a guess.
+
+Seen in [easelbot](https://github.com/jscr3ator/easelbot), which runs an OpenCode server of its own and follows its events: `permission.asked`, `form.created`, `session.execution.succeeded`, `session.execution.interrupted` and `session.execution.failed`. High Raven would have to follow sessions that I start myself.
+
+- **A first version** could be a small plugin in `~/.config/opencode/plugins/`, which OpenCode loads for every project ([documentation](https://opencode.ai/docs/plugins/)). It would hand each event to our hook, and an adapter in the watcher would do the rest.
+- **To check:** which events a plugin gets, whether it can hold a session up, and whether it runs for the terminal and the desktop app alike. The pages read in December 2026 did not say. Nothing was tried.
+- **To keep in mind:** a plugin is TypeScript or JavaScript that runs inside OpenCode, unlike the hooks of the other agents. An error in it must not reach the session.
+- **Why it waits:** Gemini CLI, Cursor and Grok come first in [M10](milestones.md#m10-other-agents).
+
+## Token use for each day
+
+How many tokens each account used on each day and with which model, for the last 30 days. It would stand beside [the plan's limits](milestones.md#m13-account-usage), which say how much is left and not where it went.
+
+Seen in easelbot's page **Usage**, which reads the transcripts of Claude Code and Codex, also of sessions that it did not start. It keeps only counts, days, models and the IDs of replies, and reads on from where it stopped.
+
+- **What is there already:** the watcher counts the tokens of each session, with the model. It keeps no days, and knows no session from before the hooks were installed.
+- **To decide:** whether the transcripts of sessions that the board never had count too. Only sums would leave the machine: the day, the account, the model and the four counts.
+- **To keep in mind:** a reply can be in several files, since [a fork begins with a copy](claude-code.md#the-transcript), and a session that moves to another folder can leave its old file behind. On one Mac, counting each file by itself gave 17% too much, nearly all of it from moved sessions. So each reply counts once, by its ID, over all files.
+- **To check:** how long the first read takes, with files of over 100 MB.
+
 ## Seen and unseen
 
 A session counts as unseen from the moment it starts to need me, finishes its turn or fails, until I open it, click its notice or prompt it. A mark on its line shows it. The collector already knows which [notices were handled](collector.md#handled-on-one-device), on any device. So I can tell what is new since I last looked, which matters more as the board fills up.
