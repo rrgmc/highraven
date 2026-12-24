@@ -1,5 +1,3 @@
-- ios: the CI job never built or ran the notifications. Look at `NoticeDeskTests`, `OpenedLinkTests` and
-  `SettledTests` of `Core`, and at `SystemNoticesTests` and `AppModelTests` of the app.
 - manual: on a real iPad with iPadOS 17: the question after the first pairing, and a tap on a notice.
 - manual: the notifications on an iPad of any kind: beside the details of another session, in dark and with the
   largest text. No iPad was looked at, not even in the simulator.
