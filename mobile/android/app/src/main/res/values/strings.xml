@@ -568,7 +568,10 @@
     <string name="notices_background">Also while it is closed</string>
     <string name="notices_background_text">High Raven then keeps a connection to your collector at all times, also after a restart of this device. Android shows a lasting notification while it does. It costs some battery, and how much has not been measured over a whole night yet.</string>
     <string name="notices_warn">Tell me when it is not connected</string>
-    <string name="notices_warn_after">After %d minutes</string>
+    <plurals name="notices_warn_after">
+        <item quantity="one">After %d minute</item>
+        <item quantity="other">After %d minutes</item>
+    </plurals>
     <string name="notices_warn_never">Never</string>
     <string name="notices_hide_text">Swipe the “Connected” notification away, and it stays away until High Raven starts again. To hide it for good, turn off its category in the system’s settings. The notifications of your sessions still come.</string>
     <string name="notices_hide">Hide “Connected”…</string>

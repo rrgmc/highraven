@@ -28,6 +28,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -238,7 +239,7 @@ private fun WarningChoice(chosen: Duration?, onChoose: (Duration?) -> Unit) {
             ) {
                 RadioButton(wait == chosen, onClick = null, Modifier.padding(end = 16.dp))
                 val minutes = wait?.inWholeMinutes?.toInt()
-                Text(if (minutes == null) stringResource(R.string.notices_warn_never) else stringResource(R.string.notices_warn_after, minutes))
+                Text(if (minutes == null) stringResource(R.string.notices_warn_never) else pluralStringResource(R.plurals.notices_warn_after, minutes, minutes))
             }
         }
     }
