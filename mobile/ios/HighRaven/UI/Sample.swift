@@ -12,7 +12,7 @@
         case manyViews, form, formPlace, formView, addView, renameView, deleteView, nothingInView
         case activity, activityEmpty, activityOffline, notifications, activityForm
         case hours, hoursUnfolded, hoursYesterday, hoursOffline, hoursForm
-        case details, tests, progress, merged, archived, gone, elsewhere, notThere, bright
+        case details, tests, progress, turnFailed, merged, archived, gone, elsewhere, notThere, bright
         case archiving, undo, refusedChange, categories, pills, pill, icons
         case notPaired, noAnswer, notAllowed, removed, moved
         case collectors, pair, cameraRefused, offer, connecting, compare, confirmed, localNetwork, failed, paired
@@ -126,6 +126,7 @@
             case .details: details("claude:search")
             case .tests: details("claude:tests")
             case .progress: details("claude:links")
+            case .turnFailed: details("claude:export")
             case .merged: details("claude:start")
             case .archived:
                 details("claude:colours") { parts in

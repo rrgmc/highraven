@@ -172,6 +172,7 @@ extension SampleBoard {
            "tasks": [{"text": "Collect", "status": "completed"}, {"text": "Choose", "status": "pending"}]},
           {"id": "claude:export", "agent": "claude", "machine": "studio", "project": "example/map",
            "title": "Export a map as a picture", "state": "error", "state_since": "2026-12-01T11:36:00Z",
+           "failure": {"reason": "limit", "limit": "five_hours", "until": "2026-12-01T13:30:00Z"},
            "status": {"kind": "needs_you"}, "last_event_at": "2026-12-01T11:36:00Z"},
           {"id": "claude:draft", "agent": "claude", "machine": "desk", "project": "example/map",
            "title": "Read maps of the old format", "state": "ready", "state_since": "2026-12-01T08:45:00Z",

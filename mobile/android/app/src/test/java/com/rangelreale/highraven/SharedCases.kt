@@ -14,6 +14,9 @@ class SharedCase(val name: String, val input: JsonObject, private val expected: 
     /** The keys that are expected, for a case that names only some of what there is. */
     val expectedKeys: Set<String> get() = expected.jsonObject.keys
 
+    /** The same for one part of it. */
+    fun expectedAt(part: String): Set<String> = expected.jsonObject.getValue(part).jsonObject.keys
+
     /** The two have to be equal as a whole. */
     fun expect(actual: JsonElement) {
         val difference = differenceBetween(expected, actual)

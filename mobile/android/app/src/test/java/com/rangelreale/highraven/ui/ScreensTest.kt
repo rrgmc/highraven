@@ -31,10 +31,12 @@ import com.rangelreale.highraven.live.BoardState
 import com.rangelreale.highraven.live.Link
 import com.rangelreale.highraven.live.SampleBoard
 import com.rangelreale.highraven.live.Trouble
+import com.rangelreale.highraven.meaning.Failure
 import com.rangelreale.highraven.meaning.GroupLevel
 import com.rangelreale.highraven.meaning.Session
 import com.rangelreale.highraven.meaning.SessionHistory
 import com.rangelreale.highraven.meaning.SessionListSettings
+import com.rangelreale.highraven.meaning.SessionState
 import com.rangelreale.highraven.meaning.SymbolChoice
 import com.rangelreale.highraven.meaning.SymbolLook
 import com.rangelreale.highraven.meaning.Timeline
@@ -132,6 +134,57 @@ class ScreensTest {
         text("Which one? (1 of 3)").assertIsDisplayed()
         text("Plan to approve").assertIsDisplayed()
         text("ExitPlanMode").assertDoesNotExist()
+    }
+
+    private fun failed(rest: String) =
+        session("""{"id": "claude:1", "title": "One", "state": "error", "status": {"kind": "needs_you"}, "summary": "The field is there."$rest}""")
+
+    /** It has no zone, so that the text is the same on every computer. */
+    private val ofTheServer = failed(""", "failure": {"reason": "server"}""")
+
+    @Test
+    fun aRowSaysWhyItFailedWhateverItsViewLeavesOut() {
+        val bare = SessionListSettings(
+            tasks = false, summaries = false, repositories = false, pulls = false, context = false, times = false,
+            symbols = SymbolChoice(state = true, status = true),
+        )
+        var shown by mutableStateOf(ofTheServer)
+        var settings by mutableStateOf(SessionListSettings())
+        show { SessionRow(shown, settings, SampleBoard.now, {}) }
+        text("The model's server failed").assertIsDisplayed()
+        text("The field is there.").assertDoesNotExist() // as below a question
+        settings = bare
+        text("The model's server failed").assertIsDisplayed()
+        // One line for TalkBack, with the title before it.
+        compose.onNode(hasText("One") and hasText("The model's server failed")).assertHasClickAction()
+        settings = SessionListSettings()
+        shown = failed(""", "failure": {"reason": "tired"}""")
+        text("The field is there.").assertIsDisplayed()
+        shown = ofTheServer.copy(state = SessionState.Working)
+        text("The model's server failed").assertDoesNotExist()
+        text("The field is there.").assertIsDisplayed()
+    }
+
+    @Test
+    fun aLimitThatIsOverSaysSo() {
+        val until = SampleBoard.now.plusSeconds(60)
+        val limited = failed("").copy(failure = Failure("limit", "five_hours", until))
+        var now by mutableStateOf(SampleBoard.now)
+        show { SessionRow(limited, SessionListSettings(), now, {}) }
+        text("5-hour limit, resets ").assertIsDisplayed()
+        now = until
+        text("5-hour limit, over since ").assertIsDisplayed()
+    }
+
+    @Test
+    fun theDetailsSayWhyItFailed() {
+        var shown by mutableStateOf(ofTheServer)
+        show { SessionScreen(board, OpenSession(SessionTarget("claude:1"), Found.Here, shown, SampleBoard.now, null), "Office", SessionActions()) }
+        text("Its turn failed").assertIsDisplayed()
+        text("The model's server failed").assertIsDisplayed()
+        text("Its last turn failed.").assertDoesNotExist()
+        shown = failed("")
+        text("Its last turn failed.").assertIsDisplayed()
     }
 
     /** So that most can be read without opening the session. What needs nobody stays short. */

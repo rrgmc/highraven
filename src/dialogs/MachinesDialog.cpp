@@ -181,12 +181,13 @@ void MachinesDialog::showMachines(const QList<Machine> &machines)
 void MachinesDialog::update()
 {
     const Machine *machine = current();
-    // The collector's own computer is only removed there (docs/protocol.md, "API").
-    const bool isOnlyRemovedThere = machine && machine->isLocal && !machine->isAsking && !m_owner;
-    m_remove->setEnabled(machine && !isOnlyRemovedThere);
-    m_remove->setToolTip(isOnlyRemovedThere
-                             ? tr("The collector's own computer can only be removed there")
-                             : QString());
+    // By mistake that is quickly done, as another entry can have the same name, and the computer
+    // does not pair again by itself. The command `machines remove` still does it. One that has not
+    // moved here yet was another collector's own.
+    const bool isOwn = machine && machine->isLocal && machine->from.isEmpty();
+    m_remove->setEnabled(machine && !isOwn);
+    m_remove->setToolTip(isOwn ? tr("The collector's own computer cannot be removed here")
+                               : QString());
     if (!m_secondary)
         return;
     // The collector's own machine has no collector of its own to copy, and a phone or tablet none

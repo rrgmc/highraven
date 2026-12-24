@@ -230,12 +230,12 @@ private fun Section(title: String, content: @Composable ColumnScope.() -> Unit) 
     }
 }
 
-/** What it asks, in full, and where it can be answered: never here. */
+/** What it asks, in full, or why it stopped, and where it can be answered: never here. */
 @Composable
 private fun Question(session: Session, others: Collection<Session>, now: Instant) {
     val links = LocalLinks.current
     val page = session.open.web
-    val ask = askText(session)
+    val ask = askText(session, now)
     if (ask == null) {
         // It can be opened at any time, not only for a question.
         if (page.isNotEmpty()) {

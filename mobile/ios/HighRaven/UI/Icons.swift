@@ -42,7 +42,8 @@ extension Path {
     }
 }
 
-/// The icons of the desktop itself (src/ui/style/Icons.cpp), and the ring of a question, which it fills.
+/// The icons of the desktop itself (src/ui/style/Icons.cpp), and the rings of a question and of a failure,
+/// which it fills.
 enum OwnIcon: String, CaseIterable {
     case project = "M2.2,13V3.4H6.4L8,5.4H13.8V13Z"
     case machine =
@@ -50,6 +51,7 @@ enum OwnIcon: String, CaseIterable {
     case account = "M5.2,5.2A2.8,2.8 0 1 1 10.8,5.2A2.8,2.8 0 1 1 5.2,5.2ZM2.8,13.8C3.2,8.8 12.8,8.8 13.2,13.8"
     case question =
         "M1.8,8a6.2,6.2 0,1 0,12.4 0a6.2,6.2 0,1 0,-12.4 0M6.1,6.4C6.1,4.1 9.9,4.1 9.9,6.4C9.9,7.7 8,7.7 8,9.2M8,11.4V11.5"
+    case failure = "M1.8,8a6.2,6.2 0,1 0,12.4 0a6.2,6.2 0,1 0,-12.4 0M8,4.5V9M8,11.4V11.5"
     case tasks = "M2,4.6L3.6,6.2L6.4,2.8M9,4.6H14M9,11.6H14M2.5,11.6a1.7,1.7 0,1 0,3.4 0a1.7,1.7 0,1 0,-3.4 0"
     case summary = "M2.4,3.8H13.6M2.4,8H13.6M2.4,12.2H8.6"
     case branch =

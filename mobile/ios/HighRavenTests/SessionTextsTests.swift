@@ -1,6 +1,7 @@
 import Board
 import Foundation
 import Meaning
+import SwiftUI
 import Testing
 
 @testable import HighRaven
@@ -21,22 +22,63 @@ import Testing
     }
 
     @Test func saysWhatASessionAsks() {
-        #expect(Session(id: "a").askText == nil)
-        #expect(waiting { $0.message = "Which one?" }.askText == "Which one?")
+        #expect(Session(id: "a").askText(moment) == nil)
+        #expect(waiting { $0.message = "Which one?" }.askText(moment) == "Which one?")
         let several = waiting {
             $0.message = "Which one?"
             $0.questions = 3
         }
-        #expect(several.askText == "Which one? (1 of 3)")
-        #expect(waiting { $0.reason = "plan" }.askText == "Plan to approve")
-        #expect(waiting { $0.tool = "Bash" }.askText == "It wants to use Bash.")
-        #expect(waiting { _ in }.askText == "It does not say for what.")
+        #expect(several.askText(moment) == "Which one? (1 of 3)")
+        #expect(waiting { $0.reason = "plan" }.askText(moment) == "Plan to approve")
+        #expect(waiting { $0.tool = "Bash" }.askText(moment) == "It wants to use Bash.")
+        #expect(waiting { _ in }.askText(moment) == "It does not say for what.")
         var guess = waiting { $0.tool = "Bash" }
         guess.stateConfidence = .inferred
-        #expect(guess.askText == "It may wait for a yes to use Bash.")
+        #expect(guess.askText(moment) == "It may wait for a yes to use Bash.")
         var failed = Session(id: "a")
         failed.state = .error
-        #expect(failed.askText == "Its last turn failed.")
+        #expect(failed.askText(moment) == "Its last turn failed.")
+    }
+
+    @Test func saysWhyItFailed() throws {
+        let limited = try session("claude:export")
+        #expect(limited.askText(moment) == "5-hour limit, resets at 13:30")
+        let later = Moment(now: SampleBoard.now.adding(seconds: 90 * 60), zone: .gmt)
+        #expect(limited.askText(later) == "5-hour limit, over since 13:30")
+        var unknown = limited
+        unknown.failure?.reason = "tired"
+        #expect(unknown.failureText(moment) == nil)
+        #expect(unknown.askText(moment) == "Its last turn failed.")
+        var working = limited
+        working.state = .working
+        #expect(working.failureText(moment) == nil)
+    }
+
+    /// The row has it as a line of its own, also in a view that shows as little as it can.
+    @MainActor
+    @Test func aRowSaysWhyItFailedWhateverItsViewLeavesOut() throws {
+        var bare = SessionListSettings()
+        bare.tasks = false
+        bare.summaries = false
+        bare.repositories = false
+        bare.pulls = false
+        bare.context = false
+        bare.times = false
+        bare.symbols = SymbolChoice(state: true, status: true)
+        func height(_ session: Session, _ settings: SessionListSettings) throws -> Double {
+            let row = SessionRow(session: session, settings: settings, moment: moment).frame(width: 380)
+            return try #require(ImageRenderer(content: row).uiImage).size.height
+        }
+        let limited = try session("claude:export")
+        var unknown = limited
+        unknown.failure = nil
+        for settings in [SessionListSettings(), bare] {
+            #expect(try height(limited, settings) > height(unknown, settings) + 10)
+        }
+        // It takes the place of the summary, as a question does.
+        var summed = limited
+        summed.summary = "The picture has the size of the screen."
+        #expect(try height(summed, SessionListSettings()) == height(limited, SessionListSettings()))
     }
 
     @Test func saysSinceWhenNothingCame() throws {

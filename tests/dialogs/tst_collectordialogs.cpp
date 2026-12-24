@@ -662,7 +662,7 @@ void CollectorDialogsTest::machines()
     QTRY_VERIFY_WITH_TIMEOUT(textOf(dialog, u"problem"_s).contains("does not answer"_L1), 30000);
 }
 
-// It is only removed there, so another computer does not offer it.
+// No window offers to remove it, there or on another computer.
 void CollectorDialogsTest::leavesTheCollectorsOwnComputer()
 {
     RunningCollector collector(folder(u"this"_s), u"Home"_s);
@@ -682,7 +682,9 @@ void CollectorDialogsTest::leavesTheCollectorsOwnComputer()
             QTreeWidgetItem *item = found->topLevelItem(i);
             found->setCurrentItem(item);
             const bool isOwn = item->text(0).contains("the collector's own"_L1);
-            QCOMPARE(button(dialog, u"removeMachine"_s)->isEnabled(), isThere || !isOwn);
+            const auto *remove = button(dialog, u"removeMachine"_s);
+            QCOMPARE(remove->isEnabled(), !isOwn);
+            QCOMPARE(remove->toolTip().isEmpty(), !isOwn);
         }
     }
 }

@@ -190,12 +190,14 @@ private fun IconLine(@DrawableRes icon: Int, tint: Color, firstLine: Dp, content
     }
 
 /**
- * The question, else how far it is and what it works on, else the summary. What it reported leaves
- * the summary there, below it.
+ * Why it failed or the question, else how far it is and what it works on, else the summary. What it
+ * reported leaves the summary there, below it. No setting of a view hides the first two.
  */
 @Composable
 private fun Doing(session: Session, settings: SessionListSettings, now: Instant) {
-    val question = session.needs?.takeIf { it.message.isNotEmpty() || it.isPlan }?.let { askText(session) }.orEmpty()
+    val failure = failureText(session, now)
+    if (failure.isNotEmpty()) return FailureLine(failure)
+    val question = session.needs?.takeIf { it.message.isNotEmpty() || it.isPlan }?.let { askText(session, now) }.orEmpty()
     val quiet = MaterialTheme.colorScheme.onSurfaceVariant
     val progress = if (settings.tasks) session.shownProgress else null
     val hasSummary = settings.summaries && session.summary.isNotEmpty()
@@ -223,6 +225,15 @@ private fun Doing(session: Session, settings: SessionListSettings, now: Instant)
             maxLines = if (waits) 4 else 2,
             overflow = TextOverflow.Ellipsis,
         )
+    }
+}
+
+@Composable
+private fun FailureLine(text: String) {
+    val red = Tone.Bad.shades.mark
+    val style = MaterialTheme.typography.bodyMedium
+    IconLine(R.drawable.ic_failure, red, with(LocalDensity.current) { style.lineHeight.toDp() }) {
+        Text(text, Modifier.weight(1f), color = red, style = style, maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
 }
 

@@ -1,0 +1,1 @@
+- **Paired Machines…** no longer removes the collector's own computer, which was easy to do by mistake. The command `highraven-collector machines remove` still can.
