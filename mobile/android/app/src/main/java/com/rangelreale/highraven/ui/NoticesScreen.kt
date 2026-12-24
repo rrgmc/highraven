@@ -120,6 +120,7 @@ internal fun NoticesPage(notices: Notices, onBack: () -> Unit) {
     val isOn by notices.memory.inBackground.collectAsStateWithLifecycle()
     val warnAfter by notices.memory.warnAfter.collectAsStateWithLifecycle()
     val watching by notices.watching.collectAsStateWithLifecycle()
+    val paused by notices.pausedSince.collectAsStateWithLifecycle()
     var wantsBackground by remember { mutableStateOf(false) }
     val gate = rememberNoticeGate(activity, notices) { isAllowed ->
         // The service for notifications that nobody sees would only cost battery.
@@ -134,7 +135,7 @@ internal fun NoticesPage(notices: Notices, onBack: () -> Unit) {
     NoticesScreen(
         gate.permission,
         isOn,
-        doing = watching?.let(notices.system::textOf),
+        doing = if (paused != null) stringResource(R.string.notices_paused) else watching?.let(notices.system::textOf),
         onAsk = if (gate.permission == NoticePermission.Refused) toSystem else gate.ask,
         onChange = { on ->
             when {

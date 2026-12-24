@@ -14,6 +14,10 @@ public final class AppSettings {
     /// A wide window has the details of a session beside its list, not over it.
     public private(set) var hasDetailsBeside = false
 
+    /// Since when the user has paused the app, on disk as the system ends the app when it likes. Only the
+    /// user ends a pause.
+    public private(set) var pausedSince: Instant?
+
     @ObservationIgnored private let file: URL
     /// As it was read. What only a newer version knows of it is written back.
     @ObservationIgnored private var stored: JSONObject = [:]
@@ -28,6 +32,7 @@ public final class AppSettings {
         symbols = SymbolChoice(json: stored).over(SymbolLook())
         board = BoardChoice(json: stored.object("board"))
         hasDetailsBeside = stored.flag("details_beside")
+        pausedSince = stored.time("paused_since")
     }
 
     var isStored: Bool { FileManager.default.fileExists(atPath: file.path) }
@@ -47,6 +52,14 @@ public final class AppSettings {
     public func change(hasDetailsBeside isBeside: Bool) -> Bool {
         hasDetailsBeside = isBeside
         stored["details_beside"] = .bool(isBeside)
+        return write()
+    }
+
+    /// The same.
+    @discardableResult
+    public func change(pausedSince since: Instant?) -> Bool {
+        pausedSince = since
+        stored["paused_since"] = since.map { .text($0.text) }
         return write()
     }
 

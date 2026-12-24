@@ -232,6 +232,16 @@ The menu has **Archive**, **Set Aside** for a session that needs me, **Category*
 - **Several collectors** can be paired, and one is shown, chosen by hand. The desktop has [a main one](design.md#the-main-collector) and a stand-in because a laptop has a collector of its own, and a phone does not.
 - **Away from home** the way in is Tailscale or a similar private network, as [everywhere](design.md#the-collector-on-a-server).
 
+### Pause
+
+One button in the bar of the first page, and on the board, pauses the app, and the same button resumes it. While it is paused a banner says since when, with **Resume** in it.
+
+- **The app does nothing by itself:** it closes its connection, tries none, shows no notifications and does not look for updates. Android's [background service](#android-the-background-service) ends, and its lasting notification with it. ntfy goes on, as the collector sends that.
+- **What showed last stays,** marked with its time. What would change something is disabled.
+- **It lasts until the user resumes,** also after a new start of the app or the phone. [On the desktop](design.md#data-in-the-ui) a pause ends with the program, but a phone's system ends an app without asking.
+- **Resume loads everything again.** Notices that came meanwhile do not show.
+- **What the user does goes on:** pairing, removing a collector, and the one request that tells it that a notification was opened or wiped away.
+
 ## Pairing
 
 The desktop finds collectors by [UDP broadcast](collector.md#discovery). On iOS that needs an entitlement that Apple grants on request, so neither app uses it.

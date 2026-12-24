@@ -116,14 +116,25 @@ final class AppModel {
             }
             leftAt = nil
             collectors.readWhatIsMissing()
+            let pausedSince = parts.settings.pausedSince
+            board.setPaused(since: pausedSince)
             board.setLookedAt(true)
             board.tryNow()
             pairing.becameActive()
             Task { await notices.look() }
-            Task { await updates.appOpened() }
+            if pausedSince == nil { Task { await updates.appOpened() } }
         case .background: leave()
         default: break
         }
+    }
+
+    /// Everything that the app does by itself, until the user resumes it.
+    func pause(_ pauses: Bool) {
+        let since: Instant? = pauses ? .now : nil
+        if !parts.settings.change(pausedSince: since) {
+            message = "This could not be stored on this device. It lasts until the app ends."
+        }
+        board.setPaused(since: since)
     }
 
     /// The system stops the app soon, but lets it end what it has begun.
