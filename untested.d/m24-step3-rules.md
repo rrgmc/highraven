@@ -1,0 +1,2 @@
+- windows: `tst_lookcases` and `tst_branchcases` were never compiled with MSVC, and `task clang-check` did not run.
+- linux: `tst_branchcases` reads the parts of a drawn row, so its texts are measured with the fonts of that system.

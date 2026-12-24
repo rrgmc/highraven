@@ -6,6 +6,8 @@ public struct SessionList: Hashable, Sendable {
     /// How many sessions there are, also in the collapsed groups.
     public var count: Int
     public var needsInput: Int
+    /// The `GroupLevel.pills` in which these sessions, also those in the collapsed groups, are not all alike.
+    public var differing: Set<GroupLevel>
 
     public enum Row: Hashable, Sendable, Identifiable {
         /// With how many groups it is in.
@@ -60,6 +62,7 @@ public struct SessionList: Hashable, Sendable {
         }
         count = shown.count
         needsInput = shown.count { $0.state == .needsInput }
+        differing = GroupLevel.differing(in: shown)
         let groups = Groups(settings: settings, categories: categories)
         rows = groups.rows(of: shown.ordered(by: settings, now: now), depth: 0, path: "")
     }
@@ -157,7 +160,7 @@ private struct Groups {
 }
 
 extension GroupLevel {
-    fileprivate func value(of session: Session) -> String {
+    func value(of session: Session) -> String {
         switch self {
         case .category: session.category.name
         case .project: session.project
