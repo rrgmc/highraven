@@ -518,6 +518,21 @@ Built in the desktop UI. On phones it comes with [M12](milestones.md#m12-phone-a
 - **Never Claude's `resume` link:** it takes a session away from the terminal that [still has it open](claude-code.md#links-to-a-session-in-the-desktop-app). For a terminal session without Remote Control there is [its terminal](#showing-the-terminal).
 - The app's links are not documented by Anthropic. When one stops working, the page still does.
 
+### Another program for an account's links
+
+An agent's app is signed in to one account. A program such as [AI Account Switch](https://github.com/rrgmc/ai-account-switch) runs a copy of the app for each account, and passes a link on to the right one. High Raven knows no such program: **Settings > App Links** has an address for each account (`ui/AppLinksPage.h`), which is opened in place of the link to the app.
+
+| Placeholder | Becomes | Example |
+|---|---|---|
+| `{link}` | the link as it is | `ai-account-switch://open/work/{link}` |
+| `{link_encoded}` | the link as a part of a query | `program://open?url={link_encoded}` |
+
+- **It counts wherever a link to the app is opened:** the button, the menus, the middle click and the key for the next session. Pages in the browser stay as they are.
+- **It goes by [the account's ID](watcher.md#accounts),** which is the same on every computer for a Claude account. So one address serves the sessions of all computers, and accounts without a name can have one. The config folder would not do: a session of the desktop app can have another account than its folder.
+- **Without an address, or without a program for it,** the link itself is opened, as before. On Linux High Raven does not know which programs there are, so there it opens only the page.
+- **Each computer has its own addresses,** in `ui/config.json` as `linkTemplates`. They are never sent and never come from the collector: which programs there are differs, and an address from elsewhere could start any of them.
+- **The link is checked first,** as [above](#opening-a-session-in-its-own-app), so what another computer sends can only fill the placeholder. An address has to begin with the name of a program's links and have a placeholder, or OK refuses it.
+
 ### The page in a tab
 
 **Open in High Raven**, in the same menus, shows the session's page in a tab of the main window, with Qt WebEngine (`src/web`). It is there whenever the session has a page, on Windows and macOS.

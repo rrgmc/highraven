@@ -26,18 +26,18 @@ namespace
 // Sessions change all the time, and seldom their accounts.
 constexpr auto kRefresh = 500ms;
 
-QString placesOf(const Account &account, const QString &between)
+} // namespace
+
+QString AccountsDialog::placesOf(const Account &account, const QString &between)
 {
     QStringList places;
     for (const Account::Place &place : account.places) {
-        places << (place.place.isEmpty() ? place.machine
-                                         : AccountsDialog::tr("%1: %2", "a machine and a folder")
-                                               .arg(place.machine, place.place));
+        places << (place.place.isEmpty()
+                       ? place.machine
+                       : tr("%1: %2", "a machine and a folder").arg(place.machine, place.place));
     }
     return places.join(between);
 }
-
-} // namespace
 
 AccountsDialog::AccountsDialog(CollectorData &collector, QWidget *parent)
     : QDialog(parent), m_data(collector)

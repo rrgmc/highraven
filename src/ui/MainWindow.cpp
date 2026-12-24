@@ -807,6 +807,7 @@ void MainWindow::useTray(TrayPlace place, std::unique_ptr<GlobalHotkey> key,
     if (d->services.data) {
         d->services.data->setSymbolLook(d->settings.symbols);
         d->services.data->setTitlesBelow(d->settings.titlesBelow);
+        d->services.data->setLinkTemplates(d->settings.linkTemplates);
     }
     d->pageTabs->setLimits(d->settings.pages);
     if (d->services.data && desktop::macLook()) {
@@ -1100,6 +1101,7 @@ void MainWindow::showSettings()
             if (d->services.data) {
                 d->services.data->setSymbolLook(settings.symbols);
                 d->services.data->setTitlesBelow(settings.titlesBelow);
+                d->services.data->setLinkTemplates(settings.linkTemplates);
             }
             if (d->dock)
                 d->dock->setCounts(settings.dock);
@@ -1109,6 +1111,8 @@ void MainWindow::showSettings()
                        : tr("The settings could not be saved: %1").arg(error);
         },
         this);
+    if (d->services.data)
+        dialog.addAppLinks(*d->services.data);
     dialog.exec();
 }
 

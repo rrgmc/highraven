@@ -15,6 +15,8 @@ highraven_add_test(tst_panels
 
 highraven_add_test(tst_plainnames SOURCES tst_plainnames.cpp LIBRARIES highraven_ui)
 
+highraven_add_test(tst_linktemplates SOURCES tst_linktemplates.cpp LIBRARIES highraven_ui)
+
 highraven_add_test(tst_openplan SOURCES tst_openplan.cpp LIBRARIES highraven_ui)
 
 highraven_add_test(tst_repositorypages SOURCES tst_repositorypages.cpp LIBRARIES highraven_ui)
@@ -58,7 +60,7 @@ if(HIGHRAVEN_SANITIZE) # many times slower, so its times say nothing
 endif()
 
 # One file for each topic of the session list. A test of something new gets its own.
-foreach(test tst_detailsbeside tst_dockcounts tst_listcolours tst_paneldialogs tst_panelsettings tst_sessionpanel tst_sessionrows)
+foreach(test tst_applinks tst_detailsbeside tst_dockcounts tst_listcolours tst_paneldialogs tst_panelsettings tst_sessionpanel tst_sessionrows)
     highraven_add_test(${test}
         SOURCES ${test}.cpp SessionPanelFixture.h LivePanels.h RealPanels.h UrlSink.h
         LIBRARIES highraven_ui highraven_collector_core highraven_secure_test_support

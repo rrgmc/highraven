@@ -1,5 +1,6 @@
 // Which link of a session this computer opens.
 #include "protocol/Session.h"
+#include "ui/data/LinkTemplates.h"
 #include "ui/sessions/OpenPlan.h"
 
 #include <QTest>
@@ -51,12 +52,51 @@ private slots:
         Session session;
         session.machine = u"laptop"_s;
         session.open = open;
-        const OpenPlan plan = OpenPlan::of(session, machine, [hasApp](const QString &scheme) {
+        const OpenPlan plan = OpenPlan::of(session, machine, {}, [hasApp](const QString &scheme) {
             return hasApp && scheme == u"claude";
         });
         QTEST(plan.link, "link");
         QTEST(plan.page, "page");
         QVERIFY(!plan.terminal);
+    }
+
+    void usesTheTemplateOfTheAccount_data()
+    {
+        QTest::addColumn<QString>("account");
+        QTest::addColumn<QStringList>("programs");
+        QTest::addColumn<QString>("link");
+        QTest::addColumn<QString>("page");
+        const QString wrapped = u"switcher://open/work/"_s + kLocal;
+        const QStringList both{u"claude"_s, u"switcher"_s};
+        QTest::newRow("its account") << "0a1b" << both << wrapped << kWeb;
+        QTest::newRow("only that program")
+            << "0a1b" << QStringList{u"switcher"_s} << wrapped << kWeb;
+        QTest::newRow("without that program")
+            << "0a1b" << QStringList{u"claude"_s} << kLocal << kWeb;
+        QTest::newRow("without any") << "0a1b" << QStringList() << kWeb << "";
+        QTest::newRow("another account") << "2c3d" << both << kLocal << kWeb;
+        QTest::newRow("no account") << "" << both << kLocal << kWeb;
+    }
+
+    void usesTheTemplateOfTheAccount()
+    {
+        QFETCH(QString, account);
+        QFETCH(QStringList, programs);
+        LinkTemplates templates;
+        templates.set(u"0a1b"_s, u"switcher://open/work/{link}"_s);
+        Session session;
+        session.machine = u"laptop"_s;
+        session.accountId = account;
+        session.open = {kWeb, kApp, kLocal};
+        const auto hasProgram = [&programs](const QString &scheme) {
+            return programs.contains(scheme);
+        };
+        const OpenPlan plan = OpenPlan::of(session, u"laptop"_s, templates, hasProgram);
+        QTEST(plan.link, "link");
+        QTEST(plan.page, "page");
+        // A session that has only a page never goes to the program.
+        session.open = {kWeb, {}, {}};
+        QCOMPARE(OpenPlan::of(session, u"laptop"_s, templates, hasProgram).link, kWeb);
     }
 
     void showsTheTerminalOnlyHere()
@@ -66,7 +106,8 @@ private slots:
         session.state = SessionState::Working;
         session.open.terminal = true;
         const auto terminal = [&session](const QString &machine) {
-            return OpenPlan::of(session, machine, [](const QString &) { return true; }).terminal;
+            return OpenPlan::of(session, machine, {}, [](const QString &) { return true; })
+                .terminal;
         };
         QVERIFY(terminal(u"laptop"_s));
         QVERIFY(!terminal(u"desk"_s));

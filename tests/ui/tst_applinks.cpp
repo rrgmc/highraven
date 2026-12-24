@@ -1,0 +1,134 @@
+// The settings of what an account's links to its app open, and that the commands follow them.
+#include "SessionPanelFixture.h"
+#include "UrlSink.h"
+#include "platform/gui/Desktop.h"
+#include "ui/AppLinksPage.h"
+#include "ui/SettingsDialog.h"
+#include "ui/sessions/SessionCommands.h"
+
+#include <QLabel>
+#include <QLineEdit>
+#include <QPushButton>
+#include <QTabWidget>
+#include <QTreeWidget>
+
+using namespace highraven;
+using namespace highraven::testing;
+
+class AppLinksTest : public SessionPanelFixture
+{
+    Q_OBJECT
+
+private slots:
+    void eachAccountHasItsAddress()
+    {
+        addAccount(one.get(), "0a1b", "Work");
+        addAccount(two.get(), "2c3d", "Home");
+        UiSettings before;
+        before.linkTemplates.set("4e5f", "switcher://open/old/{link}"); // of another collector
+        UiSettings applied;
+        int calls = 0;
+        SettingsDialog dialog(
+            before, std::nullopt, true, nullptr, nullptr, false,
+            [&](const UiSettings &settings, bool) {
+                ++calls;
+                applied = settings;
+                return QString();
+            },
+            nullptr);
+        dialog.addAppLinks(live->data());
+        dialog.show();
+        dialog.showPage("appLinks");
+        auto *list = dialog.findChild<QTreeWidget *>("linkAccounts");
+        auto *address = dialog.findChild<QLineEdit *>("linkTemplate");
+        const auto *hint = dialog.findChild<QLabel *>("linkHint");
+        QVERIFY(list && address && hint);
+        QVERIFY(hint->isVisible() && !address->isEnabled()); // no collector yet
+        QVERIFY(live->connect());
+        QTRY_COMPARE(list->topLevelItemCount(), 2);
+        QVERIFY(!hint->isVisible() && address->isEnabled());
+
+        const auto choose = [list](const QString &name) {
+            list->setCurrentItem(list->findItems(name, Qt::MatchExactly).value(0));
+        };
+        const auto type = [address](const QString &text) {
+            address->selectAll();
+            address->insert(text);
+        };
+        choose("Work");
+        type(" switcher://open/work/{link} ");
+        choose("Home");
+        QCOMPARE(address->text(), QString());
+        type("switcher://open/home");
+
+        // One without a place for the link is told, and nothing is taken.
+        choose("Work");
+        dialog.showPage("general");
+        dialog.okButton()->click();
+        QCOMPARE(calls, 0);
+        QCOMPARE(dialog.findChild<QTabWidget *>("pages")->currentWidget()->objectName(),
+                 QStringLiteral("appLinks"));
+        QCOMPARE(address->text(), QStringLiteral("switcher://open/home"));
+        QVERIFY(dialog.findChild<QLabel *>("problem")->text().contains("Home"));
+
+        type("");
+        dialog.okButton()->click();
+        QCOMPARE(calls, 1);
+        LinkTemplates wanted = before.linkTemplates;
+        wanted.set("0a1b", "switcher://open/work/{link}");
+        QCOMPARE(applied.linkTemplates, wanted);
+    }
+
+    // A window without that page takes nothing away.
+    void staysWithoutItsPage()
+    {
+        UiSettings before;
+        before.linkTemplates.set("0a1b", "switcher://open/work/{link}");
+        UiSettings applied;
+        SettingsDialog dialog(
+            before, std::nullopt, true, nullptr, nullptr, false,
+            [&](const UiSettings &settings, bool) {
+                applied = settings;
+                return QString();
+            },
+            nullptr);
+        dialog.okButton()->click();
+        QCOMPARE(applied.linkTemplates, before.linkTemplates);
+    }
+
+    void theMenuOpensIt()
+    {
+        if (!desktop::hasProgramFor("https"))
+            QSKIP("This system does not say which programs it has.");
+        addAccount(one.get(), "0a1b", "Work");
+        Event open = one->turn(live->now());
+        open.open = OpenLinks{{}, "claude://claude.ai/code/session_01AB", {}};
+        live->board().apply({open});
+        QVERIFY(live->connect());
+        LinkTemplates templates;
+        templates.set("0a1b", "https://example.com/open?url={link_encoded}");
+        live->data().setLinkTemplates(templates);
+        UrlSink sink;
+        QMenu menu;
+        SessionCommands::addOpen(&menu, live->data(), session(*one));
+        auto *item = menu.findChild<QAction *>("openInApp");
+        QVERIFY(item);
+        item->trigger();
+        QCOMPARE(sink.opened.toEncoded(),
+                 QByteArray("https://example.com/open?url="
+                            "claude%3A%2F%2Fclaude.ai%2Fcode%2Fsession_01AB"));
+    }
+
+private:
+    void addAccount(Script *script, const QString &id, const QString &name)
+    {
+        Event event = script->turn(live->now());
+        event.accountId = id;
+        event.accountPlace = "~/.claude";
+        live->board().apply({event});
+        live->board().setAccountName(id, name);
+    }
+};
+
+QTEST_MAIN(AppLinksTest)
+#include "tst_applinks.moc"

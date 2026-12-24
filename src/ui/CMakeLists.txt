@@ -1,5 +1,6 @@
 # The dashboards, the panels and the windows (docs/design.md, "The UI").
 highraven_add_library(highraven_ui
+    AppLinksPage.cpp AppLinksPage.h
     AppToolBar.cpp AppToolBar.h
     AppTray.cpp AppTray.h
     Banner.cpp Banner.h

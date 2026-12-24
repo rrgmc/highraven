@@ -7,6 +7,7 @@
 namespace highraven
 {
 
+class LinkTemplates;
 struct Session;
 
 // How this computer opens a session in its agent's own app (docs/design.md, "Opening a session in
@@ -20,8 +21,10 @@ struct OpenPlan {
     bool operator==(const OpenPlan &) const = default;
 
     // `machine` is what this computer calls itself to a collector. `hasProgram` says whether one is
-    // installed for a scheme such as "claude".
+    // installed for a scheme such as "claude". An account's template gives way to the link itself
+    // where its program is not.
     static OpenPlan of(const Session &session, const QString &machine,
+                       const LinkTemplates &templates,
                        const std::function<bool(const QString &scheme)> &hasProgram);
 };
 

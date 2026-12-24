@@ -29,6 +29,7 @@ const QString CheckForUpdatesKey = QStringLiteral("checkForUpdates");
 const QString ConfirmCloseTabKey = QStringLiteral("confirmCloseTab");
 const QString PagesLoadedKey = QStringLiteral("pagesLoaded");
 const QString UnloadPagesAfterKey = QStringLiteral("unloadPagesAfter"); // in minutes
+const QString LinkTemplatesKey = QStringLiteral("linkTemplates");
 const QString GroupColoursKey = QStringLiteral("groupColours");
 
 QJsonObject read(const QString &file)
@@ -61,6 +62,7 @@ UiSettings UiSettings::load(const QString &file)
         0,
         json.value(UnloadPagesAfterKey)
             .toInt(int(duration_cast<std::chrono::minutes>(settings.pages.unloadAfter).count()))));
+    settings.linkTemplates = LinkTemplates::fromJson(json.value(LinkTemplatesKey).toObject());
     settings.groupColours = GroupColours::fromJson(json.value(GroupColoursKey).toObject());
     return settings;
 }
@@ -83,6 +85,7 @@ bool UiSettings::save(const QString &file, QString *error) const
     json.insert(PagesLoadedKey, pages.loaded);
     json.insert(UnloadPagesAfterKey,
                 int(duration_cast<std::chrono::minutes>(pages.unloadAfter).count()));
+    json.insert(LinkTemplatesKey, linkTemplates.toJson());
     json.insert(GroupColoursKey, groupColours.toJson());
     const QByteArray data = QJsonDocument(json).toJson();
     QSaveFile output(file);
