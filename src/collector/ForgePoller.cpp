@@ -493,6 +493,7 @@ void ForgePoller::notePull(const QString &repo, const ForgePull &pull, Time at,
     status.number = pull.number;
     status.title = pull.title;
     status.state = pull.state;
+    status.mergedAt = pull.mergedAt;
     status.draft = pull.draft;
     status.headBranch = pull.headBranch;
     status.headSha = pull.headSha;

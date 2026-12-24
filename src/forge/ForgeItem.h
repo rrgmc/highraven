@@ -43,7 +43,8 @@ struct ForgePull {
     int number = 0;
     QString url;
     QString title;
-    QString state; // "open", "merged" or "closed"
+    QString state;   // "open", "merged" or "closed"
+    Time mergedAt{}; // not set when the forge does not say
     bool draft = false;
     QString headBranch;
     QString headSha;

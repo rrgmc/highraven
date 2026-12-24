@@ -37,6 +37,7 @@ public:
         int pipelineProject = 0; // 0 for its own
         int sourceProject = 0;   // likewise
         Time updatedAt{};
+        Time mergedAt{};
     };
     struct Project {
         int id = 0;

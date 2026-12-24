@@ -32,6 +32,8 @@ private slots:
     void looksForATagUntilItIsThere();
     void keepsTheNewestTags();
     void leavesASettledPullAlone();
+    void keepsWhenAPullWasMerged();
+    void asksOnceMoreForAMissingTimeOfTheMerge();
     void skipsArchivedAndEndedSessions();
     void asksOnceForTwoSessions();
     void asksForHundredsInTurns();
@@ -429,6 +431,42 @@ void ForgePollerTest::leavesASettledPullAlone()
     QCOMPARE(m_rig->forge(s).first().pulls.first().state, u"merged"_s);
 }
 
+// The forge's own time, not that of the poll which found it.
+void ForgePollerTest::keepsWhenAPullWasMerged()
+{
+    Script s(u"s1"_s);
+    m_rig->link(s, {kFixUrl});
+    m_rig->work(s, {});
+    m_rig->poll();
+    QVERIFY(!isSet(m_rig->forge(s).first().pulls.first().mergedAt));
+    m_rig->shop().pulls[12].state = u"MERGED"_s;
+    m_rig->shop().pulls[12].mergedAt = kNoon + 20s;
+    QCOMPARE(m_rig->itemsAfter(1min), 1);
+    QCOMPARE(m_rig->forge(s).first().pulls.first().mergedAt, kNoon + 20s);
+    m_rig->reopen();
+    QCOMPARE(m_rig->forge(s).first().pulls.first().mergedAt, kNoon + 20s);
+}
+
+// As one that was stored before the collector read that time.
+void ForgePollerTest::asksOnceMoreForAMissingTimeOfTheMerge()
+{
+    Script s(u"s1"_s);
+    m_rig->link(s, {kFixUrl});
+    m_rig->work(s, {});
+    m_rig->shop().pulls[12].state = u"MERGED"_s;
+    m_rig->poll();
+    QCOMPARE(m_rig->forge(s).first().pulls.first().state, u"merged"_s);
+    QVERIFY(!isSet(m_rig->forge(s).first().pulls.first().mergedAt));
+
+    // The one poll that a merged one still gets finds it, and tells the apps.
+    QSignalSpy changed(&*m_rig->board, &Board::sessionsChanged);
+    m_rig->shop().pulls[12].mergedAt = kNoon - 1h;
+    QCOMPARE(m_rig->itemsAfter(5min), 1);
+    QCOMPARE(m_rig->forge(s).first().pulls.first().mergedAt, kNoon - 1h);
+    QCOMPARE(changed.size(), 1);
+    QCOMPARE(m_rig->itemsAfter(5min), 0);
+}
+
 void ForgePollerTest::skipsArchivedAndEndedSessions()
 {
     Script s(u"s1"_s);
@@ -762,9 +800,9 @@ void ForgePollerTest::forgetsWhatIsOld()
     m_rig->pass(std::chrono::days(2));
     // All of it or nothing: the last step fails, and the first ones are undone.
     m_rig->board.run(u"INSERT INTO forge_notices (session_id, kind, subject, at) "
-                      "VALUES ('x', 'x', 'x', '2000-01-01T00:00:00.000Z')"_s);
+                     "VALUES ('x', 'x', 'x', '2000-01-01T00:00:00.000Z')"_s);
     m_rig->board.run(u"CREATE TRIGGER broken BEFORE DELETE ON forge_notices "
-                      "BEGIN SELECT RAISE(ABORT, 'broken'); END"_s);
+                     "BEGIN SELECT RAISE(ABORT, 'broken'); END"_s);
     QTest::ignoreMessage(QtWarningMsg, QRegularExpression(u"^cannot keep up with the forges"_s));
     m_rig->poll();
     m_rig->reopen();
