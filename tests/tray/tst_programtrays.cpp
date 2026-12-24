@@ -626,9 +626,10 @@ void ProgramTraysTest::oneAppSettings()
     QStringList titles;
     for (int i = 0; i < pages->count(); ++i)
         titles << pages->tabText(i);
-    QCOMPARE(titles, (QStringList{u"General"_s, u"Coding Agents"_s, u"Summaries"_s, u"Role"_s,
-                                  u"Paired Machines"_s, u"Categories"_s, u"GitHub and GitLab"_s,
-                                  u"Notifications"_s, u"Time Limits"_s}));
+    QCOMPARE(titles, (QStringList{u"General"_s, u"Coding Agents"_s, u"Summaries"_s,
+                                  u"Account Usage"_s, u"Role"_s, u"Paired Machines"_s,
+                                  u"Categories"_s, u"GitHub and GitLab"_s, u"Notifications"_s,
+                                  u"Time Limits"_s}));
     auto *role = part<QComboBox>(dialog, "role");
     QCOMPARE(CollectorRole(role->currentData().toInt()), CollectorRole::Primary);
     part<QCheckBox>(dialog, "error")->setChecked(true);
