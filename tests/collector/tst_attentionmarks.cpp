@@ -162,6 +162,8 @@ private slots:
     void theLevelWasSetWithoutTheQuestion();
     void theQuestionGoesByAnotherEvent_data() { directions(); }
     void theQuestionGoesByAnotherEvent();
+    void aLateQuestionIsNew_data() { directions(); }
+    void aLateQuestionIsNew();
     void outlivesTheLog_data() { directions(); }
     void outlivesTheLog();
     void aGuessedQuestionIsTheSame_data() { directions(); }
@@ -589,6 +591,24 @@ void AttentionMarksTest::theQuestionGoesByAnotherEvent()
         QVERIFY(saidOf(to, s).needsMe);
         QCOMPARE(saidOf(to, s), saidOf(from, s));
     }
+}
+
+// It was asked before I set the level, and reached both collectors only after it.
+void AttentionMarksTest::aLateQuestionIsNew()
+{
+    QFETCH(const bool, isFromPrimary);
+    Script s(u"s1"_s);
+    Pair both;
+    auto [from, to] = both.boards(isFromPrimary);
+    both.apply(
+        {s.turn(kNoon), s.ask(kNoon + 1s, u"May I?"_s, u"a1"_s), s.tool(kNoon + 5s, u"a3"_s)});
+    both.setTime(kNoon + 1min);
+    from->setAttention(s.key(), kOnHold, {});
+    both.trade();
+    QVERIFY(!saidOf(from, s).needsMe && !saidOf(to, s).needsMe);
+    both.apply({s.ask(kNoon + 3s, u"And I?"_s, u"a2"_s)});
+    QVERIFY(saidOf(from, s).needsMe);
+    QCOMPARE(saidOf(to, s), saidOf(from, s));
 }
 
 void AttentionMarksTest::outlivesTheLog()
