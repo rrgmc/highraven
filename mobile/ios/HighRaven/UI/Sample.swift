@@ -200,7 +200,8 @@
                     $0.viewDesk.change { views in
                         views.change("now") { (one: inout SessionListSettings) in
                             (one.filter, one.group) = (SessionFilter(), [.attention])
-                            one.collapse(all: [])
+                            // Most have the default level.
+                            one.collapse(all: ["attention="])
                         }
                     }
                 }
