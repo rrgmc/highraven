@@ -359,7 +359,7 @@ private struct TaskLine: View {
 
 extension View {
     /// Of a dot in a line of text: it stands on the line, where small letters are.
-    fileprivate func asLetter() -> some View { alignmentGuide(.firstTextBaseline) { $0[.bottom] - 1 } }
+    func asLetter() -> some View { alignmentGuide(.firstTextBaseline) { $0[.bottom] - 1 } }
 }
 
 private struct Summary: View {

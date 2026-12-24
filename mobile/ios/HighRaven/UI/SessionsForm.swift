@@ -100,21 +100,36 @@ private struct WhatShows: View {
                     now: moment.now
                 ).count
             }
-            let text = "This shows \(counted(count, "session", "sessions"))"
-            Text(text)
-                .font(.subheadline.weight(.medium))
-                .frame(maxWidth: .infinity)
-                .padding(.horizontal, 16)
-                .padding(.vertical, 12)
-                .background(.bar)
-                .overlay(alignment: .top) { Divider() }
-                .onChange(of: count) {
-                    // After what VoiceOver says of the value that was tapped.
-                    var said = AttributedString(text)
-                    said.accessibilitySpeechAnnouncementPriority = .low
-                    AccessibilityNotification.Announcement(said).post()
-                }
+            FormResult(text: "This shows \(counted(count, "session", "sessions"))")
         }
+    }
+}
+
+/// At the bottom of a form: what comes of it.
+struct FormResult: View {
+    let text: String
+    /// What it is of, when it also changes by itself: then VoiceOver says it once for each.
+    var subject: AnyHashable?
+    var isSpoken = true
+    @State private var told: AnyHashable?
+
+    var body: some View {
+        Text(text)
+            .font(.subheadline.weight(.medium))
+            .frame(maxWidth: .infinity)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 12)
+            .background(.bar)
+            .overlay(alignment: .top) { Divider() }
+            .onAppear { told = subject }
+            .onChange(of: text) {
+                if !isSpoken || (subject != nil && subject == told) { return }
+                told = subject
+                // After what VoiceOver says of the value that was tapped.
+                var said = AttributedString(text)
+                said.accessibilitySpeechAnnouncementPriority = .low
+                AccessibilityNotification.Announcement(said).post()
+            }
     }
 }
 

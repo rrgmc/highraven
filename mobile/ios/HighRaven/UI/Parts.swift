@@ -37,6 +37,49 @@ struct Explanation: View {
     }
 }
 
+/// A word about what is below it, or in place of it.
+struct Remark: View {
+    let text: String
+
+    init(_ text: String) { self.text = text }
+
+    var body: some View {
+        Text(text)
+            .quiet(lines: nil)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 8)
+    }
+}
+
+/// What failed. VoiceOver says it as it comes.
+struct TryAgain: View {
+    let text: String
+    let again: () -> Void
+
+    init(_ text: String, _ again: @escaping () -> Void) {
+        self.text = text
+        self.again = again
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Remark(text)
+            Button("Try again", action: again).buttonStyle(.bordered).padding(.horizontal, 16).padding(.bottom, 8)
+        }
+        .onAppear { AccessibilityNotification.Announcement(text).post() }
+    }
+}
+
+/// Under a list that a filter leaves empty.
+struct ChangeFilter: View {
+    let edit: () -> Void
+
+    var body: some View {
+        Button("Change the filter…", action: edit).buttonStyle(.bordered).padding(.horizontal, 16)
+    }
+}
+
 /// The one thing to do on a page, as wide as its text.
 struct MainButton: View {
     let text: String

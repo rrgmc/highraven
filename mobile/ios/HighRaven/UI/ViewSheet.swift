@@ -150,7 +150,7 @@ struct ViewPages: ViewModifier {
                 Button("Delete", role: .destructive) { withAnimation { desk.delete(view.id) } }
                 Button("Cancel", role: .cancel, action: desk.keep)
             } message: { _ in
-                Text("Its filter, groups and order go with it. No session is deleted.")
+                Text("Its settings go with it. No session is deleted.")
             }
     }
 }
