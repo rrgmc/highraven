@@ -54,7 +54,17 @@ android {
     buildFeatures { compose = true }
 
     // The tests of the screens run on the JVM too, with the app's own strings.
-    testOptions { unitTests.isIncludeAndroidResources = true }
+    testOptions {
+        unitTests.isIncludeAndroidResources = true
+        // OpenJDK 21.0.2 on an Apple chip can crash while it compiles this loop of Compose ("Field too big
+        // for insn"), in about one run of four. It is interpreted instead.
+        unitTests.all {
+            it.jvmArgs(
+                "-XX:CompileCommand=quiet",
+                "-XX:CompileCommand=exclude,androidx.compose.runtime.Recomposer\$runRecomposeAndApplyChanges\$2::invokeSuspend*",
+            )
+        }
+    }
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17

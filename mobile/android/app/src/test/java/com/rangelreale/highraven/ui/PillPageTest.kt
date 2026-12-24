@@ -118,6 +118,21 @@ class PillPageTest {
         compose.onNodeWithContentDescription("Machine: laptop", useUnmergedTree = true).assertIsDisplayed()
     }
 
+    /** A layout can show the agent, so its pill can be customized too. */
+    @Test
+    fun theAgentHasALookToo() {
+        having(PillLooks())
+        answer(LookAnswer.Done)
+        show()
+        press("Add a search field")
+        inMenu("Customize pills…").performClick()
+        inMenu("Agent: Claude").performClick()
+        choose("Short text")
+        compose.onNode(hasSetTextAction()).performScrollTo().performTextInput("Cl")
+        compose.onNodeWithText("Save").performClick()
+        assertEquals(listOf(ChosenLook("agent", "claude", PillLook(shows = Shows.Text, text = "Cl"))), asked)
+    }
+
     @Test
     fun anIconAloneIsSpokenInFull() {
         having(PillLooks().with(ChosenLook("machine", "laptop", PillLook(shows = Shows.Icon))))

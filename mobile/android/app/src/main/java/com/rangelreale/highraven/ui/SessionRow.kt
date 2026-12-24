@@ -78,7 +78,8 @@ internal fun SessionRow(
     session: Session,
     list: ListLook,
     now: Instant,
-    onOpen: () -> Unit,
+    /** Null for one that only shows, as in the preview of a layout. */
+    onOpen: (() -> Unit)?,
     modifier: Modifier = Modifier,
     ground: RowGround? = null,
 ) {
@@ -89,7 +90,7 @@ internal fun SessionRow(
         modifier
             .fillMaxWidth()
             .ground(ground)
-            .clicks(sessionClicks(session, onOpen))
+            .then(if (onOpen == null) Modifier.semantics(mergeDescendants = true) {} else Modifier.clicks(sessionClicks(session, onOpen)))
             .edge(edgeOf(session))
             .padding(horizontal = 16.dp, vertical = look.spacing.padding),
         badges = {

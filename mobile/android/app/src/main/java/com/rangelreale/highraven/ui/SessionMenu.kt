@@ -350,6 +350,7 @@ private enum class SheetPart { Menu, Categories, Pills }
 private fun pillsOf(session: Session): List<PillOwner> = listOf(
     PillOwner(Field.Project, session.project),
     PillOwner(Field.Account, session.account),
+    PillOwner(Field.Agent, session.agent),
     PillOwner(Field.Machine, session.machine),
 ).filter { it.name.isNotEmpty() }
 
@@ -368,7 +369,7 @@ private fun MenuItem(text: String, more: String?, isEnabled: Boolean, onClick: (
 }
 
 /** Material's own for what cannot be used now. */
-private const val DISABLED = 0.38f
+internal const val DISABLED = 0.38f
 
 /** The change that would make it what it is. */
 private val SessionCategory.chosen: SessionChange.SetCategory

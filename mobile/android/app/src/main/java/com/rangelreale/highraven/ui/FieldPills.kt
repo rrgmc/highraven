@@ -46,8 +46,6 @@ internal enum class Field(
     Project("project", Color(0xFF3B82F6), R.drawable.ic_project, R.string.project_spoken),
     Machine("machine", Color(0xFF14A092), R.drawable.ic_machine, R.string.machine_spoken),
     Account("account", Color(0xFFA855F7), R.drawable.ic_account, R.string.account_spoken),
-
-    /** No list can show it yet, so its look cannot be changed here (docs/milestones.md, M24). */
     Agent("agent", Color(0xFF64748B), R.drawable.ic_agent, R.string.agent_spoken),
     ;
 
