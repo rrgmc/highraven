@@ -63,7 +63,7 @@ A **view** is a tab with one panel: a name, a [panel type](design.md#panel-types
 }
 ```
 
-- **The first start makes two:** "By project", without the ended sessions, and "Activity". An app that was there before "Activity" keeps the tabs that it has: `+` adds one.
+- **The first start makes two:** "By project", without the ended sessions, and "Activity". An app that was there before "Activity" keeps the tabs that it has: `+` adds one. On iOS, one that has a collector already counts as such an app.
 - Views are added, renamed, reordered, duplicated and deleted. The last one cannot be deleted.
 - The filter, grouping and order mean exactly what they do on the [desktop](design.md#panel-settings), with the same form: a tap goes from "any" to "only this" to "not this".
 - **A new view** has the desktop's default settings and its type's name, unless one writes another, and its form opens. "By project" does not come back by itself after it was deleted.
@@ -78,7 +78,7 @@ A **view** is a tab with one panel: a name, a [panel type](design.md#panel-types
 - **A file that cannot be read** never keeps the app from starting: it begins with "By project". One of a newer version is left as it is, and changes then last until the app ends. A broken one is set aside, as `views.json.broken`, at the first change.
 - **Each type has the settings that it has on the desktop:** sessions have a filter, groups and an order, activity and notifications a filter, and hours a filter and what counts as time.
 - A type that this version does not know shows as unknown, and keeps its settings.
-- **Hours** shows one day, as the [desktop's panel](design.md#panel-types) does: today at each start, with the days before it one by one or from a list. Below its name is the day's sum, and each hour has a line per session. A tap on a session opens it, and one on an hour tells all its times, which the desktop has in tooltips. The day and its hours are the collector's, told by the phone's own clock, so an hour that is on another date here says which. It asks again as the desktop does, and only while it shows. The search leaves it alone, and it says so.
+- **Hours** shows one day, as the [desktop's panel](design.md#panel-types) does: today at each start, with the days before it one by one or from a list. Below its name is the day's sum, and each hour has a line per session. A tap on a session opens it, and one on an hour tells all its times, which the desktop has in tooltips. On iOS they unfold in the list, below each session. The day and its hours are the collector's, told by the phone's own clock, so an hour that is on another date here says which. It asks again as the desktop does, and only while it shows. The search leaves it alone, and it says so.
 
 ## Screens
 
@@ -459,13 +459,20 @@ Done when every shared case passes; when Now and "By project" show on the iPad w
 
    **Built** (December 2026): [as described above](#views), with the names, choices and defaults of the desktop. For every shared case of a view, a test begins with a new view and taps its way through the form's rules to the same list. Left out are the two cases that both ask for a value and leave it out, which the desktop's form cannot make either. The app's tests draw the pages in both layouts. Nobody has looked at them yet.
    - **`ViewDesk`,** in `Core`, makes every change of the views and has the page that is open, so it stays when the layout changes. After the view that shows was deleted, the one that takes its place shows, or the one before it.
-   - **A type of view** is a case of the enum `ViewType`, in `UI/ViewTypes.swift`: its name, its symbol, its settings, their form and what it shows. A new case does not compile until it has all of them. The page for a new view asks for the type once there is a second one. This was not looked at, as there is only one.
+   - **A type of view** is a case of the enum `ViewType`, in `UI/ViewTypes.swift`: its name, its symbol, its settings, their form and what it shows. A new case does not compile until it has all of them. The page for a new view asks for the type.
    - **`FilterForm`** has the two tabs of the filter that every type has, and takes a third one from the type.
    - **A form changes its settings through a `Binding`** that reads what is stored each time, so two quick taps both count.
    - **What a page does not say:** a change that could not be stored is said once the page is closed, as nothing can be shown over it.
    - **The form and a half-written name do not come back** when the system ended the app meanwhile, as they do on Android. Each change of the form was stored at once.
    - **On a phone** `ViewTabs` has the tabs, and `SwipeWatch` tells of a swipe to the next one. Only the view that shows exists. A menu closes after each step of a move, unlike Android's.
 9. **The other types:** activity, notifications and hours, each with its settings.
+
+   **Built** (December 2026): [as described above](#views), with the texts of the Android app. The tests lead each form from a new view to the settings of the shared cases, a tap or a number at a time, and compare what is then asked of the collector. No real collector has answered these views yet.
+   - **Activity and notifications** are one list, in `UI/FeedView.swift`. `FeedDesk`, in `Core`, loads it, with Android's pages and limits.
+   - **Hours** are in `UI/HoursView.swift`, with `HoursDesk` in `Core`. The day is chosen from a menu of the system. The form has one tab of its own, **Time and view**, where Android has two.
+   - **A desk works only while something follows it,** which the view does in a `task`. Two columns with the same list, or a form over its view, share one desk and so ask once.
+   - **The place in a list** of what happened stays when its top row goes, as the start of a turn does when it ends: the next row that is still there takes its place (`Jump` in `UI/Moment.swift`).
+   - **What an entry opens** needs only the session's ID. The details say when the collector does not know the session any more.
 10. **Board,** with its setting that keeps the screen on. Then an hour each with the board open and still, with the board open and sessions changing, and with the screen on without the app, for the charge that each costs. When the app costs much more than the screen alone, that is fixed before V4 is done. At the end, the release gets the app: what pull request 207 added comes back, with a changelog entry for all that the app can do. `update-assets` in `release.yml` then also needs the line `ios highraven-[0-9]*-ios-unsigned.ipa`, or no installed app tells of a [newer version](#updates).
 
 Done when every setting of a desktop panel, of each type, gives the same list on the iPad, and when what the board costs is written in [platforms.md](platforms.md#ios).
