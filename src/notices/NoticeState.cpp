@@ -10,6 +10,8 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 
+#include <utility>
+
 namespace highraven
 {
 
@@ -20,6 +22,8 @@ namespace
 
 // Waits of weeks. Two collectors tell of the same one within a minute or after a trip at most.
 constexpr qsizetype kMaxShown = 1000;
+// What only tells of something that happened stays among them until its session is archived.
+constexpr qsizetype kMaxShowing = 200;
 
 // Empty without it, or for a damaged one: then it starts afresh, and at worst a notice shows again.
 QJsonObject read(const QString &path)
@@ -57,6 +61,9 @@ NoticeState::NoticeState(const AppPaths &paths)
     m_always = json.value("always"_L1).toBool();
     m_machines = toTexts(json.value("machines"_L1));
     m_shown = toTexts(json.value("shown"_L1));
+    const QJsonArray showing = json.value("showing"_L1).toArray();
+    for (const QJsonValue &one : showing)
+        m_showing.append(ShownNotice::fromJson(one.toObject()));
     const QJsonObject last = json.value("last"_L1).toObject();
     for (auto it = last.begin(); it != last.end(); ++it)
         m_lastIds.insert(it.key(), it.value().toInteger());
@@ -74,6 +81,13 @@ void NoticeState::setShown(const QString &wait)
     m_shown.append(wait);
     if (m_shown.size() > kMaxShown)
         m_shown.remove(0, m_shown.size() - kMaxShown);
+}
+
+void NoticeState::setShowing(const QList<ShownNotice> &showing)
+{
+    m_showing = showing;
+    if (m_showing.size() > kMaxShowing)
+        m_showing.remove(0, m_showing.size() - kMaxShowing);
 }
 
 std::optional<qint64> NoticeState::lastId(const QString &collector) const
@@ -98,10 +112,14 @@ bool NoticeState::save(QString *error)
     QJsonObject last;
     for (auto it = m_lastIds.cbegin(); it != m_lastIds.cend(); ++it)
         last.insert(it.key(), it.value());
+    QJsonArray showing;
+    for (const ShownNotice &one : std::as_const(m_showing))
+        showing.append(one.toJson());
     const QJsonObject json{{"off"_L1, m_off},
                            {"always"_L1, m_always},
                            {"machines"_L1, QJsonArray::fromStringList(m_machines)},
                            {"shown"_L1, QJsonArray::fromStringList(m_shown)},
+                           {"showing"_L1, showing},
                            {"last"_L1, last}};
     return ensurePrivateFolder(QFileInfo(m_file).path(), error) &&
            writePrivateFile(m_file, QJsonDocument(json).toJson(QJsonDocument::Compact), error);
