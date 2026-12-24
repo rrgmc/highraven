@@ -1,6 +1,7 @@
 #pragma once
 
 #include "ui/DockCounts.h"
+#include "ui/PageLimits.h"
 #include "ui/data/GroupColours.h"
 #include "ui/data/SymbolLook.h"
 
@@ -23,6 +24,7 @@ struct UiSettings {
     DockCounts dock = DockCounts::standard();
     bool checkForUpdates = true;    // at most once a day
     bool confirmCloseTab = true;    // of a dashboard in the main window
+    PageLimits pages = {};          // of sessions, in tabs of the main window
     GroupColours groupColours = {}; // in every session list. The lists set them, not the dialog
 
     // The icon is there only while something hides to it.

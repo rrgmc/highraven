@@ -24,3 +24,6 @@ add_subdirectory(tray)          # Widgets
 add_subdirectory(headless)      # Core, Network, HttpServer, Sql
 add_subdirectory(ui/data)       # Core, Network
 add_subdirectory(ui)            # Widgets, Network, Svg
+if(HIGHRAVEN_WEB)
+    add_subdirectory(web)       # WebEngineWidgets
+endif()

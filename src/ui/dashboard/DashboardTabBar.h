@@ -5,12 +5,15 @@
 #include <QTabBar>
 #include <QTimer>
 
+class QMenu;
+
 namespace highraven
 {
 
 struct Dashboard;
 
-// The row of dashboards. Its owner does what it asks, and keeps its tabs.
+// The row of dashboards, and of the pages that are open (PageTabs), which come after them behind a
+// thin line. Its owner does what it asks, and keeps its tabs.
 class DashboardTabBar : public QTabBar
 {
     Q_OBJECT
@@ -20,9 +23,16 @@ public:
 
     int insertDashboard(int index, const Dashboard &dashboard);
     void showDetails(int index, const Dashboard &dashboard); // the name and the colour
-    QString dashboardAt(int index) const;                    // empty for no tab
+    QString dashboardAt(int index) const;                    // empty for no tab, or a page's
     int indexOf(const QString &dashboard) const;             // -1 for none
     QStringList dashboards() const;
+
+    int addPage(const QString &id); // at the end
+    void showPageDetails(int index, const QString &title, const QIcon &icon);
+    QString pageAt(int index) const; // empty for no tab, or a dashboard's
+    int indexOfPage(const QString &id) const;
+    QStringList pages() const;
+
     // Whether their menu offers the filter of a dashboard: only with a collector's sessions.
     void setFilterable(bool isFilterable) { m_isFilterable = isFilterable; }
 
@@ -37,8 +47,14 @@ signals:
     void detachRequested(int index);
     void exportRequested(int index);
     void listRequested();
+    // To fill it, before it opens.
+    void pageMenuWanted(int index, QMenu *menu);
 
 protected:
+    QSize tabSizeHint(int index) const override;
+    void initStyleOption(QStyleOptionTab *option, int tabIndex) const override;
+    void tabRemoved(int index) override;
+    void paintEvent(QPaintEvent *event) override;
     void mouseReleaseEvent(QMouseEvent *event) override;
     void mouseDoubleClickEvent(QMouseEvent *event) override;
     void contextMenuEvent(QContextMenuEvent *event) override;
@@ -48,8 +64,13 @@ protected:
     void dragLeaveEvent(QDragLeaveEvent *event) override;
 
 private:
+    bool startsPages(int index) const; // the line is at its left
+    void updateSeparator();
+    void putPagesLast();
+
     QTimer m_open;
-    int m_held = -1; // the tab under the drag
+    int m_held = -1;        // the tab under the drag
+    int m_separatorAt = -1; // the tab right of the line, as last laid out
     bool m_isFilterable = false;
 };
 

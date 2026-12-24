@@ -86,6 +86,16 @@ QString AppPaths::cacheFolder(App app) const
     return m_root + QStringLiteral("/cache/") + folderName(app);
 }
 
+QString AppPaths::webFolder() const
+{
+    return dataFolder(App::Ui) + QStringLiteral("/web");
+}
+
+QString AppPaths::webCacheFolder() const
+{
+    return cacheFolder(App::Ui) + QStringLiteral("/web");
+}
+
 QString AppPaths::spoolFolder() const
 {
     return m_root + QStringLiteral("/spool");

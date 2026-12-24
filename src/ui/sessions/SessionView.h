@@ -5,6 +5,7 @@
 #include <QPointer>
 #include <QWidget>
 
+class QAction;
 class QBoxLayout;
 class QFormLayout;
 class QGridLayout;
@@ -95,6 +96,8 @@ private:
     QToolButton *m_openButton = nullptr;
     QToolButton *m_terminalButton = nullptr;
     QMenu *m_openMenu = nullptr; // its arrow's: the page beside the app
+    QAction *m_openHere = nullptr;
+    QAction *m_openPage = nullptr;
     QToolButton *m_categoryButton = nullptr;
     QToolButton *m_archiveButton = nullptr;
     QLabel *m_question = nullptr;

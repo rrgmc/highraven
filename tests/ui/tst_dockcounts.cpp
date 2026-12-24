@@ -100,7 +100,8 @@ private slots:
             applied = settings;
             return QString();
         };
-        SettingsDialog dialog({}, std::nullopt, true, nullptr, &live->data(), apply, nullptr);
+        SettingsDialog dialog({}, std::nullopt, true, nullptr, &live->data(), false, apply,
+                              nullptr);
         dialog.show();
         dialog.showPage("dock");
         auto *left = dialog.findChild<QCheckBox *>("dockLeft");
@@ -139,7 +140,7 @@ private slots:
 
     void noPageWithoutADock()
     {
-        const SettingsDialog dialog({}, std::nullopt, true, nullptr, nullptr, {}, nullptr);
+        const SettingsDialog dialog({}, std::nullopt, true, nullptr, nullptr, false, {}, nullptr);
         QVERIFY(!dialog.findChild<QCheckBox *>("dockLeft"));
     }
 };

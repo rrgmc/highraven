@@ -50,6 +50,8 @@ void setInDock(bool /*isThere*/) {}
 
 void setDockCounts(int /*left*/, int /*right*/) {}
 
+void whenAppHides(QObject * /*context*/, std::function<void(bool isHidden)> /*changed*/) {}
+
 void whenReopened(std::function<void()> /*show*/) {}
 
 bool macLook()

@@ -16,7 +16,8 @@ constexpr App kApps[] = {App::Watcher, App::Collector, App::Ui};
 
 QStringList everyPath(const AppPaths &paths)
 {
-    QStringList all{paths.spoolFolder(), paths.watcherEndpointFile()};
+    QStringList all{paths.spoolFolder(), paths.watcherEndpointFile(), paths.webFolder(),
+                    paths.webCacheFolder()};
     for (const App app : kApps)
         all << paths.dataFolder(app) << paths.configFile(app) << paths.lockFile(app)
             << paths.cacheFolder(app);

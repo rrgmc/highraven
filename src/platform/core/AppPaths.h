@@ -46,6 +46,11 @@ public:
     // What an app can make again: deleting it loses nothing.
     QString cacheFolder(App app) const;
 
+    // The web folders of the UI, with the sign-ins of the pages that it shows, and what it keeps of
+    // those pages to load them faster (web/WebProfiles.h).
+    QString webFolder() const;
+    QString webCacheFolder() const;
+
     // The events that the hook could not hand over, one file each.
     QString spoolFolder() const;
     // The port and the token of the running Watcher, for the hook (docs/watcher.md).

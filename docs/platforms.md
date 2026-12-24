@@ -508,6 +508,16 @@ Seen on macOS 27.3 with Qt 6.10.3, for [Stay on Top](design.md#the-toolbar).
 - **`QSettings` with an organisation's name** always uses the system's own format, so on Windows the registry, whatever `setDefaultFormat` says. Only a `QSettings()` without arguments follows it (M1).
 - **`QCommandLineParser` shows a message box** for `--version` and for errors in a program without a console on Windows. The programs read their common options themselves, before the application object, so `--version` also works with no display.
 
+### Qt WebEngine
+
+Seen with Qt 6.10.3 in Mirante Pages, and taken over from there for [the pages of sessions](design.md#the-page-in-a-tab):
+
+- **Windows: the program ends when Qt WebEngine starts in `C:\Windows\System32`,** the working folder that the Explorer gives a program which it starts by its path. `leaveSystemFolder()` changes the folder first.
+- **macOS: a click in a page can end the program** while another one reads its windows through accessibility: Qt takes the table of a table's cell without looking whether there is one. `installAccessibilityGuard()` wraps that method. After an upgrade of Qt, look whether it still needs to.
+- **A profile that gets its folder after it was made** first makes one in the system's folder for the app's data. `QWebEngineProfileBuilder` (Qt 6.9) takes the folder at once.
+- **The window blinks when it gets its first web page.** The page needs a window that is drawn through the GPU, so Qt makes the system's window anew ([QTBUG-136743](https://bugreports.qt.io/browse/QTBUG-136743)). What was set on that window outside Qt is gone, so `MainWindow` sets **Stay on Top**, the move to the current Space and the one area of title bar and toolbars again on `QEvent::WinIdChange`.
+- **macOS: `QtWebEngineProcess` has a signature of its own,** with the rights that Chromium's JavaScript needs under the hardened runtime (`packaging/macos/webengine.entitlements`).
+
 ### From the Qt 6 guide
 
 The [guide](https://github.com/RangelReale/personal-ai-shared/blob/master/app-guides/qt6.md) holds the lessons of earlier Qt apps and is to be read before writing any UI code. These shape the design:
@@ -525,6 +535,7 @@ The [guide](https://github.com/RangelReale/personal-ai-shared/blob/master/app-gu
 - **A window that comes out of the Dock** does not bring its app to the front on macOS: `raise()` activates the app only for a window that is already on screen. Activate it with AppKit as well (M5).
 - **The app's menu on macOS** holds the About and Quit of the window in front only, so every window's menu bar needs both actions (M5).
 - **Tab names** are cut by the macOS style, which asks for a tab narrower than it then needs, by 16 points beside an icon. `AppStyle` adds what is missing (M5).
+- **Qt does not tell that the user hid the app** with Cmd+H (macOS 27.3, Qt 6.10.3): the state of the application becomes `Qt::ApplicationInactive`, never `Qt::ApplicationHidden`, and its windows still count as visible. `desktop::whenAppHides()` asks AppKit.
 - **`grab()` of a window with a unified toolbar** is see-through on macOS, so draw it over the window's colour (M5).
 - **A refused `GET` goes unnoticed over plain HTTP** on macOS 27.3 with Qt 6.10.3 (M6). When Qt asks the refused socket again, the system says that it is already connected. `QTcpSocket` then reports `connected` and an error right after it, and `QNetworkAccessManager` nothing at all: a request without a time limit waits for ever. Give every request one. A refused `POST` is told, as is anything over TLS, though there as a failed handshake (M8).
 - **`QProcess` can miss the end of a child that was frozen** on macOS (M3, Qt 6.10.3). It happens when another child ends while this one is stopped by `SIGSTOP`. Freeze only programs that are nobody's children.

@@ -13,9 +13,28 @@
 #include <QMenu>
 #include <QMimeData>
 #include <QMouseEvent>
+#include <QPainter>
+#include <QStyleOptionTab>
+
+#include <utility>
 
 namespace highraven
 {
+
+namespace
+{
+
+// What the tab of a page holds, where that of a dashboard holds its ID as a text.
+struct PageId {
+    QString id;
+};
+
+constexpr int separatorGap = 12;
+constexpr int separatorInset = 7;
+constexpr int separatorAlpha = 90;
+constexpr int widestTitle = 180; // of a page, which can be a sentence
+
+} // namespace
 
 DashboardTabBar::DashboardTabBar(QWidget *parent) : QTabBar(parent)
 {
@@ -44,15 +63,24 @@ int DashboardTabBar::insertDashboard(int index, const Dashboard &dashboard)
     setTabData(at, dashboard.id);
     showDetails(at, dashboard);
     blockSignals(blocked);
+    updateSeparator();
     return at;
 }
 
+namespace
+{
+
+// An & in a name is no shortcut.
+QString plainTabText(QString text)
+{
+    return text.replace(QLatin1Char('&'), QLatin1String("&&"));
+}
+
+} // namespace
+
 void DashboardTabBar::showDetails(int index, const Dashboard &dashboard)
 {
-    // An & in a name is no shortcut.
-    QString text = dashboard.name;
-    text.replace(QLatin1Char('&'), QLatin1String("&&"));
-    setTabText(index, text);
+    setTabText(index, plainTabText(dashboard.name));
     setTabToolTip(index, dialogs::plainToolTip(dashboard.name));
     setTabIcon(index, icons::colourDot(QColor(dashboard.colour)));
 }
@@ -74,9 +102,122 @@ int DashboardTabBar::indexOf(const QString &dashboard) const
 QStringList DashboardTabBar::dashboards() const
 {
     QStringList ids;
-    for (int i = 0; i < count(); ++i)
-        ids << dashboardAt(i);
+    for (int i = 0; i < count(); ++i) {
+        if (const QString id = dashboardAt(i); !id.isEmpty())
+            ids << id;
+    }
     return ids;
+}
+
+int DashboardTabBar::addPage(const QString &id)
+{
+    const bool blocked = blockSignals(true); // until the tab knows its page
+    const int at = addTab(QString());
+    setTabData(at, QVariant::fromValue(PageId{id}));
+    blockSignals(blocked);
+    updateSeparator();
+    return at;
+}
+
+void DashboardTabBar::showPageDetails(int index, const QString &title, const QIcon &icon)
+{
+    // Cut here, as the style cuts the text of a tab that is narrower than it asked for at both
+    // ends.
+    setTabText(index, plainTabText(fontMetrics().elidedText(title, Qt::ElideRight, widestTitle)));
+    setTabToolTip(index, dialogs::plainToolTip(title));
+    setTabIcon(index, icon);
+}
+
+QString DashboardTabBar::pageAt(int index) const
+{
+    return tabData(index).value<PageId>().id;
+}
+
+int DashboardTabBar::indexOfPage(const QString &id) const
+{
+    for (int i = 0; i < count(); ++i) {
+        if (!id.isEmpty() && pageAt(i) == id)
+            return i;
+    }
+    return -1;
+}
+
+QStringList DashboardTabBar::pages() const
+{
+    QStringList ids;
+    for (int i = 0; i < count(); ++i) {
+        if (const QString id = pageAt(i); !id.isEmpty())
+            ids << id;
+    }
+    return ids;
+}
+
+bool DashboardTabBar::startsPages(int index) const
+{
+    return index > 0 && !pageAt(index).isEmpty() && pageAt(index - 1).isEmpty();
+}
+
+// The line is after the TabStrip of Mirante Pages: the first page's tab is wider, and is drawn
+// right of the gap.
+QSize DashboardTabBar::tabSizeHint(int index) const
+{
+    QSize size = QTabBar::tabSizeHint(index);
+    if (startsPages(index))
+        size.rwidth() += separatorGap;
+    return size;
+}
+
+void DashboardTabBar::initStyleOption(QStyleOptionTab *option, int tabIndex) const
+{
+    QTabBar::initStyleOption(option, tabIndex);
+    if (startsPages(tabIndex))
+        option->rect.setLeft(option->rect.left() + separatorGap);
+}
+
+// Lays the tabs out again when the line is left of another one: a tab keeps its width otherwise.
+void DashboardTabBar::updateSeparator()
+{
+    int at = -1;
+    for (int i = 0; i < count() && at < 0; ++i) {
+        if (startsPages(i))
+            at = i;
+    }
+    if (std::exchange(m_separatorAt, at) != at)
+        setElideMode(elideMode());
+}
+
+void DashboardTabBar::tabRemoved(int index)
+{
+    QTabBar::tabRemoved(index);
+    updateSeparator();
+}
+
+void DashboardTabBar::paintEvent(QPaintEvent *event)
+{
+    QTabBar::paintEvent(event);
+    if (m_separatorAt < 0)
+        return;
+    const QRect tab = tabRect(m_separatorAt);
+    QColor line = palette().color(QPalette::WindowText);
+    line.setAlpha(separatorAlpha);
+    QPainter painter(this);
+    painter.setPen(line);
+    const int x = tab.left() + separatorGap / 2;
+    painter.drawLine(x, tab.top() + separatorInset, x, tab.bottom() - separatorInset);
+}
+
+// A tab that was let go on the wrong side of the line goes back to its own.
+void DashboardTabBar::putPagesLast()
+{
+    int place = 0;
+    for (int i = 0; i < count(); ++i) {
+        if (!pageAt(i).isEmpty())
+            continue;
+        if (i != place)
+            moveTab(i, place);
+        ++place;
+    }
+    updateSeparator();
 }
 
 // Room for the scroll buttons and a little of a tab, but never more than all of the tabs take.
@@ -97,13 +238,15 @@ void DashboardTabBar::mouseReleaseEvent(QMouseEvent *event)
         return;
     }
     QTabBar::mouseReleaseEvent(event);
+    putPagesLast();
 }
 
 void DashboardTabBar::mouseDoubleClickEvent(QMouseEvent *event)
 {
     const int index = tabAt(event->position().toPoint());
     if (event->button() == Qt::LeftButton && index >= 0) {
-        emit detailsRequested(index);
+        if (!dashboardAt(index).isEmpty())
+            emit detailsRequested(index);
         return;
     }
     QTabBar::mouseDoubleClickEvent(event);
@@ -130,7 +273,11 @@ void DashboardTabBar::contextMenuEvent(QContextMenuEvent *event)
     };
     add(tr("New Dashboard"), &DashboardTabBar::newRequested);
     add(tr("New Standard Dashboard"), &DashboardTabBar::newStandardRequested);
-    if (index >= 0) {
+    if (!pageAt(index).isEmpty()) {
+        menu->addSeparator();
+        emit pageMenuWanted(index, menu);
+        add(tr("Close Tab"), &DashboardTabBar::tabCloseRequested);
+    } else if (index >= 0) {
         menu->addSeparator();
         add(tr("Edit Dashboard..."), &DashboardTabBar::detailsRequested);
         if (m_isFilterable)
@@ -154,7 +301,9 @@ void DashboardTabBar::dragEnterEvent(QDragEnterEvent *event)
 void DashboardTabBar::dragMoveEvent(QDragMoveEvent *event)
 {
     event->ignore(); // nothing drops here
-    const int index = tabAt(event->position().toPoint());
+    int index = tabAt(event->position().toPoint());
+    if (dashboardAt(index).isEmpty()) // a page takes no panel
+        index = -1;
     if (index == m_held && (m_open.isActive() || index == currentIndex()))
         return;
     m_held = index;

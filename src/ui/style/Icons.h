@@ -30,6 +30,7 @@ enum class Icon {
     FilterOn,
     Back,
     Forward,
+    Reload,
     // The commands of the toolbar
     Search,
     Pause,

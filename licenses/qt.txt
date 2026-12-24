@@ -6,3 +6,8 @@ to the GNU General Public License version 3 (the file LICENSE). Its text is at
 https://www.gnu.org/licenses/lgpl-3.0.html, and Qt's source code at
 https://download.qt.io/archive/qt/6.10/6.10.3/. The libraries are files of their own, so they can be
 replaced by others that were built from it.
+
+The packages for Windows and macOS also hold Qt WebEngine, which shows the web pages of sessions. It is
+under the same license, and contains Chromium (https://www.chromium.org), the work of The Chromium
+Authors and of many other projects, under the licenses that https://doc.qt.io/qt-6.10/qtwebengine-licensing.html
+lists.

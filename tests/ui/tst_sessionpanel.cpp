@@ -145,6 +145,28 @@ private slots:
                      QStringLiteral("Open in Claude (work)"));
     }
 
+    void opensItsPageHere()
+    {
+        Event open = one->turn(live->now());
+        open.open = OpenLinks{"https://claude.ai/code/session_01AB", {}, {}};
+        live->board().apply({open});
+        start();
+        // Only in a program that can.
+        QVERIFY(!menuOf("First")->findChild<QAction *>("openHere"));
+        live->data().setShowsPages(true);
+        QVERIFY(!menuOf("Second")->findChild<QAction *>("openHere")); // has no page
+        QSignalSpy wanted(&live->data(), &CollectorData::pageWanted);
+        const auto menu = menuOf("First");
+        auto *item = menu->findChild<QAction *>("openHere");
+        QVERIFY(item);
+        QCOMPARE(item->text(), QStringLiteral("Open in High Raven"));
+        UrlSink sink;
+        item->trigger();
+        QCOMPARE(wanted.size(), 1);
+        QCOMPARE(wanted.first().first().value<Session>().open.web, open.open->web);
+        QVERIFY(sink.opened.isEmpty());
+    }
+
     void middleClickOpensItInItsApp()
     {
         Event open = one->turn(live->now());

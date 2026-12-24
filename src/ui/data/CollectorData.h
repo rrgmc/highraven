@@ -74,6 +74,10 @@ public:
     // Whether they have the titles on a line of their own, under the statuses. From there too.
     void setTitlesBelow(bool areBelow);
     bool areTitlesBelow() const { return m_titlesBelow; }
+    // Whether this program can show a session's page in a tab of the main window, when
+    // pageWanted() asks.
+    void setShowsPages(bool shows) { m_showsPages = shows; }
+    bool showsPages() const { return m_showsPages; }
     // The colours of the groups, in every session list. From there too, and the lists change them.
     void setGroupColours(const GroupColours &colours);
     const GroupColours &groupColours() const { return m_groupColours; }
@@ -146,6 +150,8 @@ signals:
     void groupColoursChanged();
     void foldsBranchesChanged();
     void commandFailed(const QString &message);
+    // The user wants the page of a session in a tab of this program (web/SessionPages.h).
+    void pageWanted(const Session &session);
     // The user wants the terminal of a session in front (ui/sessions/TerminalShower.h).
     void terminalWanted(const QString &session);
     // That went wrong, or only in part.
@@ -176,6 +182,7 @@ private:
     SessionFilter m_quickFilter;
     SymbolLook m_symbolLook;
     bool m_titlesBelow = false;
+    bool m_showsPages = false;
     GroupColours m_groupColours;
     bool m_foldsBranches = false;
     Categories m_categories;

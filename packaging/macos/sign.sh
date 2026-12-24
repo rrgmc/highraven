@@ -21,6 +21,13 @@ sign() {
 find "$APP/Contents/PlugIns" -type f -name '*.dylib' | while read -r file; do sign "$file"; done
 find "$APP/Contents/Frameworks" -maxdepth 1 -type f -name '*.dylib' |
     while read -r file; do sign "$file"; done
+# The process that runs the web pages, which only the UI has. Chromium needs more than the app may do.
+PAGES="$APP/Contents/Frameworks/QtWebEngineCore.framework/Versions/A/Helpers/QtWebEngineProcess.app"
+if [ -d "$PAGES" ]; then
+    # shellcheck disable=SC2086 # several options
+    codesign --force $OPTIONS --entitlements "$(dirname "$0")/webengine.entitlements" \
+        --sign "$IDENTITY" "$PAGES"
+fi
 find "$APP/Contents/Frameworks" -maxdepth 1 -type d -name '*.framework' |
     while read -r folder; do sign "$folder"; done
 MAIN=$(/usr/libexec/PlistBuddy -c "Print :CFBundleExecutable" "$APP/Contents/Info.plist")

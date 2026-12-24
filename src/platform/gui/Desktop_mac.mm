@@ -318,6 +318,26 @@ void setDockCounts(int left, int right)
     applyDockCounts();
 }
 
+void whenAppHides(QObject *context, std::function<void(bool isHidden)> changed)
+{
+    NSNotificationCenter *center = NSNotificationCenter.defaultCenter;
+    const auto follow = [&](NSNotificationName name, bool isHidden) {
+        // Its own copy: a block keeps what is captured here by reference as a reference.
+        const std::function<void(bool)> tell = changed;
+        const id observer = [center addObserverForName:name
+                                                object:nil
+                                                 queue:nil
+                                            usingBlock:^(NSNotification *) {
+                                                tell(isHidden);
+                                            }];
+        QObject::connect(context, &QObject::destroyed, [observer] {
+            [NSNotificationCenter.defaultCenter removeObserver:observer];
+        });
+    };
+    follow(NSApplicationDidHideNotification, true);
+    follow(NSApplicationDidUnhideNotification, false);
+}
+
 void whenReopened(std::function<void()> show)
 {
     static HighravenReopenHandler *handler = nil;
