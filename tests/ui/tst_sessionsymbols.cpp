@@ -1,24 +1,19 @@
 // What a list shows of each session, and where: the state and the status as labels or as symbols
-// alone, and the title beside them or below, which the settings of the program say, and the context
-// and the times, which those of the list say.
-#include "../platform_gui/FakeHotkey.h"
-#include "../tray/FakeTrayPlace.h"
+// alone, the title beside them or below, the context and the times: what its layout says.
 #include "SessionPanelFixture.h"
 #include "platform/core/AppPaths.h"
-#include "platform/core/Autostart.h"
 #include "ui/MainWindow.h"
-#include "ui/SettingsDialog.h"
-#include "ui/UiSettings.h"
+#include "ui/dashboard/DashboardStore.h"
 #include "ui/data/Texts.h"
 #include "ui/rows/RowDelegate.h"
 #include "ui/rows/SessionParts.h"
 #include "ui/sessions/FilterForm.h"
 #include "ui/sessions/ValueChip.h"
 
-#include <QCheckBox>
-#include <QDialogButtonBox>
+#include <QDir>
+#include <QFile>
 #include <QJsonArray>
-#include <QPushButton>
+#include <QJsonDocument>
 #include <QTemporaryDir>
 
 #include <algorithm>
@@ -32,6 +27,7 @@ class SessionSymbolsTest : public SessionPanelFixture
 
     using Kind = SessionStatus::Kind;
     using Reason = SessionStatus::Reason;
+    using Mark = SessionLook::Mark;
 
 private slots:
     void labelsOrSymbols()
@@ -46,14 +42,14 @@ private slots:
         QCOMPARE(labels(), (QStringList{"Working", "PR blocked"}));
         QVERIFY(symbols().empty());
 
-        live->data().setSymbolLook({.state = true});
+        useLook(live->data(), {.state = Mark::Symbol});
         QCOMPARE(labels(), QStringList{"PR blocked"});
         QCOMPARE(symbols().size(), size_t(1));
         QCOMPARE(symbols()[0].symbol, Symbol::Circle);
         QCOMPARE(symbols()[0].colour, colourOf(SessionState::Working));
         QVERIFY(symbols()[0].toolTip.startsWith("Working"));
 
-        live->data().setSymbolLook({.status = true});
+        useLook(live->data(), {.status = Mark::Symbol});
         QCOMPARE(labels(), QStringList{"Working"});
         QCOMPARE(symbols().size(), size_t(1));
         QCOMPARE(symbols()[0].symbol, Symbol::Square);
@@ -66,7 +62,7 @@ private slots:
         session.statusAfterWork.reset();
         QCOMPARE(labels(), QStringList{"Idle"});
         QVERIFY(!symbols()[0].isOutline);
-        live->data().setSymbolLook({.state = true, .status = true});
+        useLook(live->data(), {.state = Mark::Symbol, .status = Mark::Symbol});
         QCOMPARE(labels(), QStringList());
         QCOMPARE(symbols().size(), size_t(2));
         QCOMPARE(symbols()[0].symbol, Symbol::Circle);
@@ -90,13 +86,13 @@ private slots:
         session.state = SessionState::Ready;
         session.status = {Kind::PullBlocked, Reason::Conflict, {}, {}};
         QCOMPARE(order(), (QStringList{"PR blocked", "Idle"}));
-        live->data().setSymbolLook({.state = true});
+        useLook(live->data(), {.state = Mark::Symbol});
         QCOMPARE(order(), (QStringList{"circle", "PR blocked"}));
-        live->data().setSymbolLook({.status = true});
+        useLook(live->data(), {.status = Mark::Symbol});
         QCOMPARE(order(), (QStringList{"square", "Idle"}));
-        live->data().setSymbolLook({.state = true, .status = true});
+        useLook(live->data(), {.state = Mark::Symbol, .status = Mark::Symbol});
         QCOMPARE(order(), (QStringList{"circle", "square"}));
-        live->data().setSymbolLook({});
+        useLook(live->data(), {});
         QCOMPARE(order(500), (QStringList{"circle", "PR blocked"})); // narrow
 
         // What waits beside the work, too.
@@ -104,40 +100,57 @@ private slots:
         session.statusAfterWork = session.status;
         session.status = {Kind::Working, Reason::None, {}, {}};
         QCOMPARE(order(), (QStringList{"Working", "PR blocked"}));
-        live->data().setSymbolLook({.state = true});
+        useLook(live->data(), {.state = Mark::Symbol});
         QCOMPARE(order(), (QStringList{"circle", "PR blocked"}));
-        live->data().setSymbolLook({.status = true});
+        useLook(live->data(), {.status = Mark::Symbol});
         QCOMPARE(order(), (QStringList{"square", "Working"}));
-        live->data().setSymbolLook({.state = true, .status = true});
+        useLook(live->data(), {.state = Mark::Symbol, .status = Mark::Symbol});
         QCOMPARE(order(), (QStringList{"circle", "square"}));
     }
 
-    // A list can have its own, whatever the settings of the app say.
-    void ofOneList()
+    // Each list has its own layout, and a change of one shows in every list that has it.
+    void ofEachList()
     {
         start({{"group", QJsonArray()}});
         session = live->data().find(two->key())->session;
         session.state = SessionState::Ready;
         session.status = {Kind::PullBlocked, Reason::Conflict, {}, {}};
-        const auto have = [this](const QJsonObject &own) {
-            QJsonObject settings = own;
-            settings.insert("group", QJsonArray());
-            sessions()->setSettings(settings);
+        SessionLayoutSet set;
+        const QString calm = set.add("Calm", {.status = Mark::Symbol});
+        live->data().layouts().change(set);
+        const auto second = live->make("sessions", {{"layout", calm}, {"group", QJsonArray()}});
+        const auto third = live->make("sessions", {{"group", QJsonArray()}});
+        const auto heightIn = [&](const PanelWidget &other) {
+            const auto *view = other.findChild<RowListView *>("sessionList");
+            const auto *delegate = qobject_cast<RowDelegate *>(view->itemDelegate());
+            return delegate->heightOf(indexOf(view, "Second"), 1400, delegate->styleOf(*view));
         };
-        have({{"status_as_square", true}});
+        for (PanelWidget *other : {second.get(), third.get()}) {
+            other->resize(1400, 400);
+            other->show();
+            QVERIFY(QTest::qWaitForWindowExposed(other));
+        }
+        QCOMPARE(labels(), (QStringList{"PR blocked", "Idle"})); // the default is Full
+        sessions()->setSettings({{"layout", calm}, {"group", QJsonArray()}});
         QCOMPARE(labels(), QStringList{"Idle"});
         QCOMPARE(symbols()[0].symbol, Symbol::Square);
-        have({{"state_as_circle", true}});
-        QCOMPARE(labels(), QStringList{"PR blocked"});
-        QCOMPARE(symbols()[0].symbol, Symbol::Circle);
+        const int height = heightAt(1400);
+        QCOMPARE(heightIn(*second), height);
+        QCOMPARE(heightIn(*third), height);
 
-        live->data().setSymbolLook({.state = true, .status = true});
-        have({{"status_as_square", false}});
+        set.setLook(calm, {.state = Mark::Symbol, .title = SessionLook::Title::Below});
+        live->data().layouts().change(set);
         QCOMPARE(labels(), QStringList{"PR blocked"});
-        have({{"state_as_circle", false}, {"status_as_square", false}});
+        QVERIFY(heightAt(1400) > height);
+        QCOMPARE(heightIn(*second), heightAt(1400));
+        QCOMPARE(heightIn(*third), height);
+
+        // Without it, the default.
+        set.remove(calm);
+        live->data().layouts().change(set);
         QCOMPARE(labels(), (QStringList{"PR blocked", "Idle"}));
-        have({});
-        QCOMPARE(labels(), QStringList());
+        QCOMPARE(heightIn(*second), height);
+        QCOMPARE(panel->settings().value("layout").toString(), calm);
     }
 
     // A guess has a broken outline, as its label has.
@@ -148,7 +161,7 @@ private slots:
         session.state = SessionState::NeedsInput;
         session.status = {Kind::NeedsYou, Reason::None, {}, {}};
         session.stateConfidence = Confidence::Inferred;
-        live->data().setSymbolLook({.state = true});
+        useLook(live->data(), {.state = Mark::Symbol});
         QCOMPARE(labels(), QStringList());
         QCOMPARE(symbols()[0].symbol, Symbol::Circle);
         QVERIFY(symbols()[0].isGuess && symbols()[0].isOutline);
@@ -183,7 +196,7 @@ private slots:
             QVERIFY(beside.rect.left() > part(width, {}).rect.left());
             const int height = heightAt(width);
 
-            live->data().setTitlesBelow(true);
+            useLook(live->data(), {.title = SessionLook::Title::Below});
             session.statusAfterWork = SessionStatus{
                 Kind::PullBlocked, Reason::Conflict, "https://github.com/example/shop/pull/7", {}};
             const RowPart status = part(width, {}); // the first of all
@@ -199,12 +212,13 @@ private slots:
                 QVERIFY(heightAt(width) > height);
 
             session.statusAfterWork.reset();
-            live->data().setTitlesBelow(false);
+            useLook(live->data(), {});
             QCOMPARE(part(width, "Second").rect, beside.rect);
         }
     }
 
-    // The rows get their new places at once, from the settings of the app and from the list's own.
+    // The rows get their new places at once, when the layout changes and when the list gets
+    // another.
     void placesOfTheRows()
     {
         start({{"group", QJsonArray()}});
@@ -219,17 +233,18 @@ private slots:
         };
         QTRY_COMPARE(second(), first());
         const int beside = second();
-        live->data().setTitlesBelow(true);
+        useLook(live->data(), {.title = SessionLook::Title::Below});
         QCOMPARE(second(), first());
         QVERIFY(second() > beside);
-        // The list's own goes before.
-        sessions()->setSettings({{"group", QJsonArray()}, {"title_below", false}});
+        SessionLayoutSet set = live->data().layouts().set();
+        const QString own = set.add("Own", {});
+        live->data().layouts().change(set);
+        sessions()->setSettings({{"group", QJsonArray()}, {"layout", own}});
         QCOMPARE(second(), beside);
-        live->data().setTitlesBelow(false);
-        sessions()->setSettings({{"group", QJsonArray()}, {"title_below", true}});
+        sessions()->setSettings({{"group", QJsonArray()}});
         QCOMPARE(second(), first());
         QVERIFY(second() > beside);
-        sessions()->setSettings({{"group", QJsonArray()}});
+        useLook(live->data(), {});
         QCOMPARE(second(), beside);
     }
 
@@ -270,58 +285,61 @@ private slots:
                        (hasMeter == context || (context && width < 600)) &&
                        shown.contains("25 min") == times && shown.contains(age) == times;
             };
-            sessions()->setSettings({{"group", QJsonArray()}});
+            useLook(live->data(), {});
             QVERIFY(shows(true, true));
-            sessions()->setSettings({{"group", QJsonArray()}, {"context", false}});
+            useLook(live->data(), {.context = SessionLook::Context::Hidden});
             QVERIFY(shows(false, true));
-            sessions()->setSettings({{"group", QJsonArray()}, {"times", false}});
+            useLook(live->data(), {.times = false});
             QVERIFY(shows(true, false));
-            sessions()->setSettings(
-                {{"group", QJsonArray()}, {"context", false}, {"times", false}});
+            useLook(live->data(), {.context = SessionLook::Context::Hidden, .times = false});
             QVERIFY(shows(false, false));
         }
     }
 
-    // Saved, and used at once in the lists of every dashboard.
-    void theSettings()
+    // What an older version had in File > Settings and in its lists is converted at the first
+    // start, once.
+    void afterTheUpdate()
     {
         const QTemporaryDir folder;
         const AppPaths paths(folder.path());
-        FakeTrayPlace place;
-        FakeHotkeys keys;
-        FakeHotkeys nextKeys;
+        QVERIFY(QDir(folder.path()).mkpath("ui/dashboards"));
+        const auto write = [&folder](const QString &name, const QByteArray &content) {
+            QFile file(folder.filePath(name));
+            return file.open(QIODevice::WriteOnly) && file.write(content) == content.size();
+        };
+        QVERIFY(write("ui/config.json", R"({"stateAsCircle": true, "titlesBelow": true})"));
+        Dashboard old;
+        old.name = "Main";
+        old.layout.panel = Panel{};
+        old.layout.panel->id = "list";
+        old.layout.panel->type = "sessions";
+        old.layout.panel->settings = {{"title_below", false}};
+        QVERIFY(write("ui/dashboards/main.json", QJsonDocument(dashboardToJson(old)).toJson()));
         const auto open = [&] {
             auto window = std::make_unique<MainWindow>(paths, live->panels.registry, &live->data());
-            window->useTray(place.place(), keys.hotkey(), nextKeys.hotkey());
             window->start();
             return window;
         };
+        const SessionLayoutSet &set = live->data().layouts().set();
+        const auto settings = [](const MainWindow &window) {
+            return window.store().find("main")->layout.panel->settings;
+        };
         auto window = open();
-        QCOMPARE(live->data().symbolLook(), SymbolLook());
-        inDialog("settingsDialog", [](QWidget *dialog) {
-            dialog->findChild<QCheckBox *>("stateAsCircle")->click();
-            dialog->findChild<QCheckBox *>("titlesBelow")->click();
-            dialog->findChild<QDialogButtonBox *>()->button(QDialogButtonBox::Ok)->click();
-        });
-        window->showSettings();
-        QCOMPARE(live->data().symbolLook(), (SymbolLook{.state = true}));
-        QVERIFY(live->data().areTitlesBelow());
-        window.reset();
+        const SessionLook inSettings{.state = Mark::Symbol, .title = SessionLook::Title::Below};
+        QCOMPARE(set.standard().look, inSettings);
+        const QString own = settings(*window).value("layout").toString();
+        QCOMPARE(set.find(own)->look, (SessionLook{.state = Mark::Symbol}));
+        QCOMPARE(set.find(own)->name, "Main");
 
-        live->data().setSymbolLook({});
-        live->data().setTitlesBelow(false);
+        // The next start leaves what was changed since.
+        SessionLayoutSet changed = set;
+        changed.setDefault("full");
+        live->data().layouts().change(changed);
+        window.reset();
         window = open();
-        QVERIFY(live->data().areTitlesBelow());
-        QCOMPARE(live->data().symbolLook(), (SymbolLook{.state = true}));
-        bool isRead = false;
-        inDialog("settingsDialog", [&isRead](QWidget *dialog) {
-            isRead = dialog->findChild<QCheckBox *>("stateAsCircle")->isChecked() &&
-                     dialog->findChild<QCheckBox *>("titlesBelow")->isChecked() &&
-                     !dialog->findChild<QCheckBox *>("statusAsSquare")->isChecked();
-            dialog->findChild<QDialogButtonBox *>()->button(QDialogButtonBox::Cancel)->click();
-        });
-        window->showSettings();
-        QVERIFY(isRead);
+        QCOMPARE(set.standard().id, "full");
+        QCOMPARE(set.layouts().size(), changed.layouts().size());
+        QCOMPARE(settings(*window).value("layout").toString(), own);
         window.reset();
     }
 

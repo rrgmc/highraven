@@ -1,6 +1,7 @@
 #pragma once
 
-#include "ui/data/SessionListModel.h"
+#include "protocol/Session.h"
+#include "ui/data/SessionLook.h"
 #include "ui/rows/SessionParts.h"
 
 #include <optional>
@@ -36,16 +37,17 @@ namespace sessionlines
 
 inline constexpr int kPadding = 4; // above and below the lines
 
-std::vector<SessionLine> linesOf(const SessionRow &row, bool isTitleBelow, bool isNarrow, Time now);
+std::vector<SessionLine> linesOf(const Session &session, const SessionLook &look, bool isNarrow,
+                                 Time now);
 int heightOf(const SessionLine &line, const RowStyle &style);
 int heightOf(const std::vector<SessionLine> &lines, const RowStyle &style); // of the whole row
 
 // What more than the lines themselves goes by.
-// Its line of progress, unless the list hides it.
-std::optional<ShownProgress> progressOf(const SessionRow &row);
-SessionParts::Repos reposOf(const SessionRow &row);
+// Its line of progress, unless the look hides it.
+std::optional<ShownProgress> progressOf(const Session &session, const SessionLook &look);
+SessionParts::Repos reposOf(const SessionLook &look);
 // Its pull requests are beside the title when they have no line to be in.
-bool hasPullsBeside(const SessionRow &row);
+bool hasPullsBeside(const SessionLook &look);
 
 } // namespace sessionlines
 

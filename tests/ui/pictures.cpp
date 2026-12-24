@@ -66,6 +66,7 @@
 #include "ui/sessions/PillsDialog.h"
 #include "ui/sessions/SessionCommands.h"
 #include "ui/sessions/SessionDetails.h"
+#include "ui/sessions/SessionLayoutsDialog.h"
 #include "watcher/ClaudeHooks.h"
 #include "watcher/Watcher.h"
 
@@ -471,7 +472,9 @@ struct Pictures {
         }
         window.putBack(second);
 
-        DashboardsDialog dialog(store, [&](const QString &id) { return id != second; }, &window);
+        DashboardsDialog dialog(
+            store, [&](const QString &id) { return id != second; },
+            &window);
         dialog.show();
         take(dialog, "all-dashboards");
         dialog.hide();
@@ -527,7 +530,7 @@ struct Pictures {
             return feed && feed->model()->rowCount() > 10;
         });
         take(window, "sessions");
-        coloursAndDetails(window);
+        coloursAndDetails(window, panels);
         PillLooks looks;
         for (const SessionPointer &known : panels.data.sessions().values()) {
             const Session &of = known->session;
@@ -601,12 +604,12 @@ struct Pictures {
             popup->close();
         }
         auto *panel = window.findChild<SessionListPanel *>();
-        panel->setSettings({{"group", QJsonArray{"category", "state"}}, {"summaries", false}});
+        testing::useLook(panels.data, {.summary = false});
+        panel->setSettings({{"group", QJsonArray{"category", "state"}}});
         take(window, "sessions-by-category");
-        panel->setSettings({{"group", QJsonArray()},
-                            {"summaries", false},
-                            {"repositories", false},
-                            {"pulls", true}});
+        testing::useLook(panels.data,
+                         {.summary = false, .repositories = SessionLook::Repositories::Hidden});
+        panel->setSettings({{"group", QJsonArray()}});
         take(window, "sessions-pulls-beside");
         // Less and less room for the numbers, and then for the pills.
         for (const int width : {1220, 1070, 950}) {
@@ -616,9 +619,10 @@ struct Pictures {
         window.resize(560, 800);
         take(window, "sessions-pulls-beside-narrow");
         window.resize(1500, 900);
-        panel->setSettings(
-            {{"group", QJsonArray{"status"}}, {"order", "status"}, {"summaries", false}});
+        testing::useLook(panels.data, {.summary = false});
+        panel->setSettings({{"group", QJsonArray{"status"}}, {"order", "status"}});
         take(window, "sessions-by-status");
+        testing::useLook(panels.data, {});
         panel->setSettings(
             {{"group", QJsonArray()},
              {"order", "title"},
@@ -696,6 +700,19 @@ struct Pictures {
         form.resize(380, 620);
         take(form, "filter-form-narrow");
         form.hide();
+        {
+            SessionLayoutSet layouts;
+            const QString calm = layouts.add("Calm", {.summary = false});
+            layouts.setDefault(calm);
+            SessionLayoutsDialog all(layouts, calm, &window);
+            all.show();
+            take(all, "session-layouts");
+            all.hide();
+            SessionLayoutsDialog full(layouts, "full", &window);
+            full.show();
+            take(full, "session-layouts-built-in");
+            full.hide();
+        }
         PanelSettingsDialog lines(panels.data, FilterSettings(),
                                   {GroupLevel::Machine, GroupLevel::Account}, &window);
         lines.show();
@@ -882,7 +899,7 @@ struct Pictures {
     // A list of tasks that is fresh, old, and may be out of date after a compaction, in the details
     // window and in the session list.
     // The backgrounds of the rows, and the details beside the list and over it.
-    void coloursAndDetails(MainWindow &window) const
+    void coloursAndDetails(MainWindow &window, testing::RealPanels &panels) const
     {
         auto *panel = window.findChild<SessionListPanel *>();
         const QJsonObject original = panel->settings();
@@ -895,12 +912,13 @@ struct Pictures {
                             {"order", "title"},
                             {"group_colouring", "one"},
                             {"group_colour", "#8b5cf6"},
-                            {"stripes", true},
                             {"details_beside", true}});
+        testing::useLook(panels.data, {.stripes = true});
         panel->showSession("claude:checkout");
         take(window, "sessions-details-beside");
         window.resize(900, 700);
         take(window, "sessions-details-over");
+        testing::useLook(panels.data, {});
         panel->setSettings(original);
         window.resize(size);
         settle();
@@ -974,22 +992,26 @@ struct Pictures {
             session.statusAfterWork.reset();
         });
         auto *panel = window.findChild<SessionListPanel *>();
-        panel->setSettings({{"group", QJsonArray()}, {"summaries", false}});
+        using Mark = SessionLook::Mark;
+        panel->setSettings({{"group", QJsonArray()}});
+        testing::useLook(panels.data, {.summary = false});
         take(window, "sessions-second-status");
-        panels.data.setTitlesBelow(true);
+        testing::useLook(panels.data, {.title = SessionLook::Title::Below, .summary = false});
         take(window, "sessions-title-below");
         window.resize(560, 800);
         take(window, "sessions-title-below-narrow");
-        panels.data.setTitlesBelow(false);
+        testing::useLook(panels.data, {.summary = false});
         take(window, "sessions-second-status-narrow");
-        panels.data.setSymbolLook({.state = true, .status = true});
+        testing::useLook(panels.data,
+                         {.state = Mark::Symbol, .status = Mark::Symbol, .summary = false});
         take(window, "sessions-symbols-narrow");
         window.resize(1200, 760);
         take(window, "sessions-symbols");
-        panels.data.setSymbolLook({.state = true});
-        panel->setSettings({{"group", QJsonArray()}, {"context", false}, {"times", false}});
+        testing::useLook(
+            panels.data,
+            {.state = Mark::Symbol, .context = SessionLook::Context::Hidden, .times = false});
         take(window, "sessions-state-symbols-no-numbers");
-        panels.data.setSymbolLook({});
+        testing::useLook(panels.data, {});
         SessionDetails *details = panels.windows.open("claude:prices");
         wait(
             [&] { return details->findChild<RowListView *>("timeline")->model()->rowCount() > 1; });

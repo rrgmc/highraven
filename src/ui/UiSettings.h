@@ -4,7 +4,7 @@
 #include "ui/PageLimits.h"
 #include "ui/data/GroupColours.h"
 #include "ui/data/LinkTemplates.h"
-#include "ui/data/SymbolLook.h"
+#include "ui/data/SessionLook.h"
 
 #include <QKeySequence>
 #include <QString>
@@ -20,8 +20,6 @@ struct UiSettings {
     bool minimiseToTray = false; // a minimised window leaves the taskbar or the Dock
     QKeySequence globalKey = {}; // shows or hides the app from any program
     QKeySequence nextKey = {};   // goes to the next session that needs the user, from there too
-    SymbolLook symbols = {};     // in every session list
-    bool titlesBelow = false;    // there too: the titles on a line of their own
     DockCounts dock = DockCounts::standard();
     bool checkForUpdates = true;      // at most once a day
     bool confirmCloseTab = true;      // of a dashboard in the main window
@@ -35,6 +33,8 @@ struct UiSettings {
 
     // The defaults when there is no file, or it cannot be read.
     static UiSettings load(const QString &file);
+    // What a version without session layouts had in that file for every list. It stays there.
+    static SessionLook oldSessionLook(const QString &file);
     // Keeps what else the file holds, such as the settings of a newer version.
     bool save(const QString &file, QString *error = nullptr) const;
 

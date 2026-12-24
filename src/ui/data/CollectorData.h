@@ -9,8 +9,8 @@
 #include "ui/data/ForgeDesk.h"
 #include "ui/data/GroupColours.h"
 #include "ui/data/LinkTemplates.h"
+#include "ui/data/SessionLayouts.h"
 #include "ui/data/SessionSearch.h"
-#include "ui/data/SymbolLook.h"
 
 #include <QHash>
 #include <QObject>
@@ -69,12 +69,9 @@ public:
     // its own settings say. For the whole program.
     void setFoldsBranches(bool folds);
     bool foldsBranches() const { return m_foldsBranches; }
-    // How every session list shows the states and the statuses, from the settings of the program.
-    void setSymbolLook(const SymbolLook &look);
-    const SymbolLook &symbolLook() const { return m_symbolLook; }
-    // Whether they have the titles on a line of their own, under the statuses. From there too.
-    void setTitlesBelow(bool areBelow);
-    bool areTitlesBelow() const { return m_titlesBelow; }
+    // How the sessions look in the lists, which each choose one of these.
+    SessionLayouts &layouts() { return m_layouts; }
+    const SessionLayouts &layouts() const { return m_layouts; }
     // Whether this program can show a session's page in a tab of the main window, when
     // pageWanted() asks.
     void setShowsPages(bool shows) { m_showsPages = shows; }
@@ -152,8 +149,6 @@ signals:
     void clockTicked();  // twice a minute: the ages have changed
     void searchChanged();
     void quickFilterChanged();
-    void symbolLookChanged();
-    void titlesBelowChanged();
     void linkTemplatesChanged();
     void groupColoursChanged();
     void foldsBranchesChanged();
@@ -188,8 +183,7 @@ private:
     QHash<QString, SessionPointer> m_sessions;
     SessionSearch m_search;
     SessionFilter m_quickFilter;
-    SymbolLook m_symbolLook;
-    bool m_titlesBelow = false;
+    SessionLayouts m_layouts;
     bool m_showsPages = false;
     LinkTemplates m_linkTemplates;
     bool m_middleClickCustom = true;

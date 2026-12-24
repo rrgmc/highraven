@@ -29,6 +29,7 @@ highraven_add_library(highraven_ui
     dashboard/DetachedWindow.cpp dashboard/DetachedWindow.h
     dashboard/EditBar.cpp dashboard/EditBar.h
     dashboard/LayoutEditor.cpp dashboard/LayoutEditor.h
+    dashboard/ListLayouts.cpp dashboard/ListLayouts.h
     dashboard/PageTabs.cpp dashboard/PageTabs.h
     dashboard/PanelCellFactory.cpp dashboard/PanelCellFactory.h
     dashboard/PanelTypeList.cpp dashboard/PanelTypeList.h

@@ -32,4 +32,12 @@ struct RealPanels {
     PanelRegistry registry;
 };
 
+// Every list that has chosen no layout looks like this.
+inline void useLook(CollectorData &data, const SessionLook &look)
+{
+    SessionLayoutSet set;
+    set.setDefault(set.withLook(look, QStringLiteral("Test")));
+    data.layouts().change(set);
+}
+
 } // namespace highraven::testing

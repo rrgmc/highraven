@@ -6,9 +6,11 @@
 #include "ui/rows/SessionDelegate.h"
 #include "ui/sessions/PanelSettingsDialog.h"
 #include "ui/sessions/SessionCommands.h"
+#include "ui/sessions/SessionLayoutsDialog.h"
 #include "ui/sessions/SessionSide.h"
 #include "ui/sessions/SessionWindows.h"
 
+#include <QActionGroup>
 #include <QGuiApplication>
 #include <QMenu>
 #include <QShortcut>
@@ -113,8 +115,7 @@ SessionListPanel::SessionListPanel(const PanelServices &services, QWidget *paren
     const auto repaint = [this] { m_view->viewport()->update(); };
     connect(&services.data, &CollectorData::clockTicked, m_view, &RowListView::showTimeAgain);
     connect(&services.data, &CollectorData::stateChanged, this, repaint);
-    connect(&services.data, &CollectorData::symbolLookChanged, this, repaint);
-    connect(&services.data, &CollectorData::titlesBelowChanged, m_view, &RowListView::placeAgain);
+    connect(m_model, &SessionListModel::lookChanged, m_view, &RowListView::placeAgain);
     connect(&services.data, &CollectorData::looksChanged, this, repaint);
     connect(&services.data, &CollectorData::groupColoursChanged, this, repaint);
     // One row can make the columns of all wider.
@@ -123,10 +124,7 @@ SessionListPanel::SessionListPanel(const PanelServices &services, QWidget *paren
 
 void SessionListPanel::setSettings(const QJsonObject &settings)
 {
-    const auto hadTitlesBelow = m_model->settings().titlesBelow;
     m_model->setSettings(SessionListSettings::fromJson(settings));
-    if (m_model->settings().titlesBelow != hadTitlesBelow)
-        m_view->placeAgain();
     m_view->viewport()->update(); // the colours are in no row
     if (!m_model->settings().detailsBeside)
         m_side->close();
@@ -150,6 +148,47 @@ void SessionListPanel::edit()
     PanelSettingsDialog dialog(collector(), m_model->settings(), window(), look());
     if (dialog.exec() == QDialog::Accepted)
         take(dialog, dialog.settings().toJson());
+}
+
+void SessionListPanel::fillCellMenu(QMenu *menu)
+{
+    const SessionLayoutSet &set = collector().layouts().set();
+    const QString chosen = m_model->settings().layout;
+    QMenu *all = menu->addMenu(tr("Session Layout"));
+    all->setObjectName(u"layouts"_s);
+    auto *group = new QActionGroup(all);
+    const auto add = [&](const QString &name, const QString &id, bool isChosen) {
+        QAction *action = all->addAction(QString(name).replace(u'&', "&&"_L1), this,
+                                         [this, id] { chooseLayout(id); });
+        action->setCheckable(true);
+        action->setChecked(isChosen);
+        action->setData(id);
+        group->addAction(action);
+    };
+    add(tr("Default (%1)").arg(set.standard().name), {}, !set.find(chosen));
+    for (const SessionLayout &layout : set.layouts())
+        add(layout.name, layout.id, layout.id == chosen);
+    all->addSeparator();
+    QAction *edit = all->addAction(tr("Edit Layouts..."));
+    edit->setObjectName(u"editLayouts"_s);
+    connect(
+        edit, &QAction::triggered, this,
+        [this] {
+            SessionLayouts &layouts = collector().layouts();
+            const QString used = layouts.set().used(m_model->settings().layout).id;
+            if (const QString made = SessionLayoutsDialog::edit(layouts, used, window());
+                !made.isEmpty())
+                chooseLayout(made);
+        },
+        Qt::QueuedConnection);
+}
+
+void SessionListPanel::chooseLayout(const QString &id)
+{
+    SessionListSettings settings = m_model->settings();
+    settings.layout = id;
+    m_model->setSettings(settings);
+    emit settingsChanged();
 }
 
 DataPanel::Message SessionListPanel::emptyMessage() const

@@ -29,7 +29,8 @@ public:
     int heightOf(const QModelIndex &index, int viewWidth, const RowStyle &style) const override;
 
 private:
-    bool isTitleBelow() const;
+    // As the last one that was active in its group.
+    bool isHighlighted(const SessionRow &row) const;
     // Of the row of a group; invalid for none.
     QColor tintOf(const SessionRow &row) const;
     // Every other session of a group.

@@ -13,36 +13,38 @@ bool hasQuestion(const Session &session)
 }
 
 // What its list says it does now says more than what it had done.
-bool hasSummary(const SessionRow &row, const std::optional<ShownProgress> &progress)
+bool hasSummary(const Session &session, const SessionLook &look,
+                const std::optional<ShownProgress> &progress)
 {
-    return row.showsSummary && !row.session->session.summary.isEmpty() &&
-           (!progress || progress->isReport);
+    return look.summary && !session.summary.isEmpty() && (!progress || progress->isReport);
 }
 
 } // namespace
 
-std::optional<ShownProgress> progressOf(const SessionRow &row)
+std::optional<ShownProgress> progressOf(const Session &session, const SessionLook &look)
 {
-    return row.showsTasks ? row.session->session.shownProgress() : std::nullopt;
+    return look.progress == SessionLook::Progress::Bar ? session.shownProgress() : std::nullopt;
 }
 
-SessionParts::Repos reposOf(const SessionRow &row)
+SessionParts::Repos reposOf(const SessionLook &look)
 {
-    return row.showsPulls ? SessionParts::Repos::Active : SessionParts::Repos::Places;
+    return look.pulls == SessionLook::Pulls::All ? SessionParts::Repos::Active
+                                                 : SessionParts::Repos::Places;
 }
 
-bool hasPullsBeside(const SessionRow &row)
+bool hasPullsBeside(const SessionLook &look)
 {
-    return row.showsPulls && !row.showsRepositories;
+    return look.pulls == SessionLook::Pulls::All &&
+           look.repositories == SessionLook::Repositories::Hidden;
 }
 
-std::vector<SessionLine> linesOf(const SessionRow &row, bool isTitleBelow, bool isNarrow, Time now)
+std::vector<SessionLine> linesOf(const Session &session, const SessionLook &look, bool isNarrow,
+                                 Time now)
 {
     using Kind = SessionLine::Kind;
-    const Session &session = row.session->session;
     std::vector<SessionLine> lines;
     lines.reserve(8);
-    if (isTitleBelow) {
+    if (look.title == SessionLook::Title::Below) {
         lines.push_back({Kind::Status});
         lines.push_back({Kind::Title});
     } else {
@@ -54,13 +56,14 @@ std::vector<SessionLine> linesOf(const SessionRow &row, bool isTitleBelow, bool 
         lines.push_back({Kind::Question});
     if (!SessionParts::failureLine(session, now).isEmpty())
         lines.push_back({Kind::Failure});
-    const auto progress = progressOf(row);
+    const auto progress = progressOf(session, look);
     if (progress)
         lines.push_back({Kind::Progress});
-    if (hasSummary(row, progress))
+    if (hasSummary(session, look, progress))
         lines.push_back({Kind::Summary});
-    const int repositories =
-        row.showsRepositories ? SessionParts::repoLines(session, reposOf(row), now) : 0;
+    const int repositories = look.repositories == SessionLook::Repositories::All
+                                 ? SessionParts::repoLines(session, reposOf(look), now)
+                                 : 0;
     for (int i = 0; i < repositories; ++i)
         lines.push_back({Kind::Repository, i});
     return lines;

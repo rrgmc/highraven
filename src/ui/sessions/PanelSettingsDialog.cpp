@@ -6,6 +6,7 @@
 #include "ui/data/CollectorData.h"
 #include "ui/panels/PanelLookForm.h"
 #include "ui/sessions/GroupEditor.h"
+#include "ui/sessions/SessionLayoutsDialog.h"
 #include "ui/style/Card.h"
 #include "ui/style/Icons.h"
 #include "ui/style/SwitchBox.h"
@@ -43,10 +44,14 @@ PanelSettingsDialog::PanelSettingsDialog(const CollectorData &collector,
     fit();
 }
 
-PanelSettingsDialog::PanelSettingsDialog(const CollectorData &collector,
+PanelSettingsDialog::PanelSettingsDialog(CollectorData &collector,
                                          const SessionListSettings &settings, QWidget *parent,
                                          const std::optional<PanelLook> &look)
-    : QDialog(parent), m_collector(collector), m_isList(true), m_settings(settings)
+    : QDialog(parent),
+      m_collector(collector),
+      m_layouts(&collector.layouts()),
+      m_isList(true),
+      m_settings(settings)
 {
     build(look);
     fit();
@@ -62,22 +67,44 @@ QCheckBox *PanelSettingsDialog::addSwitch(CardForm *form, const QString &text, c
     return box;
 }
 
-QComboBox *PanelSettingsDialog::addChoice(CardForm *form, const QString &title, const QString &name,
-                                          const QString &off, const QString &on, bool isOnInAll,
-                                          std::optional<bool> chosen)
+// How the sessions look: one of the layouts, which are the same for every list.
+void PanelSettingsDialog::addLayout(CardForm *form)
 {
-    auto *box = new QComboBox(form);
-    box->setObjectName(name);
-    box->setAttribute(Qt::WA_LayoutUsesWidgetRect); // in line with the groups
-    // Its data is the choice, and none for the first.
-    box->addItem(tr("As in Settings (%1)").arg(isOnInAll ? on : off));
-    box->addItem(off, false);
-    box->addItem(on, true);
-    box->setCurrentIndex(chosen ? (*chosen ? 2 : 1) : 0);
-    box->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
-    box->setToolTip(tr("In this list alone. File > Settings has it for every list."));
-    form->addRow(title, box);
-    return box;
+    auto *choice = new QWidget(form);
+    m_layout = new QComboBox(choice);
+    m_layout->setObjectName(u"layout"_s);
+    m_layout->setAttribute(Qt::WA_LayoutUsesWidgetRect); // in line with the groups
+    m_layout->setSizeAdjustPolicy(QComboBox::AdjustToContents);
+    m_layout->setToolTip(tr("How the sessions look in this list, and which parts they have. The "
+                            "default is for every list that has chosen no other."));
+    showLayouts(m_settings.layout);
+    auto *edit = new QPushButton(tr("Edit..."), choice);
+    edit->setObjectName(u"editLayouts"_s);
+    edit->setAutoDefault(false);
+    edit->setToolTip(tr("Change the layouts, or add one"));
+    connect(edit, &QPushButton::clicked, this, [this] {
+        const QString chosen = m_layout->currentData().toString();
+        const QString made =
+            SessionLayoutsDialog::edit(*m_layouts, m_layouts->set().used(chosen).id, this);
+        showLayouts(made.isEmpty() ? chosen : made);
+    });
+    auto *row = new QHBoxLayout(choice);
+    row->setContentsMargins(0, 0, 0, 0);
+    row->addWidget(m_layout);
+    row->addWidget(edit);
+    row->addStretch(1);
+    choice->setFocusProxy(m_layout);
+    form->addRow(tr("Layout"), choice);
+}
+
+void PanelSettingsDialog::showLayouts(const QString &chosen)
+{
+    const SessionLayoutSet &set = m_layouts->set();
+    m_layout->clear();
+    m_layout->addItem(tr("Default (%1)").arg(set.standard().name), QString());
+    for (const SessionLayout &layout : set.layouts())
+        m_layout->addItem(layout.name, layout.id);
+    m_layout->setCurrentIndex(std::max(0, m_layout->findData(chosen)));
 }
 
 QVBoxLayout *PanelSettingsDialog::addPage(const QString &name, const QString &title)
@@ -190,28 +217,7 @@ void PanelSettingsDialog::addView()
         m_needsInputFirst->setToolTip(tr("Sessions that need input go before the others, and "
                                          "ended ones after them, whatever the list is sorted "
                                          "by."));
-        const SymbolLook &inAll = m_collector.symbolLook();
-        m_stateLook = addChoice(form, tr("State as"), u"stateLook"_s, tr("Label"),
-                                tr("Coloured circle"), inAll.state, m_settings.symbols.state);
-        m_statusLook = addChoice(form, tr("Status as"), u"statusLook"_s, tr("Label"),
-                                 tr("Coloured square"), inAll.status, m_settings.symbols.status);
-        m_titlePlace = addChoice(form, tr("Session titles"), u"titlePlace"_s,
-                                 tr("Beside the status"), tr("On a line of its own"),
-                                 m_collector.areTitlesBelow(), m_settings.titlesBelow);
-        m_tasks =
-            addSwitch(form, tr("Show the progress of sessions"), u"tasks"_s, m_settings.tasks);
-        m_tasks->setToolTip(tr("How far a session is and the step it works on, from its list of "
-                               "tasks or from /highraven-progress."));
-        m_summaries = addSwitch(form, tr("Show summaries"), u"summaries"_s, m_settings.summaries);
-        m_repositories = addSwitch(form, tr("Show repositories and branches"), u"repositories"_s,
-                                   m_settings.repositories);
-        m_pulls =
-            addSwitch(form, tr("Show pull requests and checks"), u"pulls"_s, m_settings.pulls);
-        m_pulls->setToolTip(tr("Without the repositories and branches, they are beside the "
-                               "session's title."));
-        m_context = addSwitch(form, tr("Show the context size"), u"context"_s, m_settings.context);
-        m_times = addSwitch(form, tr("Show the working time and the last activity"), u"times"_s,
-                            m_settings.times);
+        addLayout(form);
     } else {
         m_columns.clear();
         for (const GroupLevel level : m_offered) {
@@ -261,12 +267,6 @@ void PanelSettingsDialog::addColours()
     showColour();
     connect(m_groupColouring, &QComboBox::currentIndexChanged, this, showColour);
     form->addRow(tr("Rows of groups"), colouring);
-    m_highlightsLatest = addSwitch(form, tr("Highlight the session that was active last"),
-                                   u"highlightsLatest"_s, m_settings.highlightsLatest);
-    m_highlightsLatest->setToolTip(tr("In each group. A list sorted by last activity has no need "
-                                      "for it, and never shows it."));
-    m_stripes =
-        addSwitch(form, tr("Stripes: shade every other row"), u"stripes"_s, m_settings.stripes);
     m_detailsBeside = addSwitch(form, tr("One click shows the details beside the list"),
                                 u"detailsBeside"_s, m_settings.detailsBeside);
     m_detailsBeside->setToolTip(tr("They open at the right, inside of this panel. A double "
@@ -461,26 +461,13 @@ SessionListSettings PanelSettingsDialog::settings() const
         settings.needsInputFirst = m_needsInputFirst->isChecked();
         settings.order = SessionOrder(m_order->currentData().toInt());
         settings.reversed = m_direction->currentData().toBool();
-        settings.tasks = m_tasks->isChecked();
-        settings.summaries = m_summaries->isChecked();
-        settings.repositories = m_repositories->isChecked();
-        settings.pulls = m_pulls->isChecked();
-        settings.context = m_context->isChecked();
-        settings.times = m_times->isChecked();
-        const auto chosen = [](const QComboBox *box) {
-            const QVariant choice = box->currentData();
-            return choice.isValid() ? std::optional(choice.toBool()) : std::nullopt;
-        };
-        settings.symbols = {chosen(m_stateLook), chosen(m_statusLook)};
-        settings.titlesBelow = chosen(m_titlePlace);
+        settings.layout = m_layout->currentData().toString();
         settings.archived = m_archived->isChecked();
         settings.detailsBeside = m_detailsBeside->isChecked();
         settings.groupColouring = GroupColouring(m_groupColouring->currentData().toInt());
         settings.groupColour = settings.groupColouring == GroupColouring::One
                                    ? m_groupColour->colour()
                                    : m_settings.groupColour;
-        settings.highlightsLatest = m_highlightsLatest->isChecked();
-        settings.stripes = m_stripes->isChecked();
     }
     return settings;
 }

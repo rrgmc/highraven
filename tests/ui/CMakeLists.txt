@@ -69,7 +69,6 @@ endforeach()
 
 highraven_add_test(tst_sessionsymbols
     SOURCES tst_sessionsymbols.cpp SessionPanelFixture.h LivePanels.h RealPanels.h UrlSink.h
-        ../platform_gui/FakeHotkey.h ../tray/FakeTrayPlace.h
     LIBRARIES highraven_ui highraven_collector_core highraven_secure_test_support
         highraven_test_samples)
 

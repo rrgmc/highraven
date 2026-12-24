@@ -124,22 +124,6 @@ void CollectorData::setFoldsBranches(bool folds)
     emit foldsBranchesChanged();
 }
 
-void CollectorData::setSymbolLook(const SymbolLook &look)
-{
-    if (look == m_symbolLook)
-        return;
-    m_symbolLook = look;
-    emit symbolLookChanged();
-}
-
-void CollectorData::setTitlesBelow(bool areBelow)
-{
-    if (areBelow == m_titlesBelow)
-        return;
-    m_titlesBelow = areBelow;
-    emit titlesBelowChanged();
-}
-
 void CollectorData::setLinkTemplates(const LinkTemplates &templates)
 {
     if (templates == m_linkTemplates)

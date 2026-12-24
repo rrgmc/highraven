@@ -549,24 +549,26 @@ private slots:
                                    {"state", QJsonObject{{"exclude", QJsonArray{"ended"}}}}}},
             {"group", QJsonArray{"account", "planet", "account", "state"}},
             {"order", "title"},
-            {"summaries", false},
+            {"layout", "calm"},
+            {"summaries", false}, // of a version without layouts
             {"later", 1}};
         SessionListSettings settings = SessionListSettings::fromJson(json);
         QCOMPARE(settings.group, (QList{GroupLevel::Account, GroupLevel::State}));
         QCOMPARE(settings.order, SessionOrder::Title);
         QCOMPARE(settings.filter.state.exclude, QStringList{"ended"});
-        QVERIFY(!settings.summaries);
+        QCOMPARE(settings.layout, "calm");
 
         settings.filter.state = {};
         const QJsonObject written = settings.toJson();
         QCOMPARE(written.value("later").toInt(), 1);
+        QCOMPARE(written.value("layout").toString(), "calm");
+        QCOMPARE(written.value("summaries"), QJsonValue(false));
         QCOMPARE(written.value("filter").toObject(), (QJsonObject{{"colour", "red"}}));
         QCOMPARE(SessionListSettings::fromJson(written).toJson(), written);
 
-        // One saved before the pull requests had a switch keeps its look.
-        QVERIFY(SessionListSettings::fromJson({}).pulls);
-        QVERIFY(!SessionListSettings::fromJson({{"repositories", false}}).pulls);
-        QVERIFY(SessionListSettings::fromJson({{"repositories", false}, {"pulls", true}}).pulls);
+        // The default is not written.
+        settings.layout.clear();
+        QVERIFY(!settings.toJson().contains("layout"));
 
         // A switch hid the ended ones before the filter alone did.
         const SessionListSettings hidden = SessionListSettings::fromJson(

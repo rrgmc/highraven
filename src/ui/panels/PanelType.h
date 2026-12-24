@@ -9,6 +9,8 @@
 
 #include <optional>
 
+class QMenu;
+
 namespace highraven
 {
 
@@ -80,6 +82,9 @@ public:
     // the dashboard is locked too: the lock protects only the layout. A panel with settings puts
     // them in it, beside the title and the colour. By itself it has only those two.
     virtual void edit();
+    // Adds what can be changed without that dialog to the cell's menu, under "Edit Panel...". The
+    // menu is gone soon after: what opens a dialog is connected with Qt::QueuedConnection.
+    virtual void fillCellMenu(QMenu * /*menu*/) {}
 
 signals:
     // The user changed something that settings() holds. It is written within a second.

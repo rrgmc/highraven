@@ -88,6 +88,8 @@ public:
         return action;
     }
 
+    void fillFrom(PanelWidget *panel) { panel->fillCellMenu(m_menu); }
+
     void separator() { m_menu->addSeparator(); }
 
     void popup(const QPoint &globalPos)
@@ -302,6 +304,7 @@ void LayoutEditor::Private::showCellMenu(LayoutView *view, const NodePath &path,
                              widget->edit();
                      })
                 ->setObjectName(QStringLiteral("editPanel"));
+            menu.fillFrom(widget);
         }
         if (maximiser.toggle) {
             menu.add(maximiser.isMaximised(cell) ? LayoutEditor::tr("Restore")
