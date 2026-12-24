@@ -14,10 +14,13 @@ public struct BoardData: Hashable, Sendable {
     public var archived: [Session]?
     /// How pills look. Nil for a collector that is too old for them.
     public var looks: PillLooks?
+    /// The levels and the switches that a session can have. None from a collector that is too old for them.
+    public var attention: AttentionChoices
 
     public init(
         sessions: [Session] = [], categories: Categories = Categories(), accounts: [Account] = [],
-        forgeTroubles: [ForgeTrouble] = [], archived: [Session]? = nil, looks: PillLooks? = nil
+        forgeTroubles: [ForgeTrouble] = [], archived: [Session]? = nil, looks: PillLooks? = nil,
+        attention: AttentionChoices = AttentionChoices()
     ) {
         self.sessions = sessions
         self.categories = categories
@@ -25,6 +28,7 @@ public struct BoardData: Hashable, Sendable {
         self.forgeTroubles = forgeTroubles
         self.archived = archived
         self.looks = looks
+        self.attention = attention
     }
 
     /// Also an archived one, while those are loaded.
@@ -74,7 +78,9 @@ public actor LastCopies {
             data: BoardData(
                 sessions: Session.list(from: json), categories: Categories(json: json.object("categories")),
                 accounts: Account.list(from: json), forgeTroubles: ForgeTrouble.list(from: json),
-                looks: json["looks"] == nil ? nil : PillLooks(json: json)))
+                looks: json["looks"] == nil ? nil : PillLooks(json: json),
+                // None in a copy that is older than they are.
+                attention: AttentionChoices(json: json.object("attention"))))
     }
 
     /// Leaves nothing of a collector that has left the list meanwhile.
@@ -111,6 +117,7 @@ extension LastCopy {
             "categories": .object(data.categories.json),
             "accounts": .list(data.accounts.map { .object($0.json) }),
             "troubles": .list(data.forgeTroubles.map { .object($0.json) }),
+            "attention": .object(data.attention.json),
         ]
         if let looks = data.looks { json.merge(looks.json) { $1 } }
         return json

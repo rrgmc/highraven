@@ -83,6 +83,11 @@ public enum SessionChange: Hashable, Sendable {
     case setCategory(Int?)
     /// For later: it no longer counts as one that needs me. With what it waits for, and nil takes it back.
     case setAside(String?)
+    /// How much it may disturb me, by the ID that the collector gave. Without a note, a session that has the
+    /// level already keeps its own, and an empty one removes it.
+    case setLevel(String, note: String? = nil)
+    /// One of the collector's switches, by its ID.
+    case setSwitch(String, Bool)
 
     /// The last part of its path.
     var path: String {
@@ -90,6 +95,8 @@ public enum SessionChange: Hashable, Sendable {
         case .archive: "archived"
         case .setCategory: "category"
         case .setAside: "aside"
+        case .setLevel: "attention"
+        case .setSwitch: "switches"
         }
     }
 
@@ -98,6 +105,9 @@ public enum SessionChange: Hashable, Sendable {
         case .archive(let isArchived): ["archived": .bool(isArchived)]
         case .setCategory(let category): ["category": category.map(JSON.integer) ?? .null]
         case .setAside(let wait): ["wait": wait.map(JSON.text) ?? .null]
+        case .setLevel(let level, nil): ["level": .text(level)]
+        case .setLevel(let level, let note?): ["level": .text(level), "note": .text(note)]
+        case .setSwitch(let id, let isOn): [id: .bool(isOn)]
         }
     }
 }

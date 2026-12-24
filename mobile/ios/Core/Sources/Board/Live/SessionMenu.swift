@@ -9,11 +9,14 @@ public struct MenuOffer: Hashable, Sendable {
     public var isLive: Bool
     /// A collector that is too old for the looks of pills sends none.
     public var hasLooks: Bool
+    /// The levels and the switches. None from a collector that is too old for them.
+    public var attention: AttentionChoices
 
     public init(_ board: BoardState = BoardState()) {
         collector = board.collector
         isLive = board.isLive
         hasLooks = board.data.looks != nil
+        attention = board.data.attention
     }
 
     /// Whether a session takes a change: only one at a time.
@@ -22,11 +25,49 @@ public struct MenuOffer: Hashable, Sendable {
     public func hasPills(_ session: Session) -> Bool { hasLooks && !session.pillOwners.isEmpty }
 }
 
-/// What the menu of a session opened: its categories, or its pills.
+/// A level or a switch, as the menu of a session has it: with a tick, or with what a tap changes.
+public struct OfferedChoice: Hashable, Sendable, Identifiable {
+    public var choice: AttentionChoice
+    public var isChosen: Bool
+    /// Nil for the level that the session has already, which so keeps its note and its time.
+    public var change: SessionChange?
+
+    public var id: String { choice.id }
+}
+
+extension MenuOffer {
+    /// In the collector's order. No tick when the session has a level that is not among them.
+    public func levels(of session: Session) -> [OfferedChoice] {
+        let chosen = attention.level(session.level)?.id
+        return attention.levels.map {
+            OfferedChoice(choice: $0, isChosen: $0.id == chosen, change: $0.id == chosen ? nil : .setLevel($0.id))
+        }
+    }
+
+    public func switches(of session: Session) -> [OfferedChoice] {
+        attention.switches.map {
+            let isOn = session.switches.contains($0.id)
+            return OfferedChoice(choice: $0, isChosen: isOn, change: .setSwitch($0.id, !isOn))
+        }
+    }
+}
+
+extension Session {
+    /// What saves a note as it was typed, with the level that the session has by now: it can have changed
+    /// meanwhile. Nil when the note is the same, and when the level has ended, as the default one has no note.
+    public func noteChange(typed: String) -> SessionChange? {
+        let note = SessionAttention.note(of: typed)
+        guard let attention, note != attention.note else { return nil }
+        return .setLevel(attention.level, note: note)
+    }
+}
+
+/// What the menu of a session opened: its categories, its pills, or the note of its level.
 public struct MenuPage: Hashable, Sendable, Identifiable {
     public enum Kind: Hashable, Sendable {
         case categories
         case pills
+        case note
     }
 
     /// Another one each time.

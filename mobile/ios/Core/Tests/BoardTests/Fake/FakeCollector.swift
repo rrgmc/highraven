@@ -49,6 +49,15 @@ final class FakeCollector {
     var looks: String? =
         #"{"looks": [{"field": "machine", "value": "laptop", "icon": "lucide:laptop", "shows": "icon"}]}"#
 
+    /// The levels and the switches. Refused with 404 by a collector that is too old for them.
+    var attention: Reply = .text(200, FakeCollector.levels)
+    /// Of names that no app knows.
+    static let levels = """
+        {"levels": [{"id": "usual", "name": "Usual", "default": true},
+                    {"id": "asleep", "name": "Asleep", "about": "Tells of nothing.", "icon": "lucide:moon"}],
+         "switches": [{"id": "starred", "name": "Starred"}]}
+        """
+
     /// The streams that were opened, in order. A test takes them.
     private var streams: [FakeStream] = []
     private var everyStream: [FakeStream] = []
@@ -111,7 +120,8 @@ final class FakeCollector {
             await beforeSessions()
             return .text(200, now)
         case ("PUT", "/sessions/claude:1/archived"), ("PUT", "/sessions/claude:1/category"),
-            ("PUT", "/sessions/claude:1/aside"), ("PUT", "/looks"):
+            ("PUT", "/sessions/claude:1/aside"), ("PUT", "/sessions/claude:1/attention"),
+            ("PUT", "/sessions/claude:1/switches"), ("PUT", "/looks"):
             changes.append("\(request.path.split(separator: "/").last ?? "") \(body.jsonText)")
             return changed
         case (_, "/sessions/claude:1"):
@@ -125,6 +135,7 @@ final class FakeCollector {
                 200, ##"{"categories": [{"id": 3, "name": "Client work", "colour": "#aa0000"}], "projects": {}}"##)
         case (_, "/accounts"):
             return .text(200, #"{"accounts": [{"id": "a1", "agent": "claude", "name": "work", "places": []}]}"#)
+        case (_, "/attention"): return attention
         case (_, "/looks"): return looks.map { .text(200, $0) } ?? refusal(404, "not_found")
         case (_, "/forges"):
             return .text(200, #"{"troubles": [{"host": "github.com", "kind": "github", "trouble": "rejected"}]}"#)

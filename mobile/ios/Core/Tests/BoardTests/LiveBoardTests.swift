@@ -229,6 +229,8 @@ import os
         try await shows(board, "Two")
         let others: [SessionChange] = [
             .archive(false), .setCategory(3), .setCategory(0), .setCategory(nil), .setAside("e1"), .setAside(nil),
+            .setLevel("asleep"), .setLevel("asleep", note: "The vendor"), .setLevel("asleep", note: ""),
+            .setSwitch("starred", true), .setSwitch("starred", false),
         ]
         for change in others {
             #expect(await board.change("claude:1", of: collector.fingerprint, change) == .done)
@@ -238,6 +240,10 @@ import os
                 #"archived {"archived":true}"#, #"archived {"archived":false}"#, #"category {"category":3}"#,
                 #"category {"category":0}"#, #"category {"category":null}"#,
                 #"aside {"wait":"e1"}"#, #"aside {"wait":null}"#,
+                // Without a note, the session keeps the one that it has.
+                #"attention {"level":"asleep"}"#, #"attention {"level":"asleep","note":"The vendor"}"#,
+                #"attention {"level":"asleep","note":""}"#,
+                #"switches {"starred":true}"#, #"switches {"starred":false}"#,
             ])
         await end(board)
     }
@@ -288,6 +294,49 @@ import os
         }
         #expect(await board.setLook(chosen, of: fingerprint("9")) == .noAnswer)
         #expect(collector.changes.count == 4)
+        await end(board)
+    }
+
+    @Test func theLevelsAndSwitchesAreLoadedAndASessionComesWithItsOwn() async throws {
+        try pair()
+        collector.sessions = list(session(1, "One"))
+        let board = board()
+        board.setLookedAt(true)
+        let stream = try await connected(board)
+        #expect(board.state.data.attention == AttentionChoices(json: json(FakeCollector.levels)))
+        #expect(MenuOffer(board.state).attention.levels.map(\.name) == ["Usual", "Asleep"])
+        stream.event(
+            "session",
+            session(1, "One", #","attention": {"level": "asleep", "note": "The vendor"}, "switches": ["starred"]"#))
+        try await waitUntil("it has its level") { board.state.data.sessions.first?.level == "asleep" }
+        #expect(board.state.data.sessions.first?.switches == ["starred"])
+
+        // A failure says nothing of them, and an update of the collector can bring others.
+        collector.attention = refusal(500, "store")
+        collector.sessions = list(session(2, "Two"))
+        stream.event("reset")
+        try await shows(board, "Two")
+        #expect(board.state.data.attention.levels.count == 2)
+        collector.attention = .text(200, #"{"levels": [{"id": "new", "name": "New"}], "switches": []}"#)
+        collector.sessions = list(session(3, "Three"))
+        stream.event("reset")
+        try await shows(board, "Three")
+        #expect(board.state.data.attention.levels.map(\.name) == ["New"])
+        await end(board)
+    }
+
+    @Test func aCollectorWithoutLevelsIsFollowedToo() async throws {
+        try pair()
+        collector.attention = refusal(404, "not_found")
+        collector.sessions = list(session(1, "One"))
+        // What a newer one, or this one before, has left in the copy.
+        let known = BoardData(attention: AttentionChoices(json: json(FakeCollector.levels)))
+        await copies.write(LastCopy(at: time("2026-12-01T12:00:00Z"), data: known), of: collector.fingerprint)
+        let board = board()
+        board.setLookedAt(true)
+        try await connected(board)
+        try await shows(board, "One")
+        #expect(board.state.data.attention.isEmpty)
         await end(board)
     }
 

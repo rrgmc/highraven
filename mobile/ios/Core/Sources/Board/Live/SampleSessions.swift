@@ -9,7 +9,8 @@ extension SampleBoard {
         data: BoardData(
             sessions: Session.list(from: read(busySessions)).map(withTotals),
             categories: Categories(json: read(busyCategories)),
-            looks: PillLooks(json: read(busyLooks))),
+            looks: PillLooks(json: read(busyLooks)),
+            attention: AttentionChoices(json: read(busyAttention))),
         dataAt: now, isLoaded: true)
 
     /// As the days of `history` have some, all have.
@@ -53,6 +54,22 @@ extension SampleBoard {
                    {"field": "account", "value": "me@example.com", "icon": "brand:claude", "shows": "text",
                     "text": "mine"},
                    {"field": "project", "value": "example/docs", "icon": "lucide:book-open"}]}
+        """
+
+    /// As a collector sends them.
+    private nonisolated static let busyAttention = """
+        {"levels": [
+          {"id": "priority", "name": "Priority", "icon": "lucide:bell-ring",
+           "about": "Always notifies of questions, errors and a stuck session, until it has told you that the turn finished."},
+          {"id": "normal", "name": "Normal", "icon": "lucide:bell", "default": true,
+           "about": "Notifies and counts as your settings say."},
+          {"id": "on_hold", "name": "On Hold", "icon": "lucide:circle-pause",
+           "about": "Waits for something outside: only new questions, errors and good news come through, until your next prompt."},
+          {"id": "muted", "name": "Muted", "icon": "lucide:bell-off",
+           "about": "Notifies nothing and never counts, until your next prompt."}],
+         "switches": [
+          {"id": "ongoing", "name": "Ongoing", "icon": "lucide:infinity",
+           "about": "Work without an end: the session stays on the board, and reads \\"Merged\\" only until your next prompt."}]}
         """
 
     private nonisolated static let busySessions = """
@@ -118,6 +135,7 @@ extension SampleBoard {
                 "checks": {"state": "success", "total": 9, "passed": 9}}]}]},
           {"id": "claude:tests", "agent": "claude", "machine": "desk", "project": "example/shop",
            "title": "Speed up the tests", "state": "working", "state_since": "2026-12-01T11:48:00Z",
+           "attention": {"level": "priority", "since": "2026-12-01T11:45:00Z", "counts": false, "dimmed": false},
            "status": {"kind": "working"}, "last_event_at": "2026-12-01T11:59:30Z",
            "tokens": {"context": 38000, "window": 200000},
            "tasks": [{"text": "Measure", "status": "completed"},
@@ -166,6 +184,7 @@ extension SampleBoard {
            "last_event_at": "2026-12-01T10:58:00Z", "open": {"web": "https://claude.ai/code/session_map"}},
           {"id": "claude:colours", "agent": "claude", "machine": "studio", "project": "example/map",
            "title": "Colours that people with colour blindness can tell apart", "state": "idle",
+           "attention": {"level": "muted", "since": "2026-11-30T16:30:00Z", "counts": false, "dimmed": true},
            "state_since": "2026-11-30T16:20:00Z", "status": {"kind": "idle"}, "stale": true,
            "last_event_at": "2026-11-30T16:20:00Z", "summary": "Two sets of colours to choose from.",
            "summary_at": "2026-11-30T16:20:00Z",
@@ -176,6 +195,8 @@ extension SampleBoard {
            "status": {"kind": "needs_you"}, "last_event_at": "2026-12-01T11:36:00Z"},
           {"id": "claude:draft", "agent": "claude", "machine": "desk", "project": "example/map",
            "title": "Read maps of the old format", "state": "ready", "state_since": "2026-12-01T08:45:00Z",
+           "attention": {"level": "on_hold", "note": "waits for the design team", "since": "2026-11-19T10:00:00Z",
+             "counts": false, "dimmed": false}, "switches": ["ongoing"],
            "status": {"kind": "your_turn", "reason": "draft", "pull": "https://github.com/example/map/pull/3"},
            "last_event_at": "2026-12-01T08:45:00Z", "last_prompt_at": "2026-12-01T08:30:00Z",
            "progress": {"percent": 40, "done": 2, "total": 5, "now": "Read the old headers"},
