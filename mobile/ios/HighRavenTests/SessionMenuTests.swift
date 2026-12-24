@@ -6,168 +6,171 @@ import UIKit
 
 @testable import HighRaven
 
-@MainActor
-@Suite(.serialized) struct SessionMenuTests {
-    private let board = SampleBoard(SampleBoard.busy)
-    private let session: Session
+extension WindowTests {
+    @MainActor
+    @Suite(.serialized) struct SessionMenuTests {
+        private let board = SampleBoard(SampleBoard.busy)
+        private let session: Session
 
-    init() throws {
-        session = try #require(SampleBoard.busy.data.session("claude:search"))
-    }
-
-    private func parts() -> BoardParts {
-        let folder = URL.temporaryDirectory.appending(path: UUID().uuidString)
-        return BoardParts(
-            board: board, views: ViewList(file: folder.appending(path: "views.json"), firstName: "By project"),
-            settings: AppSettings(file: folder.appending(path: "settings.json")))
-    }
-
-    private func waitUntil(_ what: Comment, _ isIt: () -> Bool) async throws {
-        let end = ContinuousClock.now + .seconds(30)
-        while !isIt() {
-            try #require(ContinuousClock.now < end, what)
-            try await Task.sleep(for: .milliseconds(10))
+        init() throws {
+            session = try #require(SampleBoard.busy.data.session("claude:search"))
         }
-    }
 
-    // MARK: Texts
-
-    private func text(_ change: SessionChange, _ answer: ChangeAnswer = .done, title: String? = nil) async throws
-        -> String
-    {
-        board.changes = { _, _ in answer }
-        // The board shows at once what was asked for.
-        board.state.data.sessions = []
-        let marks = SessionMarks(board)
-        var asked = session
-        if let title { asked.title = title }
-        marks.change(asked, change)
-        try await waitUntil("it has ended") { marks.state.result != nil }
-        return try #require(marks.state.result).text(SampleBoard.busy.data.categories)
-    }
-
-    @Test func saysHowAChangeEnded() async throws {
-        #expect(try await text(.archive(true)) == "Archived: Add a search field to the order list")
-        #expect(try await text(.setCategory(2)) == "Category Tools: Add a search field to the order list")
-        #expect(try await text(.setCategory(0)) == "No category: Add a search field to the order list")
-        #expect(try await text(.setCategory(nil)) == "The project’s category: Add a search field to the order list")
-        #expect(try await text(.archive(true), title: "") == "Archived: (no title)")
-        let long = try await text(.archive(true), title: String(repeating: "word ", count: 30))
-        #expect(long.hasSuffix("word…") && long.count < 75)
-    }
-
-    @Test func saysWhyAChangeFailed() async throws {
-        #expect(
-            try await text(.archive(true), .noAnswer)
-                == "Home did not answer, so the change may not have been made.")
-        #expect(try await text(.archive(true), .refused) == "Home did not take the change.")
-        #expect(try await text(.archive(true), .unknown) == "Home does not know this session any more.")
-        #expect(
-            try await text(.setCategory(2), .unknown) == "Home does not know this session or this category any more.")
-        #expect(LookAnswer.done.trouble("Home") == nil)
-        #expect(LookAnswer.readOnly.trouble("Home") == "Home copies the pills from its primary. Change them there.")
-        for answer in [LookAnswer.tooOld, .refused, .noAnswer] {
-            #expect(answer.trouble("Home")?.hasPrefix("Home ") == true)
+        private func parts() -> BoardParts {
+            let folder = URL.temporaryDirectory.appending(path: UUID().uuidString)
+            return BoardParts(
+                board: board, views: ViewList(file: folder.appending(path: "views.json"), firstName: "By project"),
+                settings: AppSettings(file: folder.appending(path: "settings.json")))
         }
-    }
 
-    @Test func saysWhyNothingCanBeChanged() {
-        #expect(MenuOffer(SampleBoard.busy).whyNot(underWay: nil) == nil)
-        #expect(MenuOffer(SampleBoard.busy).whyNot(underWay: .archive(true)) == "Archiving…")
-        #expect(
-            MenuOffer(SampleBoard.with(.closed)).whyNot(underWay: .archive(true))
-                == "Nothing can be changed while Home is not connected.")
-    }
-
-    // MARK: Under an open menu
-
-    private final class Menu: UIContextMenuInteraction {
-        var isOpen = false
-        override var menuAppearance: UIContextMenuInteraction.appearance { isOpen ? .rich : .unknown }
-    }
-
-    /// As on iPadOS 17, where it has a look also while it is closed.
-    private final class MenuWithLook: UIContextMenuInteraction {
-        override var menuAppearance: UIContextMenuInteraction.appearance { .rich }
-    }
-
-    private final class NoMenus: NSObject, UIContextMenuInteractionDelegate {
-        func contextMenuInteraction(
-            _ interaction: UIContextMenuInteraction, configurationForMenuAtLocation location: CGPoint
-        ) -> UIContextMenuConfiguration? { nil }
-    }
-
-    /// As the system does it: the finger is lifted while the menu is open.
-    @Test func aListHoldsStillUntilItsMenuCloses() async throws {
-        let touch = Touch()
-        let noMenus = NoMenus()
-        let menu = Menu(delegate: noMenus)
-        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 380, height: 700))
-        let page = UIView(frame: window.bounds)
-        page.addInteraction(menu)
-        let list = UIScrollView(frame: window.bounds)
-        page.addSubview(list)
-        window.addSubview(page)
-        list.addSubview(TouchWatch.WatchView(touch: touch))
-        let watch = try #require(list.gestureRecognizers?.first { $0 is TouchWatch.Recognizer })
-
-        watch.touchesBegan([], with: UIEvent())
-        #expect(touch.isOn)
-        menu.isOpen = true
-        watch.reset()
-        try await Task.sleep(for: .milliseconds(500))
-        #expect(touch.isOn, "a card must not go away under its menu")
-        menu.isOpen = false
-        try await waitUntil("the list goes on") { !touch.isOn }
-    }
-
-    @Test func aListGoesOnWhereAClosedMenuHasALook() async throws {
-        let touch = Touch()
-        let noMenus = NoMenus()
-        let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
-        let window = UIWindow(windowScene: scene)
-        window.frame = CGRect(x: 0, y: 0, width: 380, height: 700)
-        // Nothing is met in a hidden one.
-        window.isHidden = false
-        defer { window.isHidden = true }
-        let page = UIView(frame: window.bounds)
-        page.addInteraction(MenuWithLook(delegate: noMenus))
-        let list = UIScrollView(frame: window.bounds)
-        page.addSubview(list)
-        window.addSubview(page)
-        list.addSubview(TouchWatch.WatchView(touch: touch))
-        let watch = try #require(list.gestureRecognizers?.first { $0 is TouchWatch.Recognizer })
-
-        watch.touchesBegan([], with: UIEvent())
-        watch.reset()
-        try await waitUntil("the list goes on after a tap") { !touch.isOn }
-
-        watch.touchesBegan([], with: UIEvent())
-        let menu = UIView(frame: window.bounds)
-        window.addSubview(menu)
-        watch.reset()
-        try await Task.sleep(for: .milliseconds(500))
-        #expect(touch.isOn, "a card must not go away under its menu")
-        menu.removeFromSuperview()
-        try await waitUntil("the list goes on after the menu") { !touch.isOn }
-    }
-
-    /// Where `TouchWatch` looks for it: around the list, not in it.
-    @Test func theMenusOfAListAreAroundIt() async throws {
-        let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
-        let window = UIWindow(windowScene: scene)
-        window.rootViewController = UIHostingController(rootView: Shell(parts: parts()))
-        window.isHidden = false
-        window.layoutIfNeeded()
-        defer { window.isHidden = true }
-        func views(in view: UIView) -> [UIView] { [view] + view.subviews.flatMap(views(in:)) }
-        func hasMenus(_ view: UIView) -> Bool { view.interactions.contains { $0 is UIContextMenuInteraction } }
-        func list() -> UIView? {
-            views(in: window).first { $0.gestureRecognizers?.contains { $0 is TouchWatch.Recognizer } == true }
+        private func waitUntil(_ what: Comment, _ isIt: () -> Bool) async throws {
+            let end = ContinuousClock.now + .seconds(30)
+            while !isIt() {
+                try #require(ContinuousClock.now < end, what)
+                try await Task.sleep(for: .milliseconds(10))
+            }
         }
-        try await waitUntil("the list is there") { list() != nil }
-        let around = sequence(first: try #require(list()), next: \.superview)
-        try await waitUntil("it has menus") { around.contains(where: hasMenus) }
-        #expect(!views(in: try #require(list())).dropFirst().contains(where: hasMenus))
+
+        // MARK: Texts
+
+        private func text(_ change: SessionChange, _ answer: ChangeAnswer = .done, title: String? = nil) async throws
+            -> String
+        {
+            board.changes = { _, _ in answer }
+            // The board shows at once what was asked for.
+            board.state.data.sessions = []
+            let marks = SessionMarks(board)
+            var asked = session
+            if let title { asked.title = title }
+            marks.change(asked, change)
+            try await waitUntil("it has ended") { marks.state.result != nil }
+            return try #require(marks.state.result).text(SampleBoard.busy.data.categories)
+        }
+
+        @Test func saysHowAChangeEnded() async throws {
+            #expect(try await text(.archive(true)) == "Archived: Add a search field to the order list")
+            #expect(try await text(.setCategory(2)) == "Category Tools: Add a search field to the order list")
+            #expect(try await text(.setCategory(0)) == "No category: Add a search field to the order list")
+            #expect(try await text(.setCategory(nil)) == "The project’s category: Add a search field to the order list")
+            #expect(try await text(.archive(true), title: "") == "Archived: (no title)")
+            let long = try await text(.archive(true), title: String(repeating: "word ", count: 30))
+            #expect(long.hasSuffix("word…") && long.count < 75)
+        }
+
+        @Test func saysWhyAChangeFailed() async throws {
+            #expect(
+                try await text(.archive(true), .noAnswer)
+                    == "Home did not answer, so the change may not have been made.")
+            #expect(try await text(.archive(true), .refused) == "Home did not take the change.")
+            #expect(try await text(.archive(true), .unknown) == "Home does not know this session any more.")
+            #expect(
+                try await text(.setCategory(2), .unknown)
+                    == "Home does not know this session or this category any more.")
+            #expect(LookAnswer.done.trouble("Home") == nil)
+            #expect(LookAnswer.readOnly.trouble("Home") == "Home copies the pills from its primary. Change them there.")
+            for answer in [LookAnswer.tooOld, .refused, .noAnswer] {
+                #expect(answer.trouble("Home")?.hasPrefix("Home ") == true)
+            }
+        }
+
+        @Test func saysWhyNothingCanBeChanged() {
+            #expect(MenuOffer(SampleBoard.busy).whyNot(underWay: nil) == nil)
+            #expect(MenuOffer(SampleBoard.busy).whyNot(underWay: .archive(true)) == "Archiving…")
+            #expect(
+                MenuOffer(SampleBoard.with(.closed)).whyNot(underWay: .archive(true))
+                    == "Nothing can be changed while Home is not connected.")
+        }
+
+        // MARK: Under an open menu
+
+        private final class Menu: UIContextMenuInteraction {
+            var isOpen = false
+            override var menuAppearance: UIContextMenuInteraction.appearance { isOpen ? .rich : .unknown }
+        }
+
+        /// As on iPadOS 17, where it has a look also while it is closed.
+        private final class MenuWithLook: UIContextMenuInteraction {
+            override var menuAppearance: UIContextMenuInteraction.appearance { .rich }
+        }
+
+        private final class NoMenus: NSObject, UIContextMenuInteractionDelegate {
+            func contextMenuInteraction(
+                _ interaction: UIContextMenuInteraction, configurationForMenuAtLocation location: CGPoint
+            ) -> UIContextMenuConfiguration? { nil }
+        }
+
+        /// As the system does it: the finger is lifted while the menu is open.
+        @Test func aListHoldsStillUntilItsMenuCloses() async throws {
+            let touch = Touch()
+            let noMenus = NoMenus()
+            let menu = Menu(delegate: noMenus)
+            let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 380, height: 700))
+            let page = UIView(frame: window.bounds)
+            page.addInteraction(menu)
+            let list = UIScrollView(frame: window.bounds)
+            page.addSubview(list)
+            window.addSubview(page)
+            list.addSubview(TouchWatch.WatchView(touch: touch))
+            let watch = try #require(list.gestureRecognizers?.first { $0 is TouchWatch.Recognizer })
+
+            watch.touchesBegan([], with: UIEvent())
+            #expect(touch.isOn)
+            menu.isOpen = true
+            watch.reset()
+            try await Task.sleep(for: .milliseconds(500))
+            #expect(touch.isOn, "a card must not go away under its menu")
+            menu.isOpen = false
+            try await waitUntil("the list goes on") { !touch.isOn }
+        }
+
+        @Test func aListGoesOnWhereAClosedMenuHasALook() async throws {
+            let touch = Touch()
+            let noMenus = NoMenus()
+            let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+            let window = UIWindow(windowScene: scene)
+            window.frame = CGRect(x: 0, y: 0, width: 380, height: 700)
+            // Nothing is met in a hidden one.
+            window.isHidden = false
+            defer { window.isHidden = true }
+            let page = UIView(frame: window.bounds)
+            page.addInteraction(MenuWithLook(delegate: noMenus))
+            let list = UIScrollView(frame: window.bounds)
+            page.addSubview(list)
+            window.addSubview(page)
+            list.addSubview(TouchWatch.WatchView(touch: touch))
+            let watch = try #require(list.gestureRecognizers?.first { $0 is TouchWatch.Recognizer })
+
+            watch.touchesBegan([], with: UIEvent())
+            watch.reset()
+            try await waitUntil("the list goes on after a tap") { !touch.isOn }
+
+            watch.touchesBegan([], with: UIEvent())
+            let menu = UIView(frame: window.bounds)
+            window.addSubview(menu)
+            watch.reset()
+            try await Task.sleep(for: .milliseconds(500))
+            #expect(touch.isOn, "a card must not go away under its menu")
+            menu.removeFromSuperview()
+            try await waitUntil("the list goes on after the menu") { !touch.isOn }
+        }
+
+        /// Where `TouchWatch` looks for it: around the list, not in it.
+        @Test func theMenusOfAListAreAroundIt() async throws {
+            let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+            let window = UIWindow(windowScene: scene)
+            window.rootViewController = UIHostingController(rootView: Shell(parts: parts()))
+            window.isHidden = false
+            window.layoutIfNeeded()
+            defer { window.isHidden = true }
+            func views(in view: UIView) -> [UIView] { [view] + view.subviews.flatMap(views(in:)) }
+            func hasMenus(_ view: UIView) -> Bool { view.interactions.contains { $0 is UIContextMenuInteraction } }
+            func list() -> UIView? {
+                views(in: window).first { $0.gestureRecognizers?.contains { $0 is TouchWatch.Recognizer } == true }
+            }
+            try await waitUntil("the list is there") { list() != nil }
+            let around = sequence(first: try #require(list()), next: \.superview)
+            try await waitUntil("it has menus") { around.contains(where: hasMenus) }
+            #expect(!views(in: try #require(list())).dropFirst().contains(where: hasMenus))
+        }
     }
 }
