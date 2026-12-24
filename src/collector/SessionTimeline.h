@@ -75,6 +75,9 @@ public:
     // The event that put the session in its state, or after which it was silent for too long; empty
     // when the clock or a wait's end did.
     const QString &stateEventId() const { return m_stateEventId; }
+    // The event that asked what the session needs me for now, or that it failed with. A second
+    // question in the same state has another one, where stateEventId() is still the first.
+    const QString &askEventId() const { return m_askEventId; }
     // When a tool that is silent now counts as waiting for me; kNoTime for never.
     Time nextGuess() const;
     const std::vector<Entry> &entries() const { return m_entries; }
@@ -153,6 +156,7 @@ private:
     Session m_session;
     bool m_asked = false;
     QString m_stateEventId;
+    QString m_askEventId;
     QHash<QString, Subagent> m_subagents; // the running ones
     // Running ones that the agent counts at a turn's end, and whose start was not seen here.
     int m_unseenSubagents = 0;

@@ -100,7 +100,8 @@ public:
 
     // The most recently active first.
     QList<Session> sessions(bool withArchived);
-    // The IDs of the sessions that wait for me, in a fixed order. No archived ones.
+    // The IDs of the sessions that wait for me, in a fixed order. None that is archived or set
+    // aside.
     struct WaitingSessions {
         QStringList needInput; // those that the state needs_input is for
         QStringList meanwhile; // asked something, and go on without the answer for now
@@ -112,6 +113,11 @@ public:
     void setArchived(const QString &id, bool archived);
     // Nothing clears it, so that the project's default counts again; 0 is Uncategorized.
     void setSessionCategory(const QString &id, std::optional<qint64> categoryId);
+
+    // Sets the session aside: it no longer counts as one that needs me, for as long as it waits for
+    // `wait` (Session::wait), and its notices are handled. A Conflict when it waits for something
+    // else by now, which I may not have seen. An empty `wait` takes it back.
+    void setAside(const QString &id, const QString &wait);
 
     // The marks made by hand, between a primary and its secondary (docs/protocol.md, "Marks"). Only
     // those of the sessions of one computer, by its `machine` name, as it was paired: what the
@@ -290,6 +296,7 @@ private:
         Store::Marks marks;
         bool isOtherComputers = false;               // had an event from another computer's token
         qint64 owner = 0;                            // the machine that it belongs to; 0 for none
+        QString asideWait;                           // what it needed me for when I set it aside
         bool stale = false;                          // as it was last told
         QHash<QString, Time> told;                   // by kind, when the last wait told of began
         std::vector<SessionTimeline::Entry> notices; // for the feed
@@ -323,7 +330,10 @@ private:
     static bool isArchived(const Member &member);
     // labelled(), with its status when `filter` asks for that.
     Session filterable(const Member &member, const SessionFilter &filter) const;
-    void addStatus(Session &session) const;
+    // What it needs me for now. A stale one that may be stuck is old news.
+    QString waitOf(const Member &member, Time now) const;
+    // With its status goes what it waits for.
+    void addStatus(Session &session, const Member &member) const;
     bool isGraceOver(const Session &session, Time from, Time to) const;
     SessionCategory categoryOf(const Member &member) const;
     QString accountOf(const Member &member) const;

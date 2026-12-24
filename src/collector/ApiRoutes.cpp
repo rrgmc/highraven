@@ -23,6 +23,7 @@ const QList<ApiRoute> &apiRoutes()
         {"GET", u"/sessions"_s, Viewer},
         {"GET", u"/sessions/{id}/history"_s, Viewer},
         {"PUT", u"/sessions/{id}/archived"_s, Viewer},
+        {"PUT", u"/sessions/{id}/aside"_s, Viewer},
         {"PUT", u"/sessions/{id}/category"_s, Viewer},
         {"GET", u"/sessions/{id}"_s, Viewer},
         {"GET", u"/categories"_s, Viewer},

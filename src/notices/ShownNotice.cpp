@@ -43,10 +43,13 @@ bool ShownNotice::isSettled(const Session *session) const
     const auto isNoMore = [session](Kind what) {
         const Kind now = session->status.kind;
         // A question comes before a pull request, which may be as it was behind it.
-        if (now == what || now == Kind::NeedsYou || now == Kind::Unknown)
+        if (now == what || now == Kind::NeedsYou || now == Kind::SetAside || now == Kind::Unknown)
             return false;
         return !session->statusAfterWork || session->statusAfterWork->kind != what;
     };
+    // I put off what it waits for: it notifies again when it needs me for something else.
+    if (session->isSetAside() && (isQuestion(kind) || kind == "error"_L1 || kind == "stuck"_L1))
+        return true;
     if (isQuestion(kind))
         return session->state != SessionState::NeedsInput && !session->asksMeanwhile();
     if (kind == "error"_L1)

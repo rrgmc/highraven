@@ -49,6 +49,7 @@ public:
         Marks marks;
         bool isOtherComputers = false; // see setOtherComputers()
         qint64 owner = 0;              // see setOwner()
+        QString asideWait;             // see setAside()
     };
 
     // Several changes that are made together or not at all. Without commit() they are undone.
@@ -77,6 +78,8 @@ public:
     void setArchived(const QString &id, bool archived, Time unarchivedAt);
     void setSessionCategory(const QString &id, bool isManual, qint64 categoryId);
     void setMarks(const QString &id, const Marks &marks);
+    // What the session needed me for when I set it aside (Session::wait); empty for nothing.
+    void setAside(const QString &id, const QString &wait);
     // The session had an event from another computer's token, not from the collector's own
     // computer. It stays so.
     void setOtherComputers(const QString &id);

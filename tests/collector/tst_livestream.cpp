@@ -583,6 +583,12 @@ void LiveStreamTest::tellsAViewerWhoWaits()
     QTRY_COMPARE(phone.count("waiting"), 2);
     QCOMPARE(last("sessions"_L1), (QStringList{asks.key(), other.key()}));
 
+    // Set aside, and taken back.
+    server.board->setAside(asks.key(), server.board->session(asks.key()).wait);
+    QTRY_COMPARE(last("sessions"_L1), QStringList{other.key()});
+    server.board->setAside(asks.key(), {});
+    QTRY_COMPARE(last("sessions"_L1), (QStringList{asks.key(), other.key()}));
+
     // Answered, archived, and one that asks while its subagent works.
     server.board->apply({asks.turn(kNoon + 4s)});
     QTRY_COMPARE(last("sessions"_L1), QStringList{other.key()});

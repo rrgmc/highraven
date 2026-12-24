@@ -823,6 +823,16 @@ HttpResponse Api::sessionRoute(const HttpRequest &request)
                                        return nothing();
                                    }}});
     }
+    if (const auto id = between(request.path, kSessions, "/aside"_L1)) {
+        return byMethod(request, {{"PUT", [&] {
+                                       // null takes it back.
+                                       const QJsonValue wait = bodyOf(request).value("wait"_L1);
+                                       if (!wait.isNull() && wait.toString().isEmpty())
+                                           refuse(u"\"wait\" is not what a session waits for"_s);
+                                       m_board.setAside(*id, wait.toString());
+                                       return nothing();
+                                   }}});
+    }
     if (const auto id = between(request.path, kSessions, "/category"_L1)) {
         return byMethod(request, {{"PUT", [&] {
                                        // null follows the project again, 0 is Uncategorized.

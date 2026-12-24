@@ -25,6 +25,9 @@ highraven_add_test(tst_accountusage
 highraven_add_test(tst_marks
     SOURCES tst_marks.cpp Events.h TestBoard.h
     LIBRARIES highraven_collector_core)
+highraven_add_test(tst_aside
+    SOURCES tst_aside.cpp Events.h TestBoard.h
+    LIBRARIES highraven_collector_core)
 highraven_add_test(tst_notices
     SOURCES tst_notices.cpp Events.h TestBoard.h
     LIBRARIES highraven_collector_core)
