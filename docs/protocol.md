@@ -213,7 +213,7 @@ A finished turn says little by itself: the work can be merged, stuck on a confli
 | `your_turn` | an open one is a draft (`draft`) or has no check that passed (`open`). The UI says "Draft PR" and "PR has no checks", and "Draft or no checks" of a group or a filter: how it stands, not that I have to do something now |
 | `waiting` | all that is open is in the merge queue (`queue`), runs checks or has none yet within two minutes of its head commit (`checks`), lacks a review (`review`), or the forge has not worked out yet whether it can be merged (`forge`). Also a turn that ended waiting on CI |
 | `not_landed` | none is open, and a branch that the session works on has a commit that no pull request has: `no_pr`, or `not_pushed` |
-| `merged` | at least one is merged, none is open, and every linked one is known. Also after the session ended |
+| `merged` | at least one is merged, none is open, and every linked one is known. Also after the session ended. With the switch [Ongoing](collector.md#ongoing) only until my next prompt |
 | `idle`, `ended` | nothing of this: `ended` for an ended session, else `idle`. A finished turn (`ready`) asked nothing, so it is `idle` too |
 | `unknown` | the state is `unknown` |
 
@@ -225,6 +225,7 @@ A finished turn says little by itself: the work can be merged, stuck on a confli
 - In a merge queue nothing blocks: only a check that is not required can have failed there.
 - **A branch counts as work** only with a commit of the session's own. The collector notes where its head was when the session was first there (`first_sha` of a repository), so a worktree made for a question is not `not_landed`. Files that are not committed are not known. Nor does a checkout count that is no worktree and was not worked in since the last prompt, or a commit on the default branch.
 - `merged` says that nothing is left open, not that the session is done: some go on to another pull request.
+- **For a session that is [ongoing](collector.md#ongoing)** `merged` is news. After my next prompt it has the status that it would have without that merge, until another pull request is merged. Only the collector works this out, so an app shows the status that the collector sends.
 - A collector from before this sends none, and the UI works it out by the same rules.
 
 #### At work, and a second status
@@ -469,7 +470,7 @@ A session's `forge` holds what [GitHub and GitLab say](collector.md#pull-request
 |---|---|
 | `dir`, `repo` | which of the session's `repos` it is about. No `dir`: only a pull request of it was linked |
 | `status` | why there is nothing more: `token_failing`, `no_access` or `not_pushed` |
-| `pulls` | open ones first, then the newest: `url`, `number`, `title`, `state` (`open`, `merged`, `closed`), `merged_at` ([below](#when-it-was-merged)), `draft`, `review` (`approved`, `changes_requested`, `review_required`), `mergeable` (`mergeable`, `conflicting`, `unknown`), `merge_queue` (its place), `head_branch`, `head_sha`, `head_since` (the first poll that found it at that commit), `checks`, `status`, `polled_at` |
+| `pulls` | open ones first, then the newest: `url`, `number`, `title`, `state` (`open`, `merged`, `closed`), `merged_at` and `merge_seen_at` ([below](#when-it-was-merged)), `draft`, `review` (`approved`, `changes_requested`, `review_required`), `mergeable` (`mergeable`, `conflicting`, `unknown`), `merge_queue` (its place), `head_branch`, `head_sha`, `head_since` (the first poll that found it at that commit), `checks`, `status`, `polled_at` |
 | `commit` | the head commit, when its branch has no pull request: `sha`, `default` (it is on the default branch), `checks`, `status`, `polled_at` |
 | `tags` | the tags that the session pushed in this repository: `name`, `url` (its release page on GitHub, the tag's page on GitLab), `sha` (its commit, once looked up), `checks`, `status` (`not_pushed` while the forge does not have it, `no_access`), `polled_at`. A tag of a repository that the session does not work in has an entry of its own, without `dir` |
 
@@ -478,6 +479,8 @@ A session's `forge` holds what [GitHub and GitLab say](collector.md#pull-request
 #### When it was merged
 
 `merged_at` of a pull request is the forge's own time of the merge, not that of the poll that found it. It is left out for one that is open or was closed without a merge. **A `merged` one without it was merged at a time that is not known:** the forge did not say, the collector is older than the field, or it stored the pull request before it read that time and [has not asked about it again](collector.md#what-is-polled). So a missing time never means "just now".
+
+`merge_seen_at` is when a poll of this collector first found it merged, by the collector's own clock. It is left out for one that is not merged, and for one that was found merged by a version before M25. With both, the collector tells [whether a merge is news](collector.md#ongoing).
 
 ### The tokens for GitHub and GitLab
 
@@ -652,27 +655,55 @@ How it ends:
 
 ### Marks
 
-A session's archive and its category, given by hand, are its **marks** ([one-app.md](one-app.md#sessions-marks)). Each has the time when it was made, on whichever collector, and they go between a primary and the collector of [a secondary](#a-secondarys-token), with that one's token alone. Only for the sessions of its computer: those whose `machine` is the name that the computer was paired with. On a secondary, never a session that had an event with the token of another computer: two computers can have the same name, and the sessions of [the others](one-app.md#a-secondary-for-other-computers) stay there. A collector that is a secondary itself answers both 409 `read_only`.
+A session's archive, its category, [its level and its switches](#attention), given by hand, are its **marks** ([one-app.md](one-app.md#sessions-marks)). Each has the time when it was made, on whichever collector, and they go between a primary and the collector of [a secondary](#a-secondarys-token), with that one's token alone. Only for the sessions of its computer: those whose `machine` is the name that the computer was paired with. On a secondary, never a session that had an event with the token of another computer: two computers can have the same name, and the sessions of [the others](one-app.md#a-secondary-for-other-computers) stay there. A collector that is a secondary itself answers both 409 `read_only`.
 
 | Request | What |
 |---|---|
-| `GET /marks?since=…` | the marks of those sessions that changed on the primary after the change numbered `since`; all of them without it: `{"marks": […], "newest": 12}`, where `newest` is the `since` of the next time |
+| `GET /marks?since=…&kinds=…` | the marks of those sessions that changed on the primary after the change numbered `since`; all of them without it: `{"marks": […], "newest": 12, "kinds": ["archived", "category", "attention", "switch"]}`, where `newest` is the `since` of the next time, and `kinds` are [the kinds](#which-kinds-of-marks-a-collector-takes) that the primary takes. The `kinds` of the request are those that the secondary takes, with commas between them |
 | `POST /marks` | `{"marks": […]}`, the secondary's own. Answers `{"unknown": ["claude:…"]}`: the sessions that the primary does not know yet |
 
-A mark is `{"session", "at"}` with `"archived": true` or `false`, or with `"category"`: a category's ID, `0` for Uncategorized, or `null` for the project's default, as `PUT /sessions/{id}/category` takes it. An entry may hold both, made at the same time; `GET` gives one entry for each.
+A mark is `{"session", "at"}` with one of these kinds. An entry may hold several, made at the same time; `GET` gives one entry for each.
 
-- **The latest one counts,** of each kind for itself, by `at`. **A tie goes to the primary's:** the primary keeps its own, and the secondary takes the primary's. `at` is the clock of the collector where the mark was made.
+| Kind | Value |
+|---|---|
+| `archived` | `true` or `false` |
+| `category` | a category's ID, `0` for Uncategorized, or `null` for the project's default, as `PUT /sessions/{id}/category` takes it |
+| `attention` | the level: `{"level": "on_hold", "note": "The vendor", "since": "…", "wait": "…", "known_until": "…"}`. The default level is one too |
+| `switch` | one switch: `{"id": "ongoing", "on": true}` |
+
+- **The latest one counts,** of each kind and of each switch for itself, by `at`. **A tie goes to the primary's:** the primary keeps its own, and the secondary takes the primary's. `at` is the clock of the collector where the mark was made.
 - **A mark does what it did at its time.** An archive leaves a session that had an event after it as it is, as that event brought it back. Bringing one back starts the clocks of the archive at that time, so a session that they would have archived since is archived at the next tick.
 - **What the clocks archive, and what a new event brings back, is no mark,** and never goes anywhere: each collector does it by itself. A secondary does not send back what it took from the primary.
 - **A mark that cannot count is skipped:** for a session of another computer, or for a category that is not there, deleted meanwhile. The rest of the request counts.
-- **A mark for a session that the primary does not know** is in `unknown`. The secondary keeps it and sends it again, until the session's events have arrived, and for 30 days at most after it was made. Sending a mark again changes nothing.
+- **A mark for a session that the primary does not know** is in `unknown`. The secondary keeps it and sends it again, until the session's events have arrived, and for 30 days at most after it was made. A level or a switch that waited longer, for an older primary, is sent once all the same. Sending a mark again changes nothing.
 - **A malformed entry** refuses the whole request with 400, and nothing changes.
 - **A mark that does not count, as the primary's is later or as late, and says something else,** makes the primary give its own again with the next `GET /marks`, so that both end the same: the secondary may have fetched that one already, before it sent its own.
-- **Marks from before this version:** a category given by hand has the time of the session's last event, which is the same on every collector that has it, so two such marks are a tie. An archive from before has no time, as it cannot be told from one of the clocks: it is no mark.
+- **Marks from before there were marks:** a category given by hand has the time of the session's last event, which is the same on every collector that has it, so two such marks are a tie. An archive from before has no time, as it cannot be told from one of the clocks: it is no mark.
+
+#### Which kinds of marks a collector takes
+
+A collector refuses a whole request with a kind of mark that it does not know. So each side says which it takes, and gets no other:
+
+- **A secondary asks before it sends.** The first answer to `GET /marks` on each connection has the primary's `kinds`. It sends only those. The others wait on the secondary, however long, and go once the primary is updated.
+- **A primary without `kinds` in its answer** is older, and takes `archived` and `category`.
+- **A secondary without `kinds` in its request** is older, and gets `archived` and `category`. Once it is updated, it asks for all marks again, without `since`.
+- **A level or a switch that a collector does not have** is of a kind that it takes: it keeps it and passes it on as it came. There the session has the default level, or is without that switch, until that collector is updated.
+
+#### A level as a mark
+
+- **`at`** is the last change by hand, also of the note alone, and also when I [take back](#setting-a-session-aside) what On Hold set aside. The whole level goes with it, so the later change counts, whatever it changed.
+- **`since`** is what the level ends by, as the collector where I set it worked it out. The other one takes it as it is, so both end the level at the same prompt. That it ended is no mark.
+- **It does what setting it there would have done:** the notifications that it silences go away on every device of that collector too, and it counts from then on. A level that has ended already does nothing.
+- **`wait`** is [what the session waited for](#setting-a-session-aside) when I set the level, and is left out for nothing. **`known_until`** is how far the session had come then, as that collector knew it, by the clock of the session's computer. With both, each collector tells an open question from a new one in the same way:
+  - The one that it waited for is left out where the level says so, also when its event reaches the other collector only after the level.
+  - A question from after `known_until` is new. It counts and notifies on both, also when it was there before the level arrived, and a notification of it stays.
+  - Without that event, the other collector knows the same question by another one, such as a repeat. So one that was asked until `known_until` is the open one too, unless it came after the event `wait`, where the collector has that.
+- **A session that the clocks archived** on the other collector comes back when the level keeps it on the board, and was set before the clocks would have archived it. One that I archived stays there.
+- **A level that I end** starts the clocks of the archive at `at`, on both.
 
 #### How a secondary sends and takes them
 
-- **Over the connection that it copies on** ([above](#how-a-secondary-copies)), with the same token. A round sends the marks that the primary has not taken yet with `POST /marks`, at most 500 in a request, keeps those of the sessions in `unknown`, and then asks `GET /marks?since=` the `newest` of the last answer, and takes what comes.
+- **Over the connection that it copies on** ([above](#how-a-secondary-copies)), with the same token. A round sends the marks that the primary has not taken yet with `POST /marks`, at most 500 in a request, keeps those of the sessions in `unknown`, and then asks `GET /marks?since=` the `newest` of the last answer, and takes what comes. The first round of each connection begins with that request, for [the kinds](#which-kinds-of-marks-a-collector-takes) that the primary takes, and asks again only when it sent something.
 - **A round begins** once the settings were asked for at the start of each stream, so that the categories are the primary's first; 2 s after a mark made on the secondary, so that a few clicks go together; and every 5 minutes while the stream is open, as the stream does not tell of the primary's marks. Never before the first copy from that primary: a category's ID would name another one there.
 - **Its sessions** are those whose `machine` is the computer's name as the primary has it, the one that it paired with: the watcher's `machine` in its `config.json`, beside the list of collectors, or else the system's name. The watcher names the sessions' machine so too. Never one that had an event with another computer's token, whatever its name.
 - **Every request has a limit of 30 s.** A round that fails leaves the marks as they were, for the next one: 401 makes it look whether the token was taken back, 404 is a primary too old for marks, and 409 `read_only` one that is a secondary itself. The collector's `status` has `marks`, with `synced_at`, when a round ended well last, and `error`, why the last one did not.
@@ -705,7 +736,9 @@ How much a session may disturb me ([collector.md](collector.md#attention)). It h
    "icon": "lucide:circle-pause"},
   {"id": "muted", "name": "Muted", "about": "Notifies nothing and never counts, until your next prompt.",
    "icon": "lucide:bell-off"}],
- "switches": []}
+ "switches": [
+  {"id": "ongoing", "name": "Ongoing", "about": "Work without an end: the session stays on the board, and reads \"Merged\" only until your next prompt.",
+   "icon": "lucide:infinity"}]}
 ```
 
 - `default` marks the level of a session that has no `attention`. `icon` is a name of [the icon set](pills.md#the-icon-set). An app that does not have it shows a plain one.
@@ -716,18 +749,19 @@ How much a session may disturb me ([collector.md](collector.md#attention)). It h
 - **The same level again** changes only the note. It goes on from when it was set.
 - **400** for a level that the collector does not have, a note that is too long or no text, and a note with the default level. 404 for a session that there is not.
 
-**`PUT /sessions/{id}/switches`** takes `{"<id>": true}` or `false`, for as many as are named, and leaves the others. It answers 204, and 400 for one that the collector does not have. Then none of them changes.
+**`PUT /sessions/{id}/switches`** takes `{"ongoing": true}` or `false`, for as many as are named, and leaves the others. It answers 204, and 400 for one that the collector does not have. Then none of them changes.
 
 **A session** has what counts now:
 
 ```json
 {"attention": {"level": "on_hold", "note": "The vendor", "since": "2026-12-18T12:00:00.000Z",
                "counts": false, "dimmed": false},
- "switches": ["…"]}
+ "switches": ["ongoing"]}
 ```
 
 - **`attention` is left out** for the default level, and once a level has ended. `note` is left out when it is empty, and `switches` when none is on.
 - **`counts`** says whether what the session waits for now [depends on me](#status). It is `false` too while it waits for nothing. **`dimmed`** says how its line is drawn. So an app counts and draws a session rightly also with a level that it does not know.
+- **What a switch changes of the status** is in [`status`](#status) already.
 - **A change goes to every follower** as [`session`](#the-live-stream).
 - **An older collector** answers `GET /attention` with 404, and then the apps offer none of this. An older app counts what On Hold sets aside rightly, by its status, but still counts a muted session that needs me.
 

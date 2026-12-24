@@ -56,7 +56,7 @@ Done when each check has its answer written down, in [claude-code.md](claude-cod
 
 ## M1 Skeleton
 
-- The repository: CMake with presets, the Qt setup scripts, the GPLv3 `LICENSE`, formatting, and the commands in `CLAUDE.md`.
+- The repository: CMake with presets, the Qt setup scripts, the `LICENSE` (the GPLv3 then, [now MIT](design.md#the-license)), formatting, and the commands in `CLAUDE.md`.
 - The libraries, split so that headless code never sees the GUI: the protocol, the watcher, the collector, the UI, and the platform code behind its own headers.
 - All six executables, each starting and printing its version, with the `--data <folder>` test mode.
 - Qt pinned at 6.10.3, as in the other apps.
@@ -856,13 +856,13 @@ More levels and more switches like Ongoing will come. So the collector has **one
 - **`PUT /sessions/{id}/attention`** takes `{"level": "on_hold", "note": "…"}`, and `{"level": "normal"}` takes it back. **`PUT /sessions/{id}/switches`** takes `{"ongoing": true}`, and leaves those that are not named. Both answer 204, and 400 for one that the collector does not have. [A viewer](protocol.md#a-viewers-token) may send all three requests.
 - **A session** has `"attention": {"level", "note", "since", "counts", "dimmed"}`, left out for Normal, and `"switches": ["ongoing"]`, left out when there is none. `counts` says whether what it waits for now depends on me.
 - **`turn.start` has `own`,** `true` when the prompt is the agent's own, such as the one with which Claude Code goes on after work in the background. Without the field, as from an older watcher, the prompt counts as mine: a level then ends too early, which hides nothing.
-- **A pull request has `merged_at`,** the forge's time of the merge, so that a merge from before my last prompt can be told from a new one.
+- **A pull request has `merged_at`,** the forge's time of the merge, so that a merge from before my last prompt can be told from a new one. Its `merge_seen_at` is when the collector found the merge, as I can prompt between the two without having seen it ([the rule](collector.md#ongoing)).
 - **An older collector** answers 404 to `GET /attention`, and then the apps offer none of this. An older app ignores the new fields: it still shows and counts the session as before, but gets no notification that the collector silences. What On Hold sets aside it does not count, as it knows that status. It shows a `turn_finished` notification with the session's title alone.
 
 ### In the collector
 
 - **Stored** in a table of its own, with a row for each session and level or switch: the value, the note and when I set it. So a new one needs no migration. Whether a level has ended is worked out from the session's events after that time, as other things are. The time of my last prompt (`my_prompt_at`) goes into the session's base, as the log is deleted after 35 days.
-- **They are [marks](protocol.md#marks),** which a secondary trades with its primary. Today a collector refuses a whole `POST /marks` with a mark that it does not know. So `GET /marks` says which kinds the primary takes, a secondary asks before it sends, and it keeps the others until the primary is updated. A level that a collector does not have is kept and passed on, and counts as Normal there. That a level ended is no mark, as each collector works it out.
+- **They are [marks](protocol.md#marks),** which a secondary trades with its primary. Today a collector refuses a whole `POST /marks` with a mark that it does not know. So `GET /marks` says which kinds the primary takes, a secondary asks before it sends, and it keeps the others until the primary is updated. The secondary says the same of itself, as an older one refuses a whole answer in the same way. A level that a collector does not have is kept and passed on, and counts as Normal there. That a level ended is no mark, as each collector works it out.
 - **The poller goes on for a session that is kept,** every 15 minutes from an hour after its end, while a pull request of it is open. Today it stops an hour after a session ends, and the merge that an ended session on hold waits for would never be seen.
 
 ### In the apps
@@ -881,8 +881,8 @@ Each step is a pull request with its tests, and brings the documents that it cha
 1. [x] **My prompts and the agent's own:** `own` on `turn.start`, and the time of my last prompt with the session (`my_prompt_at`), also in its base. Tests: `tst_claudeadapter`, `tst_event`, and a base made after the log was deleted.
 2. [x] **The table, On Hold and Muted, in the collector:** the table of effects, storage, the requests, the count, the notifications, the clocks and the poller. Tests: every row against every kind of notification, each end, an open question when the level is set and when it ends, a late event, a restart, a viewer, and a row that only the test has, which must work with no other change.
 3. [ ] **On Hold and Muted on the desktop:** the submenu, the note, the line, the filter, the groups and the search. Tests: new cases in `tests/cases` for the filter, the order and the count, a level that the app does not know, an older collector, and pictures in both themes.
-4. [ ] **Between a primary and its secondary.** Tests: the later of two counts, a primary that does not know the marks, and a level that only one of them has.
-5. [ ] **Ongoing,** in the collector and on the desktop, with `merged_at` from GitHub and GitLab. Tests: a merge before and after my prompt, the agent's own prompt after a merge, and a week without an event.
+4. [x] **Between a primary and its secondary.** Tests: the later of two counts, a primary that does not know the marks, and a level that only one of them has.
+5. [ ] **Ongoing,** in the collector and on the desktop, with `merged_at` from GitHub and GitLab. Tests: a merge before and after my prompt, the agent's own prompt after a merge, and a week without an event. The collector's part is built, and the desktop's is left.
 6. [ ] **Priority,** in the collector and on the desktop, with `turn_finished`. Tests: a turn that ends with work in the background, one that asks something, one that only gives a summary, a kind that is turned off in the settings, and its own end.
 7. [ ] **Android:** all of it, from the same cases. Tests: the menu and the page, and TalkBack by hand.
 8. [ ] **iOS:** the same. Tests: the same, and VoiceOver by hand.

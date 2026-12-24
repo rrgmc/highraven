@@ -1,0 +1,3 @@
+- windows: nothing was compiled there, and `task clang-check` did not run. Look at `tst_ongoing`, `tst_forgepoller` and `tst_scriptedday`, which now has a forge on loopback.
+- linux: gcc did not compile it. Look at the pointer to a member in `Board::hasSwitch()`.
+- manual: Ongoing with a real session, from the desktop once it has the switch: merge a pull request on GitHub, see "Merged", prompt the session, and see "Idle" after the turn.

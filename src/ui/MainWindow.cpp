@@ -722,8 +722,8 @@ void MainWindow::Private::about()
     QMessageBox::about(
         q, MainWindow::tr("About High Raven"),
         MainWindow::tr("<b>High Raven</b> %1<p>The AI coding sessions of all your computers.</p>"
-                       "<p>Free software under the GNU General Public License, version 3. It uses "
-                       "Qt %2, and code of mirante-core under the MIT License.</p>")
+                       "<p>Free software under the MIT License. It uses Qt %2 under the GNU Lesser "
+                       "General Public License, version 3.</p>")
             .arg(QLatin1String(kVersion), QLatin1String(qVersion())));
 }
 

@@ -123,6 +123,11 @@ bool isArchived(const CollectorProgram &collector, const Script &script)
     return sessionOf(collector, script)["archived"_L1].toBool();
 }
 
+QJsonObject attentionOf(const CollectorProgram &collector, const Script &script)
+{
+    return sessionOf(collector, script)["attention"_L1].toObject();
+}
+
 int sessionCount(const CollectorProgram &collector)
 {
     return int(collector.ask("GET", "/sessions?archived=1")["sessions"_L1].toArray().size());
@@ -273,9 +278,22 @@ void SecondaryCollectorTest::copiesFromThePrimary()
                           {{"category"_L1, work}})
                  .status,
              204);
+    QCOMPARE(askCollector(laptop.paths(), "PUT", "/sessions/claude:two/attention",
+                          {{"level"_L1, "on_hold"_L1}, {"note"_L1, "The vendor"_L1}})
+                 .status,
+             204);
+    QCOMPARE(
+        askCollector(laptop.paths(), "PUT", "/sessions/claude:two/switches", {{"ongoing"_L1, true}})
+            .status,
+        204);
     step("marks made while the primary is away");
     QVERIFY(home.start());
-    WAIT_UNTIL(isArchived(home, one) && categoryOf(home, two) == work, 120000);
+    WAIT_UNTIL(isArchived(home, one) && categoryOf(home, two) == work &&
+                   !attentionOf(home, two).isEmpty(),
+               120000);
+    QCOMPARE(attentionOf(home, two), attentionOf(laptop, two));
+    QCOMPARE(attentionOf(home, two)["note"_L1].toString(), u"The vendor"_s);
+    QCOMPARE(sessionOf(home, two)["switches"_L1].toArray(), QJsonArray{"ongoing"_L1});
     WAIT_UNTIL(!laptop.status()["marks"_L1]["synced_at"_L1].toString().isEmpty() &&
                    laptop.status()["marks"_L1]["error"_L1].toString().isEmpty(),
                60000);
@@ -294,11 +312,18 @@ void SecondaryCollectorTest::copiesFromThePrimary()
                           {{"category"_L1, garden}})
                  .status,
              204);
+    QCOMPARE(askCollector(home.paths(), "PUT", "/sessions/claude:two/attention",
+                          {{"level"_L1, "muted"_L1}})
+                 .status,
+             204);
     QCOMPARE(askCollector(laptop.paths(), "PUT", "/sessions/claude:three/archived",
                           {{"archived"_L1, true}})
                  .status,
              204);
-    WAIT_UNTIL(categoryOf(laptop, three) == garden && isArchived(home, three), 60000);
+    WAIT_UNTIL(categoryOf(laptop, three) == garden && isArchived(home, three) &&
+                   attentionOf(laptop, two)["level"_L1] == "muted"_L1,
+               60000);
+    QCOMPARE(attentionOf(home, two), attentionOf(laptop, two));
     step("the laptop has the primary's mark");
 
     // As late on both: the primary's counts, on both. The laptop has seen the primary's already,

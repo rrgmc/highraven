@@ -12,7 +12,7 @@ SQLite, in the collector's data folder. Times are stored so that they sort as te
 | `primary_machines` | on a secondary, its primary's machines as [it gave them](protocol.md#what-the-old-primary-prepares) last: names, the hashes of their tokens, which may be secondaries, and their collectors |
 | `events` | the log: each event as it came, with its ID, session and time |
 | `sessions` | what the log does not say: archived, the category set by hand, and the **base**, which is what the session's deleted events had made of it. Also [the marks](protocol.md#marks) made by hand, each with its time: the archive by hand apart from `archived`, which the clocks change too, and when the category was given; the number of their last change, for `GET /marks`; and, on a secondary, which of them the primary has not taken yet, which a secondary made the primary forgets. Whether an event of the session came with the token of another computer than the collector's own, as a secondary [never sends or takes](one-app.md#a-secondary-for-other-computers) the marks of those. Its owner, the machine [that it belongs to](protocol.md#whose-a-session-is). And what it waited for when it was [set aside](#set-aside) |
-| `session_attention` | what I said of a session by hand (migration 18): [its level](#attention), and each switch, in a row of its own: the value, the note, since when it counts, when I last changed it, and what the session waited for when I set the level |
+| `session_attention` | what I said of a session by hand (migration 18): [its level](#attention), and each switch, in a row of its own: the value, the note, since when it counts, when I last changed it, and, of a level, what the session waited for when I set it and how far it had come. As [marks](protocol.md#marks) (migration 19), also the number of the row's last change, and on a secondary whether the primary has not taken it yet |
 | `categories`, `project_categories` | my labels, and the projects' defaults |
 | `account_names` | my name for each account, by its ID |
 | `notices` | what was notified; IDs never used again. Also whether [phones get it](#phones-only-when-away): yes, not decided yet, or held back |
@@ -45,7 +45,7 @@ The sessions are kept in memory. A start goes through the log once: 4.3 s for 18
 - A tick applies them: every tenth of the stuck limit, between 1 and 30 s, and at least every quarter of the notification delay and of the minute after work. For a silent tool there is a timer of its own, so that it shows in time and nothing ticks faster without one.
 - In `config.json` they are `rules`: `stuck`, `background_stuck`, `subagent_quiet`, `silent_tool`, `ci_wait`, `pr_after_work`, `stale`, `archive_ended`, `archive_idle` and `keep_events`, each a text such as `"20s"`, `"2h"` or `"35d"`.
 - Any event newer than a session's last one brings it back from the archive; a late one does not. Bringing it back by hand restarts its clock, so the next tick does not archive it again.
-- **Archive and stale leave out a session that is [kept on the board](#attention).** It still goes stale when it was at work and went silent. When I end the level myself, the clocks of the archive start again. When the archive was mine, a level does not bring the session back.
+- **Archive and stale leave out a session that is [kept on the board](#attention).** It still goes stale when it was at work and went silent. When I end the level myself, the clocks of the archive start again. When the archive was mine, a level does not bring the session back. When it was the clocks', a level that comes [from the other collector](protocol.md#a-level-as-a-mark) does, if it was set before they were due.
 - **A session that ended without a prompt counts as archived** at once, and leaves the feed: an agent opened and closed again, such as a new session in the Claude Desktop app that was left before anything was typed. This is worked out, not stored, so a prompt that comes late brings it back. Its history keeps its start and end, and bringing it back by hand shows it, with the clock of an ended session.
 - Sessions are never deleted.
 
@@ -102,16 +102,32 @@ I can say [how much a session may disturb me](protocol.md#attention): it has a l
 | Ends | never | at my next prompt | at my next prompt |
 
 - **"As set"** is what [the settings](#notifications) say. A row can also say "always", which tells of a kind that is off there. A kind in no group goes as set.
-- **A switch** is a row of what it adds, which is keeping the session on the board. There is none yet.
+- **A switch** is a row of what it adds: keeping the session on the board, and making "Merged" news. There is one, [Ongoing](#ongoing).
 - **A level ends at my next prompt:** `my_prompt_at` of the session is after the time when I set the level. This is worked out and not stored, so a prompt that comes late ends it too, and one from before that comes late does not. [The agent's own prompt](protocol.md#fields-by-type), an answer to a question and a permission do not end it.
 - **The computers' clocks can differ.** When the session's computer is ahead, its last prompt can seem to come after the moment when I set the level. The level then counts from that prompt on, and `since` says that time. When it is behind, a prompt from the first minutes can seem to come before the level, which then ends at the next one.
 - **When I set a level,** what it silences is [handled on every device](#handled-on-one-device). So are the notices of what the session waits for already, when the level leaves that out. A change of the note alone handles nothing.
 - **When a level ends or changes,** nothing from before notifies. What is still open counts again at once.
 - **What On Hold sets aside** has the status `set_aside`, so an app that knows no levels shows it rightly too. **Take Back** makes it count again, and the level stays. What I [set aside](#set-aside) myself stays so when the level ends.
 - **The archive is apart from it:** archiving by hand works as ever, and the level is still there when the session comes back.
-- **A level that this version does not have** is kept in the database, and counts as Normal.
+- **A level that this version does not have,** such as one from [a newer collector](protocol.md#which-kinds-of-marks-a-collector-takes), is kept in the database, and counts as Normal.
 - **The [hours](#hours-and-the-digest) and the [working time](#working-time) do not know of it.**
-- **It stays on the collector where I said it.** A [secondary](one-app.md#what-is-copied) neither copies it from its primary nor sends it there. It is no [mark](protocol.md#marks) yet.
+- **A primary and its secondary have the same:** the level, its note and the switches are [marks](protocol.md#a-level-as-a-mark), and the later change by hand counts. That a level ended is no mark, as each collector works it out.
+
+### Ongoing
+
+The switch `ongoing` says that the session's work has no end, as when it coordinates a project. It stands beside any level, and only I turn it off.
+
+- **The session is kept on the board,** as with On Hold.
+- **"Merged" is news, not its last word.** The session reads "Merged" until my next prompt after the merge. Then it reads what it would without that merge, which is "Idle" or "Ended" when there is nothing else. Another merge is news again. Without the switch "Merged" stays.
+- **My prompt** is `my_prompt_at` of the session, so neither [the agent's own prompt](protocol.md#fields-by-type) counts nor one for a report.
+- **A merge is old when one of these is true:**
+  - My last prompt came after the poll that [found the merge](protocol.md#when-it-was-merged). The board showed it by then.
+  - My last prompt came more than 20 minutes after the merge itself. This is for a merge that was found late, such as an old pull request that the session only named.
+  - The time of the merge is not known.
+- **Otherwise it shows,** also when I prompted between the merge and the poll that found it. The 20 minutes cover the longest pause between two polls, which is 15 minutes, and clocks that differ: the time of the merge is the forge's, and that of the prompt is of the session's computer. So such a merge can show once more than it needs to, rather than never.
+- **A computer whose clock is ahead** can date a prompt after a poll that it came before. Then that merge does not show.
+- **It changes no notification and no count.** `pr_merged` and `all_merged` are told as for any other session, also of a merge that does not show.
+- **Turned on for a session that reads "Merged",** it counts at once: the session reads "Idle" if I prompted it since the merge. Turned off, it reads "Merged" as before.
 
 ## Accounts
 

@@ -50,6 +50,12 @@ public:
         Time since{};
         Time setAt{}; // the last change by hand, also of the note alone
         QString wait; // what the session waited for then; empty for nothing
+        // How far the session had come then, by its computer's clock: its last event, or its last
+        // state where the clock alone made that. What came after was not seen by who set the level.
+        Time knownUntil{};
+        // As a mark (docs/protocol.md, "Marks"), like those of Marks.
+        qint64 changed = 0;
+        bool isUnsent = false;
 
         static inline const QString kOn = QStringLiteral("1");
         static inline const QString kOff = QStringLiteral("0");
@@ -122,6 +128,8 @@ public:
     // Logs the event. False when its ID is there already, and then nothing changes.
     bool addEvent(const Event &event);
     bool hasEvent(const QString &id) const;
+    // When that event was. Nothing for one that is not in the log.
+    std::optional<Time> eventTime(const QString &id) const;
     // Gives each logged event of one session, or of all when `sessionId` is empty, ordered by
     // session and time, those older than `before` only when that is set. `take` must not use the
     // store.

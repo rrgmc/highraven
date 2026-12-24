@@ -445,8 +445,12 @@ void ForgePollerTest::keepsWhenAPullWasMerged()
     m_rig->shop().pulls[12].mergedAt = kNoon + 20s;
     QCOMPARE(m_rig->itemsAfter(1min), 1);
     QCOMPARE(m_rig->forge(s).first().pulls.first().mergedAt, kNoon + 20s);
+    // That one is kept beside it, also when it is polled once more.
+    QCOMPARE(m_rig->forge(s).first().pulls.first().mergeSeenAt, kNoon + 1min);
+    QCOMPARE(m_rig->itemsAfter(5min), 1);
     m_rig->reopen();
     QCOMPARE(m_rig->forge(s).first().pulls.first().mergedAt, kNoon + 20s);
+    QCOMPARE(m_rig->forge(s).first().pulls.first().mergeSeenAt, kNoon + 1min);
 }
 
 // As one that was stored before the collector read that time.

@@ -304,6 +304,17 @@ const QList<QStringList> &migrations()
             "    PRIMARY KEY (session_id, name)"
             ")"_s,
         },
+        // 19. Those are marks too (docs/protocol.md, "Marks"): how far the session had come when I
+        // set the level, the number of the row's last change, and whether the primary has not taken
+        // it yet. A secondary asks for all of its primary's marks again, as the primary left out
+        // the kinds that this one did not know.
+        {
+            u"ALTER TABLE session_attention ADD COLUMN known_until TEXT NOT NULL DEFAULT ''"_s,
+            u"ALTER TABLE session_attention ADD COLUMN changed INTEGER NOT NULL DEFAULT 1"_s,
+            u"ALTER TABLE session_attention ADD COLUMN unsent INTEGER NOT NULL DEFAULT 1"_s,
+            u"UPDATE session_attention SET known_until = since"_s,
+            u"DELETE FROM settings WHERE name = 'marks_fetched'"_s,
+        },
     };
     return steps;
 }

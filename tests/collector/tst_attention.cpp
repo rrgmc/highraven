@@ -163,7 +163,6 @@ private slots:
     void switchesAreSetByName();
     void aSwitchKeepsIt();
     void aSwitchBringsUpNothingOld();
-    void makesNoMarkYet();
 };
 
 void AttentionTest::offersThreeLevels()
@@ -176,7 +175,7 @@ void AttentionTest::offersThreeLevels()
         QVERIFY(!one.id.isEmpty() && one.about.endsWith(u'.') && one.icon.startsWith("lucide:"_L1));
     }
     QCOMPARE(names, (QStringList{u"Normal"_s, u"On Hold"_s, u"Muted"_s}));
-    QVERIFY(choices.switches.isEmpty());
+    QCOMPARE(choices.switches.size(), 1); // tst_ongoing
     QCOMPARE(table.defaultLevel().choice.id, kNormal);
     QCOMPARE(
         std::ranges::count_if(table.levels, [](const auto &one) { return one.choice.isDefault; }),
@@ -966,17 +965,5 @@ void AttentionTest::aSwitchBringsUpNothingOld()
 }
 
 // A primary of an older version would not know them.
-void AttentionTest::makesNoMarkYet()
-{
-    TestBoard board;
-    Script s(u"s1"_s);
-    board->apply({s.turn(kNoon), s.ask(kNoon, u"May I?"_s)});
-    const QSignalSpy marks(&*board, &Board::markMade);
-    set(board, s, kOnHold);
-    set(board, s, kNormal);
-    QCOMPARE(marks.count(), 0);
-    QCOMPARE(board.store().newestMarkNumber(), 0);
-}
-
 QTEST_GUILESS_MAIN(AttentionTest)
 #include "tst_attention.moc"

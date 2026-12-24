@@ -74,9 +74,9 @@ import UserNotifications
     }
 
     @Test func theLicensesAreThere() {
-        #expect(License.app.about() == "GNU GENERAL PUBLIC LICENSE")
+        #expect(License.app.about() == "MIT License")
         #expect(License.icons.about() == "Lucide, Simple Icons and Lobe Icons")
-        #expect(License.app.paragraphs().count > 100)
+        #expect(License.app.paragraphs().contains { $0.contains("Copyright (c) 2026 Rangel Reale") })
         #expect(License.icons.paragraphs().contains { $0.contains("Copyright (c) 2023 LobeHub") })
     }
 }
