@@ -192,6 +192,7 @@ QJsonObject FakeGitLab::mergeRequestJson(const QString &path, int number, bool i
         {"web_url"_L1, u"https://gitlab.example/%1/-/merge_requests/%2"_s.arg(path).arg(number)},
         {"title"_L1, request.title},
         {"state"_L1, request.state},
+        {"merged_at"_L1, timeOrNull(request.mergedAt)},
         {"draft"_L1, request.draft},
         {"source_branch"_L1, request.sourceBranch},
         {"target_branch"_L1, "release/1.0"_L1},

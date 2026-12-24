@@ -81,6 +81,7 @@ ForgePull pullOf(const QJsonObject &json)
     const QString state = text("state"_L1);
     // "locked" is one that is being merged.
     pull.state = state == "merged"_L1 || state == "closed"_L1 ? state : u"open"_s;
+    pull.mergedAt = timeFromText(text("merged_at"_L1));
     pull.draft = json.value("draft"_L1).toBool() || json.value("work_in_progress"_L1).toBool();
     pull.headBranch = text("source_branch"_L1);
     pull.headSha = text("sha"_L1).toLower();

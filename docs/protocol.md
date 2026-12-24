@@ -461,11 +461,15 @@ A session's `forge` holds what [GitHub and GitLab say](collector.md#pull-request
 |---|---|
 | `dir`, `repo` | which of the session's `repos` it is about. No `dir`: only a pull request of it was linked |
 | `status` | why there is nothing more: `token_failing`, `no_access` or `not_pushed` |
-| `pulls` | open ones first, then the newest: `url`, `number`, `title`, `state` (`open`, `merged`, `closed`), `draft`, `review` (`approved`, `changes_requested`, `review_required`), `mergeable` (`mergeable`, `conflicting`, `unknown`), `merge_queue` (its place), `head_branch`, `head_sha`, `head_since` (the first poll that found it at that commit), `checks`, `status`, `polled_at` |
+| `pulls` | open ones first, then the newest: `url`, `number`, `title`, `state` (`open`, `merged`, `closed`), `merged_at` ([below](#when-it-was-merged)), `draft`, `review` (`approved`, `changes_requested`, `review_required`), `mergeable` (`mergeable`, `conflicting`, `unknown`), `merge_queue` (its place), `head_branch`, `head_sha`, `head_since` (the first poll that found it at that commit), `checks`, `status`, `polled_at` |
 | `commit` | the head commit, when its branch has no pull request: `sha`, `default` (it is on the default branch), `checks`, `status`, `polled_at` |
 | `tags` | the tags that the session pushed in this repository: `name`, `url` (its release page on GitHub, the tag's page on GitLab), `sha` (its commit, once looked up), `checks`, `status` (`not_pushed` while the forge does not have it, `no_access`), `polled_at`. A tag of a repository that the session does not work in has an entry of its own, without `dir` |
 
 `checks` is `{"state", "total", "passed", "failed", "running", "queued", "skipped", "failing": [{"name", "url"}], "eta_seconds"}`. The time left is the one at `polled_at`, and is left out when it is not known.
+
+#### When it was merged
+
+`merged_at` of a pull request is the forge's own time of the merge, not that of the poll that found it. It is left out for one that is open or was closed without a merge. **A `merged` one without it was merged at a time that is not known:** the forge did not say, the collector is older than the field, or it stored the pull request before it read that time and [has not asked about it again](collector.md#what-is-polled). So a missing time never means "just now".
 
 ### The tokens for GitHub and GitLab
 

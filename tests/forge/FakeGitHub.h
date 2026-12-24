@@ -46,6 +46,7 @@ public:
         int queue = 0;
         bool isFork = false;
         Time updatedAt{};
+        Time mergedAt{};
     };
     struct Repository {
         QString defaultBranch = QStringLiteral("main");
