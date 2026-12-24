@@ -70,6 +70,22 @@ import Testing
         #expect(calm.defaultId == "calm")
     }
 
+    @Test func theViewsThatFollowTheDefaultCountForIt() {
+        var layouts = SessionLayouts()
+        layouts.add("a", name: "Mine", look: noSummary)
+        func view(_ layout: String?, _ type: String = SavedView.sessions) -> SavedView {
+            SavedView(id: layout ?? "none", name: "", type: type, settings: layout.map { ["layout": .text($0)] } ?? [:])
+        }
+        let views = SavedViews([view(nil), view("gone"), view("a"), view("full"), view("a", SavedView.activity)])
+        func counts(_ layouts: SessionLayouts) -> [Int] {
+            ["full", "calm", "a"].map { layouts.count(of: views, using: $0) }
+        }
+        #expect(counts(layouts) == [3, 0, 1])
+        layouts.setDefault("a")
+        #expect(counts(layouts) == [1, 0, 3])
+        #expect(["a", "calm", "gone", ""].map(layouts.chosen) == ["a", "calm", "", ""])
+    }
+
     @Test func whatIsNotKnownIsKept() throws {
         let stored = json(
             """
@@ -90,7 +106,8 @@ import Testing
         #expect(others(layouts.json) == others(stored))
         let one = try #require(layouts.json.objects("layouts").first)
         #expect(one["later"] == .list([.integer(1)]) && one.text("name") == "Other")
-        #expect(one.object("choices") == SessionLook().json.merging(json(#"{"title": "below", "pulls": "mine"}"#)) { $1 })
+        #expect(
+            one.object("choices") == SessionLook().json.merging(json(#"{"title": "below", "pulls": "mine"}"#)) { $1 })
         #expect(SessionLayouts(json: layouts.json).json == layouts.json)
     }
 

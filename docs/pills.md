@@ -41,7 +41,7 @@ The agent, project, machine and account of a session are [pills](design.md#a-ses
 - **There is no tooltip:** the details of a session have the full names, and TalkBack says them.
 - **The icon set is the same file,** which the app's build copies. It is read when the first pill needs an icon, and the search finds what the desktop's does.
 
-**On iOS** it is as on Android, in `UI/PillPage.swift`, with **Customize Pills…** in the menu of a session.
+**On iOS** it is as on Android, in `UI/PillPage.swift`, with **Customize Pills…** in the menu of a session. It offers the agent's look too, as a layout can show that pill.
 
 ## The icon set
 

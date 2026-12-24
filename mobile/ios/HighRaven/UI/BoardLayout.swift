@@ -247,6 +247,7 @@ private struct ColumnHeader: View {
             .pickerStyle(.inline)
             if let view, let type = view.knownType {
                 Button(type.formTitle, systemImage: ViewFormButton.symbol) { parts.viewDesk.openForm(view.id) }
+                ViewLayoutPicker(view: view, parts: parts)
             }
             Section {
                 if choice.next(of: views) != nil {

@@ -19,6 +19,7 @@ extension WindowTests {
                 board: board,
                 views: ViewList(
                     file: folder.appending(path: "views.json"), nowName: "Now", byProjectName: "By project"),
+                layouts: LayoutList(file: folder.appending(path: "layouts.json")),
                 settings: AppSettings(file: folder.appending(path: "settings.json")))
             parts.viewDesk.change { $0.add(SavedView(id: "2", name: "All", type: SavedView.sessions)) }
             parts.changeBoard { $0.isOn = true }

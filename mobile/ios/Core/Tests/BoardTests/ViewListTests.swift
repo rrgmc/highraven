@@ -171,22 +171,26 @@ import Testing
         try Data(text.utf8).write(to: file)
     }
 
-    @Test func aChangeIsThereAtTheNextStart() {
-        let settings = loaded()
-        #expect(settings.symbols == SymbolLook())
-        #expect(settings.change(symbols: SymbolLook(state: true, status: true)))
-        #expect(loaded().symbols == SymbolLook(state: true, status: true))
-        #expect(settings.change(symbols: SymbolLook(state: true)))
+    private let onBoard = changed(BoardChoice()) { $0.isOn = true }
+
+    /// Once they were chosen on a page. They are read for the layouts that take their place.
+    @Test func readsTheSymbolsOfAnOlderVersion() throws {
+        #expect(loaded().symbols == SymbolLook())
+        try write(#"{"version": 1, "state_as_circle": true, "status_as_square": false}"#)
         #expect(loaded().symbols == SymbolLook(state: true))
     }
 
     @Test func whatIsNotKnownIsKept() throws {
-        try write(#"{"version": 2, "later": {"a": 1}, "state_as_circle": true}"#)
-        loaded().change(symbols: SymbolLook())
+        try write(#"{"version": 2, "later": {"a": 1}, "state_as_circle": true, "board": {"wide": 1}}"#)
+        #expect(loaded().change(board: onBoard))
+        #expect(loaded().board == onBoard)
         #expect(
             jsonObject(of: try Data(contentsOf: file))
                 == json(
-                    #"{"version": 2, "later": {"a": 1}, "state_as_circle": false, "status_as_square": false}"#))
+                    """
+                    {"version": 2, "later": {"a": 1}, "state_as_circle": true,
+                     "board": {"wide": 1, "on": true, "keep_screen_on": false}}
+                    """))
     }
 
     @Test func aDamagedFileIsAsNone() throws {
@@ -197,8 +201,8 @@ import Testing
     @Test func aChangeThatCannotBeWrittenLastsUntilTheEnd() throws {
         try write("no folder")
         let settings = loaded(file.appending(path: "settings.json"))
-        #expect(!settings.change(symbols: SymbolLook(state: true)))
-        #expect(settings.symbols == SymbolLook(state: true))
+        #expect(!settings.change(board: onBoard))
+        #expect(settings.board == onBoard)
     }
 }
 

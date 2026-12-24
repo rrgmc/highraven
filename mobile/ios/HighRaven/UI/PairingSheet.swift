@@ -1,5 +1,6 @@
 import AVFoundation
 import Board
+import Meaning
 import SwiftUI
 
 /// The collectors with the settings, and pairing, over the board.
@@ -7,7 +8,7 @@ struct PairingSheet: View {
     private enum Page: Hashable {
         case pair
         case scan
-        case symbols
+        case layouts
         case notices
         case updates
         case licenses
@@ -50,8 +51,7 @@ struct PairingSheet: View {
                 switch page {
                 case .pair: pair
                 case .scan: ScanPage(found: found)
-                case .symbols:
-                    SymbolsPage(look: model.parts.settings.symbols, change: model.parts.change(symbols:))
+                case .layouts: LayoutsPage(desk: model.parts.layouts)
                 case .notices: NoticesPage(permission: model.notices.permission, ask: model.notices.ask)
                 case .updates:
                     UpdatesPage(
@@ -68,6 +68,7 @@ struct PairingSheet: View {
             // Back to the collectors.
             if start == .collectors && path.isEmpty { model.endPairing() }
         }
+        .environment(\.pillLooks, model.board.state.data.looks ?? PillLooks())
         .says($model.message)
     }
 
@@ -75,7 +76,7 @@ struct PairingSheet: View {
         let updates = model.updates.state
         return CollectorsPage(
             collectors: model.collectors.state, show: { model.collectors.show($0.fingerprint) }, remove: model.remove,
-            pair: { path = [.pair] }, symbols: { path = [.symbols] }, permission: model.notices.permission,
+            pair: { path = [.pair] }, layouts: { path = [.layouts] }, permission: model.notices.permission,
             notices: { path = [.notices] }, updates: updates.release?.words ?? updates.versionWords,
             openUpdates: { path = [.updates] }, licenses: { path = [.licenses] })
     }

@@ -15,6 +15,7 @@ import Testing
         BoardParts(
             board: SampleBoard(SampleBoard.busy),
             views: ViewList(file: folder.appending(path: "views.json"), nowName: "Now", byProjectName: "By project"),
+            layouts: LayoutList(file: folder.appending(path: "layouts.json")),
             settings: AppSettings(file: folder.appending(path: "settings.json"))
         ) { said.messages.append($0) }
     }
@@ -51,7 +52,7 @@ import Testing
         parts.viewDesk.change {
             $0.change("by-project") { (other: inout SessionListSettings) in other.setCollapsed("project=a", true) }
         }
-        settings.symbols.state.wrappedValue = true
+        settings.layout.wrappedValue = "calm"
         settings.group.wrappedValue = [.machine]
         // Three quick taps on "Archived", and one more.
         for _ in 0..<4 { settings.archivedChoice.wrappedValue = settings.archivedChoice.wrappedValue.next }
@@ -63,7 +64,7 @@ import Testing
         let read = SessionListSettings(json: try #require(again.views["by-project"]).settings)
         #expect(!read.tasks && read.filter.project.include == ["example/shop"])
         #expect(read.filter.state.exclude == ["ended"], "what it had")
-        #expect(read.collapsed == ["project=a"] && read.symbols.state == true && read.group == [.machine])
+        #expect(read.collapsed == ["project=a"] && read.layout == "calm" && read.group == [.machine])
         #expect(read.archived && read.onlyArchived)
         #expect(settings.wrappedValue == SessionListSettings(json: parts.views.views["by-project"]?.settings ?? [:]))
     }

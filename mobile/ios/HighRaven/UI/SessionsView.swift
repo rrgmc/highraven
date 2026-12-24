@@ -15,8 +15,6 @@ struct SessionsView: View {
     /// Opens the form.
     let edit: () -> Void
     @Environment(\.parts) private var parts
-    @Environment(\.symbolLook) private var symbolLook
-    @Environment(\.fixedLook) private var fixedLook
     @State private var touch = Touch()
     @State private var newest = Memo<Key, SessionList>()
     @State private var held = Held<SessionList>()
@@ -38,8 +36,7 @@ struct SessionsView: View {
                     sessions, categories: state.data.categories, settings: settings, now: moment.now, search: search)
             }
             let shown = held.take(newest, isHeld: touch.isOn)
-            // Views name no layout yet, so it comes from their switches (docs/milestones.md, M24).
-            let rowLook = fixedLook ?? SessionLook(switches: settings, inAll: symbolLook)
+            let rowLook = parts?.layouts.layouts.used(settings.layout).look ?? SessionLook()
             KeptScroll(name: name, look: look, touch: touch) {
                 if shown.rows.isEmpty {
                     nothing.id("h:none")
