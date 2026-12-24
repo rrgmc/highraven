@@ -26,6 +26,7 @@ constexpr qsizetype kMaxPastTurns = 20;
 // bring other names; and an end that never comes leaves its subagent for an hour.
 constexpr qsizetype kMaxAgentData = 16 * 1024; // of JSON
 constexpr qsizetype kMaxSubagents = 1000;
+constexpr QLatin1StringView kMyPromptAt = "my_prompt_at"_L1; // as in Session::toJson()
 
 // `before` with what the event says instead. It stays as it is when that would be too much.
 QJsonObject withAgentData(const QJsonObject &before, const QJsonObject &said)
@@ -112,7 +113,10 @@ QJsonObject SessionTimeline::toBase() const
         subagents.append(
             QJsonObject{{"unseen"_L1, m_unseenSubagents}, {"last_at"_L1, timeToText(m_unseenAt)}});
     }
-    QJsonObject base{{"session"_L1, m_session.toJson()},
+    QJsonObject session = m_session.toJson();
+    if (!isSet(m_session.myPromptAt))
+        session.insert(kMyPromptAt, QJsonValue::Null); // there was none, as fromBase() asks
+    QJsonObject base{{"session"_L1, session},
                      {"subagents"_L1, subagents},
                      {"last_id"_L1, m_last.id},
                      {"last_type"_L1, toText(m_last.type)},
@@ -147,7 +151,11 @@ QJsonObject SessionTimeline::toBase() const
 SessionTimeline SessionTimeline::fromBase(const QJsonObject &base)
 {
     SessionTimeline timeline;
-    timeline.m_session = Session::fromJson(base.value("session"_L1).toObject());
+    const QJsonObject session = base.value("session"_L1).toObject();
+    timeline.m_session = Session::fromJson(session);
+    // One of an older version did not tell the prompts apart, and then each counts as mine.
+    if (!session.contains(kMyPromptAt))
+        timeline.m_session.myPromptAt = timeline.m_session.lastPromptAt;
     // Worked out when it is asked for, and never kept.
     timeline.m_session.status = {};
     timeline.m_session.statusAfterWork.reset();
@@ -283,8 +291,11 @@ void SessionTimeline::act(const Event &event, const Rules &rules)
         m_session.startedAt = event.time;
     m_session.lastEventAt = event.time;
     // One for a report leaves the other report as new as it was, and what the session worked on.
-    if (event.type == EventType::TurnStart && !event.forReport)
+    if (event.type == EventType::TurnStart && !event.forReport) {
         m_session.lastPromptAt = event.time;
+        if (!event.isOwnPrompt && event.subagentId.isEmpty())
+            m_session.myPromptAt = event.time;
+    }
     m_session.stuck = false;
 
     follow(event, rules);

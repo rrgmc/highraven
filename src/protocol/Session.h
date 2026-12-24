@@ -82,7 +82,10 @@ struct Session {
     // Not set for a session that is known only from a summary.
     Time startedAt{};
     Time lastEventAt{};
-    Time lastPromptAt{};
+    Time lastPromptAt{}; // also one of the agent's own, but none for a report
+    // My own last prompt about the work: neither one of the agent's own nor one for a report. Not
+    // set while there is none, and from a collector that does not tell them apart.
+    Time myPromptAt{};
 
     QString summary;
     Time summaryAt{};

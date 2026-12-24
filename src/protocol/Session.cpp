@@ -119,6 +119,7 @@ QJsonObject Session::toJson() const
     put(json, "started_at"_L1, startedAt);
     put(json, "last_event_at"_L1, lastEventAt);
     put(json, "last_prompt_at"_L1, lastPromptAt);
+    put(json, "my_prompt_at"_L1, myPromptAt);
     put(json, "summary"_L1, summary);
     put(json, "summary_at"_L1, summaryAt);
     put(json, "summary_source"_L1, toText(summarySource));
@@ -193,6 +194,7 @@ Session Session::fromJson(const QJsonObject &json)
     session.startedAt = timeAt(json, "started_at"_L1);
     session.lastEventAt = timeAt(json, "last_event_at"_L1);
     session.lastPromptAt = timeAt(json, "last_prompt_at"_L1);
+    session.myPromptAt = timeAt(json, "my_prompt_at"_L1);
     session.summary = json.value("summary"_L1).toString();
     session.summaryAt = timeAt(json, "summary_at"_L1);
     session.summarySource = summarySourceFromText(json.value("summary_source"_L1).toString());

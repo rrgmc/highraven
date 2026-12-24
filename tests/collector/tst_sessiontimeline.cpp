@@ -74,6 +74,10 @@ private slots:
     void startsUnknown();
     void aSummaryAloneIsAPlaceholder();
     void keepsTheLastProgress();
+    void knowsMyLastPrompt_data();
+    void knowsMyLastPrompt();
+    void aSubagentsPromptIsNotMine();
+    void anOlderBaseCountsEveryPromptAsMine();
     void asidesLeaveTheClocksAlone();
     void keepsTheRightTitle();
     void keepsTheNewestOfEverythingElse();
@@ -510,6 +514,76 @@ void SessionTimelineTest::keepsTheLastProgress()
     QCOMPARE(timeline.session().progress->percent.value_or(-1), 55);
     timeline.apply(s.turn(kNoon + 11min), {});
     QVERIFY(timeline.session().isProgressOutdated());
+}
+
+// M25: 'm' is a prompt of mine, 'o' one of the agent's own and 'r' one for a report, a minute
+// apart.
+void SessionTimelineTest::knowsMyLastPrompt_data()
+{
+    QTest::addColumn<QString>("prompts");
+    QTest::addColumn<int>("mine"); // which one is the last of mine, or -1
+    QTest::addColumn<int>("last"); // the last that is not for a report, or -1
+    QTest::newRow("mine, own, report") << u"mor"_s << 0 << 1;
+    QTest::newRow("mine, report, own") << u"mro"_s << 0 << 2;
+    QTest::newRow("own, mine, report") << u"omr"_s << 1 << 1;
+    QTest::newRow("own, report, mine") << u"orm"_s << 2 << 2;
+    QTest::newRow("report, mine, own") << u"rmo"_s << 1 << 2;
+    QTest::newRow("report, own, mine") << u"rom"_s << 2 << 2;
+    QTest::newRow("mine twice") << u"mm"_s << 1 << 1;
+    QTest::newRow("own alone") << u"o"_s << -1 << 0;
+    QTest::newRow("report alone") << u"r"_s << -1 << -1;
+}
+
+void SessionTimelineTest::knowsMyLastPrompt()
+{
+    QFETCH(QString, prompts);
+    QFETCH(int, mine);
+    QFETCH(int, last);
+    Script s(u"s1"_s);
+    QList<Event> events{s.start(kNoon - 1min)};
+    for (qsizetype i = 0; i < prompts.size(); ++i) {
+        Event turn = s.turn(kNoon + i * 1min);
+        turn.isOwnPrompt = prompts.at(i) == u'o';
+        turn.forReport = prompts.at(i) == u'r';
+        events.append(turn);
+    }
+    const auto at = [](int prompt) { return prompt < 0 ? kNoTime : kNoon + prompt * 1min; };
+    const SessionTimeline whole = after(events);
+    QCOMPARE(whole.session().myPromptAt, at(mine));
+    QCOMPARE(whole.session().lastPromptAt, at(last));
+    // Nor is it lost when the log forgets its events, wherever it is cut.
+    for (qsizetype cut = 1; cut <= events.size(); ++cut) {
+        SessionTimeline timeline = SessionTimeline::fromBase(after(events.first(cut)).toBase());
+        for (const Event &event : events.sliced(cut))
+            timeline.apply(event, {});
+        QCOMPARE(timeline.session().myPromptAt, at(mine));
+        QCOMPARE(timeline.session().lastPromptAt, at(last));
+    }
+}
+
+void SessionTimelineTest::aSubagentsPromptIsNotMine()
+{
+    Script s(u"s1"_s);
+    Event ofSubagent = s.turn(kNoon + 1min);
+    ofSubagent.subagentId = u"a1"_s;
+    QCOMPARE(after({s.turn(kNoon), ofSubagent}).session().myPromptAt, kNoon);
+}
+
+// One from before M25 has only the last prompt of all, which may be the agent's own.
+void SessionTimelineTest::anOlderBaseCountsEveryPromptAsMine()
+{
+    Script s(u"s1"_s);
+    QJsonObject base = after({s.turn(kNoon)}).toBase();
+    QJsonObject session = base.value("session"_L1).toObject();
+    QVERIFY(session.contains("my_prompt_at"_L1));
+    session.remove("my_prompt_at"_L1);
+    base.insert("session"_L1, session);
+    SessionTimeline timeline = SessionTimeline::fromBase(base);
+    QCOMPARE(timeline.session().myPromptAt, kNoon);
+    Event own = s.turn(kNoon + 1min);
+    own.isOwnPrompt = true;
+    timeline.apply(own, {});
+    QCOMPARE(timeline.session().myPromptAt, kNoon);
 }
 
 void SessionTimelineTest::asidesLeaveTheClocksAlone()
