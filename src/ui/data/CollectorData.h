@@ -44,6 +44,7 @@ public:
 
     void start() { m_client.start(); }
     CollectorChoice &choice() { return m_choice; }
+    const CollectorChoice &choice() const { return m_choice; }
     CollectorClient &client() { return m_client; }
     const CollectorClient &client() const { return m_client; }
     // For questions to GitHub and GitLab from this computer.
