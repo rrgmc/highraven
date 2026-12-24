@@ -479,7 +479,7 @@ Done when every shared case passes; when Now and "By project" show on the iPad w
    - **On a phone** `ViewTabs` has the tabs, and `SwipeWatch` tells of a swipe to the next one. Only the view that shows exists. A menu closes after each step of a move, unlike Android's.
 9. **The other types:** activity, notifications and hours, each with its settings.
 
-   **Built** (December 2026): [as described above](#views), with the texts of the Android app. The tests lead each form from a new view to the settings of the shared cases, a tap or a number at a time, and compare what is then asked of the collector. No real collector has answered these views yet.
+   **Built** (December 2026): [as described above](#views), with the texts of the Android app. The tests lead each form from a new view to the settings of the shared cases, a tap or a number at a time, and compare what is then asked of the collector. On a real iPad with iPadOS 17 and a real collector, the user found that all three work.
    - **Activity and notifications** are one list, in `UI/FeedView.swift`. `FeedDesk`, in `Core`, loads it, with Android's pages and limits.
    - **Hours** are in `UI/HoursView.swift`, with `HoursDesk` in `Core`. The day is chosen from a menu of the system. The form has one tab of its own, **Time and view**, where Android has two.
    - **A desk works only while something follows it,** which the view does in a `task`. Two columns with the same list, or a form over its view, share one desk and so ask once.
