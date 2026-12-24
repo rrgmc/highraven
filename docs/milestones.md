@@ -778,7 +778,7 @@ Each step is a pull request. Steps 2 to 6 wait until the desktop has its changes
 3. [x] **The rules, without any screen,** in both apps: reading and writing a layout, the conversion of the old switches, when the sessions differ in a field, and which branches show. Tests: `look.json`, `pills.json` and `branches.json` in `tests/cases` for what the desktop does in the same way, which the C++ tests run too, and `mobile/layouts.json` for the rest.
 4. [x] **The row from a layout,** in both apps, worked out from the old switches, so that every list looks as before. The agent's pill comes here too. Then the values of Compact, Calm and Pull requests, on pictures. Tests: the row for each choice, pictures from before and after, and how smoothly a long list scrolls.
 5. [ ] **Android:** the file, the conversion, the choice in a view, the page of the layouts and that of one, with the preview. Tests: the conversion of every old choice, a file that is damaged or newer, a round trip with keys of a newer version, the pages, and TalkBack by hand.
-6. [ ] **iOS:** the same, with the wide form on the iPad. Tests: the same, on a phone and an iPad in the simulator, and VoiceOver by hand.
+6. [x] **iOS:** the same, with the wide form on the iPad. Tests: the same, on a phone and an iPad in the simulator, and VoiceOver by hand.
 
 Each step brings [mobile.md](mobile.md#views) up to date.
 

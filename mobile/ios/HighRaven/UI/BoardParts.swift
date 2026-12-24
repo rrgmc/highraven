@@ -14,6 +14,8 @@ final class BoardParts {
     let views: ViewList
     /// Every change of my views goes through it.
     let viewDesk: ViewDesk
+    /// How the sessions look in the views.
+    let layouts: LayoutDesk
     let settings: AppSettings
     /// What the views of the activity and of the notifications show.
     let feeds: FeedDesks
@@ -25,7 +27,8 @@ final class BoardParts {
     private let opened: (SessionTarget) -> Void
 
     init(
-        board: any SessionBoard, views: ViewList, settings: AppSettings, look: BoardLook = BoardLook(),
+        board: any SessionBoard, views: ViewList, layouts: LayoutList, settings: AppSettings,
+        look: BoardLook = BoardLook(),
         say: @escaping (String) -> Void = { _ in }, opened: @escaping (SessionTarget) -> Void = { _ in }
     ) {
         self.board = board
@@ -40,9 +43,11 @@ final class BoardParts {
         self.desk = desk
         marks = SessionMarks(board) { desk.tryAgain() }
         menu = MenuDesk(board, details: desk)
-        viewDesk = ViewDesk(views, look: look) {
+        let viewDesk = ViewDesk(views, look: look) {
             say("The change to your views could not be stored on this device. It lasts until the app ends.")
         }
+        self.viewDesk = viewDesk
+        self.layouts = LayoutDesk(layouts, views: views, notStored: viewDesk.sayNotStored)
         links = Links(say: say)
     }
 
@@ -79,27 +84,19 @@ final class BoardParts {
         look.showsBoardSettings = false
     }
 
-    func change(symbols: SymbolLook) { sayUnless(isStored: settings.change(symbols: symbols)) }
-
     /// Each change starts from what is stored by then.
     func changeBoard(_ how: (inout BoardChoice) -> Void) {
         var board = settings.board
         how(&board)
-        if board != settings.board { sayUnless(isStored: settings.change(board: board)) }
-    }
-
-    private func sayUnless(isStored: Bool) {
-        if !isStored { say("The change could not be stored on this device. It lasts until the app ends.") }
+        if board != settings.board && !settings.change(board: board) {
+            say("The change could not be stored on this device. It lasts until the app ends.")
+        }
     }
 }
 
 extension EnvironmentValues {
     /// Nil only in a view that is looked at alone.
     @Entry var parts: BoardParts?
-    /// How the lists of sessions show the state and the status, where a view does not say it.
-    @Entry var symbolLook = SymbolLook()
-    /// Of every list, whatever its view says: to look at a layout (`Sample`).
-    @Entry var fixedLook: SessionLook?
 }
 
 /// Opens a link of another computer, once it was looked at.

@@ -69,11 +69,12 @@ final class AppModel {
         let views = ViewList(file: folder.appending(path: "views.json"), nowName: "Now", byProjectName: "By project")
         // An app that was paired before keeps the views that it has, also when it never wrote them down.
         let isNew = collectors.state.isLoaded && collectors.state.all.isEmpty
-        views.load(also: isNew ? ViewList.activityView(ViewType.activity.label) : nil)
+        let layouts = LayoutList(file: folder.appending(path: "layouts.json"))
         let settings = AppSettings(file: folder.appending(path: "settings.json"))
-        settings.load()
+        loadChoices(settings, layouts, views, also: isNew ? ViewList.activityView(ViewType.activity.label) : nil)
         return BoardParts(
-            board: board, views: views, settings: settings, say: { [weak self] in self?.message = $0 },
+            board: board, views: views, layouts: layouts, settings: settings,
+            say: { [weak self] in self?.message = $0 },
             // The other devices then need no notification of it any more.
             opened: { [collectors] target in
                 UIApplication.shared.finish { await collectors.tellOpened(target) }

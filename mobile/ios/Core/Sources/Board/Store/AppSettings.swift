@@ -7,7 +7,8 @@ import Observation
 @MainActor
 @Observable
 public final class AppSettings {
-    /// Of every list of sessions that has no choice of its own.
+    /// Of every list of sessions, from before there were session layouts. Only `LayoutList.convert` reads them,
+    /// and they stay in the file for an older version.
     public private(set) var symbols = SymbolLook()
     public private(set) var board = BoardChoice()
 
@@ -26,15 +27,9 @@ public final class AppSettings {
         board = BoardChoice(json: stored.object("board"))
     }
 
-    /// False when it could not be written: it stays for as long as the app runs.
-    @discardableResult
-    public func change(symbols look: SymbolLook) -> Bool {
-        symbols = look
-        SymbolChoice(state: look.state, status: look.status).write(to: &stored)
-        return write()
-    }
+    var isStored: Bool { FileManager.default.fileExists(atPath: file.path) }
 
-    /// As `change(symbols:)`.
+    /// False when it could not be written: it stays for as long as the app runs.
     @discardableResult
     public func change(board choice: BoardChoice) -> Bool {
         board = choice

@@ -22,6 +22,7 @@ extension WindowTests {
                 board: board,
                 views: ViewList(
                     file: folder.appending(path: "views.json"), nowName: "Now", byProjectName: "By project"),
+                layouts: LayoutList(file: folder.appending(path: "layouts.json")),
                 settings: AppSettings(file: folder.appending(path: "settings.json")))
         }
 

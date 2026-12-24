@@ -46,6 +46,7 @@ struct WithViewMenu: ViewModifier {
                     if let type = view.knownType {
                         Button(type.formTitle, systemImage: ViewFormButton.symbol) { parts.viewDesk.openForm(view.id) }
                     }
+                    ViewLayoutPicker(view: view, parts: parts)
                     ForEach(ViewAction.allCases, id: \.self) { action in
                         let isPossible = action.isPossible(at: place, of: views.count)
                         Button(role: action == .delete ? .destructive : nil) {
@@ -62,6 +63,10 @@ struct WithViewMenu: ViewModifier {
             }
             .accessibilityActions {
                 if let type = view.knownType { Button(type.formTitle) { parts.viewDesk.openForm(view.id) } }
+                // Not one for each of them, which could be many.
+                if view.knownType == .sessions {
+                    Button("Layout…") { parts.viewDesk.openForm(view.id, isAboutTheLayout: true) }
+                }
                 ForEach(ViewAction.allCases.filter { $0.isPossible(at: place, of: views.count) }, id: \.self) {
                     action in
                     Button(action.label(isColumn: isColumn)) { act(action) }

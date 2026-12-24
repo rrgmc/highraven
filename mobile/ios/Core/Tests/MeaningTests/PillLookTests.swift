@@ -55,6 +55,9 @@ import Testing
             session.pillOwners == [
                 PillOwner(.project, "example/shop"), PillOwner(.account, "work"), PillOwner(.machine, "laptop"),
             ])
+        // In the order of a row.
+        session.agent = "claude"
+        #expect(session.pillOwners.map(\.field) == [.project, .account, .agent, .machine])
     }
 
     @Test func theFormHasEveryChoice() {

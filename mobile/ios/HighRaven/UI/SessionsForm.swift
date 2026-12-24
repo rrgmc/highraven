@@ -6,8 +6,8 @@ import SwiftUI
 struct SessionsForm: View {
     let state: BoardState
     @Binding var settings: SessionListSettings
+    let layouts: LayoutDesk
     var start = FormTab.filter(.state)
-    @Environment(\.symbolLook) private var symbolLook
     @Environment(\.parts) private var parts
 
     var body: some View {
@@ -16,18 +16,7 @@ struct SessionsForm: View {
         ) {
             groups
             order
-            Section {
-                symbol("Agent state as", "Coloured circle", inAll: symbolLook.state, $settings.symbols.state)
-                symbol("Work status as", "Coloured square", inAll: symbolLook.status, $settings.symbols.status)
-            }
-            Section {
-                Toggle("Show the step a session works on", isOn: $settings.tasks)
-                Toggle("Show summaries", isOn: $settings.summaries)
-                Toggle("Show repositories and branches", isOn: $settings.repositories)
-                Toggle("Show pull requests and checks", isOn: $settings.pulls)
-                Toggle("Show the context size", isOn: $settings.context)
-                Toggle("Show the last activity", isOn: $settings.times)
-            }
+            layout
         }
         .safeAreaInset(edge: .bottom, spacing: 0) { WhatShows(state: state, settings: settings) }
         .task(id: settings.archived) {
@@ -70,12 +59,17 @@ struct SessionsForm: View {
         }
     }
 
-    /// As in the whole app, as a label, or as a symbol.
-    private func symbol(_ title: String, _ symbol: String, inAll: Bool, _ chosen: Binding<Bool?>) -> some View {
-        Picker(title, selection: chosen) {
-            Text("As in the whole app (\(inAll ? symbol : "Label"))").tag(Bool?.none)
-            Text("Label").tag(Bool?.some(false))
-            Text(symbol).tag(Bool?.some(true))
+    @ViewBuilder
+    private var layout: some View {
+        Section {
+            LayoutPicker(layouts: layouts.layouts, chosen: $settings.layout)
+            NavigationLink("Session layouts") { LayoutsPage(desk: layouts) }
+        } footer: {
+            Text("How the sessions look, and which parts they have.")
+        }
+        Section("Preview") {
+            LayoutPreview(look: layouts.layouts.used(settings.layout).look)
+                .listRowInsets(EdgeInsets())
         }
     }
 }
