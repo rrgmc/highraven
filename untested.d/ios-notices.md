@@ -1,4 +1,4 @@
-- manual: on a real iPad with iPadOS 17: the question after the first pairing, and a tap on a notice.
+- manual: on a real iPad with iPadOS 17: the question after the first pairing.
 - manual: the notifications on an iPad of any kind: beside the details of another session, in dark and with the
   largest text. No iPad was looked at, not even in the simulator.
 - manual: a tap on a notice of ntfy, with the app closed and open. Only the link in it was opened, with `simctl`.
