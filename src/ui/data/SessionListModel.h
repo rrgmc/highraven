@@ -76,18 +76,41 @@ struct SessionRows {
 SessionRows rowsOf(const QHash<QString, SessionPointer> &sessions, const Categories &categories,
                    const SessionListSettings &settings, const SessionSearch &search, Time now);
 
+// Leaves the fields that the look shows, once rowsOf() has made the rows.
+void takeFields(SessionRows &built, const SessionLook &look);
+
+// The rows of a session list, and what their drawing goes by, wherever the sessions are from.
+class SessionRowModel : public RowModelOf<SessionRow>
+{
+    Q_OBJECT
+
+public:
+    using RowModelOf<SessionRow>::RowModelOf;
+
+    const SessionListSettings &settings() const { return m_settings; }
+    // How its sessions look: its layout, with what the whole program folds left out.
+    const SessionLook &look() const { return m_look; }
+
+    QVariant data(const QModelIndex &index, int role = Qt::DisplayRole) const override;
+
+signals:
+    // The rows can have another height now.
+    void lookChanged();
+
+protected:
+    SessionListSettings m_settings;
+    SessionLook m_look;
+};
+
 // The sessions of a panel: filtered, grouped and ordered from the one copy that all panels share.
 // The groups are rows too, and what is in a collapsed one is left out.
-class SessionListModel : public RowModelOf<SessionRow>
+class SessionListModel : public SessionRowModel
 {
     Q_OBJECT
 
 public:
     explicit SessionListModel(CollectorData &data, QObject *parent = nullptr);
 
-    const SessionListSettings &settings() const { return m_settings; }
-    // How its sessions look: its layout, with what the whole program folds left out.
-    const SessionLook &look() const { return m_look; }
     void setSettings(const SessionListSettings &settings);
     // Narrows the list on top of the settings' own filter, and is no part of them.
     void setOuterFilter(const SessionFilter &filter);
@@ -107,7 +130,6 @@ public:
     int sessionCount() const { return m_sessionCount; } // also in collapsed groups
     int needsInputCount() const { return m_needsInputCount; }
 
-    QVariant data(const QModelIndex &index, int role = Qt::DisplayRole) const override;
     Qt::ItemFlags flags(const QModelIndex &index) const override;
 
     // Sessions are dragged to the group of another category.
@@ -121,8 +143,6 @@ public:
 
 signals:
     void countsChanged();
-    // The rows can have another height now.
-    void lookChanged();
 
 private:
     void refresh();
@@ -133,8 +153,6 @@ private:
     std::optional<qint64> categoryToDrop(int row, const QModelIndex &parent) const;
 
     CollectorData &m_data;
-    SessionListSettings m_settings;
-    SessionLook m_look;
     SessionFilter m_outerFilter;
     std::shared_ptr<void> m_archived;
     int m_sessionCount = 0;

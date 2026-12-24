@@ -9,6 +9,7 @@
 #include "ui/data/ForgeDesk.h"
 #include "ui/data/GroupColours.h"
 #include "ui/data/LinkTemplates.h"
+#include "ui/data/SessionContext.h"
 #include "ui/data/SessionLayouts.h"
 #include "ui/data/SessionSearch.h"
 
@@ -34,7 +35,7 @@ using SessionPointer = std::shared_ptr<const KnownSession>;
 // What the UI knows: the one copy of the collector's sessions and categories, for every panel of
 // every window (docs/design.md, "Data in the UI"). It follows the live stream. While the collector
 // does not answer it keeps what it had, with its time.
-class CollectorData : public QObject
+class CollectorData : public SessionContext
 {
     Q_OBJECT
 
@@ -85,7 +86,7 @@ public:
     bool isMiddleClickCustom() const { return m_middleClickCustom; }
     // The colours of the groups, in every session list. From there too, and the lists change them.
     void setGroupColours(const GroupColours &colours);
-    const GroupColours &groupColours() const { return m_groupColours; }
+    const GroupColours &groupColours() const override { return m_groupColours; }
     void chooseGroupColour(GroupLevel level, const QString &value, const QString &colour);
     void giveGroupColour(GroupLevel level, const QString &value);
 
@@ -95,7 +96,7 @@ public:
     // The categories that a filter asks for and this collector does not have.
     QStringList missingCategories(const SessionFilter &filter) const;
     // How pills look (docs/pills.md).
-    const PillLooks &looks() const { return m_looks; }
+    const PillLooks &looks() const override { return m_looks; }
     // The collector is new enough to keep looks.
     bool hasLooks() const { return m_hasLooks; }
     // The tokens for GitHub and GitLab that the collector cannot use now.
@@ -113,9 +114,9 @@ public:
     // Whether there is anything to show, now or from before.
     bool isLoaded() const { return isSet(m_loadedAt); }
     // Whether it follows the collector at this moment.
-    bool isLive() const { return m_live; }
+    bool isLive() const override { return m_live; }
     // The time that what is shown is true for: now, or when the connection was lost.
-    Time asOf() const;
+    Time asOf() const override;
 
     // The copy holds the archived sessions too while anyone keeps what this gives: they are many,
     // and most of the time nobody looks.
@@ -138,20 +139,18 @@ public:
     void setLooks(const PillLooks &looks);
 
 signals:
+    // Also those of SessionContext. stateChanged() tells of isLoaded() too, and of why not.
+
     // Anything can be different: after connecting, and for another collector.
     void reloaded();
     void sessionsChanged(const QSet<QString> &ids);
     void categoriesChanged();
-    void looksChanged();
     void activityChanged();
     void forgeTroublesChanged();
     void copiedFromChanged();
-    void stateChanged(); // isLive(), isLoaded(), or why not
-    void clockTicked();  // twice a minute: the ages have changed
     void searchChanged();
     void quickFilterChanged();
     void linkTemplatesChanged();
-    void groupColoursChanged();
     void foldsBranchesChanged();
     void commandFailed(const QString &message);
     // The user wants the page of a session in a tab of this program (web/SessionPages.h).

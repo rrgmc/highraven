@@ -341,23 +341,6 @@ SessionLook::Field choiceOf(const SessionLook &look, GroupLevel level)
     return SessionLook::Field::Always;
 }
 
-// Leaves the fields that the look shows.
-void takeFields(SessionRows &built, const SessionLook &look)
-{
-    using Field = SessionLook::Field;
-    const auto isHidden = [&](const SessionField &field) {
-        const Field choice = choiceOf(look, field.level);
-        return choice == Field::Hidden ||
-               (choice == Field::WhenDifferent &&
-                std::ranges::find(built.differing, field.level) == built.differing.end());
-    };
-    for (SessionRow &row : built.rows) {
-        std::erase_if(row.fields, isHidden);
-        for (SessionField &field : row.fields)
-            field.isIcon = choiceOf(look, field.level) == Field::Icon;
-    }
-}
-
 bool isPillLevel(GroupLevel level)
 {
     return std::ranges::find(kPillLevels, level) != kPillLevels.end();
@@ -405,8 +388,24 @@ SessionRows rowsOf(const QHash<QString, SessionPointer> &sessions, const Categor
     return {std::move(builder.rows), int(shown.size()), needsInputCount, differingOf(shown)};
 }
 
+void takeFields(SessionRows &built, const SessionLook &look)
+{
+    using Field = SessionLook::Field;
+    const auto isHidden = [&](const SessionField &field) {
+        const Field choice = choiceOf(look, field.level);
+        return choice == Field::Hidden ||
+               (choice == Field::WhenDifferent &&
+                std::ranges::find(built.differing, field.level) == built.differing.end());
+    };
+    for (SessionRow &row : built.rows) {
+        std::erase_if(row.fields, isHidden);
+        for (SessionField &field : row.fields)
+            field.isIcon = choiceOf(look, field.level) == Field::Icon;
+    }
+}
+
 SessionListModel::SessionListModel(CollectorData &data, QObject *parent)
-    : RowModelOf(parent), m_data(data)
+    : SessionRowModel(parent), m_data(data)
 {
     connect(&data, &CollectorData::reloaded, this, &SessionListModel::refresh);
     connect(&data, &CollectorData::sessionsChanged, this, &SessionListModel::refresh);
@@ -558,7 +557,7 @@ std::vector<SessionRow> SessionListModel::build()
     return std::move(built.rows);
 }
 
-QVariant SessionListModel::data(const QModelIndex &index, int role) const
+QVariant SessionRowModel::data(const QModelIndex &index, int role) const
 {
     const SessionRow *row = at(index);
     if (!row)
