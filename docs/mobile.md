@@ -297,7 +297,7 @@ The apps tell when a newer version is out, from the same `update.json` as [the d
 Two things differ on iOS:
 
 - **The button opens the page of the release,** not a file, and is called **Open its page**. A device takes an `.ipa` only once it is signed, so the browser cannot install it.
-- **Only a release with the app counts:** one whose `assets` in `update.json` have an entry `ios`. Releases have no iOS app until V4 is done, and no such entry until then. **Check now** then says that there is no newer version of this app.
+- **Only a release with the app counts:** one whose `assets` in `update.json` have an entry `ios`. Until there is one, **Check now** says that there is no newer version of this app.
 
 The request has the version of the app and nothing else about the device, the user or the collector. On iOS the app also replaces the list of the device's languages, which the system would send. It follows redirects only to `https`, and gives up after 15 seconds or 1 MB. It needs no exception from App Transport Security, and the app has no privacy manifest to change.
 
@@ -376,7 +376,7 @@ Done when every setting of a desktop panel, of each type, gives the same list on
 
 The same as V2 and V3, on the iPad, with [browse](#tablet-browse) and [board](#tablet-board), which are designed here on a real tablet. On an iPhone it is tried in the simulator only.
 
-One session builds all of V4, and no other one works on iOS until then: `CLAUDE.md` has the rule. Its label `ci:ios-port` tests the app on GitHub. Step 10 removes both. What other work leaves for the app is in the bullets `- ios:` of `untested.d/`, and has to be taken over before V4 is done.
+What other work leaves for the app is in the bullets `- ios:` of `untested.d/`.
 
 **What the test iPad decides.** It is of the 6th generation, whose last system is iPadOS 17.
 
@@ -451,7 +451,7 @@ One session builds all of V4, and no other one works on iOS until then: `CLAUDE.
 
    **Built** (December 2026), and not yet run by a release. A file from `package.sh` was signed by hand on a Mac with the steps of install.md, and got the same entitlements as a build from Xcode. Such a file (1.2.1-rc.1) was then installed on a real iPad with iPadOS 17, over the build from Xcode with the same profile. It opened and was still paired.
    - **`check.sh`** refuses a file for the simulator, of a debug build, of another version, with a signature or a profile, or with a path of the computer that made it.
-   - **No release has the app until V4 is done,** as the user decided on 2026-12-23. So `release.yml` has no job for it, and an app that lags behind stops no release. The job was built and no release ran it: [pull request 207](https://github.com/rrgmc/highraven/pull/207) has it, with the lines of `README.md`, `install.md` and `building.md` and the changelog entry. It runs `build.sh`, then `package.sh`, has no secrets, may only read the repository, and `publish` needs it.
+   - **The job `ios`** of `release.yml` runs `build.sh`, then `package.sh`. It has no secrets and may only read the repository. A release waits for it as for every other system, and is not published when it fails.
    - **A preview** that uses `Sample` stands in `#if DEBUG`, or no release build compiles. CI's job for the iOS app makes the file too, to find that before a release.
    - **The Keychain** belongs to the profile's prefix and the bundle ID together ([seen](platforms.md#signing-for-iphone-and-ipad)), so a release's file stays paired over a build from Xcode when both have the same prefix, as they do with the same profile.
 
@@ -485,9 +485,9 @@ Done when every shared case passes; when Now and "By project" show on the iPad w
    - **A desk works only while something follows it,** which the view does in a `task`. Two columns with the same list, or a form over its view, share one desk and so ask once.
    - **The place in a list** of what happened stays when its top row goes, as the start of a turn does when it ends: the next row that is still there takes its place (`Jump` in `UI/Moment.swift`).
    - **What an entry opens** needs only the session's ID. The details say when the collector does not know the session any more.
-10. **Board,** with its setting that keeps the screen on. Then an hour each with the board open and still, with the board open and sessions changing, and with the screen on without the app, for the charge that each costs. When the app costs much more than the screen alone, that is fixed before V4 is done. At the end, the release gets the app: what pull request 207 added comes back, with a changelog entry for all that the app can do. `update-assets` in `release.yml` then also needs the line `ios highraven-[0-9]*-ios-unsigned.ipa`, or no installed app tells of a [newer version](#updates).
+10. **Board,** with its setting that keeps the screen on. Then an hour each with the board open and still, with the board open and sessions changing, and with the screen on without the app, for the charge that each costs. When the app costs much more than the screen alone, that is fixed before V4 is done.
 
-    **The layout is built** (December 2026): [as described above](#tablet-board), in `UI/BoardLayout.swift`, with its columns in `BoardChoice` in `Core`. Left are the three hours of measuring and the return to the release.
+    **The layout is built** (December 2026): [as described above](#tablet-board), in `UI/BoardLayout.swift`, with its columns in `BoardChoice` in `Core`. Left are the three hours of measuring.
     - **How much it draws** was counted in the simulator, with three columns and 600 sessions. In a minute without a change nothing was drawn, but for the times once a minute. With two changes a second, each one drew the row of its session in the columns that show it, and none when it was off the screen. `BoardLayoutTests` keeps it so.
     - **A row compares what it shows** (`Equatable`), or each change would draw every row of every column. [The first seconds of a process are different](platforms.md#ios).
     - **Not tried on a real iPad yet,** and so not with iPadOS 17.

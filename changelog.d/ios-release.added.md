@@ -1,0 +1,6 @@
+- An app for iPhone and iPad, with iOS 17 or later. It pairs with a collector by scanning its code.
+  - **Now** shows what waits for you, and **Views** your own views of the sessions, the activity, the notifications and the hours, with the settings of the desktop's panels.
+  - A session's details are beside the list on an iPad. There you can also archive it, set its category and change the look of its pills.
+  - On an iPad, up to three views stand side by side on a board, which can keep the screen on.
+  - It notifies you while it is open. With an ntfy server of your own, notifications also come while it is closed.
+  - It is not in the App Store. The release has it as `highraven-<version>-ios-unsigned.ipa`, which you sign with your own Apple account on a Mac, or you install it from Xcode. With a free account it runs for 7 days at a time, with a paid one for up to a year. The [installation guide](https://github.com/rrgmc/highraven/blob/master/docs/install.md#iphone-and-ipad) has the steps.
