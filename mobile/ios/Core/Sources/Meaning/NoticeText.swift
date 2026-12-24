@@ -65,8 +65,9 @@ public func isSettled(_ kind: String, _ session: Session?) -> Bool {
         default: session.statusAfterWork?.kind != what
         }
     }
-    // I put off what it waits for: it notifies again when it needs me for something else.
-    if session.isSetAside && ["needs_input", "may_need_input", "error", "stuck"].contains(kind) { return true }
+    // I put off what it waits for, or its level leaves it out: it notifies again when it may need me for
+    // something else.
+    if session.isLeftOut && ["needs_input", "may_need_input", "error", "stuck"].contains(kind) { return true }
     return switch kind {
     case "needs_input", "may_need_input": session.state != .needsInput && !session.asksMeanwhile
     case "error": session.state != .error
