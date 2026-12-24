@@ -1,0 +1,231 @@
+{
+  "about": "The choices of a session layout, as a file has them: how each one shows, and what is written back.",
+  "cases": [
+    {
+      "name": "nothing is said",
+      "why": "Only what Full has in the same way on the desktop and on a phone.",
+      "input": {"choices": {}},
+      "expected": {
+        "shown": {
+          "state": "label",
+          "status": "label",
+          "project": "always",
+          "account": "always",
+          "machine": "always",
+          "progress": "bar",
+          "summary": true,
+          "most_repositories": 3,
+          "pulls": "all",
+          "checks": "always",
+          "last_activity": true,
+          "spacing": "tight"
+        },
+        "written": {
+          "state": "label",
+          "status": "label",
+          "project": "always",
+          "account": "always",
+          "machine": "always",
+          "progress": "bar",
+          "summary": true,
+          "most_repositories": 3,
+          "pulls": "all",
+          "checks": "always",
+          "last_activity": true,
+          "spacing": "tight"
+        }
+      }
+    },
+    {
+      "name": "symbols",
+      "input": {"choices": {"state": "symbol", "status": "symbol"}},
+      "expected": {"shown": {"state": "symbol", "status": "symbol"}, "written": {"state": "symbol", "status": "symbol"}}
+    },
+    {
+      "name": "neither state nor status",
+      "input": {"choices": {"state": "hidden", "status": "hidden"}},
+      "expected": {"shown": {"state": "hidden", "status": "hidden"}, "written": {"state": "hidden", "status": "hidden"}}
+    },
+    {
+      "name": "labels",
+      "input": {"choices": {"state": "label", "status": "label"}},
+      "expected": {"shown": {"state": "label", "status": "label"}, "written": {"state": "label", "status": "label"}}
+    },
+    {
+      "name": "each field another way",
+      "input": {"choices": {"project": "always", "account": "when_different", "agent": "icon", "machine": "hidden"}},
+      "expected": {
+        "shown": {"project": "always", "account": "when_different", "agent": "icon", "machine": "hidden"},
+        "written": {"project": "always", "account": "when_different", "agent": "icon", "machine": "hidden"}
+      }
+    },
+    {
+      "name": "each field another way, turned round",
+      "input": {"choices": {"project": "hidden", "account": "icon", "agent": "when_different", "machine": "always"}},
+      "expected": {
+        "shown": {"project": "hidden", "account": "icon", "agent": "when_different", "machine": "always"},
+        "written": {"project": "hidden", "account": "icon", "agent": "when_different", "machine": "always"}
+      }
+    },
+    {
+      "name": "only the count",
+      "input": {"choices": {"progress": "count", "summary": false}},
+      "expected": {"shown": {"progress": "count", "summary": false}, "written": {"progress": "count", "summary": false}}
+    },
+    {
+      "name": "no progress",
+      "input": {"choices": {"progress": "hidden", "summary": true}},
+      "expected": {"shown": {"progress": "hidden", "summary": true}, "written": {"progress": "hidden", "summary": true}}
+    },
+    {
+      "name": "a line of progress",
+      "input": {"choices": {"progress": "bar"}},
+      "expected": {"shown": {"progress": "bar"}, "written": {"progress": "bar"}}
+    },
+    {
+      "name": "at most five branches",
+      "input": {"choices": {"repositories": "at_most", "most_repositories": 5}},
+      "expected": {
+        "shown": {"repositories": "at_most", "most_repositories": 5},
+        "written": {"repositories": "at_most", "most_repositories": 5}
+      }
+    },
+    {
+      "name": "all branches",
+      "input": {"choices": {"repositories": "all"}},
+      "expected": {"shown": {"repositories": "all"}, "written": {"repositories": "all"}}
+    },
+    {
+      "name": "no branches, and the number is kept",
+      "input": {"choices": {"repositories": "hidden", "most_repositories": 2}},
+      "expected": {
+        "shown": {"repositories": "hidden", "most_repositories": 2},
+        "written": {"repositories": "hidden", "most_repositories": 2}
+      }
+    },
+    {
+      "name": "more branches than a phone offers",
+      "input": {"choices": {"repositories": "at_most", "most_repositories": 20}},
+      "expected": {
+        "shown": {"repositories": "at_most", "most_repositories": 20},
+        "written": {"repositories": "at_most", "most_repositories": 20}
+      }
+    },
+    {
+      "name": "pull requests with a problem",
+      "input": {"choices": {"pulls": "problems", "checks": "unless_passed"}},
+      "expected": {"shown": {"pulls": "problems", "checks": "unless_passed"}, "written": {"pulls": "problems", "checks": "unless_passed"}}
+    },
+    {
+      "name": "no pull requests",
+      "input": {"choices": {"pulls": "hidden", "checks": "hidden"}},
+      "expected": {"shown": {"pulls": "hidden", "checks": "hidden"}, "written": {"pulls": "hidden", "checks": "hidden"}}
+    },
+    {
+      "name": "all pull requests",
+      "input": {"choices": {"pulls": "all", "checks": "always"}},
+      "expected": {"shown": {"pulls": "all", "checks": "always"}, "written": {"pulls": "all", "checks": "always"}}
+    },
+    {
+      "name": "the context as a number",
+      "input": {"choices": {"context": "number"}},
+      "expected": {"shown": {"context": "number"}, "written": {"context": "number"}}
+    },
+    {
+      "name": "the context from 80%",
+      "input": {"choices": {"context": "from_80"}},
+      "expected": {"shown": {"context": "from_80"}, "written": {"context": "from_80"}}
+    },
+    {
+      "name": "no context",
+      "input": {"choices": {"context": "hidden", "last_activity": false}},
+      "expected": {"shown": {"context": "hidden", "last_activity": false}, "written": {"context": "hidden", "last_activity": false}}
+    },
+    {
+      "name": "medium rows",
+      "input": {"choices": {"spacing": "medium", "stripes": true, "highlight_latest": false}},
+      "expected": {
+        "shown": {"spacing": "medium", "stripes": true, "highlight_latest": false},
+        "written": {"spacing": "medium", "stripes": true, "highlight_latest": false}
+      }
+    },
+    {
+      "name": "wide rows",
+      "input": {"choices": {"spacing": "wide", "stripes": false, "highlight_latest": true}},
+      "expected": {
+        "shown": {"spacing": "wide", "stripes": false, "highlight_latest": true},
+        "written": {"spacing": "wide", "stripes": false, "highlight_latest": true}
+      }
+    },
+    {
+      "name": "tight rows",
+      "input": {"choices": {"spacing": "tight"}},
+      "expected": {"shown": {"spacing": "tight"}, "written": {"spacing": "tight"}}
+    },
+    {
+      "name": "a value of a newer version",
+      "why": "It shows as in Full, and is written back.",
+      "input": {"choices": {"state": "picture", "project": "short", "pulls": "mine", "spacing": "none"}},
+      "expected": {
+        "shown": {"state": "label", "project": "always", "pulls": "all", "spacing": "tight"},
+        "written": {"state": "picture", "project": "short", "pulls": "mine", "spacing": "none"}
+      }
+    },
+    {
+      "name": "a value of another type",
+      "input": {"choices": {"status": 1, "summary": "no", "last_activity": null, "checks": ["always"]}},
+      "expected": {
+        "shown": {"status": "label", "summary": true, "last_activity": true, "checks": "always"},
+        "written": {"status": 1, "summary": "no", "last_activity": null, "checks": ["always"]}
+      }
+    },
+    {
+      "name": "a value in capital letters",
+      "input": {"choices": {"progress": "Hidden"}},
+      "expected": {"shown": {"progress": "bar"}, "written": {"progress": "Hidden"}}
+    },
+    {
+      "name": "a key of a newer version",
+      "input": {"choices": {"font": "large", "summary": false}},
+      "expected": {"shown": {"summary": false}, "written": {"font": "large", "summary": false}}
+    },
+    {
+      "name": "what a phone does not offer",
+      "input": {"choices": {"title": "below", "working_time": false}, "change": {"summary": false}},
+      "expected": {"shown": {}, "written": {"title": "below", "working_time": false}}
+    },
+    {
+      "name": "a number below the least",
+      "input": {"choices": {"most_repositories": 0}},
+      "expected": {"shown": {"most_repositories": 3}, "written": {"most_repositories": 0}}
+    },
+    {
+      "name": "a number above the most",
+      "input": {"choices": {"most_repositories": 21}},
+      "expected": {"shown": {"most_repositories": 3}, "written": {"most_repositories": 21}}
+    },
+    {
+      "name": "a number that is not whole",
+      "input": {"choices": {"most_repositories": 1.5}},
+      "expected": {"shown": {"most_repositories": 3}, "written": {"most_repositories": 1.5}}
+    },
+    {
+      "name": "a number as a text",
+      "input": {"choices": {"most_repositories": "5"}},
+      "expected": {"shown": {"most_repositories": 3}, "written": {"most_repositories": "5"}}
+    },
+    {
+      "name": "a change leaves the others as they were",
+      "input": {"choices": {"pulls": "mine", "font": "large", "summary": false}, "change": {"summary": true, "spacing": "wide"}},
+      "expected": {
+        "shown": {"pulls": "all", "summary": true, "spacing": "wide"},
+        "written": {"pulls": "mine", "font": "large", "summary": true, "spacing": "wide"}
+      }
+    },
+    {
+      "name": "a change of a value of a newer version",
+      "input": {"choices": {"pulls": "mine", "most_repositories": 50}, "change": {"pulls": "hidden", "most_repositories": 4}},
+      "expected": {"shown": {"pulls": "hidden", "most_repositories": 4}, "written": {"pulls": "hidden", "most_repositories": 4}}
+    }
+  ]
+}

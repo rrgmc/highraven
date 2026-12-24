@@ -12,6 +12,11 @@ highraven_add_test(tst_sessionlayoutsdialog
     SOURCES tst_sessionlayoutsdialog.cpp
     LIBRARIES highraven_ui)
 
+# The cases of the branches in a row, which the phone apps share.
+highraven_add_test(tst_branchcases
+    SOURCES tst_branchcases.cpp
+    LIBRARIES highraven_ui highraven_shared_cases)
+
 # The registry, and the real panels of the hours over the real collector library.
 highraven_add_test(tst_panels
     SOURCES tst_panels.cpp FakePanels.h LivePanels.h RealPanels.h UrlSink.h
