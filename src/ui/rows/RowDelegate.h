@@ -4,7 +4,9 @@
 
 #include <QStyledItemDelegate>
 
+#include <functional>
 #include <optional>
+#include <utility>
 
 namespace highraven
 {
@@ -37,7 +39,12 @@ public:
     bool helpEvent(QHelpEvent *event, QAbstractItemView *view, const QStyleOptionViewItem &option,
                    const QModelIndex &index) override;
 
+    // Told of every row that it paints, with its place. For the view.
+    using Painted = std::function<void(const RowDrawing &drawing, const QPoint &at)>;
+    void setPainted(Painted painted) { m_painted = std::move(painted); }
+
 private:
+    Painted m_painted;
     mutable std::optional<RowStyle> m_style;
 };
 

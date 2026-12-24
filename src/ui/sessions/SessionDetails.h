@@ -1,31 +1,13 @@
 #pragma once
 
-#include "ui/data/CollectorData.h"
+#include "ui/sessions/SessionView.h"
 
 #include <QMainWindow>
-#include <QPointer>
-
-class QBoxLayout;
-class QFormLayout;
-class QGridLayout;
-class QLabel;
-class QMenu;
-class QSplitter;
-class QStackedWidget;
-class QToolButton;
-class QVBoxLayout;
 
 namespace highraven
 {
 
-class Card;
-class Hairline;
-class NoteBar;
-class ActivityModel;
-class PartsWidget;
-
-// Everything about one session: what it is, its summary, repositories, pull requests, tokens and
-// working time, and its timeline. It follows the collector, also to another one.
+// The details window of one session.
 class SessionDetails : public QMainWindow
 {
     Q_OBJECT
@@ -33,93 +15,15 @@ class SessionDetails : public QMainWindow
 public:
     SessionDetails(CollectorData &collector, const QString &session,
                    const QList<QAction *> &appActions, QWidget *parent = nullptr);
-    ~SessionDetails() override;
 
-    QString session() const { return m_session; }
+    QString session() const { return m_view->session(); }
     // Null while it is not known.
-    const SessionPointer &known() const { return m_known; }
-
-protected:
-    void resizeEvent(QResizeEvent *event) override;
+    const SessionPointer &known() const { return m_view->known(); }
 
 private:
-    // A heading with something under it, hidden together.
-    struct Section {
-        QLabel *heading = nullptr;
-        QWidget *body = nullptr;
-
-        void setVisible(bool isVisible) const;
-    };
-
-    QWidget *makeHeader();
-    QWidget *makeInfo();
-    QWidget *makeTimeline();
-    Section addSection(QVBoxLayout *column, const QString &heading, Card *card);
     void makeMenus(const QList<QAction *> &appActions);
 
-    void refresh(); // takes the session from the copy, or asks for it
-    void ask();
-    void show(const SessionPointer &known);
-    void showMessage(const QString &title, const QString &text);
-    void showNote();
-    void showProgress();
-    void showTasks();
-    void showOpen();
-    void showTokens();
-    void showTimes();
-    void showTimelineEnd();
-
-    CollectorData &m_data;
-    const QString m_session;
-    SessionPointer m_known;
-    QPointer<PinnedReply> m_reply;
-    bool m_asksAgain = false;
-
-    QStackedWidget *m_pages = nullptr;
-    QWidget *m_content = nullptr; // the header and the splitter
-    QBoxLayout *m_header = nullptr;
-    QSplitter *m_splitter = nullptr;
-    QWidget *m_message = nullptr;
-    NoteBar *m_note = nullptr;
-    NoteBar *m_terminalNote = nullptr; // why its terminal, or the tab, could not be shown
-    QLabel *m_title = nullptr;
-    PartsWidget *m_tags = nullptr;
-    PartsWidget *m_fields = nullptr; // what it belongs to
-    QToolButton *m_openButton = nullptr;
-    QToolButton *m_terminalButton = nullptr;
-    QMenu *m_openMenu = nullptr; // its arrow's: the page beside the app
-    QToolButton *m_categoryButton = nullptr;
-    QToolButton *m_archiveButton = nullptr;
-    QLabel *m_question = nullptr;
-    QLabel *m_progressSaid = nullptr; // the goal, and what it does now and next
-    PartsWidget *m_progressBar = nullptr;
-    PartsWidget *m_progressSteps = nullptr;
-    QLabel *m_progressNote = nullptr; // how old the report is, and whether it is a guess
-    PartsWidget *m_tasks = nullptr;
-    QLabel *m_tasksNote = nullptr; // how old the list is, and whether it may be out of date
-    QLabel *m_summary = nullptr;
-    QLabel *m_summaryNote = nullptr;
-    QLabel *m_context = nullptr;
-    QLabel *m_contextShare = nullptr;
-    PartsWidget *m_contextBar = nullptr;
-    QLabel *m_tokensNote = nullptr; // why there is no number
-    QWidget *m_totals = nullptr;
-    QList<QLabel *> m_tokenTotals; // input, cache writes, cache reads, output
-    QList<QLabel *> m_times;       // working, waiting, idle
-    PartsWidget *m_timesBar = nullptr;
-    Hairline *m_daysLine = nullptr;
-    QGridLayout *m_days = nullptr;
-    QFormLayout *m_facts = nullptr;
-    PartsWidget *m_repos = nullptr;
-    Section m_questionSection;
-    Section m_progressSection;
-    Section m_tasksSection;
-    Section m_summarySection;
-    Section m_reposSection;
-    Section m_tokensSection;
-    Section m_timesSection;
-    ActivityModel *m_timeline = nullptr;
-    QLabel *m_timelineNote = nullptr;
+    SessionView *m_view = nullptr;
 };
 
 } // namespace highraven

@@ -56,8 +56,11 @@ public:
     // asks for is a symbol alone. A status that says the same as the state counts as the state.
     // Symbols go before labels, and the state's before all.
     enum class AgentState { Badge, Dot };
+    // With `isBusy`, a ring turns where the state is.
     static void addStatus(RowLine &line, const Session &session, Time now, AgentState state,
-                          const SymbolLook &look = {});
+                          const SymbolLook &look = {}, bool isBusy = false);
+    // Whether it does something now, as far as is known.
+    static bool isBusy(const Session &session);
     // The trouble of its pull requests that waits beside the status while it is at work
     // (Session::statusAfterWork): a badge in an outline of its colour, or the outline of a square.
     static void addAfterWork(RowLine &line, const Session &session, Time now, AgentState state,
@@ -100,8 +103,9 @@ public:
     // A bar with "87%", when that is known, "7/8", the step that it works on, and for how long or
     // how old: from its agent's list of tasks or from what it reported (Session::shownProgress()).
     // Greyed when that may no longer be true. "~60%" is a guess.
+    // With `isBusy`, a ring turns before the step.
     static void addProgress(RowLine &line, const Session &session, const ShownProgress &shown,
-                            Time now);
+                            Time now, bool isBusy = false);
     // "~60%".
     static QString percent(int percent, bool isGuess);
     static QColor progressColour(int percent, bool isOld);

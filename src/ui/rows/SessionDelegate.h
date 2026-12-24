@@ -29,6 +29,10 @@ public:
 
 private:
     bool isTitleBelow() const;
+    // Of the row of a group; invalid for none.
+    QColor tintOf(const SessionRow &row) const;
+    // Every other session of a group.
+    bool isStriped(int row) const;
     void arrangeGroup(RowDrawing &drawing, const SessionRow &row, int width,
                       const RowStyle &style) const;
     void arrangeSession(RowDrawing &drawing, const SessionRow &row, int width, bool isNarrow,
@@ -45,6 +49,7 @@ private:
     const SessionListModel &m_model;
     const CollectorData &m_data;
     mutable std::optional<Widest> m_widest; // until the rows change
+    mutable std::vector<bool> m_stripes;    // as long
 };
 
 } // namespace highraven

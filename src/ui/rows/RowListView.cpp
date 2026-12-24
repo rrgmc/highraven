@@ -6,9 +6,11 @@
 #include <QDesktopServices>
 #include <QKeyEvent>
 #include <QMouseEvent>
+#include <QPaintEvent>
 #include <QResizeEvent>
 #include <QScrollBar>
 
+#include <set>
 #include <utility>
 
 namespace highraven
@@ -22,6 +24,8 @@ RowListView::RowListView(RowModel *model, RowDelegate *delegate, QWidget *parent
 {
     setModel(model);
     setItemDelegate(delegate);
+    delegate->setPainted(
+        [this](const RowDrawing &drawing, const QPoint &at) { m_rings.painted(drawing, at); });
     setFrameShape(QFrame::NoFrame);
     setEditTriggers(QAbstractItemView::NoEditTriggers);
     setVerticalScrollMode(QAbstractItemView::ScrollPerPixel);
@@ -175,7 +179,48 @@ void RowListView::keyPressEvent(QKeyEvent *event)
         emit expandRequested(currentIndex(), event->key() == Qt::Key_Right);
         return;
     }
+    const QPersistentModelIndex before = currentIndex();
     QListView::keyPressEvent(event);
+    if (currentIndex().isValid() && currentIndex() != before)
+        emit currentMoved(currentIndex());
+}
+
+void RowListView::scrollContentsBy(int dx, int dy)
+{
+    QListView::scrollContentsBy(dx, dy);
+    m_rings.moved(); // what stays in sight is not painted again by this
+}
+
+// QListView paints every row between the first and the last place that changed. The rings of a few
+// rows are such places, many times a second, and most rows between them have none.
+void RowListView::paintEvent(QPaintEvent *event)
+{
+    if (event->region().rectCount() < 2) {
+        QListView::paintEvent(event);
+        return;
+    }
+    std::set<int> rows;
+    for (const QRect &place : event->region()) {
+        const int first = indexAt(place.topLeft()).row();
+        const int last = indexAt(place.bottomLeft()).row();
+        if (first < 0 || last < 0) { // past the end
+            QListView::paintEvent(event);
+            return;
+        }
+        for (int row = first; row <= last; ++row)
+            rows.insert(row);
+    }
+    // Each only once: a second time would double what is half transparent.
+    for (const int row : rows) {
+        QPaintEvent one(visualRect(model()->index(row, 0)));
+        QListView::paintEvent(&one);
+    }
+}
+
+void RowListView::timerEvent(QTimerEvent *event)
+{
+    if (!m_rings.tick(event))
+        QListView::timerEvent(event);
 }
 
 void RowListView::resizeEvent(QResizeEvent *event)

@@ -67,7 +67,15 @@ bool PartsWidget::event(QEvent *event)
 void PartsWidget::paintEvent(QPaintEvent * /*event*/)
 {
     QPainter painter(this);
-    paintRow(painter, drawing(width()), {}, RowStyle(font(), palette()));
+    const RowDrawing shown = drawing(width());
+    paintRow(painter, shown, {}, RowStyle(font(), palette()));
+    m_rings.painted(shown, {});
+}
+
+void PartsWidget::timerEvent(QTimerEvent *event)
+{
+    if (!m_rings.tick(event))
+        QWidget::timerEvent(event);
 }
 
 void PartsWidget::mouseMoveEvent(QMouseEvent *event)

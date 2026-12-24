@@ -1,5 +1,7 @@
 #pragma once
 
+#include "ui/rows/BusyMotion.h"
+
 #include <QListView>
 #include <QUrl>
 
@@ -23,6 +25,9 @@ public:
     // Opens the address of a pull request in the browser. A test puts its own here.
     void setOpenLink(std::function<void(const QUrl &)> open) { m_openLink = std::move(open); }
 
+    // While clicked() is told: whether the click was on a link, which opens by itself.
+    bool isOnLink() const { return !m_pressedLink.isEmpty(); }
+
     // For another height of the same rows. What is at the top stays there.
     void placeAgain();
 
@@ -34,6 +39,8 @@ public:
 
 signals:
     void rowOpened(const QModelIndex &index); // a double click
+    // One of the keys that go from row to row has done so.
+    void currentMoved(const QModelIndex &index);
     void middleClicked(const QModelIndex &index, Qt::KeyboardModifiers modifiers);
     void returnPressed(const QModelIndex &index);
     // The right or the left key, on a row that can be opened out.
@@ -46,6 +53,9 @@ protected:
     void mouseDoubleClickEvent(QMouseEvent *event) override;
     void keyPressEvent(QKeyEvent *event) override;
     void resizeEvent(QResizeEvent *event) override;
+    void scrollContentsBy(int dx, int dy) override;
+    void paintEvent(QPaintEvent *event) override;
+    void timerEvent(QTimerEvent *event) override;
 
 private:
     void remember();
@@ -56,6 +66,7 @@ private:
     RowDelegate *m_delegate;
     std::function<void(const QUrl &)> m_openLink;
     QUrl m_pressedLink;
+    BusyRings m_rings{viewport(), this};
     bool m_middlePressed = false; // the middle button, or Option/Alt and the left one, is down
     QString m_middleKey;          // of the row that it went down on
 
