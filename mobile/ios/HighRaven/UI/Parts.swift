@@ -96,9 +96,38 @@ extension View {
         return alert(message.wrappedValue ?? "", isPresented: isShown) { Button("OK") {} }
     }
 
-    /// While this shows, the screen does not go dark by itself.
-    func keepsScreenOn() -> some View {
-        onAppear { UIApplication.shared.isIdleTimerDisabled = true }
-            .onDisappear { UIApplication.shared.isIdleTimerDisabled = false }
+    /// While this shows and the app is in front, the screen does not go dark by itself.
+    func keepsScreenOn(_ isOn: Bool = true) -> some View { modifier(KeepsScreenOn(isOn: isOn)) }
+}
+
+private struct KeepsScreenOn: ViewModifier {
+    let isOn: Bool
+    @State private var id = UUID()
+    @Environment(\.scenePhase) private var phase
+
+    func body(content: Content) -> some View {
+        let isWanted = isOn && phase == .active
+        content
+            .onAppear { ScreenKeeper.shared.set(id, isWanted) }
+            .onChange(of: isWanted) { ScreenKeeper.shared.set(id, isWanted) }
+            .onDisappear { ScreenKeeper.shared.set(id, false) }
+    }
+}
+
+/// The screen stays on for as long as one part of the app wants it: pairing can come and go over the board.
+@MainActor
+final class ScreenKeeper {
+    static let shared = ScreenKeeper { UIApplication.shared.isIdleTimerDisabled = $0 }
+
+    private var wanting: Set<UUID> = []
+    private let keepOn: (Bool) -> Void
+
+    init(keepOn: @escaping (Bool) -> Void) {
+        self.keepOn = keepOn
+    }
+
+    func set(_ id: UUID, _ isWanted: Bool) {
+        if isWanted { wanting.insert(id) } else { wanting.remove(id) }
+        keepOn(!wanting.isEmpty)
     }
 }

@@ -45,9 +45,8 @@ struct Shell: View {
 
     var body: some View {
         GeometryReader { window in
-            // With the largest text sizes a column of browse holds a word or two.
-            let hasRoom = window.size.width >= Browse.widthForTwo && !textSize.isAccessibilitySize
-            layout(isWide: sizeClass == .regular && hasRoom)
+            let isWide = sizeClass == .regular && window.size.width >= Browse.widthForTwo
+            layout(isWide: isWide, width: window.size.width)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .modifier(SessionMenus(parts: parts))
@@ -58,12 +57,16 @@ struct Shell: View {
     }
 
     @ViewBuilder
-    private func layout(isWide: Bool) -> some View {
+    private func layout(isWide: Bool, width: Double) -> some View {
         let state = parts.board.state
+        let isPaired = state.collector != nil
         Group {
-            if !isWide {
-                PhoneLayout(parts: parts, actions: actions)
-            } else if state.collector != nil {
+            if isWide && isPaired && parts.settings.board.isOn {
+                BoardLayout(parts: parts, actions: actions, width: width)
+            } else if !isWide || textSize.isAccessibilitySize {
+                // With the largest text sizes a column of browse holds a word or two.
+                PhoneLayout(parts: parts, actions: actions, hasBoard: isWide && isPaired)
+            } else if isPaired {
                 Browse(parts: parts, actions: actions)
             } else if state.isLoaded {
                 NotPaired(text: Place.now.notPaired, pair: actions.pair)
@@ -76,13 +79,15 @@ struct Shell: View {
 private struct PhoneLayout: View {
     let parts: BoardParts
     let actions: ShellActions
+    /// The window has room for the board.
+    let hasBoard: Bool
 
     var body: some View {
         @Bindable var look = parts.look
         TabView(selection: $look.place) {
             ForEach(Place.allCases, id: \.self) { place in
                 NavigationStack(path: path(of: place)) {
-                    BoardPage(parts: parts, actions: actions, place: place, hasTabs: true)
+                    BoardPage(parts: parts, actions: actions, place: place, hasTabs: true, hasBoard: hasBoard)
                         .saysChanges(parts)
                         .navigationDestination(for: SessionTarget.self) { _ in
                             SessionPage(parts: parts, actions: actions, hasBanner: true)
@@ -115,6 +120,8 @@ struct BoardPage: View {
     let place: Place
     /// My views have their tabs here. Browse has them in its first column.
     var hasTabs = false
+    /// The board is offered here.
+    var hasBoard = false
     /// The ID of the session whose details are open beside it.
     var selected: String?
     /// A place that is not seen does not follow the board.
@@ -124,7 +131,7 @@ struct BoardPage: View {
         let isShown = parts.look.place == place
         let state = seen.take(parts.board.state, isHeld: !isShown)
         if let collector = state.collector {
-            page(state, collector)
+            page(state)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .safeAreaInset(edge: .top, spacing: 0) {
                     VStack(spacing: 0) {
@@ -146,23 +153,14 @@ struct BoardPage: View {
     private var title: String { place == .now || hasTabs ? place.label : view?.shownName ?? place.label }
 
     @ViewBuilder
-    private func page(_ state: BoardState, _ collector: ShownCollector) -> some View {
-        let search = SessionSearch(parts.look.search)
-        if state.dataAt == nil {
-            if case .trying = state.link {
-                Color.clear
-            } else {
-                EmptyList(title: "Nothing was loaded from this collector yet.")
-                    .frame(maxHeight: .infinity, alignment: .top)
-            }
-        } else if place == .now {
-            NowPage(state: state, search: search, look: parts.look, selected: selected)
-        } else if let view {
-            ViewsPage(
-                shown: ShownView(state: state, view: view, parts: parts, search: search, selected: selected)
-            )
-            .background {
-                if hasTabs { SwipeWatch { places in withAnimation { parts.viewDesk.show(by: places) } } }
+    private func page(_ state: BoardState) -> some View {
+        PlaceList(
+            state: state, view: place == .now ? nil : view, parts: parts, search: SessionSearch(parts.look.search),
+            selected: selected
+        )
+        .background {
+            if hasTabs && place == .views {
+                SwipeWatch { places in withAnimation { parts.viewDesk.show(by: places) } }
             }
         }
     }
@@ -177,8 +175,36 @@ struct BoardPage: View {
         if place == .views {
             ToolbarItem(placement: .primaryAction) { ViewFormButton(view: view, parts: parts) }
         }
+        if hasBoard { ToolbarItem(placement: .primaryAction) { ShowBoardButton(parts: parts) } }
         ToolbarItem(placement: .primaryAction) {
             Button("Collectors", systemImage: "desktopcomputer", action: actions.collectors)
+        }
+    }
+}
+
+/// Now or one view, once there is something to show of the collector.
+struct PlaceList: View {
+    let state: BoardState
+    /// Nil for Now.
+    let view: SavedView?
+    let parts: BoardParts
+    var search = SessionSearch()
+    /// The ID of the session whose details are open beside it.
+    var selected: String?
+
+    var body: some View {
+        if state.dataAt == nil {
+            if case .trying = state.link {
+                Color.clear
+            } else {
+                EmptyList(title: "Nothing was loaded from this collector yet.")
+                    .frame(maxHeight: .infinity, alignment: .top)
+            }
+        } else if let view {
+            ViewsPage(
+                shown: ShownView(state: state, view: view, parts: parts, search: search, selected: selected))
+        } else {
+            NowPage(state: state, search: search, look: parts.look, selected: selected)
         }
     }
 }
@@ -228,31 +254,41 @@ struct LinkBanner: View {
     let state: BoardState
     let name: String
     let actions: ShellActions
+    /// To be read from the desk.
+    var isLarge = false
     @Environment(\.fixedNow) private var fixedNow
     @Environment(\.timeZone) private var zone
 
     var body: some View {
-        // Of now, whenever something changes.
-        let moment = Moment(now: fixedNow ?? .now, zone: zone)
-        if let words = state.link.words(for: name, now: moment.now, in: zone) {
-            VStack(alignment: .leading, spacing: 8) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(words)
-                    if let at = state.dataAt {
-                        Text("What shows is from \(moment.text(at)).")
-                            .font(.footnote)
-                            .foregroundStyle(.secondary)
-                    }
-                }
-                .accessibilityElement(children: .combine)
-                help
+        if state.link.words(for: name, now: .now, in: zone) != nil {
+            // A time of yesterday has its day too, and the board can stand there overnight.
+            TimelineView(.periodic(from: Calendar.current.startOfDay(for: .now), by: 86_400)) { _ in
+                // Of now, whenever something changes.
+                let moment = Moment(now: fixedNow ?? .now, zone: zone)
+                banner(state.link.words(for: name, now: moment.now, in: zone) ?? "", moment)
             }
-            .font(.callout)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, 16)
-            .padding(.vertical, 12)
-            .background(Color(.secondarySystemBackground))
         }
+    }
+
+    private func banner(_ words: String, _ moment: Moment) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(words).font(isLarge ? .title2.bold() : .callout)
+                if let at = state.dataAt {
+                    Text("What shows is from \(moment.text(at)).")
+                        .font(isLarge ? .title3 : .footnote)
+                        .foregroundStyle(isLarge ? AnyShapeStyle(Tone.attention.ink) : AnyShapeStyle(.secondary))
+                }
+            }
+            .accessibilityElement(children: .combine)
+            help
+        }
+        .font(.callout)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 16)
+        .padding(.vertical, 12)
+        .foregroundStyle(isLarge ? AnyShapeStyle(Tone.attention.ink) : AnyShapeStyle(.primary))
+        .background(isLarge ? Tone.attention.fill : Color(.secondarySystemBackground))
     }
 
     @ViewBuilder

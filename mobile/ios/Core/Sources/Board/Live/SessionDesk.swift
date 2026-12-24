@@ -116,6 +116,12 @@ public final class SessionDesk {
         open = nil
     }
 
+    /// The ID of the open one, where a list of `state` has it.
+    public func selected(in state: BoardState) -> String? {
+        guard let target = open?.target, isShown(target, in: state) else { return nil }
+        return target.sessionId
+    }
+
     /// Asks again, after the timeline got no answer.
     public func tryAgain() { news.set() }
 

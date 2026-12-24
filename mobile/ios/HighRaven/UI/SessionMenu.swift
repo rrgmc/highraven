@@ -160,8 +160,9 @@ struct SessionMenus: ViewModifier {
 
 extension View {
     /// How the last change ended, at the bottom of a page until it was read.
-    func saysChanges(_ parts: BoardParts) -> some View {
-        overlay(alignment: .bottom) { ChangeMessage(parts: parts) }
+    /// Nothing without `parts`, where another page over this one says it.
+    func saysChanges(_ parts: BoardParts?) -> some View {
+        overlay(alignment: .bottom) { if let parts { ChangeMessage(parts: parts) } }
     }
 }
 

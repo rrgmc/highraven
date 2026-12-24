@@ -53,19 +53,29 @@ final class BoardParts {
     }
 
     /// Whether a page or a question about a session or a view is open over the board.
-    var hasPage: Bool { menu.page != nil || viewDesk.page != nil || viewDesk.leaving != nil }
+    var hasPage: Bool {
+        menu.page != nil || viewDesk.page != nil || viewDesk.leaving != nil || look.showsBoardSettings
+    }
 
     /// What is open over the board makes room for something else.
     func closePages() {
         menu.close()
         viewDesk.close()
         viewDesk.keep()
+        look.showsBoardSettings = false
     }
 
-    func change(symbols: SymbolLook) {
-        if !settings.change(symbols: symbols) {
-            say("The change could not be stored on this device. It lasts until the app ends.")
-        }
+    func change(symbols: SymbolLook) { sayUnless(isStored: settings.change(symbols: symbols)) }
+
+    /// Each change starts from what is stored by then.
+    func changeBoard(_ how: (inout BoardChoice) -> Void) {
+        var board = settings.board
+        how(&board)
+        if board != settings.board { sayUnless(isStored: settings.change(board: board)) }
+    }
+
+    private func sayUnless(isStored: Bool) {
+        if !isStored { say("The change could not be stored on this device. It lasts until the app ends.") }
     }
 }
 

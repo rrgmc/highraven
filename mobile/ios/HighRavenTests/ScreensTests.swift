@@ -33,7 +33,7 @@ import UIKit
     }
 
     /// Nothing of them ends the app, in either layout.
-    @Test(arguments: Sample.allCases.filter { $0 != .scan && $0 != .live }, [380.0, 1024])
+    @Test(arguments: Sample.allCases.filter { $0 != .scan && $0 != .live && $0 != .boardLive }, [380.0, 1024])
     func everyScreenShows(_ sample: Sample, _ width: Double) async throws {
         try await show(sample.view, width: width) { #expect(isDrawn($0)) }
     }
