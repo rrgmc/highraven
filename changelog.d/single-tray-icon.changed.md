@@ -1,0 +1,1 @@
+- High Raven and the collector on the same computer show one icon, the collector's. Its menu has High Raven's settings, notifications, start at sign-in and Quit too. High Raven shows an icon of its own only while the collector's is not there.

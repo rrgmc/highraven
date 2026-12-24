@@ -7,17 +7,20 @@
 namespace highraven
 {
 
-AppTray::AppTray(const QString &name, Commands commands, TrayPlace place,
+AppTray::AppTray(const AppPaths &paths, const QString &name, Commands commands, TrayPlace place,
                  std::unique_ptr<GlobalHotkey> key, std::unique_ptr<GlobalHotkey> nextKey,
-                 Autostart *autostart, Notices *notices, QObject *parent)
+                 Autostart *autostart, Notices *notices, const Tray::Timing &timing,
+                 QObject *parent)
     : QObject(parent),
+      m_paths(paths),
       m_name(name),
       m_commands(std::move(commands)),
       m_place(std::move(place)),
       m_key(std::move(key)),
       m_nextKey(std::move(nextKey)),
       m_autostart(autostart),
-      m_notices(notices)
+      m_notices(notices),
+      m_timing(timing)
 {
     connect(m_key.get(), &GlobalHotkey::activated, this, [this] { m_commands.toggle(); });
     connect(m_nextKey.get(), &GlobalHotkey::activated, this, [this] { m_commands.next(); });
@@ -25,6 +28,7 @@ AppTray::AppTray(const QString &name, Commands commands, TrayPlace place,
 
 AppTray::~AppTray()
 {
+    m_guest.reset();
     m_tray.reset();
     lookAtQuitting();
 }
@@ -64,21 +68,48 @@ QString AppTray::apply(const UiSettings &settings, bool evenWithoutKey)
     if (!problem.isEmpty() && !evenWithoutKey)
         return problem;
     if (!settings.needsTray()) {
-        // Later: its menu may be what led here.
-        if (m_tray)
-            m_tray.release()->deleteLater();
-        m_gaveUp = false;
-    } else if (!m_tray) {
-        m_gaveUp = false;
-        m_tray = std::make_unique<Tray>(program(), m_place, Tray::Timing());
-        connect(m_tray.get(), &Tray::shown, this, &AppTray::lookAtQuitting);
-        connect(m_tray.get(), &Tray::gaveUp, this, [this] {
-            m_gaveUp = true;
-            emit gaveUp();
+        if (m_guest) {
+            m_guest->disconnect(this);
+            m_guest.release()->deleteLater();
+        }
+        removeOwn();
+    } else if (!m_guest) {
+        m_guest = std::make_unique<TrayGuest>(program(), m_paths, IconGuest::Timing());
+        connect(m_guest.get(), &TrayGuest::joined, this, [this] {
+            removeOwn();
+            lookAtQuitting();
         });
+        connect(m_guest.get(), &TrayGuest::left, this, [this] {
+            showOwn();
+            lookAtQuitting();
+        });
+        m_guest->start();
+        if (!isShared())
+            showOwn();
     }
     lookAtQuitting();
     return problem;
+}
+
+void AppTray::showOwn()
+{
+    m_gaveUp = false;
+    m_tray = std::make_unique<Tray>(program(), m_place, m_timing);
+    connect(m_tray.get(), &Tray::shown, this, &AppTray::lookAtQuitting);
+    connect(m_tray.get(), &Tray::gaveUp, this, [this] {
+        m_gaveUp = true;
+        emit gaveUp();
+    });
+}
+
+void AppTray::removeOwn()
+{
+    m_gaveUp = false;
+    // Later: its menu may be what led here.
+    if (m_tray) {
+        m_tray->disconnect(this);
+        m_tray.release()->deleteLater();
+    }
 }
 
 Tray::Program AppTray::program() const
@@ -93,7 +124,9 @@ Tray::Program AppTray::program() const
         return view;
     };
     program.openUi = m_commands.show;
-    program.commands = {{.text = tr("&Settings..."), .run = m_commands.settings}};
+    program.commands = {{.text = tr("&Settings..."),
+                         .run = m_commands.settings,
+                         .textBeside = tr("High Raven Settin&gs...")}};
     if (m_notices) {
         program.switches.append({.text = tr("Show &notifications"),
                                  .state = [notices = m_notices]() -> std::optional<bool> {
@@ -119,8 +152,10 @@ Tray::Program AppTray::program() const
                                      QString error;
                                      autostart->setOn(on, &error);
                                      return error;
-                                 }});
+                                 },
+                             .textBeside = tr("Start High Raven when I sign &in")});
     program.stopText = tr("&Quit");
+    program.stopTextBeside = tr("&Quit High Raven");
     program.stop = m_commands.quit;
     return program;
 }
