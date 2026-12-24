@@ -43,7 +43,7 @@ struct Shell: View {
                 // With the largest text sizes a column of browse holds a word or two.
                 PhoneLayout(parts: parts, actions: actions, hasBoard: isWide && isPaired)
             } else if isPaired {
-                Browse(parts: parts, actions: actions)
+                Browse(parts: parts, actions: actions, width: width)
             } else if state.isLoaded {
                 NotPaired(pair: actions.pair)
             }
@@ -81,7 +81,7 @@ private struct PhoneLayout: View {
     }
 }
 
-/// The view that shows, with its bar: the list that a phone shows alone, and browse in its middle.
+/// The view that shows, with its bar: the list that a phone shows alone, and browse beside its views.
 struct BoardPage: View {
     let parts: BoardParts
     let actions: ShellActions

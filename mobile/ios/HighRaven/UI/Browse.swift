@@ -2,21 +2,45 @@ import Board
 import Meaning
 import SwiftUI
 
-/// The layout of a wide window: the views, the list, and the details of the selected session.
+/// The layout of a wide window: the views and the list, with the details of the selected session over them or
+/// beside them, as it was chosen.
 struct Browse: View {
-    /// From this width on there is room for all three. Below it the first one folds away.
+    /// From this width on there is room for all three beside each other. Below it the first one folds away.
     nonisolated static let widthForAll = 980.0
-    /// From this width on there is room for the list beside the details. In a narrower window the system would
-    /// lay the list over them, so that one has the phone's layout.
+    /// From this width on there is room for the list beside the details, or beside the views. In a narrower
+    /// window the system would lay the one over the other, so that one has the phone's layout.
     nonisolated static let widthForTwo = 735.0
 
     let parts: BoardParts
     let actions: ShellActions
+    /// Of the window.
+    let width: Double
     @State private var columns = NavigationSplitViewVisibility.automatic
+    /// The same without the details beside the list, where there is always room for both.
+    @State private var twoColumns = NavigationSplitViewVisibility.all
 
     var body: some View {
+        if parts.settings.hasDetailsBeside { beside } else { over }
+    }
+
+    private var over: some View {
         let state = parts.board.state
-        NavigationSplitView(columnVisibility: $columns) {
+        return DetailsDrawer(parts: parts, actions: actions, width: width) {
+            NavigationSplitView(columnVisibility: $twoColumns) {
+                sidebar(state).navigationSplitViewColumnWidth(min: 180, ideal: 210, max: 280)
+            } detail: {
+                NavigationStack {
+                    BoardPage(
+                        parts: parts, actions: actions, hasBoard: true, selected: parts.desk.selected(in: state))
+                }
+            }
+            .navigationSplitViewStyle(.balanced)
+        }
+    }
+
+    private var beside: some View {
+        let state = parts.board.state
+        return NavigationSplitView(columnVisibility: $columns) {
             sidebar(state).navigationSplitViewColumnWidth(min: 180, ideal: 210, max: 280)
         } content: {
             BoardPage(parts: parts, actions: actions, selected: parts.desk.selected(in: state))

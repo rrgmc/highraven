@@ -1,0 +1,1 @@
+- iPad: the details of a session now open over the list, from the right, as they do on the board, so the list has the whole width. **Session details > Beside the list** brings the column back.
