@@ -478,7 +478,7 @@ void SessionDelegate::arrangeLine(RowLine line, const SessionLine &what, const S
         break;
     }
     case SessionLine::Kind::Progress:
-        if (const auto progress = sessionlines::progressOf(session, m_model.look()))
+        if (const auto progress = sessionlines::progressOf(session, m_model.look(), now))
             SessionParts::addProgress(line, session, *progress, now,
                                       m_context.isLive() && SessionParts::isBusy(session));
         break;

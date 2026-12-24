@@ -13,6 +13,8 @@ namespace highraven
 //
 //   Progress: 65%
 //   Steps: 13/20
+//   ETA: 1h 30m
+//   Every: 10m
 //   Goal: Move the settings pages
 //   Now: Accounts page
 //   Next: Notifications page
@@ -22,7 +24,8 @@ namespace highraven
 //
 // Any of them can be missing, and a line that is none of them is passed over. The percentage is
 // worked out from the count, else from the list with its sizes from 1 to 3, else it is the one that
-// is written, which is a guess. Nothing when the reply has none of these lines.
+// is written, which is a guess. A range of times, "30-45m", counts as its middle. Nothing when the
+// reply has none of these lines.
 std::optional<Progress> progressIn(const QString &reply);
 
 } // namespace highraven

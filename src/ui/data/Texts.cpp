@@ -221,7 +221,7 @@ QString timeLeft(int seconds)
 {
     if (seconds < kMinute)
         return tr("<1 min");
-    return tr("~%1 min").arg((seconds + kMinute - 1) / kMinute);
+    return u'~' + duration(seconds + kMinute - 1);
 }
 
 QDate dayOf(Time time)
@@ -259,12 +259,12 @@ QString usageLimit(const UsageLimit &limit)
     const auto several = [](int count, const char *one, const char *many) {
         return count == 1 ? tr(one) : tr(many).arg(count);
     };
-    const QString name = minutes <= 0              ? limit.name
-                         : minutes == 7 * day      ? tr("Week")
+    const QString name = minutes <= 0               ? limit.name
+                         : minutes == 7 * day       ? tr("Week")
                          : minutes % (7 * day) == 0 ? tr("%1 weeks").arg(minutes / (7 * day))
-                         : minutes % day == 0      ? several(minutes / day, "Day", "%1 days")
-                         : minutes % hour == 0     ? several(minutes / hour, "Hour", "%1 hours")
-                                                   : tr("%1 min").arg(minutes);
+                         : minutes % day == 0       ? several(minutes / day, "Day", "%1 days")
+                         : minutes % hour == 0      ? several(minutes / hour, "Hour", "%1 hours")
+                                                    : tr("%1 min").arg(minutes);
     return limit.scope.isEmpty() ? name : name + QStringLiteral(" \u00B7 ") + limit.scope;
 }
 
@@ -285,9 +285,8 @@ QString usageOf(const UsageLimit &limit, Time now)
                    ? tr("%1% used, %2").arg(*limit.used).arg(startsAgain(limit.resetsAt, now))
                    : tr("%1% used").arg(*limit.used);
     case UsageLimit::Shown::StartedAgain:
-        return (dayOf(limit.resetsAt) == dayOf(now)
-                    ? tr("started again at %1, not read since")
-                    : tr("started again on %1, not read since"))
+        return (dayOf(limit.resetsAt) == dayOf(now) ? tr("started again at %1, not read since")
+                                                    : tr("started again on %1, not read since"))
             .arg(moment(limit.resetsAt, now));
     case UsageLimit::Shown::Unknown:
         break;

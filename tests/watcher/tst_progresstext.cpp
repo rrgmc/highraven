@@ -78,6 +78,50 @@ private slots:
         QCOMPARE(u"%1/%2"_s.arg(progress->done).arg(progress->total), count);
     }
 
+    void readsTimes_data()
+    {
+        QTest::addColumn<QString>("said");
+        QTest::addColumn<int>("seconds"); // 0 for one that is left out
+        constexpr int minute = 60;
+        constexpr int hour = 60 * minute;
+        QTest::newRow("minutes") << u"45m"_s << 45 * minute;
+        QTest::newRow("in words") << u"about 45 minutes, or so"_s << 45 * minute;
+        QTest::newRow("a guess") << u"~2 hrs"_s << 2 * hour;
+        QTest::newRow("bold") << u"**1H 30M**"_s << 90 * minute;
+        QTest::newRow("together") << u"1h30m"_s << 90 * minute;
+        QTest::newRow("a part of an hour") << u"1.5h"_s << 90 * minute;
+        QTest::newRow("a day") << u"1 day 2h"_s << 26 * hour;
+        QTest::newRow("a range") << u"30-60m"_s << 45 * minute;
+        QTest::newRow("a range in words") << u"30 to 60 min"_s << 45 * minute;
+        QTest::newRow("a range of two units") << u"30m – 1h 30m"_s << 60 * minute;
+        QTest::newRow("a range of hours") << u"1-2h"_s << 90 * minute;
+        QTest::newRow("more behind it") << u"20 min to go (2 of 3 tests)"_s << 20 * minute;
+        QTest::newRow("the longest") << u"7d"_s << kMaxReportSeconds;
+        QTest::newRow("too long") << u"8d"_s << 0;
+        QTest::newRow("no unit") << u"45"_s << 0;
+        QTest::newRow("half a unit") << u"1h30"_s << 0;
+        QTest::newRow("a time of day") << u"14:30"_s << 0;
+        QTest::newRow("another unit") << u"3 months"_s << 0;
+        QTest::newRow("a count") << u"5 more tests"_s << 0;
+        QTest::newRow("a range that goes down") << u"2h-30m"_s << 0;
+        QTest::newRow("nothing left") << u"0m"_s << 0;
+        QTest::newRow("words") << u"unknown"_s << 0;
+    }
+    void readsTimes()
+    {
+        QFETCH(QString, said);
+        QFETCH(int, seconds);
+        const auto progress = progressIn(u"Progress: 10%\nETA: "_s + said + u"\nEvery: "_s + said +
+                                         u"\nNow: Tests"_s);
+        QVERIFY(progress);
+        QCOMPARE(progress->etaSeconds, seconds);
+        QCOMPARE(progress->everySeconds, seconds);
+        QCOMPARE(progress->now, u"Tests"_s); // and it spoils nothing else
+        // An interval alone says nothing of the work.
+        QCOMPARE(progressIn(u"ETA: "_s + said).has_value(), seconds > 0);
+        QVERIFY(!progressIn(u"Every: "_s + said));
+    }
+
     // It sends only what it has at hand.
     void needsNoPercentage()
     {

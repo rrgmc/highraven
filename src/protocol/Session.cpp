@@ -57,14 +57,35 @@ std::optional<std::chrono::milliseconds> Session::timeLeft(Time now) const
     return std::max(milliseconds(0), left);
 }
 
-std::optional<ShownProgress> Session::shownProgress() const
+bool Session::isProgressOutdated(Time now) const
+{
+    return wasAskedSinceReport() &&
+           now >= progressAt + 2 * std::chrono::seconds(progress->everySeconds);
+}
+
+std::optional<std::chrono::seconds> Session::reportedLeft(Time now) const
+{
+    if (!progress || progress->etaSeconds == 0 || progress->percent == 100 || !isSet(progressAt) ||
+        state == SessionState::Ended || isProgressOutdated(now))
+        return std::nullopt;
+    // While nothing goes on, the work that is left stays as much as it was.
+    const bool isStopped = state == SessionState::Ready || state == SessionState::Idle ||
+                           state == SessionState::NeedsInput || state == SessionState::Error;
+    const Time until = isStopped && isSet(stateSince) ? std::min(stateSince, now) : now;
+    const auto left =
+        std::chrono::seconds(progress->etaSeconds) -
+        std::chrono::duration_cast<std::chrono::seconds>(std::max(until, progressAt) - progressAt);
+    return left > std::chrono::seconds(0) ? std::optional(left) : std::nullopt;
+}
+
+std::optional<ShownProgress> Session::shownProgress(Time now) const
 {
     // In another state the list says where it stopped, not what goes on.
     const Task *step = state == SessionState::Working ? currentTask(tasks) : nullptr;
     // One that was all done says nothing of what I asked since.
-    const bool hasReport = progress && !(isProgressOutdated() && progress->percent == 100);
+    const bool hasReport = progress && !(wasAskedSinceReport() && progress->percent == 100);
     const bool listIsOld = tasksMayBeOutOfDate();
-    if (step && (!hasReport || (!listIsOld && (progressAt < tasksAt || isProgressOutdated())))) {
+    if (step && (!hasReport || (!listIsOld && (progressAt < tasksAt || wasAskedSinceReport())))) {
         const int done = completedTasks(tasks);
         const int total = int(tasks.size());
         return ShownProgress{.isReport = false,
@@ -73,7 +94,8 @@ std::optional<ShownProgress> Session::shownProgress() const
                              .done = done,
                              .total = total,
                              .step = step->text,
-                             .isOld = listIsOld};
+                             .isOld = listIsOld,
+                             .left = std::nullopt};
     }
     if (!hasReport)
         return std::nullopt;
@@ -83,7 +105,8 @@ std::optional<ShownProgress> Session::shownProgress() const
                          .done = progress->done,
                          .total = progress->total,
                          .step = progress->current(),
-                         .isOld = isProgressOutdated()};
+                         .isOld = isProgressOutdated(now),
+                         .left = reportedLeft(now)};
 }
 
 QJsonObject Session::toJson() const
