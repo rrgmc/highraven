@@ -8,6 +8,7 @@
 #include "ui/sessions/PanelSettingsDialog.h"
 #include "ui/sessions/SessionDetails.h"
 #include "ui/sessions/ValueChip.h"
+#include "ui/style/IconLibrary.h"
 
 #include <QComboBox>
 #include <QDialogButtonBox>
@@ -270,6 +271,36 @@ private slots:
         };
         QCOMPARE(has(drawing, "waits for the design team"), has(before, "What the agent said"));
         QVERIFY(!has(drawing, "What the agent said"));
+    }
+
+    // All that the collector really has works like that by itself, with an icon that there is.
+    void theCollectorsOwnList()
+    {
+        m_failed.reset();
+        setUp({});
+        m_failed = std::make_unique<QSignalSpy>(&live->data(), &CollectorData::commandFailed);
+        startWithLevels({{"group", QJsonArray()}});
+        const AttentionChoices choices = live->data().attention();
+        QVERIFY(choices.levels.size() > 1 && !choices.switches.isEmpty());
+        for (const AttentionChoice &level : choices.levels) {
+            if (level.isDefault)
+                continue;
+            QVERIFY2(iconlibrary::find(level.icon), qPrintable(level.id));
+            named(*menuOf({"Second"}), "level-" + level.id)->trigger();
+            QTRY_VERIFY(session(*two).attention && session(*two).attention->level == level.id);
+            QVERIFY2(iconWith(arranged("Second", 700), level.name), qPrintable(level.id));
+        }
+        for (const AttentionChoice &one : choices.switches) {
+            QVERIFY2(iconlibrary::find(one.icon), qPrintable(one.id));
+            named(*menuOf({"Second"}), "switch-" + one.id)->trigger();
+            QTRY_VERIFY(session(*two).switches.contains(one.id));
+            QVERIFY2(iconWith(arranged("Second", 700), one.name), qPrintable(one.id));
+        }
+        const PanelSettingsDialog dialog(live->data(), SessionListSettings(), nullptr);
+        QCOMPARE(dialog.findChild<QWidget *>("filterAttention")->findChildren<ValueChip *>().size(),
+                 choices.levels.size());
+        QCOMPARE(dialog.findChild<QWidget *>("filterSwitches")->findChildren<ValueChip *>().size(),
+                 choices.switches.size());
     }
 
     // What does not count is not to stand out, and has its colours again when it does.
