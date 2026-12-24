@@ -38,6 +38,7 @@ FieldLook lookOf(const SessionField &field)
     case GroupLevel::Category:
     case GroupLevel::Status:
     case GroupLevel::State:
+    case GroupLevel::Attention:
         break;
     }
     return {icons::Icon::Project, rowcolours::project,

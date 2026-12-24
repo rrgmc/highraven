@@ -100,6 +100,9 @@ public:
     const PillLooks &looks() const override { return m_looks; }
     // The collector is new enough to keep looks.
     bool hasLooks() const { return m_hasLooks; }
+    // What I can say of a session here (docs/protocol.md, "Attention"). Empty with a collector that
+    // is too old for it, and then nothing offers it.
+    const AttentionChoices &attention() const override { return m_attention; }
     // The tokens for GitHub and GitLab that the collector cannot use now.
     const QList<ForgeTrouble> &forgeTroubles() const { return m_forgeTroubles; }
     // How much of each account's plan is used: one reading for each account.
@@ -134,6 +137,11 @@ public:
     // Sets the session aside for as long as it waits for `wait` (Session::wait). Without one it
     // counts again.
     void setAside(const QString &session, const QString &wait);
+    // Gives it a level. The note goes with it: without one, a session that has the level already
+    // keeps its own, and an empty one takes it away.
+    void setAttention(const QString &session, const QString &level,
+                      const std::optional<QString> &note = std::nullopt);
+    void setSwitch(const QString &session, const QString &id, bool isOn);
     // 0 is Uncategorized, and nothing follows the project's default.
     void setCategory(const QString &session, std::optional<qint64> category);
     void setProjectCategory(const QString &project, std::optional<qint64> category);
@@ -145,6 +153,7 @@ public:
     // For the client, and for pictures of what no collector says yet.
     void put(const Session &session);
     void setLooks(const PillLooks &looks);
+    void setAttentionChoices(const AttentionChoices &choices);
     void setUsage(UsageState state, const QList<UsageReading> &usage = {});
 
 signals:
@@ -178,6 +187,7 @@ private:
     void loadForgeTroubles();
     void loadLooks();
     void loadUsage();
+    void loadAttention();
     void setForgeTroubles(const QList<ForgeTrouble> &troubles);
     void loadRole();
     void setCopiedFrom(const QString &primary);
@@ -206,6 +216,7 @@ private:
     Categories m_categories;
     PillLooks m_looks;
     bool m_hasLooks = false;
+    AttentionChoices m_attention;
     QList<ForgeTrouble> m_forgeTroubles;
     QList<UsageReading> m_usage;
     UsageState m_usageState = UsageState::Loading;
@@ -216,10 +227,11 @@ private:
     // A load under way: both answers, and what the stream said meanwhile, which is newer.
     QPointer<PinnedReply> m_sessionsReply;
     QPointer<PinnedReply> m_categoriesReply;
-    QPointer<PinnedReply> m_forgesReply; // on its own: the sessions do not wait for it
-    QPointer<PinnedReply> m_roleReply;   // so is this
-    QPointer<PinnedReply> m_looksReply;  // and this
-    QPointer<PinnedReply> m_usageReply;  // and this
+    QPointer<PinnedReply> m_forgesReply;    // on its own: the sessions do not wait for it
+    QPointer<PinnedReply> m_roleReply;      // so is this
+    QPointer<PinnedReply> m_looksReply;     // and this
+    QPointer<PinnedReply> m_usageReply;     // and this
+    QPointer<PinnedReply> m_attentionReply; // and this
     QString m_copiedFrom;
     std::optional<QList<Session>> m_loadedSessions;
     std::optional<Categories> m_loadedCategories;

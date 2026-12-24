@@ -251,10 +251,11 @@ void SettingsDialog::addDockCount(QFormLayout *form, const CollectorData &board,
     choose->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
     QLabel *chosen = dialogs::makeText(page, name + u"Chosen"_s);
     chosen->setForegroundRole(QPalette::PlaceholderText);
-    const auto show = [this, which, choose, chosen] {
+    const auto show = [this, which, choose, chosen, &board] {
         const DockCount &count = m_dock.*which;
-        chosen->setText(count.filter.isEmpty() ? tr("Counts all sessions")
-                                               : tr("Counts: %1").arg(texts::filter(count.filter)));
+        chosen->setText(count.filter.isEmpty()
+                            ? tr("Counts all sessions")
+                            : tr("Counts: %1").arg(texts::filter(count.filter, board.attention())));
         choose->setEnabled(count.isOn);
     };
     show();

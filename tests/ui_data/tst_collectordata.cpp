@@ -763,8 +763,19 @@ private slots:
         filter.state = {{"working"}, {"ended"}};
         filter.category.include = {"Work", ""};
         filter.maxAge = 24h;
-        QCOMPARE(texts::filter(filter),
+        QCOMPARE(texts::filter(filter, {}),
                  QStringLiteral("working, not ended, Work, uncategorized, last 24 h"));
+
+        // By the names of the collector's list, or by the ID for what that does not have.
+        AttentionChoices choices;
+        choices.levels = {{.id = "usual", .name = "As Usual", .isDefault = true},
+                          {.id = "away", .name = "Away"}};
+        choices.switches = {{.id = "starred", .name = "Starred"}};
+        filter = {};
+        filter.attention = {{"", "not_there"}, {"away"}};
+        filter.switches.include = {"starred"};
+        QCOMPARE(texts::filter(filter, choices),
+                 QStringLiteral("As Usual, Not there, not Away, Starred"));
 
         HoursCount count;
         QCOMPARE(texts::counted(count), QStringLiteral("Working,"));

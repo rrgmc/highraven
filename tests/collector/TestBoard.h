@@ -20,9 +20,9 @@ class TestBoard
 {
 public:
     explicit TestBoard(const Rules &rules = {}, const QTimeZone &timeZone = QTimeZone::UTC,
-                       const NoticeRules &notices = {})
-        : m_settings{rules, [time = m_time] { return *time; }, timeZone, notices,
-                     AttentionTable::builtIn()}
+                       const NoticeRules &notices = {},
+                       const AttentionTable &attention = AttentionTable::builtIn())
+        : m_settings{rules, [time = m_time] { return *time; }, timeZone, notices, attention}
     {
         startOver();
     }

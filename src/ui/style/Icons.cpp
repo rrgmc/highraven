@@ -1,6 +1,7 @@
 #include "ui/style/Icons.h"
 
 #include "dialogs/PaintedIconEngine.h"
+#include "ui/style/IconLibrary.h"
 
 #include <QGuiApplication>
 #include <QHash>
@@ -204,6 +205,14 @@ void draw(QPainter *p, Icon which)
         p->drawLine(QPointF(2.4, 8), QPointF(13.6, 8));
         p->drawLine(QPointF(2.4, 12.2), QPointF(8.6, 12.2));
         break;
+    case Icon::Note: // a sheet with a folded corner
+        p->drawPolygon(line({{2.6, 2.6}, {13.4, 2.6}, {13.4, 9.2}, {9.2, 13.4}, {2.6, 13.4}}));
+        p->drawPolyline(line({{13.4, 9.2}, {9.2, 9.2}, {9.2, 13.4}}));
+        break;
+    case Icon::Level: // a flag
+        p->drawLine(QPointF(4, 2.2), QPointF(4, 14));
+        p->drawPolyline(line({{4, 3}, {12.8, 3}, {10.6, 5.9}, {12.8, 8.8}, {4, 8.8}}));
+        break;
     case Icon::Pin: // a push pin
         p->drawLine(QPointF(5.4, 2.2), QPointF(10.6, 2.2));
         p->drawPolygon(
@@ -331,7 +340,9 @@ void draw(QPainter *p, Icon which)
 class LineIcon : public PaintedIconEngine
 {
 public:
-    explicit LineIcon(Icon which) : m_which(which) {}
+    explicit LineIcon(Icon which, QString chosen = {}) : m_which(which), m_chosen(std::move(chosen))
+    {
+    }
 
     void paint(QPainter *painter, const QRect &rect, QIcon::Mode mode,
                QIcon::State /*state*/) override
@@ -344,13 +355,16 @@ public:
         if (mode != QIcon::Selected)
             colour.setAlphaF(colour.alphaF() * 0.85f);
 
-        icons::paint(*painter, rect, m_which, colour);
+        if (!iconlibrary::paint(*painter, rect, m_chosen, colour,
+                                QGuiApplication::palette().color(group, QPalette::Window)))
+            icons::paint(*painter, rect, m_which, colour);
     }
 
     QIconEngine *clone() const override { return new LineIcon(*this); }
 
 private:
     Icon m_which;
+    QString m_chosen; // of the icon set
 };
 
 } // namespace
@@ -371,6 +385,11 @@ Icon forAgent(const QString &agent)
 QIcon icon(Icon which)
 {
     return QIcon(new LineIcon(which));
+}
+
+QIcon chosenIcon(const QString &id, Icon plain)
+{
+    return QIcon(new LineIcon(plain, id));
 }
 
 void paint(QPainter &painter, const QRectF &rect, Icon which, const QColor &colour)

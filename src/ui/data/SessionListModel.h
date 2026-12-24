@@ -41,7 +41,9 @@ struct SessionRow {
     QString value; // what the level has for its sessions: "example/shop", "needs_input", …
     QString label;
     QString colour; // of a category
-    QString path;   // of the groups down to it; stays the same from one start to the next
+    // Of a group of a level: its icon, which this version may not know.
+    std::optional<QString> icon;
+    QString path; // of the groups down to it; stays the same from one start to the next
     int count = 0;
     int needsInput = 0;
     int stuck = 0;
@@ -75,7 +77,8 @@ struct SessionRows {
 // compares them.
 SessionRows rowsOf(const QHash<QString, SessionPointer> &sessions, const Categories &categories,
                    const SessionListSettings &settings, const SessionSearch &search, Time now,
-                   const SessionFilter &outer = {}); // what is around the panel
+                   const SessionFilter &outer = {}, // what is around the panel
+                   const AttentionChoices &attention = {});
 
 // Leaves the fields that the look shows, once rowsOf() has made the rows.
 void takeFields(SessionRows &built, const SessionLook &look);
@@ -101,6 +104,7 @@ signals:
 protected:
     SessionListSettings m_settings;
     SessionLook m_look;
+    AttentionChoices m_attention; // what the collector of these sessions has
 };
 
 // The sessions of a panel: filtered, grouped and ordered from the one copy that all panels share.

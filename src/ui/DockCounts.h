@@ -34,9 +34,10 @@ struct DockCounts {
     bool operator==(const DockCounts &) const = default;
 };
 
-// Counts the sessions of the UI's copy. The archived ones never count, and the quick filters and
-// the search change nothing. While the collector does not answer, the numbers stay as they were,
-// as in the panels.
+// Counts the sessions of the UI's copy. The archived ones never count, nor does one whose level
+// keeps it out of the way (Session::isApart()), unless the filter asks for a level. The quick
+// filters and the search change nothing. While the collector does not answer, the numbers stay as
+// they were, as in the panels.
 class DockCounter : public QObject
 {
     Q_OBJECT

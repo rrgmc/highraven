@@ -235,6 +235,7 @@ void CollectorData::load()
     loadRole();
     loadLooks();
     loadUsage();
+    loadAttention();
 }
 
 void CollectorData::loadRole()
@@ -298,6 +299,23 @@ void CollectorData::setUsage(UsageState state, const QList<UsageReading> &usage)
         emit usageChanged();
 }
 
+void CollectorData::loadAttention()
+{
+    m_attentionReply = m_client.get(u"/attention"_s, {}, this, [this](const auto &answer) {
+        m_attentionReply = nullptr;
+        if (answer.ok() || answer.isNotFound()) // older than the levels
+            setAttentionChoices(AttentionChoices::fromJson(answer.json));
+        else
+            qWarning("cannot load the levels of attention: %s", qPrintable(answer.error));
+    });
+}
+
+void CollectorData::setAttentionChoices(const AttentionChoices &choices)
+{
+    if (std::exchange(m_attention, choices) != choices)
+        emit attentionChanged();
+}
+
 void CollectorData::setLooks(const PillLooks &looks)
 {
     if (std::exchange(m_looks, looks) != looks)
@@ -331,6 +349,7 @@ void CollectorData::stopLoading()
     CollectorClient::cancel(std::exchange(m_roleReply, nullptr));
     CollectorClient::cancel(std::exchange(m_looksReply, nullptr));
     CollectorClient::cancel(std::exchange(m_usageReply, nullptr));
+    CollectorClient::cancel(std::exchange(m_attentionReply, nullptr));
     m_loadedSessions.reset();
     m_loadedCategories.reset();
     m_meanwhile.clear();
@@ -408,6 +427,7 @@ void CollectorData::forget()
     setCopiedFrom({});
     m_hasLooks = false;
     setLooks({});
+    setAttentionChoices({}); // the next collector has its own
     setUsage(UsageState::Loading);
     emit reloaded();
     emit stateChanged();
@@ -433,6 +453,20 @@ void CollectorData::setAside(const QString &session, const QString &wait)
 {
     const QJsonValue value = wait.isEmpty() ? QJsonValue(QJsonValue::Null) : QJsonValue(wait);
     send("PUT", u"/sessions/%1/aside"_s.arg(session), {{"wait"_L1, value}});
+}
+
+void CollectorData::setAttention(const QString &session, const QString &level,
+                                 const std::optional<QString> &note)
+{
+    QJsonObject body{{"level"_L1, level}};
+    if (note)
+        body.insert("note"_L1, *note);
+    send("PUT", u"/sessions/%1/attention"_s.arg(session), body);
+}
+
+void CollectorData::setSwitch(const QString &session, const QString &id, bool isOn)
+{
+    send("PUT", u"/sessions/%1/switches"_s.arg(session), {{id, isOn}});
 }
 
 void CollectorData::setCategory(const QString &session, std::optional<qint64> category)

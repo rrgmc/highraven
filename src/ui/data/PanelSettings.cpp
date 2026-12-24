@@ -82,8 +82,9 @@ void putUnless(QJsonObject &json, QLatin1StringView key, const QJsonValue &value
 QJsonObject filterToJson(const SessionFilter &filter, const QJsonObject &stored)
 {
     QJsonObject merged = stored;
-    for (const auto key : {"state"_L1, "status"_L1, "project"_L1, "machine"_L1, "account"_L1,
-                           "category"_L1, "agent"_L1, "max_age_seconds"_L1})
+    for (const auto key :
+         {"state"_L1, "status"_L1, "project"_L1, "machine"_L1, "account"_L1, "category"_L1,
+          "agent"_L1, "attention"_L1, "switches"_L1, "max_age_seconds"_L1})
         merged.remove(key);
     const QJsonObject known = filter.toJson();
     for (auto it = known.begin(); it != known.end(); ++it)
@@ -129,6 +130,8 @@ QString toText(GroupLevel level)
         return u"status"_s;
     case GroupLevel::State:
         return u"state"_s;
+    case GroupLevel::Attention:
+        return u"attention"_s;
     case GroupLevel::Agent:
         break;
     }
@@ -150,6 +153,8 @@ QString nameOf(GroupLevel level)
         return tr("Work status");
     case GroupLevel::State:
         return tr("Agent state");
+    case GroupLevel::Attention:
+        return tr("Attention");
     case GroupLevel::Agent:
         break;
     }
@@ -171,6 +176,8 @@ SessionFilter::Field SessionFilter::*filterFieldOf(GroupLevel level)
         return &SessionFilter::status;
     case GroupLevel::State:
         return &SessionFilter::state;
+    case GroupLevel::Attention:
+        return &SessionFilter::attention;
     case GroupLevel::Agent:
         break;
     }

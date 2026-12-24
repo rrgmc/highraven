@@ -54,6 +54,13 @@ void addField(QStringList &parts, const SessionFilter::Field &field, NameOf name
         parts << tr("not %1").arg(nameOf(value));
 }
 
+// "on_hold" as "On hold": better than nothing for one that the list does not have.
+QString asWords(QString id)
+{
+    id.replace(u'_', u' ');
+    return id.left(1).toUpper() + id.mid(1);
+}
+
 } // namespace
 
 QString state(SessionState state)
@@ -356,7 +363,49 @@ QString maxAge(std::chrono::seconds age)
     return tr("last %1 min").arg(std::max<qint64>(1, seconds / kMinute));
 }
 
-QString filter(const SessionFilter &filter)
+QString level(const AttentionChoices &choices, const QString &id)
+{
+    const auto known = std::ranges::find_if(choices.levels, [&id](const AttentionChoice &one) {
+        return id.isEmpty() ? one.isDefault : one.id == id;
+    });
+    if (known != choices.levels.end() && !known->name.isEmpty())
+        return known->name;
+    return id.isEmpty() ? tr("(no level)") : asWords(id);
+}
+
+QString switchName(const AttentionChoices &choices, const QString &id)
+{
+    const AttentionChoice *known = choices.switchOf(id);
+    return known && !known->name.isEmpty() ? known->name : asWords(id);
+}
+
+QString lasting(Time since, Time now)
+{
+    if (!isSet(since))
+        return {};
+    const auto several = [](qint64 count, const char *one, const char *many) {
+        return count == 1 ? tr(one) : tr(many).arg(count);
+    };
+    const qint64 seconds = std::chrono::duration_cast<std::chrono::seconds>(now - since).count();
+    if (seconds < kMinute) // or a little in the future, by another computer's clock
+        return tr("since just now");
+    if (seconds < kHour)
+        return several(seconds / kMinute, "for 1 minute", "for %1 minutes");
+    if (seconds < kDay)
+        return several(seconds / kHour, "for 1 hour", "for %1 hours");
+    return several(seconds / kDay, "for 1 day", "for %1 days");
+}
+
+QString attention(const AttentionChoices &choices, const SessionAttention &attention, Time now)
+{
+    QString text = level(choices, attention.level);
+    if (const QString lasts = lasting(attention.since, now); !lasts.isEmpty())
+        text += u' ' + lasts;
+    const QString note = attention.note.simplified();
+    return note.isEmpty() ? text : text + u": "_s + note;
+}
+
+QString filter(const SessionFilter &filter, const AttentionChoices &choices)
 {
     const auto asIs = [](const QString &value) { return value.isEmpty() ? tr("none") : value; };
     QStringList parts;
@@ -375,6 +424,10 @@ QString filter(const SessionFilter &filter)
     addField(parts, filter.machine, asIs);
     addField(parts, filter.account, asIs);
     addField(parts, filter.agent, [](const QString &value) { return agent(value); });
+    addField(parts, filter.attention,
+             [&choices](const QString &value) { return level(choices, value); });
+    addField(parts, filter.switches,
+             [&choices](const QString &value) { return switchName(choices, value); });
     if (filter.maxAge.count() > 0)
         parts << maxAge(filter.maxAge);
     return parts.join(", "_L1);
