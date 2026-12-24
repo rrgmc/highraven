@@ -141,6 +141,7 @@ void forEachChoice(Look &look, Visit visit)
     visit("last_activity"_L1, look.lastActivity);
     visit("spacing"_L1, look.spacing);
     visit("highlight_latest"_L1, look.highlightsLatest);
+    visit("highlight_fades"_L1, look.highlightFades);
     visit("stripes"_L1, look.stripes);
 }
 

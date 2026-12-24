@@ -175,7 +175,7 @@ What the [desktop's row](design.md#a-sessions-line) has, in the order of its nar
 
 - **What a row has comes from a [session layout](milestones.md#what-a-layout-says-there),** the one of [its view](#session-layouts). Its list works it out once (`ListLook`), and not each row.
 - **Without its status,** a session shows its state in that place. With neither, what is left of the first line stays there, and the pills begin it. The line goes when nothing is left.
-- **The stripes and the highlight** of the last active session go by [the desktop's rules](design.md#a-sessions-line): the stripes start again in each group, and the highlight goes before them.
+- **The stripes and the highlight** of the last active session go by [the desktop's rules](design.md#a-sessions-line): the stripes start again in each group, and the highlight goes before them. Here it does not fade.
 - **To look at a layout** without a collector: on iOS start the app with `-sample now -layout compact`, or with a layout's choices in place of its ID (`-layout '{"stripes": true}'`). It is then the default layout. `-sample layouts`, `layout`, `layoutBuiltIn` and `viewLayout` show the pages, `-scrolled YES` their end, and `-turned YES` an iPhone on its side. Android Studio shows `LayoutPreview`.
 
 Possibly stuck, stale and failing checks show as they do there. There are no tooltips, so what the desktop has in them is in the details.

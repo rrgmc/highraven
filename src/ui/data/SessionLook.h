@@ -46,6 +46,7 @@ struct SessionLook {
     bool lastActivity = true; // how long ago
     Spacing spacing = Spacing::Tight;
     bool highlightsLatest = true; // the session of each group that was active last
+    bool highlightFades = true;   // some seconds after its last activity
     bool stripes = true;          // every other row a little darker
 
     bool hasMarks() const { return state != Mark::Hidden || status != Mark::Hidden; }

@@ -129,6 +129,11 @@ QTabWidget *SessionLayoutDialog::makeChoices()
               tr("The last active session of each group. A list sorted by last activity has no "
                  "need for it, and never shows it."),
               &SessionLook::highlightsLatest);
+    onlyWhen(addSwitch(tr("Fade the highlight after 15 seconds"), u"highlightFades"_s,
+                       tr("The highlight goes when the session was not active for 15 seconds, and "
+                          "comes back with its next activity."),
+                       &SessionLook::highlightFades),
+             [](const SessionLook &look) { return look.highlightsLatest; });
     addSwitch(tr("Shade every other row"), u"stripes"_s, {}, &SessionLook::stripes);
 
     addPage(tr("Pills and numbers"));
@@ -185,8 +190,8 @@ void SessionLayoutDialog::addGroup(const QString &heading)
     qobject_cast<QHBoxLayout *>(m_page->layout())->addLayout(column, 1);
 }
 
-void SessionLayoutDialog::addSwitch(const QString &text, const QString &name,
-                                    const QString &toolTip, bool SessionLook::*choice)
+QWidget *SessionLayoutDialog::addSwitch(const QString &text, const QString &name,
+                                        const QString &toolTip, bool SessionLook::*choice)
 {
     auto *box = new SwitchBox(text, m_page);
     box->setObjectName(name);
@@ -199,6 +204,7 @@ void SessionLayoutDialog::addSwitch(const QString &text, const QString &name,
         m_look.*choice = isOn;
         showLook();
     });
+    return box;
 }
 
 template <typename Choice>

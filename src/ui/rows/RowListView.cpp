@@ -10,6 +10,7 @@
 #include <QResizeEvent>
 #include <QScrollBar>
 
+#include <chrono>
 #include <set>
 #include <utility>
 
@@ -25,7 +26,11 @@ RowListView::RowListView(RowModel *model, RowDelegate *delegate, QWidget *parent
     setModel(model);
     setItemDelegate(delegate);
     delegate->setPainted(
-        [this](const RowDrawing &drawing, const QPoint &at) { m_dots.painted(drawing, at); });
+        [this](const RowDrawing &drawing, const QPoint &at) { painted(drawing, at); });
+    // The painting starts it again, so a list that nobody sees does nothing.
+    m_changes.setSingleShot(true);
+    connect(&m_changes, &QTimer::timeout, this,
+            [this] { viewport()->update(std::exchange(m_changing, {})); });
     setFrameShape(QFrame::NoFrame);
     setEditTriggers(QAbstractItemView::NoEditTriggers);
     setVerticalScrollMode(QAbstractItemView::ScrollPerPixel);
@@ -37,6 +42,16 @@ RowListView::RowListView(RowModel *model, RowDelegate *delegate, QWidget *parent
     connect(model, &RowModel::aboutToUpdate, this, &RowListView::remember);
     connect(model, &QAbstractItemModel::modelReset, this, [this] { m_wasReset = true; });
     connect(model, &RowModel::updated, this, &RowListView::restore);
+}
+
+void RowListView::painted(const RowDrawing &drawing, const QPoint &at)
+{
+    m_dots.painted(drawing, at);
+    if (drawing.lasts <= std::chrono::milliseconds(0))
+        return;
+    m_changing += QRect(at, QSize(viewport()->width(), drawing.height));
+    if (!m_changes.isActive() || m_changes.remainingTimeAsDuration() > drawing.lasts)
+        m_changes.start(drawing.lasts);
 }
 
 void RowListView::showTimeAgain()
@@ -189,6 +204,10 @@ void RowListView::scrollContentsBy(int dx, int dy)
 {
     QListView::scrollContentsBy(dx, dy);
     m_dots.moved(); // what stays in sight is not painted again by this
+    if (!m_changing.isEmpty()) {
+        m_changing = {};
+        viewport()->update();
+    }
 }
 
 // QListView paints every row between the first and the last place that changed. The dots of a few
