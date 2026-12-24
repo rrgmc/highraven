@@ -38,6 +38,9 @@ struct TranscriptPosition {
     qint64 offset = 0; // after the last whole line
     QString lastReply;
     std::optional<TokenUse> total; // the last one, where the agent writes the session's use so far
+    // When the session was forked, in ms since 1970, or 0. Its transcript begins with a copy of the
+    // other one's, whose replies are older than this and are not its own use.
+    qint64 forkedAt = 0;
 
     friend bool operator==(const TranscriptPosition &, const TranscriptPosition &) = default;
 };
@@ -112,6 +115,9 @@ std::optional<TranscriptRead> readTranscript(const QString &path,
 class SessionTokens
 {
 public:
+    // The session began now, as a copy of another one. For before its transcript is read.
+    void beginFork(qint64 at) { m_session.position.forkedAt = at; }
+
     // Read what is new. They give what they found, so that a caller can read again while the last
     // reply of a turn is not in the file yet, which is normal for a moment after the turn's end.
     std::optional<TranscriptRead> readSession(const QString &path, const TranscriptFormat &format);

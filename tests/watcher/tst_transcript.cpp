@@ -265,6 +265,10 @@ void TranscriptTest::keepsItAcrossARestart()
     QCOMPARE(after.total(), sum({kUseA, kUseB, kUseC}));
     QCOMPARE(after.model(), QStringLiteral("claude-y"));
     QCOMPARE(SessionTokens::fromJson({}).total(), TokenUse());
+
+    before.beginFork(1234);
+    QCOMPARE(before.toJson()["session"][u"forked_at"].toInteger(), 1234);
+    QCOMPARE(SessionTokens::fromJson(before.toJson()).toJson(), before.toJson());
 }
 
 QTEST_GUILESS_MAIN(TranscriptTest)

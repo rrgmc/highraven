@@ -2,6 +2,7 @@
 
 #include "watcher/ClaudeAdapter.h"
 
+#include <QDateTime>
 #include <QJsonArray>
 #include <QJsonDocument>
 
@@ -35,6 +36,15 @@ std::optional<Failure> failureOf(const QJsonObject &object)
     if (const qint64 seconds = limits["resetsAt"_L1].toInteger(); seconds > 0)
         failure.until = Time(std::chrono::seconds(seconds));
     return failure;
+}
+
+// A fork's transcript begins with the other session's replies, which keep their IDs and times.
+bool isCopied(const QJsonObject &reply, const TranscriptPosition &position)
+{
+    if (position.forkedAt == 0)
+        return false;
+    const auto written = QDateTime::fromString(reply["timestamp"_L1].toString(), Qt::ISODateWithMs);
+    return written.isValid() && written.toMSecsSinceEpoch() < position.forkedAt;
 }
 
 void addLine(const QByteArray &line, TranscriptKind kind, TranscriptRead &read)
@@ -71,7 +81,7 @@ void addLine(const QByteArray &line, TranscriptKind kind, TranscriptRead &read)
         usage[u"input_tokens"].toInteger(), usage[u"cache_creation_input_tokens"].toInteger(),
         usage[u"cache_read_input_tokens"].toInteger(), usage[u"output_tokens"].toInteger()};
     const QString id = message[u"id"].toString();
-    if (id.isEmpty() || id != read.position.lastReply)
+    if ((id.isEmpty() || id != read.position.lastReply) && !isCopied(object, read.position))
         read.use += use;
     read.position.lastReply = id;
     read.context = use.context();
