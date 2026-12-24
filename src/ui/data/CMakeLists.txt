@@ -8,6 +8,7 @@ highraven_add_library(highraven_ui_data
     ForgeDesk.cpp ForgeDesk.h
     GroupColours.cpp GroupColours.h
     HoursModel.cpp HoursModel.h
+    LinkTemplates.cpp LinkTemplates.h
     PairedChoice.cpp PairedChoice.h
     PanelSettings.cpp PanelSettings.h
     Refresher.cpp Refresher.h

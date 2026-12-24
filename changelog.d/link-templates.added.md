@@ -1,0 +1,1 @@
+- **Open in Claude** can go through another program for each account, such as one that runs several accounts of Claude's app. Set what to open in **Settings > App Links** (Windows and macOS).

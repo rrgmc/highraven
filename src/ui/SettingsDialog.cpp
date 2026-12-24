@@ -4,6 +4,7 @@
 #include "notices/Notices.h"
 #include "platform/gui/Desktop.h"
 #include "secure/ShownName.h"
+#include "ui/AppLinksPage.h"
 #include "ui/data/Texts.h"
 #include "ui/sessions/FilterDialog.h"
 
@@ -50,7 +51,8 @@ SettingsDialog::SettingsDialog(const UiSettings &settings, std::optional<bool> s
       m_notices(notices),
       m_apply(std::move(apply)),
       m_dock(settings.dock),
-      m_pages(settings.pages)
+      m_pages(settings.pages),
+      m_linkTemplates(settings.linkTemplates)
 {
     setObjectName(u"settingsDialog"_s);
     setWindowTitle(tr("Settings"));
@@ -224,6 +226,18 @@ void SettingsDialog::addPages()
     form->addRow(tr("&Unload them all when hidden for:"), m_unloadPagesAfter);
 }
 
+void SettingsDialog::addAppLinks(CollectorData &collector)
+{
+    QFormLayout *form = addForm(
+        u"appLinks"_s, tr("App Links"),
+        tr("A session can be opened in its agent's app, such as Claude. When a program on this "
+           "computer keeps several accounts of that app, High Raven can give it the link. Say for "
+           "each account what to open, with {link} where the link goes. Without an address, or "
+           "without that program, the app gets the link itself."));
+    m_appLinks = new AppLinksPage(collector, m_linkTemplates, form->parentWidget());
+    form->addRow(m_appLinks);
+}
+
 void SettingsDialog::addDock(const CollectorData &board)
 {
     QFormLayout *form =
@@ -278,6 +292,13 @@ QString SettingsDialog::apply()
     if (m_pagesLoaded) {
         m_pages = {m_pagesLoaded->value(), std::chrono::minutes(m_unloadPagesAfter->value())};
     }
+    if (m_appLinks) {
+        if (const QString problem = m_appLinks->problem(); !problem.isEmpty()) {
+            showPage(u"appLinks"_s);
+            return problem;
+        }
+        m_linkTemplates = m_appLinks->templates();
+    }
     const QString problem = m_apply({.closeToTray = m_close->isChecked(),
                                      .minimiseToTray = m_minimise->isChecked(),
                                      .globalKey = m_key->keySequence(),
@@ -288,7 +309,8 @@ QString SettingsDialog::apply()
                                      .dock = m_dock,
                                      .checkForUpdates = m_checkForUpdates->isChecked(),
                                      .confirmCloseTab = m_confirmCloseTab->isChecked(),
-                                     .pages = m_pages},
+                                     .pages = m_pages,
+                                     .linkTemplates = m_linkTemplates},
                                     m_startAtSignIn->isChecked());
     if (!problem.isEmpty()) {
         showPage(u"general"_s);

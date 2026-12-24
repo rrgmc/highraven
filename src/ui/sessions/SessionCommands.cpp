@@ -203,7 +203,8 @@ void SessionCommands::addLooks(QMenu *menu, CollectorData &data,
 
 OpenPlan SessionCommands::openPlan(CollectorData &data, const Session &session)
 {
-    return OpenPlan::of(session, data.choice().machine(), desktop::hasProgramFor);
+    return OpenPlan::of(session, data.choice().machine(), data.linkTemplates(),
+                        desktop::hasProgramFor);
 }
 
 QString SessionCommands::openText(CollectorData &data, const Session &session)

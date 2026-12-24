@@ -38,6 +38,7 @@ private slots:
         settings.confirmCloseTab = false;
         settings.groupColours.choose(GroupLevel::Project, "example/shop", "#112233");
         settings.groupColours.give(GroupLevel::Machine, "laptop");
+        settings.linkTemplates.set("0a1b", "switcher://open/work/{link}");
         settings.pages = {.loaded = 3, .unloadAfter = std::chrono::minutes(20)};
         settings.dock.left.isOn = true;
         settings.dock.right.filter.machine.include = {"laptop"};

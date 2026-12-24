@@ -36,6 +36,7 @@
 #include "tray/Tray.h"
 #include "tray/TrayPicture.h"
 #include "tray/WatcherSettingsDialog.h"
+#include "ui/AppLinksPage.h"
 #include "ui/CollectorButton.h"
 #include "ui/MainWindow.h"
 #include "ui/NotificationsButton.h"
@@ -83,6 +84,7 @@
 #include <QMessageBox>
 #include <QMimeData>
 #include <QPainter>
+#include <QPushButton>
 #include <QRadioButton>
 #include <QStyleHints>
 #include <QTabWidget>
@@ -350,6 +352,7 @@ struct Pictures {
                 {.closeToTray = true, .globalKey = QKeySequence("Alt+Shift+H")}, true, true,
                 &notices, &panels.data, true, [](const UiSettings &, bool) { return QString(); },
                 &window);
+            settings.addAppLinks(panels.data);
             settings.show();
             take(settings, "settings");
             settings.showPage("notifications");
@@ -358,6 +361,20 @@ struct Pictures {
             take(settings, "settings-dock");
             settings.showPage("pages");
             take(settings, "settings-pages");
+            settings.showPage("appLinks");
+            auto *links = settings.findChild<AppLinksPage *>();
+            links->showAccounts(
+                {{"0a1b", "claude", "Work", {{"laptop", "~/.claude-work"}, {"desk", "~/.claude"}}},
+                 {"2c3d", "claude", "Personal", {{"laptop", "Claude Desktop"}}},
+                 {"4e5f", "codex", "", {{"laptop", "~/.codex"}}}});
+            auto *address = links->findChild<QLineEdit *>("linkTemplate");
+            address->selectAll();
+            address->insert("switcher://open/work/{link}");
+            take(settings, "settings-app-links");
+            address->selectAll();
+            address->insert("switcher://open/work");
+            settings.okButton()->click();
+            take(settings, "settings-app-links-problem");
         }
         {
             const QString manifest = data.filePath("update.json");

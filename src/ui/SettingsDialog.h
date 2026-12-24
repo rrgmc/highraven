@@ -16,6 +16,7 @@ class QSpinBox;
 namespace highraven
 {
 
+class AppLinksPage;
 class CollectorData;
 class Notices;
 
@@ -38,6 +39,9 @@ public:
                    Notices *notices, const CollectorData *inDock, bool hasPages, Apply apply,
                    QWidget *parent);
 
+    // Adds the page that says what each account's links to its app open. Before it shows.
+    void addAppLinks(CollectorData &collector);
+
 protected:
     QString apply() override;
 
@@ -53,6 +57,8 @@ private:
     const Apply m_apply;
     DockCounts m_dock;
     PageLimits m_pages;
+    LinkTemplates m_linkTemplates;
+    AppLinksPage *m_appLinks = nullptr; // null without its page
     QCheckBox *m_close = nullptr;
     QCheckBox *m_minimise = nullptr;
     QCheckBox *m_startAtSignIn = nullptr;

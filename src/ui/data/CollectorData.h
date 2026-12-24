@@ -8,6 +8,7 @@
 #include "ui/data/CollectorClient.h"
 #include "ui/data/ForgeDesk.h"
 #include "ui/data/GroupColours.h"
+#include "ui/data/LinkTemplates.h"
 #include "ui/data/SessionSearch.h"
 #include "ui/data/SymbolLook.h"
 
@@ -78,6 +79,9 @@ public:
     // pageWanted() asks.
     void setShowsPages(bool shows) { m_showsPages = shows; }
     bool showsPages() const { return m_showsPages; }
+    // What this computer opens in place of the links to agents' apps. From there too.
+    void setLinkTemplates(const LinkTemplates &templates) { m_linkTemplates = templates; }
+    const LinkTemplates &linkTemplates() const { return m_linkTemplates; }
     // The colours of the groups, in every session list. From there too, and the lists change them.
     void setGroupColours(const GroupColours &colours);
     const GroupColours &groupColours() const { return m_groupColours; }
@@ -183,6 +187,7 @@ private:
     SymbolLook m_symbolLook;
     bool m_titlesBelow = false;
     bool m_showsPages = false;
+    LinkTemplates m_linkTemplates;
     GroupColours m_groupColours;
     bool m_foldsBranches = false;
     Categories m_categories;
