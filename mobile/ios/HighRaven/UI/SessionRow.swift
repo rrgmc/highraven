@@ -121,32 +121,34 @@ private struct IconLine<Content: View>: View {
     }
 }
 
-/// The question, else how far it is and what it works on, else the summary. What it reported leaves the
-/// summary there, below it.
+/// Why it failed or the question, else how far it is and what it works on, else the summary. What it
+/// reported leaves the summary there, below it. No setting of a view hides the first two.
 private struct Doing: View {
     let session: Session
     let settings: SessionListSettings
     let moment: Moment
 
     var body: some View {
-        if let question {
+        if let failure = session.failureText(moment) {
+            line(.failure, failure, tint: Tone.bad.mark, ink: Tone.bad.mark)
+        } else if let question {
             // A question that can wait does not stand out.
             let waits = session.state == .needsInput
             // Most of the others can be read whole without opening the session.
             line(
                 .question, question, tint: waits ? Tone.attention.mark : .secondary,
-                ink: waits ? .primary : .secondary, lines: waits ? 4 : 2)
+                ink: waits ? Color.primary : Color.secondary, lines: waits ? 4 : 2)
         } else {
             let progress = settings.tasks ? session.shownProgress : nil
             if let progress { ProgressLine(progress: progress, moment: moment) }
             if settings.summaries, !session.summary.isEmpty, progress?.isReport != false {
-                line(.summary, session.summary, tint: .secondary, ink: .secondary)
+                line(.summary, session.summary, tint: .secondary, ink: Color.secondary)
             }
         }
     }
 
     private func line(
-        _ icon: OwnIcon, _ text: String, tint: Color, ink: HierarchicalShapeStyle, lines: Int = 2
+        _ icon: OwnIcon, _ text: String, tint: Color, ink: Color, lines: Int = 2
     ) -> some View {
         IconLine(icon: icon, tint: tint) { Text(text).font(.subheadline).foregroundStyle(ink).atMost(lines) }
     }
@@ -155,7 +157,7 @@ private struct Doing: View {
         guard session.state == .needsInput || session.asksMeanwhile, let needs = session.needs,
             !needs.message.isEmpty || needs.isPlan
         else { return nil }
-        return session.askText
+        return session.askText(moment)
     }
 }
 

@@ -100,6 +100,35 @@ data class Needs(
     }
 }
 
+/** Why a turn ended with an error, as far as it is known (docs/protocol.md, "Why a turn failed"). */
+data class Failure(
+    /**
+     * [LIMIT], "too_many", "sign_in", "billing", "server", "model", "too_long", "refused", or one that
+     * only a newer watcher knows, which says nothing here.
+     */
+    val reason: String = "",
+    /** For a limit: "five_hours", "week" or "model_week", when it is known which. */
+    val limit: String = "",
+    /** For a limit: when it is over. */
+    val until: Instant? = null,
+) {
+    fun toJson(): JsonObject = buildJsonObject {
+        say("reason", reason)
+        say("limit", limit)
+        say("until", until)
+    }
+
+    companion object {
+        /** The account has used up what its plan allows. */
+        internal const val LIMIT = "limit"
+
+        fun fromJson(json: JsonObject): Failure {
+            val reason = cleanName(json.text("reason"), MAX_REASON)
+            return if (reason == LIMIT) Failure(reason, cleanName(json.text("limit"), MAX_REASON), json.time("until")) else Failure(reason)
+        }
+    }
+}
+
 /** One repository that a session works in. */
 data class Repo(
     /** Relative to the session's folder: "." is the folder itself. */
@@ -267,6 +296,8 @@ data class Session(
     val stateEventAt: Instant? = null,
     /** While it needs input, and in the background for a question that can wait. */
     val needs: Needs? = null,
+    /** Why its last turn failed, while the state is an error and its agent says why. */
+    val failure: Failure? = null,
     /** Running now. */
     val subagents: Int = 0,
     /** The CI wait: an address, [WAIT_ON_CI], [WAIT_ON_RUN], or empty. */
@@ -396,6 +427,7 @@ data class Session(
         say("state_confidence", stateConfidence.wire)
         say("state_event_at", stateEventAt)
         if (needs != null) put("needs", needs.toJson())
+        if (failure != null) put("failure", failure.toJson())
         say("subagents", subagents)
         say("wait_pr", waitPr)
         say("background", background)
@@ -454,6 +486,7 @@ data class Session(
                 stateConfidence = named<Confidence>(json.text("state_confidence")) ?: Confidence.NotSaid,
                 stateEventAt = json.time("state_event_at"),
                 needs = json.objectOrNull("needs")?.let(Needs::fromJson),
+                failure = json.objectOrNull("failure")?.let(Failure::fromJson),
                 subagents = json.int("subagents"),
                 waitPr = json.text("wait_pr"),
                 background = json.flag("background"),
@@ -505,6 +538,7 @@ const val WAIT_ON_RUN = "run"
 // The longest texts that are kept, in characters.
 private const val MAX_ID = 200
 private const val MAX_WORD = 100
+private const val MAX_REASON = 40
 private const val MAX_REPO = 300
 private const val MAX_SHA = 64
 
