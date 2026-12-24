@@ -301,6 +301,7 @@ void Collector::open(const CollectorConfig &config)
                 [this] { m_forges->setQuiet(m_stream->followerCount() == 0); });
     }
     connect(m_machines.get(), &Machines::removed, m_stream.get(), &LiveStream::dismiss);
+    connect(m_machines.get(), &Machines::removed, &m_board->usage(), &AccountUsage::forget);
     connect(m_machines.get(), &Machines::secondaryRevoked, m_stream.get(), &LiveStream::revoke);
     connect(m_machines.get(), &Machines::successorsChanged, m_stream.get(),
             &LiveStream::tellSuccessors);

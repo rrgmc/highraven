@@ -180,7 +180,7 @@ What High Raven has stored stays in `.highraven` in your home folder: delete tha
 
 ## Android
 
-Android 14 or newer. The app watches the sessions of a collector on another computer, and reports nothing itself. **Now** has what waits for you, what works, what is left to finish and what is idle, and **Views** has tabs of your own: the sessions by project and the activity to begin with. `+` adds one more, also of the notifications or of the hours of a day. A tap on a session opens its details, with its timeline, its links and **Open in Claude**. A session can be archived, or given a category, from its menu. The app also [notifies you](#notifications-on-the-phone). Releases up to 0.6.0 have no file for it.
+Android 14 or newer. The app watches the sessions of a collector on another computer, and reports nothing itself. It has tabs of your own: **Now**, with the sessions by status and what needs you at the top, **By project** and **Activity** to begin with. `+` adds one more, also of the notifications or of the hours of a day. A tap on a session opens its details, with its timeline, its links and **Open in Claude**. A session can be archived, or given a category, from its menu. The app also [notifies you](#notifications-on-the-phone). Releases up to 0.6.0 have no file for it.
 
 1. On the phone, open the [release](https://github.com/rrgmc/highraven/releases) in the browser and download `highraven-<version>-android.apk`. Or copy the file to the phone, and open it with a file manager.
 2. Android does not let an app install others until you allow it: choose **Settings** in its question, and turn on **Allow from this source** for the browser or the file manager. You can turn it off again afterwards. The names differ a little between makers, and Play Protect may ask about an app that it does not know.
@@ -203,7 +203,7 @@ The app tells you when a newer version is out, and **Collectors > Updates** look
 
 ## iPhone and iPad
 
-iOS or iPadOS 17 or newer. The app watches the sessions of a collector on another computer, and reports nothing itself. **Now** has what waits for you, what works, what is left to finish and what is idle, and **Views** has the sessions by project and views of your own. A tap on a session opens its details. In a wide window, as on an iPad, the list and the details are side by side, or up to three views as the columns of a board.
+iOS or iPadOS 17 or newer. The app watches the sessions of a collector on another computer, and reports nothing itself. It has views of your own: **Now**, with the sessions by status and what needs you at the top, **By project** and **Activity** to begin with. A tap on a session opens its details. In a wide window, as on an iPad, the list and the details are side by side, or up to three views as the columns of a board.
 
 It is not in the App Store. An iPhone or iPad only runs an app that was signed for it, so you sign this one with your own Apple account, on a Mac with Xcode. The account sets how long the app then runs:
 

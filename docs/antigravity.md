@@ -89,6 +89,25 @@ The agent keeps a list of its work with the tool `update_steps`. Both `PreToolUs
 - Each reply has `model`, `input_tokens`, `cache_read_tokens` and `output_tokens`. `input_tokens` leaves out the cache. There is no window size.
 - The last reply is there too, in `content`. The `Stop` hook does not carry it.
 
+## The plan's limits
+
+`agy usage --json` answers them (`agy` 1.6.2, macOS 27.3, one account; the numbers here are invented):
+
+```jsonc
+{ "status": "SUCCESS", "conversation_id": "", "num_turns": 0, "response": "…", // the same as text
+  "command": { "name": "usage", "data": { "groups": [
+    { "name": "Gemini Models", "description": "…", "buckets": [
+      { "id": "gemini-weekly", "window": "weekly", "remaining_fraction": 0.88, "reset_time": "2027-01-02T15:00:00Z" },
+      { "id": "gemini-5h", "window": "5h", "remaining_fraction": 1, "reset_time": "2026-12-30T17:00:00Z" } ] },
+    { "name": "Claude and GPT models", "buckets": [
+      { "id": "3p-weekly", "window": "weekly", "remaining_fraction": 1 }, … ] } ] } } }
+```
+
+- It says what is **left**, not what is used.
+- **The time means nothing while nothing is used:** it was missing for one group, and for the other it was exactly five hours after the call.
+- It took 3 s, used no tokens, and left no conversation and no process behind.
+- Not seen: an account that is not signed in, a limit that is used up, and Windows.
+
 ## Its own state
 
 `conversation_summaries.db`, beside the transcripts' folder, has a `status` of running or idle for each conversation. It went idle within a second or two of a cancel, and its summary grows while an approval or a question is open. It is undocumented, and stays at running when the app is closed in the middle of a turn. So it is a last resort, not a source, and we do not read it.

@@ -381,6 +381,7 @@ The lock protects only the layout: a panel's filter, grouping and order can be c
 | **Activity** | the [activity feed](collector.md#activity): starts, turns, summaries, notices and ends | yes | none | newest first |
 | **Notifications** | the last [notices](collector.md#notifications), with their question: what the collector sent, whichever computer showed it, and not what the watcher says by itself | yes | none | newest first |
 | **Hours** | the [hourly digests](collector.md#hours-and-the-digest) with each session's time, and a day picker. Its tab **Time** says what it counts and which sessions an hour lists ([M19](milestones.md#hours-settings)) | yes | by hour | newest first |
+| **Account usage**, planned ([M13](#account-usage)) | how much of each account's plan is used, and when each limit starts again | agent, account | by account | fullest limit first, or by name |
 
 - The session list has a [session layout](#session-layouts), which says how its sessions look and which parts they have. It also has its own switch for archived sessions, and remembers which groups are collapsed.
 - It changes things too: archive, set a category, drag a session to another category group, set a project's default category.
@@ -395,6 +396,26 @@ The lock protects only the layout: a panel's filter, grouping and order can be c
 ### Accounts
 
 **Name Accounts…**, in the menu of the collector, or **Accounts** in the toolbar, lists the accounts of the collector's sessions, each with its agent and where it is signed in, to give them names. The names are the collector's, so nothing is set on the machines that run the sessions ([how an account is known](watcher.md#accounts)).
+
+### Account usage
+
+Planned for [M13](milestones.md#m13-account-usage), not built yet. A panel of its own, to stand beside a session list:
+
+```text
+work   Claude Code                  2 sessions · read 4 min ago
+  5 hours        ███░░░░░░░░░   24%   starts again at 14:00, in 2 h
+  Week           █████░░░░░░░   40%   starts again on Sat 15:00
+  Week · Fable   ░░░░░░░░░░░░    3%   starts again on Sat 15:00
+```
+
+- **An entry for each account:** its name, or its folder and machine while it has none, the agent, how many of its sessions are neither ended nor archived, and the age of the reading.
+- **A line for each limit:** how long it lasts and what it is for, a bar, the percentage, and when it starts again in this computer's zone. A narrow panel leaves out the time first, which is then in the tooltip.
+- **From 80% the bar is amber, and from 95% red,** and the percentage is bold then, so that the colour alone says nothing.
+- **What is not known is said in words, without a bar:** "unknown", or "started again at 14:00, not read since".
+- **An old reading** is dimmed, with "read 45 min ago" in place of the usual age.
+- **An account with a trouble** says it in one line: "No plan with limits", "Claude Code's answer cannot be read" or "No answer".
+- **Its settings:** the filter by agent and account, the order, and a switch for the limits of single models, on at first. The filters of the dashboard and of the toolbar count for the agent and the account alone.
+- **Nothing to show** says why: the collector is too old, or no reading came yet.
 
 ### A session's line
 
@@ -728,6 +749,7 @@ The code is in [`mirante-core`](https://github.com/rrgmc/mirante-core), under th
 ## Security and privacy
 
 - **What leaves a machine:** titles, states, project and machine names, [an ID for the account](watcher.md#accounts) that is a hash of its email address and not the address, with the name of its config folder, the session's folder, repository names, branches, the tags a session pushes, commits and pull request links, one-line summaries, [why a turn failed](protocol.md#why-a-turn-failed) as one of a few words with the time when a limit is over, the question a session asks with the names of the answers it offers (not what they mean), that it has a plan to approve (not the plan), the steps of the task list that an agent keeps, what a session replies when it is asked for its progress (the goal, the steps and a percentage), token counts, and the [address](#opening-a-session-in-its-own-app) of a session that can be opened remotely, which should be of use only to someone signed in to its account, or that it runs [in a terminal](#showing-the-terminal), without which or its process. Also how long ago the computer was used, only while [a notice is being decided](collector.md#the-computer-in-use), and only to the user's own collector, which neither stores nor logs it. Never a transcript, a prompt beyond the title taken from the first one, a reply, or tool output.
+- **Planned with [M13](milestones.md#m13-account-usage):** how much of its plan each account in use has used leaves the machine too. That is a percentage for each limit, how long the limit lasts, the model or group of models that it is for, when it starts again, and when that was read ([the reading](protocol.md#account-usage)). Not the plan's name, no address, and nothing of what used it: Claude Code's answer also names skills, subagents, plugins and MCP servers, and those stay. The watcher runs the agents' own programs for it, which ask their own servers. High Raven neither reads nor uses their saved sign-ins.
 - **What goes between a primary and its secondaries** ([one-app.md](one-app.md#primary-and-secondary)), over the connection that is checked by fingerprint, with the token of a secondary that the primary's owner allowed. A secondary gets the primary's settings: the categories with their order and colours, the projects' defaults, the names of accounts, the time limits and which notifications there are, and the tokens for GitHub and GitLab (below). The two trade the marks of the secondary's own computer's sessions: the session's ID, whether it is archived, the category given by hand, and when. A secondary names its collector's name and fingerprint to the primary. For [moving to a new primary](protocol.md#what-the-old-primary-prepares), the primary tells every computer paired with it the names and fingerprints of its secondaries, and gives each secondary the names of the computers, the hashes of their tokens, which may be secondaries, and the names and fingerprints of their collectors. Sessions and events never go between collectors, and nothing of prompts, replies, transcripts or tool output does: those never leave the computer at all.
 - **What leaves the network:** what the collector asks GitHub and GitLab about repositories they already hold, and ntfy notices when turned on, which also hold a link with the session's ID while a phone or tablet is paired. A question never goes to ntfy. High Raven and the apps for phones and tablets also ask GitHub once a day for the [latest version](#updates), unless that is turned off, and name only their own version.
 - **Tokens:** a forge's token is read-only and stays in the collector's config file. The UI of a paired machine can add, replace and remove one, and gets them itself, to ask the forges directly ([protocol.md](protocol.md#the-tokens-for-a-paired-computer)): it keeps them in memory alone, and pairing says so. A phone or tablet gets them under the same rules, read only, and the question before removing it says to revoke them if it is lost. The collector of [a secondary](one-app.md#becoming-a-secondary) that the collector's owner has allowed gets a copy, over the connection that is checked by fingerprint, in `GET /settings` alone. A lost or offline secondary keeps that copy when it is taken back, so the forges' tokens are then revoked there too. A machine's tokens open one collector and are revoked when it is removed. The watcher's sends events, and reads and claims notices, the UI's does everything, and a secondary's, the third, reads only what a secondary copies ([the table](protocol.md#a-secondarys-token)). A phone or tablet has one token of another kind, which reads the board, archives a session, sets its category, and nothing else is open to it ([its table](protocol.md#a-viewers-token)). The collector keeps only their hashes.

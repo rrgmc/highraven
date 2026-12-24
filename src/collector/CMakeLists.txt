@@ -2,11 +2,13 @@
 # Widgets.
 highraven_add_library(highraven_collector_core
     Access.cpp Access.h
+    AccountUsage.cpp AccountUsage.h
     Api.cpp Api.h
     ApiRoutes.cpp ApiRoutes.h
     Board.cpp Board.h
     Collector.cpp Collector.h
     ClaimDesk.cpp ClaimDesk.h
+    ClockAhead.h
     CollectorConfig.cpp CollectorConfig.h
     CollectorMove.cpp CollectorMove.h
     ForgeNews.cpp ForgeNews.h

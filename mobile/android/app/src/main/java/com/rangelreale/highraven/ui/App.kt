@@ -99,14 +99,14 @@ fun App(app: HighRaven, link: String?, onLinkTaken: () -> Unit, target: SessionT
         if (target == null) return@LaunchedEffect
         onTargetTaken()
         app.pairing.close()
-        // Back leads to Now, wherever one was before.
+        // Back leads to the first view, wherever one was before.
         look.reset()
         opened = target
         over = Over.Session
     }
     val shownTarget = opened.takeIf { over == Over.Session }
     LaunchedEffect(shownTarget) { if (shownTarget != null) app.session.open(shownTarget) else app.session.close() }
-    // After a while away it opens on Now again.
+    // After a while away it opens on the first view again.
     AfterAWhile {
         if (target == null && (over == Over.Nothing || over == Over.Session)) {
             look.reset()
@@ -138,9 +138,10 @@ fun App(app: HighRaven, link: String?, onLinkTaken: () -> Unit, target: SessionT
         }
     }
 
-    // Back from the board: the search first, then to the place where the app opens.
-    BackHandler(enabled = over == Over.Nothing && (look.isSearching || look.place != Place.Now)) {
-        if (look.isSearching) look.search = null else look.place = Place.Now
+    // Back from the board: the search first, then to the view where the app opens.
+    val isElsewhere = look.view != null && look.view != views?.views?.firstOrNull()?.id
+    BackHandler(enabled = over == Over.Nothing && (look.isSearching || isElsewhere)) {
+        if (look.isSearching) look.search = null else look.showFirst()
     }
     // While the token is stored there is nothing to go back to.
     BackHandler(enabled = over != Over.Nothing) {
@@ -172,7 +173,7 @@ fun App(app: HighRaven, link: String?, onLinkTaken: () -> Unit, target: SessionT
     ChangeMessages(board, app.marks, messages)
 
     when (over) {
-        // Each place is where it was when one comes back to it. By name, as the hash of an enum is
+        // The board is where it was when one comes back to it. By name, as the hash of an enum is
         // another one in each process, and what was saved would not be found again.
         Over.Nothing -> behind.SaveableStateProvider(Over.Nothing.name) {
             CompositionLocalProvider(LocalLinks provides links, LocalSymbolLook provides symbols) {

@@ -206,6 +206,12 @@ public struct SavedViews: Hashable, Sendable {
         stored = json
     }
 
+    /// Whether the view Now was once among them, so that it does not come back after it was deleted.
+    public var hadNow: Bool {
+        get { stored.flag("has_now") }
+        set { stored["has_now"] = .bool(newValue) }
+    }
+
     /// Setting changes one that is there, and nothing else.
     public subscript(id: String) -> SavedView? {
         get { views.first { $0.id == id } }

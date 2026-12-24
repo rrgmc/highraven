@@ -1,5 +1,6 @@
 #include "collector/Board.h"
 
+#include "collector/ClockAhead.h"
 #include "collector/StateRules.h"
 #include "protocol/Text.h"
 #include "secure/ShownName.h"
@@ -30,8 +31,6 @@ constexpr int kPruneSessions = 20;
 constexpr auto kNoticesFor = 1h;
 // A status is news only when the session, or what a forge said of it, is no older than this.
 constexpr auto kFreshStatus = 30min;
-// How far an event's time may be ahead of the clock here. Further, its machine's clock is wrong.
-constexpr auto kClockAhead = 10min;
 // A session that said nothing for longer than this did nothing on the days after it either.
 constexpr std::chrono::days kQuietDays{31};
 // How many days a session's history gives at most, the newest ones.
@@ -1442,6 +1441,7 @@ void Board::tick()
     archiveWhatIsDue(time);
     tellWhatIsDue(time);
     tellStatuses(time);
+    m_usage.tick();
 }
 
 std::chrono::milliseconds Board::tickInterval() const

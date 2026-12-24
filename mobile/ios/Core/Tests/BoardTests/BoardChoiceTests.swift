@@ -15,55 +15,62 @@ import Testing
         SavedViews(ids.map { SavedView(id: $0, name: $0, type: SavedView.sessions) })
     }
 
-    @Test func beginsWithNowAndTheFirstViews() {
+    @Test func beginsWithTheFirstViews() {
         let choice = BoardChoice()
         #expect(!choice.isOn && !choice.keepsScreenOn)
-        #expect(choice.columns(of: views("a")) == [.now, .view("a")])
-        #expect(choice.columns(of: views("a", "b", "c")) == [.now, .view("a"), .view("b")])
+        #expect(choice.columns(of: views("a")) == ["a"])
+        #expect(choice.columns(of: views("a", "b", "c", "d")) == ["a", "b", "c"])
     }
 
     @Test func aColumnShowsWhatIsChosen() {
-        let all = views("a", "b", "c")
+        let all = views("a", "b", "c", "d")
         var choice = BoardChoice()
-        choice.show(.view("c"), at: 1, of: all)
-        #expect(choice.columns(of: all) == [.now, .view("c"), .view("b")])
-        choice.show(.view("a"), at: 9, of: all)
-        #expect(choice.columns(of: all) == [.now, .view("c"), .view("b")])
+        choice.show("d", at: 1, of: all)
+        #expect(choice.columns(of: all) == ["a", "d", "c"])
+        choice.show("b", at: 9, of: all)
+        #expect(choice.columns(of: all) == ["a", "d", "c"])
     }
 
     /// Two lists of one name would take each other's place.
     @Test func noTwoColumnsShowTheSame() {
-        let all = views("a", "b", "c")
+        let all = views("a", "b", "c", "d")
         var choice = BoardChoice()
-        choice.show(.now, at: 2, of: all)
-        #expect(choice.columns(of: all) == [.view("b"), .view("a"), .now], "they change places")
-        choice.show(.now, at: 2, of: all)
-        #expect(choice.columns(of: all) == [.view("b"), .view("a"), .now])
-        let stored = BoardChoice(json: json(#"{"columns": ["now", "view:a", "now", "view:a", "view:b"]}"#))
-        #expect(stored.columns(of: all) == [.now, .view("a"), .view("b")])
+        choice.show("a", at: 2, of: all)
+        #expect(choice.columns(of: all) == ["c", "b", "a"], "they change places")
+        choice.show("a", at: 2, of: all)
+        #expect(choice.columns(of: all) == ["c", "b", "a"])
+        let stored = BoardChoice(json: json(#"{"columns": ["view:d", "view:a", "view:d", "view:a", "view:b"]}"#))
+        #expect(stored.columns(of: all) == ["d", "a", "b"])
+    }
+
+    /// Now was a page of the app once, and is a view since.
+    @Test func aColumnWithNowShowsTheViewOfThatName() {
+        let stored = BoardChoice(json: json(#"{"columns": ["view:a", "now"]}"#))
+        #expect(stored.columns(of: views("now", "a", "b")) == ["a", "now"])
+        #expect(stored.columns(of: views("a", "b")) == ["a"], "it was deleted")
     }
 
     @Test func columnsAreAddedAndRemoved() {
-        let all = views("a", "b")
+        let all = views("a", "b", "c")
         var choice = BoardChoice()
         #expect(choice.next(of: all) == nil, "there are three")
         choice.removeColumn(at: 0, of: all)
-        #expect(choice.columns(of: all) == [.view("a"), .view("b")] && choice.next(of: all) == .now)
+        #expect(choice.columns(of: all) == ["b", "c"] && choice.next(of: all) == "a")
         choice.addColumn(of: all)
-        #expect(choice.columns(of: all) == [.view("a"), .view("b"), .now])
+        #expect(choice.columns(of: all) == ["b", "c", "a"])
         for _ in 1...5 { choice.removeColumn(at: 0, of: all) }
-        #expect(choice.columns(of: all) == [.now], "the last one stays")
+        #expect(choice.columns(of: all) == ["a"], "the last one stays")
         #expect(BoardChoice().next(of: views("a")) == nil, "there is nothing left to show")
     }
 
     @Test func aColumnGoesWithItsView() {
         var choice = BoardChoice()
-        choice.show(.view("c"), at: 1, of: views("a", "b", "c"))
-        #expect(choice.columns(of: views("b", "a")) == [.now, .view("b")], "one that moved stays")
-        choice.removeColumn(at: 0, of: views("a", "b", "c"))
-        #expect(choice.columns(of: views("a")) == [.now])
+        choice.show("d", at: 1, of: views("a", "b", "c", "d"))
+        #expect(choice.columns(of: views("c", "b", "a")) == ["a", "c"], "one that moved stays")
+        choice.removeColumn(at: 0, of: views("a", "b", "c", "d"))
+        #expect(choice.columns(of: views("b")) == ["b"], "none of them is left")
         // The views can be another list for once, as when their file cannot be read.
-        #expect(choice.columns(of: views("a", "b", "c")) == [.view("c"), .view("b")])
+        #expect(choice.columns(of: views("a", "b", "c", "d")) == ["d", "c"])
     }
 
     @Test func aChangeIsThereAtTheNextStart() throws {
@@ -78,28 +85,28 @@ import Testing
         choice.isOn = true
         #expect(loaded().change(board: choice))
         #expect(loaded().board == choice)
-        #expect(loaded().board.columns(of: views("x")) == [.now, .view("x")], "nothing was chosen")
+        #expect(loaded().board.columns(of: views("x")) == ["x"], "nothing was chosen")
         choice.keepsScreenOn = true
-        choice.show(.view("b"), at: 0, of: all)
+        choice.show("b", at: 0, of: all)
         #expect(loaded().change(board: choice))
         #expect(loaded().board == choice)
-        #expect(loaded().board.columns(of: all) == [.view("b"), .view("a"), .now])
+        #expect(loaded().board.columns(of: all) == ["b", "a"])
     }
 
     @Test func whatIsNotKnownIsKept() throws {
         try FileManager.default.createDirectory(at: folder.url, withIntermediateDirectories: true)
-        try Data(#"{"version": 2, "board": {"on": true, "columns": ["now", "clock"], "later": 1}}"#.utf8)
+        try Data(#"{"version": 2, "board": {"on": true, "columns": ["view:a", "clock"], "later": 1}}"#.utf8)
             .write(to: file)
         let settings = AppSettings(file: file)
         settings.load()
         var choice = settings.board
-        #expect(choice.isOn && choice.columns(of: views("a")) == [.now])
+        #expect(choice.isOn && choice.columns(of: views("a", "b")) == ["a"])
         choice.isOn = false
         settings.change(board: choice)
         #expect(
             jsonObject(of: try Data(contentsOf: file))
                 == json(
-                    #"{"version": 2, "board": {"on": false, "keep_screen_on": false, "columns": ["now"], "later": 1}}"#
+                    #"{"version": 2, "board": {"on": false, "keep_screen_on": false, "columns": ["view:a"], "later": 1}}"#
                 ))
     }
 }

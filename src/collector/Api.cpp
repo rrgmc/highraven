@@ -581,6 +581,8 @@ HttpResponse Api::route(const HttpRequest &request, const Access &access)
         return accountRoute(request);
     if (path == "/looks"_L1)
         return looksRoute(request);
+    if (path == "/usage"_L1)
+        return usageRoute(request, access);
     if (path.startsWith("/projects/"_L1))
         return projectRoute(request);
     if (path == "/machines"_L1 || path.startsWith("/machines/"_L1))
@@ -917,6 +919,33 @@ HttpResponse Api::looksRoute(const HttpRequest &request)
                           m_board.setLook(*chosen);
                           return nothing();
                       }}});
+}
+
+// docs/protocol.md, "Account usage".
+HttpResponse Api::usageRoute(const HttpRequest &request, const Access &access)
+{
+    return byMethod(
+        request,
+        {{"GET", [&] { return json({{"usage"_L1, toJsonArray(m_board.usage().current())}}); }},
+         {"POST", [&] {
+              const QJsonValue value = bodyOf(request).value("readings"_L1);
+              const QJsonArray sent = value.toArray();
+              if (!value.isArray() || sent.size() > UsageReading::kMostInRequest) {
+                  refuse(u"\"readings\" is not a list of at most %1"_s.arg(
+                      UsageReading::kMostInRequest));
+              }
+              QList<UsageReading> readings;
+              for (const auto &one : sent) {
+                  QString error;
+                  const auto reading = UsageReading::checked(one.toObject(), error);
+                  if (!reading)
+                      refuse(error);
+                  readings.append(*reading);
+              }
+              m_board.usage().take(readings, access.machine,
+                                   senderOf(access, m_machines.list()).name);
+              return nothing();
+          }}});
 }
 
 HttpResponse Api::projectRoute(const HttpRequest &request)

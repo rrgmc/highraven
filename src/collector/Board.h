@@ -1,5 +1,6 @@
 #pragma once
 
+#include "collector/AccountUsage.h"
 #include "collector/ForgeStore.h"
 #include "collector/ForgeView.h"
 #include "collector/SessionTimeline.h"
@@ -193,6 +194,10 @@ public:
     // A plain look takes away what was chosen. Of any name, also one that no session has.
     void setLook(const ChosenLook &chosen);
 
+    // How much of the accounts' plans is used.
+    AccountUsage &usage() { return m_usage; }
+    const AccountUsage &usage() const { return m_usage; }
+
     // The entries older than the one that the cursor `before` names; empty starts at the newest.
     // Of one kind, or of all.
     ActivityPage activity(const QString &before, int limit, const SessionFilter &filter = {},
@@ -337,6 +342,7 @@ private:
     ForgeStore m_toldStatuses{m_store};
     QStringList m_newKinds; // of statuses, that are on since this start
     Settings m_settings;
+    AccountUsage m_usage{m_store, m_settings.clock};
     const ForgeView *m_forges = nullptr;
     Members m_members;
     Categories m_categories;

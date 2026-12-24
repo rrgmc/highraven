@@ -77,6 +77,9 @@ private slots:
     void editsCategories();
     void namesAccounts();
     void keepsTheLooksOfPills();
+    void keepsTheUsageOfAccounts();
+    void refusesWrongReadings_data();
+    void refusesWrongReadings();
     void givesNotices();
     void letsOneMachineShowANotice();
     void refusesOddClaims();
@@ -620,6 +623,75 @@ void ApiTest::editsCategories()
              u"Home"_s);
     QCOMPARE(server.send("DELETE", path).status, 204);
     QCOMPARE(server.send("DELETE", path).status, 404);
+}
+
+namespace
+{
+
+QJsonObject usageReading(const QString &account, int used)
+{
+    return {{"agent"_L1, "claude"_L1},
+            {"account_id"_L1, account},
+            {"taken_at"_L1, timeToText(kNoon)},
+            {"limits"_L1, QJsonArray{QJsonObject{{"minutes"_L1, 300}, {"used"_L1, used}}}}};
+}
+
+} // namespace
+
+// docs/protocol.md, "Account usage".
+void ApiTest::keepsTheUsageOfAccounts()
+{
+    TestServer server;
+    const auto post = [&server](const QByteArray &token, const QJsonArray &readings) {
+        QNetworkRequest request = server.request(u"/usage"_s);
+        request.setRawHeader("Authorization", "Bearer " + token);
+        return server
+            .send("POST", request, QJsonDocument(QJsonObject{{"readings"_L1, readings}}).toJson())
+            .status;
+    };
+    const auto usage = [&server] { return server.get(u"/usage"_s).json["usage"_L1].toArray(); };
+    QCOMPARE(usage().size(), 0);
+    QCOMPARE(post(kWatcherToken.toUtf8(), {}), 204);
+    // The machine is that of the token, whatever the reading says.
+    QJsonObject sent = usageReading(u"0a1b"_s, 0);
+    sent.insert("machine"_L1, u"attic"_s);
+    QCOMPARE(post(kWatcherToken.toUtf8(), {sent, usageReading(u"2c3d"_s, 40)}), 204);
+    sent.insert("machine"_L1, u"laptop"_s);
+    QCOMPARE(usage().size(), 2);
+    QCOMPARE(usage().first().toObject(), sent);
+
+    server.machines.add(desktop());
+    QJsonObject later = usageReading(u"0a1b"_s, 7);
+    later.insert("taken_at"_L1, timeToText(kNoon + 1min));
+    QCOMPARE(post(kDesktopToken, {later}), 204);
+    QCOMPARE(usage().first()["machine"_L1].toString(), u"desktop"_s);
+    QCOMPARE(server.send("DELETE", u"/machines/2"_s).status, 204);
+    QCOMPARE(usage().first().toObject(), sent);
+}
+
+void ApiTest::refusesWrongReadings_data()
+{
+    QTest::addColumn<QJsonObject>("body");
+    QJsonArray many;
+    for (int i = 0; i <= UsageReading::kMostInRequest; ++i)
+        many.append(usageReading(QString::number(i), 1));
+    QTest::newRow("no readings") << QJsonObject{{"usage"_L1, QJsonArray()}};
+    QTest::newRow("no list") << QJsonObject{{"readings"_L1, usageReading(u"0a1b"_s, 1)}};
+    QTest::newRow("too many") << QJsonObject{{"readings"_L1, many}};
+    QTest::newRow("one is wrong") << QJsonObject{
+        {"readings"_L1, QJsonArray{usageReading(u"0a1b"_s, 1), usageReading(u"2c3d"_s, 101)}}};
+    QTest::newRow("no reading") << QJsonObject{
+        {"readings"_L1, QJsonArray{usageReading(u"0a1b"_s, 1), 5}}};
+}
+
+void ApiTest::refusesWrongReadings()
+{
+    QFETCH(const QJsonObject, body);
+    TestServer server;
+    const auto answer = server.send("POST", u"/usage"_s, body);
+    QCOMPARE(answer.status, 400);
+    QVERIFY(!answer.json["message"_L1].toString().isEmpty());
+    QVERIFY(server.board->usage().current().isEmpty()); // nothing of it
 }
 
 void ApiTest::givesNotices()
@@ -1569,6 +1641,8 @@ const QMap<QString, int> &whoMayAsk()
         {u"PUT /accounts/{id}/name"_s, Ui | Owner},
         {u"GET /looks"_s, Ui | Owner | Viewer},
         {u"PUT /looks"_s, Ui | Owner | Viewer},
+        {u"GET /usage"_s, Ui | Owner | Viewer},
+        {u"POST /usage"_s, Watcher | Ui | Owner},
         {u"PUT /projects/{project}/category"_s, Ui | Owner},
         {u"GET /machines"_s, Ui | Owner},
         {u"PUT /machines/this/collector"_s, Secondary},

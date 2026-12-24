@@ -171,6 +171,7 @@ public:
     void setLogStart(Time time);
 
 private:
+    friend class AccountUsage; // the readings of the accounts' plans
     friend class ForgeStore;   // the tables for GitHub and GitLab
     friend class MachineStore; // the paired machines
 

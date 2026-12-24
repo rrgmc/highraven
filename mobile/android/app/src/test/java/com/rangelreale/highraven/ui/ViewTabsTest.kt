@@ -76,8 +76,9 @@ class ViewTabsTest {
 
     private val sample = SampleBoard()
     private var board by mutableStateOf(SampleBoard.connected)
-    private var views by mutableStateOf(Views(listOf(ViewList.firstView("By project"))))
+    private var views by mutableStateOf(Views(listOf(ViewList.byProjectView("By project"))))
     private val restoration = StateRestorationTester(compose)
+    private lateinit var look: Look
 
     private fun show(types: ViewTypes = viewTypesOf(sample), vararg more: View) {
         views = views.copy(views = views.views + more)
@@ -94,14 +95,13 @@ class ViewTabsTest {
                         if (hasRead) board else BoardState(),
                         ShellActions(onViews = { how -> views = how(views) }),
                         views = views.takeIf { hasRead },
-                        look = rememberLook(),
+                        look = rememberLook().also { look = it },
                         types = types,
                     )
                 }
             }
         }
         compose.mainClock.advanceTimeBy(200)
-        compose.onNodeWithText("Views").performClick()
     }
 
     /** After the system took the app away. */
@@ -222,6 +222,25 @@ class ViewTabsTest {
         compose.waitForIdle()
         isShown("Flat")
         assertEquals(listOf("By project", "Third", "Flat"), names)
+    }
+
+    /** As Back does, and a notification, whatever covers the tabs by then. */
+    @Test
+    fun theFirstViewShowsAgain() {
+        show(more = arrayOf(flat("b", "Flat")))
+        tab("Flat").performClick()
+        compose.waitForIdle()
+        assertEquals("b", look.view)
+        compose.runOnIdle { look.showFirst() }
+        compose.waitForIdle()
+        isShown("By project")
+        assertEquals("by-project" to null, look.view to look.nextView)
+
+        tab("Flat").performClick()
+        openForm()
+        compose.runOnIdle { look.reset() }
+        compose.waitForIdle()
+        isShown("By project")
     }
 
     @Test
@@ -381,8 +400,8 @@ class ViewTabsTest {
         val notes = object : ViewType {
             override val id = "notes"
             override val label = R.string.app_name
-            override val about = R.string.place_now
-            override val formTitle = R.string.place_now
+            override val about = R.string.view_now
+            override val formTitle = R.string.view_now
 
             @Composable
             override fun Content(shown: ShownView) {

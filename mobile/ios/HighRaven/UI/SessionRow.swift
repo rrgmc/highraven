@@ -132,8 +132,10 @@ private struct Doing: View {
         if let question {
             // A question that can wait does not stand out.
             let waits = session.state == .needsInput
+            // Most of the others can be read whole without opening the session.
             line(
-                .question, question, tint: waits ? Tone.attention.mark : .secondary, ink: waits ? .primary : .secondary)
+                .question, question, tint: waits ? Tone.attention.mark : .secondary,
+                ink: waits ? .primary : .secondary, lines: waits ? 4 : 2)
         } else {
             let progress = settings.tasks ? session.shownProgress : nil
             if let progress { ProgressLine(progress: progress, moment: moment) }
@@ -143,8 +145,10 @@ private struct Doing: View {
         }
     }
 
-    private func line(_ icon: OwnIcon, _ text: String, tint: Color, ink: HierarchicalShapeStyle) -> some View {
-        IconLine(icon: icon, tint: tint) { Text(text).font(.subheadline).foregroundStyle(ink).atMost(2) }
+    private func line(
+        _ icon: OwnIcon, _ text: String, tint: Color, ink: HierarchicalShapeStyle, lines: Int = 2
+    ) -> some View {
+        IconLine(icon: icon, tint: tint) { Text(text).font(.subheadline).foregroundStyle(ink).atMost(lines) }
     }
 
     private var question: String? {

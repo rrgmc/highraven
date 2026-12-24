@@ -5,6 +5,7 @@ import com.rangelreale.highraven.meaning.GroupLevel
 import com.rangelreale.highraven.meaning.SessionFilter
 import com.rangelreale.highraven.meaning.SessionListSettings
 import com.rangelreale.highraven.meaning.SessionState
+import com.rangelreale.highraven.meaning.StatusKind
 import com.rangelreale.highraven.meaning.View
 import com.rangelreale.highraven.meaning.Views
 import com.rangelreale.highraven.meaning.jsonObjectOf
@@ -25,6 +26,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 
 /**
  * This device's views, in one file, for whichever collector shows. A tap shows at once and is
@@ -33,7 +35,10 @@ import kotlinx.serialization.json.JsonObject
  */
 class ViewList(
     private val file: File,
-    private val firstName: String,
+    /** The first of all, as [nowView]. One that had views before gets it too, once: later it is a view as any other. */
+    private val now: View,
+    /** Beside it at the first start, as [byProjectView]. */
+    private val first: View,
     /** Of the first start of an installation that has nothing yet. Null for one that had an earlier version. */
     private val alsoFirst: () -> View? = { null },
 ) {
@@ -57,9 +62,14 @@ class ViewList(
                 else -> Stored.Broken
             }
             val also = if (file.exists()) null else alsoFirst()
-            told.value = views?.withOwnIds() ?: Views(listOfNotNull(firstView(firstName), also))
-            // The next start is no first one, and would not make it again.
-            if (also != null) write()
+            val getsNow = views != null && views.stored[HAS_NOW] == null
+            told.value = when {
+                views == null -> Views(listOfNotNull(now, first, also))
+                getsNow -> views.copy(views = listOf(now) + views.views)
+                else -> views
+            }.let { it.copy(stored = JsonObject(it.stored + (HAS_NOW to JsonPrimitive(true)))) }.withOwnIds()
+            // The next start is no first one, and would not make them again.
+            if (also != null || getsNow) write()
         }
     }
 
@@ -92,10 +102,22 @@ class ViewList(
     companion object {
         private const val VERSION = 1L
 
+        /** In the file once [now] was among the views, so that it does not come back after it was deleted. */
+        private const val HAS_NOW = "has_now"
+
         fun newId(): String = UUID.randomUUID().toString()
 
-        /** The one that the first start makes (docs/mobile.md, "Views"). */
-        fun firstView(name: String): View {
+        /** What needs me first, by status, without what is over (docs/mobile.md, "Views"). */
+        fun nowView(name: String): View {
+            val settings = SessionListSettings(
+                filter = SessionFilter(status = SessionFilter.Field(exclude = listOf(StatusKind.Merged.wire, StatusKind.Ended.wire))),
+                group = listOf(GroupLevel.Status),
+                collapsed = listOf("${GroupLevel.Status.wire}=${StatusKind.Idle.wire}"),
+            )
+            return View("now", name, View.SESSIONS, settings.toJson())
+        }
+
+        fun byProjectView(name: String): View {
             val settings = SessionListSettings(
                 filter = SessionFilter(state = SessionFilter.Field(exclude = listOf(SessionState.Ended.wire))),
                 group = listOf(GroupLevel.Project),

@@ -39,21 +39,8 @@ import Testing
         #expect(failed.askText == "Its last turn failed.")
     }
 
-    @Test func saysWhyACardIsThere() throws {
-        #expect(try session("claude:map").cardText(moment) == "Nothing has come from it since 10:58.")
-        #expect(try session("claude:search").cardText(moment).hasSuffix("older than a year? (1 of 2)"))
-    }
-
-    @Test func saysWhatIsLeftToFinish() throws {
-        #expect(try session("claude:invoice").finishText(moment) == "#38 is ready to merge. · 1 h")
-        #expect(try session("codex:docs").finishText(moment) == "install-steps has work that is not pushed. · 2 h")
-    }
-
-    @Test func saysWhatASessionDoes() throws {
-        #expect(try session("claude:tests").workingText(moment) == "33% 1/3 Share the database · 5 min")
-        #expect(try session("claude:links").workingText(moment).hasSuffix(" · 16 min"))
-        #expect(try session("claude:style").workingText(moment).hasPrefix("#7"))
-        #expect(try session("claude:draft").idleText(moment) == "Draft PR · 3 h")
+    @Test func saysSinceWhenNothingCame() throws {
+        #expect(try session("claude:map").stuckText(moment) == "Nothing has come from it since 10:58.")
     }
 
     private func reporting(_ change: (inout SessionProgress) -> Void, minutesAgo: Int = 10) -> Session {
@@ -97,17 +84,6 @@ import Testing
         #expect(
             report.spoken(moment)
                 == "Progress: 40%, 2 of 5 done, Read the old headers, reported 3 h ago, before your last prompt")
-    }
-
-    @Test func nowHasTheReportOfASessionAtWork() {
-        var session = reporting { $0.percent = 60 }
-        #expect(session.workingText(moment) == "60% · 10 min")
-        session.lastPromptAt = SampleBoard.now
-        #expect(session.workingText(moment) == "Working · 3 min", "it was asked something else since")
-        #expect(session.progressAtWork == nil)
-        session.lastPromptAt = nil
-        session.state = .background
-        #expect(session.progressAtWork == nil)
     }
 
     @Test func theDetailsHaveAllThatWasReported() throws {
