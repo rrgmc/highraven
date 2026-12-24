@@ -10,6 +10,8 @@
         case now, nowIdle, nothing, old, search, views, symbols, unknownView, many, live
         case board, boardOld, boardRemoved, boardNothing, boardOpen, boardSettings, boardMore, boardStill, boardLive
         case manyViews, form, formPlace, formView, addView, renameView, deleteView, nothingInView
+        case activity, activityEmpty, activityOffline, notifications, activityForm
+        case hours, hoursUnfolded, hoursYesterday, hoursOffline, hoursForm
         case details, tests, progress, merged, archived, gone, elsewhere, notThere, bright
         case archiving, undo, refusedChange, categories, pills, pill, icons
         case notPaired, noAnswer, notAllowed, removed, moved
@@ -63,8 +65,8 @@
             case .unknownView:
                 shell(SampleBoard.busy) {
                     $0.look.place = .views
-                    $0.look.view = "x"
                     $0.viewDesk.change { $0.add(SavedView(id: "x", name: "Later", type: "later")) }
+                    $0.look.view = "x"
                 }
             case .board: board(SampleBoard.busy)
             case .boardOld: board(Self.oldBoard)
@@ -81,12 +83,40 @@
             case .boardLive: board(SampleBoard.many(600)) { Self.keepChanging($0) }
             case .manyViews: views { $0.show("4") }
             case .form: views { $0.openForm("4") }
-            case .formPlace: form(.filter(.place))
-            case .formView: form(.own)
+            case .formPlace: sessionsForm(.filter(.place))
+            case .formView: sessionsForm(.own)
             case .addView: views { $0.openAdd() }
             case .renameView: views { $0.openRename("4") }
             case .deleteView: views { $0.askToDelete("4") }
             case .nothingInView: views { $0.show("5") }
+            case .activity: view(.activity)
+            case .activityEmpty:
+                view(.activity) { parts in
+                    (parts.board as? SampleBoard)?.feeds = { _, _, _ in ActivityPage() }
+                }
+            case .activityOffline: view(.activity, SampleBoard.with(.trying(since: SampleBoard.now, .noAnswer)))
+            case .notifications: view(.notifications)
+            case .activityForm:
+                form(.activity) { FeedForm(state: $0, settings: .constant(FeedSettings()), start: .own) }
+            case .hours: view(.hours)
+            case .hoursUnfolded:
+                view(.hours) { parts in
+                    var place = HoursPlace()
+                    place.unfolded = Set(SampleBoard.someHours.hours.compactMap { $0.start?.text })
+                    parts.hours.places[Self.hoursName(parts)] = place
+                }
+            case .hoursYesterday:
+                view(.hours) { parts in
+                    let today = LocalDate(SampleBoard.now, in: .gmt)
+                    (parts.board as? SampleBoard)?.days = { request in
+                        if request.day == nil { return .here(SampleBoard.someHours) }
+                        return .noAnswer
+                    }
+                    parts.hours.places[Self.hoursName(parts)] = HoursPlace(day: today.adding(days: -1))
+                }
+            case .hoursOffline: view(.hours, SampleBoard.with(.trying(since: SampleBoard.now, .noAnswer)))
+            case .hoursForm:
+                form(.hours) { HoursForm(state: $0, settings: .constant(HoursSettings()), start: .own) }
             case .many: shell(SampleBoard.many(600)) { $0.look.place = .views }
             case .live: shell(SampleBoard.many(600)) { Self.keepChanging($0) }
             case .details: details("claude:search")
@@ -173,6 +203,7 @@
             let folder = URL.temporaryDirectory.appending(path: UUID().uuidString)
             let board = SampleBoard(state)
             board.histories = { _, before in SampleBoard.history(before: before) }
+            board.feeds = { query, before, limit in SampleBoard.feed(query, before: before, limit: limit) }
             return BoardParts(
                 board: board, views: ViewList(file: folder.appending(path: "views.json"), firstName: "By project"),
                 settings: AppSettings(file: folder.appending(path: "settings.json")))
@@ -215,6 +246,11 @@
                     for (id, name, settings) in all {
                         views.add(SavedView(id: id, name: name, type: SavedView.sessions, settings: settings.json))
                     }
+                    for type in ViewType.allCases where type != .sessions {
+                        views.add(
+                            SavedView(
+                                id: type.rawValue, name: type.label, type: type.rawValue, settings: type.newSettings))
+                    }
                 }
                 open(parts.viewDesk)
             }
@@ -234,12 +270,40 @@
             }
         }
 
+        /// The one view of that type.
+        @MainActor
+        private func view(
+            _ type: ViewType, _ state: BoardState = SampleBoard.busy, _ change: (BoardParts) -> Void = { _ in }
+        ) -> some View {
+            shell(state) { parts in
+                parts.look.place = .views
+                parts.viewDesk.change {
+                    $0.add(
+                        SavedView(id: type.rawValue, name: type.label, type: type.rawValue, settings: type.newSettings))
+                }
+                parts.look.view = type.rawValue
+                change(parts)
+            }
+        }
+
+        @MainActor
+        private static func hoursName(_ parts: BoardParts) -> String {
+            HoursView.name(parts.look, SampleBoard.home.fingerprint, ViewType.hours.rawValue)
+        }
+
         /// Without the page around it, which begins with the first tab.
         @MainActor
-        private func form(_ start: FormTab) -> some View {
+        private func sessionsForm(_ start: FormTab) -> some View {
+            form(.sessions) {
+                SessionsForm(state: $0, settings: .constant(SessionListSettings()), start: start)
+            }
+        }
+
+        @MainActor
+        private func form(_ type: ViewType, @ViewBuilder _ content: (BoardState) -> some View) -> some View {
             sheet {
-                SessionsForm(state: SampleBoard.busy, settings: .constant(SessionListSettings()), start: start)
-                    .navigationTitle(ViewType.sessions.formTitle)
+                content(SampleBoard.busy)
+                    .navigationTitle(type.formTitle)
                     .navigationBarTitleDisplayMode(.inline)
             }
         }

@@ -131,4 +131,12 @@ import Testing
         #expect([GroupLevel]().levelsOffered == 1 && outer.levelsOffered == 4)
         #expect(GroupLevel.allCases.levelsOffered == GroupLevel.allCases.count)
     }
+
+    @Test func minutesAreAWholeNumber() {
+        func minutes(_ typed: String) -> Duration? { HoursCount.minutes(typed, most: 60) }
+        #expect(minutes("0") == .zero && minutes("7") == .seconds(420) && minutes("060") == .seconds(3600))
+        for wrong in ["", "61", "-1", "+1", "1.5", " 1", "1 h", "\u{0661}", "99999999999999999999"] {
+            #expect(minutes(wrong) == nil, "\(wrong)")
+        }
+    }
 }

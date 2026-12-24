@@ -66,7 +66,9 @@ final class AppModel {
 
     private func makeParts() -> BoardParts {
         let views = ViewList(file: folder.appending(path: "views.json"), firstName: "By project")
-        views.load()
+        // An app that was paired before keeps the views that it has, also when it never wrote them down.
+        let isNew = collectors.state.isLoaded && collectors.state.all.isEmpty
+        views.load(also: isNew ? ViewList.activityView(ViewType.activity.label) : nil)
         let settings = AppSettings(file: folder.appending(path: "settings.json"))
         settings.load()
         return BoardParts(board: board, views: views, settings: settings) { [weak self] in self?.message = $0 }
