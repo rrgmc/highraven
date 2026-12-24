@@ -9,7 +9,7 @@ highraven_add_test(tst_viewcases
 highraven_add_test(tst_lookcases
     SOURCES tst_lookcases.cpp
     LIBRARIES highraven_ui_data highraven_shared_cases)
-foreach(test tst_sessionlist tst_collectordata tst_pairedchoice)
+foreach(test tst_attentiondata tst_sessionlist tst_collectordata tst_pairedchoice)
     highraven_add_test(${test}
         SOURCES ${test}.cpp Fakes.h
         LIBRARIES highraven_ui_data highraven_collector_core highraven_secure_test_support

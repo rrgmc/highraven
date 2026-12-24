@@ -44,6 +44,15 @@ Sessions, settings, states and the other words are those of the [protocol](../..
 | `pills.json` | `sessions`, in any order; `settings` of the view; `choices` of its layout; `now` | the pills of each session that has a row | `tst_lookcases` |
 | `branches.json` | `session`; `choices` of the layout, with `at_most` branches; `now` | the `lines` of its branches, how many `more` there are, and how many of those have `problems` | `tst_branchcases` |
 
+The files of the folder `attention` are about [what I say of a session by hand](../../docs/protocol.md#attention). The phone apps do not have that yet: their tests skip the folder until steps 7 and 8 of [M25](../../docs/milestones.md#m25-attention-and-ongoing-sessions), which take the line that skips it away.
+
+| File | `input` | `expected` | C++ test |
+|---|---|---|---|
+| `attention/view.json` | as in `view.json`, and `attention`, the answer to `GET /attention`; missing with a collector that has none | as in `view.json` | `tst_viewcases` |
+| `attention/status.json` | as in `status.json` | as in `status.json` | `tst_protocolcases` |
+| `attention/search.json` | as in `search.json` | as in `search.json` | `tst_viewcases` |
+| `attention/text.json` | `text`, which one it is; `now`; the rest depends on it | the text | `tst_viewcases` |
+
 The files of the folder `mobile` are for the phone apps alone, so no C++ test runs them:
 
 | File | `input` | `expected` |
@@ -75,6 +84,18 @@ The status is read from the session. Without one, or with a kind that is not kno
 | `list` | what is in it; not there when it is collapsed |
 
 Sessions, categories and settings are read as in `session.json`: with missing and unknown keys.
+
+### attention/view.json
+
+- **The levels and switches** of its list are partly invented: an app must not know any by its ID.
+- **A group by status** can have the `value` `attention:` and the ID of a level: that of the sessions that are [out of my way](../../docs/protocol.md#attention).
+
+### attention/text.json
+
+| `text` | From | |
+|---|---|---|
+| `lasting` | `since` (null when not known) | for how long: "for 12 days" |
+| `level` | `attention`, as in `attention/view.json`; `session` | the level of the session, for how long, and the note |
 
 ### feed.json
 

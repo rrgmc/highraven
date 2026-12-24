@@ -31,6 +31,16 @@ public:
     static QString asideToolTip(bool isSetAside);
     // Whether it can be set aside: it needs me, and its collector knows how.
     static bool canSetAside(const Session &session);
+    // "Attention", a menu of the levels that the collector has, with "Note..." under them, and
+    // then its switches as commands of their own (docs/protocol.md, "Attention"). A tick is what
+    // all of these sessions have. Adds nothing for a collector that is too old for it.
+    static void addAttention(QMenu *menu, CollectorData &data,
+                             const QList<SessionPointer> &sessions);
+    // The levels and "Note...", and the switches, without a menu around them.
+    static void addLevels(QMenu *menu, CollectorData &data, const QList<SessionPointer> &sessions);
+    static void addSwitches(QMenu *menu, CollectorData &data,
+                            const QList<SessionPointer> &sessions);
+    static QString attentionText();
     static void addCategory(QMenu *menu, CollectorData &data,
                             const QList<SessionPointer> &sessions);
     static void addProjectCategory(QMenu *menu, CollectorData &data, const QString &project);

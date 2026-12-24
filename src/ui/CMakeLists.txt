@@ -77,6 +77,7 @@ highraven_add_library(highraven_ui
     rows/TimelineDelegate.cpp rows/TimelineDelegate.h
     rows/UsageDelegate.cpp rows/UsageDelegate.h
     sessions/AccountsDialog.cpp sessions/AccountsDialog.h
+    sessions/AttentionNoteDialog.cpp sessions/AttentionNoteDialog.h
     sessions/FilterDialog.cpp sessions/FilterDialog.h
     sessions/FilterForm.cpp sessions/FilterForm.h
     sessions/GroupEditor.cpp sessions/GroupEditor.h

@@ -48,28 +48,41 @@ int rankOf(SessionState state)
     return 7;
 }
 
-// The order of the status groups: what is mine to do first, then what goes on without me.
-int rankOf(const SessionStatus &status)
+// The order of the status groups: what is mine to do first, then what goes on without me. The
+// kinds are in this order, and leave room after each for a group that is no status.
+int rankOf(SessionStatus::Kind kind)
 {
-    return int(status.kind); // as they are declared
+    return int(kind) * 2;
 }
 
-// Whether it counts among those that need input: not one that I set aside.
+// By status, a session whose level keeps it out of the way is in a group of that level, after those
+// that I set aside.
+int statusRankOf(const Session &session)
+{
+    return session.isApart() ? rankOf(SessionStatus::Kind::SetAside) + 1
+                             : rankOf(session.status.kind);
+}
+
+// Whether it counts among those that need input: not one that I set aside, or whose level leaves it
+// out.
 bool countsAsNeedingInput(const Session &session)
 {
-    return session.state == SessionState::NeedsInput && !session.isSetAside();
+    return session.state == SessionState::NeedsInput && !session.isLeftOut();
 }
 
 // The parts of a list with what needs input first.
 int partOf(const Session &session)
 {
+    if (session.state == SessionState::Ended)
+        return 5;
+    if (session.isApart())
+        return 4;
     // As a question that can wait.
-    if (session.state == SessionState::NeedsInput && session.isSetAside())
+    if (session.state == SessionState::NeedsInput && session.isLeftOut())
         return 2;
     return session.mayNeedInput()                      ? 1 // after what is certain
            : session.state == SessionState::NeedsInput ? 0
            : session.asksMeanwhile()                   ? 2
-           : session.state == SessionState::Ended      ? 4
                                                        : 3;
 }
 
@@ -85,10 +98,12 @@ struct Order {
         const Session &b = right->session;
         if (needsInputFirst && partOf(a) != partOf(b))
             return partOf(a) < partOf(b);
+        if (a.isApart() != b.isApart()) // after the others in any order
+            return b.isApart();
         switch (order) {
         case SessionOrder::Status:
             if (a.status.kind != b.status.kind)
-                return rankOf(a.status) < rankOf(b.status);
+                return rankOf(a.status.kind) < rankOf(b.status.kind);
             if (a.mayNeedInput() != b.mayNeedInput())
                 return b.mayNeedInput(); // after what is certain
             break;
@@ -129,8 +144,11 @@ struct Group {
 class Builder
 {
 public:
-    Builder(const SessionListSettings &settings, const Categories &categories)
-        : m_settings(settings), m_groupsCategory(settings.group.contains(GroupLevel::Category))
+    Builder(const SessionListSettings &settings, const Categories &categories,
+            const AttentionChoices &attention)
+        : m_settings(settings),
+          m_attention(attention),
+          m_groupsCategory(settings.group.contains(GroupLevel::Category))
     {
         int rank = 0;
         for (const Category &category : categories.categories)
@@ -200,14 +218,14 @@ private:
             group.sessions.push_back(known);
             ++group.header.count;
             group.header.needsInput += countsAsNeedingInput(known->session) ? 1 : 0;
-            group.header.stuck += known->session.stuck && !known->session.isSetAside() ? 1 : 0;
+            group.header.stuck += known->session.stuck && !known->session.isLeftOut() ? 1 : 0;
         }
         std::vector<Group> groups;
         groups.reserve(byValue.size());
         for (auto &[value, group] : byValue)
             groups.push_back(std::move(group));
         const bool hasOrder = level == GroupLevel::Category || level == GroupLevel::Status ||
-                              level == GroupLevel::State;
+                              level == GroupLevel::State || level == GroupLevel::Attention;
         std::ranges::sort(groups, [hasOrder](const Group &a, const Group &b) {
             if (a.header.isPinned != b.header.isPinned)
                 return a.header.isPinned;
@@ -238,9 +256,13 @@ private:
         case GroupLevel::Account:
             return session.account;
         case GroupLevel::Status:
-            return toText(session.status.kind);
+            // No status has a name like this.
+            return session.isApart() ? "attention:"_L1 + session.attention->level
+                                     : toText(session.status.kind);
         case GroupLevel::State:
             return toText(asSeen(session.state));
+        case GroupLevel::Attention:
+            return session.attention ? session.attention->level : QString();
         case GroupLevel::Agent:
             break;
         }
@@ -267,13 +289,22 @@ private:
                 header.label = texts::uncategorized();
             break;
         case GroupLevel::Status:
-            header.label = texts::status(session.status.kind);
-            group.rank = rankOf(session.status);
+            if (session.isApart())
+                nameByLevel(header, session);
+            else
+                header.label = texts::status(session.status.kind);
+            group.rank = statusRankOf(session);
             break;
         case GroupLevel::State:
             header.label = texts::state(asSeen(session.state));
             group.rank = rankOf(asSeen(session.state));
             break;
+        case GroupLevel::Attention: {
+            nameByLevel(header, session);
+            const qsizetype at = m_attention.indexOf(session.attention); // as in the menu
+            group.rank = at < 0 ? kLast : int(at);
+            break;
+        }
         case GroupLevel::Agent:
             header.label = texts::agent(value);
             break;
@@ -299,7 +330,16 @@ private:
         header.isPinned = m_settings.pinned.contains(header.path);
     }
 
+    void nameByLevel(SessionRow &header, const Session &session) const
+    {
+        header.label =
+            texts::level(m_attention, session.attention ? session.attention->level : QString());
+        const AttentionChoice *level = m_attention.levelOf(session.attention);
+        header.icon = level ? level->icon : QString();
+    }
+
     const SessionListSettings &m_settings;
+    const AttentionChoices &m_attention;
     const bool m_groupsCategory;
     QHash<qint64, int> m_categoryRanks;
 };
@@ -345,6 +385,7 @@ SessionLook::Field choiceOf(const SessionLook &look, GroupLevel level)
     case GroupLevel::Category:
     case GroupLevel::Status:
     case GroupLevel::State:
+    case GroupLevel::Attention:
         break; // these have badges
     }
     return SessionLook::Field::Always;
@@ -371,6 +412,7 @@ SessionField fieldOf(const Session &session, GroupLevel level)
     case GroupLevel::Category:
     case GroupLevel::Status:
     case GroupLevel::State:
+    case GroupLevel::Attention:
         break; // these have badges
     }
     return {level, {}};
@@ -378,7 +420,7 @@ SessionField fieldOf(const Session &session, GroupLevel level)
 
 SessionRows rowsOf(const QHash<QString, SessionPointer> &sessions, const Categories &categories,
                    const SessionListSettings &settings, const SessionSearch &search, Time now,
-                   const SessionFilter &outer)
+                   const SessionFilter &outer, const AttentionChoices &attention)
 {
     // Asked for alone, "archived" is one of the states that the filter wants.
     SessionFilter ofArchived = settings.filter;
@@ -402,7 +444,7 @@ SessionRows rowsOf(const QHash<QString, SessionPointer> &sessions, const Categor
     }
     std::ranges::sort(shown,
                       Order{settings.needsInputFirst, settings.order, settings.isReversed(), now});
-    Builder builder(settings, categories);
+    Builder builder(settings, categories, attention);
     builder.add(shown, 0, {}, std::nullopt);
     return {std::move(builder.rows), int(shown.size()), needsInputCount, differingOf(shown)};
 }
@@ -430,6 +472,7 @@ SessionListModel::SessionListModel(CollectorData &data, QObject *parent)
     connect(&data, &CollectorData::sessionsChanged, this, &SessionListModel::refresh);
     // Their order, and the names that the filter asks for.
     connect(&data, &CollectorData::categoriesChanged, this, &SessionListModel::refresh);
+    connect(&data, &CollectorData::attentionChanged, this, &SessionListModel::refresh);
     connect(&data, &CollectorData::searchChanged, this, &SessionListModel::refresh);
     connect(&data, &CollectorData::foldsBranchesChanged, this, &SessionListModel::refreshLook);
     connect(&data.layouts(), &SessionLayouts::changed, this, &SessionListModel::refreshLook);
@@ -554,8 +597,9 @@ bool SessionListModel::expandTo(const QString &session)
 
 std::vector<SessionRow> SessionListModel::build()
 {
+    m_attention = m_data.attention();
     SessionRows built = rowsOf(m_data.sessions(), m_data.categories(), m_settings, m_data.search(),
-                               m_data.asOf(), m_outerFilter);
+                               m_data.asOf(), m_outerFilter, m_attention);
     takeFields(built, m_look);
     if (m_settings.groupColouring == GroupColouring::Each) {
         for (const SessionRow &row : built.rows) {
@@ -577,12 +621,19 @@ QVariant SessionRowModel::data(const QModelIndex &index, int role) const
     switch (role) {
     case Qt::DisplayRole: // for finding one by typing its first letters
         return row->isGroup ? row->label : row->session->session.title;
-    case Qt::AccessibleTextRole:
+    case Qt::AccessibleTextRole: {
         if (row->isGroup)
             return row->count == 1
                        ? tr("%1, 1 session").arg(row->label)
                        : tr("%1, %2 sessions").arg(row->label, QString::number(row->count));
-        return u"%1, %2"_s.arg(row->session->session.title, texts::status(row->session->session));
+        const Session &session = row->session->session;
+        QStringList said{session.title, texts::status(session)};
+        if (session.attention)
+            said << texts::attention(m_attention, *session.attention, currentTime());
+        for (const QString &id : session.switches)
+            said << texts::switchName(m_attention, id);
+        return said.join(u", "_s);
+    }
     default:
         return {};
     }

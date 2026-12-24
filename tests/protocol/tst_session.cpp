@@ -307,6 +307,11 @@ void SessionTest::filters_data()
         << QByteArray(R"({"machine":{"include":["laptop"]},"account":{"include":["home"]}})")
         << false;
     QTest::newRow("agent") << QByteArray(R"({"agent":{"exclude":["claude"]}})") << false;
+    QTest::newRow("the default level") << QByteArray(R"({"attention":{"include":[""]}})") << true;
+    QTest::newRow("another level") << QByteArray(R"({"attention":{"include":["muted"]}})") << false;
+    QTest::newRow("a switch") << QByteArray(R"({"switches":{"include":["ongoing"]}})") << false;
+    QTest::newRow("without a switch")
+        << QByteArray(R"({"switches":{"exclude":["ongoing"]}})") << true;
 }
 
 void SessionTest::filters()

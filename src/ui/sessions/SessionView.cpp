@@ -262,6 +262,7 @@ SessionView::SessionView(CollectorData &collector, const QString &session, QWidg
     };
     connect(&collector, &CollectorData::categoriesChanged, this, showAgain);
     connect(&collector, &CollectorData::looksChanged, this, showAgain);
+    connect(&collector, &CollectorData::attentionChanged, this, showAgain);
     connect(&collector, &CollectorData::terminalAnswered, this,
             [this](const QString &about, const QString &message) {
                 if (about != m_session)
@@ -321,6 +322,9 @@ QWidget *SessionView::makeHeader()
     m_tags = new PartsWidget(header);
     m_tags->setObjectName(u"sessionTags"_s);
     column->addWidget(m_tags);
+    m_attention = new PartsWidget(header);
+    m_attention->setObjectName(u"sessionAttention"_s);
+    column->addWidget(m_attention);
     m_fields = new PartsWidget(header);
     m_fields->setObjectName(u"sessionFields"_s);
     m_fields->setContextMenuPolicy(Qt::CustomContextMenu);
@@ -388,6 +392,21 @@ QWidget *SessionView::makeHeader()
         SessionCommands::addProjectCategory(menu, m_data, m_known->session.project);
     });
     commands->addWidget(m_categoryButton);
+    m_attentionButton = new CommandButton(CommandButton::Kind::Plain, header);
+    m_attentionButton->setObjectName(u"attentionButton"_s);
+    m_attentionButton->setText(SessionCommands::attentionText());
+    m_attentionButton->setPopupMode(QToolButton::InstantPopup);
+    auto *attention = new QMenu(m_attentionButton);
+    m_attentionButton->setMenu(attention);
+    connect(attention, &QMenu::aboutToShow, this, [this, attention] {
+        attention->clear();
+        if (!m_known)
+            return;
+        SessionCommands::addLevels(attention, m_data, {m_known});
+        attention->addSeparator();
+        SessionCommands::addSwitches(attention, m_data, {m_known});
+    });
+    commands->addWidget(m_attentionButton);
     m_asideButton = new CommandButton(CommandButton::Kind::Plain, header);
     m_asideButton->setObjectName(u"asideButton"_s);
     connect(m_asideButton, &QToolButton::clicked, this, [this] {
@@ -666,6 +685,7 @@ void SessionView::showNote()
         m_note->setText(texts::notLive(m_data, currentTime()));
     m_note->setVisible(isOld);
     m_categoryButton->setEnabled(m_data.isLive());
+    m_attentionButton->setEnabled(m_data.isLive());
     m_asideButton->setEnabled(m_data.isLive());
     m_archiveButton->setEnabled(m_data.isLive());
 }
@@ -703,6 +723,7 @@ void SessionView::show(const SessionPointer &known)
             SessionParts::addTag(line, SessionParts::categoryTag(of.category));
         return drawing;
     });
+    showAttention();
     const std::vector<SessionField> fields = FieldPills::fieldsOf(session);
     m_fields->setArrange([fields, looks = m_data.looks()](int width, const RowStyle &style) {
         RowDrawing drawing;
@@ -792,6 +813,9 @@ void SessionView::show(const SessionPointer &known)
     if (session.category.source == SessionCategory::Source::Project)
         category = tr("%1 (the project's default)").arg(category);
     add(tr("Category"), category);
+    if (session.attention)
+        add(SessionCommands::attentionText(),
+            texts::attention(m_data.attention(), *session.attention, now));
     add(tr("Folder"), session.cwd);
     add(tr("Agent"), u"%1 %2"_s.arg(texts::agent(session.agent), session.agentVersion).trimmed());
     if (session.tokens)
@@ -809,6 +833,24 @@ void SessionView::show(const SessionPointer &known)
     if (isSet(session.lastEventAt))
         add(tr("Last activity"), texts::fullMoment(session.lastEventAt));
     showNote();
+}
+
+// What I said of it by hand, in words: a line holds no more than its icons.
+void SessionView::showAttention()
+{
+    const Session &session = m_known->session;
+    const AttentionChoices &choices = m_data.attention();
+    m_attentionButton->setVisible(!choices.isEmpty());
+    m_attention->setVisible(session.attention || !session.switches.isEmpty());
+    m_attention->setArrange(
+        [known = m_known, choices, now = m_data.asOf()](int width, const RowStyle &style) {
+            const Session &of = known->session;
+            RowDrawing drawing;
+            drawing.height = style.lineHeight();
+            RowLine line(drawing, style, 0, width, 0, drawing.height);
+            SessionParts::addAttention(line, of, choices, now, SessionParts::Attention::InWords);
+            return drawing;
+        });
 }
 
 // What the session said when it was asked how far it is.

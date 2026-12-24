@@ -85,6 +85,8 @@ DashboardActions::DashboardActions(const DashboardServices &services, QWidget *w
     connect(&services.store, &DashboardStore::layoutChanged, this, changed);
     connect(&services.store, &DashboardStore::filterChanged, this, changed);
     connect(&services.locks, &LockState::changed, this, changed);
+    if (services.data)
+        connect(services.data, &CollectorData::attentionChanged, this, &DashboardActions::update);
     update();
 }
 
@@ -196,7 +198,10 @@ void DashboardActions::update()
     m_filter->setToolTip(
         filter.isEmpty()
             ? tr("Filter every panel of this dashboard")
-            : dialogs::plainToolTip(tr("Filter of this dashboard: %1").arg(texts::filter(filter))));
+            : dialogs::plainToolTip(
+                  tr("Filter of this dashboard: %1")
+                      .arg(texts::filter(filter, m_services.data ? m_services.data->attention()
+                                                                 : AttentionChoices()))));
     m_details->setEnabled(m_page);
     m_duplicate->setEnabled(m_page);
     m_export->setEnabled(m_page);

@@ -1,10 +1,12 @@
 #include "ui/sessions/SessionCommands.h"
 
+#include "dialogs/PlainText.h"
 #include "platform/gui/Desktop.h"
 #include "protocol/PullRequestUrl.h"
 #include "ui/data/CollectorChoice.h"
 #include "ui/data/Texts.h"
 #include "ui/sessions/AccountsDialog.h"
+#include "ui/sessions/AttentionNoteDialog.h"
 #include "ui/sessions/PillsDialog.h"
 #include "ui/style/Icons.h"
 
@@ -127,6 +129,95 @@ void SessionCommands::addAside(QMenu *menu, CollectorData &data,
     };
     add(asideText(), open, true);
     add(takeBackText(), aside, false);
+}
+
+QString SessionCommands::attentionText()
+{
+    return tr("Attention");
+}
+
+void SessionCommands::addAttention(QMenu *menu, CollectorData &data,
+                                   const QList<SessionPointer> &sessions)
+{
+    if (sessions.isEmpty())
+        return;
+    if (!data.attention().levels.isEmpty()) {
+        QMenu *levels = menu->addMenu(attentionText());
+        levels->setObjectName(u"attentionMenu"_s);
+        levels->setEnabled(data.isLive());
+        addLevels(levels, data, sessions);
+    }
+    addSwitches(menu, data, sessions);
+}
+
+void SessionCommands::addLevels(QMenu *menu, CollectorData &data,
+                                const QList<SessionPointer> &sessions)
+{
+    const AttentionChoices &choices = data.attention();
+    if (choices.levels.isEmpty())
+        return;
+    menu->setToolTipsVisible(true); // what each does
+    auto *group = new QActionGroup(menu);
+    for (const AttentionChoice &level : choices.levels) {
+        // Those that have it already keep their note and their time.
+        QStringList others;
+        for (const SessionPointer &known : sessions) {
+            if (choices.levelOf(known->session.attention) != &level)
+                others << known->session.id;
+        }
+        const QString id = level.isDefault ? QString() : level.id;
+        QAction *action = addChoice(menu, group, texts::level(choices, id), others.isEmpty());
+        action->setObjectName(u"level-"_s + level.id);
+        action->setIcon(icons::chosenIcon(level.icon, icons::Icon::Level));
+        action->setToolTip(dialogs::plainToolTip(level.about));
+        action->setEnabled(data.isLive());
+        QObject::connect(action, &QAction::triggered, &data, [&data, others, id = level.id] {
+            for (const QString &session : others)
+                data.setAttention(session, id);
+        });
+    }
+    menu->addSeparator();
+    const QPointer<QWidget> parent = menu->parentWidget();
+    QAction *note = menu->addAction(tr("Note..."), &data, [&data, sessions, parent] {
+        AttentionNoteDialog::edit(data, sessions, parent ? parent->window() : nullptr);
+    });
+    note->setObjectName(u"attentionNote"_s);
+    note->setMenuRole(QAction::NoRole);
+    note->setToolTip(tr("One line on why, which shows in the session's line."));
+    // The default level has none.
+    note->setEnabled(data.isLive() &&
+                     std::ranges::all_of(sessions, [](const SessionPointer &known) {
+                         return known->session.attention.has_value();
+                     }));
+}
+
+void SessionCommands::addSwitches(QMenu *menu, CollectorData &data,
+                                  const QList<SessionPointer> &sessions)
+{
+    const AttentionChoices &choices = data.attention();
+    if (choices.switches.isEmpty())
+        return;
+    menu->setToolTipsVisible(true);
+    for (const AttentionChoice &one : choices.switches) {
+        QStringList off;
+        QStringList on;
+        for (const SessionPointer &known : sessions)
+            (known->session.switches.contains(one.id) ? on : off) << known->session.id;
+        // Where only some have it, a click gives it to all.
+        const bool turnsOn = !off.isEmpty();
+        QAction *action = menu->addAction(asItem(texts::switchName(choices, one.id)));
+        action->setObjectName(u"switch-"_s + one.id);
+        action->setCheckable(true);
+        action->setChecked(!turnsOn);
+        action->setIcon(icons::chosenIcon(one.icon, icons::Icon::Level));
+        action->setToolTip(dialogs::plainToolTip(one.about));
+        action->setEnabled(data.isLive());
+        QObject::connect(action, &QAction::triggered, &data,
+                         [&data, ids = turnsOn ? off : on, turnsOn, id = one.id] {
+                             for (const QString &session : ids)
+                                 data.setSwitch(session, id, turnsOn);
+                         });
+    }
 }
 
 void SessionCommands::addCategory(QMenu *menu, CollectorData &data,

@@ -1,0 +1,187 @@
+{
+  "about": "The short texts of what I say of a session by hand.",
+  "cases": [
+    {
+      "name": "lasting: not known",
+      "input": {"text": "lasting", "since": null, "now": "2026-12-18T12:00:00.000Z"},
+      "expected": ""
+    },
+    {
+      "name": "lasting: 0 s",
+      "input": {"text": "lasting", "since": "2026-12-18T12:00:00.000Z", "now": "2026-12-18T12:00:00.000Z"},
+      "expected": "since just now"
+    },
+    {
+      "name": "lasting: 59.999 s",
+      "input": {"text": "lasting", "since": "2026-12-18T11:59:00.001Z", "now": "2026-12-18T12:00:00.000Z"},
+      "expected": "since just now"
+    },
+    {
+      "name": "lasting: in the future",
+      "why": "The collector's clock can be ahead.",
+      "input": {"text": "lasting", "since": "2026-12-18T12:10:00.000Z", "now": "2026-12-18T12:00:00.000Z"},
+      "expected": "since just now"
+    },
+    {
+      "name": "lasting: 1 min",
+      "input": {"text": "lasting", "since": "2026-12-18T11:59:00.000Z", "now": "2026-12-18T12:00:00.000Z"},
+      "expected": "for 1 minute"
+    },
+    {
+      "name": "lasting: 59 min 59 s",
+      "input": {"text": "lasting", "since": "2026-12-18T11:00:01.000Z", "now": "2026-12-18T12:00:00.000Z"},
+      "expected": "for 59 minutes"
+    },
+    {
+      "name": "lasting: 1 h",
+      "input": {"text": "lasting", "since": "2026-12-18T11:00:00.000Z", "now": "2026-12-18T12:00:00.000Z"},
+      "expected": "for 1 hour"
+    },
+    {
+      "name": "lasting: 1 h 59 min",
+      "input": {"text": "lasting", "since": "2026-12-18T10:01:00.000Z", "now": "2026-12-18T12:00:00.000Z"},
+      "expected": "for 1 hour"
+    },
+    {
+      "name": "lasting: 23 h 59 min",
+      "input": {"text": "lasting", "since": "2026-12-17T12:01:00.000Z", "now": "2026-12-18T12:00:00.000Z"},
+      "expected": "for 23 hours"
+    },
+    {
+      "name": "lasting: 24 h",
+      "why": "Unlike the age of an event, which counts the hours up to 48.",
+      "input": {"text": "lasting", "since": "2026-12-17T12:00:00.000Z", "now": "2026-12-18T12:00:00.000Z"},
+      "expected": "for 1 day"
+    },
+    {
+      "name": "lasting: 47 h 59 min",
+      "input": {"text": "lasting", "since": "2026-12-16T12:01:00.000Z", "now": "2026-12-18T12:00:00.000Z"},
+      "expected": "for 1 day"
+    },
+    {
+      "name": "lasting: 12 d",
+      "input": {"text": "lasting", "since": "2026-12-06T12:00:00.000Z", "now": "2026-12-18T12:00:00.000Z"},
+      "expected": "for 12 days"
+    },
+    {
+      "name": "lasting: 400 d",
+      "input": {"text": "lasting", "since": "2025-11-13T12:00:00.000Z", "now": "2026-12-18T12:00:00.000Z"},
+      "expected": "for 400 days"
+    },
+    {
+      "name": "level: with a note",
+      "input": {
+        "text": "level",
+        "attention": {
+          "levels": [
+            {"id": "normal", "name": "Normal", "about": "As the settings say.", "icon": "lucide:bell", "default": true},
+            {"id": "on_hold", "name": "On Hold", "about": "Waits for something outside.", "icon": "lucide:circle-pause"},
+            {"id": "muted", "name": "Muted", "about": "Never counts.", "icon": "lucide:bell-off"},
+            {"id": "background", "name": "In the Background", "about": "A level that no app knows.", "icon": "lucide:no-such-icon"}
+          ],
+          "switches": [
+            {"id": "starred", "name": "Starred", "about": "A switch that no app knows.", "icon": "lucide:star"},
+            {"id": "shared", "name": "Shared", "about": "Another one."}
+          ]
+        },
+        "session": {"id": "claude:a", "attention": {"level": "on_hold", "note": "waits for the design team", "since": "2026-12-06T12:00:00.000Z", "counts": false, "dimmed": false}},
+        "now": "2026-12-18T12:00:00.000Z"
+      },
+      "expected": "On Hold for 12 days: waits for the design team"
+    },
+    {
+      "name": "level: without a note",
+      "input": {
+        "text": "level",
+        "attention": {
+          "levels": [
+            {"id": "normal", "name": "Normal", "about": "As the settings say.", "icon": "lucide:bell", "default": true},
+            {"id": "on_hold", "name": "On Hold", "about": "Waits for something outside.", "icon": "lucide:circle-pause"},
+            {"id": "muted", "name": "Muted", "about": "Never counts.", "icon": "lucide:bell-off"},
+            {"id": "background", "name": "In the Background", "about": "A level that no app knows.", "icon": "lucide:no-such-icon"}
+          ],
+          "switches": [
+            {"id": "starred", "name": "Starred", "about": "A switch that no app knows.", "icon": "lucide:star"},
+            {"id": "shared", "name": "Shared", "about": "Another one."}
+          ]
+        },
+        "session": {"id": "claude:a", "attention": {"level": "muted", "since": "2026-12-06T12:00:00.000Z", "counts": false, "dimmed": false}},
+        "now": "2026-12-18T12:00:00.000Z"
+      },
+      "expected": "Muted for 12 days"
+    },
+    {
+      "name": "level: a note of several lines is one",
+      "input": {
+        "text": "level",
+        "attention": {
+          "levels": [
+            {"id": "normal", "name": "Normal", "about": "As the settings say.", "icon": "lucide:bell", "default": true},
+            {"id": "on_hold", "name": "On Hold", "about": "Waits for something outside.", "icon": "lucide:circle-pause"},
+            {"id": "muted", "name": "Muted", "about": "Never counts.", "icon": "lucide:bell-off"},
+            {"id": "background", "name": "In the Background", "about": "A level that no app knows.", "icon": "lucide:no-such-icon"}
+          ],
+          "switches": [
+            {"id": "starred", "name": "Starred", "about": "A switch that no app knows.", "icon": "lucide:star"},
+            {"id": "shared", "name": "Shared", "about": "Another one."}
+          ]
+        },
+        "session": {"id": "claude:a", "attention": {"level": "on_hold", "note": "waits for\nthe  team", "since": "2026-12-06T12:00:00.000Z", "counts": false, "dimmed": false}},
+        "now": "2026-12-18T12:00:00.000Z"
+      },
+      "expected": "On Hold for 12 days: waits for the team"
+    },
+    {
+      "name": "level: without its time",
+      "input": {
+        "text": "level",
+        "attention": {
+          "levels": [
+            {"id": "normal", "name": "Normal", "about": "As the settings say.", "icon": "lucide:bell", "default": true},
+            {"id": "on_hold", "name": "On Hold", "about": "Waits for something outside.", "icon": "lucide:circle-pause"},
+            {"id": "muted", "name": "Muted", "about": "Never counts.", "icon": "lucide:bell-off"},
+            {"id": "background", "name": "In the Background", "about": "A level that no app knows.", "icon": "lucide:no-such-icon"}
+          ],
+          "switches": [
+            {"id": "starred", "name": "Starred", "about": "A switch that no app knows.", "icon": "lucide:star"},
+            {"id": "shared", "name": "Shared", "about": "Another one."}
+          ]
+        },
+        "session": {"id": "claude:a", "attention": {"level": "on_hold", "note": "The vendor", "counts": false, "dimmed": false}},
+        "now": "2026-12-18T12:00:00.000Z"
+      },
+      "expected": "On Hold: The vendor"
+    },
+    {
+      "name": "level: one that is not in the list",
+      "why": "Its ID, as words.",
+      "input": {
+        "text": "level",
+        "attention": {
+          "levels": [
+            {"id": "normal", "name": "Normal", "about": "As the settings say.", "icon": "lucide:bell", "default": true},
+            {"id": "on_hold", "name": "On Hold", "about": "Waits for something outside.", "icon": "lucide:circle-pause"},
+            {"id": "muted", "name": "Muted", "about": "Never counts.", "icon": "lucide:bell-off"},
+            {"id": "background", "name": "In the Background", "about": "A level that no app knows.", "icon": "lucide:no-such-icon"}
+          ],
+          "switches": [
+            {"id": "starred", "name": "Starred", "about": "A switch that no app knows.", "icon": "lucide:star"},
+            {"id": "shared", "name": "Shared", "about": "Another one."}
+          ]
+        },
+        "session": {"id": "claude:a", "attention": {"level": "later_on", "note": "The vendor", "since": "2026-12-06T12:00:00.000Z", "counts": false, "dimmed": false}},
+        "now": "2026-12-18T12:00:00.000Z"
+      },
+      "expected": "Later on for 12 days: The vendor"
+    },
+    {
+      "name": "level: before the list is loaded",
+      "input": {
+        "text": "level",
+        "session": {"id": "claude:a", "attention": {"level": "on_hold", "since": "2026-12-06T12:00:00.000Z", "counts": false, "dimmed": false}},
+        "now": "2026-12-18T12:00:00.000Z"
+      },
+      "expected": "On hold for 12 days"
+    }
+  ]
+}

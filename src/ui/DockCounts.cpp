@@ -76,7 +76,11 @@ void DockCounter::count()
         if (!wanted.isOn)
             return 0;
         return int(std::ranges::count_if(m_data.sessions(), [&](const SessionPointer &known) {
-            return !known->session.archived && wanted.filter.matches(known->session, now);
+            const Session &session = known->session;
+            // One that is out of my way counts nowhere, unless its level is asked for.
+            return !session.archived &&
+                   (!session.isApart() || !wanted.filter.attention.isEmpty()) &&
+                   wanted.filter.matches(session, now);
         }));
     };
     const int left = matching(m_counts.left);

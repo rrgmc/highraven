@@ -37,11 +37,13 @@ public:
     Time asOf() const override { return m_now; }
     bool isLive() const override { return true; }
     const PillLooks &looks() const override { return m_looks; }
+    const AttentionChoices &attention() const override { return m_attention; }
     const GroupColours &groupColours() const override { return m_colours; }
 
 private:
     const Time m_now = currentTime();
     const PillLooks m_looks;
+    const AttentionChoices m_attention; // no preview has a level
     const GroupColours m_colours;
 };
 

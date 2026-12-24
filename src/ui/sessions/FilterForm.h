@@ -1,10 +1,12 @@
 #pragma once
 
+#include "protocol/Attention.h"
 #include "protocol/SessionFilter.h"
 #include "ui/rows/RowDrawing.h"
 #include "ui/sessions/ValueChip.h"
 #include "ui/style/Card.h"
 
+#include <functional>
 #include <optional>
 
 class QComboBox;
@@ -23,7 +25,8 @@ class FilterForm : public CardForm
     Q_OBJECT
 
 public:
-    // How things go (the state, the status, and when it was last active), and where: the category,
+    // How things go (the state, the status, what I said of it by hand, and when it was last
+    // active), and where: the category,
     // the project, the machine, the account and the agent.
     enum class Part { All, State, Place };
 
@@ -65,8 +68,12 @@ private:
                std::optional<GroupLevel> only, Part part, QWidget *parent);
     bool has(SessionFilter::Field SessionFilter::*member) const;
     void addAge();
+    void addAttention(const AttentionChoices &choices);
+    // `nameOf` is for a value of the filter that is not among these. Without it, that shows as it
+    // is.
     void addField(const QString &name, const QString &objectName, QList<Value> values,
-                  SessionFilter::Field SessionFilter::*member);
+                  SessionFilter::Field SessionFilter::*member,
+                  const std::function<QString(const QString &)> &nameOf = {});
 
     SessionFilter m_filter; // as it was given
     const std::optional<GroupLevel> m_only;

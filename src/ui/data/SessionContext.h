@@ -1,5 +1,6 @@
 #pragma once
 
+#include "protocol/Attention.h"
 #include "protocol/PillLook.h"
 #include "protocol/Time.h"
 #include "ui/data/GroupColours.h"
@@ -24,6 +25,9 @@ public:
     virtual bool isLive() const = 0;
     // How pills look (docs/pills.md).
     virtual const PillLooks &looks() const = 0;
+    // The levels and switches that the collector of these sessions has, with their names and icons.
+    // Empty before they are loaded, and from a collector without them.
+    virtual const AttentionChoices &attention() const = 0;
     // The colours of the groups.
     virtual const GroupColours &groupColours() const = 0;
 
@@ -31,6 +35,7 @@ signals:
     void clockTicked();  // twice a minute: the ages have changed
     void stateChanged(); // isLive(), or whatever else a list says of its data
     void looksChanged();
+    void attentionChanged();
     void groupColoursChanged();
 };
 

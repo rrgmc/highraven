@@ -556,6 +556,17 @@ void BoardTest::filtersTheActivity()
     filter = {};
     filter.maxAge = 15min;
     QCOMPARE(board->activity({}, 100, filter).entries.size(), 1);
+
+    // By what I say of the session now.
+    board->setAttention(tools.key(), u"muted"_s, {});
+    filter = {};
+    filter.attention.include = {u"muted"_s};
+    const ActivityPage muted = board->activity({}, 100, filter);
+    QVERIFY(!muted.entries.isEmpty());
+    for (const Activity &entry : muted.entries)
+        QCOMPARE(entry.sessionId, tools.key());
+    filter.attention = {{}, {u"muted"_s}};
+    QCOMPARE(board->activity({}, 100, filter).entries.size(), 3);
 }
 
 void BoardTest::refusesAnOddCursor()
