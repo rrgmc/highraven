@@ -1,3 +1,1 @@
-- windows: nothing of this was compiled there. Look at `tst_applinks`, `tst_linktemplates` and `tst_openplan`.
-- linux: `tst_applinks` skips the opening there, as the system does not say which programs it has. The page **App Links** still shows.
 - manual: open a session of each of two accounts through a program such as AI Account Switch.

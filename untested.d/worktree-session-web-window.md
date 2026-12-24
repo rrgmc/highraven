@@ -1,7 +1,6 @@
-- windows: `src/web`, `whenAppHides()` in `Desktop_windows.cpp` and the setup with Qt WebEngine were never built. Look at `tst_sessionpages`, `tst_mainwindow` and `packaging/windows/check-setup.ps1`, and at the size of the setup.
-- windows: start the installed app from the end of the setup, whose working folder can be System32, and open a session's page: the app must not end (`WorkingFolder_windows.cpp`).
+- windows: the setup with Qt WebEngine was never built, which only a release does. Look at `packaging/windows/check-setup.ps1`, and at the size of the setup.
+- manual: on Windows, start the installed app from the end of the setup, whose working folder can be System32, and open a session's page: the app must not end (`WorkingFolder_windows.cpp`).
 - macos: the installer was built for Apple silicon only, and signed ad hoc. With the hardened runtime and the notarisation of a release, open a session's page: `QtWebEngineProcess` needs `packaging/macos/webengine.entitlements`.
-- linux: `HIGHRAVEN_WEB` is off there. Look that the build asks for no Qt WebEngine, and that **Open in High Raven** is in no menu.
 - sanitizers: did not run, and `Desktop_mac.mm` changed too (`task sanitize`). `HIGHRAVEN_WEB` is off with them on macOS; the tabs are in `tst_mainwindow`.
 - manual: sign in to claude.ai in a session's page, with the email code and with Google, and close and start the app: the page is still signed in.
 - manual: on Windows, pin the main window and open the first page: the window blinks once, and stays on top.

@@ -1,1 +1,0 @@
-- A click on a notification selects the session in a list that has it, on any dashboard. Its details window opens only when no list has it. The same goes for the list under the bell.
