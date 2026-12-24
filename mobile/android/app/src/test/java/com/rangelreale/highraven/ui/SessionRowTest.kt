@@ -303,6 +303,19 @@ class SessionRowTest {
         assertEquals(flag, pictureOf("later_on"))
     }
 
+    @Test
+    fun aDimmedOneThatWasActiveLastIsHighlightedToo() {
+        attention = sampleAttention
+        val dimmed = held("claude:keys", counts = false, dimmed = true)
+        fun ground(one: Session, latest: Boolean): Int {
+            ground = RowGround(isLatest = latest)
+            show(one, ListLook(hidesAll))
+            return picture().let { it.getPixel(it.width / 2, 4) }
+        }
+        assertNotEquals(ground(dimmed, latest = false), ground(dimmed, latest = true))
+        assertEquals(ground(sample("claude:keys"), latest = true), ground(dimmed, latest = true))
+    }
+
     /** What a level leaves out does not stand out: no edge, no strong badge, and grey where the row is dimmed. */
     @Test
     fun oneThatIsLeftOutIsQuiet() {

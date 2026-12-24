@@ -12,6 +12,7 @@ import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsOff
@@ -434,6 +435,13 @@ class SessionMenuTest {
         press("Speed up the tests")
         inMenu("Attention…").performClick()
         board.state.value = board.state.value.copy(link = Link.Trying(SampleBoard.now, Trouble.NoAnswer))
+        text("Nothing can be changed while Home is not connected.").assertIsDisplayed()
+        inMenu("Never counts.").assertIsNotEnabled()
+        inMenu("Work without an end.").performScrollTo().assertIsNotEnabled()
+        board.state.value = board.state.value.copy(link = Link.Connected)
+        inMenu("Never counts.").assertIsEnabled()
+        // The same while the user has paused the app.
+        board.state.value = board.state.value.copy(link = Link.Paused(SampleBoard.now))
         text("Nothing can be changed while Home is not connected.").assertIsDisplayed()
         inMenu("Never counts.").assertIsNotEnabled()
         inMenu("Work without an end.").performScrollTo().assertIsNotEnabled()
