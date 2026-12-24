@@ -492,7 +492,8 @@ Seen on macOS 27.3, 2026-12-23, with a small AppKit app:
 Seen on macOS 27.3 with Qt 6.10.3, for [Stay on Top](design.md#the-toolbar).
 
 - **`Qt::WindowStaysOnTopHint` puts a window at the level of modal panels,** above the Screenshot controls too. So the level is set on the `NSWindow` itself, to `NSFloatingWindowLevel`.
-- **That level is lost** each time that the window shows, as Qt sets the usual one after the Show event, and after full screen, where AppKit does. Qt's change of the window's state comes before the end of full screen, so `NSWindowDidExitFullScreenNotification` is what to wait for.
+- **Qt sets the usual level again whenever it sets a window's flags.** It does so after the Show event, and each time that a `QToolBar` in the one area with the title bar is laid out: about a second after the start, and with every resize. So High Raven follows the window's `level` with key-value observing, and sets its own again at once. That does not change which window is in front.
+- **Full screen has the usual level,** and AppKit leaves it on the window afterwards. Qt's change of the window's state comes before the end of full screen, so `NSWindowDidExitFullScreenNotification` is what to wait for.
 - **A modal dialog** goes to the level of its window, or it would open under it.
 
 ## Qt
