@@ -830,11 +830,11 @@ void Board::changeAttention(const QString &id, Member &found, const AttentionRow
     const std::optional<StatusNews> news = statusNews(session);
     const auto isNewsTold = [&] { return news && noticeWay(found, news->kind) == NoticeWay::Tell; };
     const QList<Wait> toldBefore = untoldWaits(found, now);
-    // Also those of one that is stale as soon as I do not keep it any more.
-    QList<Wait> seen = openUntold(found, now);
+    const QList<Wait> openBefore = openUntold(found, now);
     const bool wasNewsTold = isNewsTold();
     const bool wasKept = isKept(found);
 
+    QList<Wait> seen;
     QList<qint64> handled;
     Time unarchivedAt = found.unarchivedAt;
     found.attention = next;
@@ -850,17 +850,16 @@ void Board::changeAttention(const QString &id, Member &found, const AttentionRow
             unarchivedAt = now;
             m_store.setArchived(id, false, unarchivedAt);
         }
+        // Kept from now on, it is not stale any more, and what it waited for then is old news.
+        seen = openUntold(found, now);
+        seen.removeIf([&](const Wait &wait) { return openBefore.contains(wait); });
         if (isNewLevel) {
+            // Also of one that is stale as soon as I do not keep it any more.
             const QList<Wait> toldAfter = untoldWaits(found, now);
-            const QList<Wait> openNow = openUntold(found, now);
-            for (const Wait &wait : openNow) {
-                if (!seen.contains(wait))
+            for (const Wait &wait : openBefore) {
+                if (!toldBefore.contains(wait) || !toldAfter.contains(wait))
                     seen.append(wait);
             }
-            seen.removeIf([&](const Wait &wait) {
-                return toldBefore.contains(wait) && toldAfter.contains(wait);
-            });
-            storeTold(id, seen);
             if (news && !(wasNewsTold && isNewsTold()))
                 m_toldStatuses.remember(id, news->kind, news->subject, now);
             const bool leavesOutOpen = levelOf(found).leavesOutOpen();
@@ -873,13 +872,13 @@ void Board::changeAttention(const QString &id, Member &found, const AttentionRow
             }
             handled = m_store.handleNotices(silenced);
         }
+        storeTold(id, seen);
         transaction.commit();
     } catch (...) {
         found.attention = old;
         throw;
     }
-    if (isNewLevel)
-        countAsTold(found, seen);
+    countAsTold(found, seen);
     found.unarchivedAt = unarchivedAt;
     found.stale = isStale(found, now);
     emit sessionsChanged({id});

@@ -162,6 +162,7 @@ private slots:
     void isNotStaleWhileItRests();
     void switchesAreSetByName();
     void aSwitchKeepsIt();
+    void aSwitchBringsUpNothingOld();
     void makesNoMarkYet();
 };
 
@@ -948,6 +949,20 @@ void AttentionTest::aSwitchKeepsIt()
     QVERIFY(sessionOf(board, plain).archived);
     QVERIFY(board->isKept(pinned.key()) && !board->isKept(plain.key()));
     QVERIFY(!board->isKept(u"claude:none"_s));
+}
+
+// Its question went stale before anybody was told, as while the collector was off.
+void AttentionTest::aSwitchBringsUpNothingOld()
+{
+    TestBoard board;
+    board.startOver(ownTable());
+    Script s(u"s1"_s);
+    board->apply({s.turn(kNoon), s.ask(kNoon, u"May I?"_s)});
+    board.setTime(kNoon + 13h);
+    board->setSwitches(s.key(), {{u"pinned"_s, true}});
+    QVERIFY(!sessionOf(board, s).stale && dependsOnMe(sessionOf(board, s)));
+    tickAt(board, kNoon + 13h + 1min);
+    QCOMPARE(kindsIn(board), QStringList());
 }
 
 // A primary of an older version would not know them.
