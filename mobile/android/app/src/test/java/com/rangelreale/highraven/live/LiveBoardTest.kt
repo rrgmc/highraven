@@ -39,11 +39,14 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import mockwebserver3.MockResponse
+import mockwebserver3.SocketEffect
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -78,13 +81,17 @@ class LiveBoardTest {
         closing.forEach { it.close() }
     }
 
-    private fun board(wait: Duration = 20.milliseconds, silence: Duration = 40.seconds) = LiveBoard(
+    private fun board(
+        wait: Duration = 20.milliseconds,
+        silence: Duration = 40.seconds,
+        followAgain: Duration = 15.seconds,
+    ) = LiveBoard(
         scope,
         list,
         copies,
         network,
         { mayReach },
-        LiveBoard.Timing(firstWait = wait, lastWait = wait, silence = silence),
+        LiveBoard.Timing(firstWait = wait, lastWait = wait, followAgain = followAgain, silence = silence),
     )
 
     private suspend fun pair(with: FakeCollector = collector, addresses: List<Address> = listOf(with.address)) =
@@ -386,6 +393,59 @@ class LiveBoardTest {
         val state = next.state.waitFor { (it.link as? Link.Trying)?.trouble == Trouble.NoAnswer }
         assertEquals("One", state.data.sessions.single().title)
         assertEquals(left.dataAt?.toEpochMilli(), state.dataAt?.toEpochMilli())
+    }
+
+    @Test
+    fun saysAgainThatItFollowsUntilThereIsAnAnswer() = test {
+        pair()
+        collector.followingAnswers += MockResponse.Builder().onResponseStart(SocketEffect.ShutdownConnection).build()
+        collector.followingAnswers += refusal(503, "stopping")
+        val board = board(followAgain = 20.milliseconds)
+        board.setLookedAt(true)
+        connected(board)
+        waitUntil("it is told a third time") { collector.following.size == 3 }
+        delay(300.milliseconds)
+        assertEquals(listOf("true", "true", "true"), collector.following.toList())
+    }
+
+    @Test
+    fun aRefusalToBeFollowedIsNotAskedAgain() = test {
+        pair()
+        val board = board(followAgain = 20.milliseconds)
+        board.setLookedAt(true)
+        var stream: FakeStream? = null
+        for ((count, status) in listOf(400, 403, 404, 409).withIndex()) {
+            collector.followingAnswers += refusal(status, "no")
+            stream?.end()
+            stream = connected(board)
+            waitUntil("it follows") { collector.following.size == count + 1 }
+            delay(300.milliseconds)
+            assertEquals("after $status", count + 1, collector.following.size)
+        }
+    }
+
+    @Test
+    fun saysItNoMoreOnceTheStreamOrTheLookIsOver() = test {
+        pair()
+        repeat(100) { collector.followingAnswers += refusal(503, "stopping") }
+        val board = board(followAgain = 500.milliseconds)
+        board.setLookedAt(true)
+        val first = connected(board)
+        waitUntil("it follows") { collector.following.isNotEmpty() }
+        first.end()
+        val second = nextStream()
+        val before = collector.following.size
+        delay(800.milliseconds)
+        assertEquals(before, collector.following.size)
+
+        second.event("reset")
+        board.state.waitFor { it.isLive }
+        waitUntil("it follows again") { collector.following.size > before }
+        board.setLookedAt(false)
+        waitUntil("it says that it does not follow any more") { collector.following.last() == "false" }
+        val after = collector.following.size
+        delay(800.milliseconds)
+        assertEquals(after, collector.following.size)
     }
 
     @Test
