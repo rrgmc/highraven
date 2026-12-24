@@ -101,6 +101,7 @@ qint64 MachineStore::add(const Row &row)
 void MachineStore::remove(qint64 id, Time now)
 {
     m_store.run(u"UPDATE machines SET removed_at = ? WHERE id = ?"_s, {timeToText(now), id});
+    m_store.run(u"DELETE FROM usage_readings WHERE machine = ?"_s, {id});
 }
 
 void MachineStore::setLastHeard(qint64 id, Time time)

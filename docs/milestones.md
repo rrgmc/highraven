@@ -305,22 +305,56 @@ Native viewers for Android and iOS. The design and its steps, V0 to V5, are in [
 
 ## M13 Account usage
 
-How much of each account's plan is used, and when each limit starts again, beside the sessions that use it. A proposal, to design when its turn comes:
+How much of each account's plan is used, and when each limit starts again, beside the sessions that use it. **Designed and agreed** on 2026-12-24, and being built. Decided then: Codex is asked through its app server, reading is on from the start with 10 minutes between two calls, and the phone apps come [later](#later). The parts:
 
-- **Claude:** the watcher asks `claude -p "/usage"` for each config folder that has our hooks ([what it answers](claude-code.md#the-plans-limits)). It costs no tokens, but takes seconds, so it runs in the background, on a timer and only while that account has sessions. The answer is text for people: what cannot be read is shown as unknown, never as 0 or as the last value.
-- **Codex:** the limits are in the [transcript](codex.md#tokens) that the watcher reads already, so they are as old as the last reply. When no session of Codex runs, the newest session files on disk still have the last reading.
-- **Antigravity:** its command line answers `agy usage --json`, with groups of models that each have a 5-hour and a weekly limit, what is left of it and when it starts again. Not tried here: it is what [Coral](https://github.com/subgentic/coral/blob/main/coral-go/internal/quota/agy.go) reads (December 2026). By its notes each call asks Antigravity's servers, so it reads every 5 minutes at most, and a limit of which nothing is used can come without a time.
-- **Other agents** show nothing until their adapter finds a source.
-- **Neutral, like the events:** a reading has the agent, the account, the time it was taken, and a list of limits, each with a name, the percentage used and when it starts again. Agents and plans differ in how many limits they have and how long those last, so none is built in.
-- **An old reading is never shown as the present one.** Once a limit's time to start again has passed, its percentage belongs to the time before, and is left out. A reading older than 30 minutes is marked as old. Both are Coral's rules.
-- **What leaves the machine** is that and nothing else. Claude's answer also names skills, subagents, plugins and MCP servers: those stay. The list in [Security and privacy](design.md#security-and-privacy) changes with it.
-- **One account on several machines** is one entry, with the newest reading. [The account's ID](watcher.md#accounts) says that it is the same one, for Claude.
-- **The UI:** a panel with a bar for each limit, when it starts again, and the age of the reading.
-- **Not the saved login.** Asking Anthropic directly with Claude Code's own token is ruled out: its [terms](https://code.claude.com/docs/en/legal-and-compliance) do not let other programs handle those credentials.
+| Part | Where |
+|---|---|
+| The reading, the requests and the stream | [protocol.md](protocol.md#account-usage) |
+| Asking the agents, and when | [watcher.md](watcher.md#account-usage) |
+| What is kept, and one account on several machines | [collector.md](collector.md#account-usage) |
+| The panel | [design.md](design.md#account-usage) |
+| What leaves the machine | [design.md](design.md#security-and-privacy) |
 
-To check first: what `agy usage --json` answers, an account with a 5-hour limit, a second config folder, an API key instead of a plan, macOS, how the text changes with the system's language, and that the call leaves no session behind.
+What it rests on:
 
-Later, perhaps: a notice when a limit is nearly used up, and [one when it is over](ideas.md#a-notice-when-a-limit-is-over).
+- **Neutral, like the events.** Agents and plans differ in how many limits they have and how long those last, so none is built in.
+- **An old reading is never shown as the present one,** and what cannot be read is unknown, never 0 or the last value. The rules for age are those of [Coral](https://github.com/subgentic/coral/blob/main/coral-go/internal/quota/agy.go), which reads the same limits.
+- **Not the saved login.** Asking Anthropic directly with Claude Code's own token is ruled out: its [terms](https://code.claude.com/docs/en/legal-and-compliance) do not let other programs handle those credentials. The watcher runs the agents' own programs.
+- **Codex is asked through its app server,** and not read from the transcript as first proposed. The transcript is as old as the last reply, and a Mac that is signed in had none at all. The app server answers in 1.4 s, without a session or tokens, and the watcher asks it about hooks already.
+
+### What was checked
+
+On macOS 27.3, on 2026-12-24. The answers are in the agents' documents:
+
+| Check | |
+|---|---|
+| what `agy usage --json` answers | [done](antigravity.md#the-plans-limits) |
+| an account with a 5-hour limit | [done](claude-code.md#the-plans-limits) with nothing used. Open: how the line reads when some of it is used. It shows by itself once that account works, so step 3 looks at it |
+| a second config folder | [done](claude-code.md#accounts): each has its own account, and the usual folder must not be named |
+| macOS | done for all three agents |
+| the system's language | [done](claude-code.md#the-plans-limits) with the variables and Claude Code's own setting, which change nothing. Open: a Windows in another language |
+| that no session is left behind | [done](claude-code.md#the-plans-limits), in Claude's own files and by which hooks run |
+| an API key instead of a plan | open. A folder that nobody is signed in to has no line of a limit, and a key is expected to read the same. To check it, sign in a new config folder with a key (`CLAUDE_CONFIG_DIR=<new folder> claude`, then `/login`) and run the call for that folder |
+| a paid plan of Codex, with two limits | open: it needs such an account |
+| Windows, for Codex and Antigravity | open: it needs a Windows computer |
+
+### Steps
+
+Each is a pull request into `next`, and the apps work after each.
+
+1. [x] **The reading:** `src/protocol/Usage`, with the rules for what is shown. Its cases are in the C++ test, since the phone apps have to run every file of `tests/cases`. Tests: a round trip, wrong and unknown fields, a limit whose time has passed, a reading that is old, one without a percentage, and each trouble.
+2. [x] **The collector:** the table, `POST` and `GET /usage`, and `usage` on the stream. Tests: a database of before is upgraded, each token gets what it may, the newest reading of two machines counts, a trouble does not hide a fresh reading of another machine, a clock that is ahead, a removed machine, and the limits on sizes.
+3. [ ] **The watcher:** the call and the reader of each agent, the timer, the sender, the setting with its place in the window, and `status`. Tests with invented answers: both wordings of Claude's time, no year around New Year, minutes, a zone, a line that is not known, no plan, an answer that is another command's, and that nothing after the limits is sent or logged. With a stand-in for the programs and [time that the test moves](../CLAUDE.md): only accounts in use are asked, one call at a time, one that hangs is ended, the pause after a failure doubles, an account that changed gets no reading of the one before, and an older collector's 404. Then by hand, a day on the Mac with real accounts.
+4. [ ] **The panel,** with its settings, its samples for `highraven_pictures`, and the changelog. Tests: wide and narrow, light and dark, an old reading, one whose time has passed while the panel is open, each trouble, an older collector, and the filters.
+5. [ ] **The documents** say what there is, without "planned", and `untested.d/` what Windows and Linux should look at.
+
+Done when the panel shows the accounts of the sessions that work now with the same numbers as the agents' own programs, no session comes of it on the board or in Claude Code's list, and a computer that nobody uses starts no agent's program.
+
+### Later
+
+- **The phone apps:** a view of this type on both. The cases of `tst_usage` then move to `tests/cases`.
+- **A notice** when a limit is nearly used up, and [one when it is over](ideas.md#a-notice-when-a-limit-is-over).
+- **One entry for a Codex or Antigravity account on several machines.** Codex's answer has an account ID that could say so.
 
 ## M14 One app
 

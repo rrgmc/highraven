@@ -102,6 +102,7 @@ private:
         bool notices = true;
         bool categories = false;
         bool looks = false;
+        bool usage = false;
         bool activity = false;
         bool forges = false;
         bool settings = false;
@@ -121,8 +122,8 @@ private:
         bool hearsWaiting() const { return kind == Kind::Notices && isViewer; }
         bool hasNews() const
         {
-            return reset || notices || categories || looks || activity || forges || settings ||
-                   forgeAccess || successors || waiting || !sessions.isEmpty();
+            return reset || notices || categories || looks || usage || activity || forges ||
+                   settings || forgeAccess || successors || waiting || !sessions.isEmpty();
         }
     };
     using Clients = std::vector<std::shared_ptr<Client>>;
