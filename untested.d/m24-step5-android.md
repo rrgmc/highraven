@@ -1,0 +1,4 @@
+- android: the pages, the form and the preview were drawn only by Robolectric, as this Mac has no emulator. Look at **Session layouts**, a layout of your own, a built-in one, and **Layout** in a view's form.
+- manual: the update of an installed app that has views with switches turned off, symbols for the whole app, and symbols for one view. Every list must look as before. The tests check it with invented files alone.
+- manual: TalkBack on **Session layouts**, on the page of a layout and on its preview, and "Session layout…" among the actions of a tab. Only the texts were checked.
+- manual: the page of a layout on a real phone: whether a third of the height is enough for the preview, and how it scrolls with large text, sideways and in a split screen.

@@ -68,10 +68,8 @@ A **view** is a tab with one panel: a name, a [panel type](design.md#panel-types
 - The filter, grouping and order mean exactly what they do on the [desktop](design.md#panel-settings), with the same form: a tap goes from "any" to "only this" to "not this".
 - **A new view** has the desktop's default settings and its type's name, unless one writes another, and its form opens. Now and "By project" do not come back by themselves after they were deleted.
 - **A change counts at once and is kept.** The form says how many sessions it lets through, as the list is behind it.
-- **[Session layouts](milestones.md#m24-session-layouts-on-phones-and-tablets) are planned** to take the place of the switches below, for each part of a session's line and for the symbols. The apps draw each [row](#a-sessions-row) by one already, which they work out from the switches of its view, so the lists look as they did. A view keeps the `layout` that it names, and nothing uses that yet.
-- **The form has every setting of the desktop's,** in the same tabs, with a switch for each part of a session's line in place of the [session layouts](design.md#session-layouts), but "Ignore the dashboard's filter": there are no dashboards here, and no [quick filters](design.md#quick-filters) either.
-- **The title is always on a line of its own,** under the status, so there is no switch for it. A stored `title_below`, from the desktop before it had [session layouts](design.md#session-layouts), is kept.
-- **The agent state and the work status can be symbols alone** in the lists, as on the [desktop](design.md#a-sessions-line): a coloured circle and a coloured square, each with a switch, off at first, in **Agent state and work status** below the collectors. A view can have its own choice for each, under **View** in its form: as in the whole app, a label, or the symbol. It is stored under `state_as_circle` and `status_as_square`, and only when it was chosen for the view. A phone has no tooltips, so TalkBack says the label, and a session's details have it in words.
+- **How the sessions look** in a view of the sessions is a [session layout](#session-layouts), which several views can share. The view chooses it under **View** in its form, or in the menu of its tab.
+- **The form has every setting of the desktop's,** in the same tabs, but "Ignore the dashboard's filter": there are no dashboards here, and no [quick filters](design.md#quick-filters) either.
 - **The names are the desktop's:** [**Agent state** and **Work status**](design.md#panel-settings), in the form, the groups and the order. The form's first tab is **Agent and work**.
 - **"Archived" is among the states** in the form of a sessions view, and left out at first. A tap shows archived sessions with the others, the next only them and those in the other states that are asked for, and the next leaves them out. The settings say it as the desktop's do (`archived`, `archived_only`). An app from before `archived_only` shows them with the others.
 - **In the form,** a value that was chosen and that nothing has now has a broken outline, and stays until it is let go of. The values are those from when the form opened, so that none moves under the finger.
@@ -82,6 +80,28 @@ A **view** is a tab with one panel: a name, a [panel type](design.md#panel-types
 - **Each type has the settings that it has on the desktop:** sessions have a filter, groups and an order, activity and notifications a filter, and hours a filter and what counts as time.
 - A type that this version does not know shows as unknown, and keeps its settings.
 - **Hours** shows one day, as the [desktop's panel](design.md#panel-types) does: today at each start, with the days before it one by one or from a list. Below its name is the day's sum, and each hour has a line per session. A tap on a session opens it, and one on an hour tells all its times, which the desktop has in tooltips. On iOS they unfold in the list, below each session. The day and its hours are the collector's, told by the phone's own clock, so an hour that is on another date here says which. It asks again as the desktop does, and only while it shows. The search leaves it alone, and it says so.
+
+### Session layouts
+
+A layout says which parts of a session show in a list, and how, as [on the desktop](design.md#session-layouts). [What a layout says](milestones.md#what-a-layout-says-there) has every choice, and [the built-in ones](#what-the-built-in-layouts-show) are below.
+
+- **A view follows the default layout** until it chooses one, and so does a view whose layout is gone. **Default (Full)** names the one that it follows now. Below the choice, the form shows the preview of the layout.
+- **The page Session layouts** is below the collectors, and **Edit layouts…** in the form leads there too. It adds, duplicates, renames and deletes layouts, and sets the default. Each says how many views use it, and the ones that follow the default count for the default layout. Deleting asks first, and the views of the deleted one follow the default then. When it was the default itself, Full takes its place.
+- **The page of a layout** has its name, a preview and the choices, in three sections: title and rows, pills and numbers, work and branches. A change counts at once, in every view that uses the layout. A built-in one shows only its preview and **Duplicate**.
+- **The preview** stays at the top, in about a third of the height. With large text, or on a phone held sideways, it scrolls with the choices. Its rows are those of the real list, with invented sessions, and nothing in them can be tapped.
+- **The branches** are one choice: one line, at most 1 to 5, or hidden. A layout with a larger number shows five and keeps its number until another is chosen. So does one with "all", and one with the bar of the context size, which shows as a number.
+- **The checks** cannot be chosen while the pull requests are hidden, as they show only beside them.
+- **The title is always on a line of its own,** so there is no choice for it.
+- **TalkBack and VoiceOver** say the full name of a symbol or an icon, as a phone has no tooltips. A session's details have it in words.
+
+**The file** is `layouts.json` beside `views.json`, in [the desktop's format](design.md#the-file), on this device alone. A file that a newer version made is never written over: changes last until the app ends. A broken one is set aside as `layouts.json.broken`, at the first change. Until then the lists look as in Full.
+
+**The switches of before** are converted once, at the first start of a version with layouts, so that every list looks as it did. [What becomes of them](milestones.md#where-they-are-kept) is in the milestone.
+
+- **The layouts are written first,** then the views, then `"converted": true` in `layouts.json`. An app that ends in between goes on at its next start: it finds the layouts that it made by their choices, and makes none twice.
+- **Nothing is converted or written** while one of the two files is damaged or from a newer version. The app tries again at each start.
+- **A new installation** starts as converted, with Full as the default.
+- **The old keys stay** where they were, for an older version: `state_as_circle`, `status_as_square` and the switches in a view, and the first two in `settings.json`. What such a version changes later does not come back into the layouts, and a view that it adds follows the default.
 
 ### The view Now
 
@@ -145,14 +165,14 @@ Built on iOS:
 
 ### A session's row
 
-What the [desktop's row](design.md#a-sessions-line) has, in the order of its narrow form. The third of these is at the end of the first line, before the age, where all of it fits there, which is most often with [symbols](#views) in place of labels or pills without a text:
+What the [desktop's row](design.md#a-sessions-line) has, in the order of its narrow form. The third of these is at the end of the first line, before the age, where all of it fits there, which is most often with [symbols](#session-layouts) in place of labels or pills without a text:
 
 1. the status and the age, with [the second one](design.md#a-sessions-line) as a badge with an outline beside it, and below them the title, which so has the whole width. A guessed wait has a broken outline;
 2. [why it failed](design.md#a-sessions-line), when its agent says so, or the question, when the session waits on one, else [how far it is](protocol.md#progress) with a bar, the count and the step, else the summary, at most two lines, but up to four for a question that waits for me. The summary stays under what the session reported. This line and the last ones start with [the desktop's icon](design.md#a-sessions-line) for what they are about, but those of a question and of a failure are rings, not filled. A failure is red. No layout hides a failure or a question;
 3. the project, account and machine that the groups don't name, in this order, as pills in the desktop's colours and with its icons, the category, and the context size. A [layout](#what-the-built-in-layouts-show) can add the agent, whose pill says its short name, such as "claude";
 4. the most recent repository's pull request and checks, with "+2" for the others, or a line for each branch, up to a number of them. Then those with a problem come first, each with what is wrong ("#21 conflict"), and the last line ends with "+5 more", or in red "+5 more, 2 with a problem". [Old pull requests](design.md#a-sessions-line) are left out as they are there.
 
-- **What a row has comes from a [session layout](milestones.md#what-a-layout-says-there),** which its list works out once (`ListLook`), and not each row. Today it is the one that the switches of the view amount to.
+- **What a row has comes from a [session layout](milestones.md#what-a-layout-says-there),** the one of [its view](#session-layouts). Its list works it out once (`ListLook`), and not each row.
 - **Without its status,** a session shows its state in that place. With neither, what is left of the first line stays there, and the pills begin it. The line goes when nothing is left.
 - **The stripes and the highlight** of the last active session go by [the desktop's rules](design.md#a-sessions-line): the stripes start again in each group, and the highlight goes before them.
 - **To look at a layout** without a collector: on iOS start the app with `-sample now -layout compact`, or with a layout's choices in place of its ID (`-layout '{"stripes": true}'`). Android Studio shows `LayoutPreview`.
@@ -161,7 +181,7 @@ Possibly stuck, stale and failing checks show as they do there. There are no too
 
 ### What the built-in layouts show
 
-No view can choose one [yet](milestones.md#m24-session-layouts-on-phones-and-tablets). Their values were chosen on pictures of a busy day on a phone and a tablet, and `tests/cases/mobile/layouts.json` has them. What a list leaves out is in the details of the session.
+Their values were chosen on pictures of a busy day on a phone and a tablet, and `tests/cases/mobile/layouts.json` has them. What a list leaves out is in the details of the session.
 
 | Layout | For | What it shows |
 |---|---|---|
