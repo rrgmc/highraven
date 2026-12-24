@@ -13,15 +13,18 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onRoot
 import com.rangelreale.highraven.live.BoardState
 import com.rangelreale.highraven.live.SampleBoard
 import com.rangelreale.highraven.live.busy
+import com.rangelreale.highraven.meaning.AttentionChoices
 import com.rangelreale.highraven.meaning.GroupLevel
 import com.rangelreale.highraven.meaning.ListLook
 import com.rangelreale.highraven.meaning.RowGround
 import com.rangelreale.highraven.meaning.Session
+import com.rangelreale.highraven.meaning.SessionAttention
 import com.rangelreale.highraven.meaning.SessionListSettings
 import com.rangelreale.highraven.meaning.SessionLook
 import com.rangelreale.highraven.meaning.SessionLook.Field
@@ -30,6 +33,7 @@ import com.rangelreale.highraven.meaning.SessionOrder
 import com.rangelreale.highraven.meaning.SessionSearch
 import com.rangelreale.highraven.meaning.SessionStatus
 import com.rangelreale.highraven.meaning.StatusKind
+import com.rangelreale.highraven.sampleAttention
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
@@ -52,6 +56,7 @@ class SessionRowTest {
 
     private var session by mutableStateOf(sample("claude:search"))
     private var list by mutableStateOf(ListLook())
+    private var attention by mutableStateOf(AttentionChoices())
     private var ground by mutableStateOf<RowGround?>(null)
     private var isShown = false
 
@@ -81,7 +86,7 @@ class SessionRowTest {
         list = how
         if (!isShown) {
             compose.setContent {
-                CompositionLocalProvider(LocalClock provides { SampleBoard.now }) {
+                CompositionLocalProvider(LocalClock provides { SampleBoard.now }, LocalAttention provides attention) {
                     HighRavenTheme { Column { SessionRow(session, list, SampleBoard.now, {}, ground = ground) } }
                 }
             }
@@ -248,6 +253,95 @@ class SessionRowTest {
             show(sample("claude:search"), look)
             assertTrue(isAmber())
         }
+    }
+
+    private fun held(id: String, counts: Boolean, dimmed: Boolean, note: String = "") =
+        sample(id).copy(attention = SessionAttention("held", note, SampleBoard.now.minusSeconds(7200), counts, dimmed))
+
+    @Test
+    fun theLevelTheNoteAndTheSwitchesAreSaid() {
+        attention = sampleAttention
+        val one = held("claude:keys", counts = false, dimmed = false, note = "waits for the design team").copy(switches = listOf("endless", "starred"))
+        val text = said(one, ListLook())
+        has(text, "Attention: On Hold for 2 hours", "Note: waits for the design team", "Marked as Ongoing", "Marked as Starred")
+        // In place of what the agent wrote, and below what it asks or works on.
+        hasNot(text, "Seven apps use")
+        has(said(held("claude:search", counts = true, dimmed = false, note = "The vendor"), ListLook()), "Should the search also look", "Note: The vendor")
+        has(said(held("claude:tests", counts = true, dimmed = false, note = "The vendor"), ListLook()), "Share the database", "Note: The vendor")
+        // A layout without summaries has no line for it, and TalkBack still says it.
+        val bare = said(one, ListLook(hidesAll))
+        has(bare, "Attention: On Hold for 2 hours: waits for the design team", "Marked as Ongoing")
+        hasNot(bare, "Note:")
+        // The default level says nothing, and one that is not in the list goes by its ID.
+        hasNot(said(sample("claude:keys"), ListLook()), "Attention:", "Marked as")
+        has(said(one.copy(attention = SessionAttention("next_week"), switches = listOf("very_old")), ListLook()), "Attention: Next week", "Marked as Very old")
+        // Before the list is loaded, as from an older copy.
+        attention = AttentionChoices()
+        has(said(one, ListLook()), "Attention: Held for 2 hours", "Marked as Endless")
+    }
+
+    /** One that this version does not have, or that is not in the list, is a flag. */
+    @Test
+    fun everyLevelHasItsIconAndAnUnknownOneIsAFlag() {
+        attention = sampleAttention
+        fun picture(): List<Int> {
+            val node = compose.onNode(hasContentDescription("Attention", substring = true), useUnmergedTree = true)
+            val shown = node.captureToImage().asAndroidBitmap().copy(Bitmap.Config.ARGB_8888, false)
+            return (0 until shown.width).flatMap { x -> (0 until shown.height).map { shown.getPixel(x, it) } }
+        }
+        fun pictureOf(level: String): List<Int> {
+            show(sample("claude:keys").copy(attention = SessionAttention(level)), ListLook(hidesAll))
+            return picture()
+        }
+        val flag = pictureOf("next_week")
+        assertTrue(flag.distinct().size > 1)
+        // The icon set is read in the background, and until then each is a flag.
+        pictureOf("first")
+        compose.waitUntil(30_000) { picture() != flag }
+        val known = listOf("first", "held", "quiet").map { pictureOf(it) }
+        assertEquals("each has its own", 4, (known + listOf(flag)).distinct().size)
+        assertEquals(flag, pictureOf("later_on"))
+    }
+
+    @Test
+    fun aDimmedOneThatWasActiveLastIsHighlightedToo() {
+        attention = sampleAttention
+        val dimmed = held("claude:keys", counts = false, dimmed = true)
+        fun ground(one: Session, latest: Boolean): Int {
+            ground = RowGround(isLatest = latest)
+            show(one, ListLook(hidesAll))
+            return picture().let { it.getPixel(it.width / 2, 4) }
+        }
+        assertNotEquals(ground(dimmed, latest = false), ground(dimmed, latest = true))
+        assertEquals(ground(sample("claude:keys"), latest = true), ground(dimmed, latest = true))
+    }
+
+    /** What a level leaves out does not stand out: no edge, no strong badge, and grey where the row is dimmed. */
+    @Test
+    fun oneThatIsLeftOutIsQuiet() {
+        attention = sampleAttention
+        val amber = 0xFFD97706.toInt()
+        val red = 0xFFDC2626.toInt()
+        fun hasColour(colour: Int, one: Session, look: SessionLook = hidesAll): Boolean {
+            show(one, ListLook(look))
+            return picture().let { shown -> (0 until shown.width).any { x -> (0 until shown.height).any { shown.getPixel(x, it) == colour } } }
+        }
+        for (status in listOf(Mark.Symbol, Mark.Hidden)) {
+            val look = hidesAll.copy(state = Mark.Symbol, status = status)
+            assertFalse(hasColour(amber, held("claude:search", counts = false, dimmed = false), look))
+            assertTrue("a new question", hasColour(amber, held("claude:search", counts = true, dimmed = false), look))
+        }
+        val failed = held("claude:export", counts = false, dimmed = true)
+        assertTrue(hasColour(red, failed.copy(attention = null)))
+        assertFalse(hasColour(red, failed))
+        // A blocked pull request keeps its edge, unless the session is out of my way.
+        fun edge(one: Session): Int {
+            show(one, ListLook(hidesAll))
+            return picture().getPixel(1, 30)
+        }
+        assertEquals(red, edge(held("claude:keys", counts = false, dimmed = false)))
+        assertEquals(red, edge(held("claude:keys", counts = true, dimmed = true)))
+        assertNotEquals(red, edge(held("claude:keys", counts = false, dimmed = true)))
     }
 
     private fun picture(): Bitmap = compose.onRoot().captureToImage().asAndroidBitmap().copy(Bitmap.Config.ARGB_8888, false)

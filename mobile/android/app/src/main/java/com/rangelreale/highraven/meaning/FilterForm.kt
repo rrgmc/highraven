@@ -13,6 +13,10 @@ enum class FilterField(
 ) {
     State({ it.state }, { filter, field -> filter.copy(state = field) }),
     Status({ it.status }, { filter, field -> filter.copy(status = field) }),
+    Attention({ it.attention }, { filter, field -> filter.copy(attention = field) }),
+
+    /** The desktop's "Marked as". */
+    Switches({ it.switches }, { filter, field -> filter.copy(switches = field) }),
     Category({ it.category }, { filter, field -> filter.copy(category = field) }),
     Project({ it.project }, { filter, field -> filter.copy(project = field) }),
     Machine({ it.machine }, { filter, field -> filter.copy(machine = field) }),
@@ -23,7 +27,7 @@ enum class FilterField(
     /** Whether one button stands for both. */
     internal fun isSame(a: String, b: String): Boolean = when (this) {
         // Matched whatever their case, as each collector has its own.
-        Category -> a.equals(b, ignoreCase = true)
+        Category, Attention, Switches -> a.equals(b, ignoreCase = true)
         // Ready and idle read as one.
         State -> a == b || setOf(a, b) == setOf(SessionState.Ready.wire, SessionState.Idle.wire)
         else -> a == b
@@ -93,12 +97,20 @@ data class FilterValues(private val known: Map<FilterField, List<String>>) {
         return values
     }
 
-    /** The agent only counts once there are several. */
-    fun offers(field: FilterField, filter: SessionFilter): Boolean =
-        field != FilterField.Agent || known.getValue(field).size > 1 || field.of(filter) != SessionFilter.Field()
+    fun offers(field: FilterField, filter: SessionFilter): Boolean = field.of(filter) != SessionFilter.Field() || when (field) {
+        // It only counts once there are several.
+        FilterField.Agent -> known.getValue(field).size > 1
+        // An older collector has none.
+        FilterField.Attention, FilterField.Switches -> known.getValue(field).isNotEmpty()
+        else -> true
+    }
 
     companion object {
-        fun from(sessions: Collection<Session>, categories: Categories): FilterValues {
+        fun from(
+            sessions: Collection<Session>,
+            categories: Categories,
+            attention: AttentionChoices = AttentionChoices(),
+        ): FilterValues {
             val byLetters = Collator.getInstance()
             fun values(of: (Session) -> String) =
                 sessions.map(of).distinct().sortedWith(compareBy<String, String>(byLetters) { it }.thenBy { it })
@@ -107,6 +119,9 @@ data class FilterValues(private val known: Map<FilterField, List<String>>) {
                     // Idle takes a finished turn too.
                     FilterField.State to (SessionState.entries - SessionState.Ready).sortedBy(::stateRank).map { it.wire },
                     FilterField.Status to StatusKind.entries.map { it.wire },
+                    // A session says nothing of the default level, so the filter calls it "".
+                    FilterField.Attention to attention.levels.map { if (it.isDefault) "" else it.id },
+                    FilterField.Switches to attention.switches.map { it.id },
                     FilterField.Category to categories.categories.map { it.name } + "",
                     FilterField.Project to values(Session::project),
                     FilterField.Machine to values(Session::machine),
@@ -126,8 +141,12 @@ fun Categories.missingFrom(filter: SessionFilter): List<String> =
 fun filterAges(current: Duration): List<Duration> =
     (listOf(0L, 1, 4, 24, 3 * 24, 7 * 24, 30 * 24).map(Duration::ofHours) + current).distinct().sorted()
 
-/** What the level at [depth] can be: what those outside it do not have. */
-fun levelsAt(group: List<GroupLevel>, depth: Int): List<GroupLevel> = GroupLevel.entries - group.take(depth).toSet()
+/**
+ * What the level at [depth] can be: what those outside it do not have. By attention only where the
+ * collector has levels, or where the groups go by it already.
+ */
+fun levelsAt(group: List<GroupLevel>, depth: Int, hasAttention: Boolean): List<GroupLevel> =
+    GroupLevel.entries.filter { it != GroupLevel.Attention || hasAttention || it in group } - group.take(depth).toSet()
 
 /** With [level] at [depth], from where it was further in. Null ends the groups there. */
 fun withLevel(group: List<GroupLevel>, depth: Int, level: GroupLevel?): List<GroupLevel> =

@@ -98,6 +98,20 @@
     <string name="set_aside_text">For later: it no longer counts as one that needs you, until it asks something new.</string>
     <string name="take_back">Take back</string>
     <string name="take_back_text">It counts again as one that needs you.</string>
+    <string name="attention_choose">Attention…</string>
+    <string name="attention_title">Attention</string>
+    <string name="attention_scope">How much this session may disturb you. Nothing is sent to its agent.</string>
+    <string name="attention_note">Note…</string>
+    <string name="attention_note_text">One line on why, which shows in the session\'s row.</string>
+    <string name="attention_note_title">Note</string>
+    <string name="attention_note_hint">Such as: waits for the design team</string>
+    <string name="attention_note_length" tools:ignore="PluralsCandidate">%1$d of %2$d characters</string>
+    <string name="attention_note_clear">Clear the note</string>
+    <string name="attention_note_save">Save</string>
+    <string name="attention_no_level">Its level has ended, and only a level has a note.</string>
+    <string name="attention_spoken">Attention: %s</string>
+    <string name="attention_note_spoken">Note: %s</string>
+    <string name="marked_spoken">Marked as %s</string>
     <string name="category_choose">Category…</string>
     <string name="category_title">Category of this session</string>
     <string name="category_scope">For this session alone. A project\'s default is chosen on a computer.</string>
@@ -108,10 +122,19 @@
     <string name="setting_aside">Setting aside…</string>
     <string name="taking_back">Taking back…</string>
     <string name="setting_category">Setting the category…</string>
+    <string name="setting_level">Setting the level…</string>
+    <string name="setting_note">Changing the note…</string>
+    <string name="setting_switch">Marking the session…</string>
+    <string name="clearing_switch">Removing the mark…</string>
     <string name="archived_done">Archived: %s</string>
     <string name="unarchived_done">Unarchived: %s</string>
     <string name="aside_done">Set aside: %s</string>
     <string name="taken_back_done">Taken back: %s</string>
+    <string name="level_done">%1$s: %2$s</string>
+    <string name="note_done">Note saved: %s</string>
+    <string name="note_removed_done">Note removed: %s</string>
+    <string name="switch_on_done">Marked as %1$s: %2$s</string>
+    <string name="switch_off_done">No longer marked as %1$s: %2$s</string>
     <string name="category_done">Category %1$s: %2$s</string>
     <string name="category_none_done">No category: %s</string>
     <string name="category_default_done">The project\'s category: %s</string>
@@ -240,6 +263,8 @@
     <string name="choice_not_next">Filter by it no more</string>
     <string name="field_state">Agent state</string>
     <string name="field_status">Work status</string>
+    <string name="field_attention">Attention</string>
+    <string name="field_switches">Marked as</string>
     <string name="field_category">Category</string>
     <string name="field_project">Project</string>
     <string name="field_machine">Machine</string>
@@ -358,6 +383,7 @@
     <string name="ask_meanwhile">Asks you</string>
     <string name="ask_aside">Set aside for later</string>
     <string name="ask_aside_text">It counts again when it asks something new.</string>
+    <string name="ask_left_out">Its level leaves it out, so it does not count as one that needs you.</string>
     <string name="ask_error">Its turn failed</string>
     <string name="ask_can_wait">This can wait: its work goes on meanwhile.</string>
     <string name="ask_answer_there">Answer it where the session runs.</string>
@@ -544,7 +570,7 @@
 
     <!-- The notifications, and the service for them. The first six are in the system's settings too -->
     <string name="channel_waits">Waits for you</string>
-    <string name="channel_waits_about">A session asks something, has an error, or may be stuck.</string>
+    <string name="channel_waits_about">A session asks something, has an error, may be stuck, or finished a turn that you wait for.</string>
     <string name="channel_pulls">Pull requests</string>
     <string name="channel_pulls_about">A pull request of a session is blocked, ready to merge or merged.</string>
     <string name="channel_lost">Connection lost</string>

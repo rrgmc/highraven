@@ -52,14 +52,16 @@ import com.rangelreale.highraven.live.SampleBoard
 import com.rangelreale.highraven.live.busy
 import com.rangelreale.highraven.meaning.GroupLevel
 import com.rangelreale.highraven.meaning.Session
+import com.rangelreale.highraven.meaning.SessionAttention
 import com.rangelreale.highraven.meaning.SessionFilter
-import com.rangelreale.highraven.meaning.SessionListSettings
 import com.rangelreale.highraven.meaning.SessionLayouts
+import com.rangelreale.highraven.meaning.SessionListSettings
 import com.rangelreale.highraven.meaning.SessionLook
 import com.rangelreale.highraven.meaning.SessionOrder
 import com.rangelreale.highraven.meaning.View
 import com.rangelreale.highraven.meaning.Views
 import com.rangelreale.highraven.meaning.jsonObjectOf
+import com.rangelreale.highraven.sampleAttention
 import com.rangelreale.highraven.store.BoardData
 import com.rangelreale.highraven.store.ViewList
 import kotlinx.coroutines.delay
@@ -306,6 +308,54 @@ class ViewTabsTest {
         row("Clear the filter").performClick()
         assertEquals(SessionFilter(), settings(0).filter)
         row("Clear the filter").assertIsNotEnabled()
+    }
+
+    @Test
+    fun attentionIsInTheFilterAndInTheGroups() {
+        val sessions = board.data.sessions.mapIndexed { at, session ->
+            if (at == 0) session.copy(attention = SessionAttention("quiet", counts = false, dimmed = true), switches = listOf("endless")) else session
+        }
+        board = board.copy(data = board.data.copy(sessions = sessions, attention = sampleAttention))
+        views = Views(listOf(flat("a", "Mine")))
+        show()
+        openForm()
+        compose.onNodeWithText("Marked as").performScrollTo().assertIsDisplayed()
+        row("Muted").performClick()
+        assertEquals(listOf("quiet"), settings(0).filter.attention.include)
+        compose.onNodeWithText("This shows 1 session").assertIsDisplayed()
+        row("Muted").performClick()
+        compose.onNodeWithText("This shows 2 sessions").assertIsDisplayed()
+        row("Clear the filter").performClick()
+        row("Normal").performClick()
+        assertEquals("the default level is an empty text", listOf(""), settings(0).filter.attention.include)
+        compose.onNodeWithText("This shows 2 sessions").assertIsDisplayed()
+        row("Clear the filter").performClick()
+        row("Ongoing").performClick()
+        assertEquals(listOf("endless"), settings(0).filter.switches.include)
+        compose.onNodeWithText("This shows 1 session").assertIsDisplayed()
+        row("Clear the filter").performClick()
+
+        formTab("View").performClick()
+        choose("Group by", "Attention")
+        assertEquals(listOf(GroupLevel.Attention), settings(0).group)
+        back()
+        // In the order of the collector's list.
+        val tops = listOf("Normal", "Muted").map { compose.onNodeWithText(it).assertIsDisplayed().fetchSemanticsNode().boundsInRoot.top }
+        assertEquals(tops.sorted(), tops)
+    }
+
+    @Test
+    fun theFormOfAnOlderCollectorHasNoAttention() {
+        views = Views(listOf(flat("a", "Mine")))
+        show()
+        openForm()
+        compose.onNodeWithText("Work status").assertExists()
+        compose.onNodeWithText("Attention").assertDoesNotExist()
+        compose.onNodeWithText("Marked as").assertDoesNotExist()
+        formTab("View").performClick()
+        compose.onNodeWithText("Group by").performClick()
+        compose.onNodeWithText("Work status").assertExists()
+        compose.onNodeWithText("Attention").assertDoesNotExist()
     }
 
     @Test

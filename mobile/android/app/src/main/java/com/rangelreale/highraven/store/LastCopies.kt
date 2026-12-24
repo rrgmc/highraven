@@ -1,6 +1,7 @@
 package com.rangelreale.highraven.store
 
 import com.rangelreale.highraven.meaning.Account
+import com.rangelreale.highraven.meaning.AttentionChoices
 import com.rangelreale.highraven.meaning.Categories
 import com.rangelreale.highraven.meaning.Fingerprint
 import com.rangelreale.highraven.meaning.ForgeTrouble
@@ -36,6 +37,8 @@ data class BoardData(
     val archived: List<Session>? = null,
     /** How pills look. Null for a collector that is too old for them. */
     val looks: PillLooks? = null,
+    /** The levels and switches that a session can have. Empty for a collector that is too old for them. */
+    val attention: AttentionChoices = AttentionChoices(),
 ) {
     /** Also an archived one, while those are loaded. */
     fun find(sessionId: String): Session? =
@@ -67,6 +70,7 @@ class LastCopies(
             accountsFrom(json),
             forgeTroublesFrom(json),
             looks = if ("looks" in json) PillLooks.fromJson(json) else null,
+            attention = AttentionChoices.fromJson(json.obj("attention")),
         )
         return LastCopy(json.time("at") ?: return null, data)
     }
@@ -96,6 +100,7 @@ private fun jsonOf(copy: LastCopy): JsonObject = buildJsonObject {
     put("categories", jsonOf(copy.data.categories))
     put("accounts", JsonArray(copy.data.accounts.map(::jsonOf)))
     put("troubles", JsonArray(copy.data.forgeTroubles.map(::jsonOf)))
+    if (!copy.data.attention.isEmpty) put("attention", copy.data.attention.toJson())
     copy.data.looks?.toJson()?.forEach { (key, value) -> put(key, value) }
 }
 

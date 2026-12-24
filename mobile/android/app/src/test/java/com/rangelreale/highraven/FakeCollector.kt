@@ -59,6 +59,12 @@ class FakeCollector(val key: HeldCertificate = newKey(), port: Int = 0, tls: Lis
     /** Null for a collector that is too old for them. */
     @Volatile var looks: String? = """{"looks": [{"field": "machine", "value": "laptop", "icon": "lucide:laptop", "shows": "icon"}]}"""
 
+    /** Null for a collector from before there were levels. */
+    @Volatile var attention: String? = SAMPLE_ATTENTION
+
+    /** In place of it. */
+    @Volatile var attentionAnswer: (() -> MockResponse)? = null
+
     /** What was asked for with each stream: "only=notices", or null for all of it. */
     val streamQueries = CopyOnWriteArrayList<String?>()
     val viewerToken = "hrv_" + "v".repeat(43)
@@ -141,7 +147,8 @@ class FakeCollector(val key: HeldCertificate = newKey(), port: Int = 0, tls: Lis
                 beforeSessions()
                 json(200, now)
             }
-            "/sessions/claude:1/archived", "/sessions/claude:1/category", "/sessions/claude:1/aside" -> {
+            "/sessions/claude:1/archived", "/sessions/claude:1/category", "/sessions/claude:1/aside",
+            "/sessions/claude:1/attention", "/sessions/claude:1/switches" -> {
                 check(request.method == "PUT") { asked.last() }
                 changes += "${path.substringAfterLast('/')} $body"
                 changed()
@@ -158,6 +165,7 @@ class FakeCollector(val key: HeldCertificate = newKey(), port: Int = 0, tls: Lis
             }
             "/categories" -> json(200, """{"categories": [{"id": 3, "name": "Client work", "colour": "#aa0000"}], "projects": {}}""")
             "/accounts" -> json(200, """{"accounts": [{"id": "a1", "agent": "claude", "name": "work", "places": []}]}""")
+            "/attention" -> attentionAnswer?.let { it() } ?: attention?.let { json(200, it) } ?: refusal(404, "not_found")
             "/looks" -> when {
                 request.method == "PUT" -> {
                     changes += "looks $body"

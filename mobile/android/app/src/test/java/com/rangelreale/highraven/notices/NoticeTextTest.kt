@@ -22,6 +22,7 @@ class NoticeTextTest {
         assertEquals("Should I merge it?", NoticeText.body(notice.copy(project = "", machine = "")))
         assertEquals("May need input: Fix the tray icon", NoticeText.title(notice.copy(kind = "may_need_input")))
         assertEquals("Needs input: a session", NoticeText.title(notice.copy(title = "")))
+        assertEquals("Turn finished: Fix the tray icon", NoticeText.title(notice.copy(kind = "turn_finished")))
     }
 
     @Test

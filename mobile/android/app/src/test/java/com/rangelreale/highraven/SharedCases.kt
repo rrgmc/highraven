@@ -34,12 +34,12 @@ object SharedCases {
     fun of(file: String, keys: Set<String>, optional: Set<String> = emptySet()): List<SharedCase> =
         read(file) { check(it, keys, optional) }
 
-    /** The same for a file whose inputs have keys that depend on what [selector] says. */
-    fun of(file: String, selector: String, keysByValue: Map<String, Set<String>>): List<SharedCase> =
+    /** The same for a file whose inputs have keys that depend on what [selector] says. Of these, the [optional] can be missing. */
+    fun of(file: String, selector: String, keysByValue: Map<String, Set<String>>, optional: Set<String> = emptySet()): List<SharedCase> =
         read(file) { input ->
             val value = (input[selector] as? JsonPrimitive)?.content
             val keys = checkNotNull(keysByValue[value]) { "no \"$selector\" is called \"$value\"" }
-            check(input, keys + selector)
+            check(input, keys - optional + selector, keys intersect optional)
         }
 
     private fun read(file: String, checkInput: (JsonObject) -> Unit): List<SharedCase> {

@@ -8,12 +8,19 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -22,6 +29,8 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import com.rangelreale.highraven.OpenSession
 import com.rangelreale.highraven.OpenSession.Found
@@ -37,15 +46,18 @@ import com.rangelreale.highraven.meaning.Categories
 import com.rangelreale.highraven.meaning.Category
 import com.rangelreale.highraven.meaning.CategorySource
 import com.rangelreale.highraven.meaning.Session
+import com.rangelreale.highraven.meaning.SessionAttention
 import com.rangelreale.highraven.meaning.SessionCategory
 import com.rangelreale.highraven.meaning.SessionListSettings
 import com.rangelreale.highraven.meaning.SessionStatus
 import com.rangelreale.highraven.meaning.StatusKind
 import com.rangelreale.highraven.meaning.View
 import com.rangelreale.highraven.meaning.Views
+import com.rangelreale.highraven.sampleAttention
 import com.rangelreale.highraven.store.ViewList
 import kotlinx.coroutines.CompletableDeferred
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -89,11 +101,24 @@ class SessionMenuTest {
                         val kind = if (change.wait == null) StatusKind.NeedsYou else StatusKind.SetAside
                         if (it.id == id) it.copy(status = SessionStatus(kind)) else it
                     }
+                    is SessionChange.SetLevel -> state.map {
+                        val kept = it.attention?.takeIf { its -> its.level == change.level.id } ?: SessionAttention(change.level.id, since = SampleBoard.now)
+                        if (it.id != id) it else it.with(kept.copy(note = change.note ?: kept.note).takeUnless { change.level.isDefault })
+                    }
+                    is SessionChange.SetSwitch -> state.map {
+                        if (it.id == id) it.copy(switches = it.switches - change.choice.id + listOfNotNull(change.choice.id.takeIf { change.isOn })) else it
+                    }
                 }
             })
             ChangeAnswer.Done
         }
     }
+
+    private fun withAttention() {
+        board.state.value = board.state.value.let { it.copy(data = it.data.copy(attention = sampleAttention)) }
+    }
+
+    private fun Session.with(attention: SessionAttention?) = copy(attention = attention)
 
     private fun change(how: (List<Session>) -> List<Session>) {
         board.state.value = board.state.value.let { it.copy(data = it.data.copy(sessions = how(it.data.sessions))) }
@@ -265,6 +290,201 @@ class SessionMenuTest {
         text("Home does not know this session any more.").assertIsDisplayed()
         compose.onNodeWithContentDescription("Unarchive or set the category…").performClick()
         inMenu("Unarchive").assertIsDisplayed()
+    }
+
+    private val held = sampleAttention.levels[2]
+
+    private fun inDialog(text: String) = compose.onNode(hasText(text) and hasClickAction() and hasAnyAncestor(isDialog()))
+
+    private fun noteField() = compose.onNode(hasSetTextAction() and hasAnyAncestor(isDialog()))
+
+    @Test
+    fun theLevelsAreTheCollectorsList() {
+        withAttention()
+        obey()
+        show()
+        press("Speed up the tests")
+        inMenu("Attention…").assert(hasText("Normal")).performClick()
+        text("How much this session may disturb you").assertIsDisplayed()
+        val tops = sampleAttention.levels.map { level ->
+            val row = inMenu(level.about)
+            row.assert(hasText(level.name))
+            // TalkBack says which one is the current one.
+            if (level.isDefault) row.assertIsSelected() else row.assertIsNotSelected()
+            row.fetchSemanticsNode().boundsInRoot.top
+        }
+        assertEquals("in the order of the list", tops.sorted(), tops)
+        // The default level has none.
+        inMenu("Note…").assertIsNotEnabled()
+
+        inMenu("Waits for something outside.").performClick()
+        text("On Hold: Speed up the tests").assertIsDisplayed()
+        assertEquals(listOf<Pair<String, SessionChange>>("claude:2" to SessionChange.SetLevel(held)), asked)
+
+        // One that no version of the app knows can be chosen too. The current one again is no change.
+        press("Speed up the tests")
+        inMenu("Attention…").assert(hasText("On Hold since just now")).performClick()
+        inMenu("Waits for something outside.").assertIsSelected().performClick()
+        assertEquals(1, asked.size)
+        press("Speed up the tests")
+        inMenu("Attention…").performClick()
+        inMenu("A level of a newer collector.").performClick()
+        text("Later On: Speed up the tests").assertIsDisplayed()
+        assertEquals("later_on", board.state.value.data.find("claude:2")?.attention?.level)
+        press("Speed up the tests")
+        inMenu("Attention…").performClick()
+        inMenu("As your settings say.").performClick()
+        text("Normal: Speed up the tests").assertIsDisplayed()
+        assertNull(board.state.value.data.find("claude:2")?.attention)
+    }
+
+    // Wider than this, Robolectric never comes to rest while a dialog has a text field with the focus.
+    @Test
+    @Config(qualifiers = "w320dp-h891dp")
+    fun theNoteIsOneLineOfAtMost200Characters() {
+        withAttention()
+        obey()
+        change { all -> all.map { if (it.id == "claude:2") it.with(SessionAttention("held", since = SampleBoard.now)) else it } }
+        show()
+        fun open() {
+            press("Speed up the tests")
+            inMenu("Attention…").performClick()
+            inMenu("Note…").performClick()
+        }
+        open()
+        noteField().assertIsFocused().performTextInput("  waits for the design team ")
+        inDialog("Save").performClick()
+        text("Note saved: Speed up the tests").assertIsDisplayed()
+        assertEquals("claude:2" to SessionChange.SetLevel(held, "waits for the design team"), asked.last())
+        text("waits for the design team").assertIsDisplayed()
+
+        // The same again is no change.
+        open()
+        noteField().assert(hasText("waits for the design team", substring = true))
+        inDialog("Save").performClick()
+        assertEquals(1, asked.size)
+
+        // What is too long is cut, and no character in two.
+        open()
+        noteField().performTextReplacement("a".repeat(199) + "\uD83D\uDE80 and more")
+        text("199 of 200 characters").assertIsDisplayed()
+        inDialog("Save").performClick()
+        assertEquals("claude:2" to SessionChange.SetLevel(held, "a".repeat(199)), asked.last())
+
+        open()
+        compose.onNodeWithContentDescription("Clear the note").performClick()
+        inDialog("Save").performClick()
+        text("Note removed: Speed up the tests").assertIsDisplayed()
+        assertEquals("claude:2" to SessionChange.SetLevel(held, ""), asked.last())
+    }
+
+    /** My next prompt can end the level while I write. */
+    @Test
+    @Config(qualifiers = "w320dp-h891dp")
+    fun aLevelThatEndsMeanwhileTakesNoNote() {
+        withAttention()
+        obey()
+        change { all -> all.map { if (it.id == "claude:2") it.with(SessionAttention("held")) else it } }
+        show()
+        press("Speed up the tests")
+        inMenu("Attention…").performClick()
+        inMenu("Note…").performClick()
+        noteField().performTextInput("The vendor")
+        change { all -> all.map { it.with(null) } }
+        text("Its level has ended").assertIsDisplayed()
+        inDialog("Save").assertIsNotEnabled()
+        change { all -> all.map { if (it.id == "claude:2") it.with(SessionAttention("quiet")) else it } }
+        inDialog("Save").performClick()
+        assertEquals("the level that it has now", "claude:2" to SessionChange.SetLevel(sampleAttention.levels[3], "The vendor"), asked.last())
+    }
+
+    @Test
+    fun aSwitchIsACommandWithATick() {
+        withAttention()
+        obey()
+        show()
+        press("Speed up the tests")
+        for (choice in sampleAttention.switches) inMenu(choice.about).assert(hasText(choice.name)).assertIsOff()
+        inMenu("Work without an end.").performClick()
+        text("Marked as Ongoing: Speed up the tests").assertIsDisplayed()
+        press("Speed up the tests")
+        inMenu("Work without an end.").assertIsOn()
+        // One that no version of the app knows.
+        inMenu("A switch of a newer collector.").assertIsOff().performClick()
+        assertEquals(listOf("endless", "starred"), board.state.value.data.find("claude:2")?.switches)
+        press("Speed up the tests")
+        inMenu("Attention…").performClick()
+        inMenu("Work without an end.").performScrollTo().assertIsOn().performClick()
+        text("No longer marked as Ongoing: Speed up the tests").assertIsDisplayed()
+        assertEquals("claude:2" to SessionChange.SetSwitch(sampleAttention.switches[0], false), asked.last())
+        assertEquals(listOf("starred"), board.state.value.data.find("claude:2")?.switches)
+    }
+
+    /** As with any other change: nothing is made here, and it says why. */
+    @Test
+    fun aLevelThatIsRefusedOrAskedForOfflineChangesNothing() {
+        withAttention()
+        answer { _, _ -> ChangeAnswer.Refused }
+        show()
+        press("Speed up the tests")
+        inMenu("Attention…").performClick()
+        inMenu("Never counts.").performClick()
+        text("Home did not take the change.").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Attention: Muted", substring = true, useUnmergedTree = true).assertDoesNotExist()
+
+        press("Speed up the tests")
+        inMenu("Attention…").performClick()
+        board.state.value = board.state.value.copy(link = Link.Trying(SampleBoard.now, Trouble.NoAnswer))
+        text("Nothing can be changed while Home is not connected.").assertIsDisplayed()
+        inMenu("Never counts.").assertIsNotEnabled()
+        inMenu("Work without an end.").performScrollTo().assertIsNotEnabled()
+        board.state.value = board.state.value.copy(link = Link.Connected)
+        inMenu("Never counts.").assertIsEnabled()
+        // The same while the user has paused the app.
+        board.state.value = board.state.value.copy(link = Link.Paused(SampleBoard.now))
+        text("Nothing can be changed while Home is not connected.").assertIsDisplayed()
+        inMenu("Never counts.").assertIsNotEnabled()
+        inMenu("Work without an end.").performScrollTo().assertIsNotEnabled()
+        assertEquals(1, asked.size)
+    }
+
+    @Test
+    fun anOlderCollectorOffersNoneOfIt() {
+        show()
+        press("Speed up the tests")
+        inMenu("Archive").assertIsDisplayed()
+        inMenu("Attention…").assertDoesNotExist()
+        inMenu("Ongoing").assertDoesNotExist()
+        text("Marked").assertDoesNotExist()
+    }
+
+    @Test
+    fun thePageOfAnOlderCollectorIsAsBefore() {
+        show(details = board.state.value.data.sessions.first())
+        text("Should the search also look in old orders?").assertIsDisplayed()
+        text("Attention").assertDoesNotExist()
+    }
+
+    @Test
+    fun thePageSaysItInWordsAndLeadsToTheChoices() {
+        withAttention()
+        val since = SampleBoard.now.minusSeconds(12 * 24 * 3600)
+        val session = board.state.value.data.sessions.first()
+            .copy(attention = SessionAttention("held", "waits for the design team", since), switches = listOf("endless", "gone_since"))
+        change { all -> all.map { if (it.id == session.id) session else it } }
+        obey()
+        show(details = session)
+        text("On Hold for 12 days: waits for the design team").assertIsDisplayed()
+        text("Waits for something outside.").assertIsDisplayed()
+        text("Ongoing").assertIsDisplayed()
+        text("Work without an end.").assertIsDisplayed()
+        // One that is not in the list goes by its ID.
+        text("Gone since").assertIsDisplayed()
+        text("Its level leaves it out").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Attention…").performScrollTo().performClick()
+        inMenu("Waits for something outside.").assertIsSelected()
+        inMenu("Never counts.").performClick()
+        assertEquals("claude:1" to SessionChange.SetLevel(sampleAttention.levels[3]), asked.single())
     }
 
     @Test
