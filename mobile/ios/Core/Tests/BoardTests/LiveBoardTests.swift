@@ -421,6 +421,10 @@ import os
         board.setLookedAt(true)
         await board.settle()
         #expect(board.state.link == .paused(since: since))
+        for change in [.setAside("e1"), .setLevel("asleep"), .setSwitch("starred", true)] as [SessionChange] {
+            #expect(await board.change("claude:1", of: collector.fingerprint, change) == .noAnswer)
+        }
+        #expect(!MenuOffer(board.state).canChange(underWay: nil))
         #expect(collector.asked.count == before)
 
         board.setPaused(since: nil)

@@ -252,6 +252,20 @@ extension WindowTests {
             #expect(Tone(try marked("claude:search", counts: true)) == .attention)
         }
 
+        /// The one is behind the row and the other in its text, so both show.
+        @Test func aFadedSessionCanHaveTheHighlight() throws {
+            func picture(_ session: Session, _ strength: Double?) throws -> Data {
+                let row = SessionRow(session: session, list: listLook { _ in }, moment: moment).frame(width: 400)
+                    .background { strength.map { RowGround(isLatest: true).fill($0) } }
+                return try #require(ImageRenderer(content: row).uiImage?.pngData())
+            }
+            let (plain, dimmed) = (try marked("claude:keys"), try marked("claude:keys", dimmed: true))
+            for strength in [nil, 0.5, 1] {
+                #expect(try picture(plain, strength) != picture(dimmed, strength), "\(String(describing: strength))")
+            }
+            #expect(try picture(dimmed, 1) != picture(dimmed, 0.5) && picture(dimmed, 0) == picture(dimmed, nil))
+        }
+
         /// What a row has as a menu for the finger.
         @Test func voiceOverHasTheChoicesAsActions() async throws {
             let board = SampleBoard(SampleBoard.busy)
