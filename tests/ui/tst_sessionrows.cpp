@@ -759,9 +759,9 @@ private slots:
         session.pulls.clear();
         link(4, linked);
         QCOMPARE(SessionParts::repoLines(session, Repos::Active, linked + hours(71)), 1);
-        QVERIFY(SessionParts::pullsWidth(session, linked + hours(71), style) > 0);
+        QVERIFY(SessionParts::pullsWidth(session, Repos::Active, linked + hours(71), style) > 0);
         QCOMPARE(SessionParts::repoLines(session, Repos::Active, linked + hours(72)), 0);
-        QCOMPARE(SessionParts::pullsWidth(session, linked + hours(72), style), 0);
+        QCOMPARE(SessionParts::pullsWidth(session, Repos::Active, linked + hours(72), style), 0);
         QCOMPARE(SessionParts::repoLines(session, Repos::All, linked + hours(72)), 1);
     }
 
@@ -1269,55 +1269,73 @@ private slots:
         QCoreApplication::processEvents();
 
         using Mark = SessionLook::Mark;
+        using Field = SessionLook::Field;
         const SessionLook hidden{.state = Mark::Symbol,
                                  .status = Mark::Symbol,
                                  .title = SessionLook::Title::Below,
+                                 .project = Field::Hidden,
+                                 .account = Field::Hidden,
+                                 .agent = Field::Hidden,
+                                 .machine = Field::Hidden,
                                  .progress = SessionLook::Progress::Hidden,
                                  .summary = false,
                                  .repositories = SessionLook::Repositories::Hidden,
                                  .pulls = SessionLook::Pulls::Hidden,
+                                 .checks = SessionLook::Checks::Hidden,
                                  .context = SessionLook::Context::Hidden,
-                                 .times = false,
+                                 .workingTime = false,
+                                 .lastActivity = false,
+                                 .spacing = SessionLook::Spacing::Wide,
                                  .highlightsLatest = false,
                                  .stripes = true};
         std::vector<SessionLook> looks{{}, hidden};
         // Each choice apart, on both.
-        const auto change = [&looks, &hidden](auto choice) {
-            SessionLook less;
-            less.*choice = hidden.*choice;
-            SessionLook more = hidden;
-            more.*choice = SessionLook().*choice;
-            looks.push_back(less);
-            looks.push_back(more);
+        const auto change = [&looks, &hidden](auto choice, auto... others) {
+            for (const auto value : {SessionLook().*choice, hidden.*choice, others...}) {
+                for (SessionLook look : {SessionLook(), hidden}) {
+                    look.*choice = value;
+                    looks.push_back(look);
+                }
+            }
         };
         change(&SessionLook::state);
         change(&SessionLook::status);
         change(&SessionLook::title);
-        change(&SessionLook::progress);
+        for (const auto field : {&SessionLook::project, &SessionLook::account, &SessionLook::agent,
+                                 &SessionLook::machine})
+            change(field, Field::WhenDifferent, Field::Icon);
+        change(&SessionLook::progress, SessionLook::Progress::Count);
         change(&SessionLook::summary);
-        change(&SessionLook::repositories);
-        change(&SessionLook::pulls);
-        change(&SessionLook::context);
-        change(&SessionLook::times);
+        change(&SessionLook::repositories, SessionLook::Repositories::AtMost);
+        change(&SessionLook::pulls, SessionLook::Pulls::Problems);
+        change(&SessionLook::checks, SessionLook::Checks::UnlessPassed);
+        change(&SessionLook::context, SessionLook::Context::Number, SessionLook::Context::From80);
+        change(&SessionLook::workingTime);
+        change(&SessionLook::lastActivity);
+        change(&SessionLook::spacing, SessionLook::Spacing::Medium);
+        for (const SessionLayout &layout : SessionLayoutSet().layouts())
+            looks.push_back(layout.look);
+        looks.push_back({.repositories = SessionLook::Repositories::AtMost, .mostRepositories = 1});
         change(&SessionLook::highlightsLatest);
         change(&SessionLook::stripes);
 
         const auto *delegate = qobject_cast<RowDelegate *>(list()->itemDelegate());
         const RowStyle &style = delegate->styleOf(*list());
         const QModelIndex index = indexOf(list(), "Second");
+        const auto *model = qobject_cast<SessionListModel *>(list()->model());
         size_t least = 100;
         size_t most = 0;
         for (const SessionLook &look : looks) {
             useLook(live->data(), look);
             for (const int width : {1400, 700, 500, 300}) {
-                const auto lines = sessionlines::linesOf(live->data().find(two->key())->session,
-                                                         look, width < 600, live->data().asOf());
+                const auto lines = sessionlines::linesOf(*model->at(index), look, width < 600,
+                                                         live->data().asOf());
                 least = std::min(least, lines.size());
                 most = std::max(most, lines.size());
                 const RowDrawing drawing = delegate->arrange(index, width, width, style);
                 QCOMPARE(delegate->heightOf(index, width, style), drawing.height);
-                QCOMPARE(drawing.height, sessionlines::heightOf(lines, style));
-                int top = sessionlines::kPadding;
+                QCOMPARE(drawing.height, sessionlines::heightOf(lines, look, style));
+                int top = sessionlines::paddingOf(look);
                 size_t inLines = 0;
                 for (const SessionLine &line : lines) {
                     const int bottom = top + sessionlines::heightOf(line, style);
@@ -1325,8 +1343,7 @@ private slots:
                         const int middle = part.rect.center().y();
                         return middle >= top && middle < bottom;
                     });
-                    // With nothing to show there, the second line of a narrow list is empty.
-                    QVERIFY(count > 0 || line.kind == SessionLine::Kind::Details);
+                    QVERIFY(count > 0);
                     inLines += size_t(count);
                     top = bottom;
                 }

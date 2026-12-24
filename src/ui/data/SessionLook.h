@@ -13,21 +13,37 @@ namespace highraven
 struct SessionLook {
     enum class Mark { Label, Symbol }; // a badge, or only its coloured shape
     enum class Title { Beside, Below };
-    enum class Progress { Bar, Hidden };
-    enum class Repositories { All, Hidden };
-    enum class Pulls { All, Hidden }; // with their checks
-    enum class Context { Bar, Hidden };
+    // Of what it belongs to: always, only when the sessions of the list differ in it, or without
+    // its name.
+    enum class Field { Always, WhenDifferent, Icon, Hidden };
+    enum class Progress { Bar, Count, Hidden }; // a line, or only "4/6" beside the title
+    enum class Repositories { All, AtMost, Hidden };
+    // A problem is a conflict, a request for changes, or a failed check.
+    enum class Pulls { All, Problems, Hidden };
+    enum class Checks { Always, UnlessPassed, Hidden };
+    enum class Context { Bar, Number, From80, Hidden }; // From80: the number, from 80%
+    enum class Spacing { Tight, Medium, Wide };
 
     Mark state = Mark::Label;
     Mark status = Mark::Label;
     Title title = Title::Beside; // the status, or on a line of its own under it
+    Field project = Field::Always;
+    Field account = Field::Always;
+    Field agent = Field::Always;
+    Field machine = Field::Always;
     Progress progress = Progress::Bar;
     bool summary = true;
     Repositories repositories = Repositories::All;
+    // Of AtMost: from 1 to kMostRepositories. Those with a problem come first.
+    int mostRepositories = 3;
+    static constexpr int kMostRepositories = 20;
     // Under it with their repositories, or beside its title without.
     Pulls pulls = Pulls::All;
+    Checks checks = Checks::Always; // of the pull requests that show
     Context context = Context::Bar;
-    bool times = true;            // how long it worked, and how long ago it was active
+    bool workingTime = true;
+    bool lastActivity = true; // how long ago
+    Spacing spacing = Spacing::Tight;
     bool highlightsLatest = true; // the session of each group that was active last
     bool stripes = false;         // every other row a little darker
 

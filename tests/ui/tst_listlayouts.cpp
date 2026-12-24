@@ -39,6 +39,11 @@ Dashboard dashboardOf(const QString &name, const std::vector<Panel> &panels)
     return dashboard;
 }
 
+size_t builtIn()
+{
+    return SessionLayoutSet().layouts().size();
+}
+
 } // namespace
 
 class ListLayoutsTest : public QObject
@@ -58,23 +63,23 @@ private slots:
     // Every list looks as before, and the equal ones share a layout.
     void convertsWhatWasChosen()
     {
-        const QJsonObject calm{{"summaries", false}, {"tasks", false}, {"order", "title"}};
-        const QString first =
-            store->add(dashboardOf("Main", {listOf({}, {{"order", "title"}}), listOf("Calm", calm),
-                                            listOf({}, {{"stripes", true}})}));
-        QJsonObject same = calm;
+        const QJsonObject quiet{{"summaries", false}, {"tasks", false}, {"order", "title"}};
+        const QString first = store->add(
+            dashboardOf("Main", {listOf({}, {{"order", "title"}}), listOf("Quiet", quiet),
+                                 listOf({}, {{"stripes", true}})}));
+        QJsonObject same = quiet;
         same.insert("group", QJsonArray{"state"});
         const QString second = store->add(dashboardOf(
             "Other", {listOf("Later", same), listOf("Labels", {{"state_as_circle", false}}),
-                      listOf("Calm", {{"times", false}})}));
+                      listOf("Quiet", {{"times", false}})}));
         const SessionLook inSettings{.state = SessionLook::Mark::Symbol,
                                      .title = SessionLook::Title::Below};
         const std::vector before{listsOf(first), listsOf(second)};
 
         listlayouts::convert(*store, *layouts, inSettings);
         QVERIFY(layouts->isConverted());
-        QCOMPARE(namesOf(first), (QStringList{"Main", "Calm", "Main 2"}));
-        QCOMPARE(namesOf(second), (QStringList{"Calm", "Labels", "Calm 2"}));
+        QCOMPARE(namesOf(first), (QStringList{"Main", "Quiet", "Main 2"}));
+        QCOMPARE(namesOf(second), (QStringList{"Quiet", "Labels", "Quiet 2"}));
         // That of File > Settings is the default: a list had it already.
         QCOMPARE(layouts->set().standard().name, "Main");
         QCOMPARE(layouts->set().standard().look, inSettings);
@@ -105,7 +110,7 @@ private slots:
         const QString id = store->add(dashboardOf("Main", {listOf("A", {}), listOf("B", {})}));
         listlayouts::convert(*store, *layouts, {});
         QCOMPARE(namesOf(id), (QStringList{"Full", "Full"}));
-        QCOMPARE(layouts->set().layouts().size(), size_t(1));
+        QCOMPARE(layouts->set().layouts().size(), builtIn());
         QCOMPARE(layouts->set().standard().id, "full");
     }
 
@@ -135,14 +140,14 @@ private slots:
     void exportAndImport()
     {
         SessionLayoutSet set = layouts->set();
-        const QString calm = set.add("Calm", {.summary = false});
+        const QString quiet = set.add("Quiet", {.summary = false});
         const QString striped = set.add("Striped", {.stripes = true});
-        set.add("Unused", {.times = false});
+        set.add("Unused", {.workingTime = false});
         set.setDefault(striped);
         layouts->change(set);
         const QString id = store->add(dashboardOf(
-            "Main", {listOf({}, {{"layout", calm}}), listOf({}, {{"layout", "full"}}),
-                     listOf({}, {{"layout", calm}}), listOf({}, {{"order", "title"}})}));
+            "Main", {listOf({}, {{"layout", quiet}}), listOf({}, {{"layout", "full"}}),
+                     listOf({}, {{"layout", quiet}}), listOf({}, {{"order", "title"}})}));
         const QString file = folder->filePath("mine.json");
         QString error;
         QVERIFY2(dashboardfiles::write(*store, layouts.get(), id, file, &error), qPrintable(error));
@@ -152,7 +157,7 @@ private slots:
         const QString copy = dashboardfiles::read(*store, layouts.get(), file, &error);
         QVERIFY2(!copy.isEmpty(), qPrintable(error));
         QCOMPARE(layouts->set(), set);
-        QCOMPARE(namesOf(copy), (QStringList{"Calm", "Full", "Calm", "Striped"}));
+        QCOMPARE(namesOf(copy), (QStringList{"Quiet", "Full", "Quiet", "Striped"}));
         QVERIFY(!store->find(copy)->extra.contains("layouts"));
 
         // On another computer, two are missing. Its default stays.
@@ -160,13 +165,29 @@ private slots:
         QVERIFY(others.load(folder->filePath("other/layouts.json")).isEmpty());
         const QString there = dashboardfiles::read(*store, &others, file, &error);
         const auto lists = listsOf(there);
-        QCOMPARE(others.set().layouts().size(), size_t(3));
+        QCOMPARE(others.set().layouts().size(), builtIn() + 2);
         QCOMPARE(others.set().find(lists[0].settings.value("layout").toString())->look,
                  (SessionLook{.summary = false}));
         QCOMPARE(others.set().find(lists[3].settings.value("layout").toString())->look,
                  (SessionLook{.stripes = true}));
         QCOMPARE(others.set().standard().id, "full");
         QVERIFY(QFile::exists(folder->filePath("other/layouts.json")));
+    }
+
+    // The built-in ones are on every computer, whatever they look like in its version.
+    void exportOfABuiltInLayout()
+    {
+        const QString id = store->add(dashboardOf(
+            "Main", {listOf({}, {{"layout", "calm"}}), listOf({}, {{"layout", "pull_requests"}})}));
+        const QString file = folder->filePath("mine.json");
+        QString error;
+        QVERIFY2(dashboardfiles::write(*store, layouts.get(), id, file, &error), qPrintable(error));
+        SessionLayouts others;
+        const QString there = dashboardfiles::read(*store, &others, file, &error);
+        QVERIFY2(!there.isEmpty(), qPrintable(error));
+        QCOMPARE(others.set(), SessionLayoutSet());
+        QCOMPARE(listsOf(there)[0].settings.value("layout").toString(), "calm");
+        QCOMPARE(listsOf(there)[1].settings.value("layout").toString(), "pull_requests");
     }
 
     // A dashboard of a version without layouts looks as its switches say, and where they say

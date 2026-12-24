@@ -11,6 +11,9 @@
 #include <QListWidget>
 #include <QPushButton>
 #include <QScopedValueRollback>
+#include <QScreen>
+#include <QScrollArea>
+#include <QSpinBox>
 #include <QVBoxLayout>
 
 #include <algorithm>
@@ -38,12 +41,21 @@ SessionLayoutsDialog::SessionLayoutsDialog(const SessionLayoutSet &set, const QS
     m_note->setObjectName(u"layoutNote"_s);
     m_note->setWordWrap(true);
     m_note->setForegroundRole(QPalette::PlaceholderText);
-    m_form = new CardForm(this);
+    auto *scroll = new QScrollArea(this);
+    scroll->setFrameShape(QFrame::NoFrame);
+    scroll->setWidgetResizable(true);
+    scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    auto *page = new QWidget;
+    auto *column = new QVBoxLayout(page);
+    column->setContentsMargins(0, 0, 8, 0);
+    m_form = new CardForm(page);
+    column->addWidget(m_form);
+    column->addStretch(1);
     addChoices();
+    scroll->setWidget(page);
     auto *content = new QVBoxLayout;
-    content->addWidget(m_form);
+    content->addWidget(scroll, 1);
     content->addWidget(m_note);
-    content->addStretch(1);
 
     auto *both = new QHBoxLayout;
     both->addLayout(side);
@@ -51,15 +63,17 @@ SessionLayoutsDialog::SessionLayoutsDialog(const SessionLayoutSet &set, const QS
     auto *buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, this);
     connect(buttons, &QDialogButtonBox::accepted, this, &QDialog::accept);
     connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
-    auto *column = new QVBoxLayout(this);
-    column->addLayout(both, 1);
-    column->addWidget(buttons);
+    auto *all = new QVBoxLayout(this);
+    all->addLayout(both, 1);
+    all->addWidget(buttons);
 
     connect(m_list, &QListWidget::currentItemChanged, this, &SessionLayoutsDialog::showSelected);
     showList(selected);
-    constexpr int kWidth = 680;
-    resize(kWidth, layout()->hasHeightForWidth() ? layout()->totalHeightForWidth(kWidth)
-                                                 : layout()->totalSizeHint().height());
+    // As high as all of it needs, where the screen has the room.
+    constexpr int kWidth = 700;
+    const int height = layout()->totalSizeHint().height() - scroll->sizeHint().height() +
+                       column->totalSizeHint().height();
+    resize(kWidth, std::min(height, screen()->availableGeometry().height() * 4 / 5));
 }
 
 void SessionLayoutsDialog::addCommands(QVBoxLayout *column)
@@ -120,48 +134,73 @@ void SessionLayoutsDialog::addChoices()
     addBox<SessionLook::Title>(tr("Session titles"), u"titlePlace"_s, &SessionLook::title,
                                {{tr("Beside the status"), SessionLook::Title::Beside},
                                 {tr("On a line of its own"), SessionLook::Title::Below}});
-    addSwitch(tr("Show the progress of sessions"), u"tasks"_s,
-              tr("How far a session is and the step it works on, from its list of tasks or from "
-                 "/highraven-progress."),
-              &SessionLook::progress, SessionLook::Progress::Bar, SessionLook::Progress::Hidden);
-    addSwitch(tr("Show summaries"), u"summaries"_s, {}, &SessionLook::summary, true, false);
-    addSwitch(tr("Show repositories and branches"), u"repositories"_s, {},
-              &SessionLook::repositories, SessionLook::Repositories::All,
-              SessionLook::Repositories::Hidden);
-    addSwitch(tr("Show pull requests and checks"), u"pulls"_s,
-              tr("Without the repositories and branches, they are beside the session's title."),
-              &SessionLook::pulls, SessionLook::Pulls::All, SessionLook::Pulls::Hidden);
-    addSwitch(tr("Show the context size"), u"context"_s, {}, &SessionLook::context,
-              SessionLook::Context::Bar, SessionLook::Context::Hidden);
-    addSwitch(tr("Show the working time and the last activity"), u"times"_s, {},
-              &SessionLook::times, true, false);
+    const std::vector<std::pair<QString, SessionLook::Field>> fields{
+        {tr("Always"), SessionLook::Field::Always},
+        {tr("When the sessions differ"), SessionLook::Field::WhenDifferent},
+        {tr("As an icon"), SessionLook::Field::Icon},
+        {tr("Hidden"), SessionLook::Field::Hidden}};
+    addBox(tr("Project"), u"projectField"_s, &SessionLook::project, fields);
+    addBox(tr("Account"), u"accountField"_s, &SessionLook::account, fields);
+    addBox(tr("Agent"), u"agentField"_s, &SessionLook::agent, fields);
+    addBox(tr("Machine"), u"machineField"_s, &SessionLook::machine, fields);
+    addBox<SessionLook::Progress>(tr("Progress"), u"progress"_s, &SessionLook::progress,
+                                  {{tr("Bar and step"), SessionLook::Progress::Bar},
+                                   {tr("Count beside the title"), SessionLook::Progress::Count},
+                                   {tr("Hidden"), SessionLook::Progress::Hidden}})
+        ->setToolTip(tr("How far a session is and the step it works on, from its list of tasks or "
+                        "from /highraven-progress."));
+    addSwitch(tr("Show summaries"), u"summaries"_s, {}, &SessionLook::summary);
+    auto *repositories = addBox<SessionLook::Repositories>(
+        tr("Repositories and branches"), u"repositories"_s, &SessionLook::repositories,
+        {{tr("All"), SessionLook::Repositories::All},
+         {tr("At most"), SessionLook::Repositories::AtMost},
+         {tr("Hidden"), SessionLook::Repositories::Hidden}});
+    addMostRepositories(repositories);
+    addBox<SessionLook::Pulls>(tr("Pull requests"), u"pulls"_s, &SessionLook::pulls,
+                               {{tr("All"), SessionLook::Pulls::All},
+                                {tr("Only with a problem"), SessionLook::Pulls::Problems},
+                                {tr("Hidden"), SessionLook::Pulls::Hidden}})
+        ->setToolTip(tr("A problem is a conflict, a request for changes, or a failed check. "
+                        "Without the repositories and branches, the pull requests are beside the "
+                        "session's title."));
+    addBox<SessionLook::Checks>(tr("Checks"), u"checks"_s, &SessionLook::checks,
+                                {{tr("Always"), SessionLook::Checks::Always},
+                                 {tr("Unless all passed"), SessionLook::Checks::UnlessPassed},
+                                 {tr("Hidden"), SessionLook::Checks::Hidden}});
+    addBox<SessionLook::Context>(tr("Context size"), u"context"_s, &SessionLook::context,
+                                 {{tr("Number and bar"), SessionLook::Context::Bar},
+                                  {tr("Number"), SessionLook::Context::Number},
+                                  {tr("Number, only from 80%"), SessionLook::Context::From80},
+                                  {tr("Hidden"), SessionLook::Context::Hidden}});
+    addSwitch(tr("Show the working time"), u"workingTime"_s, {}, &SessionLook::workingTime);
+    addSwitch(tr("Show the last activity"), u"lastActivity"_s, {}, &SessionLook::lastActivity);
+    addBox<SessionLook::Spacing>(tr("Space between rows"), u"spacing"_s, &SessionLook::spacing,
+                                 {{tr("Small"), SessionLook::Spacing::Tight},
+                                  {tr("Medium"), SessionLook::Spacing::Medium},
+                                  {tr("Large"), SessionLook::Spacing::Wide}});
     addSwitch(tr("Highlight the session that was active last"), u"highlightsLatest"_s,
               tr("In each group. A list sorted by last activity has no need for it, and never "
                  "shows it."),
-              &SessionLook::highlightsLatest, true, false);
-    addSwitch(tr("Stripes: shade every other row"), u"stripes"_s, {}, &SessionLook::stripes, true,
-              false);
+              &SessionLook::highlightsLatest);
+    addSwitch(tr("Stripes: shade every other row"), u"stripes"_s, {}, &SessionLook::stripes);
 }
 
-template <typename Choice>
 void SessionLayoutsDialog::addSwitch(const QString &text, const QString &name,
-                                     const QString &toolTip, Choice SessionLook::*choice, Choice on,
-                                     Choice off)
+                                     const QString &toolTip, bool SessionLook::*choice)
 {
     auto *box = new SwitchBox(text, m_form);
     box->setObjectName(name);
     box->setToolTip(toolTip);
     m_form->addRow(box);
-    m_fields.push_back([=](const SessionLook &look) { box->setChecked(look.*choice == on); });
-    connect(box, &QCheckBox::toggled, this, [=, this](bool isOn) {
-        change([=](SessionLook &look) { look.*choice = isOn ? on : off; });
-    });
+    m_fields.push_back([=](const SessionLook &look) { box->setChecked(look.*choice); });
+    connect(box, &QCheckBox::toggled, this,
+            [=, this](bool isOn) { change([=](SessionLook &look) { look.*choice = isOn; }); });
 }
 
 template <typename Choice>
-void SessionLayoutsDialog::addBox(const QString &title, const QString &name,
-                                  Choice SessionLook::*choice,
-                                  const std::vector<std::pair<QString, Choice>> &values)
+QComboBox *SessionLayoutsDialog::addBox(const QString &title, const QString &name,
+                                        Choice SessionLook::*choice,
+                                        const std::vector<std::pair<QString, Choice>> &values)
 {
     auto *box = new QComboBox(m_form);
     box->setObjectName(name);
@@ -174,6 +213,30 @@ void SessionLayoutsDialog::addBox(const QString &title, const QString &name,
         [=](const SessionLook &look) { box->setCurrentIndex(box->findData(int(look.*choice))); });
     connect(box, &QComboBox::currentIndexChanged, this, [=, this] {
         change([=](SessionLook &look) { look.*choice = Choice(box->currentData().toInt()); });
+    });
+    return box;
+}
+
+void SessionLayoutsDialog::addMostRepositories(QComboBox *choice)
+{
+    auto *most = new QSpinBox(m_form);
+    most->setObjectName(u"mostRepositories"_s);
+    most->setAttribute(Qt::WA_LayoutUsesWidgetRect);
+    most->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
+    most->setRange(1, SessionLook::kMostRepositories);
+    most->setToolTip(tr("Those with a problem come first. The last line says how many more there "
+                        "are."));
+    m_form->addRow(tr("Number of them"), most);
+    m_fields.push_back([=](const SessionLook &look) {
+        most->setValue(look.mostRepositories);
+        most->setEnabled(look.repositories == SessionLook::Repositories::AtMost);
+    });
+    connect(most, &QSpinBox::valueChanged, this, [this](int number) {
+        change([number](SessionLook &look) { look.mostRepositories = number; });
+    });
+    connect(choice, &QComboBox::currentIndexChanged, most, [=] {
+        most->setEnabled(SessionLook::Repositories(choice->currentData().toInt()) ==
+                         SessionLook::Repositories::AtMost);
     });
 }
 

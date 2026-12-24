@@ -5,8 +5,11 @@
 #include <QFile>
 #include <QJsonArray>
 #include <QJsonDocument>
+#include <QSet>
 #include <QSignalSpy>
 #include <QTemporaryDir>
+
+#include <algorithm>
 
 using namespace highraven;
 
@@ -18,15 +21,33 @@ using Mark = SessionLook::Mark;
 // Each choice with a value that Full does not have, by its key in the file.
 std::vector<std::pair<QString, SessionLook>> eachChoice()
 {
+    using Field = SessionLook::Field;
     return {{"state", {.state = Mark::Symbol}},
             {"status", {.status = Mark::Symbol}},
             {"title", {.title = SessionLook::Title::Below}},
+            {"project", {.project = Field::WhenDifferent}},
+            {"project", {.project = Field::Icon}},
+            {"project", {.project = Field::Hidden}},
+            {"account", {.account = Field::WhenDifferent}},
+            {"agent", {.agent = Field::Icon}},
+            {"machine", {.machine = Field::Hidden}},
+            {"progress", {.progress = SessionLook::Progress::Count}},
             {"progress", {.progress = SessionLook::Progress::Hidden}},
             {"summary", {.summary = false}},
+            {"repositories", {.repositories = SessionLook::Repositories::AtMost}},
             {"repositories", {.repositories = SessionLook::Repositories::Hidden}},
+            {"most_repositories", {.mostRepositories = 1}},
+            {"pulls", {.pulls = SessionLook::Pulls::Problems}},
             {"pulls", {.pulls = SessionLook::Pulls::Hidden}},
+            {"checks", {.checks = SessionLook::Checks::UnlessPassed}},
+            {"checks", {.checks = SessionLook::Checks::Hidden}},
+            {"context", {.context = SessionLook::Context::Number}},
+            {"context", {.context = SessionLook::Context::From80}},
             {"context", {.context = SessionLook::Context::Hidden}},
-            {"times", {.times = false}},
+            {"working_time", {.workingTime = false}},
+            {"last_activity", {.lastActivity = false}},
+            {"spacing", {.spacing = SessionLook::Spacing::Medium}},
+            {"spacing", {.spacing = SessionLook::Spacing::Wide}},
             {"highlight_latest", {.highlightsLatest = false}},
             {"stripes", {.stripes = true}}};
 }
@@ -51,11 +72,14 @@ void write(const QString &path, const QByteArray &content)
     QVERIFY(file.open(QIODevice::WriteOnly) && file.write(content) == content.size());
 }
 
+// Of those that are not built in.
 QStringList namesOf(const SessionLayoutSet &set)
 {
     QStringList names;
-    for (const SessionLayout &layout : set.layouts())
-        names << layout.name;
+    for (const SessionLayout &layout : set.layouts()) {
+        if (!layout.isBuiltIn)
+            names << layout.name;
+    }
     return names;
 }
 
@@ -69,7 +93,10 @@ private slots:
     void everyChoiceIsSaved()
     {
         const QJsonObject full = SessionLook().toJson();
-        QCOMPARE(full.size(), qsizetype(eachChoice().size()));
+        QSet<QString> keys;
+        for (const auto &choice : eachChoice())
+            keys.insert(choice.first);
+        QCOMPARE(full.size(), keys.size());
         QCOMPARE(SessionLook::fromJson({}), SessionLook());
         for (const auto &[key, look] : eachChoice()) {
             QVERIFY(look != SessionLook());
@@ -86,18 +113,107 @@ private slots:
     // A choice that a newer version made shows as in Full, and stays until it is changed here.
     void keepsNewerChoices()
     {
-        const QJsonObject newer{{"pulls", "problems"}, {"summary", false}, {"spacing", "wide"}};
+        const QJsonObject newer{{"pulls", "mine"}, {"summary", false}, {"font", "large"}};
         SessionLook look = SessionLook::fromJson(newer);
         QCOMPARE(look, (SessionLook{.summary = false}));
-        look.times = false;
+        look.workingTime = false;
         QJsonObject written = look.toJson(newer);
-        QCOMPARE(written.value("pulls").toString(), "problems");
-        QCOMPARE(written.value("spacing").toString(), "wide");
-        QCOMPARE(written.value("times"), QJsonValue(false));
+        QCOMPARE(written.value("pulls").toString(), "mine");
+        QCOMPARE(written.value("font").toString(), "large");
+        QCOMPARE(written.value("working_time"), QJsonValue(false));
         look.pulls = SessionLook::Pulls::Hidden;
         written = look.toJson(written);
         QCOMPARE(written.value("pulls").toString(), "hidden");
-        QCOMPARE(written.value("spacing").toString(), "wide");
+        QCOMPARE(written.value("font").toString(), "large");
+    }
+
+    // The first files had one choice for the working time and the last activity.
+    void readsBothTimes()
+    {
+        const SessionLook neither{.workingTime = false, .lastActivity = false};
+        const QJsonObject old{{"times", false}, {"summary", true}};
+        QCOMPARE(SessionLook::fromJson(old), neither);
+        QCOMPARE(SessionLook::fromJson({{"times", true}}), SessionLook());
+        // It goes with the first change, so that it never speaks against the new ones.
+        const QJsonObject written = neither.toJson(old);
+        QVERIFY(!written.contains("times"));
+        QCOMPARE(written, neither.toJson());
+        // The new ones say more.
+        QCOMPARE(SessionLook::fromJson({{"times", false}, {"last_activity", true}}),
+                 (SessionLook{.workingTime = false}));
+
+        const QTemporaryDir folder;
+        const QString path = folder.filePath("layouts.json");
+        write(path, "{\"version\": 1, \"default\": \"a\", \"layouts\": "
+                    "[{\"id\": \"a\", \"name\": \"Quiet\", \"choices\": {\"times\": false}}]}");
+        SessionLayouts layouts;
+        QVERIFY(layouts.load(path).isEmpty());
+        QCOMPARE(layouts.set().standard().look, neither);
+        SessionLayoutSet set = layouts.set();
+        QCOMPARE(set.withLook(neither, "Other"), "a");
+    }
+
+    // Any other number leaves the usual one.
+    void limitsTheRepositories()
+    {
+        const auto most = [](const QJsonValue &number) {
+            return SessionLook::fromJson({{"most_repositories", number}}).mostRepositories;
+        };
+        QCOMPARE(most(1), 1);
+        QCOMPARE(most(SessionLook::kMostRepositories), SessionLook::kMostRepositories);
+        for (const QJsonValue &wrong :
+             {QJsonValue(0), QJsonValue(-2), QJsonValue(SessionLook::kMostRepositories + 1),
+              QJsonValue("five"), QJsonValue(1.5)})
+            QCOMPARE(most(wrong), SessionLook().mostRepositories);
+    }
+
+    // They can be used, but not changed, and each looks different.
+    void builtIn()
+    {
+        const SessionLayoutSet set;
+        QStringList ids;
+        for (const SessionLayout &layout : set.layouts()) {
+            QVERIFY(layout.isBuiltIn);
+            QCOMPARE(std::ranges::count(set.layouts(), layout.look, &SessionLayout::look), 1);
+            QCOMPARE(std::ranges::count(set.layouts(), layout.name, &SessionLayout::name), 1);
+            SessionLayoutSet changed = set;
+            changed.rename(layout.id, "Mine");
+            changed.setLook(layout.id, {.stripes = true});
+            changed.remove(layout.id);
+            QCOMPARE(changed, set);
+            ids << layout.id;
+        }
+        // They are in the settings of the lists, so they stay as they are.
+        QCOMPARE(ids, (QStringList{"full", "compact", "calm", "pull_requests"}));
+        QCOMPARE(set.find("full")->look, SessionLook());
+        QCOMPARE(set.toJson().value("layouts").toArray().size(), 0);
+    }
+
+    // A file from before a built-in layout had that name.
+    void ownLayoutNamedLikeABuiltInOne()
+    {
+        const QJsonObject json{
+            {"default", "mine"},
+            {"layouts",
+             QJsonArray{QJsonObject{
+                 {"id", "mine"}, {"name", "Calm"}, {"choices", QJsonObject{{"stripes", true}}}}}}};
+        SessionLayoutSet set = SessionLayoutSet::fromJson(json);
+        QCOMPARE(namesOf(set), QStringList{"Calm 2"});
+        QCOMPARE(set.standard().id, "mine"); // the lists still find it
+        QCOMPARE(set.standard().look, (SessionLook{.stripes = true}));
+        QCOMPARE(namesOf(SessionLayoutSet::fromJson(set.toJson())), QStringList{"Calm 2"});
+
+        // One that comes with a dashboard, too.
+        const QJsonObject theirs{
+            {"id", "theirs"}, {"name", "Compact"}, {"choices", QJsonObject{{"stripes", true}}}};
+        QCOMPARE(set.find(set.take(theirs))->name, "Compact 2");
+        // Unless it has the choices of the built-in one.
+        QJsonObject same = theirs;
+        same.insert("id", "same");
+        same.insert("choices", set.find("compact")->choices());
+        QCOMPARE(set.take(same), "compact");
+        // A list of an older version that looks like a built-in one gets that.
+        QCOMPARE(set.withLook(set.find("calm")->look, "Work"), "calm");
     }
 
     // Each switch that a list had, and what File > Settings had for every list.
@@ -122,7 +238,8 @@ private slots:
         QCOMPARE(look({{"repositories", false}}), neither);
         QCOMPARE(look({{"context", false}}),
                  (SessionLook{.context = SessionLook::Context::Hidden}));
-        QCOMPARE(look({{"times", false}}), (SessionLook{.times = false}));
+        QCOMPARE(look({{"times", false}}),
+                 (SessionLook{.workingTime = false, .lastActivity = false}));
         QCOMPARE(look({{"highlight_latest", false}}), (SessionLook{.highlightsLatest = false}));
         QCOMPARE(look({{"stripes", true}}), (SessionLook{.stripes = true}));
 
@@ -148,32 +265,26 @@ private slots:
     void editing()
     {
         SessionLayoutSet set;
-        QCOMPARE(namesOf(set), QStringList{"Full"});
+        QCOMPARE(namesOf(set), QStringList());
         QCOMPARE(set.standard().id, "full");
         QCOMPARE(set.used("gone").id, "full");
 
-        const QString calm = set.add("  Calm\n one ", {.summary = false});
+        const QString calm = set.add("  Quiet\n one ", {.summary = false});
         const QString copy = set.duplicate(calm);
         const QString own = set.duplicate("full");
-        QCOMPARE(namesOf(set), (QStringList{"Full", "Calm one", "Calm one 2", "Full 2"}));
+        QCOMPARE(namesOf(set), (QStringList{"Quiet one", "Quiet one 2", "Full 2"}));
         QCOMPARE(set.find(copy)->look, (SessionLook{.summary = false}));
         QVERIFY(set.find("full")->isBuiltIn && !set.find(own)->isBuiltIn);
 
         set.setLook(copy, {.stripes = true});
         QCOMPARE(set.find(copy)->look, (SessionLook{.stripes = true}));
         QCOMPARE(set.find(calm)->look, (SessionLook{.summary = false}));
-        set.rename(copy, "Calm one"); // taken
-        QCOMPARE(set.find(copy)->name, "Calm one 2");
+        set.rename(copy, "Quiet one"); // taken
+        QCOMPARE(set.find(copy)->name, "Quiet one 2");
         set.rename(copy, " ");
-        QCOMPARE(set.find(copy)->name, "Calm one 2");
+        QCOMPARE(set.find(copy)->name, "Quiet one 2");
         set.rename(copy, "Striped");
         QCOMPARE(set.find(copy)->name, "Striped");
-
-        // The built-in one is as it is.
-        set.rename("full", "Mine");
-        set.setLook("full", {.stripes = true});
-        set.remove("full");
-        QCOMPARE(*set.find("full"), *SessionLayoutSet().find("full"));
 
         set.setDefault("gone");
         QCOMPARE(set.standard().id, "full");
@@ -191,9 +302,9 @@ private slots:
         QCOMPARE(set.withLook({}, "Work"), "full");
         const QString first = set.withLook({.stripes = true}, "Work");
         QCOMPARE(set.withLook({.stripes = true}, "Other"), first);
-        const QString second = set.withLook({.times = false}, "Work");
+        const QString second = set.withLook({.workingTime = false}, "Work");
         QVERIFY(second != first);
-        QCOMPARE(namesOf(set), (QStringList{"Full", "Work", "Work 2"}));
+        QCOMPARE(namesOf(set), (QStringList{"Work", "Work 2"}));
     }
 
     void takesWhatIsMissing()
@@ -206,27 +317,27 @@ private slots:
         QCOMPARE(set.take(SessionLayoutSet::toExport(theirs.standard())), "full");
         QCOMPARE(set.take(exported), work); // the same ID, so that a second time finds it
         QCOMPARE(set.take(exported), work);
-        QCOMPARE(namesOf(set), (QStringList{"Full", "Work"}));
+        QCOMPARE(namesOf(set), QStringList{"Work"});
 
         // It was changed here since: both stay.
-        set.setLook(work, {.times = false});
+        set.setLook(work, {.workingTime = false});
         const QString other = set.take(exported);
         QVERIFY(other != work);
         QCOMPARE(set.find(other)->look, (SessionLook{.stripes = true}));
-        QCOMPARE(set.find(work)->look, (SessionLook{.times = false}));
+        QCOMPARE(set.find(work)->look, (SessionLook{.workingTime = false}));
         QCOMPARE(set.take(exported), other);
-        QCOMPARE(namesOf(set), (QStringList{"Full", "Work", "Work 2"}));
+        QCOMPARE(namesOf(set), (QStringList{"Work", "Work 2"}));
 
         // One that is built into a newer version, with a choice that is not known here.
-        const QJsonObject newer{{"id", "calm"},
-                                {"name", "Calm"},
+        const QJsonObject newer{{"id", "loud"},
+                                {"name", "Loud"},
                                 {"built_in", true},
-                                {"choices", QJsonObject{{"pulls", "problems"}}}};
-        const QString calm = set.take(newer);
-        QVERIFY(!calm.isEmpty() && calm != "calm" && calm != "full");
-        QVERIFY(!set.find(calm)->isBuiltIn);
-        QVERIFY(!SessionLayoutSet::toExport(*set.find(calm)).contains("built_in"));
-        QCOMPARE(set.find(calm)->choices().value("pulls").toString(), "problems");
+                                {"choices", QJsonObject{{"pulls", "mine"}}}};
+        const QString loud = set.take(newer);
+        QVERIFY(!loud.isEmpty() && loud != "loud" && loud != "full");
+        QVERIFY(!set.find(loud)->isBuiltIn);
+        QVERIFY(!SessionLayoutSet::toExport(*set.find(loud)).contains("built_in"));
+        QCOMPARE(set.find(loud)->choices().value("pulls").toString(), "mine");
         QVERIFY(set.take({{"name", "No ID"}}).isEmpty());
     }
 
@@ -255,8 +366,8 @@ private slots:
         QCOMPARE(json.value("layouts").toArray().size(), 1); // not the built-in one
         QJsonObject layout = json.value("layouts").toArray().first().toObject();
         QJsonObject choices = layout.value("choices").toObject();
-        choices.insert("spacing", "wide");
-        choices.insert("context", "from_80");
+        choices.insert("font", "large");
+        choices.insert("context", "from_50");
         layout.insert("choices", choices);
         layout.insert("later", 1);
         json.insert("layouts", QJsonArray{layout});
@@ -269,7 +380,7 @@ private slots:
         QCOMPARE(layouts.set().standard().id, work);
         QCOMPARE(layouts.set().standard().look, (SessionLook{.stripes = true}));
         SessionLayoutSet set = layouts.set();
-        set.setLook(work, {.times = false});
+        set.setLook(work, {.workingTime = false});
         QVERIFY(layouts.change(set));
         const QJsonObject written = jsonOf(contentOf(path));
         QCOMPARE(written.value("later").toInt(), 2);
@@ -277,10 +388,10 @@ private slots:
         layout = written.value("layouts").toArray().first().toObject();
         QCOMPARE(layout.value("later").toInt(), 1);
         choices = layout.value("choices").toObject();
-        QCOMPARE(choices.value("spacing").toString(), "wide");
-        QCOMPARE(choices.value("context").toString(), "from_80");
+        QCOMPARE(choices.value("font").toString(), "large");
+        QCOMPARE(choices.value("context").toString(), "from_50");
         QCOMPARE(choices.value("stripes"), QJsonValue(false));
-        QCOMPARE(choices.value("times"), QJsonValue(false));
+        QCOMPARE(choices.value("working_time"), QJsonValue(false));
     }
 
     void leavesAFileAloneThatItCannotUse_data()

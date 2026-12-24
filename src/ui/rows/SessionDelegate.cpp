@@ -37,11 +37,6 @@ int textLeft(const SessionRow &row)
     return kLeft + row.depth * kIndent;
 }
 
-bool isContextHigh(const Session &session)
-{
-    return session.tokens && SessionParts::contextColour(*session.tokens) != rowcolours::neutral;
-}
-
 // The columns of the numbers, by their width: 0 for one that is left out.
 struct NumberColumns {
     int meter = 0;
@@ -78,7 +73,14 @@ SessionDelegate::SessionDelegate(const SessionListModel &model, const CollectorD
     connect(&model, &RowModel::updated, this, [this] {
         m_widest.reset();
         m_stripes.clear();
+        m_lines.clear();
     });
+    // A view can ask for a height while the rows change.
+    const auto forgetLines = [this] { m_lines.clear(); };
+    connect(&model, &RowModel::aboutToUpdate, this, forgetLines);
+    connect(&model, &SessionListModel::lookChanged, this, forgetLines);
+    connect(&data, &CollectorData::clockTicked, this, forgetLines);
+    connect(&data, &CollectorData::stateChanged, this, forgetLines);
     connect(&data, &CollectorData::looksChanged, this, [this] { m_widest.reset(); });
 }
 
@@ -90,7 +92,7 @@ const SessionDelegate::Widest &SessionDelegate::widest(const RowLine &line,
         const std::vector<SessionRow> &rows = m_model.rows();
         m_widest = {font, FieldPills::columnsOf(line, rows, m_data.looks()),
                     std::ranges::any_of(rows, [](const SessionRow &row) {
-                        return row.session && isContextHigh(row.session->session);
+                        return row.session && SessionParts::isContextHigh(row.session->session);
                     })};
     }
     return *m_widest;
@@ -143,9 +145,17 @@ int SessionDelegate::heightOf(const QModelIndex &index, int viewWidth, const Row
         return 0;
     if (row->isGroup)
         return style.lineHeight() + 2 * kPadding;
-    return sessionlines::heightOf(sessionlines::linesOf(row->session->session, m_model.look(),
-                                                        viewWidth < kNarrow, m_data.asOf()),
-                                  style);
+    return sessionlines::heightOf(linesOf(*row, viewWidth < kNarrow), m_model.look(), style);
+}
+
+const std::vector<SessionLine> &SessionDelegate::linesOf(const SessionRow &row, bool isNarrow) const
+{
+    Lines &known = m_lines[row.key];
+    if (known.session != row.session || known.isNarrow != isNarrow) {
+        known = {row.session, isNarrow,
+                 sessionlines::linesOf(row, m_model.look(), isNarrow, m_data.asOf())};
+    }
+    return known.lines;
 }
 
 RowDrawing SessionDelegate::arrange(const QModelIndex &index, int width, int viewWidth,
@@ -218,10 +228,9 @@ void SessionDelegate::arrangeSession(RowDrawing &drawing, const SessionRow &row,
     else if (session.state == SessionState::NeedsInput)
         drawing.edge = session.mayNeedInput() ? rowcolours::guess : rowcolours::attention;
 
-    const std::vector<SessionLine> lines =
-        sessionlines::linesOf(session, m_model.look(), isNarrow, m_data.asOf());
-    drawing.height = sessionlines::heightOf(lines, style);
-    int top = kPadding;
+    const std::vector<SessionLine> &lines = linesOf(row, isNarrow);
+    drawing.height = sessionlines::heightOf(lines, m_model.look(), style);
+    int top = sessionlines::paddingOf(m_model.look());
     const auto next = [&](const SessionLine &line) {
         const int height = sessionlines::heightOf(line, style);
         RowLine place(drawing, style, textLeft(row), width - kRight, top, height);
@@ -247,9 +256,11 @@ void SessionDelegate::arrangeHead(RowLine line, std::optional<RowLine> second,
     const Time now = m_data.asOf();
     const bool isBusy = m_data.isLive() && SessionParts::isBusy(session);
     const SessionLook &look = m_model.look();
+    const SessionParts::RepoLook repos(look);
     const bool isBelow = first == SessionLine::Kind::Status;
+    const bool hasDetails = isNarrow && (isBelow || second); // on another line than the title
 
-    if (look.times) {
+    if (look.lastActivity) {
         if (RowPart *age = line.column(texts::age(session.lastEventAt, now), Look::SmallDim,
                                        style.width(u"59 min"_s, Look::SmallDim)))
             age->toolTip =
@@ -261,9 +272,15 @@ void SessionDelegate::arrangeHead(RowLine line, std::optional<RowLine> second,
     // the list hides leave no gap.
     NumberColumns columns{kMeterWidth, style.width(u"999k"_s, Look::SmallDim),
                           style.width(u"23 h 59 min"_s, Look::SmallDim)};
-    if (look.context == SessionLook::Context::Hidden)
-        columns.meter = columns.count = 0;
-    if (!look.times)
+    using Context = SessionLook::Context;
+    const bool isHigh = SessionParts::isContextHigh(session);
+    if (look.context != Context::Bar)
+        columns.meter = 0;
+    if (look.context == Context::Hidden ||
+        (look.context == Context::From80 &&
+         !(isNarrow ? isHigh : widest(line, style).isContextHigh)))
+        columns.count = 0;
+    if (!look.workingTime)
         columns.worked = 0;
     const bool hasContext = session.tokens && session.tokens->context > 0;
     const bool hasWindow = hasContext && session.tokens->window > 0;
@@ -279,6 +296,10 @@ void SessionDelegate::arrangeHead(RowLine line, std::optional<RowLine> second,
             if (part)
                 part->toolTip = why;
         };
+        if (look.context == Context::From80 && !isHigh) {
+            missing({}, columns.count);
+            return;
+        }
         if (!hasContext) {
             missing(SessionParts::noTokens(session), columns.count);
             missing({}, columns.meter);
@@ -315,6 +336,9 @@ void SessionDelegate::arrangeHead(RowLine line, std::optional<RowLine> second,
         numbers(line);
         FieldPills::addInColumns(line, row.fields, FieldPills::fitted(line, all.fields, forFields),
                                  m_data.looks());
+    } else if (!hasDetails) {
+        columns.fitInto(line.room() / 2, isHigh);
+        numbers(line);
     }
 
     if (width >= kTiny)
@@ -336,18 +360,21 @@ void SessionDelegate::arrangeHead(RowLine line, std::optional<RowLine> second,
     RowLine titled = isBelow ? *second : line;
     // The title gives way to what stands after it, as far as a third of the room.
     std::vector<SessionParts::Tag> tags = SessionParts::tagsOf(session);
-    if (const auto unfinished = SessionParts::unfinishedTag(session, now);
-        unfinished && look.progress == SessionLook::Progress::Bar)
-        tags.push_back(*unfinished);
-    const bool showsCategory = row.showsCategory && session.category.id != 0;
-    if (showsCategory && !isNarrow)
+    using Progress = SessionLook::Progress;
+    if (const auto count =
+            look.progress == Progress::Bar     ? SessionParts::unfinishedTag(session, now)
+            : look.progress == Progress::Count ? SessionParts::progressTag(session, now)
+                                               : std::nullopt)
+        tags.push_back(*count);
+    const bool showsCategory = row.showsCategoryBadge();
+    if (showsCategory && !hasDetails)
         tags.push_back(SessionParts::categoryTag(session.category));
 
     int needed = 0;
     for (const SessionParts::Tag &tag : tags)
         needed += titled.badgeWidth(tag.text) + RowLine::kGap;
     const int pulls = !isNarrow && sessionlines::hasPullsBeside(look)
-                          ? SessionParts::pullsWidth(session, now, style)
+                          ? SessionParts::pullsWidth(session, repos, now, style)
                           : 0;
     needed += pulls;
     const QString title = session.title.isEmpty() ? tr("(no title)") : session.title;
@@ -357,9 +384,9 @@ void SessionDelegate::arrangeHead(RowLine line, std::optional<RowLine> second,
     for (const SessionParts::Tag &tag : tags)
         SessionParts::addTag(titled, tag);
     if (pulls > 0)
-        SessionParts::addPulls(titled, session, now);
+        SessionParts::addPulls(titled, session, repos, now);
 
-    if (isNarrow) {
+    if (hasDetails) {
         RowLine details = isBelow ? line : *second;
         // The numbers are for what the rest leaves. Here a missing one needs no place.
         if (!hasContext)
@@ -370,13 +397,13 @@ void SessionDelegate::arrangeHead(RowLine line, std::optional<RowLine> second,
         if (showsCategory)
             others += details.badgeWidth(session.category.name) + RowLine::kGap;
         if (sessionlines::hasPullsBeside(look))
-            others += SessionParts::pullsWidth(session, now, style);
-        columns.fitInto(details.room() - others, isContextHigh(session));
+            others += SessionParts::pullsWidth(session, repos, now, style);
+        columns.fitInto(details.room() - others, isHigh);
         numbers(details);
         if (showsCategory)
             SessionParts::addTag(details, SessionParts::categoryTag(session.category));
         if (sessionlines::hasPullsBeside(look))
-            SessionParts::addPulls(details, session, now);
+            SessionParts::addPulls(details, session, repos, now);
         FieldPills::add(details, row.fields, m_data.looks());
     }
 }
@@ -453,8 +480,8 @@ void SessionDelegate::arrangeLine(RowLine line, const SessionLine &what, const S
     }
     case SessionLine::Kind::Repository:
         line.icon(icons::Icon::Branch, Look::SmallFaint);
-        SessionParts::addRepoLine(line, session, sessionlines::reposOf(m_model.look()), what.index,
-                                  now);
+        SessionParts::addRepoLine(line, session, SessionParts::RepoLook(m_model.look()), what.index,
+                                  now, what.rest);
         break;
     case SessionLine::Kind::Head:
     case SessionLine::Kind::Status:

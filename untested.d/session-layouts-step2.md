@@ -1,0 +1,3 @@
+- windows: `tst_sessionchoices`, `tst_sessionlayouts`, `tst_sessionrows`, `tst_listlayouts` and `tst_panelsettings`, and the sources in `src/ui/rows` and `src/ui/data`, were never compiled with MSVC. `task clang-check` did not run. The tests measure texts, so another font can show a fault.
+- linux: not built. Look at the same tests: the places of the parts depend on the font there.
+- manual: real sessions with the layouts Compact, Calm and Pull requests, wide and narrow, in a list with several branches for one session. The window **Session Layouts** scrolls now: look at it on a small screen, on macOS and Windows.

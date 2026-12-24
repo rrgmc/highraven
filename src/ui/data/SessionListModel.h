@@ -17,6 +17,7 @@ struct SessionField {
     GroupLevel level = GroupLevel::Project;
     QString text;         // of an agent, its name in the protocol
     QString version = {}; // of an agent
+    bool isIcon = false;  // it shows without its name
 
     bool operator==(const SessionField &) const = default;
 };
@@ -50,11 +51,13 @@ struct SessionRow {
     // Of a session.
     SessionPointer session;
     bool isLatest = false;            // the last active one of its group, unless its place says it
-    std::vector<SessionField> fields; // in the order of kPillLevels
+    std::vector<SessionField> fields; // those that show, in the order of kPillLevels
     bool showsCategory = true;
 
     // The category of the group that it is in, or is: what a session dropped here gets.
     std::optional<qint64> category;
+
+    bool showsCategoryBadge() const { return showsCategory && session->session.category.id != 0; }
 
     bool operator==(const SessionRow &) const = default;
 };
@@ -64,6 +67,7 @@ struct SessionRows {
     std::vector<SessionRow> rows;
     int sessionCount = 0;
     int needsInputCount = 0;
+    std::vector<GroupLevel> differing; // the kPillLevels in which these sessions are not all alike
 };
 
 // The rule of the session list, for every app: which of the sessions show at `now`, in which groups
@@ -123,6 +127,7 @@ signals:
 private:
     void refresh();
     void refreshLook();
+    bool takeLook();                         // false when it is as before
     SessionListSettings settingsNow() const; // with what is around the panel
     std::vector<SessionRow> build();
     std::optional<qint64> categoryToDrop(int row, const QModelIndex &parent) const;

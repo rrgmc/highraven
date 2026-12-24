@@ -35,7 +35,11 @@ class SessionLayoutSet
 public:
     SessionLayoutSet(); // with the built-in ones alone
 
+    // The built-in ones.
     static constexpr QLatin1StringView kFull{"full"};
+    static constexpr QLatin1StringView kCompact{"compact"};
+    static constexpr QLatin1StringView kCalm{"calm"};
+    static constexpr QLatin1StringView kPullRequests{"pull_requests"};
 
     // The built-in ones first.
     const std::vector<SessionLayout> &layouts() const { return m_layouts; }
@@ -60,6 +64,7 @@ public:
     QString take(const QJsonObject &exported);
     static QJsonObject toExport(const SessionLayout &layout);
 
+    // One with the name of another gets a number, as the built-in ones cannot be renamed.
     static SessionLayoutSet fromJson(const QJsonObject &json);
     QJsonObject toJson() const;
 

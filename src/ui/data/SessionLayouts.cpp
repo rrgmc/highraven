@@ -35,6 +35,57 @@ QString baseOf(const QString &name)
     return QString(name).remove(ending);
 }
 
+// Much in few lines: a session with many branches takes three.
+SessionLook compactLook()
+{
+    SessionLook look;
+    look.state = SessionLook::Mark::Symbol;
+    look.status = SessionLook::Mark::Symbol;
+    look.project = look.account = look.agent = look.machine = SessionLook::Field::WhenDifferent;
+    look.progress = SessionLook::Progress::Count;
+    look.summary = false;
+    look.repositories = SessionLook::Repositories::AtMost;
+    look.mostRepositories = 2;
+    look.checks = SessionLook::Checks::UnlessPassed;
+    look.context = SessionLook::Context::Number;
+    return look;
+}
+
+// What matters now: a title, and one quiet line under it. A pull request with a problem is told by
+// the status, whose name stays in words.
+SessionLook calmLook()
+{
+    SessionLook look;
+    look.state = SessionLook::Mark::Symbol;
+    look.project = SessionLook::Field::WhenDifferent;
+    look.account = look.agent = look.machine = SessionLook::Field::Hidden;
+    look.progress = SessionLook::Progress::Hidden;
+    look.repositories = SessionLook::Repositories::Hidden;
+    look.pulls = SessionLook::Pulls::Hidden;
+    look.context = SessionLook::Context::From80;
+    look.workingTime = false;
+    look.spacing = SessionLook::Spacing::Medium;
+    look.highlightsLatest = false;
+    return look;
+}
+
+// The branches and their checks, those with a problem first.
+SessionLook pullRequestsLook()
+{
+    SessionLook look;
+    look.state = SessionLook::Mark::Symbol;
+    look.project = SessionLook::Field::WhenDifferent;
+    look.account = look.agent = look.machine = SessionLook::Field::Hidden;
+    look.progress = SessionLook::Progress::Hidden;
+    look.summary = false;
+    look.repositories = SessionLook::Repositories::AtMost;
+    look.mostRepositories = 5;
+    look.context = SessionLook::Context::Hidden;
+    look.workingTime = false;
+    look.highlightsLatest = false;
+    return look;
+}
+
 QString newLayoutId()
 {
     return QUuid::createUuid().toString(QUuid::WithoutBraces);
@@ -70,7 +121,13 @@ QJsonObject SessionLayout::toJson() const
 
 SessionLayoutSet::SessionLayoutSet()
 {
-    m_layouts.push_back({kFull, SessionLayouts::tr("Full"), {}, true, {}});
+    const auto add = [this](QLatin1StringView id, const QString &name, const SessionLook &look) {
+        m_layouts.push_back({id, name, look, true, {}});
+    };
+    add(kFull, SessionLayouts::tr("Full"), {});
+    add(kCompact, SessionLayouts::tr("Compact"), compactLook());
+    add(kCalm, SessionLayouts::tr("Calm"), calmLook());
+    add(kPullRequests, SessionLayouts::tr("Pull requests"), pullRequestsLook());
 }
 
 const SessionLayout *SessionLayoutSet::find(const QString &id) const
@@ -217,8 +274,11 @@ SessionLayoutSet SessionLayoutSet::fromJson(const QJsonObject &json)
     const QJsonArray layouts = json.value("layouts"_L1).toArray();
     for (const auto &value : layouts) {
         SessionLayout layout = SessionLayout::fromJson(value.toObject());
-        if (!layout.id.isEmpty() && !set.find(layout.id))
+        if (!layout.id.isEmpty() && !set.find(layout.id)) {
+            // One that was made before a built-in one had that name.
+            layout.name = set.freeName(layout.name, {});
             set.m_layouts.push_back(std::move(layout));
+        }
     }
     return set;
 }

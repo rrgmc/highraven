@@ -1,6 +1,7 @@
 // Draws the windows to picture files, to look at them without taking the screen or the keyboard.
 // Not a test: build the target highraven_pictures and run it with a folder for the pictures. It
 // uses the real platform, whose fonts and style the offscreen one does not have, but shows nothing.
+// After the folder come the parts to draw, such as "layouts", or none for all of them.
 #include "../collector/FakeForges.h"
 #include "../collector/TestServer.h"
 #include "../notices/FakeNotifier.h"
@@ -702,9 +703,9 @@ struct Pictures {
         form.hide();
         {
             SessionLayoutSet layouts;
-            const QString calm = layouts.add("Calm", {.summary = false});
-            layouts.setDefault(calm);
-            SessionLayoutsDialog all(layouts, calm, &window);
+            const QString quiet = layouts.add("Quiet", {.summary = false});
+            layouts.setDefault(quiet);
+            SessionLayoutsDialog all(layouts, quiet, &window);
             all.show();
             take(all, "session-layouts");
             all.hide();
@@ -1007,9 +1008,10 @@ struct Pictures {
         take(window, "sessions-symbols-narrow");
         window.resize(1200, 760);
         take(window, "sessions-symbols");
-        testing::useLook(
-            panels.data,
-            {.state = Mark::Symbol, .context = SessionLook::Context::Hidden, .times = false});
+        testing::useLook(panels.data, {.state = Mark::Symbol,
+                                       .context = SessionLook::Context::Hidden,
+                                       .workingTime = false,
+                                       .lastActivity = false});
         take(window, "sessions-state-symbols-no-numbers");
         testing::useLook(panels.data, {});
         SessionDetails *details = panels.windows.open("claude:prices");
@@ -1020,6 +1022,47 @@ struct Pictures {
         panel->setSettings({});
         for (const Session &session : std::as_const(originals))
             panels.data.put(session);
+    }
+
+    // Each built-in session layout, over the same sessions. "Shop" is a list whose sessions are of
+    // one project.
+    void layouts() const
+    {
+        testing::TestServer server(LiveStream::Timing(), QTimeZone::systemTimeZone());
+        const Time now = currentTime();
+        server.board.setTime(now);
+        server.board->addCategory("Client work", "#3b82f6");
+        server.board->setProjectCategory("example/shop", 1);
+        server.board->apply(samples::events(now));
+        server.board->tick();
+        testing::RealPanels panels(server.place(), testing::kToken,
+                                   testing::TestServer::identity().fingerprint());
+        panels.data.start();
+        wait([&] { return panels.data.isLive() && !panels.data.sessions().isEmpty(); });
+        for (const SessionPointer &known : panels.data.sessions().values())
+            panels.data.put(samples::withForge(known->session, now));
+        const std::unique_ptr<PanelWidget> panel(
+            panels.registry.type("sessions").createWidget(nullptr));
+        panel->show();
+        // Its button for the filter belongs in the header of a cell.
+        for (QToolButton *button : panel->findChildren<QToolButton *>(Qt::FindDirectChildrenOnly))
+            button->hide();
+        for (const SessionLayout &layout : panels.data.layouts().set().layouts()) {
+            QString id = layout.id;
+            id.replace(u'_', u'-');
+            panel->setSettings({{"layout", layout.id}});
+            panel->resize(1100, 900);
+            take(*panel, "layout-" + id);
+            panel->resize(420, 900);
+            take(*panel, "layout-" + id + "-narrow");
+            panel->setSettings(
+                {{"layout", layout.id},
+                 {"group", QJsonArray()},
+                 {"filter",
+                  QJsonObject{{"project", QJsonObject{{"include", QJsonArray{"example/shop"}}}}}}});
+            panel->resize(1100, 420);
+            take(*panel, "layout-" + id + "-shop");
+        }
     }
 
     // Connecting to collectors and pairing machines, with short names and with the longest.
@@ -1513,8 +1556,17 @@ int main(int argc, char *argv[])
     // On macOS: stay in the background, so that the user's program keeps the keyboard.
     qputenv("QT_MAC_DISABLE_FOREGROUND_APPLICATION_TRANSFORM", "1");
     QApplication application(argc, argv);
-    if (argc != 2) {
-        qWarning("usage: highraven_pictures <folder>");
+    const std::vector<std::pair<QString, void (Pictures::*)() const>> parts{
+        {"windows", &Pictures::all},       {"sessions", &Pictures::sessions},
+        {"layouts", &Pictures::layouts},   {"collectors", &Pictures::collectors},
+        {"accounts", &Pictures::accounts}, {"settings", &Pictures::settings}};
+    const QStringList wanted = application.arguments().sliced(1);
+    const bool isKnown = std::ranges::all_of(wanted.mid(1), [&parts](const QString &name) {
+        return std::ranges::any_of(parts, [&name](const auto &part) { return part.first == name; });
+    });
+    if (wanted.isEmpty() || !isKnown) {
+        qWarning("usage: highraven_pictures <folder> [windows] [sessions] [layouts] [collectors] "
+                 "[accounts] [settings]");
         return 2;
     }
     if (!useSystemTls())
@@ -1523,18 +1575,17 @@ int main(int argc, char *argv[])
     QApplication::setQuitOnLastWindowClosed(false);
     OffScreen offScreen;
     application.installEventFilter(&offScreen);
-    const QDir folder(application.arguments().at(1));
+    const QDir folder(wanted.first());
     folder.mkpath(QStringLiteral("."));
     for (const auto &[scheme, theme] :
          {std::pair{Qt::ColorScheme::Light, "light"}, std::pair{Qt::ColorScheme::Dark, "dark"}}) {
         QApplication::styleHints()->setColorScheme(scheme);
         settle();
         const Pictures pictures{folder, QLatin1String(theme)};
-        pictures.all();
-        pictures.sessions();
-        pictures.collectors();
-        pictures.accounts();
-        pictures.settings();
+        for (const auto &[name, draw] : parts) {
+            if (wanted.size() == 1 || wanted.contains(name))
+                (pictures.*draw)();
+        }
     }
     return 0;
 }
