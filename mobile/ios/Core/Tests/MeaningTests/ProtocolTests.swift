@@ -12,6 +12,9 @@ import Testing
         #expect(StreamEvent(event: "activity", data: "{}") == .activityChanged)
         #expect(StreamEvent(event: "forge_access", data: "{}") == .forgeAccessChanged)
         #expect(StreamEvent(event: "removed", data: "{}") == .removed)
+        #expect(
+            StreamEvent(event: "handled", data: #"{"notices": [7, "8", 5000000000]}"#)
+                == .noticesHandled([7, 5_000_000_000]))
         let session = changed(Session(id: "claude:s1")) {
             $0.state = .idle
             $0.status = SessionStatus(.idle)
@@ -51,7 +54,7 @@ import Testing
         #expect(StreamEvent(event: "weather", data: "{}") == nil)
         #expect(StreamEvent(event: "settings", data: "{}") == nil)
         // Nothing that is there is replaced by what was not read.
-        for event in ["session", "categories", "looks", "forges", "notice"] {
+        for event in ["session", "categories", "looks", "forges", "notice", "handled"] {
             #expect(StreamEvent(event: event, data: #"{"id""#) == nil, "\(event)")
         }
         #expect(StreamEvent(event: "session", data: #"{"state": "idle"}"#) == nil)

@@ -297,7 +297,7 @@ Looks and behaviour of my own, beyond what M7 shows, on code made to be customiz
 
 - **Styles** turn a notice into what to show: lines, icon, colour, image, sound, buttons, how long it stays, what it replaces. Rules on the notice's fields (kind, project, category, machine) choose one. Both are settings, not code, with an editor in the UI.
 - **Presenters** show it, one per system behind M7's interface, and leave out what that system cannot do. Windows of our own, drawn with Qt, can be one more.
-- **Buttons** name an action from one list (open the session, snooze, mute the session).
+- **Buttons** name an action from one list (open the session, snooze, mute the session). A snooze would be an end time for [setting a session aside](collector.md#set-aside), which has none now.
 - A notice is replaced when its session moves on. That it goes when the question is answered is [built](design.md#notifications).
 
 ## M12 Phone and tablet apps
@@ -477,6 +477,7 @@ Every session reads as one or the other: in the list, the panels, the counts of 
 | a question or a permission prompt (`needs_input`, and a guessed wait) | working, `background` included |
 | an error | a turn that ended waiting on CI, and `waiting`: a merge queue, running checks, the forge still working it out |
 | possibly stuck: only I can look | a missing review (`waiting`, `review`): mostly someone else's, and the tool cannot tell that it is mine |
+| | one of these three that I [set aside](design.md#setting-a-session-aside), until it asks something new |
 | | `merged`, and an ended session |
 | | a finished turn with none of the above (`ready`): it asked nothing |
 | | a session open with no prompt yet (`idle`) |

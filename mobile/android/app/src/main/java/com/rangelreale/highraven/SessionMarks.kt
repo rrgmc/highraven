@@ -7,6 +7,7 @@ import com.rangelreale.highraven.live.SessionChange
 import com.rangelreale.highraven.meaning.CategorySource
 import com.rangelreale.highraven.meaning.Fingerprint
 import com.rangelreale.highraven.meaning.Session
+import com.rangelreale.highraven.meaning.isSetAside
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CoroutineScope
@@ -29,9 +30,14 @@ data class AskedChange(
 
 /** How a change ended. Not a data class, as the same can happen twice. */
 class ChangeResult(val asked: AskedChange, val answer: ChangeAnswer) {
-    /** What takes it back. Only for the archive, which is quickly done by accident. */
+    /** What takes it back. Only for what can take the session out of the view, as by accident. */
     val undo: SessionChange?
-        get() = SessionChange.Archive(false).takeIf { answer == ChangeAnswer.Done && asked.change == SessionChange.Archive(true) }
+        get() = when {
+            answer != ChangeAnswer.Done -> null
+            asked.change == SessionChange.Archive(true) -> SessionChange.Archive(false)
+            asked.change is SessionChange.SetAside && asked.change.wait != null -> SessionChange.SetAside(null)
+            else -> null
+        }
 }
 
 data class MarksState(
@@ -45,7 +51,7 @@ data class MarksState(
 }
 
 /**
- * Archives sessions and sets their categories. It changes nothing by itself: the board does when the
+ * Archives sessions, sets them aside and sets their categories. It changes nothing by itself: the board does when the
  * collector says so. Nothing is tried again or kept for later. It goes on when the screen is made anew.
  */
 class SessionMarks(
@@ -100,5 +106,6 @@ private fun AskedChange.shows(state: BoardState, before: BoardState): Boolean {
             null -> session.category.source != CategorySource.Manual
             else -> session.category.source == CategorySource.Manual && session.category.id == change.category
         } || before.session() == null
+        is SessionChange.SetAside -> session == null || session.isSetAside == (change.wait != null)
     }
 }

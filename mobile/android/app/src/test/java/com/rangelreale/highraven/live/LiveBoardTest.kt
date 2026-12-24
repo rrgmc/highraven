@@ -39,11 +39,16 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.take
+import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import mockwebserver3.MockResponse
+import mockwebserver3.SocketEffect
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -78,13 +83,17 @@ class LiveBoardTest {
         closing.forEach { it.close() }
     }
 
-    private fun board(wait: Duration = 20.milliseconds, silence: Duration = 40.seconds) = LiveBoard(
+    private fun board(
+        wait: Duration = 20.milliseconds,
+        silence: Duration = 40.seconds,
+        followAgain: Duration = 15.seconds,
+    ) = LiveBoard(
         scope,
         list,
         copies,
         network,
         { mayReach },
-        LiveBoard.Timing(firstWait = wait, lastWait = wait, silence = silence),
+        LiveBoard.Timing(firstWait = wait, lastWait = wait, followAgain = followAgain, silence = silence),
     )
 
     private suspend fun pair(with: FakeCollector = collector, addresses: List<Address> = listOf(with.address)) =
@@ -265,6 +274,7 @@ class LiveBoardTest {
         board.titles("Two")
         board.change(collector.fingerprint, "claude:1", SessionChange.Archive(false))
         for (category in listOf(3L, 0L, null)) board.change(collector.fingerprint, "claude:1", SessionChange.SetCategory(category))
+        for (wait in listOf("e1", null)) board.change(collector.fingerprint, "claude:1", SessionChange.SetAside(wait))
         assertEquals(
             listOf(
                 """archived {"archived":true}""",
@@ -272,6 +282,8 @@ class LiveBoardTest {
                 """category {"category":3}""",
                 """category {"category":0}""",
                 """category {"category":null}""",
+                """aside {"wait":"e1"}""",
+                """aside {"wait":null}""",
             ),
             collector.changes.toList(),
         )
@@ -287,15 +299,17 @@ class LiveBoardTest {
         assertEquals(ChangeAnswer.Unknown, change("claude:9"))
         collector.changed = { refusal(500, "store") }
         assertEquals(ChangeAnswer.Refused, change())
+        collector.changed = { refusal(409, "conflict") }
+        assertEquals(ChangeAnswer.Outdated, change())
         // It takes the request, and then the connection breaks.
         collector.changed = {
             mockwebserver3.MockResponse.Builder().onResponseStart(mockwebserver3.SocketEffect.ShutdownConnection).build()
         }
         assertEquals(ChangeAnswer.NoAnswer, change())
-        assertEquals(2, collector.changes.size)
+        assertEquals(3, collector.changes.size)
         // The same ID can be another session on another collector.
         assertEquals(ChangeAnswer.NoAnswer, board.change(fingerprintOf(newKey()), "claude:1", SessionChange.Archive(true)))
-        assertEquals(2, collector.changes.size)
+        assertEquals(3, collector.changes.size)
     }
 
     @Test
@@ -389,6 +403,59 @@ class LiveBoardTest {
     }
 
     @Test
+    fun saysAgainThatItFollowsUntilThereIsAnAnswer() = test {
+        pair()
+        collector.followingAnswers += MockResponse.Builder().onResponseStart(SocketEffect.ShutdownConnection).build()
+        collector.followingAnswers += refusal(503, "stopping")
+        val board = board(followAgain = 20.milliseconds)
+        board.setLookedAt(true)
+        connected(board)
+        waitUntil("it is told a third time") { collector.following.size == 3 }
+        delay(300.milliseconds)
+        assertEquals(listOf("true", "true", "true"), collector.following.toList())
+    }
+
+    @Test
+    fun aRefusalToBeFollowedIsNotAskedAgain() = test {
+        pair()
+        val board = board(followAgain = 20.milliseconds)
+        board.setLookedAt(true)
+        var stream: FakeStream? = null
+        for ((count, status) in listOf(400, 403, 404, 409).withIndex()) {
+            collector.followingAnswers += refusal(status, "no")
+            stream?.end()
+            stream = connected(board)
+            waitUntil("it follows") { collector.following.size == count + 1 }
+            delay(300.milliseconds)
+            assertEquals("after $status", count + 1, collector.following.size)
+        }
+    }
+
+    @Test
+    fun saysItNoMoreOnceTheStreamOrTheLookIsOver() = test {
+        pair()
+        repeat(100) { collector.followingAnswers += refusal(503, "stopping") }
+        val board = board(followAgain = 500.milliseconds)
+        board.setLookedAt(true)
+        val first = connected(board)
+        waitUntil("it follows") { collector.following.isNotEmpty() }
+        first.end()
+        val second = nextStream()
+        val before = collector.following.size
+        delay(800.milliseconds)
+        assertEquals(before, collector.following.size)
+
+        second.event("reset")
+        board.state.waitFor { it.isLive }
+        waitUntil("it follows again") { collector.following.size > before }
+        board.setLookedAt(false)
+        waitUntil("it says that it does not follow any more") { collector.following.last() == "false" }
+        val after = collector.following.size
+        delay(800.milliseconds)
+        assertEquals(after, collector.following.size)
+    }
+
+    @Test
     fun connectsAgainByItselfAndAsksForMissedNotices() = test {
         pair()
         val board = board()
@@ -403,6 +470,20 @@ class LiveBoardTest {
         connected(board)
         board.titles("Two")
         assertEquals(listOf(null, "7"), collector.lastEventIds.toList())
+    }
+
+    @Test
+    fun tellsOfNoticesInTheOrderInWhichTheyCame() = test {
+        pair()
+        val board = board()
+        val news = async(start = CoroutineStart.UNDISPATCHED) { board.notices.take(2).toList() }
+        board.setLookedAt(true)
+        val stream = connected(board)
+        stream.event("notice", """{"id": 7, "kind": "needs_input"}""", id = "7")
+        stream.event("handled", """{"notices": [7]}""")
+        val (first, second) = withTimeout(LIMIT) { news.await() }
+        assertEquals(7L, (first as CollectorNotice).notice.id)
+        assertEquals(HandledNotices(collector.fingerprint, setOf(7)), second)
     }
 
     @Test

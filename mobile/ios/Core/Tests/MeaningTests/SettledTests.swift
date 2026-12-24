@@ -45,6 +45,15 @@ import Testing
         #expect(isSettled(kind, session(.working, .working)))
     }
 
+    /// I put off what it waits for. A pull request has nothing to do with that.
+    @Test func settingAsideSettlesTheWait() {
+        let asks = session(.needsInput, .setAside)
+        for kind in ["needs_input", "may_need_input"] { #expect(isSettled(kind, asks)) }
+        #expect(isSettled("error", session(.error, .setAside)))
+        #expect(isSettled("stuck", changed(session(.working, .setAside)) { $0.isStuck = true }))
+        for kind in ["pr_blocked", "ready_to_merge", "pr_merged"] { #expect(!isSettled(kind, asks)) }
+    }
+
     @Test(arguments: ["pr_merged", "all_merged", "from_the_future"])
     func whatOnlyHappenedStays(_ kind: String) { #expect(!isSettled(kind, session(.ended, .ended))) }
 

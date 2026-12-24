@@ -6,6 +6,7 @@ import com.rangelreale.highraven.meaning.Notice
 import com.rangelreale.highraven.newKey
 import java.io.File
 import java.time.Instant
+import kotlin.time.Duration.Companion.minutes
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -78,6 +79,17 @@ class NoticeDeskTest {
         memory.setInBackground(false)
         assertFalse(memory().inBackground.value)
         assertEquals("", memory().readTo(home))
+    }
+
+    @Test
+    fun keepsWhenALostConnectionIsWorthAWord() {
+        assertEquals(15.minutes, memory().warnAfter.value)
+        for (choice in NoticeMemory.WARNINGS + null) {
+            memory().setWarnAfter(choice)
+            assertEquals(choice, memory().warnAfter.value)
+        }
+        file.writeText("""{"warn_after": 7}""")
+        assertEquals(15.minutes, memory().warnAfter.value)
     }
 
     @Test

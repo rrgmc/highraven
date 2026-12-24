@@ -59,7 +59,7 @@ public struct SessionList: Hashable, Sendable {
     ) {
         let shown = sessions.filter { settings.letsIn($0, now: now) && search.matches($0) }
         count = shown.count
-        needsInput = shown.count { $0.state == .needsInput }
+        needsInput = shown.count(where: \.countsAsNeedingInput)
         differing = GroupLevel.differing(in: shown)
         let groups = Groups(settings: settings, categories: categories)
         rows = groups.rows(of: shown.ordered(by: settings, now: now), depth: 0, path: "")
@@ -106,7 +106,13 @@ extension [Session] {
     }
 }
 
+extension Session {
+    /// Not one that I set aside.
+    fileprivate var countsAsNeedingInput: Bool { state == .needsInput && !isSetAside }
+}
+
 private func needsInputRank(_ session: Session) -> Int {
+    if session.state == .needsInput && session.isSetAside { return 2 }  // as a question that can wait
     if session.mayNeedInput { return 1 }  // after what is certain
     if session.asksMeanwhile { return 2 }
     return switch session.state {
@@ -154,7 +160,8 @@ private struct Groups {
         return SessionList.GroupRow(
             depth: depth, level: level, value: value, label: level.label(of: members[0]),
             colour: level == .category ? members[0].category.colour : "", path: path, count: members.count,
-            needsInput: members.count { $0.state == .needsInput }, stuck: members.count(where: \.isStuck),
+            needsInput: members.count(where: \.countsAsNeedingInput),
+            stuck: members.count { $0.isStuck && !$0.isSetAside },
             isCollapsed: collapsed.contains(path), isPinned: pinned.contains(path))
     }
 

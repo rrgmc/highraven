@@ -42,7 +42,7 @@ import UserNotifications
         #expect(SystemNotices.notice(of: UNNotificationContent()) == nil)
         #expect(
             SystemNotices.notice(of: SystemNotices.content(of: notice("claude:1", "stuck")))
-                == ShownNotice(collector: home, sessionId: "claude:1", kind: "stuck"))
+                == ShownNotice(collector: home, sessionId: "claude:1", kind: "stuck", noticeId: 1))
     }
 
     /// A locked screen that hides what is in a notification says at least this much.
@@ -56,6 +56,8 @@ import UserNotifications
         #expect(words.count == NoticeText.kinds.count + 1)
         // Without this the title, which has that of the session, would show there.
         #expect(categories.allSatisfy { !$0.options.contains(.hiddenPreviewsShowTitle) })
+        // Without this the system does not tell when the user clears one.
+        #expect(categories.allSatisfy { $0.options.contains(.customDismissAction) })
     }
 
     @Test func leadsToTheQuestionOfTheSystemOnce() {

@@ -120,6 +120,7 @@ QJsonObject SessionTimeline::toBase() const
                      {"next_number"_L1, qint64(m_nextNumber)}};
     put(base, "asked"_L1, m_asked);
     put(base, "state_event_id"_L1, m_stateEventId);
+    put(base, "ask_event_id"_L1, m_askEventId);
     if (!m_stretches.empty())
         put(base, "stretch_from"_L1, m_stretches.back().from);
     QJsonArray calls;
@@ -152,6 +153,8 @@ SessionTimeline SessionTimeline::fromBase(const QJsonObject &base)
     timeline.m_session.statusAfterWork.reset();
     timeline.m_asked = base.value("asked"_L1).toBool();
     timeline.m_stateEventId = base.value("state_event_id"_L1).toString();
+    // One of an older version has only the first of several questions.
+    timeline.m_askEventId = base.value("ask_event_id"_L1).toString(timeline.m_stateEventId);
     timeline.m_last.id = base.value("last_id"_L1).toString();
     timeline.m_last.type =
         eventTypeFromText(base.value("last_type"_L1).toString()).value_or(EventType::ToolEnd);
@@ -323,8 +326,13 @@ void SessionTimeline::act(const Event &event, const Rules &rules)
             m_session.stateOrigin = event.origin;
             m_session.stateConfidence = event.confidence;
             m_session.stateEventAt = event.lastSeenAt;
-            m_session.needs = asks ? event.needs : std::nullopt;
-            m_session.failure = *state == SessionState::Error ? event.failure : std::nullopt;
+            const auto needs = asks ? event.needs : std::nullopt;
+            const auto failure = *state == SessionState::Error ? event.failure : std::nullopt;
+            if (m_stateEventId == event.id || needs != m_session.needs ||
+                failure != m_session.failure)
+                m_askEventId = event.id;
+            m_session.needs = needs;
+            m_session.failure = failure;
             m_asked = asks && isQuestion(event);
         }
     } else if (isFirst) {
@@ -509,6 +517,7 @@ void SessionTimeline::guessAWait(Time time)
     m_session.stuck = false;
     m_asked = false;
     m_stateEventId = silent->eventId;
+    m_askEventId = silent->eventId;
     m_calls.erase(silent); // once for each
     mark(time);
     addStateEntry(time, previous);

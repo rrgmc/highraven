@@ -67,7 +67,8 @@ internal fun toneOf(kind: StatusKind): Tone = when (kind) {
     StatusKind.Merged -> Tone.Merged
     StatusKind.Waiting -> Tone.Elsewhere
     StatusKind.Working -> Tone.Busy
-    StatusKind.Idle, StatusKind.Ended, StatusKind.Unknown -> Tone.Neutral
+    // One that is set aside is not to stand out.
+    StatusKind.SetAside, StatusKind.Idle, StatusKind.Ended, StatusKind.Unknown -> Tone.Neutral
 }
 
 /** Of its status, or of its state where the status has several. */

@@ -143,6 +143,7 @@
     {"name": "status: ready_to_merge", "input": {"text": "status", "kind": "ready_to_merge"}, "expected": "Ready to merge"},
     {"name": "status: your_turn", "input": {"text": "status", "kind": "your_turn"}, "expected": "Draft or no checks"},
     {"name": "status: not_landed", "input": {"text": "status", "kind": "not_landed"}, "expected": "Not landed"},
+    {"name": "status: set_aside", "input": {"text": "status", "kind": "set_aside"}, "expected": "Set aside"},
     {"name": "status: merged", "input": {"text": "status", "kind": "merged"}, "expected": "Merged"},
     {"name": "status: waiting", "input": {"text": "status", "kind": "waiting"}, "expected": "Waiting"},
     {"name": "status: working", "input": {"text": "status", "kind": "working"}, "expected": "Working"},
@@ -228,6 +229,11 @@
       "why": "The state says more than \"Needs you\".",
       "input": {"text": "badge", "session": {"id": "claude:s1", "state": "needs_input", "status": {"kind": "needs_you"}}},
       "expected": "Needs input"
+    },
+    {
+      "name": "badge: a question that is set aside",
+      "input": {"text": "badge", "session": {"id": "claude:s1", "state": "needs_input", "status": {"kind": "set_aside"}}},
+      "expected": "Set aside"
     },
     {
       "name": "badge: a guessed wait",

@@ -10,6 +10,8 @@ import com.rangelreale.highraven.meaning.CategorySource
 import com.rangelreale.highraven.meaning.Fingerprint
 import com.rangelreale.highraven.meaning.Session
 import com.rangelreale.highraven.meaning.SessionCategory
+import com.rangelreale.highraven.meaning.SessionStatus
+import com.rangelreale.highraven.meaning.StatusKind
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.time.Duration
@@ -121,6 +123,24 @@ class SessionMarksTest {
         with(SessionCategory(3, "Client work", source = CategorySource.Project))
         marks.state.waitFor { it.result?.asked?.change == SessionChange.SetCategory(null) }
         Unit
+    }
+
+    @Test
+    fun settingAsideIsTakenBack() = test {
+        fun with(kind: StatusKind) {
+            board.state.value = board.state.value.having(listOf(session.copy(status = SessionStatus(kind))))
+        }
+        answer { ChangeAnswer.Done }
+        val marks = marks()
+        marks.change(session, SessionChange.SetAside("e1"))
+        waitUntil("it is asked for") { asked.size == 1 }
+        delay(50)
+        assertNotNull(marks.state.value.of(home, session.id))
+        with(StatusKind.SetAside)
+        marks.undo(marks.result())
+        with(StatusKind.NeedsYou)
+        val undone = checkNotNull(marks.state.waitFor { it.result?.asked?.change == SessionChange.SetAside(null) }.result)
+        assertNull(undone.undo)
     }
 
     /** A new event can have brought the session back before the board could show that it was gone. */

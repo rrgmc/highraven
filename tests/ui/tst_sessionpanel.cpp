@@ -295,6 +295,31 @@ private slots:
         QCOMPARE(session(*three).category.id, qint64(0));
     }
 
+    void settingAside()
+    {
+        const QJsonObject onlyAsking{
+            {"state", QJsonObject{{"include", QJsonArray{"needs_input"}}}}};
+        live->board().apply({three->question(live->now(), "And this?")});
+        start({{"filter", onlyAsking}});
+        QTRY_VERIFY(rowOf(list(), "First") >= 0 && rowOf(list(), "Third") >= 0);
+        {
+            const auto menu = menuOf("Third");
+            QVERIFY(!menu->findChild<QAction *>("takeBack"));
+            menu->findChild<QAction *>("setAside")->trigger();
+        }
+        QTRY_VERIFY(rowOf(list(), "Third") < 0); // of a panel with only what needs input
+        QVERIFY(rowOf(list(), "First") >= 0);
+        panel->setSettings({});
+        QVERIFY(rowOf(list(), "Third") >= 0);
+        QVERIFY(session(*three).isSetAside());
+        // Nothing to set aside in one that works.
+        QVERIFY(!menuOf("Second")->findChild<QAction *>("setAside"));
+        const auto menu = menuOf("Third");
+        QVERIFY(!menu->findChild<QAction *>("setAside"));
+        menu->findChild<QAction *>("takeBack")->trigger();
+        QTRY_VERIFY(!session(*three).isSetAside());
+    }
+
     void archiving()
     {
         start();

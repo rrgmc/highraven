@@ -27,6 +27,12 @@ public struct SessionFilter: Hashable, Sendable {
             return !hasOne(exclude) && (include.isEmpty || hasOne(include))
         }
 
+        /// Whether it lets in nothing but these.
+        func asksOnlyFor(_ names: String...) -> Bool {
+            let names = names.map(Letters.init(ignoringCase:))
+            return !include.isEmpty && include.allSatisfy { names.contains(Letters(ignoringCase: $0)) }
+        }
+
         var json: JSONObject {
             var json: JSONObject = [:]
             json.say("include", include)
@@ -55,17 +61,31 @@ public struct SessionFilter: Hashable, Sendable {
     }
 
     public func matches(_ session: Session, now: Instant) -> Bool {
-        matchesState(session.state) && status.matches(session.status.kind.rawValue) && project.matches(session.project)
+        matchesState(session) && matchesStatus(session.status.kind) && project.matches(session.project)
             && machine.matches(session.machine) && account.matches(session.account)
             && category.matches(session.category.name) && agent.matches(session.agent)
             && (maxAge == .zero
                 || .milliseconds(now.milliseconds - session.lastEventAt.orOldest.milliseconds) <= maxAge)
     }
 
-    // Ready and idle read as one, so a value of either takes both.
-    private func matchesState(_ value: SessionState) -> Bool {
-        value.asSeen == .idle
-            ? state.matches(SessionState.idle.rawValue, SessionState.ready.rawValue) : state.matches(value.rawValue)
+    private func matchesState(_ session: Session) -> Bool {
+        // It is not in a list of only what needs me.
+        if session.isSetAside && state.asksOnlyFor(SessionState.needsInput.rawValue, SessionState.error.rawValue) {
+            return false
+        }
+        // Ready and idle read as one, so a value of either takes both.
+        return session.state.asSeen == .idle
+            ? state.matches(SessionState.idle.rawValue, SessionState.ready.rawValue)
+            : state.matches(session.state.rawValue)
+    }
+
+    /// One that is set aside counts among those that need me where the filter asks for others too, so that
+    /// it stays in the lists that it was in.
+    private func matchesStatus(_ kind: StatusKind) -> Bool {
+        if status.matches(kind.rawValue) { return true }
+        let needsYou = StatusKind.needsYou.rawValue
+        return kind == .setAside && Field(exclude: status.exclude).matches(kind.rawValue)
+            && !status.asksOnlyFor(needsYou) && status.matches(needsYou)
     }
 
     /// Over what was read, so that the keys that only a newer version knows are kept.

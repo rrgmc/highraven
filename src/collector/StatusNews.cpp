@@ -66,6 +66,7 @@ std::optional<StatusNews> statusNews(const Session &session)
     case Kind::NotLanded:
         return StatusNews{u"not_landed"_s, branchAtItsCommit(session, status.branch)};
     case Kind::NeedsYou: // a wait, which has notices of its own
+    case Kind::SetAside: // the same, put off
     case Kind::YourTurn:
     case Kind::Waiting:
     case Kind::Working:

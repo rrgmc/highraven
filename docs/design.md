@@ -189,7 +189,7 @@ Keys and tokens are the programs' business. Nobody sees one, copies one, or open
 - **On the collector's own machine there are no steps:** the watcher and the UI pair over loopback, through a file that only their user can read, whichever comes first. It takes the last place in the list, behind the collectors that were picked by hand. One that the user takes off the list is not paired by itself again.
 - **When discovery cannot find it** (Tailscale, another subnet, a container), the list has a field for a name or address. The rest is the same.
 - **With no display,** `highraven-collector pair` and `highraven-collector connect` do the same in a terminal: a list, the number, and a yes or no.
-- **A phone or tablet pairs in the same way,** with the same number and the same two yeses, as a **viewer**: the collector's question says so, and it gets [a token](protocol.md#a-viewers-token) that shows the board and changes only a session's archive and category. Its app is [still to come](mobile.md).
+- **A phone or tablet pairs in the same way,** with the same number and the same two yeses, as a **viewer**: the collector's question says so, and it gets [a token](protocol.md#a-viewers-token) that shows the board and changes only a session's archive and category, whether it is set aside, and the look of a pill. Its app is [still to come](mobile.md).
 - **Paired machines** are listed by name in the collector's settings and in the UI, with when each was last heard from and a **Remove** button. It is disabled for the collector's own computer. Another entry can have the same name, and that computer does not pair again by itself, so only the command `machines remove` takes it off. A removed machine is refused at once, its open connections end, and it is told why. It keeps the collector in its list, with what waits for it, until it is paired again or the user takes it off.
 - **The watcher, the UI and the commands share one list** of collectors (`watcher/collectors.json`), so pairing in one of them is pairing for all, and the collector lists the computer once. Pairing again takes the place of the old entry on both sides.
 
@@ -317,17 +317,27 @@ A computer with the UI and the [collector's app](watcher.md#the-tray) shows one 
 
 **File > Settings…** can also have a key that goes to the next session that needs you, from any program (Windows and macOS). There is no default, and the rules for the key are those of [the one that shows or hides the app](#hiding-to-the-tray). It is kept as `nextKey` in `ui/config.json`.
 
-- **Which:** the sessions that [depend on me](milestones.md#depends-on-me-or-not): those that need input or failed, and possibly stuck ones. Not archived or stale ones.
+- **Which:** the sessions that [depend on me](milestones.md#depends-on-me-or-not): those that need input or failed, and possibly stuck ones. Not archived or stale ones, nor one that is [set aside](#setting-a-session-aside).
 - **The order:** the longest wait first. Each press goes to the next one, and after the last it starts again. A session that was answered and asks again comes once more, in its turn. One with [a limit](protocol.md#why-a-turn-failed) that is not over yet comes last, as there is nothing to do there.
 - **Where it opens:** as with [a middle click](#opening-a-session-in-its-own-app): in its agent's app, else its terminal, and never the browser. With neither, its details window opens.
 - **When none waits** it shows High Raven.
 - **It needs no icon in the tray,** as it hides nothing. While the app is hidden, it stays so when the session opens somewhere else.
 
+### Setting a session aside
+
+For a question that I have read and will answer later. **Set Aside** is in the menu of a session that needs me and in its details, and **Take Back** takes its place. [The collector keeps it](collector.md#set-aside), so every computer and phone shows the same.
+
+- **The session stays in its lists** with the status "Set aside", in grey. Its question is still there, in grey too, and can be answered as before. The row has no coloured edge.
+- **It leaves what counts or lists only what needs me:** the tray, the Dock icon, the key above, the counts of the groups, and a panel whose filter asks only for "Needs input" or "Error", or only for "Needs you".
+- **When it asks something new, it counts again.** So it does when a new question came just before the click: then nothing is set aside, and the list shows the new question.
+- **With several sessions selected,** the menu has both commands, each for those that it fits.
+- With an older collector there is no such command.
+
 ### The numbers on the Dock icon
 
 On macOS the icon in the Dock can have two numbers, one at each upper corner. **File > Settings… > Dock Icon** turns each on or off, and gives each a [filter](#panel-settings) of its own.
 
-- **At first there is one:** at the right, in red, the sessions that need input. The left one, in blue, is off, and set to the sessions whose pull request waits for me: blocked, ready to merge, or a draft or without checks.
+- **At first there is one:** at the right, in red, the sessions that need input and are not [set aside](#setting-a-session-aside). The left one, in blue, is off, and set to the sessions whose pull request waits for me: blocked, ready to merge, or a draft or without checks.
 - **A number that is zero does not show,** and one above 99 shows as "99+".
 - **They count what their own filter lets in,** whatever the quick filters, the search and the dashboards say. Archived sessions never count.
 - **With no collector reachable they stay as they were,** as the panels do.
@@ -397,9 +407,9 @@ The lock protects only the layout: a panel's filter, grouping and order can be c
 | [**Account usage**](#account-usage) | how much of each account's plan is used, and when each limit starts again | agent, account | by account | fullest limit first, or by name |
 
 - The session list has a [session layout](#session-layouts), which says how its sessions look and which parts they have. It also has its own choice for archived sessions, and remembers which groups are collapsed.
-- It changes things too: archive, set a category, drag a session to another category group, set a project's default category.
+- It changes things too: archive, [set aside](#setting-a-session-aside), set a category, drag a session to another category group, set a project's default category.
 - **A row's menu opens a repository's home page** in the browser: "Open example/shop in the Browser", or a menu of them when the session has several, from the repositories it works in and those of its pull requests. Only a host with plain names after it is opened (`OpenLinks.cpp` is as strict with the agents' links), over `https` unless the repository's pull requests are on plain `http`.
-- **Needs input first is a switch beside the order,** on at first. It parts the list, or each innermost group: those that need input, those that may, those that ask something while they work, the others, and the ended ones last. The order and its direction hold within each part, so turning it round never puts what is mine to do last. Once it was an order of its own: a list saved with it has the switch on and goes by last activity, and one saved with another order has it off.
+- **Needs input first is a switch beside the order,** on at first. It parts the list, or each innermost group: those that need input, those that may, those that ask something while they work or are [set aside](#setting-a-session-aside), the others, and the ended ones last. The order and its direction hold within each part, so turning it round never puts what is mine to do last. Once it was an order of its own: a list saved with it has the switch on and goes by last activity, and one saved with another order has it off.
 - **Status goes one way only,** for the same reason. A direction chosen for another order is kept, and counts again with it.
 - **Finishes soonest** puts first the session whose [list of tasks](protocol.md#when-a-list-of-tasks-may-end) may end soonest, at the pace of the steps that it finished, and after them those that it cannot tell of (no list, nothing done yet, a list that is over or may be out of date), by last activity. It goes one way only: the longest first is of no use. The estimate is in the steps' tooltip and the details window ("Its steps may end in about 20 min, at the pace so far"). It counts the time on the clock, waits for me included, since the agent's list does not say what each step spent.
 - **A group can be pinned to the top** from its menu (**Pin to Top**): it goes before the others at its level, whatever their order, with a pin beside its name. An inner group is pinned within the group that holds it. Pinned groups keep the level's order among themselves.
@@ -463,7 +473,7 @@ This is the line with the [layout](#session-layouts) Full, which has every part.
 - **When room is short** the numbers go before the pills are cut: first the context's bar, then its number, then the working time. The age always stays. From 80% of the window the context's number stays too, and the working time goes in its place. In a wide panel all rows leave out the same ones, so that the columns line up, and one such context keeps the number in all of them.
 - **In a narrow panel** (below 600 pixels) the category, the pills and the numbers go to a line of their own, so that the title keeps its room. There the pills start at the left, under the title, and each row leaves out the numbers that it has no room for.
 
-Default grouping: by project alone. Groups holding a session that needs input come first, then by name; status groups go needs you, PR blocked, ready to merge, draft or no checks, not landed, merged, waiting, working, idle, ended; state groups go needs input, error, working, background, idle (a finished turn with it), ended; category groups follow my own order, with Uncategorized last. Group headers count their sessions, and those needing input or possibly stuck.
+Default grouping: by project alone. Groups holding a session that needs input come first, then by name; status groups go needs you, PR blocked, ready to merge, draft or no checks, not landed, set aside, merged, waiting, working, idle, ended; state groups go needs input, error, working, background, idle (a finished turn with it), ended; category groups follow my own order, with Uncategorized last. Group headers count their sessions, and those needing input or possibly stuck, without the ones that are set aside.
 
 ### Session layouts
 
@@ -595,7 +605,7 @@ It selects the session in a session list, and brings that list to the front. It 
 
 A double click on a session opens its **details window**: the timeline, the list of tasks, the summary, repositories, pull requests and checks, tokens, and working time. There is one window per session; opening it again brings it to the front. No dashboard changes.
 
-- **The header** has the title, the status with its reason, the state and since when, the category, the project, machine and account as pills, and the commands: open it, set its category, archive it.
+- **The header** has the title, the status with its reason, the state and since when, the category, the project, machine and account as pills, and the commands: open it, set its category, [set it aside](#setting-a-session-aside), archive it.
 - **Under it** are cards on the left, and the timeline on the right. A section with nothing to say is left out. In a narrow window the timeline goes below.
 - **The timeline** is newest first, with a dot in the state's colour for each change and how long that state lasted. An outlined dot is a guess, or something that changed no state, such as a notice. It leaves out what the state was before, which the line below says; that stays in the tooltip.
 - **The progress** is all that the session [reported last](protocol.md#progress): a bar, the count, the goal, what it works on, what comes next and its checklist, with how old it is, and whether it was asked something else since.
@@ -622,11 +632,12 @@ It follows the live stream of one collector ([which one](#the-main-collector)) a
 - **Only of sessions on** limits them to some machines, by their names, and **Show notifications**, in the settings and in the menu of the icon, turns all of them off. Notifications that are turned on again start from then on.
 - **It listens to every paired collector, and shows what the followed one says.** So after a move nothing has to be connected first. What the next one said in the 2 minutes before the move is shown then, unless it was shown already.
 - **It says once that the main collector is away,** when another one has been on offer for a minute. A restart, or a network that comes back after a sleep, takes less. A click brings the window, which asks. It goes when the main one is back, or the user has agreed to the other one. This notice is the UI's own (`main_away`), and no collector sends it.
-- **A notification goes once its matter is settled:** the question was answered, the error or the stuck spell is over, the pull request can go on or is merged, or the session is archived or gone. One that only tells of something that happened, such as `pr_merged`, stays. It is the rule of [the phones](mobile.md#notifications) (`ShownNotice::isSettled`).
+- **A notification goes once its matter is settled:** the question was answered, the error or the stuck spell is over, the session was [set aside](#setting-a-session-aside), the pull request can go on or is merged, or the session is archived or gone. One that only tells of something that happened, such as `pr_merged`, stays. It is the rule of [the phones](mobile.md#notifications) (`ShownNotice::isSettled`).
   - **The sessions of the windows say so,** since the notices' streams do not. So it takes about a second, and only the collector that told of a notice can settle it: while the windows show another one, or it does not answer, its notifications stay.
   - **A second question of a session** takes the place of its first one. Other kinds stay beside each other.
   - **Failed checks that no status told of,** such as those of a tag, stay until the session is archived: no status says when they pass.
   - **After a restart too:** `ui/notices.json` keeps which ones may still show. Not on Linux, whose notifications have numbers that only count while the program runs.
+- **It also goes once I acted on it at another device,** and a click, a close or an opened session here [does the same there](collector.md#handled-on-one-device). An open window is none of these.
 - The streams go over the same connections as the rest, with the paired key and the UI's token, and the same `CollectorWatch` says which one is followed. A collector that is paired, removed or put in another order counts at once, with no restart.
 - `ui/notices.json` keeps the switches, the last 1,000 waits shown, the notifications that may still show, and the last notice of each collector, by its fingerprint. So a restart repeats nothing, and loses nothing of the last 10 minutes. Without it, what the watcher kept up to version 0.3, when it showed the notifications, is taken over once.
 - **A test copy shows none,** and registers nothing with the system.

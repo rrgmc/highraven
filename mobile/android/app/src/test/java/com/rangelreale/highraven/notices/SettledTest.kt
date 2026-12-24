@@ -57,6 +57,16 @@ class SettledTest {
         }
     }
 
+    /** I put off what it waits for. A pull request has nothing to do with that. */
+    @Test
+    fun settingAsideSettlesTheWait() {
+        val asks = session(SessionState.NeedsInput, StatusKind.SetAside)
+        for (kind in listOf("needs_input", "may_need_input")) assertTrue(kind, isSettled(kind, asks))
+        assertTrue(isSettled("error", session(SessionState.Error, StatusKind.SetAside)))
+        assertTrue(isSettled("stuck", session(SessionState.Working, StatusKind.SetAside).copy(isStuck = true)))
+        for (kind in listOf("pr_blocked", "ready_to_merge", "pr_merged")) assertFalse(kind, isSettled(kind, asks))
+    }
+
     @Test
     fun whatOnlyHappenedStays() {
         for (kind in listOf("pr_merged", "all_merged", "from_the_future")) {

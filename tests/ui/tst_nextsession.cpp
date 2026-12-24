@@ -64,6 +64,18 @@ private slots:
         QCOMPARE(next.take(), QString());
     }
 
+    void skipsWhatIsSetAside()
+    {
+        NextSession next(live->data());
+        for (const SessionState state : {SessionState::NeedsInput, SessionState::Working}) {
+            Session aside = made(toText(state), state, 60min);
+            aside.stuck = state == SessionState::Working;
+            aside.status.kind = SessionStatus::Kind::SetAside;
+            live->data().put(aside);
+        }
+        QCOMPARE(next.take(), QString());
+    }
+
     // Nothing can be done there until the limit is over.
     void aLimitComesLast()
     {

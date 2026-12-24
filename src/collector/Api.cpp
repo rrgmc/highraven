@@ -38,6 +38,8 @@ namespace
 
 constexpr int kPageSize = 100;
 constexpr int kMaxPageSize = 1000;
+// Of the notices that one request says were handled.
+constexpr int kMaxHandled = 200;
 // Longer than that nobody has used a machine anyway, and it is far from what a clock can count.
 constexpr std::chrono::milliseconds kLongestIdle = std::chrono::hours(10 * 365 * 24);
 // Far more than a machine's queue sends at once.
@@ -544,6 +546,8 @@ HttpResponse Api::route(const HttpRequest &request, const Access &access)
                                            {"newest"_L1, m_board.newestNoticeId()}});
                           }}});
     }
+    if (path == "/notices/handled"_L1)
+        return byMethod(request, {{"POST", [&] { return handleNotices(request); }}});
     if (isOfANotice)
         return noticeRoute(request, access);
     if (path == "/activity"_L1) {
@@ -718,6 +722,9 @@ HttpResponse Api::noticeRoute(const HttpRequest &request, const Access &access)
                            throw RequestError(RequestError::Kind::NotFound,
                                               u"there is no such notice"_s);
                        }
+                       // Somebody has dealt with it on another device meanwhile.
+                       if (m_board.isNoticeHandled(id))
+                           return json({{"show"_L1, false}});
                        // The setting has changed since the machine got it.
                        if (!notice->mustClaim)
                            return json({{"show"_L1, !claim.shown}});
@@ -727,6 +734,34 @@ HttpResponse Api::noticeRoute(const HttpRequest &request, const Access &access)
                            return json({{"wait_ms"_L1, qint64(verdict.wait->count())}});
                        return json({{"show"_L1, verdict.show}});
                    }}});
+}
+
+// The user has dealt with some notices on the device that asks, or with a session. One that is not
+// there any more is no error: the device cannot know.
+HttpResponse Api::handleNotices(const HttpRequest &request)
+{
+    const QJsonObject body = bodyOf(request);
+    const QJsonValue notices = body.value("notices"_L1);
+    const QJsonValue session = body.value("session"_L1);
+    if (notices.isUndefined() == session.isUndefined())
+        refuse(u"the body has not one of \"notices\" and \"session\""_s);
+    if (session.isUndefined()) {
+        const QJsonArray sent = notices.toArray();
+        if (!notices.isArray() || sent.size() > kMaxHandled)
+            refuse(u"\"notices\" is not a list of at most %1"_s.arg(kMaxHandled));
+        QList<qint64> ids;
+        for (const QJsonValue &id : sent) {
+            if (id.toInteger() <= 0)
+                refuse(u"\"notices\" has something that is no ID"_s);
+            ids.append(id.toInteger());
+        }
+        m_board.handleNotices(ids);
+    } else {
+        if (session.toString().isEmpty())
+            refuse(u"\"session\" is not the ID of a session"_s);
+        m_board.handleNoticesOf(session.toString());
+    }
+    return nothing();
 }
 
 HttpResponse Api::openStream(const HttpRequest &request, const Access &access)
@@ -785,6 +820,16 @@ HttpResponse Api::sessionRoute(const HttpRequest &request)
                                        if (!archived.isBool())
                                            refuse(u"\"archived\" is not true or false"_s);
                                        m_board.setArchived(*id, archived.toBool());
+                                       return nothing();
+                                   }}});
+    }
+    if (const auto id = between(request.path, kSessions, "/aside"_L1)) {
+        return byMethod(request, {{"PUT", [&] {
+                                       // null takes it back.
+                                       const QJsonValue wait = bodyOf(request).value("wait"_L1);
+                                       if (!wait.isNull() && wait.toString().isEmpty())
+                                           refuse(u"\"wait\" is not what a session waits for"_s);
+                                       m_board.setAside(*id, wait.toString());
                                        return nothing();
                                    }}});
     }

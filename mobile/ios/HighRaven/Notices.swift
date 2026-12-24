@@ -12,9 +12,11 @@ final class Notices {
     @ObservationIgnored private let system: SystemNotices
     @ObservationIgnored private let memory: NoticeMemory
     @ObservationIgnored private let desk: NoticeDesk
+    @ObservationIgnored private let collectors: CollectorList
 
     init(board: any SessionBoard, collectors: CollectorList, file: URL, system: SystemNotices = .shared) {
         self.system = system
+        self.collectors = collectors
         memory = NoticeMemory(file: file)
         memory.load()
         desk = NoticeDesk(board: board, collectors: collectors, memory: memory, system: system)
@@ -22,6 +24,7 @@ final class Notices {
 
     /// Only of the one model that the app shows: each that follows shows every notice.
     func follow(onTap: @escaping (SessionTarget) -> Void) {
+        system.collectors = collectors
         system.onTap = onTap
         desk.follow()
     }

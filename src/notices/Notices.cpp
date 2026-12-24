@@ -3,6 +3,10 @@
 #include "notices/Log.h"
 #include "paired/CollectorWatch.h"
 
+#include <QJsonArray>
+#include <QJsonObject>
+#include <QSet>
+
 #include <algorithm>
 #include <utility>
 
@@ -37,6 +41,7 @@ Notices::Notices(const AppPaths &paths, CollectorWatch &collectors,
     if (notifier) {
         m_presenter = std::make_unique<NoticePresenter>(std::move(notifier));
         connect(m_presenter.get(), &NoticePresenter::clicked, this, &Notices::clicked);
+        connect(m_presenter.get(), &NoticePresenter::dismissed, this, &Notices::dismissed);
         connect(m_presenter.get(), &NoticePresenter::shown, this, [this] { m_lastError.clear(); });
         connect(m_presenter.get(), &NoticePresenter::failed, this, [this](const QString &error) {
             m_lastError = error;
@@ -138,6 +143,8 @@ void Notices::listen()
         connect(source.stream.get(), &NoticeStream::reached, this, &Notices::save);
         connect(source.stream.get(), &NoticeStream::received, this,
                 [this, id](const Notice &notice) { take(id, notice); });
+        connect(source.stream.get(), &NoticeStream::handled, this,
+                [this, id](const QList<qint64> &notices) { takeHandled(id, notices); });
         source.stream->start(m_state.lastId(ids.back()));
     }
     // One that is paired again later starts with what comes then.
@@ -261,6 +268,82 @@ void Notices::settle(const QString &collector,
     m_state.setShowing(showing);
     m_presenter->withdraw(over);
     save();
+}
+
+void Notices::takeHandled(const Fingerprint &id, const QList<qint64> &notices)
+{
+    if (Source *source = find(id)) {
+        std::erase_if(source->held,
+                      [&notices](const auto &held) { return notices.contains(held.notice.id); });
+    }
+    // Not to be shown any more, whatever the verdict is.
+    std::erase_if(m_claims, [&](const auto &claim) {
+        if (claim->collector() != id || !notices.contains(claim->notice().id))
+            return false;
+        m_state.setShown(claim->wait());
+        return true;
+    });
+    const QString collector = id.toString();
+    QList<ShownNotice> showing;
+    QStringList over;
+    for (const ShownNotice &one : m_state.showing()) {
+        if (one.collector == collector && notices.contains(one.id))
+            over.append(one.name);
+        else
+            showing.append(one);
+    }
+    m_state.setShowing(showing);
+    m_presenter->withdraw(over);
+    save();
+}
+
+void Notices::opened(const QString &collector, const QString &session)
+{
+    if (session.isEmpty())
+        return;
+    QSet<QString> collectors;
+    if (!collector.isEmpty())
+        collectors.insert(collector);
+    QList<ShownNotice> showing;
+    QStringList over;
+    for (const ShownNotice &one : m_state.showing()) {
+        if (one.sessionId == session) {
+            over.append(one.name);
+            collectors.insert(one.collector);
+        } else {
+            showing.append(one);
+        }
+    }
+    if (m_presenter && !over.isEmpty()) {
+        m_state.setShowing(showing);
+        m_presenter->withdraw(over);
+        save();
+    }
+    // Also when none shows here: another device can have one.
+    for (const QString &one : std::as_const(collectors))
+        tellHandled(one, {{"session"_L1, session}});
+}
+
+void Notices::dismissed(const QString &name)
+{
+    QList<ShownNotice> showing = m_state.showing();
+    const auto it = std::ranges::find(showing, name, &ShownNotice::name);
+    if (it == showing.end())
+        return; // our own, or one that went just now
+    const ShownNotice closed = *it;
+    showing.erase(it);
+    m_state.setShowing(showing);
+    save();
+    if (closed.id > 0)
+        tellHandled(closed.collector, {{"notices"_L1, QJsonArray{closed.id}}});
+}
+
+void Notices::tellHandled(const QString &collector, const QJsonObject &what)
+{
+    for (const auto &link : m_collectors.links()) {
+        if (link->id().toString() == collector && link->isAnswering())
+            link->client().send("POST", "/notices/handled", what, 5s, 64 * 1024);
+    }
 }
 
 void Notices::withdrawOfOthers(const QStringList &collectors)

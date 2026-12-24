@@ -4,6 +4,7 @@ import com.rangelreale.highraven.meaning.Fingerprint
 import com.rangelreale.highraven.meaning.flag
 import com.rangelreale.highraven.meaning.jsonObjectOf
 import com.rangelreale.highraven.meaning.jsonTexts
+import com.rangelreale.highraven.meaning.longOrNull
 import com.rangelreale.highraven.meaning.obj
 import com.rangelreale.highraven.meaning.say
 import com.rangelreale.highraven.meaning.text
@@ -12,6 +13,8 @@ import com.rangelreale.highraven.store.readWhole
 import com.rangelreale.highraven.store.writeWhole
 import java.io.File
 import java.io.IOException
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.minutes
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -20,7 +23,8 @@ import kotlinx.serialization.json.buildJsonObject
 
 /**
  * What this device must not forget about its notices: which waits it has shown, how far the service
- * has read, whether the service is wanted, and what was asked about the permission. From any thread.
+ * has read, whether the service is wanted, when a lost connection is worth a word, and what was asked
+ * about the permission. From any thread.
  */
 class NoticeMemory(private val file: File) {
     /** How far the service has read, and in whose notices. */
@@ -36,6 +40,11 @@ class NoticeMemory(private val file: File) {
     /** Whether notices should come while the app is closed too. Off until somebody turns it on. */
     val inBackground: StateFlow<Boolean> = told.asStateFlow()
 
+    private val patience = MutableStateFlow<Duration?>(USUAL_WARNING)
+
+    /** How long the service gets no answer before the user is told. Null: never. */
+    val warnAfter: StateFlow<Duration?> = patience.asStateFlow()
+
     /** Before anything else here. Without the file, or with a damaged one, it starts afresh. */
     @Synchronized
     fun load() {
@@ -45,6 +54,8 @@ class NoticeMemory(private val file: File) {
         isOffered = json.flag("offered")
         isRefused = json.flag("refused")
         told.value = json.flag("background")
+        val minutes = json.longOrNull("warn_after")
+        patience.value = if (minutes == NEVER) null else WARNINGS.find { it.inWholeMinutes == minutes } ?: USUAL_WARNING
     }
 
     /** Turned on again it starts from then on, not with what came meanwhile. */
@@ -52,6 +63,8 @@ class NoticeMemory(private val file: File) {
         if (on != told.value) place = null
         told.value = on
     }
+
+    fun setWarnAfter(wait: Duration?) = change { patience.value = wait }
 
     /** Whether the user was led to the permission once. It is not asked for again without being asked. */
     var wasOffered: Boolean
@@ -87,6 +100,7 @@ class NoticeMemory(private val file: File) {
         val json = buildJsonObject {
             put("version", JsonPrimitive(1))
             say("background", told.value)
+            put("warn_after", JsonPrimitive(patience.value?.inWholeMinutes ?: NEVER))
             say("offered", isOffered)
             say("refused", isRefused)
             place?.let {
@@ -107,8 +121,13 @@ class NoticeMemory(private val file: File) {
         }
     }
 
-    private companion object {
+    companion object {
+        /** What the user can choose for [warnAfter], besides never. */
+        val WARNINGS = listOf(5.minutes, 15.minutes, 30.minutes, 60.minutes)
+        private val USUAL_WARNING = 15.minutes
+        private const val NEVER = 0L
+
         // The collector tells again of the last hour at most, and another one of the same waits.
-        const val MOST_SHOWN = 300
+        private const val MOST_SHOWN = 300
     }
 }

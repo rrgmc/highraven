@@ -42,6 +42,10 @@ CollectorData::CollectorData(CollectorChoice &choice, const CollectorClient::Tim
     connect(&m_clock, &QTimer::timeout, this, &CollectorData::clockTicked);
     m_clock.start();
 
+    connect(this, &CollectorData::pageWanted, this,
+            [this](const Session &session) { emit sessionOpened(session.id); });
+    connect(this, &CollectorData::terminalWanted, this, &CollectorData::sessionOpened);
+
     connect(&m_client, &CollectorClient::reset, this, &CollectorData::load);
     connect(&m_client, &CollectorClient::sessionChanged, this, [this](const Session &session) {
         if (m_loading)
@@ -423,6 +427,12 @@ void CollectorData::send(const QByteArray &method, const QString &path, const QJ
 void CollectorData::setArchived(const QString &session, bool archived)
 {
     send("PUT", u"/sessions/%1/archived"_s.arg(session), {{"archived"_L1, archived}});
+}
+
+void CollectorData::setAside(const QString &session, const QString &wait)
+{
+    const QJsonValue value = wait.isEmpty() ? QJsonValue(QJsonValue::Null) : QJsonValue(wait);
+    send("PUT", u"/sessions/%1/aside"_s.arg(session), {{"wait"_L1, value}});
 }
 
 void CollectorData::setCategory(const QString &session, std::optional<qint64> category)

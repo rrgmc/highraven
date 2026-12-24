@@ -270,6 +270,16 @@
       }
     },
     {
+      "name": "what it needs me for",
+      "input": {"session": {"id": "claude:s1", "state": "needs_input", "wait": "e1"}},
+      "expected": {"state": "needs_input", "wait": "e1"}
+    },
+    {
+      "name": "it needs me for nothing",
+      "input": {"session": {"id": "claude:s1", "state": "working", "wait": null}},
+      "expected": {"state": "working", "wait": null}
+    },
+    {
       "name": "missing keys are nothing",
       "input": {"session": {"id": "claude:s1"}},
       "expected": {

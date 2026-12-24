@@ -31,6 +31,10 @@ data class SessionFilter(
             return !exclude.hasOne() && (include.isEmpty() || include.hasOne())
         }
 
+        /** Whether it lets in nothing but these. */
+        internal fun asksOnlyFor(vararg names: String): Boolean =
+            include.isNotEmpty() && include.all { value -> names.any { it.equals(value, ignoreCase = true) } }
+
         internal fun toJson(): JsonObject = buildJsonObject {
             say("include", jsonTexts(include))
             say("exclude", jsonTexts(exclude))
@@ -38,8 +42,8 @@ data class SessionFilter(
     }
 
     fun matches(session: Session, now: Instant): Boolean =
-        matchesState(session.state) &&
-            status.matches(session.status.kind.wire) &&
+        matchesState(session) &&
+            matchesStatus(session.status.kind) &&
             project.matches(session.project) &&
             machine.matches(session.machine) &&
             account.matches(session.account) &&
@@ -47,13 +51,25 @@ data class SessionFilter(
             agent.matches(session.agent) &&
             (maxAge.isZero || Duration.between(session.lastEventAt.orOldest(), now) <= maxAge)
 
-    // Ready and idle read as one, so a value of either takes both.
-    private fun matchesState(value: SessionState): Boolean =
-        if (value.asSeen == SessionState.Idle) {
-            state.matches(SessionState.Idle.wire, SessionState.Ready.wire)
-        } else {
-            state.matches(value.wire)
-        }
+    private fun matchesState(session: Session): Boolean = when {
+        // It is not in a list of only what needs me.
+        session.isSetAside && state.asksOnlyFor(SessionState.NeedsInput.wire, SessionState.Error.wire) -> false
+        // Ready and idle read as one, so a value of either takes both.
+        session.state.asSeen == SessionState.Idle -> state.matches(SessionState.Idle.wire, SessionState.Ready.wire)
+        else -> state.matches(session.state.wire)
+    }
+
+    /**
+     * One that is set aside counts among those that need me where the filter asks for others too, so
+     * that it stays in the lists that it was in.
+     */
+    private fun matchesStatus(kind: StatusKind): Boolean {
+        if (status.matches(kind.wire)) return true
+        val needsYou = StatusKind.NeedsYou.wire
+        return kind == StatusKind.SetAside &&
+            status.exclude.none { it.equals(kind.wire, ignoreCase = true) } &&
+            !status.asksOnlyFor(needsYou) && status.matches(needsYou)
+    }
 
     private val fields: Map<String, Field>
         get() = mapOf(

@@ -42,6 +42,7 @@ import com.rangelreale.highraven.meaning.TaskStatus
 import com.rangelreale.highraven.meaning.Texts
 import com.rangelreale.highraven.meaning.completed
 import com.rangelreale.highraven.meaning.hasFailingChecks
+import com.rangelreale.highraven.meaning.isSetAside
 import com.rangelreale.highraven.meaning.orOldest
 import com.rangelreale.highraven.meaning.shownProgress
 import com.rangelreale.highraven.meaning.SessionState
@@ -98,7 +99,7 @@ internal val Session.isStatusItsOwn: Boolean get() = Texts.badge(this) != Texts.
 /** What a session's status is, and what waits beside it: as labels, or as symbols where [look] has them. */
 @Composable
 internal fun StatusBadge(session: Session, look: SymbolLook = SymbolLook()) {
-    val form = if (session.mayNeedInput) BadgeForm.Broken else BadgeForm.Filled
+    val form = if (session.mayNeedInput && !session.isSetAside) BadgeForm.Broken else BadgeForm.Filled
     val isSquare = session.isStatusItsOwn
     if (if (isSquare) look.status else look.state) {
         SymbolAlone(Texts.badge(session), toneOf(session), isSquare, form)
@@ -131,7 +132,7 @@ private fun SymbolAlone(spoken: String, tone: Tone, isSquare: Boolean, form: Bad
 /** Possibly stuck, failing checks, stale and archived. */
 @Composable
 internal fun AttentionBadges(session: Session) {
-    if (session.isStuck) Badge(stringResource(R.string.tag_stuck), Tone.Attention)
+    if (session.isStuck) Badge(stringResource(R.string.tag_stuck), if (session.isSetAside) Tone.Neutral else Tone.Attention)
     // The second status says it already, while the session is at work.
     if (session.forge.hasFailingChecks && session.statusAfterWork?.reason != StatusReason.ChecksFailed) {
         Badge(stringResource(R.string.tag_checks_failing), Tone.Bad)

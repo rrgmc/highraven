@@ -39,6 +39,9 @@ class FakeCollector(val key: HeldCertificate = newKey(), port: Int = 0, tls: Lis
     val following = CopyOnWriteArrayList<String>()
     val sessionQueries = CopyOnWriteArrayList<String>()
 
+    /** What the next words that somebody follows are answered, one for each. Without one it takes them. */
+    val followingAnswers = LinkedBlockingQueue<MockResponse>()
+
     /** What was asked for with each day of hours. */
     val hourQueries = CopyOnWriteArrayList<Map<String, String>>()
     @Volatile var hours: () -> MockResponse = { json(200, """{"day": "2026-12-18", "today": "2026-12-18", "hours": []}""") }
@@ -49,6 +52,9 @@ class FakeCollector(val key: HeldCertificate = newKey(), port: Int = 0, tls: Lis
     /** What a change is answered. */
     @Volatile var changed: () -> MockResponse = { MockResponse(204) }
     val lastEventIds = CopyOnWriteArrayList<String?>()
+
+    /** What was said to be handled. */
+    val handled = CopyOnWriteArrayList<String>()
 
     /** Null for a collector that is too old for them. */
     @Volatile var looks: String? = """{"looks": [{"field": "machine", "value": "laptop", "icon": "lucide:laptop", "shows": "icon"}]}"""
@@ -120,9 +126,14 @@ class FakeCollector(val key: HeldCertificate = newKey(), port: Int = 0, tls: Lis
                 MockResponse.Builder().addHeader("Content-Type", "text/event-stream").body(stream)
                     .onResponseEnd(SocketEffect.ShutdownConnection).build()
             }
+            "/notices/handled" -> {
+                check(request.method == "POST") { asked.last() }
+                handled += body.toString()
+                MockResponse(204)
+            }
             "/following" -> {
                 following += body["following"].toString()
-                MockResponse(204)
+                followingAnswers.poll() ?: MockResponse(204)
             }
             "/sessions" -> {
                 sessionQueries += request.url.query.orEmpty()
@@ -130,7 +141,7 @@ class FakeCollector(val key: HeldCertificate = newKey(), port: Int = 0, tls: Lis
                 beforeSessions()
                 json(200, now)
             }
-            "/sessions/claude:1/archived", "/sessions/claude:1/category" -> {
+            "/sessions/claude:1/archived", "/sessions/claude:1/category", "/sessions/claude:1/aside" -> {
                 check(request.method == "PUT") { asked.last() }
                 changes += "${path.substringAfterLast('/')} $body"
                 changed()

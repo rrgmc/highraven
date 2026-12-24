@@ -553,6 +553,20 @@ private slots:
         QVERIFY(terminalNote->isVisible());
         QCOMPARE(terminalNote->text(), QStringLiteral("no such window"));
 
+        // Only while it needs me.
+        auto *aside = details->findChild<QToolButton *>("asideButton");
+        QVERIFY(aside->isHidden());
+        Event asks = answered.question(live->now() + std::chrono::seconds(4), "Which colour?");
+        asks.id = "asks-again";
+        live->board().apply({asks});
+        QTRY_VERIFY(aside->isVisible());
+        QCOMPARE(aside->text(), QStringLiteral("Set Aside"));
+        aside->click();
+        QTRY_COMPARE(aside->text(), QStringLiteral("Take Back"));
+        QVERIFY(details->findChild<QLabel *>("question")->isVisible());
+        aside->click();
+        QTRY_COMPARE(aside->text(), QStringLiteral("Set Aside"));
+
         auto *archive = details->findChild<QToolButton *>("archiveButton");
         QCOMPARE(archive->text(), QStringLiteral("Archive"));
         archive->click();
