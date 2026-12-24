@@ -218,7 +218,7 @@ extension WindowTests {
             session.switches = ["starred", "for_the_team"]
             for hidesAll in [false, true] {
                 let text = try await saidWithLevels(session) { if hidesAll { hidingAll(&$0) } }
-                #expect(text.contains("Asleep for 12 days: waits for the bank, Starred, For the team"), "\(text)")
+                #expect(text.contains("Attention: Asleep for 12 days: waits for the bank, Marked as Starred, Marked as For the team"), "\(text)")
                 #expect(text.components(separatedBy: "waits for the bank").count == 2, "once: \(text)")
             }
             #expect(!(try await saidWithLevels(try self.session("claude:keys")).contains("Usual")))

@@ -135,8 +135,8 @@ extension WindowTests {
             #expect(try await said(.setLevel("later_on")) == "Later on: \(title)")
             #expect(try await said(.setLevel("asleep", note: "The vendor")) == "Note saved: \(title)")
             #expect(try await said(.setLevel("asleep", note: "")) == "Note removed: \(title)")
-            #expect(try await said(.setSwitch("starred", true)) == "Starred is on: \(title)")
-            #expect(try await said(.setSwitch("starred", false)) == "Starred is off: \(title)")
+            #expect(try await said(.setSwitch("starred", true)) == "Marked as Starred: \(title)")
+            #expect(try await said(.setSwitch("starred", false)) == "No longer marked as Starred: \(title)")
             #expect(try await said(.setLevel("asleep"), .refused) == "Home did not take the change.")
             #expect(try await said(.setLevel("asleep"), .unknown) == "Home does not know this session any more.")
             #expect(
@@ -202,12 +202,12 @@ extension WindowTests {
         @Test func theNotePageSaysWhatItIsOf() async throws {
             let held = board { $0.attention = SessionAttention(level: "asleep", note: "The vendor") }
             let text = try await note(held, before: "The vendor")
-            for part in [held.title, "Note", "The vendor", "the level Asleep, in at most 200 characters"] {
+            for part in [held.title, "Note", "The vendor", "the level Asleep.", "10 of 200 characters"] {
                 #expect(text.contains(part), "\(text)")
             }
             // It ended while the page was open.
             let ended = try await note(board { _ in }, before: "The vendor")
-            #expect(ended.contains("has the level Usual by now, which has no note"), "\(ended)")
+            #expect(ended.contains("Its level has ended, and only a level has a note."), "\(ended)")
             let offline = try await note(held, before: "", SampleBoard.with(.closed))
             #expect(offline.contains("Nothing can be changed while Home is not connected."), "\(offline)")
         }

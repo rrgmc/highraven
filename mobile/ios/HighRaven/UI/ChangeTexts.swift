@@ -21,9 +21,9 @@ extension SessionChange {
         case .setAside(.some): "Setting aside…"
         case .setAside(nil): "Taking back…"
         case .setLevel(_, nil): "Setting the level…"
-        case .setLevel(_, .some): "Saving the note…"
-        case .setSwitch(_, true): "Turning on…"
-        case .setSwitch(_, false): "Turning off…"
+        case .setLevel(_, .some): "Changing the note…"
+        case .setSwitch(_, true): "Marking the session…"
+        case .setSwitch(_, false): "Removing the mark…"
         }
     }
 }
@@ -48,7 +48,7 @@ extension ChangeResult {
         case (.done, .setLevel(_, "")): return "Note removed: \(title)"
         case (.done, .setLevel): return "Note saved: \(title)"
         case (.done, .setSwitch(let id, let isOn)):
-            return "\(Texts.switchName(data.attention, id)) is \(isOn ? "on" : "off"): \(title)"
+            return "\(isOn ? "Marked" : "No longer marked") as \(Texts.switchName(data.attention, id)): \(title)"
         }
     }
 

@@ -228,9 +228,11 @@ private struct Question: View {
                 Text(ask).textSelection(.enabled)
                 ForEach(session.answers.indices, id: \.self) { Text("• \(session.answers[$0])").font(.subheadline) }
                 if session.mayNeedInput { Text(session.guessText(moment)).quiet(lines: nil) }
-                // Its level can leave out what it asks from now on too.
+                // A level can leave out what it asks from now on too.
                 if session.isSetAside && !session.isApart {
                     Text("It counts again when it asks something new.").quiet(lines: nil)
+                } else if session.isLeftOut {
+                    Text("Its level leaves it out, so it does not count as one that needs you.").quiet(lines: nil)
                 }
                 if session.asksMeanwhile { Text("This can wait: its work goes on meanwhile.").quiet(lines: nil) }
                 if !page.isEmpty {

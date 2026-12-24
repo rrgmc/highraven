@@ -35,9 +35,13 @@ struct AttentionIcons: View {
 
     var body: some View {
         if let attention = session.attention {
-            icon(choices.level(attention.level), Texts.attention(choices, attention, now: moment.now))
+            icon(
+                choices.level(attention.level),
+                "Attention: \(Texts.attention(choices, attention, now: moment.now))")
         }
-        ForEach(session.switches, id: \.self) { icon(choices.theSwitch($0), Texts.switchName(choices, $0)) }
+        ForEach(session.switches, id: \.self) {
+            icon(choices.theSwitch($0), "Marked as \(Texts.switchName(choices, $0))")
+        }
     }
 
     private func icon(_ choice: AttentionChoice?, _ spoken: String) -> some View {
@@ -102,7 +106,7 @@ struct LevelItems: View {
     @Environment(\.menuOffer) private var offer
 
     var body: some View {
-        Section {
+        Section("How much this session may disturb you. Nothing is sent to its agent.") {
             ForEach(offer.levels(of: session)) { ChoiceItem(offered: $0, session: session, parts: parts) }
         }
         Section {
@@ -222,9 +226,8 @@ struct NotePage: View {
     }
 
     private var footer: String {
-        let level = Texts.level(attention, session.level)
-        if session.attention == nil { return "This session has the level \(level) by now, which has no note." }
-        return "Why it has the level \(level), in at most \(SessionAttention.mostNote) characters. "
-            + "It shows in the session’s row. Without any text, the note goes."
+        if session.attention == nil { return "Its level has ended, and only a level has a note." }
+        return "Why it has the level \(Texts.level(attention, session.level)). It shows in the session’s row. "
+            + "\(typed.unicodeScalars.count) of \(SessionAttention.mostNote) characters."
     }
 }
