@@ -36,5 +36,12 @@ if [ -z "$simulator" ]; then
     simulator=$(xcrun simctl create "High Raven tests" com.apple.CoreSimulator.SimDeviceType.iPhone-17)
     trap 'xcrun simctl shutdown "$simulator" 2> /dev/null || true; xcrun simctl delete "$simulator"' EXIT
 fi
-build test-without-building -destination "id=$simulator" -parallel-testing-enabled NO
+# With -quiet xcodebuild names the tests that failed, but not why.
+results=build/AppTests.xcresult
+rm -rf "$results"
+if ! build test-without-building -destination "id=$simulator" -parallel-testing-enabled NO \
+    -resultBundlePath "$results"; then
+    xcrun xcresulttool get test-results summary --path "$results" | grep -E '"(testName|failureText)"' >&2 || true
+    exit 1
+fi
 echo "Built build/DerivedData/Build/Products/Debug-iphonesimulator/HighRaven.app"
