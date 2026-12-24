@@ -42,6 +42,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
@@ -312,6 +313,8 @@ internal fun <Value> ChoiceRow(
     chosen: Value,
     textOf: @Composable (Value) -> String,
     modifier: Modifier = Modifier,
+    /** Off where the choice would change nothing. */
+    isEnabled: Boolean = true,
     onChoose: (Value) -> Unit,
 ) {
     var isOpen by remember { mutableStateOf(false) }
@@ -319,7 +322,8 @@ internal fun <Value> ChoiceRow(
         Row(
             Modifier
                 .fillMaxWidth()
-                .clickable(onClickLabel = stringResource(R.string.form_choose), role = Role.DropdownList) { isOpen = true }
+                .clickable(isEnabled, onClickLabel = stringResource(R.string.form_choose), role = Role.DropdownList) { isOpen = true }
+                .alpha(if (isEnabled) 1f else DISABLED)
                 .heightIn(min = 56.dp)
                 .padding(vertical = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -350,7 +354,7 @@ internal fun <Value> ChoiceRow(
 }
 
 @Composable
-internal fun SwitchRow(title: String, isOn: Boolean, onChange: (Boolean) -> Unit) = Row(
+internal fun SwitchRow(title: String, isOn: Boolean, hint: String? = null, onChange: (Boolean) -> Unit) = Row(
     Modifier
         .fillMaxWidth()
         .toggleable(isOn, role = Role.Switch, onValueChange = onChange)
@@ -359,6 +363,9 @@ internal fun SwitchRow(title: String, isOn: Boolean, onChange: (Boolean) -> Unit
     horizontalArrangement = Arrangement.spacedBy(16.dp),
     verticalAlignment = Alignment.CenterVertically,
 ) {
-    Text(title, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+    Column(Modifier.weight(1f)) {
+        Text(title, style = MaterialTheme.typography.bodyLarge)
+        if (hint != null) SmallText(hint, maxLines = Int.MAX_VALUE)
+    }
     Switch(isOn, onCheckedChange = null)
 }

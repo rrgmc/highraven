@@ -174,6 +174,10 @@ data class SessionLayouts(
     }
 }
 
+/** How many views of the sessions look as the layout [id] says, also those that follow the default. */
+fun Views.countUsing(id: String, layouts: SessionLayouts): Int =
+    views.count { it.type == View.SESSIONS && layouts.used(it.settings.text(SessionListSettings.LAYOUT)).id == id }
+
 private const val LONGEST_NAME = 80
 
 /** In one line, and never empty. */

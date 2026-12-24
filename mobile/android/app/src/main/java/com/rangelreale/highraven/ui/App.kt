@@ -36,13 +36,16 @@ import com.rangelreale.highraven.connection.Address
 import com.rangelreale.highraven.connection.PairingTarget
 import com.rangelreale.highraven.meaning.LinkKind
 import com.rangelreale.highraven.meaning.PairingLink
+import com.rangelreale.highraven.meaning.PillLooks
 import com.rangelreale.highraven.meaning.ReadLink
+import com.rangelreale.highraven.meaning.SessionLayouts
+import com.rangelreale.highraven.meaning.Views
 import com.rangelreale.highraven.meaning.readPairingLink
 import kotlin.time.Duration.Companion.minutes
 import kotlinx.coroutines.launch
 
 /** What is over the board, if anything. */
-private enum class Over { Nothing, Collectors, Pair, Scan, Network, Session, NoticeQuestion, Notices, AgentNotices, Symbols, Updates, Licenses }
+private enum class Over { Nothing, Collectors, Pair, Scan, Network, Session, NoticeQuestion, Notices, AgentNotices, Layouts, Updates, Licenses }
 
 /** Every screen, and the ways between them. */
 @Composable
@@ -65,11 +68,13 @@ fun App(
     val pairing by app.pairing.state.collectAsStateWithLifecycle()
 
     val views by app.views.state.collectAsStateWithLifecycle()
-    val symbols by app.settings.symbols.collectAsStateWithLifecycle()
+    val layouts by app.layouts.state.collectAsStateWithLifecycle()
     val details by app.session.state.collectAsStateWithLifecycle()
     val updates by app.updates.state.collectAsStateWithLifecycle()
 
     var over by rememberSaveable { mutableStateOf(Over.Nothing) }
+    /** Where the page of the layouts leads back to: the form of a view opens it too. */
+    var layoutsFrom by rememberSaveable { mutableStateOf(Over.Collectors) }
     val look = rememberLook()
     val types = remember(app) { viewTypesOf(app.board) }
     val behind = rememberSaveableStateHolder()
@@ -163,7 +168,8 @@ fun App(
         when (over) {
             Over.Pair -> actions.close()
             Over.Scan -> over = Over.Pair
-            Over.Notices, Over.AgentNotices, Over.Symbols, Over.Updates, Over.Licenses -> over = Over.Collectors
+            Over.Notices, Over.AgentNotices, Over.Updates, Over.Licenses -> over = Over.Collectors
+            Over.Layouts -> over = layoutsFrom
             else -> over = Over.Nothing
         }
     }
@@ -187,14 +193,20 @@ fun App(
         },
     )
 
+    fun openLayouts(from: Over) {
+        layoutsFrom = from
+        over = Over.Layouts
+    }
+    val shownLayouts = remember(layouts) { ShownLayouts(layouts ?: SessionLayouts()) { openLayouts(Over.Nothing) } }
+
     ChangeMessages(board, app.marks, messages)
 
     when (over) {
         // The board is where it was when one comes back to it. By name, as the hash of an enum is
         // another one in each process, and what was saved would not be found again.
         Over.Nothing -> behind.SaveableStateProvider(Over.Nothing.name) {
-            CompositionLocalProvider(LocalLinks provides links, LocalSymbolLook provides symbols) {
-                WithSessionMenu(board, app.marks, setLook = app.board::setLook) { Shell(board, shellActions, messages, views, look, types) }
+            CompositionLocalProvider(LocalLinks provides links, LocalLayouts provides shownLayouts) {
+                WithSessionMenu(board, app.marks, setLook = app.board::setLook) { Shell(board, shellActions, messages, views.takeIf { layouts != null }, look, types) }
             }
         }
         Over.Session -> opened?.let { session ->
@@ -241,7 +253,7 @@ fun App(
         ) {
             NoticesLine(app.notices) { over = Over.Notices }
             AgentNoticesLine(app.agentNotices) { over = Over.AgentNotices }
-            MoreLine(stringResource(R.string.symbols), stringResource(R.string.symbols_about)) { over = Over.Symbols }
+            MoreLine(stringResource(R.string.layouts), stringResource(R.string.layouts_about)) { openLayouts(Over.Collectors) }
             UpdatesLine(updates) { over = Over.Updates }
             MoreLine(stringResource(R.string.licenses), stringResource(R.string.licenses_about)) { over = Over.Licenses }
         }
@@ -251,14 +263,18 @@ fun App(
         }
         Over.Notices -> NoticesPage(app.notices, onBack = { over = Over.Collectors })
         Over.AgentNotices -> AgentNoticesPage(app.agentNotices, onBack = { over = Over.Collectors })
-        Over.Symbols -> SymbolsPage(
-            symbols,
-            onChange = { how ->
-                scope.launch { if (!app.settings.changeSymbols(how)) messages.showSnackbar(resources.getString(R.string.symbols_not_kept)) }
-            },
-            onBack = { over = Over.Collectors },
-            messages = messages,
-        )
+        // The preview has the looks of the pills that were chosen for the collector that shows.
+        Over.Layouts -> CompositionLocalProvider(LocalPillLooks provides (board.data.looks ?: PillLooks())) {
+            LayoutsScreen(
+                shownLayouts.all,
+                views ?: Views(),
+                onChange = { how ->
+                    scope.launch { if (!app.layouts.change(how)) messages.showSnackbar(resources.getString(R.string.layouts_not_kept)) }
+                },
+                onBack = { over = layoutsFrom },
+                messages = messages,
+            )
+        }
         Over.Updates -> UpdatesPage(
             updates,
             onChange = app.updates::setOn,

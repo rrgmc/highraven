@@ -8,12 +8,7 @@ import com.rangelreale.highraven.meaning.SessionState
 import com.rangelreale.highraven.meaning.StatusKind
 import com.rangelreale.highraven.meaning.View
 import com.rangelreale.highraven.meaning.Views
-import com.rangelreale.highraven.meaning.jsonObjectOf
-import com.rangelreale.highraven.meaning.long
 import java.io.File
-import java.io.IOException
-import java.nio.file.Files
-import java.nio.file.StandardCopyOption.REPLACE_EXISTING
 import java.util.UUID
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
@@ -42,47 +37,42 @@ class ViewList(
     /** Of the first start of an installation that has nothing yet. Null for one that had an earlier version. */
     private val alsoFirst: () -> View? = { null },
 ) {
-    private enum class Stored { Good, Broken, NotForUs }
-
     private val mutex = Mutex()
-    private var stored = Stored.Good
+
+    // One that is no object would be lost when it is written again.
+    private val kept = KeptFile(file, VERSION) { json ->
+        (json["views"] as? JsonArray)?.let { views -> views.isNotEmpty() && views.all { it is JsonObject } } == true
+    }
     private val told = MutableStateFlow<Views?>(null)
 
     /** Null until the file was read. Never without a view, and each has an ID of its own. */
     val state: StateFlow<Views?> = told.asStateFlow()
 
-    suspend fun load() = withContext(Dispatchers.IO) {
+    /**
+     * Nothing shows before [convert] has seen the views, which can give them back changed: see
+     * [LayoutList.convert]. It is not asked about a file that is damaged or newer, and null is that it
+     * could not. Returns whether what it gave is in the file.
+     */
+    suspend fun load(convert: suspend (Views) -> Views? = { null }): Boolean = withContext(Dispatchers.IO) {
         mutex.withLock {
-            val text = readWhole(file)
-            val json = text?.let(::jsonObjectOf)
-            val views = json?.takeIf(::isWhole)?.let(Views::fromJson)?.takeIf { it.views.isNotEmpty() }
-            stored = when {
-                views != null || !file.exists() -> Stored.Good
-                text == null || (json != null && json.long("version") > VERSION) -> Stored.NotForUs
-                else -> Stored.Broken
-            }
+            val views = kept.read()?.let(Views::fromJson)
             val also = if (file.exists()) null else alsoFirst()
             val getsNow = views != null && views.stored[HAS_NOW] == null
-            told.value = when {
+            val loaded = when {
                 views == null -> Views(listOfNotNull(now, first, also))
                 getsNow -> views.copy(views = listOf(now) + views.views)
                 else -> views
             }.let { it.copy(stored = JsonObject(it.stored + (HAS_NOW to JsonPrimitive(true)))) }.withOwnIds()
+            val converted = if (kept.isOurs) convert(loaded) else null
+            told.value = converted ?: loaded
             // The next start is no first one, and would not make them again.
-            if (also != null || getsNow) write()
+            val isChanged = also != null || getsNow || (converted != null && converted != loaded)
+            val isKept = !isChanged || write()
+            converted != null && isKept
         }
     }
 
-    private fun write(): Boolean = try {
-        if (stored == Stored.Broken) {
-            Files.move(file.toPath(), File(file.path + ".broken").toPath(), REPLACE_EXISTING)
-            stored = Stored.Good
-        }
-        if (stored == Stored.Good) told.value?.let { writeWhole(file, it.toJson().toString()) }
-        stored == Stored.Good
-    } catch (_: IOException) {
-        false
-    }
+    private fun write(): Boolean = told.value?.let { kept.write(it.toJson()) } == true
 
     /** False when it could not be written: it stays for as long as the app runs. */
     suspend fun change(how: (Views) -> Views): Boolean {
@@ -90,9 +80,6 @@ class ViewList(
         // Also when the screen that asked for it goes meanwhile.
         return withContext(NonCancellable + Dispatchers.IO) { mutex.withLock { write() } }
     }
-
-    // One that is no object would be lost when it is written again.
-    private fun isWhole(json: JsonObject) = (json["views"] as? JsonArray)?.all { it is JsonObject } == true
 
     private fun Views.withOwnIds(): Views {
         val used = mutableSetOf<String>()

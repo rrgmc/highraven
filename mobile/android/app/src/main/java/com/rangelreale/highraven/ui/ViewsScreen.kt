@@ -52,7 +52,6 @@ import com.rangelreale.highraven.meaning.SessionListSettings
 import com.rangelreale.highraven.meaning.SessionLook
 import com.rangelreale.highraven.meaning.SessionSearch
 import com.rangelreale.highraven.meaning.grounds
-import com.rangelreale.highraven.meaning.lookOfSwitches
 import com.rangelreale.highraven.meaning.missingFrom
 import com.rangelreale.highraven.meaning.sessionListOf
 
@@ -65,8 +64,7 @@ internal fun SessionsView(
     onOpen: (Session) -> Unit,
     onChange: ((SessionListSettings) -> SessionListSettings) -> Unit,
     onEdit: () -> Unit,
-    /** Views name no layout yet, so it comes from their switches (docs/milestones.md, M24). */
-    look: SessionLook = lookOfSwitches(settings, LocalSymbolLook.current),
+    look: SessionLook = LocalLayouts.current.all.used(settings.layout).look,
 ) {
     val now = momentOf(state)
     // The minute that goes by moves a session too: a filter can have an age, and an order the time left.

@@ -67,7 +67,7 @@ import kotlinx.coroutines.withContext
 /** Whose look is changed: that of the machine "laptop". */
 internal data class PillOwner(val field: Field, val name: String) : Serializable
 
-/** Gives one project, machine or account another icon, and a short text or none (docs/pills.md). */
+/** Gives one project, account, agent or machine another icon, and a short text or none (docs/pills.md). */
 @Composable
 internal fun PillPage(owner: PillOwner, board: BoardState, onSave: suspend (ChosenLook) -> LookAnswer, onBack: () -> Unit) {
     val before = remember(owner) { board.data.looks?.of(owner.field.wire, owner.name) ?: PillLook() }

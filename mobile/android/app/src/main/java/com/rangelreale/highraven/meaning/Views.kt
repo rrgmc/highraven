@@ -45,6 +45,8 @@ data class SessionListSettings(
     val order: SessionOrder = SessionOrder.LastActivity,
     /** The oldest first, or Z to A. Kept with an order that cannot go the other way. */
     val reversed: Boolean = false,
+    // From here to the symbols: how a session looked before there were layouts. Only the conversion of an
+    // older version uses them, and they are kept for that version.
     /** Whether the step that a session works on shows. */
     val tasks: Boolean = true,
     val summaries: Boolean = true,
@@ -57,7 +59,7 @@ data class SessionListSettings(
     val times: Boolean = true,
     /** How the state and the status show. Written only when it was chosen for this view. */
     val symbols: SymbolChoice = SymbolChoice(),
-    /** The ID of its [SessionLayout]; empty to follow the default. No list goes by it yet (docs/milestones.md, M24). */
+    /** The ID of its [SessionLayout]; empty to follow the default. */
     val layout: String = "",
     val archived: Boolean = false,
     /** Only the archived ones, and those in the other states that the filter asks for. Counts only with [archived]. */
