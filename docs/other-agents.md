@@ -161,7 +161,6 @@ Codex comes first, since it announces nearly everything and so shapes the adapte
 
 ## Later
 
-- **Seen and unseen.** A session counts as unseen from the moment it starts to need me, is ready or fails, until I open it, click its notice or prompt it. It does not depend on other agents, but matters more as the board fills up.
 - **Codex's app-server** as a side source, only if approvals slip through. It sees only sessions on its shared daemon, and may change without notice.
 - **Starting a session over ACP.** Sessions started that way report every wait exactly. It is a feature of its own.
 
