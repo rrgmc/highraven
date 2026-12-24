@@ -22,6 +22,8 @@ struct Moment: Hashable {
 extension EnvironmentValues {
     /// Of a board with invented data. Nil for the real clock.
     @Entry var fixedNow: Instant?
+    /// The seconds between two ticks of `AtMoment`.
+    @Entry var momentStep = 10.0
 }
 
 /// Draws its content again as time goes on. While there is no connection, the moment is the one at which the
@@ -30,12 +32,13 @@ struct AtMoment<Content: View>: View {
     let state: BoardState
     @ViewBuilder var content: (Moment) -> Content
     @Environment(\.fixedNow) private var fixedNow
+    @Environment(\.momentStep) private var step
     @Environment(\.timeZone) private var zone
 
     var body: some View {
-        // No text here changes more often than each minute, and this is how late one can be. Between two
+        // No text here changes more often than each minute, and the step is how late one can be. Between two
         // ticks the moment stays the same, so a change draws only what it changed.
-        TimelineView(.periodic(from: Date(timeIntervalSinceReferenceDate: 0), by: 10)) { tick in
+        TimelineView(.periodic(from: Date(timeIntervalSinceReferenceDate: 0), by: step)) { tick in
             let now = fixedNow ?? Instant(tick.date)
             content(Moment(now: state.isLive ? now : state.dataAt ?? now, zone: zone))
         }

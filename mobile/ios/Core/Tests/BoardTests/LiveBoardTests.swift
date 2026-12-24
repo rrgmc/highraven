@@ -2,6 +2,7 @@ import Foundation
 import Meaning
 import TestSupport
 import Testing
+import os
 
 @testable import Board
 
@@ -396,6 +397,25 @@ import Testing
         #expect(ContinuousClock.now - began >= .milliseconds(550))
         collector.refuses = nil
         try await connected(board)
+        await end(board)
+    }
+
+    /// A board that stands on a desk is drawn again with each change, also overnight with the collector off.
+    @Test func aTryThatFailsLikeTheOneBeforeChangesNothing() async throws {
+        try pair()
+        collector.refuses = refusal(503, "stopping")
+        let board = board()
+        board.setLookedAt(true)
+        try await fails(board, .noAnswer)
+        let changed = OSAllocatedUnfairLock(initialState: false)
+        withObservationTracking {
+            _ = board.state
+        } onChange: {
+            changed.withLock { $0 = true }
+        }
+        let before = collector.asked.count
+        try await waitUntil("three more tries") { collector.asked.count >= before + 3 }
+        #expect(!changed.withLock { $0 })
         await end(board)
     }
 

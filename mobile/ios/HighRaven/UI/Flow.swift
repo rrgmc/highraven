@@ -66,6 +66,7 @@ struct RowLines: Layout {
     private static let between = 4.0
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        drawn("row layout")
         let width = proposal.width ?? 320
         return CGSize(width: width, height: arranged(subviews, width: width).height)
     }
