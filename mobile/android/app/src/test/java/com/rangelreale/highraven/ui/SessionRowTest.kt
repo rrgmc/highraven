@@ -26,6 +26,8 @@ import com.rangelreale.highraven.meaning.SessionLook.Field
 import com.rangelreale.highraven.meaning.SessionLook.Mark
 import com.rangelreale.highraven.meaning.SessionOrder
 import com.rangelreale.highraven.meaning.SessionSearch
+import com.rangelreale.highraven.meaning.SessionStatus
+import com.rangelreale.highraven.meaning.StatusKind
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
@@ -224,6 +226,23 @@ class SessionRowTest {
         hasNot(asking, "#42")
         has(said("claude:export", hidesAll), "5-hour limit, resets")
         assertTrue(said("claude:map", hidesAll).contains("possibly stuck", ignoreCase = true))
+    }
+
+    /** Whatever hides its status: then it is the state that must not look as if it needs me. */
+    @Test
+    fun oneThatIsSetAsideDoesNotStandOut() {
+        val aside = sample("claude:search").copy(status = SessionStatus(StatusKind.SetAside), statusAfterWork = null)
+        has(said(aside, ListLook()), "Set aside")
+        has(said(aside, ListLook(SessionLook(status = Mark.Hidden))), "Needs input", "Should the search also look")
+        val amber = 0xFFD97706.toInt()
+        fun isAmber() = picture().let { shown -> (0 until shown.width).any { x -> (0 until shown.height).any { shown.getPixel(x, it) == amber } } }
+        for (status in listOf(Mark.Symbol, Mark.Hidden)) {
+            val look = ListLook(hidesAll.copy(state = Mark.Symbol, status = status))
+            show(aside, look)
+            assertFalse(isAmber())
+            show(sample("claude:search"), look)
+            assertTrue(isAmber())
+        }
     }
 
     private fun picture(): Bitmap = compose.onRoot().captureToImage().asAndroidBitmap().copy(Bitmap.Config.ARGB_8888, false)

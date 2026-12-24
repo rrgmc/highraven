@@ -178,6 +178,17 @@ extension WindowTests {
             #expect(try await said("claude:map", hidingAll).localizedCaseInsensitiveContains("possibly stuck"))
         }
 
+        /// Also with its status hidden, when it is the state that shows.
+        @Test func oneThatIsSetAsideSaysSo() async throws {
+            var aside = try session("claude:search")
+            (aside.status, aside.statusAfterWork) = (SessionStatus(.setAside), nil)
+            #expect(try await said(aside, ListLook()).contains("Set aside"))
+            let hidden = try await said(aside, listLook { $0.status = .hidden })
+            #expect(hidden.contains("Needs input") && hidden.contains("Should the search also look"), "\(hidden)")
+            // It has no edge.
+            #expect(try colours(row(aside, listLook(hidingAll)), [1]) == [[255, 255, 255]])
+        }
+
         /// Of the first points from the left, in the middle of the row.
         private func colours(_ content: some View, _ points: [Int]) throws -> [[UInt8]] {
             let image = try #require(ImageRenderer(content: content.background(.white)).cgImage)
