@@ -7,7 +7,9 @@ import com.rangelreale.highraven.connection.Reached
 import com.rangelreale.highraven.connection.ServerEvent
 import com.rangelreale.highraven.connection.StreamPart
 import com.rangelreale.highraven.connection.Token
+import com.rangelreale.highraven.meaning.Fingerprint
 import com.rangelreale.highraven.meaning.StreamEvent
+import com.rangelreale.highraven.meaning.Waiting
 import com.rangelreale.highraven.meaning.streamEventOf
 import com.rangelreale.highraven.store.CollectorList
 import com.rangelreale.highraven.store.Ended
@@ -82,6 +84,8 @@ class NoticeWatch(
     private val collectors: CollectorList,
     private val memory: NoticeMemory,
     private val desk: NoticeDesk,
+    /** Told which sessions wait, in the order of the notices: before the next one shows. */
+    private val settle: (Fingerprint, Waiting) -> Unit,
     /** Each change of the network that this device uses. */
     private val networkChanges: Flow<Unit>,
     private val hasNetwork: () -> Boolean,
@@ -113,6 +117,16 @@ class NoticeWatch(
     private val told = MutableStateFlow<WatchState>(WatchState.Starting)
     val state: StateFlow<WatchState> = told.asStateFlow()
 
+    private val heard = MutableStateFlow<Heard?>(null)
+
+    /**
+     * Which sessions wait, as the shown collector said last. Null before it says so, and with one that is
+     * too old to say it. It stays while nobody answers.
+     */
+    val waiting: StateFlow<Heard?> = heard.asStateFlow()
+
+    data class Heard(val collector: Fingerprint, val waiting: Waiting)
+
     private val networkChanged = Channel<Unit>(Channel.CONFLATED)
     private val hurry = Channel<Unit>(Channel.CONFLATED)
     private val wakes = Channel<Unit>(Channel.CONFLATED)
@@ -133,6 +147,7 @@ class NoticeWatch(
         try {
             launch { networkChanges.collect { networkChanged.trySend(Unit) } }
             collectors.state.filter { it.isLoaded }.map { it.shown }.distinctUntilChanged().collectLatest { collector ->
+                if (heard.value?.collector != collector?.fingerprint) heard.value = null
                 when {
                     collector == null -> told.value = WatchState.NoCollector
                     collector.token == null || collector.ended != null ->
@@ -304,6 +319,12 @@ class NoticeWatch(
                 is StreamEvent.Noticed -> {
                     power.stayAwake()
                     desk.take(collector.fingerprint, news.notice, event.id.ifEmpty { null })
+                    power.mayRest()
+                }
+                is StreamEvent.WaitingChanged -> {
+                    power.stayAwake()
+                    settle(collector.fingerprint, news.waiting)
+                    heard.value = Heard(collector.fingerprint, news.waiting)
                     power.mayRest()
                 }
                 StreamEvent.Removed -> return Lost.Over(Ended.Removed)

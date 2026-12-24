@@ -529,6 +529,20 @@ QList<Session> Board::sessions(bool withArchived)
     return all;
 }
 
+Board::WaitingSessions Board::waitingSessions()
+{
+    settle(now());
+    WaitingSessions waiting;
+    for (const auto &[id, member] : m_members) {
+        const Session &session = member.timeline.session();
+        const bool needsInput = session.state == SessionState::NeedsInput;
+        if ((!needsInput && !session.asksMeanwhile()) || isArchived(member))
+            continue;
+        (needsInput ? waiting.needInput : waiting.meanwhile).append(id);
+    }
+    return waiting;
+}
+
 Session Board::session(const QString &id)
 {
     const Time time = now();

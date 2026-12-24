@@ -77,6 +77,7 @@ class Notices(
     /** Whether the app shows. Only then does Android always let the service start. */
     fun setOpen(isOpen: Boolean) {
         this.isOpen = isOpen
+        system.lookAgain() // a tap on a notification took it away
         if (!isOpen) return
         scope.launch { startIfWanted() }
         running?.tryNow()
@@ -105,7 +106,11 @@ class Notices(
     private var running: NoticeWatch? = null
 
     fun newWatch(power: Power) = NoticeWatch(
-        collectors, memory, desk, networkChanges, hasNetwork, mayReach, power,
+        collectors, memory, desk,
+        settle = { from, waiting ->
+            system.withdraw { collector, session, kind -> collector == from.text && isSettled(kind, session, waiting) }
+        },
+        networkChanges, hasNetwork, mayReach, power,
         elapsed = { SystemClock.elapsedRealtime().milliseconds },
     ).also { running = it }
 
