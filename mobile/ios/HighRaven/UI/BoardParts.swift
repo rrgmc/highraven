@@ -15,6 +15,9 @@ final class BoardParts {
     /// Every change of my views goes through it.
     let viewDesk: ViewDesk
     let settings: AppSettings
+    /// What the views of the activity and of the notifications show.
+    let feeds: FeedDesks
+    let hours: HoursDesks
     let links: Links
     /// Says something once.
     let say: (String) -> Void
@@ -28,6 +31,8 @@ final class BoardParts {
         self.settings = settings
         self.look = look
         self.say = say
+        feeds = FeedDesks(board)
+        hours = HoursDesks(board)
         let desk = SessionDesk(board)
         self.desk = desk
         marks = SessionMarks(board) { desk.tryAgain() }

@@ -61,6 +61,25 @@ struct AppModelTests {
         #expect(AppModel().parts.desk.open == nil)
     }
 
+    /// The app that has a collector keeps the views that it has.
+    @Test func onlyANewInstallationHasTheActivityToo() throws {
+        let file = try storageFolder().appending(path: "views.json")
+        try? FileManager.default.removeItem(at: file)
+        defer { try? FileManager.default.removeItem(at: file) }
+        #expect(AppModel().parts.views.views.views.map(\.type) == ["sessions", "activity"])
+        try FileManager.default.removeItem(at: file)
+
+        let model = AppModel()
+        // It may have written them already.
+        try? FileManager.default.removeItem(at: file)
+        let home = NewlyPaired(
+            fingerprint: SampleBoard.home.fingerprint, name: "Home",
+            addresses: [Address(host: "192.0.2.10", port: 47611)], token: Token("hrv_sample"))
+        try model.collectors.add(home)
+        defer { try? model.collectors.remove(home.fingerprint) }
+        #expect(AppModel().parts.views.views.views.map(\.type) == ["sessions"])
+    }
+
     private func open(_ link: String, in model: AppModel) throws { model.open(try #require(URL(string: link))) }
 
     @Test func theLinkOfASessionOnlyOpensItsDetails() throws {

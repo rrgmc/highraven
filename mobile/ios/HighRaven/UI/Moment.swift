@@ -47,8 +47,9 @@ struct AtMoment<Content: View>: View {
 final class Held<Value> {
     private var value: Value?
 
-    func take(_ newest: Value, isHeld: Bool) -> Value {
-        if isHeld, let value { return value }
+    /// Also while it is held, `isHarmless` lets a value through that moves nothing.
+    func take(_ newest: Value, isHeld: Bool, isHarmless: (_ after: Value) -> Bool = { _ in false }) -> Value {
+        if isHeld, let value, !isHarmless(value) { return value }
         value = newest
         return newest
     }
@@ -75,6 +76,21 @@ final class Touch {
     fileprivate(set) var isOn = false
 }
 
+/// Another row for the top of a list, once: the one there is gone.
+struct Jump: Hashable {
+    var row: String
+    /// Another one each time.
+    var number: Int
+}
+
+/// The ID of what is above the first row of a list.
+private let listStart = "top"
+
+extension BoardLook {
+    /// Whether the list with this name shows its first row, as far as it is known.
+    func isAtTop(of list: String) -> Bool { (tops[list] ?? listStart) == listStart }
+}
+
 /// A list that keeps its place: when something comes in above, when the device is turned, and when the
 /// other layout shows it. What is in it needs IDs that are texts.
 ///
@@ -83,21 +99,20 @@ struct KeptScroll<Content: View>: View {
     let name: String
     let look: BoardLook
     var touch: Touch?
+    var jump: Jump?
     @ViewBuilder var content: Content
 
     var body: some View {
         // Another list begins where that one was, and all of them at their tops after a reset.
-        KeptList(name: name, look: look, touch: touch, content: content).id("\(look.resets) \(name)")
+        KeptList(name: name, look: look, touch: touch, jump: jump, content: content).id("\(look.resets) \(name)")
     }
 }
 
 private struct KeptList<Content: View>: View {
-    /// The one that shows what comes in above the first row, as a list keeps its first line where it is.
-    private static var start: String { "top" }
-
     let name: String
     let look: BoardLook
     let touch: Touch?
+    let jump: Jump?
     let content: Content
     /// The row at the top. In a state of the view, as the list goes back to its last known value whenever this
     /// is drawn and has another one, also in the middle of a swipe.
@@ -105,19 +120,21 @@ private struct KeptList<Content: View>: View {
     @State private var settling = Settling()
     @State private var width = 0.0
 
-    init(name: String, look: BoardLook, touch: Touch?, content: Content) {
+    init(name: String, look: BoardLook, touch: Touch?, jump: Jump?, content: Content) {
         self.name = name
         self.look = look
         self.touch = touch
+        self.jump = jump
         self.content = content
-        _top = State(initialValue: look.tops[name] ?? Self.start)
+        _top = State(initialValue: look.tops[name] ?? listStart)
     }
 
     var body: some View {
         ScrollViewReader { scroller in
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 0) {
-                    Color.clear.frame(height: 1).id(Self.start)
+                    // Shows what comes in above the first row, as a list keeps its first line where it is.
+                    Color.clear.frame(height: 1).id(listStart)
                     content
                 }
                 .scrollTargetLayout()
@@ -125,6 +142,7 @@ private struct KeptList<Content: View>: View {
             }
             .scrollPosition(id: $top, anchor: .top)
             .onChange(of: top) { if let top, !settling.isOn { look.tops[name] = top } }
+            .onChange(of: jump) { if let jump { top = jump.row } }
             .onGeometryChange(for: Double.self, of: { $0.size.width }) {
                 settling.isOn = true
                 width = $0

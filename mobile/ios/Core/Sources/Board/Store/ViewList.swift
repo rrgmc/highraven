@@ -28,11 +28,18 @@ public final class ViewList {
         views = SavedViews([Self.firstView(firstName)])
     }
 
-    /// Once, before anything shows.
-    public func load() {
+    /// Once, before anything shows. `also` is a second view, for a new installation: one that already had an
+    /// earlier version has no file either until a view was changed, so the caller has to know.
+    public func load(also: SavedView? = nil) {
         let text = StoredText(file)
         guard case .text(let data) = text else {
-            if case .unreadable = text { stored = .notForUs }
+            if case .unreadable = text {
+                stored = .notForUs
+            } else if let also {
+                views.add(also)
+                // The next start is no first one, and would not make it again.
+                _ = write()
+            }
             return
         }
         let json = jsonObject(of: data)
@@ -80,5 +87,10 @@ public final class ViewList {
         settings.filter.state.exclude = [SessionState.ended.rawValue]
         settings.group = [.project]
         return SavedView(id: "by-project", name: name, type: SavedView.sessions, settings: settings.json)
+    }
+
+    /// The one that a new installation has beside it.
+    public nonisolated static func activityView(_ name: String) -> SavedView {
+        SavedView(id: "activity", name: name, type: SavedView.activity, settings: FeedSettings().json)
     }
 }

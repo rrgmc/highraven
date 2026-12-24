@@ -92,8 +92,7 @@ struct SessionsView: View {
 
     private var nothing: some View {
         let hasAny = !sessions.isEmpty
-        // Categories go by name, and another collector can have others.
-        let missing = hasAny ? state.data.categories.missing(from: settings.filter) : []
+        let missing = hasAny ? state.missingCategories(settings.filter) : []
         var title = "No sessions"
         var texts = ["The filter and the switches of this view let no session through."]
         if !hasAny {
@@ -102,18 +101,24 @@ struct SessionsView: View {
             title = "No session has “\(search.text)”"
             texts = ["Searched in the sessions that this view shows."]
         }
-        if !missing.isEmpty {
-            let names = missing.joined(separator: "”, “")
-            let what = missing.count == 1 ? "no category" : "none of the categories"
-            texts.append("\(state.collector?.name ?? "") has \(what) “\(names)”.")
-        }
+        texts += missing
         if isWithoutArchived { texts.append(ArchivedMissing.text) }
         return VStack(alignment: .leading, spacing: 0) {
             EmptyList(title: title, texts: texts)
             if hasAny && search.isEmpty {
-                Button("Change the filter…", action: edit).buttonStyle(.bordered).padding(.horizontal, 16)
+                ChangeFilter(edit: edit)
             }
         }
+    }
+}
+
+extension BoardState {
+    /// Why a filter may let nothing through: categories go by name, and another collector can have others.
+    func missingCategories(_ filter: SessionFilter) -> [String] {
+        let missing = data.categories.missing(from: filter)
+        if missing.isEmpty { return [] }
+        let what = missing.count == 1 ? "no category" : "none of the categories"
+        return ["\(collector?.name ?? "") has \(what) “\(missing.joined(separator: "”, “"))”."]
     }
 }
 
