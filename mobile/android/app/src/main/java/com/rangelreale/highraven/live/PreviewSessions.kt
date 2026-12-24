@@ -8,12 +8,13 @@ import com.rangelreale.highraven.meaning.sessionsFrom
  * The invented sessions of a layout's preview, as they are at [SampleBoard.now], so that every part of a
  * row shows: one asks something, one works through a list of tasks, one has seven branches, four of them
  * with a problem, and one failed. They differ in project and machine, and agree in account and agent.
+ * They are those of the desktop (src/ui/sessions/PreviewSessions.cpp).
  */
 val previewSessions: List<Session> by lazy { sessionsFrom(checkNotNull(jsonObjectOf(SESSIONS))) }
 
 private const val SESSIONS = """
     {"sessions": [
-      {"id": "preview:question", "agent": "claude", "machine": "laptop", "account": "work", "project": "shop",
+      {"id": "preview:question", "agent": "claude", "machine": "air", "account": "work", "project": "shop",
        "title": "Fix the login button on phones", "state": "needs_input", "status": {"kind": "needs_you"},
        "state_since": "2026-12-01T11:56:00Z", "last_event_at": "2026-12-01T11:56:00Z",
        "needs": {"reason": "question", "message": "The print view has the old button too. Should I change it?",
@@ -25,7 +26,7 @@ private const val SESSIONS = """
          {"url": "https://github.com/example/shop/pull/123", "number": 123, "state": "open", "review": "approved",
           "polled_at": "2026-12-01T12:00:00Z",
           "checks": {"state": "pending", "total": 17, "passed": 14, "running": 3, "eta_seconds": 180}}]}]},
-      {"id": "preview:tasks", "agent": "claude", "machine": "desk", "account": "work", "project": "site",
+      {"id": "preview:tasks", "agent": "claude", "machine": "mini", "account": "work", "project": "site",
        "title": "Dark theme for the blog", "state": "working", "status": {"kind": "working"},
        "state_since": "2026-12-01T11:48:00Z", "last_event_at": "2026-12-01T11:59:00Z",
        "tasks": [{"text": "Find every fixed colour", "status": "completed"},
@@ -41,7 +42,7 @@ private const val SESSIONS = """
        "forge": [{"dir": ".", "repo": "github.com/example/site", "pulls": [
          {"url": "https://github.com/example/site/pull/18", "number": 18, "state": "open", "draft": true,
           "checks": {"state": "success", "total": 8, "passed": 8}}]}]},
-      {"id": "preview:branches", "agent": "claude", "machine": "desk", "account": "work", "project": "shop",
+      {"id": "preview:branches", "agent": "claude", "machine": "mini", "account": "work", "project": "shop",
        "title": "Read the new tax rates", "state": "ready", "state_since": "2026-12-01T11:34:00Z",
        "status": {"kind": "pr_blocked", "reason": "conflict", "pull": "https://github.com/example/shop-cart/pull/41"},
        "last_event_at": "2026-12-01T11:34:00Z",
@@ -77,7 +78,7 @@ private const val SESSIONS = """
          {"dir": "../shop-docs", "repo": "github.com/example/shop-docs", "pulls": [
            {"url": "https://github.com/example/shop-docs/pull/9", "number": 9, "state": "open",
             "checks": {"state": "success", "total": 3, "passed": 3}}]}]},
-      {"id": "preview:failure", "agent": "claude", "machine": "laptop", "account": "work", "project": "site",
+      {"id": "preview:failure", "agent": "claude", "machine": "air", "account": "work", "project": "site",
        "title": "Make the search find older posts", "state": "error", "status": {"kind": "needs_you"},
        "state_since": "2026-12-01T11:13:00Z", "last_event_at": "2026-12-01T11:13:00Z",
        "failure": {"reason": "limit", "limit": "five_hours", "until": "2026-12-01T13:35:00Z"},

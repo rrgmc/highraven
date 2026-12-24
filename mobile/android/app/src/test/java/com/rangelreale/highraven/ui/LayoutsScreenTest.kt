@@ -244,7 +244,7 @@ class LayoutsScreenTest {
         compose.onNodeWithText("Preview, with invented sessions").assertIsDisplayed()
         for (title in listOf(asking, atWork, branches, failed)) compose.onNode(hasText(title)).assertHasNoClickAction()
         fun has(title: String, vararg parts: String) = parts.forEach { assertTrue("$it: ${sample(title)}", it in sample(title)) }
-        has(asking, "Should I change it?", "Needs input", "Project: shop", "Machine: laptop", "Account: work")
+        has(asking, "Should I change it?", "Needs input", "Project: shop", "Machine: air", "Account: work")
         has(atWork, "Use them in the code examples", "50%")
         has(branches, "All seven repositories", "shop · tax-rates", "+6")
         has(failed, "5-hour limit, resets")
