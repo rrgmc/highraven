@@ -309,6 +309,8 @@ data class Session(
     val startedAt: Instant? = null,
     val lastEventAt: Instant? = null,
     val lastPromptAt: Instant? = null,
+    /** The last one of mine: the other can be one of its own. Not known from a collector from before M25. */
+    val myPromptAt: Instant? = null,
     val summary: String = "",
     val summaryAt: Instant? = null,
     val summarySource: SummarySource = SummarySource.None,
@@ -357,8 +359,13 @@ data class Session(
     /** It was asked something after its summary was written. */
     val isSummaryOutdated: Boolean get() = summary.isNotEmpty() && summaryAt.orOldest() < lastPromptAt.orOldest()
 
-    /** The same for what it reported of its progress. */
-    val isProgressOutdated: Boolean get() = progress != null && progressAt.orOldest() < lastPromptAt.orOldest()
+    /** I asked it something after it reported its progress. A prompt of its own goes on with the same work. */
+    val wasAskedSinceReport: Boolean
+        get() = progress != null && progressAt.orOldest() < (myPromptAt ?: lastPromptAt).orOldest()
+
+    /** And no newer report is about to come: one that reports at an interval may leave out one. */
+    fun isProgressOutdated(now: Instant): Boolean =
+        wasAskedSinceReport && now >= progressAt.orOldest().plusSeconds(2L * (progress?.everySeconds ?: 0))
 
     /**
      * The agent may have lost its list of tasks with its context (docs/protocol.md, "How old a list
@@ -437,6 +444,7 @@ data class Session(
         say("started_at", startedAt)
         say("last_event_at", lastEventAt)
         say("last_prompt_at", lastPromptAt)
+        say("my_prompt_at", myPromptAt)
         say("summary", summary)
         say("summary_at", summaryAt)
         say("summary_source", summarySource.wire)
@@ -497,6 +505,7 @@ data class Session(
                 startedAt = json.time("started_at"),
                 lastEventAt = json.time("last_event_at"),
                 lastPromptAt = json.time("last_prompt_at"),
+                myPromptAt = json.time("my_prompt_at"),
                 summary = json.text("summary"),
                 summaryAt = json.time("summary_at"),
                 summarySource = named<SummarySource>(json.text("summary_source")) ?: SummarySource.None,

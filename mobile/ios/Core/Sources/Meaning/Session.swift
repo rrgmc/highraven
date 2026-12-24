@@ -339,6 +339,8 @@ public struct Session: Hashable, Sendable, Identifiable {
     public var startedAt: Instant?
     public var lastEventAt: Instant?
     public var lastPromptAt: Instant?
+    /// The last one of mine: the other can be one of its own. Not known from a collector from before M25.
+    public var myPromptAt: Instant?
     public var summary = ""
     public var summaryAt: Instant?
     public var summarySource = SummarySource.notSaid
@@ -410,6 +412,7 @@ public struct Session: Hashable, Sendable, Identifiable {
         startedAt = json.time("started_at")
         lastEventAt = json.time("last_event_at")
         lastPromptAt = json.time("last_prompt_at")
+        myPromptAt = json.time("my_prompt_at")
         summary = json.text("summary")
         summaryAt = json.time("summary_at")
         summarySource = json.named("summary_source") ?? .notSaid
@@ -473,6 +476,7 @@ public struct Session: Hashable, Sendable, Identifiable {
         json.say("started_at", startedAt)
         json.say("last_event_at", lastEventAt)
         json.say("last_prompt_at", lastPromptAt)
+        json.say("my_prompt_at", myPromptAt)
         json.say("summary", summary)
         json.say("summary_at", summaryAt)
         json.say("summary_source", summarySource.rawValue)

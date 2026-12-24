@@ -896,8 +896,25 @@ private slots:
         QVERIFY(!find({}) && !find("~65%") && find("Accounts page") && find("5 min"));
         progress.percent = 65;
 
-        // I asked something else since.
-        session.lastPromptAt = live->now();
+        // The time left, which stands still while the session is stopped, and the next report.
+        progress.etaSeconds = 45 * 60;
+        progress.everySeconds = 10 * 60;
+        session.stateSince = session.progressAt;
+        QVERIFY(find("~45 min"));
+        QVERIFY2(find({})->toolTip.contains("Time left: ~45 min") &&
+                     find({})->toolTip.contains("The next report is due in ~5 min."),
+                 qPrintable(find({})->toolTip));
+        session.state = SessionState::Working;
+        QVERIFY(find("~40 min") && !find("~45 min"));
+        session.progressAt = live->now() - std::chrono::minutes(12);
+        QVERIFY(find({})->toolTip.endsWith("The next report is due."));
+
+        // I asked something else since, and the next report comes soon.
+        session.lastPromptAt = session.myPromptAt = live->now();
+        QVERIFY(find("~33 min") && find("~65%")->look == Look::Small);
+        QVERIFY(find({})->toolTip.contains("It was asked something else since."));
+        progress.everySeconds = 0;
+        QVERIFY(!find("~33 min"));
         QCOMPARE(find("~65%")->look, Look::SmallFaint);
         QVERIFY(find({})->toolTip.endsWith("It was asked something else since."));
 

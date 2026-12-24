@@ -147,8 +147,8 @@ The other agents' events are in [other-agents.md](other-agents.md#events). `tool
 
 A session has two times of a prompt. Neither counts one with `for_report`:
 
-- **`last_prompt_at`** is the last `turn.start`, also with `own`. A summary or a progress from before it is out of date.
-- **`my_prompt_at`** is the last one of mine: without `own`, and not a subagent's. It is left out while there is none, and by a collector from before M25. It stays when the log's events are deleted. For what an older version kept of a session, it is `last_prompt_at` until my next prompt.
+- **`last_prompt_at`** is the last `turn.start`, also with `own`. A summary from before it is out of date.
+- **`my_prompt_at`** is the last one of mine: without `own`, and not a subagent's. It is left out while there is none, and by a collector from before M25. It stays when the log's events are deleted. For what an older version kept of a session, it is `last_prompt_at` until my next prompt. [A progress](#progress) from before it is out of date.
 
 What can be in `unreadable`; a name that is not known is shown as it is:
 
@@ -451,16 +451,25 @@ What a session says of how far it is, when it is asked with [`/highraven-progres
 | `percent` | 0 to 100 |
 | `guess` | `true` when the percentage is the agent's own figure, and was not counted. The UI writes "~60%" |
 | `done`, `total` | "13 of 20", when the session has such a count |
+| `eta_seconds` | until all of it is done, as a rough figure of the agent's own, counted from the time of the report. From 1 to 604800 (7 days); any other is left out |
+| `every_seconds` | how often the session reports, when it does so [at an interval](watcher.md#on-demand). The same limits. Alone it is no report |
 | `goal`, `now`, `next` | one line each, at most 160 characters |
 | `steps` | its checklist, in the form of `tasks`, at most 30 |
 
-A session has the last one as `progress`, with `progress_at`. It is out of date when I asked the session something after it, other than a report (`for_report`).
+A session has the last one as `progress`, with `progress_at`:
+
+- **It is out of date** when I asked the session something after it (`my_prompt_at`), other than a report (`for_report`). A prompt of the agent's own, such as the one after work in the background, goes on with the same work. Without `my_prompt_at`, as from a collector from before M25, `last_prompt_at` counts.
+- **At an interval** a newer report is about to come, so it is out of date only once one was left out: two intervals after it. A scheduled prompt can come late by half the interval, and later while a turn goes on. The UI says when the next one is due.
+- **The time left** is `eta_seconds`, less the time since the report. It goes down while the session works, or while work goes on in the background. While the session is stopped (`ready`, `idle`, `needs_input` or `error`), it stands still at what it was at `state_since`, since the work that is left stays as much. The UI writes "~45 min", as for the checks of a pull request.
+- **No time left** shows when it has run out, when the report is out of date, at 100%, and once the session ended. An app or a collector that does not know the two fields leaves them out, and shows the rest.
+
+`Session::reportedLeft()` and `Session::isProgressOutdated()` in `src/protocol` are the rules.
 
 **What the line of a session shows** is its agent's own list of tasks or the report. `tests/cases/progress.json` has the cases for all apps:
 
 - The list counts only while the session works on a step of it. Its percentage is the steps done of all, rounded down, so that only a list that is all done has 100%.
-- With both, the newer one shows. A list that [may be out of date](#how-old-a-list-of-tasks-is) gives way to the report, and a report that is out of date gives way to the list.
-- A report that is out of date is greyed. One of 100% is then left out: it says nothing of what I asked since.
+- With both, the newer one shows. A list that [may be out of date](#how-old-a-list-of-tasks-is) gives way to the report, and a report gives way to the list when I asked something else since.
+- A report that is out of date is greyed. One of 100% is left out as soon as I asked something else, also at an interval: it says nothing of that.
 
 ### Pull requests in a session
 

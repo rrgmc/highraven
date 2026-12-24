@@ -228,9 +228,9 @@ object Texts {
     /** The same, with short ones in seconds: "20 s". */
     fun silence(seconds: Long): String = if (seconds < 2 * MINUTE) "$seconds s" else duration(seconds)
 
-    /** Until the checks end: "<1 min", "~3 min". */
+    /** Until the checks, or the work that a session reported, end: "<1 min", "~3 min", "~1 h 5 min". */
     fun checksLeft(seconds: Long): String =
-        if (seconds < MINUTE) "<1 min" else "~${(seconds + MINUTE - 1) / MINUTE} min"
+        if (seconds < MINUTE) "<1 min" else "~${duration(seconds + MINUTE - 1)}"
 
     /** Of a filter: "last 24 h". */
     fun maxAge(age: Duration): String {

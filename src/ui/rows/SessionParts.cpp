@@ -1078,6 +1078,8 @@ QString reportToolTip(const Session &session, Time now)
     lines << linesOf(progress.steps);
     if (!lines.isEmpty())
         lines << QString();
+    if (const auto left = session.reportedLeft(now))
+        lines << SessionParts::tr("Time left: %1").arg(texts::timeLeft(int(left->count())));
     lines << SessionParts::aboutReport(session, now);
     return lines.join(u'\n');
 }
@@ -1128,6 +1130,23 @@ QColor SessionParts::progressColour(int percent, bool isOld)
     return isOld ? rowcolours::neutral : percent == 100 ? rowcolours::good : rowcolours::busy;
 }
 
+QString SessionParts::nextReport(const Session &session, Time now)
+{
+    if (!session.progress || session.progress->everySeconds == 0 ||
+        session.state == SessionState::Ended)
+        return {};
+    // One can come late, as when a turn goes on. Once one was left out, no other may come.
+    const std::chrono::seconds every(session.progress->everySeconds);
+    const Time due = session.progressAt + every;
+    if (now >= due + every)
+        return {};
+    if (now >= due)
+        return tr("The next report is due.");
+    return tr("The next report is due in %1.")
+        .arg(texts::timeLeft(
+            int(std::chrono::duration_cast<std::chrono::seconds>(due - now).count())));
+}
+
 QString SessionParts::aboutReport(const Session &session, Time now)
 {
     if (!session.progress)
@@ -1137,8 +1156,10 @@ QString SessionParts::aboutReport(const Session &session, Time now)
                          : tr("Reported %1 ago.").arg(texts::age(session.progressAt, now))};
     if (session.progress->isGuess)
         said << tr("The percentage is its own guess.");
-    if (session.isProgressOutdated())
+    if (session.wasAskedSinceReport())
         said << tr("It was asked something else since.");
+    if (const QString next = nextReport(session, now); !next.isEmpty())
+        said << next;
     return said.join(u' ');
 }
 
@@ -1172,6 +1193,14 @@ void SessionParts::addProgress(RowLine &line, const Session &session, const Show
                                       shown.isOld ? faint : Look::SmallDim))
             text->toolTip = toolTip;
     }
+    if (shown.left) {
+        const QString left = texts::timeLeft(int(shown.left->count()));
+        // Whole or not at all.
+        if (line.room() >= line.textWidth(left, Look::SmallDim)) {
+            if (RowPart *text = line.text(left, Look::SmallDim))
+                text->toolTip = toolTip;
+        }
+    }
     // For how long it is at the step of its list, which may be long over, or how old its report is.
     const Task *step = shown.isReport ? nullptr : currentTask(session.tasks);
     const QString lasts = shown.isReport                   ? texts::age(session.progressAt, now)
@@ -1196,7 +1225,7 @@ std::optional<SessionParts::Tag> SessionParts::unfinishedTag(const Session &sess
         completedTasks(session.tasks) == session.tasks.size())
         return std::nullopt;
     // What it reported since says more, on a line of its own.
-    if (session.progress && session.progressAt >= session.tasksAt && session.shownProgress())
+    if (session.progress && session.progressAt >= session.tasksAt && session.shownProgress(now))
         return std::nullopt;
     return Tag{.text = progressOf(session),
                .colour = rowcolours::neutral,
@@ -1209,7 +1238,7 @@ std::optional<SessionParts::Tag> SessionParts::progressTag(const Session &sessio
 {
     if (const auto unfinished = unfinishedTag(session, now))
         return unfinished;
-    const auto shown = session.shownProgress();
+    const auto shown = session.shownProgress(now);
     if (!shown || (shown->total <= 0 && !shown->percent))
         return std::nullopt;
     return Tag{.text = shown->total > 0 ? u"%1/%2"_s.arg(shown->done).arg(shown->total)

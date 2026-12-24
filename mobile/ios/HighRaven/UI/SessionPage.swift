@@ -261,8 +261,9 @@ private struct Reported: View {
     let moment: Moment
 
     var body: some View {
-        let isOld = session.isProgressOutdated
-        Part(progress.title, spoken: progress.spokenTitle) {
+        let isOld = session.isProgressOutdated(now: moment.now)
+        let left = session.reportedLeft(now: moment.now)
+        Part(progress.title(left: left), spoken: progress.spokenTitle(left: left)) {
             if let percent = progress.percent { Meter(percent: percent, isOld: isOld) }
             ForEach(progress.lines, id: \.self) { Text($0).font(.subheadline).textSelection(.enabled) }
             ForEach(progress.steps.indices, id: \.self) {

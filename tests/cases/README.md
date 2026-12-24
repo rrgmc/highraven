@@ -29,7 +29,7 @@ Sessions, settings, states and the other words are those of the [protocol](../..
 | `session.json` | `session`, as the collector sends it | what is read of it | `tst_protocolcases` |
 | `status.json` | `session` | `status`, `status_after_work` when there is a second one, `depends_on_me` | `tst_protocolcases` |
 | `tasks.json` | `session`, `now` | of its list of tasks: how many are `completed`, the text of the `current` one or null, `may_be_out_of_date`, and `left_ms`, the milliseconds that it may still take, or null | `tst_protocolcases` |
-| `progress.json` | `session` | what its [line of progress](../../docs/protocol.md#progress) shows: the `source`, `tasks` or `report`, `percent` or null, whether it is a `guess`, `done` and `total`, the `step`, and whether it is `old`; or null for nothing | `tst_protocolcases` |
+| `progress.json` | `session`, `now` | what its [line of progress](../../docs/protocol.md#progress) shows: the `source`, `tasks` or `report`, `percent` or null, whether it is a `guess`, `done` and `total`, the `step`, whether it is `old`, and `left_s`, the seconds that it may still take, or null; or null for nothing | `tst_protocolcases` |
 | `link.json` | `kind`, where the link comes from; `link` | whether it may be opened | `tst_protocolcases` |
 | `pairing.json` | the names, and the 32 bytes of the others in hexadecimal | `machine_key`, `commitment`, and `number`, the six digits as a text | `tst_pairingcases` |
 | `pairing_link.json` | `link`, the text of a QR code | `hosts`, `port`, `name` and `key`, or `refused` with why ([its rules](../../docs/protocol.md#the-pairing-link)) | `tst_pairinglinkcases` |
@@ -156,7 +156,7 @@ The texts are English, with the days and months of British English ("7 Sept"), w
 | `age` | `then` (null when not known), `now` | how long ago |
 | `duration` | `seconds` | how long |
 | `silence` | `seconds` | the same, with short ones in seconds |
-| `checks_left` | `seconds` | until the checks end |
+| `checks_left` | `seconds` | until the checks, or the work that a session reported, end |
 | `max_age` | `seconds` | a filter's age |
 | `clock`, `moment` | `time`, `utc_offset` of the place, and `now` for a moment | the time of day, with its day when that is not today |
 | `day` | `day`, `today` | a heading |

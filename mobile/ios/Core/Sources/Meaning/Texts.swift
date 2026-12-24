@@ -246,9 +246,9 @@ public enum Texts {
         seconds < 2 * minute ? "\(seconds) s" : duration(seconds: seconds)
     }
 
-    /// Until the checks end: "<1 min", "~3 min".
+    /// Until the checks, or the work that a session reported, end: "<1 min", "~3 min", "~1 h 5 min".
     public static func checksLeft(seconds: Int) -> String {
-        seconds < minute ? "<1 min" : "~\((seconds + minute - 1) / minute) min"
+        seconds < minute ? "<1 min" : "~" + duration(seconds: seconds + minute - 1)
     }
 
     /// Of a filter: "last 24 h".

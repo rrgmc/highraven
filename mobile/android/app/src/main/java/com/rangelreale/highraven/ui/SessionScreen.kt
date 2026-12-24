@@ -68,6 +68,7 @@ import com.rangelreale.highraven.meaning.isSetAside
 import com.rangelreale.highraven.meaning.longText
 import com.rangelreale.highraven.meaning.mayOpen
 import com.rangelreale.highraven.meaning.repoLines
+import com.rangelreale.highraven.meaning.reportedLeft
 import com.rangelreale.highraven.meaning.secondsLeft
 import java.time.Duration
 import java.time.Instant
@@ -281,13 +282,28 @@ private fun guessText(session: Session, now: Instant): String {
     )
 }
 
+/** When it reports again. One can come late, and once one was left out, no other may come. */
+@Composable
+private fun nextReportText(session: Session, now: Instant): String? {
+    val every = session.progress?.everySeconds?.toLong() ?: 0
+    val at = session.progressAt
+    if (every == 0L || at == null || session.state == SessionState.Ended || now >= at.plusSeconds(2 * every)) return null
+    val due = at.plusSeconds(every)
+    return if (now >= due) {
+        stringResource(R.string.progress_next_due)
+    } else {
+        stringResource(R.string.progress_next_in, Texts.checksLeft(Duration.between(now, due).seconds))
+    }
+}
+
 /** What the session said when it was asked how far it is. */
 @Composable
 private fun Reported(session: Session, progress: Progress, now: Instant) {
-    val isOld = session.isProgressOutdated
+    val isOld = session.isProgressOutdated(now)
     val known = listOfNotNull(
         progress.percent?.let { percentText(it, progress.isGuess) },
         if (progress.total > 0) stringResource(R.string.progress_count, progress.done, progress.total) else null,
+        leftText(session.reportedLeft(now)),
     ).joinToString(", ")
     Section(if (known.isEmpty()) stringResource(R.string.progress) else stringResource(R.string.progress_title, known)) {
         if (progress.percent != null) ProgressBar(progress.percent, isOld, Modifier.fillMaxWidth())
@@ -301,7 +317,8 @@ private fun Reported(session: Session, progress: Progress, now: Instant) {
                 if (isJustNow(it, now)) stringResource(R.string.progress_reported_now) else stringResource(R.string.progress_reported, Texts.age(it, now))
             },
             if (progress.isGuess) stringResource(R.string.progress_guess) else null,
-            if (isOld) stringResource(R.string.progress_outdated) else null,
+            if (session.wasAskedSinceReport) stringResource(R.string.progress_outdated) else null,
+            nextReportText(session, now),
         )
         SmallText(notes.joinToString(" "), maxLines = Int.MAX_VALUE)
     }

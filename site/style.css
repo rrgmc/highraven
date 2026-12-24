@@ -62,7 +62,10 @@ main { position: relative; margin-top: -1px; }
 /* Pictures */
 figure { margin-block: 0; }
 .shot { display: block; border-radius: 10px; overflow: hidden; border: 1px solid #3a4a94; }
-figcaption { color: #bcc4ea; font-size: 15px; margin-top: 14px; }
+figcaption { color: var(--soft); font-size: 15px; margin-top: 14px; }
+.night figcaption { color: #bcc4ea; }
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: clamp(28px, 4vw, 56px); align-items: start; margin-bottom: 28px; }
+.pair figure { margin-inline: 0; }
 section.night { padding-top: 24px; }
 
 /* States */
@@ -109,9 +112,9 @@ footer p + p { display: flex; flex-wrap: wrap; gap: 6px 24px; }
   .words { width: auto; }
   .words p { font-size: 18px; }
   .raven { position: static; width: min(80%, 380px); margin: 0 auto -4px; }
-  .states, .split, .privacy, ol { grid-template-columns: minmax(0, 1fr); }
+  .states, .split, .pair, .privacy, ol { grid-template-columns: minmax(0, 1fr); }
   /* The whole window would be too small to read: show its corner with the sessions. */
-  figure .shot img { width: 860px; max-width: none; }
+  .night .shot img { width: 860px; max-width: none; }
 }
 @media (max-width: 420px) { .brand { font-size: 0; gap: 0; } }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }

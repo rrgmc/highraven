@@ -132,15 +132,17 @@ public:
     // What Watcher cannot read of it, in words: "the task list". Empty when all is well.
     static QStringList unreadable(const Session &session);
 
-    // A bar with "87%", when that is known, "7/8", the step that it works on, and for how long or
-    // how old: from its agent's list of tasks or from what it reported (Session::shownProgress()).
-    // Greyed when that may no longer be true. "~60%" is a guess.
-    // With `isBusy`, a dot fades before the step.
+    // A bar with "87%", when that is known, "7/8", "~45 min" for the time left, the step that it
+    // works on, and for how long or how old: from its agent's list of tasks or from what it
+    // reported (Session::shownProgress()). Greyed when that may no longer be true. "~60%" is a
+    // guess. With `isBusy`, a dot fades before the step.
     static void addProgress(RowLine &line, const Session &session, const ShownProgress &shown,
                             Time now, bool isBusy = false);
     // "~60%".
     static QString percent(int percent, bool isGuess);
     static QColor progressColour(int percent, bool isOld);
+    // "The next report is due in ~5 min." Empty for one that reports only when it is asked.
+    static QString nextReport(const Session &session, Time now);
     // "Reported 5 min ago", with why it may not be true. Empty without a report.
     static QString aboutReport(const Session &session, Time now);
     // Of one that stopped before its list was done: how far it came.
