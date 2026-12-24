@@ -883,7 +883,7 @@ Each step is a pull request with its tests, and brings the documents that it cha
 3. [ ] **On Hold and Muted on the desktop:** the submenu, the note, the line, the filter, the groups and the search. Tests: new cases in `tests/cases` for the filter, the order and the count, a level that the app does not know, an older collector, and pictures in both themes.
 4. [x] **Between a primary and its secondary.** Tests: the later of two counts, a primary that does not know the marks, and a level that only one of them has.
 5. [ ] **Ongoing,** in the collector and on the desktop, with `merged_at` from GitHub and GitLab. Tests: a merge before and after my prompt, the agent's own prompt after a merge, and a week without an event. The collector's part is built, and the desktop's is left.
-6. [x] **Priority,** in the collector and on the desktop, with `turn_finished`. The desktop's menu comes with step 3, which has to be merged first; it shows the level with no change of its own. Tests: a turn that ends with work in the background, one that asks something, one that only gives a summary, a kind that is turned off in the settings, and its own end.
+6. [x] **Priority,** in the collector and on the desktop, with `turn_finished`. The desktop's menu comes with step 3, and shows the level with no change of its own. Tests: a turn that ends with work in the background, one that asks something, one that only gives a summary, a kind that is turned off in the settings, and its own end.
 7. [ ] **Android:** all of it, from the same cases. Tests: the menu and the page, and TalkBack by hand.
 8. [ ] **iOS:** the same. Tests: the same, and VoiceOver by hand.
 
