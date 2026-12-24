@@ -296,6 +296,15 @@ private slots:
             QTRY_VERIFY(session(*two).switches.contains(one.id));
             QVERIFY2(iconWith(arranged("Second", 700), one.name), qPrintable(one.id));
         }
+        // The groups are in the order of the list. "First" keeps the default level.
+        named(*menuOf({"Second"}), "level-" + choices.levels.first().id)->trigger();
+        named(*menuOf({"Third"}), "level-" + choices.levels.last().id)->trigger();
+        panel->setSettings({{"group", QJsonArray{"attention"}}});
+        const AttentionChoice *usual = choices.levelOf(std::nullopt);
+        QVERIFY(usual && usual != &choices.levels.first() && usual != &choices.levels.last());
+        QTRY_COMPARE(titles(), (QStringList{choices.levels.first().name, "Second", usual->name,
+                                            "First", choices.levels.last().name, "Third"}));
+
         const PanelSettingsDialog dialog(live->data(), SessionListSettings(), nullptr);
         QCOMPARE(dialog.findChild<QWidget *>("filterAttention")->findChildren<ValueChip *>().size(),
                  choices.levels.size());

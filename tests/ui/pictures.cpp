@@ -1147,6 +1147,7 @@ struct Pictures {
         using std::chrono::hours;
         say("checkout", "on_hold", "waits for the design team", hours(12 * 24));
         say("taxes", "on_hold", {}, hours(3), {"ongoing"});
+        say("prices", "priority", {}, hours(1));
         say("feeds", "muted", "after the holidays", hours(50));
         say("notes", "muted", {}, hours(1));
         say("release", {}, {}, hours(0), {"ongoing", "starred"});
