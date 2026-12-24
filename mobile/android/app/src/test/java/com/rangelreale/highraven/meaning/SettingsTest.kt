@@ -1,5 +1,6 @@
 package com.rangelreale.highraven.meaning
 
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -37,6 +38,26 @@ class SettingsTest {
             ),
             changed.toJson(),
         )
+    }
+
+    /** As the desktop writes it, so that an older version shows them with the others. */
+    @Test
+    fun onlyTheArchivedOnesIsAKeyBesideTheirs() {
+        fun written(stored: String, choice: Choice?): JsonObject {
+            val settings = SessionListSettings.fromJson(json(stored))
+            return (if (choice == null) settings else settings.withArchived(choice)).toJson()
+        }
+        val both = """{"archived": true, "archived_only": true, "size": 3}"""
+        for (choice in Choice.entries) {
+            val json = written(both, choice)
+            assertEquals(JsonPrimitive(choice != Choice.Not), json["archived"])
+            assertEquals(JsonPrimitive(true).takeIf { choice == Choice.Only }, json["archived_only"])
+            assertEquals(JsonPrimitive(3), json["size"])
+            assertEquals(choice, SessionListSettings.fromJson(json).archivedChoice)
+        }
+        assertEquals(JsonPrimitive(true), written(both, null)["archived_only"])
+        assertEquals("alone it says nothing", null, written("""{"archived_only": true}""", null)["archived_only"])
+        assertEquals(Choice.Not, SessionListSettings().archivedChoice)
     }
 
     /** Folding a group must not take from the view what a newer version put there. */

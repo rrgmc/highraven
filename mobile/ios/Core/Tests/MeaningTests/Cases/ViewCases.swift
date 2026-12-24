@@ -53,7 +53,8 @@ import Testing
         for depth in wanted.group.indices { made.group = made.group.with(wanted.group[depth], at: depth) }
         made.group = made.group.with(nil, at: wanted.group.count)
         (made.order, made.reversed) = (wanted.order, wanted.reversed)
-        (made.needsInputFirst, made.archived) = (wanted.needsInputFirst, wanted.archived)
+        made.needsInputFirst = wanted.needsInputFirst
+        while made.archivedChoice != wanted.archivedChoice { made.archivedChoice = made.archivedChoice.next }
         for path in wanted.collapsed { made.setCollapsed(path, true) }
         for path in wanted.pinned { made.setPinned(path, true) }
         let sessions = given(one)

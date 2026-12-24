@@ -56,9 +56,7 @@ fun sessionListOf(
     search: SessionSearch = SessionSearch(),
 ): SessionList {
     val shown = sessions
-        .filter {
-            (settings.archived || !it.isArchived) && settings.filter.matches(it, now) && search.matches(it)
-        }
+        .filter { settings.letsIn(it, now) && search.matches(it) }
         .sortedWith(orderOf(settings, now))
     val categoryRanks = categories.categories.withIndex().associate { (index, category) -> category.id to index }
 
@@ -73,6 +71,14 @@ fun sessionListOf(
             }
     }
     return SessionList(rowsOf(shown, 0, ""), shown.size, shown.count { it.state == SessionState.NeedsInput })
+}
+
+private fun SessionListSettings.letsIn(session: Session, now: Instant): Boolean {
+    val isOnly = archived && onlyArchived
+    if (!session.isArchived) return !(isOnly && filter.state.include.isEmpty()) && filter.matches(session, now)
+    // Asked for alone, "archived" is one of the states that the filter wants.
+    val ofArchived = if (isOnly) filter.copy(state = filter.state.copy(include = emptyList())) else filter
+    return archived && ofArchived.matches(session, now)
 }
 
 // In lower case by the code of each letter, so the same in every language of the system.

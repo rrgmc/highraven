@@ -58,6 +58,8 @@ data class SessionListSettings(
     /** How the state and the status show. Written only when it was chosen for this view. */
     val symbols: SymbolChoice = SymbolChoice(),
     val archived: Boolean = false,
+    /** Only the archived ones, and those in the other states that the filter asks for. Counts only with [archived]. */
+    val onlyArchived: Boolean = false,
     /** The paths of groups; the newest last. */
     val collapsed: List<String> = emptyList(),
     /** The paths of groups that go before the others at their level. */
@@ -92,11 +94,13 @@ data class SessionListSettings(
             put("times", JsonPrimitive(times))
             symbols.writeTo(this)
             put("archived", JsonPrimitive(archived))
+            // Apart, so that an older version shows them with the others.
+            say("archived_only", archived && onlyArchived)
             say("collapsed", jsonTexts(collapsed))
             say("pinned", jsonTexts(pinned))
         }
         // Those that are left out when they say nothing, and the one that the filter says now.
-        return JsonObject(stored - setOf("filter", "reversed", "collapsed", "pinned", "ended") - SymbolChoice.KEYS + written)
+        return JsonObject(stored - setOf("filter", "reversed", "archived_only", "collapsed", "pinned", "ended") - SymbolChoice.KEYS + written)
     }
 
     companion object {
@@ -123,6 +127,7 @@ data class SessionListSettings(
                 times = json.flagOrNull("times") ?: default.times,
                 symbols = SymbolChoice.fromJson(json),
                 archived = json.flagOrNull("archived") ?: default.archived,
+                onlyArchived = json.flagOrNull("archived") == true && json.flagOrNull("archived_only") == true,
                 collapsed = json.texts("collapsed"),
                 pinned = json.texts("pinned"),
                 stored = json,

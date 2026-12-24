@@ -5,7 +5,7 @@ import Meaning
 extension FilterPart {
     var title: String {
         switch self {
-        case .state: "State"
+        case .state: "Agent and work"
         case .place: "Project and machine"
         }
     }
@@ -14,8 +14,8 @@ extension FilterPart {
 extension FilterField {
     var title: String {
         switch self {
-        case .state: "State"
-        case .status: "Status"
+        case .state: "Agent state"
+        case .status: "Work status"
         case .category: "Category"
         case .project: "Project"
         case .machine: "Machine"
@@ -65,8 +65,8 @@ extension GroupLevel {
         case .project: "Project"
         case .machine: "Machine"
         case .account: "Account"
-        case .status: "Status"
-        case .state: "State"
+        case .status: "Work status"
+        case .state: "Agent state"
         case .agent: "Agent"
         }
     }
@@ -81,7 +81,7 @@ extension GroupLevel {
 extension SessionOrder {
     var title: String {
         switch self {
-        case .status: "Status"
+        case .status: "Work status"
         case .finish: "Finishes soonest"
         case .lastActivity: "Last activity"
         case .start: "Start"

@@ -57,6 +57,9 @@ public struct SessionListSettings: ViewSettings {
     /// How the state and the status show. Written only when it was chosen for this view.
     public var symbols = SymbolChoice()
     public var archived = false
+    /// Only the archived ones, and those in the other states that the filter asks for. Counts only with
+    /// `archived`.
+    public var onlyArchived = false
     /// The paths of groups; the newest last.
     public private(set) var collapsed: [String] = []
     /// The paths of groups that go before the others at their level.
@@ -89,6 +92,7 @@ public struct SessionListSettings: ViewSettings {
         times = json.flagOrNil("times") ?? times
         symbols = SymbolChoice(json: json)
         archived = json.flagOrNil("archived") ?? archived
+        onlyArchived = archived && json.flagOrNil("archived_only") == true
         collapsed = json.texts("collapsed")
         pinned = json.texts("pinned")
         stored = json
@@ -132,6 +136,8 @@ public struct SessionListSettings: ViewSettings {
         json["times"] = .bool(times)
         symbols.write(to: &json)
         json["archived"] = .bool(archived)
+        // Apart, so that an older version shows them with the others.
+        json["archived_only"] = archived && onlyArchived ? .bool(true) : nil
         json["collapsed"] = collapsed.isEmpty ? nil : .texts(collapsed)
         json["pinned"] = pinned.isEmpty ? nil : .texts(pinned)
         return json

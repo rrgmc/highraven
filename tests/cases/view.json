@@ -3361,6 +3361,234 @@
       "expected": {"count": 0, "needs_input": 0, "list": []}
     },
     {
+      "name": "filter: only the archived ones",
+      "why": "Without other states, nothing else shows.",
+      "input": {
+        "now": "2026-12-18T12:00:00.000Z",
+        "settings": {"group": [], "order": "last_activity", "archived": true, "archived_only": true},
+        "sessions": [
+          {"id": "a", "state": "working", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:55:00.000Z"},
+          {"id": "b", "state": "ended", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:55:00.000Z"},
+          {"id": "c", "state": "idle", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:55:00.000Z"},
+          {
+            "id": "d",
+            "state": "working",
+            "project": "example/shop",
+            "machine": "laptop",
+            "last_event_at": "2026-12-18T11:55:00.000Z",
+            "archived": true
+          },
+          {
+            "id": "e",
+            "state": "ended",
+            "project": "example/shop",
+            "machine": "laptop",
+            "last_event_at": "2026-12-18T11:55:00.000Z",
+            "archived": true
+          },
+          {
+            "id": "f",
+            "state": "idle",
+            "project": "example/shop",
+            "machine": "laptop",
+            "last_event_at": "2026-12-18T11:55:00.000Z",
+            "archived": true
+          }
+        ]
+      },
+      "expected": {"count": 3, "needs_input": 0, "list": ["d", "e", "f"]}
+    },
+    {
+      "name": "filter: only the archived ones and those of an included state",
+      "why": "Archived is then one of the states asked for, so an archived session shows whatever its own state.",
+      "input": {
+        "now": "2026-12-18T12:00:00.000Z",
+        "settings": {"group": [], "order": "last_activity", "archived": true, "archived_only": true, "filter": {"state": {"include": ["working"]}}},
+        "sessions": [
+          {"id": "a", "state": "working", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:55:00.000Z"},
+          {"id": "b", "state": "ended", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:55:00.000Z"},
+          {"id": "c", "state": "idle", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:55:00.000Z"},
+          {
+            "id": "d",
+            "state": "working",
+            "project": "example/shop",
+            "machine": "laptop",
+            "last_event_at": "2026-12-18T11:55:00.000Z",
+            "archived": true
+          },
+          {
+            "id": "e",
+            "state": "ended",
+            "project": "example/shop",
+            "machine": "laptop",
+            "last_event_at": "2026-12-18T11:55:00.000Z",
+            "archived": true
+          },
+          {
+            "id": "f",
+            "state": "idle",
+            "project": "example/shop",
+            "machine": "laptop",
+            "last_event_at": "2026-12-18T11:55:00.000Z",
+            "archived": true
+          }
+        ]
+      },
+      "expected": {"count": 4, "needs_input": 0, "list": ["a", "d", "e", "f"]}
+    },
+    {
+      "name": "filter: only the archived ones without those of an excluded state",
+      "why": "An exclusion counts for the archived ones too.",
+      "input": {
+        "now": "2026-12-18T12:00:00.000Z",
+        "settings": {"group": [], "order": "last_activity", "archived": true, "archived_only": true, "filter": {"state": {"exclude": ["ended"]}}},
+        "sessions": [
+          {"id": "a", "state": "working", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:55:00.000Z"},
+          {"id": "b", "state": "ended", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:55:00.000Z"},
+          {"id": "c", "state": "idle", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:55:00.000Z"},
+          {
+            "id": "d",
+            "state": "working",
+            "project": "example/shop",
+            "machine": "laptop",
+            "last_event_at": "2026-12-18T11:55:00.000Z",
+            "archived": true
+          },
+          {
+            "id": "e",
+            "state": "ended",
+            "project": "example/shop",
+            "machine": "laptop",
+            "last_event_at": "2026-12-18T11:55:00.000Z",
+            "archived": true
+          },
+          {
+            "id": "f",
+            "state": "idle",
+            "project": "example/shop",
+            "machine": "laptop",
+            "last_event_at": "2026-12-18T11:55:00.000Z",
+            "archived": true
+          }
+        ]
+      },
+      "expected": {"count": 2, "needs_input": 0, "list": ["d", "f"]}
+    },
+    {
+      "name": "filter: only the archived ones, with an included and an excluded state",
+      "why": "The included state brings its sessions, and the exclusion counts for all.",
+      "input": {
+        "now": "2026-12-18T12:00:00.000Z",
+        "settings": {"group": [], "order": "last_activity", "archived": true, "archived_only": true, "filter": {"state": {"include": ["working"], "exclude": ["ended"]}}},
+        "sessions": [
+          {"id": "a", "state": "working", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:55:00.000Z"},
+          {"id": "b", "state": "ended", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:55:00.000Z"},
+          {"id": "c", "state": "idle", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:55:00.000Z"},
+          {
+            "id": "d",
+            "state": "working",
+            "project": "example/shop",
+            "machine": "laptop",
+            "last_event_at": "2026-12-18T11:55:00.000Z",
+            "archived": true
+          },
+          {
+            "id": "e",
+            "state": "ended",
+            "project": "example/shop",
+            "machine": "laptop",
+            "last_event_at": "2026-12-18T11:55:00.000Z",
+            "archived": true
+          },
+          {
+            "id": "f",
+            "state": "idle",
+            "project": "example/shop",
+            "machine": "laptop",
+            "last_event_at": "2026-12-18T11:55:00.000Z",
+            "archived": true
+          }
+        ]
+      },
+      "expected": {"count": 3, "needs_input": 0, "list": ["a", "d", "f"]}
+    },
+    {
+      "name": "filter: only the archived ones, narrowed by another field",
+      "why": "Only the states are alternatives to the archived ones.",
+      "input": {
+        "now": "2026-12-18T12:00:00.000Z",
+        "settings": {"group": [], "order": "last_activity", "archived": true, "archived_only": true, "filter": {"machine": {"include": ["desktop"]}}},
+        "sessions": [
+          {"id": "a", "state": "working", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:55:00.000Z"},
+          {"id": "b", "state": "ended", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:55:00.000Z"},
+          {"id": "c", "state": "idle", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:55:00.000Z"},
+          {
+            "id": "d",
+            "state": "working",
+            "project": "example/shop",
+            "machine": "laptop",
+            "last_event_at": "2026-12-18T11:55:00.000Z",
+            "archived": true
+          },
+          {
+            "id": "e",
+            "state": "ended",
+            "project": "example/shop",
+            "machine": "laptop",
+            "last_event_at": "2026-12-18T11:55:00.000Z",
+            "archived": true
+          },
+          {
+            "id": "f",
+            "state": "idle",
+            "project": "example/shop",
+            "machine": "laptop",
+            "last_event_at": "2026-12-18T11:55:00.000Z",
+            "archived": true
+          }
+        ]
+      },
+      "expected": {"count": 0, "needs_input": 0, "list": []}
+    },
+    {
+      "name": "filter: only the archived ones, without the key that shows them",
+      "why": "It counts only beside \"archived\".",
+      "input": {
+        "now": "2026-12-18T12:00:00.000Z",
+        "settings": {"group": [], "order": "last_activity", "archived_only": true},
+        "sessions": [
+          {"id": "a", "state": "working", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:55:00.000Z"},
+          {"id": "b", "state": "ended", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:55:00.000Z"},
+          {"id": "c", "state": "idle", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:55:00.000Z"},
+          {
+            "id": "d",
+            "state": "working",
+            "project": "example/shop",
+            "machine": "laptop",
+            "last_event_at": "2026-12-18T11:55:00.000Z",
+            "archived": true
+          },
+          {
+            "id": "e",
+            "state": "ended",
+            "project": "example/shop",
+            "machine": "laptop",
+            "last_event_at": "2026-12-18T11:55:00.000Z",
+            "archived": true
+          },
+          {
+            "id": "f",
+            "state": "idle",
+            "project": "example/shop",
+            "machine": "laptop",
+            "last_event_at": "2026-12-18T11:55:00.000Z",
+            "archived": true
+          }
+        ]
+      },
+      "expected": {"count": 3, "needs_input": 0, "list": ["a", "b", "c"]}
+    },
+    {
       "name": "filter: groups are made of what is left",
       "input": {
         "now": "2026-12-18T12:00:00.000Z",

@@ -74,7 +74,7 @@ struct SessionsView: View {
         let hasAny = !sessions.isEmpty
         let missing = hasAny ? state.missingCategories(settings.filter) : []
         var title = "No sessions"
-        var texts = ["The filter and the switches of this view let no session through."]
+        var texts = ["The filter of this view lets no session through."]
         if !hasAny {
             texts = ["They show here as soon as an agent starts one."]
         } else if !search.isEmpty {

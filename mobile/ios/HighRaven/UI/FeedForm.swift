@@ -15,7 +15,6 @@ struct FeedForm: View {
                     Toggle("Show the \(level.title.lowercased())", isOn: isShown(level))
                 }
             }
-        } more: {
         }
     }
 
