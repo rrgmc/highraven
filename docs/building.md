@@ -80,6 +80,8 @@ Then copy these from that folder to `docs/images`:
 | `light-sessions-wide.png` | `dashboard.png` |
 | `dark-sessions-wide.png` | `dashboard-dark.png` |
 | `light-details-checkout.png` | `details.png` |
+| `light-layout-calm.png`, without the empty part at the bottom | `layout-calm.png` |
+| `light-session-layout.png` | `layout-settings.png` |
 
 The website shows them too.
 
