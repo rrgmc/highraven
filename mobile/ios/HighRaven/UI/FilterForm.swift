@@ -48,7 +48,8 @@ struct FilterForm<Own: View>: View {
         }
         .onChange(of: source, initial: true) {
             let sessions = state.data.sessions + (state.data.archived ?? [])
-            let values = FilterValues(sessions: sessions, categories: state.data.categories)
+            let values = FilterValues(
+                sessions: sessions, categories: state.data.categories, attention: state.data.attention)
             if offered == nil { offered = OfferedValues(values, filter) } else { offered?.renew(values, filter) }
         }
     }
@@ -76,8 +77,8 @@ struct FilterForm<Own: View>: View {
         if let offered {
             ForEach(part.fields.filter { offered.offers($0, in: filter) }, id: \.self) { field in
                 FieldValues(
-                    field: field, values: offered.values(of: field, in: filter), categories: state.data.categories,
-                    filter: $filter, archived: field == .state ? archived : nil)
+                    field: field, values: offered.values(of: field, in: filter), data: state.data, filter: $filter,
+                    archived: field == .state ? archived : nil)
             }
         }
         if part == .state {
@@ -103,7 +104,8 @@ struct FilterForm<Own: View>: View {
 private struct FieldValues: View {
     let field: FilterField
     let values: [FilterValue]
-    let categories: Categories
+    /// Which categories, levels and switches there are.
+    let data: BoardData
     @Binding var filter: SessionFilter
     /// After the values, where there is a choice.
     let archived: Binding<Choice>?
@@ -117,7 +119,7 @@ private struct FieldValues: View {
                     ForEach(values, id: \.value) { value in
                         let choice = filter.choice(of: field, value.value)
                         ValueChip(
-                            text: field.text(of: value.value), dot: dot(of: value.value),
+                            text: field.text(of: value.value, data.attention), dot: dot(of: value.value),
                             isSquare: field == .status, choice: choice, isGone: value.isGone
                         ) {
                             // Of what is chosen by then.
@@ -147,7 +149,7 @@ private struct FieldValues: View {
         case .state: SessionState(rawValue: value).map { Tone($0).mark }
         case .status: StatusKind(rawValue: value).map { Tone($0).mark }
         case .category:
-            categories.categories.first { $0.name.lowercased() == value.lowercased() }
+            data.categories.categories.first { $0.name.lowercased() == value.lowercased() }
                 .flatMap { RGB(text: $0.colour) }.map(Color.init)
         default: nil
         }

@@ -188,6 +188,122 @@ extension WindowTests {
             #expect(try colours(row(aside, listLook(hidingAll)), [1]) == [[255, 255, 255]])
         }
 
+        // MARK: Levels and switches
+
+        /// Of names that no app knows.
+        private let levels = AttentionChoices(
+            levels: [
+                AttentionChoice(id: "usual", name: "Usual", icon: "lucide:bell", isDefault: true),
+                AttentionChoice(id: "asleep", name: "Asleep", about: "Tells of nothing.", icon: "lucide:bell-off"),
+            ], switches: [AttentionChoice(id: "starred", name: "Starred", about: "I like it.", icon: "lucide:none")])
+
+        private func marked(
+            _ id: String, _ level: String = "asleep", note: String = "", counts: Bool = false, dimmed: Bool = false
+        ) throws -> Session {
+            var session = try session(id)
+            session.attention = SessionAttention(
+                level: level, note: note, since: SampleBoard.now.adding(seconds: -12 * 86_400), counts: counts,
+                isDimmed: dimmed)
+            return session
+        }
+
+        private func saidWithLevels(_ session: Session, _ change: (inout SessionLook) -> Void = { _ in }) async throws
+            -> String
+        {
+            try await Spoken.text(of: row(session, listLook(change)).environment(\.attention, levels))
+        }
+
+        @Test func voiceOverSaysTheLevelTheNoteAndTheSwitches() async throws {
+            var session = try marked("claude:keys", note: "waits for the bank")
+            session.switches = ["starred", "for_the_team"]
+            for hidesAll in [false, true] {
+                let text = try await saidWithLevels(session) { if hidesAll { hidingAll(&$0) } }
+                #expect(text.contains("Asleep for 12 days: waits for the bank, Starred, For the team"), "\(text)")
+                #expect(text.components(separatedBy: "waits for the bank").count == 2, "once: \(text)")
+            }
+            #expect(!(try await saidWithLevels(try self.session("claude:keys")).contains("Usual")))
+            // One of a newer collector, or before the list is loaded.
+            let unknown = try await saidWithLevels(try marked("claude:keys", "later_on"))
+            #expect(unknown.contains("Later on for 12 days"), "\(unknown)")
+        }
+
+        @Test func theNoteHasThePlaceOfTheSummary() async throws {
+            let session = try marked("claude:keys", note: "waits for the bank")
+            #expect(!(try await saidWithLevels(session).contains("Seven apps use")))
+            #expect(try await saidWithLevels(try marked("claude:keys")).contains("Seven apps use"))
+            // A line of its own only where summaries show, and below what a session asks.
+            #expect(try height(session) { $0.summary = false } < height(session) { _ in })
+            let asks = try marked("claude:search", note: "waits for the bank")
+            #expect(try height(asks) { _ in } > height(marked("claude:search")) { _ in } + 10)
+        }
+
+        /// The colours stand out only while it counts, whatever the level is called.
+        @Test func oneThatDoesNotCountHasNoEdge() throws {
+            let white: [UInt8] = [255, 255, 255]
+            func edge(_ session: Session) throws -> [UInt8] {
+                try #require(try colours(row(session, listLook(hidingAll)), [1]).first)
+            }
+            for id in ["claude:search", "claude:export"] {
+                #expect(try edge(marked(id)) == white && edge(marked(id, counts: true, dimmed: true)) != white)
+            }
+            // A pull request does not wait for an answer, so only one that is out of the way hides it.
+            #expect(try edge(marked("claude:keys")) != white && edge(marked("claude:keys", dimmed: true)) == white)
+            for id in ["claude:search", "claude:export"] { #expect(Tone(try marked(id)) == .neutral, "\(id)") }
+            #expect(Tone(try marked("claude:search", counts: true)) == .attention)
+        }
+
+        /// What a row has as a menu for the finger.
+        @Test func voiceOverHasTheChoicesAsActions() async throws {
+            let board = SampleBoard(SampleBoard.busy)
+            board.state.data.attention = levels
+            let folder = URL.temporaryDirectory.appending(path: UUID().uuidString)
+            let parts = BoardParts(
+                board: board,
+                views: ViewList(
+                    file: folder.appending(path: "views.json"), nowName: "Now", byProjectName: "By project"),
+                layouts: LayoutList(file: folder.appending(path: "layouts.json")),
+                settings: AppSettings(file: folder.appending(path: "settings.json")))
+            func actions(_ session: Session, _ state: BoardState) async throws -> [String] {
+                try await Spoken.actions(
+                    of: row(session, ListLook()).environment(\.parts, parts).environment(\.menuOffer, MenuOffer(state)))
+            }
+            let usual = try await actions(try session("claude:keys"), board.state)
+            #expect(usual.contains("Attention: Asleep") && usual.contains("Turn on Starred"), "\(usual)")
+            #expect(!usual.contains("Attention: Usual") && !usual.contains("Note…"), "\(usual)")
+            var held = try marked("claude:keys")
+            held.switches = ["starred"]
+            let asleep = try await actions(held, board.state)
+            for name in ["Attention: Usual", "Note…", "Turn off Starred"] {
+                #expect(asleep.contains(name), "\(asleep)")
+            }
+            var offline = board.state
+            offline.link = .closed
+            #expect(!(try await actions(held, offline).contains("Attention: Usual")))
+        }
+
+        @Test func thePageSaysInWordsWhatALevelDoes() async throws {
+            var session = try marked("claude:keys", note: "waits for the bank")
+            session.switches = ["starred"]
+            let lines = AttentionLines(session: session, moment: moment).environment(\.attention, levels)
+            let text = try await Spoken.text(of: lines)
+            #expect(
+                text == "Asleep for 12 days: waits for the bank, Tells of nothing., Starred, I like it.", "\(text)")
+        }
+
+        /// A flag, also until the icons are read. The ones of today are all there.
+        @Test func anUnknownIconIsAFlag() async throws {
+            await PillIcons.shared.read()
+            #expect(PillIcons.shared.icon("lucide:no-such-icon") == nil)
+            for name in ["bell-ring", "bell", "circle-pause", "bell-off", "infinity"] {
+                #expect(PillIcons.shared.icon("lucide:\(name)") != nil, "\(name)")
+            }
+            func picture(_ id: String) throws -> Data {
+                try #require(ImageRenderer(content: ChoiceIcon(id, size: 40)).uiImage?.pngData())
+            }
+            #expect(try picture("lucide:no-such-icon") == picture(""))
+            #expect(try picture("lucide:bell-off") != picture(""))
+        }
+
         /// Of the first points from the left, in the middle of the row.
         private func colours(_ content: some View, _ points: [Int]) throws -> [[UInt8]] {
             let image = try #require(ImageRenderer(content: content.background(.white)).cgImage)

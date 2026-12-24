@@ -15,6 +15,7 @@
         case activity, activityEmpty, activityOffline, notifications, activityForm
         case hours, hoursUnfolded, hoursYesterday, hoursOffline, hoursForm
         case details, detailsBeside, tests, progress, turnFailed, merged, archived, gone, elsewhere, notThere, bright
+        case onHold, byAttention, note, noteEnded
         case archiving, undo, refusedChange, categories, pills, pill, icons
         case notPaired, noAnswer, notAllowed, removed, moved
         case collectors, pair, cameraRefused, offer, connecting, compare, confirmed, localNetwork, failed, paired
@@ -191,6 +192,19 @@
             case .elsewhere: details("claude:search", of: Self.laptop)
             case .notThere: details("claude:search", of: Fingerprint(publicKey: .init("other".utf8)))
             case .bright: details("claude:login")
+            case .onHold: details("claude:draft")
+            case .byAttention:
+                shell(SampleBoard.busy) {
+                    $0.viewDesk.change { views in
+                        views.change("now") { (one: inout SessionListSettings) in
+                            (one.filter, one.group) = (SessionFilter(), [.attention])
+                            one.collapse(all: [])
+                        }
+                    }
+                }
+            case .note: menu(.note, of: "claude:draft")
+            // Of one that has the default level by now.
+            case .noteEnded: menu(.note)
             case .archiving: changing(.archive(true)) { _ in try? await Task.sleep(for: .seconds(3600)) }
             case .undo: changing(.archive(true)) { $0.state.data.sessions.removeAll { $0.id == Self.changed } }
             case .refusedChange: changing(.setCategory(2), .refused)
@@ -425,9 +439,11 @@
 
         /// The page that the menu of a session opens.
         @MainActor
-        private func menu(_ kind: MenuPage.Kind, _ pill: PillOwner? = nil) -> some View {
+        private func menu(
+            _ kind: MenuPage.Kind, _ pill: PillOwner? = nil, of id: String = Self.changed
+        ) -> some View {
             let parts = parts(SampleBoard.busy)
-            if let session = parts.board.state.data.session(Self.changed) { parts.menu.open(kind, for: session) }
+            if let session = parts.board.state.data.session(id) { parts.menu.open(kind, for: session) }
             return SampleMenu(parts: parts, pill: pill)
         }
 

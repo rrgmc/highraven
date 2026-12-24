@@ -31,6 +31,7 @@ struct SessionMenuItems: View {
                                 : "For later: it no longer counts as one that needs you, until it asks something new.")
                     }
                 }
+                AttentionItems(session: session, parts: parts)
                 Button {
                     parts.marks.change(session, .archive(!session.isArchived))
                 } label: {
@@ -84,6 +85,7 @@ struct WithSessionMenu: ViewModifier {
                         if let change = session.asideChange {
                             Button(session.asideText) { parts.marks.change(session, change) }
                         }
+                        AttentionActions(session: session, parts: parts)
                         Button(session.archiveText) { parts.marks.change(session, .archive(!session.isArchived)) }
                         Button("Category…") { parts.menu.open(.categories, for: session) }
                         if offer.hasPills(session) {
@@ -169,9 +171,13 @@ struct SessionMenus: ViewModifier {
                 MenuSheet(page: $0, parts: parts)
             }
             .environment(\.menuOffer, MenuOffer(parts.board.state))
+            // A menu cannot wait for its icons.
+            .task(id: parts.board.state.data.attention) {
+                if !parts.board.state.data.attention.isEmpty { await PillIcons.shared.read() }
+            }
             .task(id: Said(result: result?.id, isCovered: page != nil)) {
                 guard let result, page == nil else { return }
-                AccessibilityNotification.Announcement(result.text(parts.board.state.data.categories)).post()
+                AccessibilityNotification.Announcement(result.text(parts.board.state.data)).post()
                 // With VoiceOver it takes longer to get to the button, so there it stays until it is closed.
                 if UIAccessibility.isVoiceOverRunning { return }
                 try? await Task.sleep(for: Self.messageTime)
@@ -196,7 +202,7 @@ private struct ChangeMessage: View {
         VStack {
             if let result = parts.marks.state.result {
                 HStack(spacing: 12) {
-                    Text(result.text(state.data.categories))
+                    Text(result.text(state.data))
                         .font(.subheadline)
                         .frame(maxWidth: .infinity, alignment: .leading)
                     if result.canUndo(on: state) {

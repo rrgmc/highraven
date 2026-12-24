@@ -168,13 +168,14 @@ private struct Header: View {
                 StatusBadge(session: session)
                 // What its agent reported, where the status says something else.
                 if session.isStatusItsOwn {
-                    Badge(Texts.state(session), session.isSetAside ? .neutral : Tone(session.state))
+                    Badge(Texts.state(session), session.isLeftOut ? .neutral : Tone(session.state))
                 }
                 if let after = session.statusAfterWork { AfterWorkBadge(status: after) }
                 AttentionBadges(session: session)
                 if session.category.id != 0 { CategoryMark(category: session.category) }
             }
             ChangeUnderWay(sessionId: session.id)
+            AttentionLines(session: session, moment: moment)
             let since = joined(moment.since(session.stateSince), session.backgroundText)
             if !since.isEmpty { Text(since).quiet(lines: 3) }
             if let reason = session.status.troubleText ?? Texts.reason(session.status).nonEmpty {
@@ -227,7 +228,10 @@ private struct Question: View {
                 Text(ask).textSelection(.enabled)
                 ForEach(session.answers.indices, id: \.self) { Text("• \(session.answers[$0])").font(.subheadline) }
                 if session.mayNeedInput { Text(session.guessText(moment)).quiet(lines: nil) }
-                if session.isSetAside { Text("It counts again when it asks something new.").quiet(lines: nil) }
+                // Its level can leave out what it asks from now on too.
+                if session.isSetAside && !session.isApart {
+                    Text("It counts again when it asks something new.").quiet(lines: nil)
+                }
                 if session.asksMeanwhile { Text("This can wait: its work goes on meanwhile.").quiet(lines: nil) }
                 if !page.isEmpty {
                     LinkButton(session.openText(among: others), .web, page)

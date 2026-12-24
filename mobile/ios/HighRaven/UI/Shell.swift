@@ -30,6 +30,7 @@ struct Shell: View {
         .modifier(ViewPages(parts: parts))
         .environment(\.parts, parts)
         .environment(\.pillLooks, parts.board.state.data.looks ?? PillLooks())
+        .environment(\.attention, parts.board.state.data.attention)
     }
 
     @ViewBuilder
