@@ -33,6 +33,7 @@ private slots:
     void upgradesAnOlderDatabase_data();
     void upgradesAnOlderDatabase();
     void givesOldMarksATime();
+    void makesMarksOfTheLevels();
     void takesOldMachinesForMachines();
     void sendsOldNoticesToPhones();
     void remembersWhatWasHandled();
@@ -266,6 +267,26 @@ void StoreTest::givesOldMarksATime()
     QCOMPARE(now.changed, 1);
     QCOMPARE(marks.value(u"claude:s4"_s), Store::Marks());
     QCOMPARE(store.newestMarkNumber(), 1);
+}
+
+// The migration to version 19 makes marks of what I said of a session before, and a secondary asks
+// for all of its primary's marks again.
+void StoreTest::makesMarksOfTheLevels()
+{
+    for (const QStringList &step : migrations().first(18)) {
+        for (const QString &statement : step)
+            run(statement);
+    }
+    run(u"PRAGMA user_version = 18"_s);
+    run(u"INSERT INTO sessions (id) VALUES ('claude:s1')"_s);
+    run(u"INSERT INTO session_attention VALUES ('claude:s1', 'level', 'muted', '', '%1', '%2', '')"_s
+            .arg(timeToText(kNoon), timeToText(kNoon + 1h)));
+    run(u"INSERT INTO settings (name, value) VALUES ('marks_fetched', '7')"_s);
+    const Store store(file());
+    QCOMPARE(store.marksFetched(), 0);
+    const Store::Attention level =
+        store.sessions().first().attention.value(Store::Attention::kLevel);
+    QCOMPARE(level, (Store::Attention{u"muted"_s, {}, kNoon, kNoon + 1h, {}, kNoon, 1, true}));
 }
 
 // The migration to version 12 makes the table of the machines anew, for the viewers beside them:

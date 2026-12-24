@@ -123,6 +123,7 @@ private slots:
     void makesNoSecondaryOfASecondary();
     void keepsTheSwitchForASecondary();
     void tradesMarksWithASecondary();
+    void givesASecondaryTheMarksThatItTakes();
     void preparesItsSuccessors();
     void hasNoSuccessorsAsASecondary();
     void survivesADatabaseError();
@@ -2799,9 +2800,12 @@ void ApiTest::tradesMarksWithASecondary()
     QCOMPARE(answer.status, 200);
     const QJsonObject mark{
         {"session"_L1, "claude:s2"_L1}, {"category"_L1, 0}, {"at"_L1, timeToText(kNoon + 1min)}};
-    QCOMPARE(answer.json, (QJsonObject{{"marks"_L1, QJsonArray{mark}}, {"newest"_L1, 2}}));
+    const QJsonArray kinds{"archived"_L1, "category"_L1, "attention"_L1, "switch"_L1};
+    QCOMPARE(answer.json,
+             (QJsonObject{{"marks"_L1, QJsonArray{mark}}, {"newest"_L1, 2}, {"kinds"_L1, kinds}}));
     answer = asSecondary("GET", u"/marks?since=2"_s, {});
-    QCOMPARE(answer.json, (QJsonObject{{"marks"_L1, QJsonArray()}, {"newest"_L1, 2}}));
+    QCOMPARE(answer.json,
+             (QJsonObject{{"marks"_L1, QJsonArray()}, {"newest"_L1, 2}, {"kinds"_L1, kinds}}));
     QCOMPARE(asSecondary("GET", u"/marks?since=x"_s, {}).status, 400);
 
     // A later one counts, in one entry with both kinds; the laptop's are not the desk's to change.
@@ -2832,12 +2836,73 @@ void ApiTest::tradesMarksWithASecondary()
           QJsonValue(QJsonObject{{"session"_L1, "claude:s2"_L1},
                                  {"category"_L1, "Work"_L1},
                                  {"at"_L1, timeToText(kNoon)}}),
-          QJsonValue(QJsonObject{{"archived"_L1, false}, {"at"_L1, timeToText(kNoon)}})}) {
+          QJsonValue(QJsonObject{{"archived"_L1, false}, {"at"_L1, timeToText(kNoon)}}),
+          QJsonValue(QJsonObject{{"session"_L1, "claude:s2"_L1},
+                                 {"attention"_L1, QJsonObject{{"level"_L1, "muted"_L1}}},
+                                 {"at"_L1, timeToText(kNoon)}}),
+          QJsonValue(QJsonObject{{"session"_L1, "claude:s2"_L1},
+                                 {"attention"_L1, QJsonObject{{"since"_L1, timeToText(kNoon)}}},
+                                 {"at"_L1, timeToText(kNoon)}}),
+          QJsonValue(QJsonObject{{"session"_L1, "claude:s2"_L1},
+                                 {"switch"_L1, QJsonObject{{"id"_L1, "ongoing"_L1}}},
+                                 {"at"_L1, timeToText(kNoon)}})}) {
         answer = asSecondary("POST", u"/marks"_s, {{"marks"_L1, QJsonArray{marks.at(0), wrong}}});
         QCOMPARE(answer.status, 400);
     }
     QCOMPARE(asSecondary("POST", u"/marks"_s, {{"marks"_L1, 1}}).status, 400);
     QCOMPARE(asSecondary("GET", u"/marks?since=0"_s, {}).json["newest"_L1].toInteger(), 3);
+}
+
+// An older secondary refuses a kind that it does not know, and with it all the others: so it gets
+// only those that it names, or that there were when none named any.
+void ApiTest::givesASecondaryTheMarksThatItTakes()
+{
+    TestServer server;
+    server.machines.add({u"laptop"_s, TokenHash::of("hrr_laptop"), TokenHash::of("hru_laptop"),
+                         false, TokenHash::of(kSecondaryToken)});
+    Script s(u"s1"_s);
+    server.board->apply({s.turn(kNoon)});
+    const auto asSecondary = [&server](const QByteArray &method, const QString &path,
+                                       const QByteArray &body = {}) {
+        QNetworkRequest request = server.request(path);
+        request.setRawHeader("Authorization", "Bearer " + kSecondaryToken);
+        return server.send(method, request, body);
+    };
+    const QByteArray body =
+        QJsonDocument(
+            QJsonObject{{"marks"_L1,
+                         QJsonArray{QJsonObject{
+                             {"session"_L1, "claude:s1"_L1},
+                             {"at"_L1, timeToText(kNoon + 1min)},
+                             {"archived"_L1, true},
+                             {"attention"_L1, QJsonObject{{"level"_L1, "on_hold"_L1},
+                                                          {"note"_L1, "The vendor"_L1},
+                                                          {"since"_L1, timeToText(kNoon + 1min)}}},
+                             {"switch"_L1,
+                              QJsonObject{{"id"_L1, "of_a_newer_one"_L1}, {"on"_L1, true}}}}}}})
+            .toJson();
+    const auto answer = asSecondary("POST", u"/marks"_s, body);
+    QCOMPARE(answer.status, 200);
+    QCOMPARE(answer.json, (QJsonObject{{"unknown"_L1, QJsonArray()}}));
+    const Session session = server.board->session(s.key());
+    QVERIFY(session.archived && session.switches.isEmpty());
+    QCOMPARE(session.attention->level, u"on_hold"_s);
+    QCOMPARE(session.attention->note, u"The vendor"_s);
+
+    const auto kindsIn = [&](const QString &path) {
+        QStringList kinds;
+        for (const QJsonValue &mark : asSecondary("GET", path).json["marks"_L1].toArray()) {
+            for (const QString &key : mark.toObject().keys()) {
+                if (key != "session"_L1 && key != "at"_L1)
+                    kinds.append(key);
+            }
+        }
+        return kinds;
+    };
+    QCOMPARE(kindsIn(u"/marks"_s), QStringList{u"archived"_s});
+    QCOMPARE(kindsIn(u"/marks?since=0&kinds=switch,of_a_newer_one"_s), QStringList{u"switch"_s});
+    QCOMPARE(kindsIn(u"/marks?kinds=archived,category,attention,switch"_s),
+             (QStringList{u"archived"_s, u"attention"_s, u"switch"_s}));
 }
 
 namespace

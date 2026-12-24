@@ -1,0 +1,1 @@
+- A session's level of attention, On Hold or Muted, and its note go between a primary collector and its secondary, as the archive and the category do. The later change counts on both.

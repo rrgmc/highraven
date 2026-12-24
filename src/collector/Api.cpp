@@ -898,8 +898,17 @@ HttpResponse Api::marksRoute(const HttpRequest &request, const Access &access)
               const qint64 since = isNumber ? 0 : text.toLongLong(&isNumber);
               if (!isNumber || since < 0)
                   refuse(u"\"since\" is not the number of a change"_s);
-              const Board::MarksPage page = m_board.marksAfter(since, machine);
-              return json({{"marks"_L1, toJsonArray(page.marks)}, {"newest"_L1, page.newest}});
+              // A secondary that does not say which kinds it takes refuses those that it does not
+              // know, and with them all the others.
+              const QString kinds = parameter(request, u"kinds"_s);
+              const Board::MarksPage page =
+                  m_board.marksAfter(since, machine,
+                                     kinds.isEmpty() ? SessionMark::firstKinds()
+                                                     : SessionMark::kindsOf(kinds.split(u',')));
+              return json({{"marks"_L1, toJsonArray(page.marks)},
+                           {"newest"_L1, page.newest},
+                           {"kinds"_L1, QJsonArray::fromStringList(
+                                            SessionMark::namesOf(SessionMark::allKinds()))}});
           }},
          {"POST", [&] {
               const QJsonValue value = bodyOf(request).value("marks"_L1);

@@ -153,15 +153,19 @@ public:
         qint64 newest = 0; // the number of the last change here: `since` for the next page
     };
     // On a primary, for GET /marks: the marks of `machine`'s sessions that changed here after the
-    // change numbered `since`.
-    MarksPage marksAfter(qint64 since, const QString &machine) const;
+    // change numbered `since`, of the kinds that the secondary takes.
+    MarksPage marksAfter(qint64 since, const QString &machine,
+                         SessionMark::Kinds kinds = SessionMark::allKinds()) const;
     // On a primary, for POST /marks: takes a secondary's marks that are later than those here.
     // Gives the sessions that are not here, whose marks the secondary keeps and sends again.
     QStringList takeSecondaryMarks(const QList<SessionMark> &marks, const QString &machine);
 
     // On a secondary, whose computer is `machine`: its marks made by hand that the primary has not
-    // taken yet, none older than kMarkWait. For POST /marks.
-    QList<SessionMark> pendingMarks(const QString &machine);
+    // taken yet, of the kinds that it takes. For POST /marks. No archive and no category that is
+    // older than kMarkWait. A level and a switch can have waited longer for a primary that takes
+    // them, so they are sent once at least.
+    QList<SessionMark> pendingMarks(const QString &machine,
+                                    SessionMark::Kinds kinds = SessionMark::allKinds());
     // The primary took what was sent, but for the sessions that it does not know yet: those are
     // sent again until they are older than kMarkWait. A mark made meanwhile is sent too.
     void acknowledgeMarks(const QList<SessionMark> &sent, const QStringList &unknown);
@@ -298,7 +302,8 @@ signals:
     void noticesHandled(const QList<qint64> &ids); // each once
     void phonesDecided(); // after noticeAdded(), and only for notices that were undecided
     void forgeTroublesChanged();
-    // A mark made by hand here, by setArchived() or setSessionCategory(), after sessionsChanged().
+    // A mark made by hand here, such as by setArchived() or setAttention(), after
+    // sessionsChanged().
     void markMade();
 
 private:
@@ -361,11 +366,15 @@ private:
     const AttentionLevel &levelOf(const Member &member) const;
     bool isKept(const Member &member) const;
     NoticeWay noticeWay(const Member &member, const QString &kind) const;
-    // It waited for `wait` already when I set its level, which leaves that out.
+    // It waited for `wait`, as it does now, already when I set its level, which leaves that out.
     bool isLeftOut(const Member &member, const QString &wait) const;
     // What it waits for now depends on me.
     bool counts(const Member &member, Time now) const;
-    void changeAttention(const QString &id, Member &found, const AttentionRows &next, Time now);
+    // `at` is when I said it, which is earlier than now for a mark from another collector.
+    void changeAttention(const QString &id, Member &found, const AttentionRows &next, Time now,
+                         Time at);
+    // Whether the rules of the archive are due, by the last sign of life or bringing back.
+    bool isToArchive(const Member &member, Time now) const;
     // labelled(), with its status when `filter` asks for that.
     Session filterable(const Member &member, const SessionFilter &filter) const;
     // What it needs me for now. A stale one that may be stuck is old news.
@@ -390,10 +399,12 @@ private:
     QDate dateOf(Time time) const;
     // Who wins when a mark from elsewhere has the time of the one here.
     enum class Tie { KeepOwn, TakeTheirs };
-    QStringList applyMarks(const QList<SessionMark> &marks, const QString &machine, Tie tie,
-                           std::optional<qint64> fetched);
+    QStringList applyMarks(const QList<SessionMark> &marks, const QString &machine, Tie tie);
+    // One of a level or a switch, with all that setting it here does.
+    void applyAttention(const SessionMark &mark, Tie tie, Time now);
     static bool isOf(const Member &member, const QString &machine);
     static QList<SessionMark> marksOf(const QString &id, const Member &member, int kinds);
+    static SessionMark markOf(const QString &id, const QString &name, const Store::Attention &said);
     bool knowsCategory(qint64 id) const;
     void requireCategory(qint64 id) const;
     QString cleanCategoryName(const QString &name, qint64 ownId) const;

@@ -177,14 +177,15 @@ QList<Store::StoredSession> Store::sessions() const
         told[query.value(0).toString()].insert(query.value(1).toString(),
                                                timeFromText(query.value(2).toString()));
     QHash<QString, QMap<QString, Attention>> attention;
-    query = run(u"SELECT session_id, name, value, note, since, set_at, wait "
-                "FROM session_attention"_s);
+    query = run(u"SELECT session_id, name, value, note, since, set_at, wait, known_until, "
+                "changed, unsent FROM session_attention"_s);
     while (query.next()) {
         attention[query.value(0).toString()].insert(
             query.value(1).toString(),
             {query.value(2).toString(), query.value(3).toString(),
              timeFromText(query.value(4).toString()), timeFromText(query.value(5).toString()),
-             query.value(6).toString()});
+             query.value(6).toString(), timeFromText(query.value(7).toString()),
+             query.value(8).toLongLong(), query.value(9).toBool()});
     }
     for (StoredSession &session : all) {
         session.told = told.value(session.id);
@@ -227,12 +228,15 @@ void Store::setAside(const QString &id, const QString &wait)
 
 void Store::setAttention(const QString &id, const QString &name, const Attention &attention)
 {
-    run(u"INSERT INTO session_attention (session_id, name, value, note, since, set_at, wait) "
-        "VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT(session_id, name) DO UPDATE SET "
+    run(u"INSERT INTO session_attention (session_id, name, value, note, since, set_at, wait, "
+        "known_until, changed, unsent) "
+        "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(session_id, name) DO UPDATE SET "
         "value = excluded.value, note = excluded.note, since = excluded.since, "
-        "set_at = excluded.set_at, wait = excluded.wait"_s,
+        "set_at = excluded.set_at, wait = excluded.wait, known_until = excluded.known_until, "
+        "changed = excluded.changed, unsent = excluded.unsent"_s,
         {id, name, attention.value, attention.note, timeToText(attention.since),
-         timeToText(attention.setAt), attention.wait});
+         timeToText(attention.setAt), attention.wait, timeToText(attention.knownUntil),
+         attention.changed, attention.isUnsent});
 }
 
 void Store::setOtherComputers(const QString &id)
@@ -270,6 +274,7 @@ void Store::setMarksFetched(qint64 number)
 void Store::forgetUnsentMarks()
 {
     run(u"UPDATE sessions SET marks_unsent = 0 WHERE marks_unsent != 0"_s);
+    run(u"UPDATE session_attention SET unsent = 0 WHERE unsent != 0"_s);
 }
 
 QJsonObject Store::base(const QString &id) const
@@ -295,6 +300,12 @@ bool Store::addEvent(const Event &event)
 bool Store::hasEvent(const QString &id) const
 {
     return run(u"SELECT 1 FROM events WHERE id = ?"_s, {id}).next();
+}
+
+std::optional<Time> Store::eventTime(const QString &id) const
+{
+    QSqlQuery query = run(u"SELECT time FROM events WHERE id = ?"_s, {id});
+    return query.next() ? std::optional(timeFromText(query.value(0).toString())) : std::nullopt;
 }
 
 void Store::readEvents(const QString &sessionId, const std::function<void(Event &&)> &take,
