@@ -8,20 +8,23 @@ namespace highraven
 {
 
 class DashboardStore;
+class SessionLayouts;
 
-// A dashboard as a file to keep or to give away: only the dashboard, with nothing of where its
-// window was.
+// A dashboard as a file to keep or to give away: only the dashboard and the layouts that its
+// session lists use, with nothing of where its window was. Without layouts, as in a window with no
+// collector, those are left as they are.
 namespace dashboardfiles
 {
 
-bool write(const DashboardStore &store, const QString &dashboard, const QString &file,
-           QString *error);
+bool write(const DashboardStore &store, const SessionLayouts *layouts, const QString &dashboard,
+           const QString &file, QString *error);
 // Adds the dashboard in the file, with new IDs, and gives its ID. Empty when it cannot be read.
-QString read(DashboardStore &store, const QString &file, QString *error);
+QString read(DashboardStore &store, SessionLayouts *layouts, const QString &file, QString *error);
 
 // The same with a file dialog, and a message when it fails.
-void exportTo(const DashboardStore &store, const QString &dashboard, QWidget *parent);
-QString importFrom(DashboardStore &store, QWidget *parent);
+void exportTo(const DashboardStore &store, const SessionLayouts *layouts, const QString &dashboard,
+              QWidget *parent);
+QString importFrom(DashboardStore &store, SessionLayouts *layouts, QWidget *parent);
 
 } // namespace dashboardfiles
 

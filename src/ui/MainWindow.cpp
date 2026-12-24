@@ -24,6 +24,7 @@
 #include "ui/dashboard/DashboardsDialog.h"
 #include "ui/dashboard/DetachedWindow.h"
 #include "ui/dashboard/LayoutEditor.h"
+#include "ui/dashboard/ListLayouts.h"
 #include "ui/dashboard/PageTabs.h"
 #include "ui/dashboard/ToolRow.h"
 #include "ui/dashboard/UiState.h"
@@ -198,6 +199,9 @@ struct MainWindow::Private {
     }
 
     void load();
+    void loadLayouts();
+    // Null without a collector's data.
+    SessionLayouts *layouts() const { return services.data ? &services.data->layouts() : nullptr; }
     void buildWindow();
     void buildMenus();
     WindowKeeper *keep(QWidget *window, const QString &name);
@@ -229,6 +233,21 @@ struct MainWindow::Private {
     void about();
 };
 
+// Before any list shows, and before a first dashboard is made: that one follows the default.
+void MainWindow::Private::loadLayouts()
+{
+    SessionLayouts *all = layouts();
+    if (!all)
+        return;
+    const QString problem = all->load(paths.dataFolder(App::Ui) + QStringLiteral("/layouts.json"));
+    if (!problem.isEmpty())
+        banner->say(MainWindow::tr("The session layouts could not be read, so every list looks as "
+                                   "in the layout Full. The file is still there."),
+                    problem);
+    else if (!all->isConverted())
+        listlayouts::convert(store, *all, UiSettings::oldSessionLook(settingsFile()));
+}
+
 void MainWindow::Private::load()
 {
     store.load();
@@ -236,6 +255,7 @@ void MainWindow::Private::load()
         banner->say(MainWindow::tr("%n dashboard(s) could not be read. The files are still there.",
                                    nullptr, int(store.unreadable().size())),
                     store.unreadable().join(QLatin1Char('\n')));
+    loadLayouts();
     const bool known = state.load();
     if (store.dashboards().empty()) {
         state.open = {store.add(standardDashboard(registry, editor))};
@@ -368,8 +388,9 @@ void MainWindow::Private::buildWindow()
     connect(tabs, &DashboardTabBar::filterRequested, q, [this](int index) {
         DashboardFilterDialog::edit(store, tabs->dashboardAt(index), *services.data, q);
     });
-    connect(tabs, &DashboardTabBar::exportRequested, q,
-            [this](int index) { dashboardfiles::exportTo(store, tabs->dashboardAt(index), q); });
+    connect(tabs, &DashboardTabBar::exportRequested, q, [this](int index) {
+        dashboardfiles::exportTo(store, layouts(), tabs->dashboardAt(index), q);
+    });
 }
 
 QAction *MainWindow::Private::action(const QString &text, const QKeySequence &key,
@@ -389,8 +410,9 @@ void MainWindow::Private::buildMenus()
     add->setObjectName(QStringLiteral("newDashboard"));
     file->addAction(add);
     file->addSeparator();
-    file->addAction(action(MainWindow::tr("Import..."), {},
-                           [this] { q->openDashboard(dashboardfiles::importFrom(store, q)); }));
+    file->addAction(action(MainWindow::tr("Import..."), {}, [this] {
+        q->openDashboard(dashboardfiles::importFrom(store, layouts(), q));
+    }));
     file->addAction(actions->exportFile());
     file->addSeparator();
     closeTabAction = action(MainWindow::tr("Close Tab"), QKeySequence::Close,
@@ -716,6 +738,9 @@ MainWindow::MainWindow(const AppPaths &paths, const PanelRegistry &registry, Col
     connect(&d->store, &DashboardStore::failed, this,
             [this](const QString &message) { d->banner->say(message); });
     if (data)
+        connect(&data->layouts(), &SessionLayouts::failed, this,
+                [this](const QString &message) { d->banner->say(message); });
+    if (data)
         connect(data, &CollectorData::commandFailed, this, [this](const QString &message) {
             d->banner->say(tr("The collector did not do that: %1").arg(message));
         });
@@ -805,8 +830,6 @@ void MainWindow::useTray(TrayPlace place, std::unique_ptr<GlobalHotkey> key,
     });
     d->settings = UiSettings::load(d->settingsFile());
     if (d->services.data) {
-        d->services.data->setSymbolLook(d->settings.symbols);
-        d->services.data->setTitlesBelow(d->settings.titlesBelow);
         d->services.data->setLinkTemplates(d->settings.linkTemplates);
         d->services.data->setMiddleClickCustom(d->settings.middleClickCustom);
     }
@@ -1062,7 +1085,7 @@ void MainWindow::showDashboards()
     if (d->list)
         return;
     DashboardsDialog dialog(
-        d->store,
+        d->store, d->layouts(),
         [this](const QString &id) { return d->tabs->indexOf(id) >= 0 || d->windows.contains(id); },
         this);
     d->list = &dialog;
@@ -1100,8 +1123,6 @@ void MainWindow::showSettings()
             if (d->services.data) // the lists set them
                 d->settings.groupColours = d->services.data->groupColours();
             if (d->services.data) {
-                d->services.data->setSymbolLook(settings.symbols);
-                d->services.data->setTitlesBelow(settings.titlesBelow);
                 d->services.data->setLinkTemplates(settings.linkTemplates);
                 d->services.data->setMiddleClickCustom(settings.middleClickCustom);
             }

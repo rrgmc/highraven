@@ -39,11 +39,14 @@ private slots:
     void initTestCase()
     {
         QApplication::setStyle(new AppStyle);
+        SessionLayoutSet layouts;
+        const QString calm = layouts.add("Calm", {.summary = false});
+        live.data().layouts().change(layouts);
         const QList<QJsonObject> settings{
             {},
             {{"group", QJsonArray{"category", "state"}}},
             {{"group", QJsonArray()}, {"order", "last_activity"}},
-            {{"group", QJsonArray{"state"}}, {"summaries", false}},
+            {{"group", QJsonArray{"state"}}, {"layout", calm}},
             {{"group", QJsonArray{"machine", "account", "project"}}},
         };
         for (int i = 0; i < kPanels; ++i) {

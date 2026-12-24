@@ -66,9 +66,6 @@ private:
     QCheckBox *m_startAtSignIn = nullptr;
     QKeySequenceEdit *m_key = nullptr;
     QKeySequenceEdit *m_nextKey = nullptr;
-    QCheckBox *m_stateAsCircle = nullptr;
-    QCheckBox *m_statusAsSquare = nullptr;
-    QCheckBox *m_titlesBelow = nullptr;
     QCheckBox *m_confirmCloseTab = nullptr;
     QCheckBox *m_checkForUpdates = nullptr;
     QCheckBox *m_notify = nullptr;

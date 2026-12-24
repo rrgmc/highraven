@@ -133,7 +133,7 @@ public:
              std::optional<qint64> category)
     {
         if (level == m_settings.group.size()) {
-            const SessionPointer latest = m_settings.showsLatest() ? latestOf(sessions) : nullptr;
+            const SessionPointer latest = m_settings.marksLatest() ? latestOf(sessions) : nullptr;
             for (const SessionPointer &session : sessions) {
                 rows.push_back(rowFor(session, int(level), category));
                 rows.back().isLatest = session == latest;
@@ -173,12 +173,6 @@ private:
                 row.fields.push_back(std::move(field));
         }
         row.showsCategory = !m_groupsCategory;
-        row.showsTasks = m_settings.tasks;
-        row.showsSummary = m_settings.summaries;
-        row.showsRepositories = m_settings.repositories;
-        row.showsPulls = m_settings.pulls;
-        row.showsContext = m_settings.context;
-        row.showsTimes = m_settings.times;
         row.category = category;
         return row;
     }
@@ -368,13 +362,15 @@ SessionListModel::SessionListModel(CollectorData &data, QObject *parent)
     // Their order, and the names that the filter asks for.
     connect(&data, &CollectorData::categoriesChanged, this, &SessionListModel::refresh);
     connect(&data, &CollectorData::searchChanged, this, &SessionListModel::refresh);
-    connect(&data, &CollectorData::foldsBranchesChanged, this, &SessionListModel::refresh);
+    connect(&data, &CollectorData::foldsBranchesChanged, this, &SessionListModel::refreshLook);
+    connect(&data.layouts(), &SessionLayouts::changed, this, &SessionListModel::refreshLook);
     connect(&data, &CollectorData::clockTicked, this, [this] {
         if (m_settings.filter.maxAge.count() > 0 || m_outerFilter.maxAge.count() > 0 ||
             m_settings.order == SessionOrder::Finish)
             refresh();
     });
     refresh();
+    refreshLook();
 }
 
 void SessionListModel::setSettings(const SessionListSettings &settings)
@@ -385,6 +381,18 @@ void SessionListModel::setSettings(const SessionListSettings &settings)
     else if (!m_archived)
         m_archived = m_data.needArchived();
     refresh();
+    refreshLook();
+}
+
+void SessionListModel::refreshLook()
+{
+    SessionLook look = m_data.layouts().set().used(m_settings.layout).look;
+    if (m_data.foldsBranches())
+        look.repositories = SessionLook::Repositories::Hidden;
+    if (look == m_look)
+        return;
+    m_look = look;
+    emit lookChanged();
 }
 
 void SessionListModel::setOuterFilter(const SessionFilter &filter)
@@ -469,7 +477,6 @@ SessionListSettings SessionListModel::settingsNow() const
 {
     SessionListSettings settings = m_settings;
     settings.filter = settings.filter.narrowedBy(m_outerFilter);
-    settings.repositories = settings.repositories && !m_data.foldsBranches();
     return settings;
 }
 

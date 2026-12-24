@@ -1,0 +1,2 @@
+- windows: the tests of the session layouts (`tst_sessionlayouts`, `tst_listlayouts`, `tst_panelsettings`, `tst_sessionrows`) were never compiled with MSVC. `task clang-check` did not run.
+- manual: the first start with the dashboards of an older version, whose lists have different switches: each list looks as before. Then the window **Session Layouts** on macOS and Windows, and the menu **Session Layout** of a panel.

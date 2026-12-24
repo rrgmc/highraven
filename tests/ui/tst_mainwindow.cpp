@@ -71,6 +71,8 @@ private slots:
         const LayoutNode &layout = window->store().dashboards().front().layout;
         QCOMPARE(layout.kind, LayoutNode::Kind::Split);
         QCOMPARE(layout.children[0].panel->type, QStringLiteral("sessions"));
+        // It follows the default layout.
+        QVERIFY(!layout.children[0].panel->settings.contains("layout"));
         QCOMPARE(layout.children[1].titles, (std::vector<QString>{"Activity", "Hours"}));
         QVERIFY(!window->locks().isUnlocked(window->current()));
         // The second start finds it.
@@ -550,17 +552,23 @@ private slots:
         const QString id = window->current();
         const QString file = folder->filePath("mine.json");
         QString error;
-        QVERIFY2(dashboardfiles::write(window->store(), id, file, &error), qPrintable(error));
-        const QString copy = dashboardfiles::read(window->store(), file, &error);
+        QVERIFY2(dashboardfiles::write(window->store(), &panels->data.layouts(), id, file, &error),
+                 qPrintable(error));
+        const QString copy =
+            dashboardfiles::read(window->store(), &panels->data.layouts(), file, &error);
         QVERIFY2(!copy.isEmpty(), qPrintable(error));
         QVERIFY(copy != id);
         QCOMPARE(window->store().find(copy)->name, window->store().find(id)->name);
-        QVERIFY(dashboardfiles::read(window->store(), folder->filePath("none"), &error).isEmpty());
+        QVERIFY(dashboardfiles::read(window->store(), &panels->data.layouts(),
+                                     folder->filePath("none"), &error)
+                    .isEmpty());
         QVERIFY(!error.isEmpty());
         QFile large(folder->filePath("large.json"));
         QVERIFY(large.open(QIODevice::WriteOnly) && large.resize(16 * 1024 * 1024 + 1));
         large.close();
-        QVERIFY(dashboardfiles::read(window->store(), large.fileName(), &error).isEmpty());
+        QVERIFY(
+            dashboardfiles::read(window->store(), &panels->data.layouts(), large.fileName(), &error)
+                .isEmpty());
         QVERIFY2(error.contains("too large"), qPrintable(error));
     }
 

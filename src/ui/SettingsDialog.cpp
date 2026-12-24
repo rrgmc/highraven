@@ -126,25 +126,6 @@ void SettingsDialog::addGeneral(const UiSettings &settings, std::optional<bool> 
     form->addRow(tr("Key for the &next session that needs you:"), m_nextKey);
     form->addRow(about);
 
-    m_stateAsCircle = new QCheckBox(tr("Show a session's st&ate as a coloured circle"), page);
-    m_stateAsCircle->setObjectName(u"stateAsCircle"_s);
-    m_stateAsCircle->setChecked(settings.symbols.state);
-    m_stateAsCircle->setToolTip(tr("In the session lists, in place of a label such as Working or "
-                                   "Idle. Hold the mouse over it to read it."));
-    m_statusAsSquare = new QCheckBox(tr("Show a session's stat&us as a coloured square"), page);
-    m_statusAsSquare->setObjectName(u"statusAsSquare"_s);
-    m_statusAsSquare->setChecked(settings.symbols.status);
-    m_statusAsSquare->setToolTip(tr("In the session lists, in place of a label such as PR blocked "
-                                    "or Merged. Hold the mouse over it to read it."));
-    form->addRow(m_stateAsCircle);
-    form->addRow(m_statusAsSquare);
-    m_titlesBelow = new QCheckBox(tr("Show a session's t&itle on a line of its own"), page);
-    m_titlesBelow->setObjectName(u"titlesBelow"_s);
-    m_titlesBelow->setChecked(settings.titlesBelow);
-    m_titlesBelow->setToolTip(tr("In the session lists, under the status, so that all titles start "
-                                 "in the same place. The rows get higher."));
-    form->addRow(m_titlesBelow);
-
     m_confirmCloseTab = new QCheckBox(tr("Ask &before a dashboard's tab closes"), page);
     m_confirmCloseTab->setObjectName(u"confirmCloseTab"_s);
     m_confirmCloseTab->setChecked(settings.confirmCloseTab);
@@ -311,9 +292,6 @@ QString SettingsDialog::apply()
                                      .minimiseToTray = m_minimise->isChecked(),
                                      .globalKey = m_key->keySequence(),
                                      .nextKey = m_nextKey->keySequence(),
-                                     .symbols = {.state = m_stateAsCircle->isChecked(),
-                                                 .status = m_statusAsSquare->isChecked()},
-                                     .titlesBelow = m_titlesBelow->isChecked(),
                                      .dock = m_dock,
                                      .checkForUpdates = m_checkForUpdates->isChecked(),
                                      .confirmCloseTab = m_confirmCloseTab->isChecked(),

@@ -3,7 +3,7 @@ foreach(test tst_headerpill tst_layoutedits tst_layoutjson tst_layoutview tst_no
     highraven_add_test(${test} SOURCES ${test}.cpp LIBRARIES highraven_ui)
 endforeach()
 
-foreach(test tst_dashboardpage tst_dashboardstore tst_dropoverlay tst_layouteditor)
+foreach(test tst_dashboardpage tst_dashboardstore tst_dropoverlay tst_layouteditor tst_listlayouts)
     highraven_add_test(${test} SOURCES ${test}.cpp FakePanels.h LIBRARIES highraven_ui)
 endforeach()
 
@@ -74,7 +74,6 @@ endforeach()
 
 highraven_add_test(tst_sessionsymbols
     SOURCES tst_sessionsymbols.cpp SessionPanelFixture.h LivePanels.h RealPanels.h UrlSink.h
-        ../platform_gui/FakeHotkey.h ../tray/FakeTrayPlace.h
     LIBRARIES highraven_ui highraven_collector_core highraven_secure_test_support
         highraven_test_samples)
 

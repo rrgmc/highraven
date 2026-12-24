@@ -32,9 +32,11 @@ private slots:
         QVERIFY(drawn("Second").fill.isValid());
         QVERIFY(!drawn("First").fill.isValid() && !drawn("Third").fill.isValid());
 
-        panel->setSettings({{"order", "title"}, {"highlight_latest", false}});
+        panel->setSettings({{"order", "title"}});
+        useLook(live->data(), {.highlightsLatest = false});
         QVERIFY(!drawn("Second").fill.isValid());
-        QCOMPARE(panel->settings().value("highlight_latest"), QJsonValue(false));
+        useLook(live->data(), {});
+        QVERIFY(drawn("Second").fill.isValid());
         // Where it is the first one anyway.
         panel->setSettings({{"order", toText(SessionOrder::LastActivity)}});
         QVERIFY(!drawn("Second").fill.isValid());
@@ -42,20 +44,16 @@ private slots:
 
     void stripes()
     {
-        const QJsonObject plain{
-            {"order", "title"}, {"group", QJsonArray()}, {"highlight_latest", false}};
-        start(plain);
+        start({{"order", "title"}, {"group", QJsonArray()}});
+        useLook(live->data(), {.highlightsLatest = false});
         for (const char *title : {"First", "Second", "Third"})
             QVERIFY(!drawn(title).fill.isValid());
-        QJsonObject striped = plain;
-        striped.insert("stripes", true);
-        panel->setSettings(striped);
+        useLook(live->data(), {.highlightsLatest = false, .stripes = true});
         QVERIFY(!drawn("First").fill.isValid());
         QVERIFY(drawn("Second").fill.isValid());
         QVERIFY(!drawn("Third").fill.isValid());
         // Each group starts again.
-        striped.remove("group");
-        panel->setSettings(striped);
+        panel->setSettings({{"order", "title"}});
         QVERIFY(drawn("Second").fill.isValid());
         QVERIFY(!drawn("Third").fill.isValid());
     }

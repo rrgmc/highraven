@@ -3,6 +3,7 @@
 #include "support/ShownText.h"
 #include "ui/data/Texts.h"
 #include "ui/rows/RowDelegate.h"
+#include "ui/rows/SessionLines.h"
 #include "ui/rows/SessionParts.h"
 
 #include <QHelpEvent>
@@ -836,7 +837,7 @@ private slots:
         session.state = SessionState::Working;
         session.tasks.last().status = Status::InProgress;
         QVERIFY(texts().contains("2/3"));
-        panel->setSettings({{"tasks", false}});
+        useLook(live->data(), {.progress = SessionLook::Progress::Hidden});
         shown = texts();
         QVERIFY(!shown.contains("2/3") && shown.contains("Something was done."));
     }
@@ -907,7 +908,7 @@ private slots:
         session.tasksAt = live->now();
         QVERIFY(find("50%") && find("1/2") && find("Build") && !find("~65%"));
 
-        panel->setSettings({{"tasks", false}});
+        useLook(live->data(), {.progress = SessionLook::Progress::Hidden});
         QVERIFY(!find("50%") && !find("~65%"));
     }
 
@@ -937,21 +938,23 @@ private slots:
         const RowDrawing with = arranged();
         QVERIFY(shows(with, "feature-branch"));
 
-        panel->setSettings({{"repositories", false}});
+        useLook(live->data(), {.repositories = SessionLook::Repositories::Hidden,
+                               .pulls = SessionLook::Pulls::Hidden});
         const RowDrawing without = arranged();
         QVERIFY(!shows(without, "feature-branch"));
         QVERIFY(without.height < with.height);
         QCOMPARE(delegate->heightOf(indexOf(list(), "Second"), 800, delegate->styleOf(*list())),
                  without.height);
 
-        // Folded for every list: as if this one had them off, but its settings stay.
-        panel->setSettings({});
+        // Folded for every list, on top of the layout, which stays.
+        useLook(live->data(), {});
         QCOMPARE(arranged().height, with.height);
         const QJsonObject settings = panel->settings();
         live->data().setFoldsBranches(true);
         const RowDrawing folded = arranged();
         QVERIFY(!shows(folded, "feature-branch"));
         QCOMPARE(folded.height, without.height);
+        QCOMPARE(live->data().layouts().set().standard().look, SessionLook());
         QCOMPARE(panel->settings(), settings);
         live->data().setFoldsBranches(false);
         QVERIFY(shows(arranged(), "feature-branch"));
@@ -1082,7 +1085,7 @@ private slots:
         const RowDrawing with = arranged(1000);
         QVERIFY(partOf(with, "#7").rect.top() > partOf(with, "Second").rect.bottom());
 
-        panel->setSettings({{"repositories", false}, {"pulls", true}});
+        useLook(live->data(), {.repositories = SessionLook::Repositories::Hidden});
         for (const int width : {1000, 500}) {
             const RowDrawing beside = arranged(width);
             QVERIFY(partOf(beside, "feature-branch").text.isEmpty());
@@ -1114,9 +1117,10 @@ private slots:
 
         // And the other way round: the repositories alone.
         session.forge[0].pulls = {pull(7, "open")};
-        panel->setSettings({{"repositories", false}, {"pulls", false}});
+        useLook(live->data(), {.repositories = SessionLook::Repositories::Hidden,
+                               .pulls = SessionLook::Pulls::Hidden});
         QVERIFY(partOf(arranged(1000), "#7").text.isEmpty());
-        panel->setSettings({{"pulls", false}});
+        useLook(live->data(), {.pulls = SessionLook::Pulls::Hidden});
         const RowDrawing places = arranged(1000);
         QVERIFY(partOf(places, "#7").text.isEmpty());
         QVERIFY(!partOf(places, "feature-branch").text.isEmpty());
@@ -1210,7 +1214,8 @@ private slots:
         for (int at = 120; at < 1680; at += 20) {
             const bool isBelow = at >= 900; // the same widths again, with the titles below
             const int width = isBelow ? at - 780 : at;
-            live->data().setTitlesBelow(isBelow);
+            useLook(live->data(),
+                    {.title = isBelow ? SessionLook::Title::Below : SessionLook::Title::Beside});
             for (int row = 0; row < list()->model()->rowCount(); ++row) {
                 const QModelIndex index = list()->model()->index(row, 0);
                 const RowDrawing drawing = delegate->arrange(index, width, width, style);
@@ -1230,6 +1235,107 @@ private slots:
             }
         }
         QVERIFY(hasTime); // in the wide ones
+    }
+
+    // The height of a row is that of its lines, and each of them has something in it, for every
+    // choice of a layout.
+    void heightsOfTheLines()
+    {
+        start({{"group", QJsonArray()}});
+        Session session = live->data().find(two->key())->session;
+        session.state = SessionState::NeedsInput;
+        session.needs.emplace().message = "Which of the two?";
+        session.summary = "Something was done.";
+        session.summarySource = SummarySource::Manual;
+        session.summaryAt = live->now();
+        session.progress.emplace().percent = 40;
+        session.progress->now = "Accounts page";
+        session.progressAt = live->now();
+        session.tokens = Tokens{};
+        session.tokens->context = 180000;
+        session.tokens->window = 200000;
+        session.times.worked = 25 * 60;
+        session.category = {1, "Errands", "#3366cc", SessionCategory::Source::Manual};
+        PullStatus pull;
+        pull.url = "https://github.com/example/shop/pull/7";
+        pull.number = 7;
+        pull.state = "open";
+        pull.polledAt = live->now();
+        RepoStatus status;
+        status.repo = "github.com/example/shop";
+        status.pulls = {pull};
+        session.forge = {status, status};
+        live->data().put(session);
+        QCoreApplication::processEvents();
+
+        using Mark = SessionLook::Mark;
+        const SessionLook hidden{.state = Mark::Symbol,
+                                 .status = Mark::Symbol,
+                                 .title = SessionLook::Title::Below,
+                                 .progress = SessionLook::Progress::Hidden,
+                                 .summary = false,
+                                 .repositories = SessionLook::Repositories::Hidden,
+                                 .pulls = SessionLook::Pulls::Hidden,
+                                 .context = SessionLook::Context::Hidden,
+                                 .times = false,
+                                 .highlightsLatest = false,
+                                 .stripes = true};
+        std::vector<SessionLook> looks{{}, hidden};
+        // Each choice apart, on both.
+        const auto change = [&looks, &hidden](auto choice) {
+            SessionLook less;
+            less.*choice = hidden.*choice;
+            SessionLook more = hidden;
+            more.*choice = SessionLook().*choice;
+            looks.push_back(less);
+            looks.push_back(more);
+        };
+        change(&SessionLook::state);
+        change(&SessionLook::status);
+        change(&SessionLook::title);
+        change(&SessionLook::progress);
+        change(&SessionLook::summary);
+        change(&SessionLook::repositories);
+        change(&SessionLook::pulls);
+        change(&SessionLook::context);
+        change(&SessionLook::times);
+        change(&SessionLook::highlightsLatest);
+        change(&SessionLook::stripes);
+
+        const auto *delegate = qobject_cast<RowDelegate *>(list()->itemDelegate());
+        const RowStyle &style = delegate->styleOf(*list());
+        const QModelIndex index = indexOf(list(), "Second");
+        size_t least = 100;
+        size_t most = 0;
+        for (const SessionLook &look : looks) {
+            useLook(live->data(), look);
+            for (const int width : {1400, 700, 500, 300}) {
+                const auto lines = sessionlines::linesOf(live->data().find(two->key())->session,
+                                                         look, width < 600, live->data().asOf());
+                least = std::min(least, lines.size());
+                most = std::max(most, lines.size());
+                const RowDrawing drawing = delegate->arrange(index, width, width, style);
+                QCOMPARE(delegate->heightOf(index, width, style), drawing.height);
+                QCOMPARE(drawing.height, sessionlines::heightOf(lines, style));
+                int top = sessionlines::kPadding;
+                size_t inLines = 0;
+                for (const SessionLine &line : lines) {
+                    const int bottom = top + sessionlines::heightOf(line, style);
+                    const auto count = std::ranges::count_if(drawing.parts, [&](const auto &part) {
+                        const int middle = part.rect.center().y();
+                        return middle >= top && middle < bottom;
+                    });
+                    // With nothing to show there, the second line of a narrow list is empty.
+                    QVERIFY(count > 0 || line.kind == SessionLine::Kind::Details);
+                    inLines += size_t(count);
+                    top = bottom;
+                }
+                QCOMPARE(inLines, drawing.parts.size());
+            }
+        }
+        QCOMPARE(least, size_t(2)); // the question stays
+        QCOMPARE(most, size_t(7));
+        useLook(live->data(), {});
     }
 
     // Only the width changes, and with it the height of the rows. Nothing else makes this list lay

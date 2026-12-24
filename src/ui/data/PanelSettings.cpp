@@ -59,21 +59,6 @@ QList<GroupLevel> levelsAt(const QJsonObject &json, QLatin1StringView key)
     return levels;
 }
 
-// Nothing when the settings do not say it.
-std::optional<bool> choiceAt(const QJsonObject &json, QLatin1StringView key)
-{
-    const QJsonValue value = json.value(key);
-    return value.isBool() ? std::optional(value.toBool()) : std::nullopt;
-}
-
-void putChoice(QJsonObject &json, QLatin1StringView key, std::optional<bool> choice)
-{
-    if (choice)
-        json.insert(key, *choice);
-    else
-        json.remove(key);
-}
-
 QJsonArray toJson(const QList<GroupLevel> &levels)
 {
     QJsonArray names;
@@ -286,18 +271,7 @@ SessionListSettings SessionListSettings::fromJson(const QJsonObject &json)
     // That one had no other way, whatever was kept beside it.
     settings.reversed =
         orderText != "needs_input"_L1 && json.value("reversed"_L1).toBool(settings.reversed);
-    settings.tasks = json.value("tasks"_L1).toBool(settings.tasks);
-    settings.summaries = json.value("summaries"_L1).toBool(settings.summaries);
-    settings.repositories = json.value("repositories"_L1).toBool(settings.repositories);
-    // Before this switch, a list without the repositories had none of these either.
-    settings.pulls = json.value("pulls"_L1).toBool(settings.repositories);
-    settings.context = json.value("context"_L1).toBool(settings.context);
-    settings.times = json.value("times"_L1).toBool(settings.times);
-    settings.symbols = {choiceAt(json, "state_as_circle"_L1),
-                        choiceAt(json, "status_as_square"_L1)};
-    settings.titlesBelow = choiceAt(json, "title_below"_L1);
-    settings.highlightsLatest = json.value("highlight_latest"_L1).toBool(settings.highlightsLatest);
-    settings.stripes = json.value("stripes"_L1).toBool(settings.stripes);
+    settings.layout = json.value(kLayoutKey).toString();
     settings.groupColouring =
         fromText(kGroupColourings, json.value("group_colouring"_L1).toString())
             .value_or(settings.groupColouring);
@@ -326,18 +300,8 @@ QJsonObject SessionListSettings::toJson() const
         json.insert("reversed"_L1, true);
     else
         json.remove("reversed"_L1);
-    json.insert("tasks"_L1, tasks);
-    json.insert("summaries"_L1, summaries);
-    json.insert("repositories"_L1, repositories);
-    json.insert("pulls"_L1, pulls);
-    json.insert("context"_L1, context);
-    json.insert("times"_L1, times);
-    putChoice(json, "state_as_circle"_L1, symbols.state);
-    putChoice(json, "status_as_square"_L1, symbols.status);
-    putChoice(json, "title_below"_L1, titlesBelow);
+    putUnless(json, kLayoutKey, layout, QString());
     const SessionListSettings usual;
-    putUnless(json, "highlight_latest"_L1, highlightsLatest, usual.highlightsLatest);
-    putUnless(json, "stripes"_L1, stripes, usual.stripes);
     putUnless(json, "group_colouring"_L1, toText(groupColouring), toText(usual.groupColouring));
     putUnless(json, "group_colour"_L1, groupColour, QString());
     putUnless(json, "details_beside"_L1, detailsBeside, usual.detailsBeside);

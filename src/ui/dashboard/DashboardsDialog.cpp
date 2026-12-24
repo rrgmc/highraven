@@ -18,9 +18,13 @@
 namespace highraven
 {
 
-DashboardsDialog::DashboardsDialog(DashboardStore &store,
+DashboardsDialog::DashboardsDialog(DashboardStore &store, SessionLayouts *layouts,
                                    std::function<bool(const QString &)> isOpen, QWidget *parent)
-    : QDialog(parent), m_store(store), m_isOpen(std::move(isOpen)), m_list(new QListWidget(this))
+    : QDialog(parent),
+      m_store(store),
+      m_layouts(layouts),
+      m_isOpen(std::move(isOpen)),
+      m_list(new QListWidget(this))
 {
     setObjectName(QStringLiteral("dashboardsDialog"));
     setWindowTitle(tr("All dashboards"));
@@ -63,11 +67,11 @@ DashboardsDialog::DashboardsDialog(DashboardStore &store,
             emit openRequested(id);
     });
     add(tr("Export..."), QStringLiteral("exportButton"), true,
-        [this] { dashboardfiles::exportTo(m_store, selected(), this); });
+        [this] { dashboardfiles::exportTo(m_store, m_layouts, selected(), this); });
     add(tr("Delete..."), QStringLiteral("deleteButton"), true, [this] { deleteSelected(); });
     side->addStretch(1);
     add(tr("Import..."), QStringLiteral("importButton"), false, [this] {
-        const QString id = dashboardfiles::importFrom(m_store, this);
+        const QString id = dashboardfiles::importFrom(m_store, m_layouts, this);
         if (!id.isEmpty())
             emit openRequested(id);
     });

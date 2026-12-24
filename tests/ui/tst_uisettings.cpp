@@ -32,9 +32,7 @@ private slots:
     {
         const QTemporaryDir folder;
         const QString file = folder.filePath("ui/config.json");
-        UiSettings settings{
-            true, true, QKeySequence("Ctrl+Alt+H"), QKeySequence("Ctrl+Alt+N"), {.state = true}};
-        settings.titlesBelow = true;
+        UiSettings settings{true, true, QKeySequence("Ctrl+Alt+H"), QKeySequence("Ctrl+Alt+N")};
         settings.checkForUpdates = false;
         settings.confirmCloseTab = false;
         settings.middleClickCustom = false;
@@ -47,6 +45,23 @@ private slots:
         QString error;
         QVERIFY2(settings.save(file, &error), qPrintable(error));
         QCOMPARE(UiSettings::load(file), settings);
+    }
+
+    // What an older version had for every session list. It stays there, for that version.
+    void looksOfAnOlderVersion()
+    {
+        const QTemporaryDir folder;
+        const QString path = folder.filePath("config.json");
+        QCOMPARE(UiSettings::oldSessionLook(path), SessionLook());
+        QFile file(path);
+        QVERIFY(file.open(QIODevice::WriteOnly));
+        file.write(R"({"stateAsCircle": true, "statusAsSquare": false, "titlesBelow": true})");
+        file.close();
+        const SessionLook look{.state = SessionLook::Mark::Symbol,
+                               .title = SessionLook::Title::Below};
+        QCOMPARE(UiSettings::oldSessionLook(path), look);
+        QVERIFY(UiSettings::load(path).save(path));
+        QCOMPARE(UiSettings::oldSessionLook(path), look);
     }
 
     void eachNeedsTheTray()

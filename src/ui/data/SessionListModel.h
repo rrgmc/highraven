@@ -3,6 +3,7 @@
 #include "ui/data/CollectorData.h"
 #include "ui/data/PanelSettings.h"
 #include "ui/data/RowModel.h"
+#include "ui/data/SessionLook.h"
 
 #include <array>
 #include <optional>
@@ -48,15 +49,9 @@ struct SessionRow {
 
     // Of a session.
     SessionPointer session;
-    bool isLatest = false;            // the last active one of its group, where the list shows that
+    bool isLatest = false;            // the last active one of its group, unless its place says it
     std::vector<SessionField> fields; // in the order of kPillLevels
     bool showsCategory = true;
-    bool showsTasks = true;
-    bool showsSummary = true;
-    bool showsRepositories = true;
-    bool showsPulls = true;
-    bool showsContext = true;
-    bool showsTimes = true;
 
     // The category of the group that it is in, or is: what a session dropped here gets.
     std::optional<qint64> category;
@@ -87,6 +82,8 @@ public:
     explicit SessionListModel(CollectorData &data, QObject *parent = nullptr);
 
     const SessionListSettings &settings() const { return m_settings; }
+    // How its sessions look: its layout, with what the whole program folds left out.
+    const SessionLook &look() const { return m_look; }
     void setSettings(const SessionListSettings &settings);
     // Narrows the list on top of the settings' own filter, and is no part of them.
     void setOuterFilter(const SessionFilter &filter);
@@ -120,15 +117,19 @@ public:
 
 signals:
     void countsChanged();
+    // The rows can have another height now.
+    void lookChanged();
 
 private:
     void refresh();
+    void refreshLook();
     SessionListSettings settingsNow() const; // with what is around the panel
     std::vector<SessionRow> build();
     std::optional<qint64> categoryToDrop(int row, const QModelIndex &parent) const;
 
     CollectorData &m_data;
     SessionListSettings m_settings;
+    SessionLook m_look;
     SessionFilter m_outerFilter;
     std::shared_ptr<void> m_archived;
     int m_sessionCount = 0;

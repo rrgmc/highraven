@@ -3,6 +3,7 @@
 #include "ui/data/SessionListModel.h"
 #include "ui/rows/FieldPills.h"
 #include "ui/rows/RowDelegate.h"
+#include "ui/rows/SessionLines.h"
 
 #include <QFont>
 
@@ -28,7 +29,8 @@ public:
     int heightOf(const QModelIndex &index, int viewWidth, const RowStyle &style) const override;
 
 private:
-    bool isTitleBelow() const;
+    // As the last one that was active in its group.
+    bool isHighlighted(const SessionRow &row) const;
     // Of the row of a group; invalid for none.
     QColor tintOf(const SessionRow &row) const;
     // Every other session of a group.
@@ -37,6 +39,12 @@ private:
                       const RowStyle &style) const;
     void arrangeSession(RowDrawing &drawing, const SessionRow &row, int width, bool isNarrow,
                         const RowStyle &style) const;
+    // The status, the title, the pills and the numbers, on one line or two.
+    void arrangeHead(RowLine line, std::optional<RowLine> second, SessionLine::Kind first,
+                     const SessionRow &row, int width, bool isNarrow, const RowStyle &style) const;
+    // Any line under them.
+    void arrangeLine(RowLine line, const SessionLine &what, const SessionRow &row,
+                     const RowStyle &style) const;
 
     // What the columns go by: every row of the list, so that they line up.
     struct Widest {

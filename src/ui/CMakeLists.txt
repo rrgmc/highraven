@@ -30,6 +30,7 @@ highraven_add_library(highraven_ui
     dashboard/DetachedWindow.cpp dashboard/DetachedWindow.h
     dashboard/EditBar.cpp dashboard/EditBar.h
     dashboard/LayoutEditor.cpp dashboard/LayoutEditor.h
+    dashboard/ListLayouts.cpp dashboard/ListLayouts.h
     dashboard/PageTabs.cpp dashboard/PageTabs.h
     dashboard/PanelCellFactory.cpp dashboard/PanelCellFactory.h
     dashboard/PanelTypeList.cpp dashboard/PanelTypeList.h
@@ -70,6 +71,7 @@ highraven_add_library(highraven_ui
     rows/RowDrawing.cpp rows/RowDrawing.h
     rows/RowListView.cpp rows/RowListView.h
     rows/SessionDelegate.cpp rows/SessionDelegate.h
+    rows/SessionLines.cpp rows/SessionLines.h
     rows/SessionParts.cpp rows/SessionParts.h
     rows/TimelineDelegate.cpp rows/TimelineDelegate.h
     sessions/AccountsDialog.cpp sessions/AccountsDialog.h
@@ -84,6 +86,7 @@ highraven_add_library(highraven_ui
     sessions/PillsDialog.cpp sessions/PillsDialog.h
     sessions/SessionCommands.cpp sessions/SessionCommands.h
     sessions/SessionDetails.cpp sessions/SessionDetails.h
+    sessions/SessionLayoutsDialog.cpp sessions/SessionLayoutsDialog.h
     sessions/SessionSide.cpp sessions/SessionSide.h
     sessions/SessionView.cpp sessions/SessionView.h
     sessions/SessionWindows.cpp sessions/SessionWindows.h

@@ -2,7 +2,6 @@
 
 #include "protocol/Hours.h"
 #include "protocol/SessionFilter.h"
-#include "ui/data/SymbolLook.h"
 
 #include <QJsonObject>
 #include <QList>
@@ -63,7 +62,13 @@ inline constexpr GroupColouring kGroupColourings[] = {GroupColouring::None, Grou
                                                       GroupColouring::Each};
 QString toText(GroupColouring colouring);
 
-// The settings of a session list (docs/design.md, "Panel types").
+// The type of the panels that are session lists, and the key of their layout.
+inline constexpr QLatin1StringView kSessionListType{"sessions"};
+inline constexpr QLatin1StringView kLayoutKey{"layout"};
+
+// The settings of a session list (docs/design.md, "Panel types"). Before there were layouts, each
+// had switches for how its sessions look. Their keys stay as they were, for an older version
+// (lookOfSwitches()).
 struct SessionListSettings {
     SessionFilter filter;
     bool usesDashboardFilter = true;              // as in FilterSettings
@@ -75,23 +80,10 @@ struct SessionListSettings {
     // The other way than the order's own: the oldest first, or Z to A. Kept when the order cannot
     // go the other way, and only counts with one that can.
     bool reversed = false;
-    bool tasks = true; // the step that a session works on
-    bool summaries = true;
-    bool repositories = true; // the repositories and branches under a session
-    // Its pull requests and checks: under it with their repositories, or beside its title without.
-    bool pulls = true;
-    bool context = true; // how full its context is
-    bool times = true;   // how long it worked, and how long ago it was active
-    // Written only when it was chosen for this list: {"state_as_circle": true,
-    // "status_as_square": false}.
-    SymbolChoice symbols;
-    // Whether the titles have a line of their own. Written only when chosen too: {"title_below":
-    // true}.
-    std::optional<bool> titlesBelow;
-    // Written only when they are not as here: {"highlight_latest": false, "stripes": true,
-    // "group_colouring": "one", "group_colour": "#3b82f6", "details_beside": true}.
-    bool highlightsLatest = true; // the session of each group that was active last
-    bool stripes = false;         // every other row a little darker
+    // How its sessions look: the ID of a layout (SessionLayouts), or empty for the default one.
+    QString layout;
+    // Written only when they are not as here: {"group_colouring": "one", "group_colour": "#3b82f6",
+    // "details_beside": true}.
     GroupColouring groupColouring = GroupColouring::None;
     QString groupColour;        // with One
     bool detailsBeside = false; // a click on a session shows its details at the right of the list
@@ -104,8 +96,9 @@ struct SessionListSettings {
     void setCollapsed(const QString &path, bool isCollapsed);
     void setPinned(const QString &path, bool isPinned);
     bool isReversed() const { return reversed && canReverse(order); }
-    // In a list by last activity its place says it already.
-    bool showsLatest() const { return highlightsLatest && order != SessionOrder::LastActivity; }
+    // Whether the one that was active last can stand out: in a list by last activity its place says
+    // it already.
+    bool marksLatest() const { return order != SessionOrder::LastActivity; }
 
     static SessionListSettings fromJson(const QJsonObject &json);
     QJsonObject toJson() const;
