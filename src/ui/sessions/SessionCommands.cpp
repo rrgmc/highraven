@@ -255,17 +255,22 @@ OpenPlan SessionCommands::openPlan(CollectorData &data, const Session &session)
                         desktop::hasProgramFor);
 }
 
+QString SessionCommands::openShortText(const Session &session)
+{
+    return tr("Open in %1").arg(texts::app(session.agent));
+}
+
 QString SessionCommands::openText(CollectorData &data, const Session &session)
 {
-    const QString app = texts::app(session.agent);
     const bool hasOthers =
         std::ranges::any_of(data.sessions(), [&session](const SessionPointer &known) {
             const Session &other = known->session;
             return other.agent == session.agent && !other.account.isEmpty() &&
                    other.account != session.account;
         });
-    return hasOthers && !session.account.isEmpty() ? tr("Open in %1 (%2)").arg(app, session.account)
-                                                   : tr("Open in %1").arg(app);
+    return hasOthers && !session.account.isEmpty()
+               ? tr("Open in %1 (%2)").arg(texts::app(session.agent), session.account)
+               : openShortText(session);
 }
 
 QString SessionCommands::openCustomText(CollectorData &data, const Session &session)

@@ -40,6 +40,7 @@ class ToastSetupTest : public QObject
 private slots:
     void registersTheApp();
     void writesTheToast();
+    void offersTheActionInItsMenu();
     void leavesOutWhatXmlCannotHold();
     void leavesOutWhatIsMissing();
     void tagsAreShort();
@@ -70,7 +71,7 @@ void ToastSetupTest::writesTheToast()
     notice.question = u"Merge %1 & go? <yes>"_s;
     notice.project = u"example/shop"_s;
     notice.machine = u"laptop"_s;
-    QXmlStreamReader xml(toast::xml(notice, u"C:/Cache 1/notices/strip-3.png"_s));
+    QXmlStreamReader xml(toast::xml(notice, {}, u"C:/Cache 1/notices/strip-3.png"_s));
     QString launch;
     QString picture;
     QStringList texts;
@@ -96,6 +97,30 @@ void ToastSetupTest::writesTheToast()
     QCOMPARE(texts[1], u"Merge %1 & go? <yes>"_s);
     QVERIFY2(foot.isEmpty(), qPrintable(foot)); // the strip's pills name the place
     QVERIFY(toast::xml(notice).contains("placement=\"attribution\">example/shop, laptop<"_L1));
+}
+
+void ToastSetupTest::offersTheActionInItsMenu()
+{
+    Notice notice;
+    notice.kind = u"needs_input"_s;
+    notice.sessionId = u"claude:1"_s;
+    const NoticeAction action{u"Open in <Claude>"_s, u"program://open?a=1&url=claude%3A%2F%2Fb"_s};
+    QXmlStreamReader xml(toast::xml(notice, action));
+    int count = 0;
+    while (!xml.atEnd()) {
+        xml.readNext();
+        if (!xml.isStartElement() || xml.name() != "action"_L1)
+            continue;
+        ++count;
+        const auto attributes = xml.attributes();
+        QCOMPARE(attributes.value("placement"_L1), "contextMenu"_L1); // no button, which has a row
+        QCOMPARE(attributes.value("activationType"_L1), "protocol"_L1);
+        QCOMPARE(attributes.value("content"_L1), action.text);
+        QCOMPARE(attributes.value("arguments"_L1), action.link);
+    }
+    QVERIFY2(!xml.hasError(), qPrintable(xml.errorString()));
+    QCOMPARE(count, 1);
+    QVERIFY(!toast::xml(notice).contains("<action"_L1));
 }
 
 void ToastSetupTest::leavesOutWhatXmlCannotHold()

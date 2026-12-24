@@ -2,27 +2,42 @@
 
 #include "protocol/NoticeText.h"
 
+#include <QMutex>
+
 #include <atomic>
+#include <memory>
 
 #import <UserNotifications/UserNotifications.h>
 
+namespace
+{
+
+// The only action of our notifications.
+NSString *const kOpen = @"open";
+
+} // namespace
+
 @interface HighravenNotificationDelegate : NSObject <UNUserNotificationCenterDelegate>
 - (instancetype)initWithClicked:(std::function<void(const QString &)>)clicked
+                          acted:(std::function<void(const QString &, const QString &)>)acted
                       dismissed:(std::function<void(const QString &)>)dismissed;
-// Tells nothing any more. In the main thread, as both are told there.
+// Tells nothing any more. In the main thread, as all are told there.
 - (void)forget;
 @end
 
 @implementation HighravenNotificationDelegate {
     std::function<void(const QString &)> _clicked;
+    std::function<void(const QString &, const QString &)> _acted;
     std::function<void(const QString &)> _dismissed;
 }
 
 - (instancetype)initWithClicked:(std::function<void(const QString &)>)clicked
+                          acted:(std::function<void(const QString &, const QString &)>)acted
                       dismissed:(std::function<void(const QString &)>)dismissed
 {
     if ((self = [super init])) {
         _clicked = std::move(clicked);
+        _acted = std::move(acted);
         _dismissed = std::move(dismissed);
     }
     return self;
@@ -31,6 +46,7 @@
 - (void)forget
 {
     _clicked = nullptr;
+    _acted = nullptr;
     _dismissed = nullptr;
 }
 
@@ -54,6 +70,14 @@
             if (self->_clicked)
                 self->_clicked(sessionId);
         });
+    } else if ([response.actionIdentifier isEqualToString:kOpen]) {
+        NSDictionary *info = response.notification.request.content.userInfo;
+        const QString sessionId = QString::fromNSString(info[@"session"]);
+        const QString link = QString::fromNSString(info[@"link"]);
+        dispatch_async(dispatch_get_main_queue(), ^{
+            if (self->_acted)
+                self->_acted(sessionId, link);
+        });
     } else if ([response.actionIdentifier isEqualToString:UNNotificationDismissActionIdentifier]) {
         const QString name = QString::fromNSString(response.notification.request.identifier);
         dispatch_async(dispatch_get_main_queue(), ^{
@@ -72,8 +96,68 @@ namespace highraven
 namespace
 {
 
-// Of all our notifications: macOS tells of a dismissal only for a category that asks for it.
+// Of our notifications without an action: macOS tells of a dismissal only for a category that asks
+// for it.
 NSString *const kCategory = @"notice";
+
+UNNotificationCategory *category(NSString *identifier, NSArray<UNNotificationAction *> *actions)
+{
+    return [UNNotificationCategory
+        categoryWithIdentifier:identifier
+                       actions:actions
+             intentIdentifiers:@[]
+                       options:UNNotificationCategoryOptionCustomDismissAction];
+}
+
+// The categories that macOS knows of us. An action belongs to a category, with its text, so each
+// text has one of its own. Those of an earlier run stay, as its notifications may still show.
+class Categories
+{
+public:
+    Categories() { m_known[kCategory] = category(kCategory, @[]); }
+
+    // The one of notifications with this action.
+    NSString *of(const NoticeAction &action)
+    {
+        if (action.isEmpty())
+            return kCategory;
+        NSString *text = action.text.toNSString();
+        NSString *identifier = [@"notice.open." stringByAppendingString:text];
+        const QMutexLocker lock(&m_mutex);
+        if (!m_known[identifier]) {
+            // Without an option: macOS then brings the other app to the front, and not us before
+            // it.
+            m_known[identifier] =
+                category(identifier, @[ [UNNotificationAction
+                                         actionWithIdentifier:kOpen
+                                                        title:text
+                                                      options:UNNotificationActionOptionNone] ]);
+            tell();
+        }
+        return identifier;
+    }
+
+    void add(NSSet<UNNotificationCategory *> *earlier)
+    {
+        const QMutexLocker lock(&m_mutex);
+        for (UNNotificationCategory *one in earlier) {
+            if (!m_known[one.identifier])
+                m_known[one.identifier] = one;
+        }
+        tell();
+    }
+
+private:
+    void tell() const
+    {
+        [UNUserNotificationCenter.currentNotificationCenter
+            setNotificationCategories:[NSSet setWithArray:m_known.allValues]];
+    }
+
+    QMutex m_mutex;
+    NSMutableDictionary<NSString *, UNNotificationCategory *> *const m_known =
+        [NSMutableDictionary new];
+};
 
 // Through the UserNotifications framework, which only works in an app bundle. What macOS answers
 // comes later and on threads of its own, so it goes to atomics that outlive this object.
@@ -84,17 +168,17 @@ public:
     {
         m_delegate = [[HighravenNotificationDelegate alloc]
             initWithClicked:[this](const QString &session) { clicked(session); }
+            acted:[this](const QString &session, const QString &link) { acted(session, link); }
             dismissed:[this](const QString &name) { dismissed(name); }];
         UNUserNotificationCenter *center = UNUserNotificationCenter.currentNotificationCenter;
         // Now, and not later: a click that started this program is told as soon as the event loop
         // runs.
         center.delegate = m_delegate;
-        UNNotificationCategory *category = [UNNotificationCategory
-            categoryWithIdentifier:kCategory
-                           actions:@[]
-                 intentIdentifiers:@[]
-                           options:UNNotificationCategoryOptionCustomDismissAction];
-        [center setNotificationCategories:[NSSet setWithObject:category]];
+        const auto categories = m_categories;
+        [center getNotificationCategoriesWithCompletionHandler:^(
+                    NSSet<UNNotificationCategory *> *earlier) {
+            categories->add(earlier);
+        }];
         const auto setting = m_setting;
         [center
             requestAuthorizationWithOptions:UNAuthorizationOptionAlert | UNAuthorizationOptionSound
@@ -109,13 +193,15 @@ public:
         [m_delegate forget]; // a click may be on its way
     }
 
-    bool show(const Notice &notice, const QString &name, QString *) override
+    bool show(const Notice &notice, const NoticeAction &action, const QString &name,
+              QString *) override
     {
         UNMutableNotificationContent *content = [UNMutableNotificationContent new];
         content.title = noticeTitle(notice).toNSString();
         content.body = noticeBody(notice).toNSString();
-        content.categoryIdentifier = kCategory;
-        content.userInfo = @{@"session" : notice.sessionId.toNSString()};
+        content.categoryIdentifier = m_categories->of(action);
+        content.userInfo =
+            @{@"session" : notice.sessionId.toNSString(), @"link" : action.link.toNSString()};
         UNNotificationRequest *request =
             [UNNotificationRequest requestWithIdentifier:name.toNSString()
                                                  content:content
@@ -162,6 +248,7 @@ public:
 
 private:
     HighravenNotificationDelegate *m_delegate = nil;
+    const std::shared_ptr<Categories> m_categories = std::make_shared<Categories>();
     const std::shared_ptr<std::atomic<Setting>> m_setting =
         std::make_shared<std::atomic<Setting>>(Setting::Unknown);
 };

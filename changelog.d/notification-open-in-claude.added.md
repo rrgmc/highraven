@@ -1,0 +1,1 @@
+- A notification on the desktop can open its session in the agent's own app at once, with **Open in Claude**: on macOS it shows while the pointer is on the notification, on Windows it is in the menu of a right click, and on Linux the desktop shows it in its own way. It opens the custom link of an account that has one. A plain click still goes to High Raven.

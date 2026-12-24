@@ -42,11 +42,13 @@ struct Shown {
 
     mutable QMutex mutex;
     QList<Notice> list;
-    QStringList names; // of those in `list`
+    QStringList names;           // of those in `list`
+    QList<NoticeAction> actions; // the same
     QStringList withdrawn;
     std::atomic<Notifier::Setting> setting = Notifier::Setting::On;
     std::atomic<bool> fails = false;
     std::function<void(const QString &)> click;
+    std::function<void(const QString &session, const QString &link)> act;
     // The user closes the one with this title.
     void close(const QString &title) const
     {
@@ -70,15 +72,18 @@ public:
     explicit FakeNotifier(Shown &shown) : m_shown(shown)
     {
         shown.click = [this](const QString &session) { clicked(session); };
+        shown.act = [this](const QString &session, const QString &link) { acted(session, link); };
         shown.dismiss = [this](const QString &name) { dismissed(name); };
     }
     ~FakeNotifier() override
     {
         m_shown.click = nullptr;
+        m_shown.act = nullptr;
         m_shown.dismiss = nullptr;
     }
 
-    bool show(const Notice &notice, const QString &name, QString *error) override
+    bool show(const Notice &notice, const NoticeAction &action, const QString &name,
+              QString *error) override
     {
         if (m_shown.fails) {
             *error = QStringLiteral("the system said no");
@@ -87,6 +92,7 @@ public:
         const QMutexLocker lock(&m_shown.mutex);
         m_shown.list << notice;
         m_shown.names << name;
+        m_shown.actions << action;
         return true;
     }
     void withdraw(const QStringList &names) override
