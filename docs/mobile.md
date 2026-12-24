@@ -175,6 +175,7 @@ What the [desktop's row](design.md#a-sessions-line) has, in the order of its nar
 
 - **What a row has comes from a [session layout](milestones.md#what-a-layout-says-there),** the one of [its view](#session-layouts). Its list works it out once (`ListLook`), and not each row.
 - **Without its status,** a session shows its state in that place. With neither, what is left of the first line stays there, and the pills begin it. The line goes when nothing is left.
+- **Levels and switches on iOS:** the icon of [the level](design.md#a-sessions-line), but not of the default one, and of each switch that is on is after the other badges, at the end of the line. VoiceOver says them in words, with the note. The note takes the place of the summary, with its age, and shows only where the layout shows summaries. It also shows below a question or a failure. A flag stands for an icon that the app does not have. The rows that [do not count](milestones.md#what-each-level-does) are as faded and as quiet as on the desktop.
 - **The stripes and the highlight** of the last active session go by [the desktop's rules](design.md#a-sessions-line): the stripes start again in each group, and the highlight goes before them. Here it does not fade.
 - **To look at a layout** without a collector: on iOS start the app with `-sample now -layout compact`, or with a layout's choices in place of its ID (`-layout '{"stripes": true}'`). It is then the default layout. `-sample layouts`, `layout`, `layoutBuiltIn` and `viewLayout` show the pages, `-scrolled YES` their end, and `-turned YES` an iPhone on its side. Android Studio shows `LayoutPreview`.
 
@@ -200,6 +201,7 @@ Their values were chosen on pictures of a busy day on a phone and a tablet, and 
 
 From the top: the state and its question in full, with the names of [its answers](protocol.md#questions), or [why its turn failed](protocol.md#why-a-turn-failed), as far as it is known, the summary, the progress that it reported, the repositories with their pull requests and checks, working time, tokens, and the timeline. A pull request or a failing check opens in the browser.
 
+- **On iOS it says my level in words,** such as "On Hold for 12 days: waits for the design team", with what the level does below it, and the same for each switch that is on. The desktop has that in tooltips.
 - **It follows the session** while it is open. One that ended or was archived stays, and says so. One that the collector does not know any more stays as it was last, with a line that says it.
 - **The address of a failing check** comes from GitHub or GitLab, and whoever sends a status to a commit can choose it. So it opens only when it is `https`, has a host, and has no user name or password in it: the same strict rule as for every web page here (`LinkKind.Check`, with its cases in `tests/cases/mobile/check_link.json`). Otherwise the check is a name without a link. The host can be any, since CI runs anywhere, and the desktop, which links to no check, is as it was.
 - **Open in Claude** uses only [`open.web`](design.md#opening-a-session-in-its-own-app), as the other two addresses are for computers. It names the account when the agent has several.
@@ -212,6 +214,10 @@ The menu has **Archive**, **Set Aside** for a session that needs me, **Category*
 
 - **On its way,** the row and the details say "Archiving…", and the session takes no second change until that one ends.
 - **Set Aside** takes the session [out of what needs me](design.md#setting-a-session-aside) until it asks something new. **Take Back** then takes its place. If the session waits for something else by now, nothing is changed and a message says so.
+- **Attention on iOS** is a menu of its own, with [the levels](design.md#setting-a-session-aside) in the collector's order, a tick at the current one, and **Note…** under them. Each switch, such as **Ongoing**, is a command beside it with a tick. All of it comes from [the collector's list](protocol.md#attention), so an older collector has none of it in the menu.
+  - **The page of the note** takes one line of at most 200 characters. An empty one removes the note. When the level has ended by then, the page says so and saves nothing.
+  - **The message after a new level** offers Undo only when the session had the default level before. A level that comes back would count from now, not from when I set it.
+  - **VoiceOver** has each other level, the note and the switches in the list of actions of a row, such as "Attention: Muted" and "Turn on Ongoing".
 - **An archive offers Undo** in the message after it, as it is quickly done by accident. Undo brings the session back on the collector where it was archived, never on another one that shows by then. Setting aside has it too, as the session may leave the view.
 - **A failure is a short message,** and nothing is tried again or kept for later. Without an answer it says that the change *may* not have been made, since the request can have arrived.
 - **While the data is old** they are off, and the menu says why.
