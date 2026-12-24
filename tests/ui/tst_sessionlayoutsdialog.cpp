@@ -1,13 +1,16 @@
-// The window "Session Layouts": the choices of a layout, its commands, and the preview. Nothing
-// here has a collector.
+// The window "Session Layouts" with its commands, the dialog that changes one layout, and the
+// preview of both. Nothing here has a collector.
 #include "dialogs/AppStyle.h"
 #include "support/Wait.h"
+#include "ui/data/SessionLayouts.h"
 #include "ui/data/SessionListModel.h"
 #include "ui/rows/RowDelegate.h"
 #include "ui/rows/RowListView.h"
 #include "ui/rows/SessionDelegate.h"
+#include "ui/sessions/SessionLayoutDialog.h"
 #include "ui/sessions/SessionLayoutsDialog.h"
 
+#include <QAction>
 #include <QApplication>
 #include <QCheckBox>
 #include <QComboBox>
@@ -17,8 +20,6 @@
 #include <QListWidget>
 #include <QPushButton>
 #include <QRadioButton>
-#include <QScrollArea>
-#include <QScrollBar>
 #include <QSpinBox>
 #include <QTimer>
 #include <QWindow>
@@ -33,20 +34,18 @@ class SessionLayoutsDialogTest : public QObject
 
 private slots:
     void initTestCase() { QApplication::setStyle(new AppStyle); }
-    void cleanup() { dialog.reset(); }
-
-    // Every field, and the commands.
-    void theLayouts()
+    void cleanup()
     {
-        SessionLayoutSet before;
-        const QString work = before.add("Work", {});
-        open(before, "full");
-        QCOMPARE(layouts()->currentItem()->text(), "Full (default)");
-        layouts()->setCurrentRow(layouts()->count() - 1); // after those that are built in
-        QCOMPARE(dialog->selected(), work);
-        QVERIFY(choices()->isEnabled());
+        dialog.reset();
+        layouts.reset();
+    }
+
+    // Every field.
+    void theChoices()
+    {
+        edit({});
         SessionLook expected;
-        const auto is = [&] { return dialog->set().find(dialog->selected())->look == expected; };
+        const auto is = [&] { return editor()->look() == expected; };
         // Each box has the values of its choice, and shows them again.
         const auto choose = [&](const char *name, auto SessionLook::*choice, auto... values) {
             auto *box = find<QComboBox>(name);
@@ -64,8 +63,9 @@ private slots:
             return is();
         };
         using Mark = SessionLook::Mark;
-        QVERIFY(choose("stateLook", &SessionLook::state, Mark::Label, Mark::Symbol));
-        QVERIFY(choose("statusLook", &SessionLook::status, Mark::Label, Mark::Symbol));
+        QVERIFY(choose("stateLook", &SessionLook::state, Mark::Label, Mark::Symbol, Mark::Hidden));
+        QVERIFY(
+            choose("statusLook", &SessionLook::status, Mark::Label, Mark::Symbol, Mark::Hidden));
         using Title = SessionLook::Title;
         QVERIFY(choose("titlePlace", &SessionLook::title, Title::Beside, Title::Below));
         using Field = SessionLook::Field;
@@ -107,27 +107,84 @@ private slots:
             QVERIFY2(is(), name);
         }
 
-        button("duplicateLayout")->click();
-        QCOMPARE(find<QLineEdit>("layoutName")->text(), "Work 2");
-        QVERIFY(is());
-        QVERIFY(find<QCheckBox>("stripes")->isChecked());
-        QCOMPARE(most->value(), 7);
-        const int count = layouts()->count();
+        // It shows them again.
+        const SessionLook all = editor()->look();
+        edit(all);
+        QCOMPARE(editor()->look(), all);
+        for (const auto &[name, value] : {std::pair{"stateLook", "Coloured circle"},
+                                          std::pair{"machineField", "When the sessions differ"},
+                                          std::pair{"spacing", "Medium"}})
+            QCOMPARE(find<QComboBox>(name)->currentText(), value);
+        QCOMPARE(find<QSpinBox>("mostRepositories")->value(), 7);
+        QCOMPARE(find<QCheckBox>("stripes")->isChecked(), all.stripes);
+    }
+
+    void theName()
+    {
+        edit({});
         auto *name = find<QLineEdit>("layoutName");
-        name->selectAll();
-        QTest::keyClicks(name, "Quiet");
-        QCOMPARE(dialog->set().find(dialog->selected())->name, "Quiet");
-        QCOMPARE(layouts()->currentItem()->text(), "Quiet");
-        button("makeDefaultLayout")->click();
-        QCOMPARE(layouts()->currentItem()->text(), "Quiet (default)");
-        QCOMPARE(dialog->set().standard().id, dialog->selected());
-        button("addLayout")->click();
-        expected = {};
-        QVERIFY(is());
-        QCOMPARE(layouts()->count(), count + 1);
-        button("deleteLayout")->click();
-        QCOMPARE(layouts()->count(), count);
-        QCOMPARE(dialog->selected(), dialog->set().standard().id);
+        QCOMPARE(name->text(), "Mine");
+        QVERIFY(name->hasFocus() && name->selectedText() == "Mine"); // to type another
+        const auto *ok = dialog->findChild<QDialogButtonBox *>()->button(QDialogButtonBox::Ok);
+        QTest::keyClicks(name, "  ");
+        QVERIFY(!ok->isEnabled());
+        QTest::keyClicks(name, "Quiet ");
+        QVERIFY(ok->isEnabled());
+        QCOMPARE(editor()->layoutName(), "Quiet");
+    }
+
+    // Each command counts at once, for every list.
+    void theCommands()
+    {
+        SessionLayoutSet set;
+        const QString work = set.add("Work", {.summary = false});
+        open(set, "full");
+        const auto now = [this] { return layouts->set(); };
+        QCOMPARE(list()->currentItem()->text(), "Full (default)");
+        list()->setCurrentRow(list()->count() - 1); // after those that are built in
+        QCOMPARE(window()->selected(), work);
+
+        // Changing one, with OK alone.
+        QVERIFY(inEditor("editLayout", QDialogButtonBox::Cancel, "Quiet"));
+        QVERIFY(now() == set);
+        QVERIFY(inEditor("editLayout", QDialogButtonBox::Ok, "Quiet"));
+        QCOMPARE(now().find(work)->name, "Quiet");
+        QCOMPARE(now().find(work)->look, (SessionLook{.summary = false, .stripes = false}));
+        QCOMPARE(list()->currentItem()->text(), "Quiet");
+        // As it is, but for its name.
+        QVERIFY(inEditor("duplicateLayout", QDialogButtonBox::Cancel));
+        QCOMPARE(now().layouts().size(), set.layouts().size());
+        QVERIFY(inEditor("duplicateLayout", QDialogButtonBox::Ok));
+        const QString copy = window()->selected();
+        QCOMPARE(now().find(copy)->name, "Quiet 2");
+        QCOMPARE(now().find(copy)->look, (SessionLook{.summary = false})); // stripes again
+        QVERIFY(inEditor("addLayout", QDialogButtonBox::Cancel));
+        QCOMPARE(window()->selected(), copy);
+        QVERIFY(inEditor("addLayout", QDialogButtonBox::Ok, "Quiet"));
+        QCOMPARE(now().find(window()->selected())->name, "Quiet 3"); // the name is taken
+        QCOMPARE(now().find(window()->selected())->look, (SessionLook{.stripes = false}));
+
+        command("makeDefaultLayout")->trigger();
+        QCOMPARE(list()->currentItem()->text(), "Quiet 3 (default)");
+        QCOMPARE(now().standard().id, window()->selected());
+        QVERIFY(!command("makeDefaultLayout")->isEnabled());
+
+        // Deleting asks first.
+        QStringList asked;
+        bool answer = false;
+        window()->setConfirm([&](const QString &name) {
+            asked << name;
+            return answer;
+        });
+        const int count = list()->count();
+        command("deleteLayout")->trigger();
+        QCOMPARE(list()->count(), count);
+        answer = true;
+        command("deleteLayout")->trigger();
+        QCOMPARE(asked, (QStringList{"Quiet 3", "Quiet 3"}));
+        QCOMPARE(list()->count(), count - 1);
+        QCOMPARE(window()->selected(), copy);
+        QCOMPARE(now().standard().id, "full");
     }
 
     // They show, and can only be duplicated.
@@ -136,29 +193,24 @@ private slots:
         const SessionLayoutSet before;
         open(before, "full");
         QStringList seen;
-        for (int row = 0; row < layouts()->count(); ++row) {
-            layouts()->setCurrentRow(row);
-            QVERIFY(find<QWidget>("builtInNote")->isVisible());
-            QVERIFY(find<QLabel>("builtInText")
-                        ->text()
-                        .startsWith(before.layouts()[size_t(row)].name + " is built in"));
-            QVERIFY(!choices()->isEnabled() && !button("deleteLayout")->isEnabled());
-            QCOMPARE(button("makeDefaultLayout")->isEnabled(), row != 0);
+        for (int row = 0; row < list()->count(); ++row) {
+            list()->setCurrentRow(row);
+            QVERIFY(find<QLabel>("layoutUse")->text().contains("built in"));
+            QVERIFY(!command("editLayout")->isEnabled() && !command("deleteLayout")->isEnabled());
+            QCOMPARE(command("makeDefaultLayout")->isEnabled(), row != 0);
+            emit list() -> itemActivated(list()->currentItem()); // opens nothing
             seen << drawn();
         }
         QCOMPARE(seen.removeDuplicates(), 0); // each looks another way
-        layouts()->setCurrentRow(1);
+        list()->setCurrentRow(1);
         const QString compact = drawn();
-        button("duplicateBuiltIn")->click();
-        QVERIFY(!find<QWidget>("builtInNote")->isVisible());
-        QVERIFY(choices()->isEnabled() && button("deleteLayout")->isEnabled());
-        QCOMPARE(find<QLineEdit>("layoutName")->text(), "Compact 2");
-        QCOMPARE(drawn(), compact);
-        find<QCheckBox>("summaries")->click();
+        QVERIFY(inEditor("duplicateLayout", QDialogButtonBox::Ok));
+        QVERIFY(!find<QLabel>("layoutUse")->text().contains("built in"));
+        QVERIFY(command("editLayout")->isEnabled() && command("deleteLayout")->isEnabled());
+        QCOMPARE(list()->currentItem()->text(), "Compact 2");
         QVERIFY(drawn() != compact);
         for (const SessionLayout &layout : before.layouts())
-            QCOMPARE(*dialog->set().find(layout.id), layout);
-        QVERIFY(dialog->set().find(dialog->selected())->look.summary);
+            QCOMPARE(*layouts->set().find(layout.id), layout);
     }
 
     // Each value of each choice shows at once, before OK: so the sessions have every part.
@@ -171,9 +223,8 @@ private slots:
     void previewFollowsEachChoice()
     {
         QFETCH(const bool, isWide);
-        SessionLayoutSet set;
-        open(set, set.add("Mine", {}));
-        dialog->resize(1800, 1000); // room for every number
+        edit({});
+        dialog->resize(1800, 1400); // room for every number
         find<QRadioButton>(isWide ? "previewWide" : "previewNarrow")->click();
         const auto boxes = choices()->findChildren<QComboBox *>();
         QCOMPARE(boxes.size(), 13);
@@ -211,7 +262,7 @@ private slots:
     // The two forms of a real list, whatever the size of the window.
     void wideAndNarrow()
     {
-        open({}, "full");
+        edit({});
         for (const QSize &size : {QSize(1240, 740), QSize(900, 600), QSize(1800, 1000)}) {
             dialog->resize(size);
             find<QRadioButton>("previewWide")->click();
@@ -250,8 +301,7 @@ private slots:
         QTest::keyClick(preview(), Qt::Key_Return);
         QVERIFY(dialog->isVisible());
         // With a limit, one of the problems is not in sight, and the last line says so.
-        layouts()->setCurrentRow(1);
-        QVERIFY(find<QComboBox>("repositories")->currentText() == "At most");
+        list()->setCurrentRow(1);
         QString compact;
         for (const RowPart &part : drawingOf(2).parts)
             compact += part.text + '\n';
@@ -270,8 +320,7 @@ private slots:
 
     void whatHasNoEffectIsDisabled()
     {
-        SessionLayoutSet set;
-        open(set, set.add("Mine", {}));
+        edit({});
         auto *most = find<QSpinBox>("mostRepositories");
         auto *checks = find<QComboBox>("checks");
         auto *repositories = find<QComboBox>("repositories");
@@ -285,10 +334,18 @@ private slots:
         QVERIFY(!checks->isEnabled());
         pulls->setCurrentIndex(pulls->findText("Only with a problem"));
         QVERIFY(checks->isEnabled());
-        // Also of another layout.
-        layouts()->setCurrentRow(1);
-        button("duplicateLayout")->click();
-        QVERIFY(most->isEnabled());
+        // Without the state and the status the title is alone.
+        auto *title = find<QComboBox>("titlePlace");
+        for (const char *name : {"stateLook", "statusLook"}) {
+            QVERIFY(title->isEnabled());
+            find<QComboBox>(name)->setCurrentIndex(2);
+        }
+        QVERIFY(!title->isEnabled());
+        // Also at first.
+        edit({.repositories = SessionLook::Repositories::AtMost,
+              .pulls = SessionLook::Pulls::Hidden});
+        QVERIFY(find<QSpinBox>("mostRepositories")->isEnabled());
+        QVERIFY(!find<QComboBox>("checks")->isEnabled());
     }
 
     // Of the lists that name it, and for the default also of those that name none or one that is
@@ -300,7 +357,7 @@ private slots:
         open(set, mine, {{}, mine, mine, "gone", "calm"});
         const auto use = [this] { return find<QLabel>("layoutUse")->text(); };
         const auto select = [this](const QString &name) {
-            layouts()->setCurrentItem(layouts()->findItems(name, Qt::MatchStartsWith).first());
+            list()->setCurrentItem(list()->findItems(name, Qt::MatchStartsWith).first());
         };
         QVERIFY(use().startsWith("2 panels"));
         select("Full");
@@ -310,47 +367,55 @@ private slots:
         select("Compact");
         QVERIFY(use().startsWith("No panel"));
         select("Mine");
-        button("makeDefaultLayout")->click();
+        command("makeDefaultLayout")->trigger();
         QVERIFY(use().startsWith("4 panels"));
-        button("deleteLayout")->click();
+        window()->setConfirm([](const QString &) { return true; });
+        command("deleteLayout")->trigger();
         select("Full");
         QVERIFY(use().startsWith("4 panels"));
     }
 
-    // Scrolling the choices with the wheel changes none that is under the mouse.
-    void theWheelScrolls()
+    // The wheel changes no field that is only under the mouse.
+    void theWheelChangesNothing()
     {
-        SessionLayoutSet set;
-        open(set, set.add("Mine", {}));
-        find<QListWidget>("layoutList")->setFocus();
-        // Through the window, as only such an event goes on to what is behind the field.
-        auto *field = find<QWidget>("stateLook");
-        QTest::wheelEvent(dialog->windowHandle(),
-                          field->mapTo(dialog.get(), QPointF(field->rect().center())), {0, -120});
+        edit({});
+        find<QLineEdit>("layoutName")->setFocus();
+        for (const char *name : {"stateLook", "context"}) {
+            auto *field = find<QWidget>(name);
+            QTest::wheelEvent(dialog->windowHandle(),
+                              field->mapTo(dialog.get(), QPointF(field->rect().center())),
+                              {0, -120});
+        }
         QCoreApplication::processEvents();
-        QCOMPARE(dialog->set().find(dialog->selected())->look, SessionLook());
-        const QScrollBar *bar = find<QScrollArea>("layoutChoicesArea")->verticalScrollBar();
-        QVERIFY(bar->value() > 0);
+        QCOMPARE(editor()->look(), SessionLook());
     }
 
-    // A small laptop has room for it, and the choices scroll.
-    void fitsASmallScreen()
+    // Every choice is in sight, also on a small laptop, with room for the preview.
+    void allIsInSight()
     {
         open({}, "full");
-        const QSize least = dialog->minimumSizeHint();
-        QVERIFY2(least.width() <= 1000 && least.height() <= 600,
-                 qPrintable(QStringLiteral("%1x%2").arg(least.width()).arg(least.height())));
+        QVERIFY2(fits(1000, 560), qPrintable(leastSize()));
+        edit({});
+        QVERIFY2(fits(1000, 600), qPrintable(leastSize()));
         dialog->resize(1000, 600);
         QCoreApplication::processEvents();
-        QVERIFY(find<QScrollArea>("layoutChoicesArea")->verticalScrollBar()->maximum() > 0);
-        QVERIFY(find<QScrollArea>("layoutChoicesArea")->height() >= 200);
-        QVERIFY(choices()->width() <= find<QScrollArea>("layoutChoicesArea")->viewport()->width());
+        const auto fields = choices()->findChildren<QWidget *>();
+        for (const QWidget *field : fields) {
+            if (!field->isVisible() || field->objectName().isEmpty() ||
+                !field->objectName().front().isLower() || field->window() != dialog.get())
+                continue;
+            const QRect place(field->mapTo(dialog.get(), QPoint()), field->size());
+            QVERIFY2(dialog->rect().contains(place) &&
+                         field->visibleRegion().boundingRect() == field->rect(),
+                     qPrintable(field->objectName()));
+        }
+        QVERIFY(preview()->height() >= 120);
     }
 
     // Each field says what it is to a screen reader, by its label or by itself.
     void fieldsHaveNames()
     {
-        open({}, "full");
+        edit({});
         const auto fields = dialog->findChildren<QWidget *>();
         for (const QWidget *field : fields) {
             if (!qobject_cast<const QComboBox *>(field) && field->objectName() != "layoutName" &&
@@ -368,17 +433,17 @@ private slots:
         }
     }
 
-    // OK takes the changes, and Cancel drops them. It never opens twice.
-    void okAndCancel()
+    // It gives the layout that was made there, and never opens twice.
+    void whatItGives()
     {
         SessionLayouts kept;
         SessionLayoutSet set;
         const QString mine = set.add("Mine", {});
         kept.change(set);
         kept.setLists([mine] { return QStringList{mine}; });
-        const auto edit = [&](QDialogButtonBox::StandardButton answer, bool duplicates) {
+        const auto run = [&](bool duplicates) {
             bool isRight = false;
-            QTimer::singleShot(0, [&, answer, duplicates] {
+            QTimer::singleShot(0, [&, duplicates] {
                 auto *shown =
                     qobject_cast<SessionLayoutsDialog *>(QApplication::activeModalWidget());
                 isRight = shown && shown->selected() == mine &&
@@ -386,47 +451,101 @@ private slots:
                           SessionLayoutsDialog::edit(kept, {}, "full", nullptr).isEmpty() &&
                           QApplication::activeModalWidget() == shown && shown->selected() == mine;
                 if (duplicates)
-                    shown->findChild<QPushButton *>("duplicateLayout")->click();
-                shown->findChild<QCheckBox *>("stripes")->click();
-                shown->findChild<QDialogButtonBox *>()->button(answer)->click();
+                    isRight &= inEditorOf(*shown, "duplicateLayout", QDialogButtonBox::Ok, {});
+                shown->close();
             });
             const QString made = SessionLayoutsDialog::edit(kept, {}, mine, nullptr);
             return std::pair{isRight, made};
         };
-        QCOMPARE(edit(QDialogButtonBox::Cancel, true), std::pair(true, QString()));
-        QVERIFY(kept.set() == set);
-        QCOMPARE(edit(QDialogButtonBox::Ok, false), std::pair(true, QString()));
-        QCOMPARE(kept.set().find(mine)->look, SessionLook{.stripes = true});
-        const auto [isRight, made] = edit(QDialogButtonBox::Ok, true);
+        QCOMPARE(run(false), std::pair(true, QString()));
+        const auto [isRight, made] = run(true);
         QVERIFY(isRight);
         QCOMPARE(kept.set().find(made)->name, "Mine 2");
-        QVERIFY(!kept.set().find(made)->look.stripes);
+        QCOMPARE(kept.set().find(mine)->look, SessionLook());
     }
 
 private:
+    // The window with the layouts.
     void open(const SessionLayoutSet &set, const QString &selected, const QStringList &lists = {},
-              const PillLooks &looks = {})
+              const PillLooks &pills = {})
     {
-        dialog = std::make_unique<SessionLayoutsDialog>(set, selected, looks, lists, nullptr);
+        dialog.reset();
+        looks = pills;
+        layouts = std::make_unique<SessionLayouts>();
+        layouts->change(set);
+        layouts->setLists([lists] { return lists; });
+        show(std::make_unique<SessionLayoutsDialog>(*layouts, selected, looks, nullptr));
+    }
+    // The dialog that changes one.
+    void edit(const SessionLook &look)
+    {
+        show(std::make_unique<SessionLayoutDialog>(SessionLayout{.name = "Mine", .look = look},
+                                                   looks, 0, nullptr));
+    }
+    void show(std::unique_ptr<QDialog> next)
+    {
+        dialog = std::move(next);
         dialog->show();
         QVERIFY(QTest::qWaitForWindowExposed(dialog.get()));
+    }
+    // Runs the command, and in the dialog that it opens clicks the stripes, types the name if there
+    // is one, and answers.
+    static bool inEditorOf(QDialog &in, const char *name, QDialogButtonBox::StandardButton answer,
+                           const QString &typed)
+    {
+        bool isDone = false;
+        QTimer::singleShot(0, &in, [&, answer] {
+            auto *shown = qobject_cast<SessionLayoutDialog *>(QApplication::activeModalWidget());
+            if (!shown)
+                return;
+            if (!typed.isEmpty())
+                shown->findChild<QLineEdit *>("layoutName")->setText(typed);
+            shown->findChild<QCheckBox *>("stripes")->click();
+            shown->findChild<QDialogButtonBox *>()->button(answer)->click();
+            isDone = true;
+        });
+        in.findChild<QAction *>(name)->trigger();
+        return isDone;
+    }
+    bool inEditor(const char *name, QDialogButtonBox::StandardButton answer,
+                  const QString &typed = {})
+    {
+        return inEditorOf(*dialog, name, answer, typed);
+    }
+    bool fits(int width, int height) const
+    {
+        const QSize least = dialog->minimumSizeHint();
+        return least.width() <= width && least.height() <= height;
+    }
+    QString leastSize() const
+    {
+        const QSize least = dialog->minimumSizeHint();
+        return QStringLiteral("%1x%2").arg(least.width()).arg(least.height());
     }
     template <typename Widget>
     Widget *find(const char *name) const
     {
         return dialog->findChild<Widget *>(name);
     }
-    QPushButton *button(const char *name) const { return find<QPushButton>(name); }
-    QListWidget *layouts() const { return find<QListWidget>("layoutList"); }
+    QAction *command(const char *name) const { return dialog->findChild<QAction *>(name); }
+    SessionLayoutsDialog *window() const
+    {
+        return qobject_cast<SessionLayoutsDialog *>(dialog.get());
+    }
+    SessionLayoutDialog *editor() const
+    {
+        return qobject_cast<SessionLayoutDialog *>(dialog.get());
+    }
+    QListWidget *list() const { return find<QListWidget>("layoutList"); }
     QWidget *choices() const { return find<QWidget>("layoutChoices"); }
     RowListView *preview() const { return find<RowListView>("previewList"); }
 
     RowDrawing drawingOf(int row) const
     {
-        const RowListView *list = preview();
-        const auto *delegate = qobject_cast<RowDelegate *>(list->itemDelegate());
-        return delegate->arrange(list->model()->index(row, 0), list->viewport()->width(),
-                                 list->width(), delegate->styleOf(*list));
+        const RowListView *view = preview();
+        const auto *delegate = qobject_cast<RowDelegate *>(view->itemDelegate());
+        return delegate->arrange(view->model()->index(row, 0), view->viewport()->width(),
+                                 view->width(), delegate->styleOf(*view));
     }
     // All that is drawn, as a text to compare.
     QString drawn() const
@@ -451,7 +570,9 @@ private:
         return height;
     }
 
-    std::unique_ptr<SessionLayoutsDialog> dialog;
+    std::unique_ptr<SessionLayouts> layouts;
+    PillLooks looks;
+    std::unique_ptr<QDialog> dialog;
 };
 
 QTEST_MAIN(SessionLayoutsDialogTest)

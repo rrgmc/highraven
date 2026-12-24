@@ -580,6 +580,8 @@ private slots:
                           .workingTime = false,
                           .lastActivity = false};
         std::vector<SessionLook> looks{least};
+        least.state = least.status = SessionLook::Mark::Hidden;
+        looks.push_back(least);
         for (const SessionLayout &layout : SessionLayoutSet().layouts())
             looks.push_back(layout.look);
 

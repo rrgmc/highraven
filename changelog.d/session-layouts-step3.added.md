@@ -1,1 +1,1 @@
-- The window **Session Layouts** shows a preview of the selected layout, wide or narrow, which follows each choice before you press **OK**. It also says how many panels use the layout. It opens from **View > Session Layouts…** too.
+- The window **Session Layouts** (in the toolbar, and **View > Session Layouts…**) shows a preview of the selected layout, wide or narrow, and says how many panels use it. Adding or editing a layout opens a dialog with every choice in sight and a preview that follows each one before you press **OK**. **Edit Panel…** shows the preview too.

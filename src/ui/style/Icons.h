@@ -18,6 +18,9 @@ enum class Icon {
     Undo,
     Redo,
     Edit, // a pencil
+    Duplicate,
+    Delete,
+    Default, // the one that is used when no other is chosen
     Dashboards,
     AddPanel,
     Maximise,
@@ -36,6 +39,7 @@ enum class Icon {
     Pause,
     Resume,
     Settings,
+    SessionLayout,
     Pin, // a group kept at the top
     // Panel types
     Sessions,

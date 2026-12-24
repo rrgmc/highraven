@@ -247,7 +247,7 @@ Both may decide that the same session needs me.
 
 ### The toolbar
 
-Over the tabs, every window has a row for the whole program: **Pause Updates** (or Resume), **Accounts**, **Fold Branches**, while the tray is used, **Settings**, and **Stay on Top**, then the [quick filters](#quick-filters), and the search at its end. **View > Toolbar** hides it in every window, and `ui/state.json` keeps the choice. Its buttons have a border and a face, also without the mouse over them, and one with a filter chosen stays down in the highlight colour. On macOS they look as the title bar's do and show only their icons; the names are their tooltips.
+Over the tabs, every window has a row for the whole program: **Pause Updates** (or Resume), **Accounts**, **Fold Branches**, [**Session Layouts**](#the-window-session-layouts), while the tray is used, **Settings**, and **Stay on Top**, then the [quick filters](#quick-filters), and the search at its end. **View > Toolbar** hides it in every window, and `ui/state.json` keeps the choice. Its buttons have a border and a face, also without the mouse over them, and one with a filter chosen stays down in the highlight colour. On macOS they look as the title bar's do and show only their icons; the names are their tooltips.
 
 **Stay on Top**, the pin, keeps its window above those of the other programs. The main window and each detached dashboard have one of their own, also in the menu (**View**, and **File** of a detached one), and `ui/state.json` keeps them.
 
@@ -269,7 +269,7 @@ Over the tabs, every window has a row for the whole program: **Pause Updates** (
 
 - **A dashboard can have a filter of its own,** for all of its panels: the funnel beside the pencil, **Dashboard > Dashboard Filter…**, or the menu of any dashboard's tab, opens the same fields on one page. It is saved with the dashboard at once, and an export has it.
 - **It adds to each panel's filter,** as the quick filters do: fields narrow each other, and where both ask for values of one field, only those of both show.
-- **A panel can do without it:** "Follow the dashboard's filter too", in the panel's form, is on at first. Off, only the panel's own filter and the quick filters count.
+- **A panel can do without it:** "Ignore the dashboard's filter", in the panel's form, is off at first. On, only the panel's own filter and the quick filters count.
 - The tooltip of a panel's filter button names the panel's own filter and the dashboard's. The tooltip of the funnel names the dashboard's.
 
 ### Searching
@@ -363,13 +363,15 @@ The lock protects only the layout: a panel's filter, grouping and order can be c
 - **A value that no longer exists,** such as a project with no sessions left, stays in the filter and is marked in the form.
 - **In the form,** each field shows its values as buttons. A click goes from "any" to "only this" to "not this". They are drawn by us: no native control has three such states, and Qt's check boxes in lists are misplaced on macOS 27. A state and a category have a dot of their colour, and a status has a square, which the tick or the cross of a choice replaces.
 - **The form has tabs,** under the title and the colour, as one page of it all was too much to look through:
-  - **State:** state, status and age, the switch for archived sessions, and "Follow the dashboard's filter too".
+  - **Agent and work:** the state of the agent, the status of its work, age, and "Ignore the dashboard's filter".
   - **Project and machine:** category, project, machine, account and agent.
-  - **View:** the groups, the order and the [session layout](#session-layouts), with a button to edit the layouts. The other panels have their columns there.
+  - **View:** the groups, the order and the [session layout](#session-layouts), with its preview and a button to edit the layouts. The other panels have their columns there.
   - **Colours and details:** the [colours of the rows](#the-colours-of-the-rows), and the switch for [the details beside the list](#the-details-beside-the-list). Only the session list has it.
   - **Time:** what the hours count, in their panel alone.
 - **The row of tabs is a tinted track** as wide as the cards, shared by all tabs (`AppStyle::setFormTabs`). Without it the tabs that are not in front read as plain text. The Settings windows of both apps have the same, and so do the tab groups in a dashboard, whose tabs keep their own width: the empty part of the bar drags the group. The dashboards' own tabs have none.
 - **A tab of the filter is marked** with a funnel while something is chosen in it. **Clear Filter** clears both. The window is as high as its highest tab needs, so it keeps its size from one to the other.
+- **"State" and "status" alone are easily confused,** so what the user reads is **Agent state** (what the agent is doing) and **Work status** (where its work stands), in the forms, the groups and the order.
+- **"Archived" is among the states** of a session list, and left out at first. One click shows archived sessions with the others, the next only them and those in the other states that are asked for. It is no state of its own: an archived session keeps the one it has, and the settings have it apart from the filter (`archived`, `archived_only`).
 - **Ended sessions have no switch:** "Ended" among the states, left out, hides them. A panel saved with the old switch off is read as one with that filter.
 - **The tabs are made of cards** (`src/ui/style/Card.h`), as the details window is.
 
@@ -383,7 +385,7 @@ The lock protects only the layout: a panel's filter, grouping and order can be c
 | **Hours** | the [hourly digests](collector.md#hours-and-the-digest) with each session's time, and a day picker. Its tab **Time** says what it counts and which sessions an hour lists ([M19](milestones.md#hours-settings)) | yes | by hour | newest first |
 | [**Account usage**](#account-usage) | how much of each account's plan is used, and when each limit starts again | agent, account | by account | fullest limit first, or by name |
 
-- The session list has a [session layout](#session-layouts), which says how its sessions look and which parts they have. It also has its own switch for archived sessions, and remembers which groups are collapsed.
+- The session list has a [session layout](#session-layouts), which says how its sessions look and which parts they have. It also has its own choice for archived sessions, and remembers which groups are collapsed.
 - It changes things too: archive, set a category, drag a session to another category group, set a project's default category.
 - **A row's menu opens a repository's home page** in the browser: "Open example/shop in the Browser", or a menu of them when the session has several, from the repositories it works in and those of its pull requests. Only a host with plain names after it is opened (`OpenLinks.cpp` is as strict with the agents' links), over `https` unless the repository's pull requests are on plain `http`.
 - **Needs input first is a switch beside the order,** on at first. It parts the list, or each innermost group: those that need input, those that may, those that ask something while they work, the others, and the ended ones last. The order and its direction hold within each part, so turning it round never puts what is mine to do last. Once it was an order of its own: a list saved with it has the switch on and goes by last activity, and one saved with another order has it off.
@@ -465,14 +467,14 @@ A **session layout** says how [a session's line](#a-sessions-line) looks in a li
 
 #### The window Session Layouts
 
-It opens from **Edit…** beside the choice in a panel's settings and from **Edit Layouts…** in the panel's menu, with the layout of that panel selected, and from **View > Session Layouts…**, with the default selected. It opens only once.
+It opens from **Edit…** beside the choice in a panel's settings and from **Edit Layouts…** in the panel's menu, with the layout of that panel selected, and from **Session Layouts** in the toolbar and **View > Session Layouts…**, with the default selected. It opens only once.
 
-- **At the left** are the layouts, with the commands to add, duplicate, delete and make one the default, and below them the choices of the selected one, in groups. The choices scroll, and the preview stays in view.
-- **It works on a copy.** **OK** applies all changes to every list, and **Cancel** drops them.
-- **It says how many panels use the selected layout:** those of all dashboards of this computer, open, closed or in windows of their own. Panels that follow the default count for the default, as do those whose layout is gone.
-- **A built-in layout** says that it cannot be changed, with a button to duplicate it and go on with the copy. Its choices show, but are disabled.
-- **A choice without effect** is disabled: the number of branches unless there are "at most" so many, and the checks when the pull requests are hidden.
-- **The preview** has the rows of the real list, drawn by the same code, and follows each choice at once, before **OK**. A switch shows its wide or its narrow form. Where the window has no room for the wide form (600 pixels), the preview scrolls sideways.
+- **At the left** are the layouts, and at the right the preview of the selected one. A toolbar above them has the commands: add, edit, duplicate, delete and make default. Each counts at once, and deleting asks first.
+- **Adding, editing and duplicating open a dialog of their own** for one layout, with its name, every choice, and the preview below them. The choices are in three columns, so that all are in sight without scrolling, also on a small screen (1000 by 600). **OK** applies the changes to every list that uses the layout, and **Cancel** drops them.
+- **Both say how many panels use the layout:** those of all dashboards of this computer, open, closed or in windows of their own. Panels that follow the default count for the default, as do those whose layout is gone.
+- **A built-in layout** cannot be edited or deleted. The window says so, and that a duplicate can be changed.
+- **A choice without effect** is disabled: the number of branches unless there are "at most" so many, the checks when the pull requests are hidden, and the place of the title when the state and the status are both hidden.
+- **The preview** has the rows of the real list, drawn by the same code, and follows each choice at once, before **OK**. The tab **View** of a panel's settings has it too, for the layout chosen there. A switch shows its wide or its narrow form. Where the window has no room for the wide form (600 pixels), the preview scrolls sideways.
 - **The sessions of the preview are invented** and are part of the program (`PreviewSessions.cpp`), so that every part shows: one asks something, one works through a list of tasks, one has seven branches, four of them with a problem, and one failed. They differ in project and machine, and agree in account and agent. The pills have the looks that you chose for the agent. Nothing in the preview can be clicked, and its times stand still.
 - **It needs no collector.** The delegate takes the time, whether it is live, the looks of the pills and the colours of the groups from a `SessionContext`. `CollectorData` is one for the real lists, and the preview has its own.
 
@@ -480,7 +482,7 @@ It opens from **Edit…** beside the choice in a panel's settings and from **Edi
 
 | Part | Choices |
 |---|---|
-| State, and status | a label or a symbol, for each |
+| Agent state, and work status | a label, a symbol, or hidden, for each |
 | Title | beside the status, or on a line of its own |
 | Project, account, agent, machine | for each: always, only when the sessions differ in it, as an icon, or hidden |
 | Progress | bar and step, only the count beside the title, or hidden |
@@ -492,6 +494,7 @@ It opens from **Edit…** beside the choice in a panel's settings and from **Edi
 | Working time, and last activity | shown or hidden, for each |
 | Rows | the space between them (three sizes), stripes, and the highlight of the last active session |
 
+- **A hidden state or status** leaves the coloured edge of the row, and the details window has both.
 - **With a limit on the branches,** those with a problem come first, then the usual order. In a line with several pull requests, too. The last line ends with "+5 more", with their names in the tooltip. When some of those have a problem it is red and says "+7 more, 1 with a problem", and the tooltip says which. Where room is short, only "+7 more" or "+7" is left, still in red.
 - **A problem** is an open pull request with a conflict, a request for changes or a failed check, or a failed check of a tag or of a branch with no pull request. The default branch does not count, as for the badge "checks failing".
 - **Only with a problem:** the other pull requests and tags have no chip. The repositories that the session works in keep their lines.
@@ -504,6 +507,7 @@ It opens from **Edit…** beside the choice in a panel's settings and from **Edi
 
 #### The built-in layouts
 
+- **All four shade every other row,** as a new layout does.
 - **Full** has every part, as before there were layouts.
 - **Compact** has the most in the fewest lines. The state and the status are symbols. The progress is a count beside the title, and the context a number. The pills show when the sessions differ in them. There is no summary. At most two branches show, and no checks that all passed, so a session with nine branches takes three lines.
 - **Calm** is a dot and the title, the last activity at the right, and one dim line with the summary. A status that says more than the state stays in words, such as "PR blocked", as the branches and pull requests are hidden. The context shows from 80%. There is more space between the rows.
@@ -519,7 +523,7 @@ The layouts are in `ui/layouts.json`, one file for the program. Choices are save
   "converted": true, // the lists of an older version have their layouts
   "layouts": [ // without the built-in ones
     { "id": "…", "name": "Mine", "choices": {
-        "state": "symbol", "status": "label", // or the other
+        "state": "symbol", "status": "label", // or "hidden"
         "title": "beside", // or "below"
         "project": "when_different", "account": "always", "agent": "icon", "machine": "hidden", // each: one of these
         "progress": "bar", // or "count", "hidden"
@@ -531,7 +535,7 @@ The layouts are in `ui/layouts.json`, one file for the program. Choices are save
         "context": "bar", // or "number", "from_80", "hidden"
         "working_time": true, "last_activity": true,
         "spacing": "tight", // or "medium", "wide"
-        "highlight_latest": true, "stripes": false } }
+        "highlight_latest": true, "stripes": true } }
   ]
 }
 ```
@@ -539,7 +543,7 @@ The layouts are in `ui/layouts.json`, one file for the program. Choices are save
 - **An older `times`** stood for the working time and the last activity together. It is read as both, and goes when the layout is changed.
 - **Names are unique.** A layout of mine that is named like a built-in one, as "Calm" from before there was one, becomes "Calm 2" when it is read or imported. Its ID stays, so the lists keep it. An imported layout that has the name and the choices of a built-in one is that one.
 - **An exported dashboard** has the layouts that its lists use, under `layouts`. A list that follows the default names it there, so that it looks the same on the other computer. An import adds the layouts that are missing, and uses the one that is there when it has the same choices, and the same ID or name. When only the ID is the same, both stay.
-- **Before there were layouts,** each list had switches of its own, and File > Settings had three choices for all. The first start of a version with layouts gives each list a layout that looks the same: Full, or one named after the first panel that has it, or after the dashboard when the panel has no title. Equal choices share a layout. Those of File > Settings become the default. A dashboard exported by such a version is converted when it is imported. What it does not say then comes from the default layout here.
+- **Before there were layouts,** each list had switches of its own, and File > Settings had three choices for all. The first start of a version with layouts gives each list a layout that looks the same, so without stripes where it had none: Full, or one named after the first panel that has it, or after the dashboard when the panel has no title. Equal choices share a layout. Those of File > Settings become the default. A dashboard exported by such a version is converted when it is imported. What it does not say then comes from the default layout here.
 - **The old keys stay** in the settings of the panels and in `ui/config.json`, for an older version.
 
 ### A line of Activity, Notifications and Hours

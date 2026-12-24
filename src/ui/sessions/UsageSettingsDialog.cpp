@@ -61,9 +61,9 @@ UsageSettingsDialog::UsageSettingsDialog(const CollectorData &collector,
     m_modelLimits =
         addSwitch(tr("Show the limits of single models"), u"modelLimits"_s, settings.modelLimits);
     m_modelLimits->setToolTip(tr("An account that has only such limits shows them either way."));
-    m_dashboardFilter = addSwitch(tr("Follow the dashboard's filter too"), u"dashboardFilter"_s,
-                                  settings.usesDashboardFilter);
-    m_dashboardFilter->setToolTip(
+    m_ignoresDashboard = addSwitch(tr("Ignore the dashboard's filter"), u"ignoresDashboard"_s,
+                                   !settings.usesDashboardFilter);
+    m_ignoresDashboard->setToolTip(
         tr("Only the accounts and the agents of that filter count here."));
     column->addWidget(form);
 
@@ -127,7 +127,7 @@ UsageSettings UsageSettingsDialog::settings() const
     m_agents->writeTo(settings.filter);
     settings.order = UsageOrder(m_order->currentData().toInt());
     settings.modelLimits = m_modelLimits->isChecked();
-    settings.usesDashboardFilter = m_dashboardFilter->isChecked();
+    settings.usesDashboardFilter = !m_ignoresDashboard->isChecked();
     return settings;
 }
 

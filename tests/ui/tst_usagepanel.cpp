@@ -62,9 +62,9 @@ private slots:
     {
         open();
         take({claude(), codex()});
-        QTRY_COMPARE(titles(), (QStringList{u"work"_s, u"5 hours"_s, u"Week"_s,
-                                            u"Week \u00B7 Fable"_s, u"~/.codex \u00B7 laptop"_s,
-                                            u"30 days"_s}));
+        QTRY_COMPARE(titles(),
+                     (QStringList{u"work"_s, u"5 hours"_s, u"Week"_s, u"Week \u00B7 Fable"_s,
+                                  u"~/.codex \u00B7 laptop"_s, u"30 days"_s}));
         const UsageModel &rows = model();
         QCOMPARE(rows.at(0)->sessions, 2);
         QCOMPARE(rows.at(4)->sessions, 1);
@@ -73,8 +73,7 @@ private slots:
         QVERIFY2(shown.last().startsWith("starts again"_L1), qPrintable(shown.join(u'|')));
         // In words too.
         const auto *list = view();
-        const QString spoken =
-            list->model()->index(1, 0).data(Qt::AccessibleTextRole).toString();
+        const QString spoken = list->model()->index(1, 0).data(Qt::AccessibleTextRole).toString();
         QVERIFY2(spoken.startsWith("5 hours: 24% used, starts again"_L1), qPrintable(spoken));
 
         // One more session, and one less.
@@ -154,11 +153,11 @@ private slots:
         QTest::addColumn<UsageReading::Trouble>("trouble");
         QTest::addColumn<QString>("says");
         QTest::newRow("no plan") << Trouble::NoPlan << u"No plan with limits"_s;
-        QTest::newRow("unreadable") << Trouble::Unreadable
-                                    << u"Claude Code's answer cannot be read"_s;
+        QTest::newRow("unreadable")
+            << Trouble::Unreadable << u"Claude Code's answer cannot be read"_s;
         QTest::newRow("no answer") << Trouble::NoAnswer << u"No answer"_s;
-        QTest::newRow("limits without one") << Trouble::None
-                                            << u"Claude Code's answer cannot be read"_s;
+        QTest::newRow("limits without one")
+            << Trouble::None << u"Claude Code's answer cannot be read"_s;
     }
     void troubles()
     {
@@ -199,8 +198,8 @@ private slots:
                 return part.text.contains(texts::age(model().at(0)->takenAt, currentTime()));
             }));
             const auto parts = drawingOf(1, width).parts;
-            QVERIFY(std::ranges::any_of(
-                parts, [](const RowPart &part) { return part.text == "24%"_L1; }));
+            QVERIFY(std::ranges::any_of(parts,
+                                        [](const RowPart &part) { return part.text == "24%"_L1; }));
             // It is in the tooltip in any case.
             QVERIFY(parts.front().toolTip.contains("starts again"_L1));
             const bool hasTime = parts.size() == 4;
@@ -247,7 +246,7 @@ private slots:
             auto *order = dialog->findChild<QComboBox *>(u"order"_s);
             order->setCurrentIndex(1);
             dialog->findChild<QCheckBox *>(u"modelLimits"_s)->setChecked(false);
-            dialog->findChild<QCheckBox *>(u"dashboardFilter"_s)->setChecked(false);
+            dialog->findChild<QCheckBox *>(u"ignoresDashboard"_s)->setChecked(true);
         });
         QCOMPARE(told.size(), 1);
         QCOMPARE(panel->settings(), (QJsonObject{{"later"_L1, 1},

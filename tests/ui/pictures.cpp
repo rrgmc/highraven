@@ -67,6 +67,7 @@
 #include "ui/sessions/PillsDialog.h"
 #include "ui/sessions/SessionCommands.h"
 #include "ui/sessions/SessionDetails.h"
+#include "ui/sessions/SessionLayoutDialog.h"
 #include "ui/sessions/SessionLayoutsDialog.h"
 #include "ui/sessions/UsageSettingsDialog.h"
 #include "watcher/ClaudeHooks.h"
@@ -1117,28 +1118,32 @@ struct Pictures {
     // The window for them, with a built-in one and with one of the user's own.
     void layoutsWindow() const
     {
-        SessionLayoutSet layouts;
-        const QString own = layouts.add("Quiet", {.account = SessionLook::Field::WhenDifferent,
-                                                  .agent = SessionLook::Field::Icon,
-                                                  .repositories = SessionLook::Repositories::AtMost,
-                                                  .checks = SessionLook::Checks::UnlessPassed,
-                                                  .spacing = SessionLook::Spacing::Medium});
-        const QStringList lists{{}, own, own, SessionLayoutSet::kCalm};
+        SessionLayoutSet set;
+        const QString own = set.add("Quiet", {.account = SessionLook::Field::WhenDifferent,
+                                              .agent = SessionLook::Field::Icon,
+                                              .repositories = SessionLook::Repositories::AtMost,
+                                              .checks = SessionLook::Checks::UnlessPassed,
+                                              .spacing = SessionLook::Spacing::Medium});
+        SessionLayouts layouts;
+        layouts.change(set);
+        layouts.setLists([own] { return QStringList{{}, own, own, SessionLayoutSet::kCalm}; });
         for (const auto &[id, name] :
              {std::pair{QString(SessionLayoutSet::kFull), "full"},
-              std::pair{QString(SessionLayoutSet::kCalm), "calm"}, std::pair{own, "own"}}) {
-            SessionLayoutsDialog window(layouts, id, {}, lists, nullptr);
+              std::pair{QString(SessionLayoutSet::kCompact), "compact"}, std::pair{own, "own"}}) {
+            SessionLayoutsDialog window(layouts, id, {}, nullptr);
             window.show();
             take(window, QStringLiteral("session-layouts-") + name);
-            window.findChild<QRadioButton *>("previewNarrow")->click();
-            take(window, QStringLiteral("session-layouts-%1-narrow").arg(name));
-            window.findChild<QRadioButton *>("previewWide")->click();
-            QScrollBar *bar =
-                window.findChild<QScrollArea *>("layoutChoicesArea")->verticalScrollBar();
-            bar->setValue(bar->maximum());
-            window.resize(1216, 620); // of a small laptop
-            take(window, QStringLiteral("session-layouts-%1-small").arg(name));
         }
+        SessionLayoutDialog dialog(*set.find(own), {}, 2, nullptr);
+        dialog.show();
+        take(dialog, "session-layout");
+        dialog.findChild<QRadioButton *>("previewNarrow")->click();
+        take(dialog, "session-layout-narrow");
+        dialog.findChild<QRadioButton *>("previewWide")->click();
+        for (const char *name : {"stateLook", "statusLook"}) // hidden
+            dialog.findChild<QComboBox *>(name)->setCurrentIndex(2);
+        dialog.resize(1000, 600); // of a small laptop
+        take(dialog, "session-layout-small");
     }
 
     // Connecting to collectors and pairing machines, with short names and with the longest.

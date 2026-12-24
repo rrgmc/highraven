@@ -20,7 +20,8 @@ struct Named {
 constexpr auto valuesOf(SessionLook::Mark)
 {
     using enum SessionLook::Mark;
-    return std::array{Named{Label, "label"_L1}, Named{Symbol, "symbol"_L1}};
+    return std::array{Named{Label, "label"_L1}, Named{Symbol, "symbol"_L1},
+                      Named{Hidden, "hidden"_L1}};
 }
 
 constexpr auto valuesOf(SessionLook::Title)
@@ -202,7 +203,7 @@ SessionLook lookOfSwitches(const QJsonObject &listSettings, const SessionLook &i
         look.context = SessionLook::Context::Hidden;
     look.workingTime = look.lastActivity = isOn("times"_L1, true);
     look.highlightsLatest = isOn("highlight_latest"_L1, look.highlightsLatest);
-    look.stripes = isOn("stripes"_L1, look.stripes);
+    look.stripes = isOn("stripes"_L1, false); // a new layout has them
     return look;
 }
 

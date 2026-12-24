@@ -931,6 +931,14 @@ private slots:
         QVERIFY(live->data().foldsBranches() && fold->isChecked());
         fold->trigger();
         QVERIFY(!live->data().foldsBranches() && !fold->isChecked());
+        QString chosen;
+        inDialog("sessionLayoutsDialog", [&chosen](QWidget *dialog) {
+            chosen = dialog->findChild<QListWidget *>("layoutList")->currentItem()->text();
+            dialog->close();
+        });
+        window.findChild<QAction *>("toolbarSessionLayouts")->trigger();
+        QVERIFY(waitUntil([&] { return !chosen.isEmpty(); }));
+        QCOMPARE(chosen, live->data().layouts().set().standard().name + " (default)");
         auto *sessions = window.findChild<SessionListPanel *>();
         auto *list = window.findChild<RowListView *>("sessionList");
         QTRY_VERIFY(list->model()->rowCount() > 10);

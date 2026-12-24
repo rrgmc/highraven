@@ -56,7 +56,7 @@ std::vector<SessionLine> linesOf(const SessionRow &row, const SessionLook &look,
     const Session &session = row.session->session;
     std::vector<SessionLine> lines;
     lines.reserve(8);
-    if (look.title == SessionLook::Title::Below) {
+    if (look.isTitleBelow()) {
         lines.push_back({Kind::Status});
         lines.push_back({Kind::Title});
     } else {

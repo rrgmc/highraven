@@ -340,20 +340,20 @@ void SessionDelegate::arrangeHead(RowLine line, std::optional<RowLine> second,
         numbers(line);
     }
 
+    const SymbolLook symbols{look.state, look.status};
     if (width >= kTiny)
         SessionParts::addStatus(line, session, now,
                                 isNarrow ? SessionParts::AgentState::Dot
                                          : SessionParts::AgentState::Badge,
-                                SymbolLook{look.state == SessionLook::Mark::Symbol,
-                                           look.status == SessionLook::Mark::Symbol},
-                                isBusy);
-    else {
+                                symbols, isBusy);
+    else if (look.hasMarks()) {
         const QColor colour = SessionParts::statusColour(session);
         const Symbol symbol = SessionParts::statusSymbol(session);
         if (RowPart *dot =
                 isBusy && symbol == Symbol::Circle ? line.busy(colour) : line.dot(colour, symbol))
             dot->toolTip = SessionParts::statusToolTip(session, now);
-        SessionParts::addAfterWork(line, session, now, SessionParts::AgentState::Dot);
+        if (look.status != SessionLook::Mark::Hidden)
+            SessionParts::addAfterWork(line, session, now, SessionParts::AgentState::Dot);
     }
 
     RowLine titled = isBelow ? *second : line;

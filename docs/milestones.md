@@ -714,3 +714,5 @@ Each step brings [the design](design.md#a-sessions-line) up to date, and its tes
 Done when the lists look the same after the update as before it, one change of a layout shows in every list that uses it, and a session with nine branches can take three lines without hiding a question or a conflict.
 
 Decided: the preview shows only invented sessions, with no switch for my own.
+
+Changed after trying it: one layout is edited in a dialog of its own, the state and the status can be hidden, new and built-in layouts have stripes, and a panel's settings show the preview. [The design](design.md#session-layouts) has how it is now.

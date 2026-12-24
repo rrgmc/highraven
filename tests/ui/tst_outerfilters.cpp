@@ -412,17 +412,17 @@ private slots:
     {
         const SessionListSettings list;
         const PanelSettingsDialog ofList(live->data(), list, nullptr);
-        auto *follows = ofList.findChild<QCheckBox *>("dashboardFilter");
-        QVERIFY(follows && follows->isChecked());
+        auto *ignores = ofList.findChild<QCheckBox *>("ignoresDashboard");
+        QVERIFY(ignores && !ignores->isChecked());
         QVERIFY(!ofList.settings().toJson().contains("dashboard_filter"));
-        follows->click();
+        ignores->click();
         const QJsonObject kept = ofList.settings().toJson();
         QCOMPARE(kept.value("dashboard_filter"), QJsonValue(false));
         QVERIFY(!SessionListSettings::fromJson(kept).usesDashboardFilter);
 
         const FilterSettings without = FilterSettings::fromJson({{"dashboard_filter", false}});
         const PanelSettingsDialog ofFeed(live->data(), without, {}, nullptr);
-        QVERIFY(!ofFeed.findChild<QCheckBox *>("dashboardFilter")->isChecked());
+        QVERIFY(ofFeed.findChild<QCheckBox *>("ignoresDashboard")->isChecked());
         QCOMPARE(ofFeed.filterSettings().toJson(), without.stored);
     }
 
