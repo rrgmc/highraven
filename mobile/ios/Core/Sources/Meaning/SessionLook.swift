@@ -150,7 +150,7 @@ public struct SessionLook: Hashable, Sendable {
         case .account: account
         case .agent: agent
         case .machine: machine
-        case .category, .status, .state: .hidden
+        case .category, .status, .state, .attention: .hidden
         }
     }
 

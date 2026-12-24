@@ -373,6 +373,10 @@ public struct Session: Hashable, Sendable, Identifiable {
     public var statusAfterWork: SessionStatus?
     /// The ID of what it needs me for. Empty when it does not, or when the collector is too old to say it.
     public var wait = ""
+    /// How much I let it disturb me. Nil for the default level.
+    public var attention: SessionAttention?
+    /// The IDs of the switches that I turned on.
+    public var switches: [String] = []
     /// Possibly.
     public var isStuck = false
     public var isStale = false
@@ -433,6 +437,8 @@ public struct Session: Hashable, Sendable, Identifiable {
         let after = SessionStatus(json: json.object("status_after_work"))
         statusAfterWork = after.kind == .unknown ? nil : after
         wait = json.text("wait")
+        attention = json.objectOrNil("attention").map(SessionAttention.init(json:))
+        switches = json.texts("switches").distinct { $0 }
         isStuck = json.flag("stuck")
         isStale = json.flag("stale")
         isArchived = json.flag("archived")
@@ -496,6 +502,8 @@ public struct Session: Hashable, Sendable, Identifiable {
         json["status"] = status.kind == .unknown ? nil : .object(status.json)
         json["status_after_work"] = statusAfterWork.map { .object($0.json) }
         json.say("wait", wait)
+        json["attention"] = attention.map { .object($0.json) }
+        json.say("switches", switches)
         json.say("stuck", isStuck)
         json.say("stale", isStale)
         json.say("archived", isArchived)

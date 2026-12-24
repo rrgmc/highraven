@@ -6,7 +6,15 @@ import Testing
 /// The test of a file of cases, which runs every case that the file has.
 protocol CasesSuite {
     static var file: String { get }
+    /// More cases of the same, for the levels and switches that a session can have.
+    static var attentionFile: String? { get }
     static func cases() throws -> [SharedCase]
+}
+
+extension CasesSuite {
+    static var attentionFile: String? { nil }
+
+    static var files: [String] { [file] + (attentionFile.map { [$0] } ?? []) }
 }
 
 private let suites: [any CasesSuite.Type] = [
@@ -34,10 +42,7 @@ extension SharedCase {
     /// None is left out on a phone.
     @Test func everyFileHasItsTest() throws {
         let files = SharedCases.files().map { String($0.path.dropFirst(SharedCases.folder.path.count + 1)) }
-            // Of M25, whose step 8 brings them to this app and takes this line away.
-            .filter { !$0.hasPrefix("attention/") }
-        #expect(Set(files) == Set(suites.map { $0.file }))
-        #expect(Set(suites.map { $0.file }).count == suites.count)
+        #expect(files.sorted() == suites.flatMap { $0.files }.sorted())
         for suite in suites { #expect(try !suite.cases().isEmpty) }
     }
 

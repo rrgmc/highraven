@@ -89,10 +89,20 @@ private let touchAgain = 600
 extension Session {
     /// Whether the session waits for a decision of mine (docs/milestones.md, "Depends on me, or
     /// not"). How its pull requests or branch stand never counts.
-    public var dependsOnMe: Bool { !isSetAside && ((isStuck && state != .ended) || status.kind == .needsYou) }
+    public var dependsOnMe: Bool { !isLeftOut && ((isStuck && state != .ended) || status.kind == .needsYou) }
 
     /// It still waits, and does not count as one that needs me until it asks something new.
     public var isSetAside: Bool { status.kind == .setAside }
+
+    /// The ID of its level, and "" for the default one, as a filter has it.
+    public var level: String { attention?.level ?? "" }
+
+    /// What it waits for counts nowhere, since I set it aside or since its level leaves it out.
+    public var isLeftOut: Bool { isSetAside || attention.map { !$0.counts } ?? false }
+
+    /// Its level keeps it out of the way: faded, after the others, and in a group of its own by status. One
+    /// that counts again is among the others until I have answered.
+    public var isApart: Bool { attention.map { $0.isDimmed && !$0.counts } ?? false }
 
     /// Whether it needs me, and its collector knows how to set it aside.
     public var canBeSetAside: Bool { !wait.isEmpty && dependsOnMe }

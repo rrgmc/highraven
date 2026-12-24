@@ -14,6 +14,12 @@ import Testing
     private let categories = Categories(categories: [
         OwnCategory(id: 7, name: "Work", colour: "#4a7bd0"), OwnCategory(id: 2, name: "Home", colour: "#198754"),
     ])
+    /// Of names that no version knows.
+    private let levels = AttentionChoices(
+        levels: [
+            AttentionChoice(id: "loud", name: "Loud"), AttentionChoice(id: "usual", name: "Usual", isDefault: true),
+            AttentionChoice(id: "asleep", name: "Asleep"),
+        ], switches: [AttentionChoice(id: "starred", name: "Starred")])
     private var values: FilterValues { FilterValues(sessions: sessions, categories: categories) }
 
     private func texts(_ field: FilterField) -> [String] { values.values(of: field, in: SessionFilter()).map(\.value) }
@@ -33,7 +39,7 @@ import Testing
         let codex = changed(Session(id: "4")) { $0.agent = "codex" }
         #expect(FilterValues(sessions: sessions + [codex], categories: categories).offers(.agent, in: SessionFilter()))
         let nothing = FilterValues(sessions: [], categories: Categories())
-        #expect(FilterField.allCases.filter { !nothing.offers($0, in: SessionFilter()) } == [.agent])
+        #expect(FilterField.allCases.filter { !nothing.offers($0, in: SessionFilter()) } == [.attention, .switches, .agent])
     }
 
     @Test func aChosenValueThatNothingHasStaysAndIsMarked() {
@@ -55,7 +61,7 @@ import Testing
     }
 
     @Test func theTwoTabsHaveEveryField() {
-        #expect(FilterPart.state.fields == [.state, .status])
+        #expect(FilterPart.state.fields == [.state, .status, .attention, .switches])
         #expect(FilterPart.place.fields == [.category, .project, .machine, .account, .agent])
         for field in FilterField.allCases {
             let filter = changed(SessionFilter()) { $0.choose(field, "x", .not) }
@@ -120,16 +126,44 @@ import Testing
 
     @Test func eachLevelOffersWhatTheOuterOnesDoNotHave() {
         let outer: [GroupLevel] = [.category, .project, .machine]
-        #expect(outer.choices(at: 0) == GroupLevel.allCases)
-        #expect(outer.choices(at: 1) == [.project, .machine, .account, .status, .state, .agent])
+        #expect(outer.choices(at: 0, levels) == GroupLevel.allCases)
+        #expect(outer.choices(at: 1, levels) == [.project, .machine, .account, .status, .state, .attention, .agent])
         #expect(outer.with(.machine, at: 0) == [.machine, .project], "one from further in comes out")
         #expect(outer.with(.state, at: 3) == [.category, .project, .machine, .state])
         #expect(outer.with(.project, at: 1) == outer, "the same one again changes nothing")
         #expect(outer.with(nil, at: 1) == [.category])
         #expect(outer.with(nil, at: 0) == [])
         #expect(outer.level(at: 2) == .machine && outer.level(at: 3) == nil)
-        #expect([GroupLevel]().levelsOffered == 1 && outer.levelsOffered == 4)
-        #expect(GroupLevel.allCases.levelsOffered == GroupLevel.allCases.count)
+        #expect([GroupLevel]().levelsOffered(levels) == 1 && outer.levelsOffered(levels) == 4)
+        #expect(GroupLevel.allCases.levelsOffered(levels) == GroupLevel.allCases.count)
+    }
+
+    /// A collector that is too old has no levels.
+    @Test func theAttentionIsNoGroupWithoutLevels() {
+        let none = AttentionChoices()
+        let without = GroupLevel.allCases.filter { $0 != .attention }
+        #expect([GroupLevel]().choices(at: 0, none) == without)
+        #expect(without.levelsOffered(none) == without.count)
+        #expect(without.levelsOffered(levels) == without.count + 1)
+        // Chosen before, such as with another collector.
+        #expect([GroupLevel.attention].choices(at: 0, none) == GroupLevel.allCases)
+    }
+
+    @Test func theAttentionIsOfferedAsTheCollectorHasIt() {
+        #expect(!values.offers(.attention, in: SessionFilter()) && !values.offers(.switches, in: SessionFilter()))
+        let some = FilterValues(sessions: sessions, categories: categories, attention: levels)
+        #expect(some.offers(.attention, in: SessionFilter()) && some.offers(.switches, in: SessionFilter()))
+        // In the order of the list. The default one is that of the sessions that have none.
+        #expect(some.values(of: .attention, in: SessionFilter()).map(\.value) == ["loud", "", "asleep"])
+        let filter = changed(SessionFilter()) {
+            $0.attention.include = ["Asleep", "later_on"]
+            $0.switches.exclude = ["pinned"]
+        }
+        #expect(some.values(of: .attention, in: filter).last == FilterValue(value: "later_on", isGone: true))
+        #expect(filter.choice(of: .attention, "asleep") == .only)
+        // What the filter names can be let go of, whatever the collector has.
+        #expect(values.offers(.attention, in: filter) && values.offers(.switches, in: filter))
+        #expect(values.values(of: .switches, in: filter) == [FilterValue(value: "pinned", isGone: true)])
     }
 
     @Test func minutesAreAWholeNumber() {

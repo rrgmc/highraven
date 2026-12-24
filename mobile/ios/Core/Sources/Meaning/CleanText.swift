@@ -26,7 +26,7 @@ func trimmed(_ text: String) -> String {
     return end.map { String(start[...$0]) } ?? ""
 }
 
-private func withoutControls(_ text: String) -> String {
+func withoutControls(_ text: String) -> String {
     String(String.UnicodeScalarView(text.unicodeScalars.filter { !isControl($0) || isSpace($0) }))
 }
 
@@ -35,7 +35,7 @@ func isControl(_ character: Unicode.Scalar) -> Bool {
 }
 
 /// Runs of white space as one space, and none at the ends.
-private func oneLine(_ text: String) -> String {
+func oneLine(_ text: String) -> String {
     var line = String.UnicodeScalarView()
     for character in text.unicodeScalars {
         if !isSpace(character) {

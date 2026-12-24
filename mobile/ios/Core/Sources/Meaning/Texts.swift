@@ -116,6 +116,7 @@ public enum Texts {
             case "stuck": return "Notified: possibly stuck"
             case "ci_failed": return "Notified: CI failed"
             case "pr_merged": return "Notified: merged"
+            case "turn_finished": return "Notified: turn finished"
             default: return "Notified"
             }
         case .state:
@@ -283,6 +284,45 @@ public enum Texts {
         if day.adding(days: 1) == today { return "Yesterday" }
         let name = "\(days[day.weekday]) \(day.day) \(months[day.month - 1])"
         return day.year == today.year ? name : "\(name) \(day.year)"
+    }
+
+    /// "On Hold", of the ID of a level: of the default one for "", which a session has that I said nothing of.
+    public static func level(_ choices: AttentionChoices, _ id: String) -> String {
+        let name = choices.level(id)?.name ?? ""
+        if !name.isEmpty { return name }
+        return id.isEmpty ? "(no level)" : words(of: id)
+    }
+
+    public static func switchName(_ choices: AttentionChoices, _ id: String) -> String {
+        let name = choices.theSwitch(id)?.name ?? ""
+        return name.isEmpty ? words(of: id) : name
+    }
+
+    /// How long something has been so: "for 12 days". Empty when it is not known.
+    public static func lasting(_ since: Instant?, now: Instant) -> String {
+        guard let since else { return "" }
+        func several(_ count: Int, _ what: String) -> String { "for \(count) \(what)\(count == 1 ? "" : "s")" }
+        let seconds = since.seconds(to: now)
+        switch seconds {
+        case ..<minute: return "since just now"  // or a little in the future, by another computer's clock
+        case ..<hour: return several(seconds / minute, "minute")
+        case ..<day: return several(seconds / hour, "hour")
+        default: return several(seconds / day, "day")
+        }
+    }
+
+    /// "On Hold for 12 days: waits for the design team"
+    public static func attention(_ choices: AttentionChoices, _ attention: SessionAttention, now: Instant) -> String {
+        let level = [level(choices, attention.level), lasting(attention.since, now: now)]
+            .filter { !$0.isEmpty }.joined(separator: " ")
+        let note = oneLine(attention.note)
+        return note.isEmpty ? level : "\(level): \(note)"
+    }
+
+    /// "on_hold" as "On hold": better than nothing for one that the list does not have.
+    private static func words(of id: String) -> String {
+        let words = id.replacing("_", with: " ")
+        return words.prefix(1).uppercased() + words.dropFirst()
     }
 
     /// What a view of the hours counts, as the beginning of "Working, of all sessions together".

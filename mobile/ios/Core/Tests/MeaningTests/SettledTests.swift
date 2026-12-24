@@ -54,8 +54,11 @@ import Testing
         for kind in ["pr_blocked", "ready_to_merge", "pr_merged"] { #expect(!isSettled(kind, asks)) }
     }
 
-    @Test(arguments: ["pr_merged", "all_merged", "from_the_future"])
-    func whatOnlyHappenedStays(_ kind: String) { #expect(!isSettled(kind, session(.ended, .ended))) }
+    @Test(arguments: ["pr_merged", "all_merged", "turn_finished", "from_the_future"])
+    func whatOnlyHappenedStays(_ kind: String) {
+        #expect(!isSettled(kind, session(.ended, .ended)))
+        #expect(!isSettled(kind, session(.working, .working)))
+    }
 
     @Test func everyKindHasAHeading() {
         for kind in NoticeText.kinds { #expect(!NoticeText.heading(kind: kind).isEmpty) }

@@ -41,6 +41,8 @@ public struct SessionList: Hashable, Sendable {
         public var label: String
         /// Of a category; empty otherwise.
         public var colour: String
+        /// Of a level that the collector knows (`AttentionChoice.icon`); empty otherwise.
+        public var icon: String
         /// Of the groups down to it: its name in the settings' `collapsed` and `pinned`.
         public var path: String
         public var count: Int
@@ -51,17 +53,18 @@ public struct SessionList: Hashable, Sendable {
     }
 
     /// Which of the sessions show now, in which groups and in which order. The same rule as on the
-    /// desktop, which `tests/cases/view.json` compares. The categories give the groups my own order. The
-    /// search comes after the filter, and is never saved with a view.
+    /// desktop, which `tests/cases/view.json` compares. The categories give the groups my own order, and the
+    /// attention gives those by level their names and their order. The search comes after the filter, and is
+    /// never saved with a view.
     public init(
-        _ sessions: some Collection<Session>, categories: Categories, settings: SessionListSettings, now: Instant,
-        search: SessionSearch = SessionSearch()
+        _ sessions: some Collection<Session>, categories: Categories, attention: AttentionChoices = AttentionChoices(),
+        settings: SessionListSettings, now: Instant, search: SessionSearch = SessionSearch()
     ) {
         let shown = sessions.filter { settings.letsIn($0, now: now) && search.matches($0) }
         count = shown.count
         needsInput = shown.count(where: \.countsAsNeedingInput)
         differing = GroupLevel.differing(in: shown)
-        let groups = Groups(settings: settings, categories: categories)
+        let groups = Groups(settings: settings, categories: categories, attention: attention)
         rows = groups.rows(of: shown.ordered(by: settings, now: now), depth: 0, path: "")
     }
 }
@@ -83,7 +86,8 @@ extension SessionListSettings {
 extension [Session] {
     fileprivate func ordered(by settings: SessionListSettings, now: Instant) -> [Session] {
         // By a number or by a text, and each worked out once.
-        let parts = map { settings.needsInputFirst ? needsInputRank($0) : 0 }
+        // One that is out of the way comes after the others, in any order.
+        let parts = map { (settings.needsInputFirst ? 2 * needsInputRank($0) : 0) + ($0.isApart ? 1 : 0) }
         let keys = map { session -> (number: Int, letters: Letters) in
             let number =
                 switch settings.order {
@@ -107,19 +111,17 @@ extension [Session] {
 }
 
 extension Session {
-    /// Not one that I set aside.
-    fileprivate var countsAsNeedingInput: Bool { state == .needsInput && !isSetAside }
+    /// Not one that I set aside, or whose level leaves it out.
+    fileprivate var countsAsNeedingInput: Bool { state == .needsInput && !isLeftOut }
 }
 
 private func needsInputRank(_ session: Session) -> Int {
-    if session.state == .needsInput && session.isSetAside { return 2 }  // as a question that can wait
+    if session.state == .ended { return 5 }
+    if session.isApart { return 4 }
+    if session.state == .needsInput && session.isLeftOut { return 2 }  // as a question that can wait
     if session.mayNeedInput { return 1 }  // after what is certain
     if session.asksMeanwhile { return 2 }
-    return switch session.state {
-    case .needsInput: 0
-    case .ended: 4
-    default: 3
-    }
+    return session.state == .needsInput ? 0 : 3
 }
 
 private struct Groups {
@@ -127,9 +129,11 @@ private struct Groups {
     let collapsed: Set<String>
     let pinned: Set<String>
     let categoryRanks: [Int: Int]
+    let attention: AttentionChoices
 
-    init(settings: SessionListSettings, categories: Categories) {
+    init(settings: SessionListSettings, categories: Categories, attention: AttentionChoices) {
         self.settings = settings
+        self.attention = attention
         collapsed = Set(settings.collapsed)
         pinned = Set(settings.pinned)
         categoryRanks = Dictionary(
@@ -158,10 +162,13 @@ private struct Groups {
         // "project=example%2Fshop/machine=laptop"
         let path = (outer.isEmpty ? "" : outer + "/") + level.rawValue + "=" + percentEncoded(value)
         return SessionList.GroupRow(
-            depth: depth, level: level, value: value, label: level.label(of: members[0]),
-            colour: level == .category ? members[0].category.colour : "", path: path, count: members.count,
+            depth: depth, level: level, value: value, label: level.label(of: members[0], attention),
+            colour: level == .category ? members[0].category.colour : "",
+            icon: level == .attention || level == .status && members[0].isApart
+                ? attention.level(members[0].level)?.icon ?? "" : "",
+            path: path, count: members.count,
             needsInput: members.count(where: \.countsAsNeedingInput),
-            stuck: members.count { $0.isStuck && !$0.isSetAside },
+            stuck: members.count { $0.isStuck && !$0.isLeftOut },
             isCollapsed: collapsed.contains(path), isPinned: pinned.contains(path))
     }
 
@@ -170,8 +177,11 @@ private struct Groups {
         switch row.level {
         // Mine, then those that are not in my list, and Uncategorized last.
         case .category: member.category.id == 0 ? .max : categoryRanks[member.category.id] ?? .max - 1
-        case .status: member.status.kind.rank
+        // With room after each for a group that is no status: a level goes after what I set aside.
+        case .status: member.isApart ? 2 * StatusKind.setAside.rank + 1 : 2 * member.status.kind.rank
         case .state: member.state.asSeen.rank
+        // As in the menu.
+        case .attention: attention.index(ofLevel: member.level) ?? .max
         // One that needs input goes first, and the one without a name last.
         case .project, .machine, .account, .agent: (row.needsInput > 0 ? 0 : 2) + (row.value.isEmpty ? 1 : 0)
         }
@@ -185,21 +195,24 @@ extension GroupLevel {
         case .project: session.project
         case .machine: session.machine
         case .account: session.account
-        case .status: session.status.kind.rawValue
+        // No status has a name like that of a level.
+        case .status: session.isApart ? "attention:" + session.level : session.status.kind.rawValue
         case .state: session.state.asSeen.rawValue
+        case .attention: session.level
         case .agent: session.agent
         }
     }
 
-    fileprivate func label(of session: Session) -> String {
+    fileprivate func label(of session: Session, _ attention: AttentionChoices) -> String {
         let value = value(of: session)
         return switch self {
         case .category: value.isEmpty ? Texts.uncategorized : value
         case .project: value.isEmpty ? "(no project)" : value
         case .machine: value.isEmpty ? "(no machine)" : value
         case .account: value.isEmpty ? "(no account)" : value
-        case .status: Texts.status(session.status.kind)
+        case .status: session.isApart ? Texts.level(attention, session.level) : Texts.status(session.status.kind)
         case .state: Texts.state(session.state)
+        case .attention: Texts.level(attention, value)
         case .agent: Texts.agent(value)
         }
     }
