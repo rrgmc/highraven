@@ -345,7 +345,7 @@ HTTPS with JSON bodies, checked against the collector's [fingerprint](design.md#
 | `GET /accounts` | the accounts of all sessions, the last active first: `{"accounts": [{"id", "agent", "name", "places": [{"machine", "place"}]}]}` |
 | `PUT /accounts/{id}/name` | [its name](collector.md#accounts), `{"name": "work"}`, at most 64 characters; an empty one takes it away |
 | `GET`, `PUT /looks` | [how pills look](#looks): all of them, `{"looks": […]}`, and one of them to change |
-| `POST /usage`, `GET /usage` | planned (M13): [how much of each account's plan is used](#account-usage) |
+| `POST /usage`, `GET /usage` | [how much of each account's plan is used](#account-usage) |
 | `GET /activity?before=…&limit=…&filter=…&kind=…` | the feed, newest first, in pages of 100 (at most 1000), filtered by the collector. `kind` asks for one kind of entry only, such as `notice` |
 | `GET /hours?day=…&filter=…&count=…` | a day's digests with each hour's working times, [counted as the panel asks](#what-an-hour-counts) |
 | `GET /notices?since=…` | the notices of the last hour after that ID, oldest first, and the newest ID: `{"notices", "newest"}` |
@@ -501,7 +501,7 @@ How the pill of one agent, project, machine or account looks ([pills.md](pills.m
 
 ### Account usage
 
-Planned for [M13](milestones.md#m13-account-usage), not built yet. A **reading** is what an agent said once of one account's plan. It belongs to an account and not to a session, so it is no event: it is not in the log, and it changes no state.
+The collector takes and gives these. No watcher sends them yet, and no panel shows them ([M13](milestones.md#m13-account-usage)). A **reading** is what an agent said once of one account's plan. It belongs to an account and not to a session, so it is no event: it is not in the log, and it changes no state.
 
 ```jsonc
 {
@@ -737,7 +737,7 @@ Server-sent events:
 | `session` | one session, as `GET /sessions` gives it |
 | `categories` | all of them, as `GET /categories` gives them |
 | `looks` | all of them, as `GET /looks` gives them |
-| `usage` | planned (M13): as `GET /usage` gives it |
+| `usage` | as `GET /usage` gives it |
 | `activity` | empty: the feed has something new |
 | `forges` | the tokens that do not work now, as `GET /forges` gives them. Only when that changes |
 | `settings` | empty: [the shared settings](#settings) have changed. Not to a viewer |

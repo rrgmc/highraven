@@ -81,7 +81,7 @@ A watcher sends [an ID for the account](watcher.md#accounts) of a session, and t
 
 ## Account usage
 
-Planned for [M13](milestones.md#m13-account-usage), not built yet. The collector keeps [the readings](protocol.md#account-usage) that the watchers send, in a table `usage_readings`: the newest one of each account from each machine.
+The collector keeps [the readings](protocol.md#account-usage) that the watchers send, in a table `usage_readings`: the newest one of each account from each machine.
 
 - **One account on several machines is one entry.** The newest reading with limits counts while it is at most 30 minutes old. Otherwise the newest of all does, also one with a trouble. So a computer that cannot ask does not hide what another one just read.
 - **The ID says that it is the same account** for Claude alone. For Codex and Antigravity it [differs on each machine](watcher.md#accounts), so there each machine has an entry of its own. Entries with one name are not made into one: two accounts can have the same name.
