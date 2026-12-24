@@ -254,11 +254,18 @@ QString toolTipOf(const TagStatus &tag)
 
 constexpr int kBarWidth = 56;
 constexpr int kBarHeight = 5;
+constexpr int kRing = 10; // in the place of an icon
 
 // A symbol that stands for a label is a little larger than a dot beside one.
 int dotSize(const SymbolLook &look)
 {
     return look.state || look.status ? 10 : RowLine::kDot;
+}
+
+// A ring looks smaller than a dot.
+int ringSize(const SymbolLook &look)
+{
+    return dotSize(look) + 2;
 }
 
 // The bar, and the time left. Skipped checks get no segment, and a bar of nothing but them none.
@@ -511,8 +518,13 @@ Symbol SessionParts::statusSymbol(const Session &session)
     return texts::status(session) == texts::state(session) ? Symbol::Circle : Symbol::Square;
 }
 
+bool SessionParts::isBusy(const Session &session)
+{
+    return session.state == SessionState::Working && !session.stale && !session.stuck;
+}
+
 void SessionParts::addStatus(RowLine &line, const Session &session, Time now, AgentState state,
-                             const SymbolLook &look)
+                             const SymbolLook &look, bool isBusy)
 {
     const QString toolTip = statusToolTip(session, now);
     const Symbol symbol = statusSymbol(session);
@@ -522,14 +534,20 @@ void SessionParts::addStatus(RowLine &line, const Session &session, Time now, Ag
     const bool isAfterWorkAlone = state == AgentState::Dot || look.status;
     const auto addReported = [&] {
         const QColor reported = colourOf(session.state);
-        if (RowPart *part = isStateAlone ? line.dot(reported, Symbol::Circle, dotSize(look))
-                                         : line.badge(texts::state(session), reported))
+        if (RowPart *part = isStateAlone
+                                ? (isBusy ? line.busy(reported, ringSize(look))
+                                          : line.dot(reported, Symbol::Circle, dotSize(look)))
+                            : isBusy ? line.busyBadge(texts::state(session), reported)
+                                     : line.badge(texts::state(session), reported))
             part->toolTip = toolTip;
     };
     const auto addOwn = [&] {
         const QColor colour = statusColour(session);
-        if (RowPart *part = isAlone ? line.dot(colour, symbol, dotSize(look))
-                                    : line.badge(texts::status(session), colour)) {
+        const bool hasRing = isBusy && !saysMore; // the state's alone
+        if (RowPart *part = isAlone   ? (hasRing ? line.busy(colour, ringSize(look))
+                                                 : line.dot(colour, symbol, dotSize(look)))
+                            : hasRing ? line.busyBadge(texts::status(session), colour)
+                                      : line.badge(texts::status(session), colour)) {
             part->isGuess = session.mayNeedInput();
             part->isOutline = isAlone && part->isGuess; // broken, as a badge's is
             part->toolTip = toolTip;
@@ -645,6 +663,13 @@ QString SessionParts::askedInFull(const Needs &needs)
     for (const QString &option : needs.options)
         lines.append(u"• "_s + option);
     return lines.join(u'\n');
+}
+
+QString SessionParts::failureLine(const Session &session, Time now)
+{
+    return session.state == SessionState::Error && session.failure
+               ? failureText(*session.failure, now)
+               : QString();
 }
 
 QString SessionParts::whyItCanWait()
@@ -849,13 +874,20 @@ QString SessionParts::aboutReport(const Session &session, Time now)
 }
 
 void SessionParts::addProgress(RowLine &line, const Session &session, const ShownProgress &shown,
-                               Time now)
+                               Time now, bool isBusy)
 {
     const QString toolTip =
         shown.isReport ? reportToolTip(session, now) : tasksToolTip(session, now);
     const Look faint = Look::SmallFaint;
-    if (RowPart *icon = line.icon(icons::Icon::Tasks, faint))
+    if (isBusy && !shown.isOld && !shown.step.isEmpty()) {
+        const int around = line.iconSize() - kRing;
+        line.skip(around / 2);
+        if (RowPart *ring = line.busy(rowcolours::busy, kRing))
+            ring->toolTip = toolTip;
+        line.skip(around - around / 2);
+    } else if (RowPart *icon = line.icon(icons::Icon::Tasks, faint)) {
         icon->toolTip = toolTip;
+    }
     if (shown.percent) {
         if (RowPart *bar = line.shape(RowPart::Kind::Meter, kBarWidth, kBarHeight)) {
             bar->share = *shown.percent / 100.0;
@@ -968,6 +1000,8 @@ QString SessionParts::statusToolTip(const Session &session, Time now)
             !waits.isEmpty())
             lines[0] += u" · "_s + waits;
     }
+    if (const QString failure = failureLine(session, now); !failure.isEmpty())
+        lines[0] += u" · "_s + failure;
     const QString status = texts::status(session);
     const QString why = statusReason(session.status);
     if (const QString left = leftToolTip(session, now); !left.isEmpty())

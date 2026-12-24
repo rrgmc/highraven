@@ -40,6 +40,7 @@
 #include "ui/MainWindow.h"
 #include "ui/NotificationsButton.h"
 #include "ui/SettingsDialog.h"
+#include "ui/UpdateNotifier.h"
 #include "ui/dashboard/DashboardDialog.h"
 #include "ui/dashboard/DashboardFilterDialog.h"
 #include "ui/dashboard/DashboardPage.h"
@@ -104,16 +105,32 @@ using namespace highraven;
 namespace
 {
 
-// Keeps every window off the screen.
+// Keeps every window off the screen, and the user's key presses out of them: a window that is out
+// of sight can still have the keyboard, and a key that opens a menu there would wait for ever.
 class OffScreen : public QObject
 {
 protected:
     bool eventFilter(QObject *watched, QEvent *event) override
     {
-        auto *widget = event->type() == QEvent::Polish ? qobject_cast<QWidget *>(watched) : nullptr;
-        if (widget && widget->isWindow())
-            widget->setAttribute(Qt::WA_DontShowOnScreen);
-        return false;
+        switch (event->type()) {
+        case QEvent::Polish:
+            if (auto *widget = qobject_cast<QWidget *>(watched); widget && widget->isWindow())
+                widget->setAttribute(Qt::WA_DontShowOnScreen);
+            return false;
+        case QEvent::ShortcutOverride: // accepted, so that Qt looks for no shortcut either
+        case QEvent::KeyPress:
+        case QEvent::KeyRelease:
+            // The system's come to the QWindow first. QTest::keyClicks gives its own to the widget,
+            // and marks them as spontaneous too.
+            if (!watched->isWindowType())
+                return false;
+            event->accept();
+            return true;
+        case QEvent::InputMethod: // a composed letter, which goes straight to the widget
+            return true;
+        default:
+            return false;
+        }
     }
 };
 
@@ -340,6 +357,33 @@ struct Pictures {
             settings.showPage("dock");
             take(settings, "settings-dock");
         }
+        {
+            const QString manifest = data.filePath("update.json");
+            QFile file(manifest);
+            if (!file.open(QIODevice::WriteOnly))
+                qFatal("No manifest");
+            file.write(R"({"schema": 1, "version": "999.1.0", "url": "https://example.com/r",
+                "notes": "### Added\n\n- A list can show the machine first.\n- **File > Settings…** has more.",
+                "assets": {"macos": {"url": "https://example.com/a.pkg"}}})");
+            file.close();
+            UpdateNotifier updates({.file = data.filePath("updates.json"),
+                                    .isOn = [] { return true; },
+                                    .manifest = QUrl::fromLocalFile(manifest),
+                                    .platform = shared::update_check::Platform{"macos", "aarch64"}},
+                                   &window);
+            updates.checkNow();
+            QMessageBox *notice = nullptr;
+            while (!(notice = window.findChild<QMessageBox *>("updateNotice")))
+                QCoreApplication::processEvents(QEventLoop::WaitForMoreEvents);
+            take(*notice, "update");
+            const auto buttons = notice->buttons();
+            for (QAbstractButton *button : buttons) {
+                if (notice->buttonRole(button) == QMessageBox::ActionRole)
+                    button->click();
+            }
+            take(*notice, "update-notes");
+            notice->close();
+        }
 
         store.setDetails(first, "Work", "#3b82f6");
         window.newDashboard();
@@ -442,15 +486,20 @@ struct Pictures {
         panels.data.start();
         window.start();
         wait([&] { return panels.data.isLive(); });
-        for (const SessionPointer &known : panels.data.sessions().values()) {
-            Session session = samples::withForge(known->session, currentTime());
-            // Its details have the button that opens it, with a menu where the app is installed.
-            if (session.id == "claude:release") {
-                session.open.web = "https://claude.ai/code/session_01AB";
-                session.open.app = "claude://claude.ai/code/session_01AB";
+        // Only the UI knows these: whatever loads the sessions again takes them away.
+        const auto addForges = [&panels] {
+            for (const SessionPointer &known : panels.data.sessions().values()) {
+                Session session = samples::withForge(known->session, currentTime());
+                // Its details have the button that opens it, with a menu where the app is
+                // installed.
+                if (session.id == "claude:release") {
+                    session.open.web = "https://claude.ai/code/session_01AB";
+                    session.open.app = "claude://claude.ai/code/session_01AB";
+                }
+                panels.data.put(session);
             }
-            panels.data.put(session);
-        }
+        };
+        addForges();
         auto *list = window.findChild<RowListView *>("sessionList");
         wait([&] { return list->model()->rowCount() > 10; });
         wait([&] {
@@ -458,6 +507,7 @@ struct Pictures {
             return feed && feed->model()->rowCount() > 10;
         });
         take(window, "sessions");
+        coloursAndDetails(window);
         PillLooks looks;
         for (const SessionPointer &known : panels.data.sessions().values()) {
             const Session &of = known->session;
@@ -487,6 +537,12 @@ struct Pictures {
             picker.show();
             take(picker, "icon-picker");
         }
+        // The pills' window loaded the archived sessions too, and so all of them again.
+        wait([&] {
+            const SessionPointer checkout = panels.data.sessions().value("claude:checkout");
+            return checkout && checkout->session.forge.isEmpty();
+        });
+        addForges();
         for (const ChosenLook &chosen : looks.all())
             server.board->setLook({chosen.field, chosen.value, {}});
         wait([&] { return panels.data.looks().isEmpty(); });
@@ -598,6 +654,9 @@ struct Pictures {
         take(form, "filter-form-place");
         tabs->setCurrentIndex(2);
         take(form, "filter-form-view");
+        tabs->setCurrentIndex(3);
+        form.findChild<QComboBox *>("groupColouring")->setCurrentIndex(1);
+        take(form, "filter-form-colours");
         tabs->setCurrentIndex(0);
         form.resize(380, 620);
         take(form, "filter-form-narrow");
@@ -787,6 +846,31 @@ struct Pictures {
 
     // A list of tasks that is fresh, old, and may be out of date after a compaction, in the details
     // window and in the session list.
+    // The backgrounds of the rows, and the details beside the list and over it.
+    void coloursAndDetails(MainWindow &window) const
+    {
+        auto *panel = window.findChild<SessionListPanel *>();
+        const QJsonObject original = panel->settings();
+        const QSize size = window.size();
+        window.resize(1700, 950);
+        panel->setSettings(
+            {{"group", QJsonArray{"project"}}, {"order", "title"}, {"group_colouring", "each"}});
+        take(window, "sessions-colours");
+        panel->setSettings({{"group", QJsonArray{"project"}},
+                            {"order", "title"},
+                            {"group_colouring", "one"},
+                            {"group_colour", "#8b5cf6"},
+                            {"stripes", true},
+                            {"details_beside", true}});
+        panel->showSession("claude:checkout");
+        take(window, "sessions-details-beside");
+        window.resize(900, 700);
+        take(window, "sessions-details-over");
+        panel->setSettings(original);
+        window.resize(size);
+        settle();
+    }
+
     void tasks(MainWindow &window, testing::RealPanels &panels) const
     {
         const QString id = QStringLiteral("claude:prices");
@@ -1369,6 +1453,8 @@ struct Pictures {
 
 int main(int argc, char *argv[])
 {
+    // On macOS: stay in the background, so that the user's program keeps the keyboard.
+    qputenv("QT_MAC_DISABLE_FOREGROUND_APPLICATION_TRANSFORM", "1");
     QApplication application(argc, argv);
     if (argc != 2) {
         qWarning("usage: highraven_pictures <folder>");

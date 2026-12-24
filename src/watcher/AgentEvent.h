@@ -80,10 +80,13 @@ struct AgentEvent {
     bool remoteInTranscript = false;
     bool reviewInTranscript = false;
     bool failureInTranscript = false;
+    // The same for why this TurnError happened. Its Event::failure is what the hook says of it.
+    bool failureReasonInTranscript = false;
     // TurnEnd: the whole last reply is in the transcript, not in `reply`.
     bool replyInTranscript = false;
     // Where the agent does not say that a turn was broken off, for BrokenTurns: how many steps the
-    // transcript had when the turn went on, and which one a tool's start is. -1 is not said.
+    // transcript had when the turn went on, and which one a tool's start is. -1 is not said. Where
+    // the steps have no numbers, the time in ms takes their place (TranscriptStep).
     qint64 knownSteps = -1;
     qint64 callStep = -1;
     // The same for an approval and for the end of the call that it was about, where the agent can

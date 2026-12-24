@@ -25,38 +25,65 @@ struct NowPage: View {
             }
             // A card does not move under the finger, and neither does what it says.
             let shown = held.take(newest, isHeld: touch.isOn)
-            KeptScroll(name: Place.now.rawValue, look: look, touch: touch) { rows(shown, moment) }
+            KeptScroll(name: Place.now.rawValue, look: look, touch: touch) {
+                if shown.dependOnMe.isEmpty {
+                    NothingDepends(
+                        state: state, search: search, zone: moment.zone,
+                        hasOthers: !shown.working.isEmpty || !shown.toFinish.isEmpty || !shown.idle.isEmpty
+                    )
+                    .id("h:none")
+                }
+                NowRows(
+                    shown: shown, openTexts: shown.dependOnMe.map { $0.openText(among: state.data.sessions) },
+                    moment: moment, isSearching: !search.isEmpty, selected: selected, look: look)
+            }
         }
     }
+}
 
-    @ViewBuilder
-    private func rows(_ shown: NowList, _ moment: Moment) -> some View {
-        if shown.dependOnMe.isEmpty {
-            NothingDepends(
-                state: state, search: search, zone: moment.zone,
-                hasOthers: !shown.working.isEmpty || !shown.idle.isEmpty
-            )
-            .id("h:none")
-        } else {
+/// Is drawn again only when something in it is another one, and then only the rows that are.
+private struct NowRows: View, Equatable {
+    let shown: NowList
+    /// Of the cards.
+    let openTexts: [String]
+    let moment: Moment
+    let isSearching: Bool
+    let selected: String?
+    let look: BoardLook
+
+    nonisolated static func == (one: Self, other: Self) -> Bool {
+        one.shown == other.shown && one.openTexts == other.openTexts && one.moment == other.moment
+            && one.isSearching == other.isSearching && one.selected == other.selected && one.look === other.look
+    }
+
+    var body: some View {
+        let _ = drawn("list")
+        if !shown.dependOnMe.isEmpty {
             SectionTitle(counted(shown.dependOnMe.count, "depends on you", "depend on you"), isLarge: true)
                 .id("h:mine")
-            ForEach(shown.dependOnMe, id: \.rowId) { session in
+            ForEach(Array(zip(shown.dependOnMe, openTexts)), id: \.0.rowId) { session, openText in
                 SessionCard(
-                    session: session, openText: session.openText(among: state.data.sessions), moment: moment,
-                    isSelected: session.id == selected)
+                    session: session, openText: openText, moment: moment, isSelected: session.id == selected)
             }
         }
         if !shown.working.isEmpty {
             SectionTitle("Working and waiting: \(shown.working.count)").id("h:working")
             ForEach(shown.working, id: \.rowId) { session in
                 ShortRow(
-                    session: session, text: session.workingText(moment), isSelected: session.id == selected)
+                    session: session, text: session.workingText(moment),
+                    spoken: session.progressAtWork?.spoken(moment), isSelected: session.id == selected)
+            }
+        }
+        if !shown.toFinish.isEmpty {
+            SectionTitle("Left to finish: \(shown.toFinish.count)").id("h:finish")
+            ForEach(shown.toFinish, id: \.rowId) { session in
+                ShortRow(session: session, text: session.finishText(moment), isSelected: session.id == selected)
             }
         }
         if !shown.idle.isEmpty {
             // What was searched for is not hidden.
-            let isUnfolded = look.showsIdle || !search.isEmpty
-            IdleTitle(count: shown.idle.count, isUnfolded: isUnfolded, canFold: search.isEmpty) {
+            let isUnfolded = look.showsIdle || isSearching
+            IdleTitle(count: shown.idle.count, isUnfolded: isUnfolded, canFold: !isSearching) {
                 look.showsIdle.toggle()
             }
             .id("h:idle")
@@ -77,15 +104,19 @@ extension Session {
 struct SectionTitle: View {
     let text: String
     var isLarge = false
+    /// When the text is not one to read aloud.
+    var spoken: String?
 
-    init(_ text: String, isLarge: Bool = false) {
+    init(_ text: String, isLarge: Bool = false, spoken: String? = nil) {
         self.text = text
         self.isLarge = isLarge
+        self.spoken = spoken
     }
 
     var body: some View {
         Text(text)
             .font(isLarge ? .title2.bold() : .headline)
+            .accessibilityLabel(spoken ?? text)
             .accessibilityAddTraits(.isHeader)
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 16)
@@ -137,13 +168,14 @@ private struct NothingDepends: View {
     }
 }
 
-private struct SessionCard: View {
+private struct SessionCard: View, Equatable {
     let session: Session
     let openText: String
     let moment: Moment
     let isSelected: Bool
 
     var body: some View {
+        let _ = drawn("card")
         VStack(alignment: .leading, spacing: 0) {
             SessionButton(session: session, isSelected: isSelected) { about.padding(16) }
             buttons
@@ -208,18 +240,21 @@ struct LinkButton: View {
     }
 }
 
-private struct ShortRow: View {
+private struct ShortRow: View, Equatable {
     let session: Session
     let text: String
+    /// When the text is not one to read aloud.
+    var spoken: String?
     let isSelected: Bool
 
     var body: some View {
+        let _ = drawn("short row")
         SessionButton(session: session, isSelected: isSelected) {
             HStack(spacing: 12) {
                 Dot(Tone(session).mark, isSquare: session.isStatusItsOwn)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(session.shownTitle).atMost(2)
-                    if !text.isEmpty { Text(text).quiet(lines: 2) }
+                    if !text.isEmpty { Text(text).quiet(lines: 2).accessibilityLabel(spoken ?? text) }
                     if let after = session.statusAfterWork { AfterWorkBadge(status: after) }
                 }
             }

@@ -3,6 +3,8 @@ import SwiftUI
 
 @main
 struct HighRavenApp: App {
+    init() { SystemNotices.shared.start() }
+
     var body: some Scene {
         WindowGroup {
             #if DEBUG
@@ -27,11 +29,17 @@ private struct Root: View {
             )
         )
         .sheet(item: $model.sheet, onDismiss: model.sheetClosed) { PairingSheet(model: model, start: $0) }
-        // One sheet at a time: a link can ask for pairing while the page of a menu is open.
-        .onChange(of: model.sheet) { if model.sheet != nil { model.parts.menu.close() } }
+        // One sheet at a time: a link can ask for pairing while a page of the board is open.
+        .onChange(of: model.sheet) { if model.sheet != nil { model.parts.closePages() } }
         .says($model.message, isHere: model.sheet == nil)
+        .modifier(
+            UpdateNotice(
+                state: model.updates.state, isHere: model.showsOnlyTheBoard, open: model.openPage(of:),
+                dismiss: model.updates.dismiss)
+        )
         .onOpenURL(perform: model.open)
         .onChange(of: phase, initial: true) { model.phaseChanged(to: phase) }
         .task { await model.followTheNetwork() }
+        .task { await model.followNotices() }
     }
 }

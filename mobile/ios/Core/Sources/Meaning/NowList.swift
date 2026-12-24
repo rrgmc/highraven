@@ -9,6 +9,8 @@ public struct NowList: Hashable, Sendable {
     public var dependOnMe: [Session]
     /// At work first, then what waits for a merge queue, checks or a review.
     public var working: [Session]
+    /// Stopped, with a pull request that is blocked or ready to merge, or work that has none.
+    public var toFinish: [Session]
     /// Also one with a draft or a pull request without checks, or of which nothing is known yet.
     public var idle: [Session]
 
@@ -18,6 +20,7 @@ public struct NowList: Hashable, Sendable {
         dependOnMe = shown.filter(\.dependsOnMe).longestFirst(by: \.cardRank)
         working = others.filter { $0.status.kind == .working || $0.status.kind == .waiting }
             .longestFirst { $0.status.kind == .waiting ? 1 : 0 }
+        toFinish = others.filter { $0.finishRank != nil }.longestFirst { $0.finishRank ?? 0 }
         idle = others.filter { [.idle, .yourTurn, .unknown].contains($0.status.kind) }
             .sorted { ($1.stateSince.orOldest, $0.id) < ($0.stateSince.orOldest, $1.id) }
     }
@@ -33,12 +36,16 @@ extension Session {
     fileprivate var cardRank: Int {
         // It asks something that is certain, or its turn failed.
         if status.kind == .needsYou && !mayNeedInput { return 0 }
-        if isStuck { return 1 }
-        return switch status.kind {
-        case .needsYou: 2
-        case .pullBlocked: 3
-        case .readyToMerge: 4
-        default: 5
+        return isStuck ? 1 : 2
+    }
+
+    /// Nil for one with nothing left to finish.
+    fileprivate var finishRank: Int? {
+        switch status.kind {
+        case .pullBlocked: 0
+        case .readyToMerge: 1
+        case .notLanded: 2
+        default: nil
         }
     }
 }

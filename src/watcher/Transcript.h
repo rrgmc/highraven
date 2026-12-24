@@ -1,5 +1,6 @@
 #pragma once
 
+#include "protocol/Failure.h"
 #include "watcher/FormatCheck.h"
 
 #include <QByteArray>
@@ -52,8 +53,9 @@ struct TranscriptRead {
     std::optional<QString> remoteSession;
     // Whether the last turn that began has a model, and not me, answer its approvals.
     std::optional<bool> reviewed;
-    QString failedTurn; // the last new one that ended with an error
-    QString reply;      // the last one, when the turn can end with it: only for this machine
+    QString failedTurn;             // the last new one that ended with an error
+    std::optional<Failure> failure; // why the last new one that failed did, when it is known
+    QString reply; // the last one, when the turn can end with it: only for this machine
     bool anyReply = false;
     FormatCheck check;      // of the new lines
     bool restarted = false; // the file had become shorter, so it was read from its start
@@ -65,7 +67,7 @@ enum class TranscriptKind {
     Subagent
 };
 
-// A step of a transcript whose agent numbers them.
+// A step of a transcript, by its number, or by its time in ms where the agent does not number them.
 struct TranscriptStep {
     enum class End {
         BrokenOff, // by me
@@ -74,6 +76,7 @@ struct TranscriptStep {
     };
     qint64 number = 0;
     End end = End::Other;
+    QDateTime written = {}; // when the line says so itself
 };
 
 // How one agent writes its transcripts.
@@ -85,6 +88,8 @@ struct TranscriptFormat {
     // The step that a whole line is, or null for an agent whose hooks say when a turn is broken
     // off.
     std::optional<TranscriptStep> (*stepOf)(const QByteArray &line) = nullptr;
+    // The agent writes lines of other kinds behind its steps, so the last step can be further back.
+    bool stepsAreBetweenOthers = false;
 };
 
 // The last line of a transcript, and when it was written.

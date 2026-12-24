@@ -238,10 +238,10 @@ Both may decide that the same session needs me.
 ### Dashboards
 
 - The window is a **row of tabs**, one per dashboard, right over the current dashboard and under the [toolbar](#the-toolbar). There is no tree on the left.
-- The tab row works as Mirante's does: `+` makes an empty dashboard with editing on; tabs are dragged to reorder; a dashboard can have a colour, shown as a dot on its tab. Closing a tab does not delete the dashboard: the dashboard list at the end of the row opens it again, and is the only place that deletes one.
+- The tab row works as Mirante's does: `+` makes an empty dashboard with editing on; tabs are dragged to reorder; a dashboard can have a colour, shown as a dot on its tab. Closing a tab asks first, since its button is easily hit by accident. The question has a box **Do not ask again**, and **File > Settings…** turns it on again. Closing a tab does not delete the dashboard: the dashboard list at the end of the row opens it again, and is the only place that deletes one.
 - **Tabs that do not all fit** have arrows, and beside them a button that lists all of them, with the current one ticked. The mouse wheel and a touchpad scroll them, a tab for each notch, and never change the current one: left to itself Qt changes it, or on macOS does nothing. The tabs inside a dashboard and those of the settings windows do the same (`TabWheel` and `TabList` in `src/dialogs`).
 - "Detach into Window" moves a dashboard to a window of its own, and closing that window puts it back. Closing the main window ends the program, unless it [hides to the tray](#hiding-to-the-tray); the dashboards that were detached then are detached again at the next start.
-- **The bell,** at the end of the row beside the collector's button, opens the last notifications in a list under it: the [Notifications panel](#panel-types) with no filter, for a look without giving it a place. One click on a line opens the session and closes the list. It asks the collector for nothing while it is closed.
+- **The bell,** at the end of the row beside the collector's button, opens the last notifications in a list under it: the [Notifications panel](#panel-types) with no filter, for a look without giving it a place. One click on a line goes to the session, [as a click on a notification does](#a-click-on-a-notification), and closes the list. It asks the collector for nothing while it is closed.
 - The first start makes one dashboard: sessions on the left, and Activity and Hours as tabs on the right. Notifications are a click away under the bell, so it gives them no panel. "New Standard Dashboard", in the Dashboard menu and in the menu of the tab row, makes another one like it, locked as that one is.
 - **"Duplicate Dashboard",** in the same two menus and in the dashboard list, makes a copy and opens it in the tab beside the original, locked: "Work 2" after "Work". It has the layout, the filter, the colour and the panels' settings, so that it looks the same. Its panels are its own: what changes in one dashboard does not change in the other.
 
@@ -276,11 +276,11 @@ Over the tabs, every window has a row for the whole program: **Pause Updates** (
 
 ### One UI
 
-One UI runs per user and data folder. A second start asks the first one to show its window, over a local socket that only the user can open, and ends. A message is one line of JSON, such as `{"do":"show"}`. `{"do":"openSession","id":"..."}` opens a session's [details window](#session-details), also while the UI is still connecting: a clicked notification sends it. On Windows the click starts the UI with the session's address, `highraven:session/<id>`, which it hands to the one that runs. On Windows the caller must let the UI's process take the keyboard before it asks, and has its process ID from Windows. The UI speaks first and says its process ID too, for programs of 1.0.0 and before.
+One UI runs per user and data folder. A second start asks the first one to show its window, over a local socket that only the user can open, and ends. A message is one line of JSON, such as `{"do":"show"}`. `{"do":"openSession","id":"..."}` goes to a session, [as a click on a notification does](#a-click-on-a-notification), also while the UI is still connecting: a clicked notification sends it. On Windows the click starts the UI with the session's address, `highraven:session/<id>`, which it hands to the one that runs. On Windows the caller must let the UI's process take the keyboard before it asks, and has its process ID from Windows. The UI speaks first and says its process ID too, for programs of 1.0.0 and before.
 
 ### Hiding to the tray
 
-**File > Settings…** has four choices for this, beside [the symbols of the lists](#a-sessions-line). Only the first is on at first, as [the notifications](#notifications) need the program to run. The first three, and the two for the symbols, are kept in `ui/config.json`, and starting at sign-in is kept by the system (the per-user `Run` key on Windows, a LaunchAgent on macOS, an XDG autostart file on Linux), so changes made in the system's settings show here (`ui/config.json` also takes an optional `"ecapplog"` setting — off by default; `true`, `"host:port"`, or `{"enabled": true, "address": "127.0.0.1", "port": 13991, "app": "highraven"}` — which **Settings…** preserves):
+**File > Settings…** has four choices for this, beside [a key of its own](#the-next-session-that-needs-you) and [the symbols of the lists](#a-sessions-line). Only the first is on at first, as [the notifications](#notifications) need the program to run. The first three, and the two for the symbols, are kept in `ui/config.json`, and starting at sign-in is kept by the system (the per-user `Run` key on Windows, a LaunchAgent on macOS, an XDG autostart file on Linux), so changes made in the system's settings show here (`ui/config.json` also takes an optional `"ecapplog"` setting — off by default; `true`, `"host:port"`, or `{"enabled": true, "address": "127.0.0.1", "port": 13991, "app": "highraven"}` — which **Settings…** preserves):
 
 - **Closing the window keeps High Raven in the tray.** The detached dashboards and the details windows hide with it, and come back with it. Quit still ends the program.
 - **Minimising the window moves it to the tray.** Only that window: a detached dashboard may be there to stay in sight on another monitor. On Windows it hides instead of being minimised ([why](platforms.md#from-the-qt-6-guide)), so minimising all windows at once (Win+D, Win+M) leaves it in the taskbar.
@@ -296,6 +296,16 @@ And what follows from them:
 - **On macOS the app leaves the Dock** while everything is hidden. Opening it again from the Finder shows it.
 - **On macOS the main window comes to the Space that the user looks at** whenever the app is activated, also by a click on its Dock icon. macOS would otherwise switch to the window's Space. It is so from the start of the app.
 
+### The next session that needs you
+
+**File > Settings…** can also have a key that goes to the next session that needs you, from any program (Windows and macOS). There is no default, and the rules for the key are those of [the one that shows or hides the app](#hiding-to-the-tray). It is kept as `nextKey` in `ui/config.json`.
+
+- **Which:** the sessions that [depend on me](milestones.md#depends-on-me-or-not): those that need input or failed, and possibly stuck ones. Not archived or stale ones.
+- **The order:** the longest wait first. Each press goes to the next one, and after the last it starts again. A session that was answered and asks again comes once more, in its turn. One with [a limit](protocol.md#why-a-turn-failed) that is not over yet comes last, as there is nothing to do there.
+- **Where it opens:** as with [a middle click](#opening-a-session-in-its-own-app): in its agent's app, else its terminal, and never the browser. With neither, its details window opens.
+- **When none waits** it shows High Raven.
+- **It needs no icon in the tray,** as it hides nothing. While the app is hidden, it stays so when the session opens somewhere else.
+
 ### The numbers on the Dock icon
 
 On macOS the icon in the Dock can have two numbers, one at each upper corner. **File > Settings… > Dock Icon** turns each on or off, and gives each a [filter](#panel-settings) of its own.
@@ -306,6 +316,18 @@ On macOS the icon in the Dock can have two numbers, one at each upper corner. **
 - **With no collector reachable they stay as they were,** as the panels do.
 - They are kept in `ui/config.json`, under `dock`. While the app is hidden it has no icon in the Dock, and so no numbers.
 - Both are drawn by us, and look like the system's badge ([why](platforms.md#macos-numbers-on-the-dock-icon)).
+
+### Updates
+
+High Raven tells when a newer version is out. It only tells: the user downloads and installs it. The collector asks nothing, so a computer with the collector alone is not told.
+
+- **Each release carries `update.json`,** with its version, its notes and the file for each system. `release.yml` attaches it, and the apps read the one of the latest release from GitHub. Prereleases are never the latest.
+- **It asks once a day at most,** at first 10 seconds after the start. A check that fails is silent, and is tried again within 6 hours. **File > Settings… > Check for updates once a day** turns it off.
+- **Help > Check for Updates…** asks at once and always answers, also when nothing is newer or the check failed.
+- **The notice has Download,** which opens the file for this system in the browser, or else the page of the release. **Skip This Version** ends the notices for that version, and **Later** lets it come again after a day. The details have the release's notes.
+- **It never interrupts from the tray:** a version found while the window is hidden or minimised waits until the window shows.
+- The setting is `checkForUpdates` in `ui/config.json`. The last check and the skipped version are in `ui/updates.json`.
+- The desktop's check is `UpdateNotifier` in `src/ui`, over the client `update-check` that the author's apps share (`cmake/HighRavenShared.cmake`). The Android and iOS apps have [their own](mobile.md#updates).
 
 ### Panels and layout
 
@@ -338,6 +360,7 @@ The lock protects only the layout: a panel's filter, grouping and order can be c
   - **State:** state, status and age, the switch for archived sessions, and "Follow the dashboard's filter too".
   - **Project and machine:** category, project, machine, account and agent.
   - **View:** the groups, the order and what a line shows. The other panels have their columns there.
+  - **Colours and details:** the [colours of the rows](#the-colours-of-the-rows), and the switch for [the details beside the list](#the-details-beside-the-list). Only the session list has it.
   - **Time:** what the hours count, in their panel alone.
 - **The row of tabs is a tinted track** as wide as the cards, shared by all tabs (`AppStyle::setFormTabs`). Without it the tabs that are not in front read as plain text. The Settings windows of both apps have the same, and so do the tab groups in a dashboard, whose tabs keep their own width: the empty part of the bar drags the group. The dashboards' own tabs have none.
 - **A tab of the filter is marked** with a funnel while something is chosen in it. **Clear Filter** clears both. The window is as high as its highest tab needs, so it keeps its size from one to the other.
@@ -382,6 +405,7 @@ The lock protects only the layout: a panel's filter, grouping and order can be c
 - **What an agent cannot report** is a dash in its column, with the reason in the tooltip, such as "No context window from Antigravity". An empty place means that there is no number yet.
 - **Each line under the title starts with an icon** that says what it is about: a "?" in a circle for a question, a list with a tick for the step, a paragraph for the summary, and a branch for a repository. They are faint, but for the question's, and stand in one column. The line of a narrow panel with the pills and the numbers has none of its own.
 - **The question,** under the title, when the session waits on one, then the names of its answers where there is room. "(1 of 3)" says that more are asked at once. The tooltip and the details list every answer. A plan reads "Plan to approve".
+- **Why it failed,** in the same place, with a "!" in a red circle, when [the agent says](protocol.md#why-a-turn-failed): "5-hour limit, resets at 07:00", and "over since 07:00" once it can go on.
 - **How far it is,** under the title, while it works and its agent keeps a [list of tasks](protocol.md#fields-by-type): a bar with the share that is done ("66%"), how many are done ("4/6"), the step in progress, and for how long. The whole list is in the tooltip, with how long ago the agent last changed it ("Updated 3 h ago"): the line has no room for it, and the step's own time says much the same. It takes the place of the summary, since it says more of a session at work. One that stopped before its list was done, or with steps that failed, has "2/4" beside its title instead.
 - **What it says of its progress,** in the same place, when it was asked with [`/highraven-progress`](watcher.md#on-demand): the bar, the count, what it works on and how old the report is, each only when the session said it. [The newer of the two](protocol.md#progress) shows. "~60%" is the agent's own guess. The tooltip has the goal, the next step and the checklist. The summary stays under it. A report from before the last prompt is greyed.
 - **A list that [may be out of date](protocol.md#how-old-a-list-of-tasks-is),** as the context was compacted after its last change, has the bar, the count and the step greyed, and "out of date?" in place of how long the step goes on, with the reason in the tooltip. The "2/4" beside the title says it in its tooltip. The list is not hidden: most of it is still true, and the agent may go on with it.
@@ -408,15 +432,39 @@ These lists have a line for everything that happened, so each line is quiet: pil
 - **The project** is a dim text in a column, without its owner. The machine and the account are in the title's tooltip, and have a column when the panel's settings say so (**Show the machine**, **Show the account**; the digest behind Hours has no account).
 - **One line high at every width**, and one more for a summary, or for the question or the reason of a notice. A narrow panel leaves out the last column first and the project last, then how long the turn took, and then cuts the title.
 
+- **What is at work turns.** While a session works, the dot of its state is a small ring that turns, and so is the icon of the step it works on, in the list and in its details. A turn takes 1.6 s, and all rings turn together, so that several are as calm as one. A session that may be stuck, or that nothing was heard of for long, has the dot, and so has every session while the collector does not answer. Where the system is set to less motion, the rings stand still. Only the rows whose rings are in sight are drawn again: with two such rows that takes about 2 ms, 12 times a second.
+
+### The colours of the rows
+
+All of these are backgrounds, faint enough for the text and the badges on them:
+
+- **The last active session of each group** has a pale cyan background, on at first. It shows only in a list that is not sorted by last activity, where it would always be the first, and in groups of two or more. The tooltip of its age says what the colour means.
+- **Stripes** shade every other session, off at first. They start again in each group. The highlight goes before them.
+- **Group rows** have no colour at first. A list can give all of them one, or another one to each. A category, a status and a state then have their own colour. The other groups get the one of twelve that the fewest have, and keep it.
+- **A group's own colour** is in its menu, under **Group Colour**. It goes before what the list says, and shows in every list of this computer. Both kinds are in `ui/config.json`, not in the dashboard and not on the collector, so an exported dashboard has none of them.
+
+### The details beside the list
+
+With **One click shows the details beside the list**, off at first, a click on a session shows [its details](#session-details) at the right of the list, inside of the panel. The next click, or the arrow keys, show those of another session.
+
+- **To close them:** the cross over them, or Esc. The button beside it moves them to a window.
+- **A double click opens the window,** as without the setting.
+- **In a panel narrower than 720 pixels** they cover the list until they are closed. They come a moment after the click there, once it cannot become a double click.
+- **Their width** is saved with the panel, as a share of it.
+
+### A click on a notification
+
+It selects the session in a session list, and brings that list to the front. It looks in the dashboard in front first, then in the dashboards in windows of their own, then in the other tabs. There it goes before the others to a list that is in sight, opens the tab that the list is in, and opens the session's group when it is closed. A list with the details beside it shows them. When no list lets the session in, its details window opens. A click that starts the program waits up to 5 s for the sessions first.
+
 ### Session details
 
-A double click on a session, or a click on a notification, opens its **details window**: the timeline, the list of tasks, the summary, repositories, pull requests and checks, tokens, and working time. There is one window per session; opening it again brings it to the front. No dashboard changes.
+A double click on a session opens its **details window**: the timeline, the list of tasks, the summary, repositories, pull requests and checks, tokens, and working time. There is one window per session; opening it again brings it to the front. No dashboard changes.
 
 - **The header** has the title, the status with its reason, the state and since when, the category, the project, machine and account as pills, and the commands: open it, set its category, archive it.
 - **Under it** are cards on the left, and the timeline on the right. A section with nothing to say is left out. In a narrow window the timeline goes below.
 - **The timeline** is newest first, with a dot in the state's colour for each change and how long that state lasted. An outlined dot is a guess, or something that changed no state, such as a notice. It leaves out what the state was before, which the line below says; that stays in the tooltip.
 - **The progress** is all that the session [reported last](protocol.md#progress): a bar, the count, the goal, what it works on, what comes next and its checklist, with how old it is, and whether it was asked something else since.
-- **The tasks** are those that the agent lists itself, as they stand: a tick for each that is done, a dot in the colour of "working" for the step in progress, with how long it goes on, a red cross for one that failed, and a ring for what is still to do. Under them is how long ago the agent last changed the list, "Updated 3 h ago", with the moment in the tooltip. A list that [may be out of date](protocol.md#how-old-a-list-of-tasks-is) is greyed, ticks and dots too, and the line under it says why: "Out of date? It was not updated after the context was compacted at 14:02. Updated 3 h ago." It stays so for a session that ended.
+- **The tasks** are those that the agent lists itself, as they stand: a tick for each that is done, a [turning ring](#a-sessions-line) in the colour of "working" for the step in progress, a dot while the session does not work, with how long it goes on, a red cross for one that failed, and a ring for what is still to do. Under them is how long ago the agent last changed the list, "Updated 3 h ago", with the moment in the tooltip. A list that [may be out of date](protocol.md#how-old-a-list-of-tasks-is) is greyed, ticks and dots too, and the line under it says why: "Out of date? It was not updated after the context was compacted at 14:02. Updated 3 h ago." It stays so for a session that ended.
 - **Cannot be read** names what the agent writes in another way than the watcher knows ([watcher.md](watcher.md#when-a-format-changes)), such as "the task list". What is missing then is explained, and not just gone.
 
 For a guessed wait it says what the guess is made from: "PreToolUse run_command at 14:02, and nothing after it for 20 s". The names are the agent's own, and only shown. **Not reported** lists what the agent's [capabilities](protocol.md#capabilities) lack. Neither is there for an agent that never said them, which counts as reporting everything.
@@ -427,7 +475,7 @@ When the current collector does not know the session, as with a notification fro
 
 **Only the UI shows notifications,** while it runs, with or without its window, as the desktop apps of the agents do. The watcher and the collector show none, so a machine that runs all three never shows one twice, and a computer without the watcher has them too. Closing the window keeps the program in the tray, and it can start there [at sign-in](#hiding-to-the-tray). The code is in `src/notices`.
 
-It follows the live stream of one collector ([which one](#the-main-collector)) and shows its notices natively ([platforms.md](platforms.md#notifications)). A click opens the [details](#session-details) of the session.
+It follows the live stream of one collector ([which one](#the-main-collector)) and shows its notices natively ([platforms.md](platforms.md#notifications)). A click [goes to the session](#a-click-on-a-notification).
 
 - It shows what it receives and decides nothing, except to skip a wait it has already shown, and a notice that is over 10 minutes old: after a sleep the collector tells of the last hour, and by then most waits are over.
 - **Only the computer in use shows it.** When a notice says so, the UI asks the collector first, and says how long ago this computer was used ([how it is decided](collector.md#the-computer-in-use)). That takes about 1.5 s. Without an answer within 5 s, or with an error, it shows the notice: better twice than never. With `"computers": "all"` in the collector's `notify`, every computer shows it at once.
@@ -472,7 +520,7 @@ Built in the desktop UI. On phones it comes with [M12](milestones.md#m12-phone-a
 - **It is beside Open in Claude, not in its place.** A middle click still opens the agent's app first, and shows the terminal when there is no app to open, where it did nothing before. With Shift it opens the page, as ever.
 - **The process stays on its computer.** An event says only [that there is a terminal](protocol.md#links). The UI starts [`highraven-collector terminal`](watcher.md#commands) with the session's ID, and that asks the watcher beside it for the process.
 - **In a process of its own,** which ends right after: it has to join the session's console for a moment, and asks other programs that can hang. The UI gives it 10 s. The session does not notice.
-- **Only a tab that is sure is selected** ([how it is found](platforms.md#the-terminal-of-a-process)). Else the window comes to the front with the tab it has, and High Raven says that it may be the wrong one, and why.
+- **Only a tab that is sure is selected** ([how it is found](platforms.md#the-terminal-of-a-process)): by its title, or as the one where the title told it before. Else the window comes to the front with the tab it has, and High Raven says that it may be the wrong one, and why.
 - **It only looks, moves windows and selects tabs.** It types nothing, and does not change the terminal's title, though a mark there for a moment would find a tab also among equal titles: the session's terminal is not ours to write to.
 
 ### Data in the UI
@@ -505,6 +553,9 @@ Each dashboard is a JSON file in the app's own folder, `ui/dashboards/<id>.json`
             "dashboard_filter": false, // only in a panel that does without the dashboard's
             "state_as_circle": true, "status_as_square": false, // only when chosen for this list
             "title_below": true, // so too
+            "highlight_latest": false, "stripes": true, // only when not as at first, as all below
+            "group_colouring": "one", "group_colour": "#3b82f6", // or "each", without a colour
+            "details_beside": true, "details_share": 40, // percent of the panel's width
             "group": ["project"], "order": "needs_input", "summaries": true } } },
       { "type": "tabs", "current": 0, "tabs": [
           { "title": "Activity", "node": { "type": "cell", "panel": { "id": "…", "type": "activity", "settings": {} } } },
@@ -546,9 +597,9 @@ The code is in [`mirante-core`](https://github.com/rrgmc/mirante-core), under th
 
 ## Security and privacy
 
-- **What leaves a machine:** titles, states, project and machine names, [an ID for the account](watcher.md#accounts) that is a hash of its email address and not the address, with the name of its config folder, the session's folder, repository names, branches, the tags a session pushes, commits and pull request links, one-line summaries, the question a session asks with the names of the answers it offers (not what they mean), that it has a plan to approve (not the plan), the steps of the task list that an agent keeps, what a session replies when it is asked for its progress (the goal, the steps and a percentage), token counts, and the [address](#opening-a-session-in-its-own-app) of a session that can be opened remotely, which should be of use only to someone signed in to its account, or that it runs [in a terminal](#showing-the-terminal), without which or its process. Also how long ago the computer was used, only while [a notice is being decided](collector.md#the-computer-in-use), and only to the user's own collector, which neither stores nor logs it. Never a transcript, a prompt beyond the title taken from the first one, a reply, or tool output.
+- **What leaves a machine:** titles, states, project and machine names, [an ID for the account](watcher.md#accounts) that is a hash of its email address and not the address, with the name of its config folder, the session's folder, repository names, branches, the tags a session pushes, commits and pull request links, one-line summaries, [why a turn failed](protocol.md#why-a-turn-failed) as one of a few words with the time when a limit is over, the question a session asks with the names of the answers it offers (not what they mean), that it has a plan to approve (not the plan), the steps of the task list that an agent keeps, what a session replies when it is asked for its progress (the goal, the steps and a percentage), token counts, and the [address](#opening-a-session-in-its-own-app) of a session that can be opened remotely, which should be of use only to someone signed in to its account, or that it runs [in a terminal](#showing-the-terminal), without which or its process. Also how long ago the computer was used, only while [a notice is being decided](collector.md#the-computer-in-use), and only to the user's own collector, which neither stores nor logs it. Never a transcript, a prompt beyond the title taken from the first one, a reply, or tool output.
 - **What goes between a primary and its secondaries** ([one-app.md](one-app.md#primary-and-secondary)), over the connection that is checked by fingerprint, with the token of a secondary that the primary's owner allowed. A secondary gets the primary's settings: the categories with their order and colours, the projects' defaults, the names of accounts, the time limits and which notifications there are, and the tokens for GitHub and GitLab (below). The two trade the marks of the secondary's own computer's sessions: the session's ID, whether it is archived, the category given by hand, and when. A secondary names its collector's name and fingerprint to the primary. For [moving to a new primary](protocol.md#what-the-old-primary-prepares), the primary tells every computer paired with it the names and fingerprints of its secondaries, and gives each secondary the names of the computers, the hashes of their tokens, which may be secondaries, and the names and fingerprints of their collectors. Sessions and events never go between collectors, and nothing of prompts, replies, transcripts or tool output does: those never leave the computer at all.
-- **What leaves the network:** what the collector asks GitHub and GitLab about repositories they already hold, and ntfy notices when turned on, which also hold a link with the session's ID while a phone or tablet is paired. A question never goes to ntfy.
+- **What leaves the network:** what the collector asks GitHub and GitLab about repositories they already hold, and ntfy notices when turned on, which also hold a link with the session's ID while a phone or tablet is paired. A question never goes to ntfy. High Raven and the apps for phones and tablets also ask GitHub once a day for the [latest version](#updates), unless that is turned off, and name only their own version.
 - **Tokens:** a forge's token is read-only and stays in the collector's config file. The UI of a paired machine can add, replace and remove one, and gets them itself, to ask the forges directly ([protocol.md](protocol.md#the-tokens-for-a-paired-computer)): it keeps them in memory alone, and pairing says so. A phone or tablet gets them under the same rules, read only, and the question before removing it says to revoke them if it is lost. The collector of [a secondary](one-app.md#becoming-a-secondary) that the collector's owner has allowed gets a copy, over the connection that is checked by fingerprint, in `GET /settings` alone. A lost or offline secondary keeps that copy when it is taken back, so the forges' tokens are then revoked there too. A machine's tokens open one collector and are revoked when it is removed. The watcher's sends events, and reads and claims notices, the UI's does everything, and a secondary's, the third, reads only what a secondary copies ([the table](protocol.md#a-secondarys-token)). A phone or tablet has one token of another kind, which reads the board, archives a session, sets its category, and nothing else is open to it ([its table](protocol.md#a-viewers-token)). The collector keeps only their hashes.
 - **Moving to a new primary** ([M17](protocol.md#moving-to-a-new-primary)): a hash of a computer's token lets a secondary recognise that computer, not act as one. A computer that moves shows its old tokens to the new primary alone, once, over the connection that is checked by fingerprint, and gets new ones.
 - **A secondary listens on loopback alone** until it is let [take other computers](one-app.md#a-secondary-for-other-computers), and refuses their tokens while that is off.

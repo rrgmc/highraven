@@ -8,11 +8,17 @@
     /// `-sample <name>`, and with `-turned YES` to see them on their side.
     enum Sample: String, CaseIterable {
         case now, nowIdle, nothing, old, search, views, symbols, unknownView, many, live
-        case details, tests, merged, archived, gone, elsewhere, notThere, bright
+        case board, boardOld, boardRemoved, boardNothing, boardOpen, boardSettings, boardMore, boardStill, boardLive
+        case manyViews, form, formPlace, formView, addView, renameView, deleteView, nothingInView
+        case activity, activityEmpty, activityOffline, notifications, activityForm
+        case hours, hoursUnfolded, hoursYesterday, hoursOffline, hoursForm
+        case details, tests, progress, merged, archived, gone, elsewhere, notThere, bright
         case archiving, undo, refusedChange, categories, pills, pill, icons
         case notPaired, noAnswer, notAllowed, removed, moved
         case collectors, pair, cameraRefused, offer, connecting, compare, confirmed, localNetwork, failed, paired
         case scan, choice
+        case noticeQuestion, notices, noticesNotAsked, noticesRefused, licenses, license
+        case updates, updatesNone, updateNotice
 
         static var asked: Sample? { UserDefaults.standard.string(forKey: "sample").flatMap(Sample.init) }
 
@@ -23,9 +29,12 @@
         /// With the clock and the zone of the invented day.
         @MainActor
         var view: some View {
-            screen.environment(\.fixedNow, SampleBoard.now).environment(\.timeZone, .gmt)
+            screen.environment(\.fixedNow, hasClock ? nil : SampleBoard.now).environment(\.timeZone, .gmt)
                 .onAppear { if UserDefaults.standard.bool(forKey: "turned") { Self.turn() } }
         }
+
+        /// To measure what the board costs: its times go on as those of a real one.
+        private var hasClock: Bool { self == .boardStill || self == .boardLive }
 
         @MainActor
         private static func turn() {
@@ -56,13 +65,63 @@
             case .unknownView:
                 shell(SampleBoard.busy) {
                     $0.look.place = .views
+                    $0.viewDesk.change { $0.add(SavedView(id: "x", name: "Later", type: "later")) }
                     $0.look.view = "x"
-                    $0.views.change { $0.add(SavedView(id: "x", name: "Later", type: "later")) }
                 }
+            case .board: board(SampleBoard.busy)
+            case .boardOld: board(Self.oldBoard)
+            case .boardRemoved: board(SampleBoard.with(.removed))
+            case .boardNothing:
+                board(BoardState(collector: SampleBoard.home, link: .connected, dataAt: .now, isLoaded: true))
+            case .boardOpen:
+                board(SampleBoard.busy) {
+                    $0.open(SessionTarget("claude:search", of: SampleBoard.home.fingerprint))
+                }
+            case .boardSettings: board(SampleBoard.busy) { $0.look.showsBoardSettings = true }
+            case .boardMore: board(SampleBoard.busy) { $0.look.column = 1 }
+            case .boardStill: board(SampleBoard.many(600))
+            case .boardLive: board(SampleBoard.many(600)) { Self.keepChanging($0) }
+            case .manyViews: views { $0.show("4") }
+            case .form: views { $0.openForm("4") }
+            case .formPlace: sessionsForm(.filter(.place))
+            case .formView: sessionsForm(.own)
+            case .addView: views { $0.openAdd() }
+            case .renameView: views { $0.openRename("4") }
+            case .deleteView: views { $0.askToDelete("4") }
+            case .nothingInView: views { $0.show("5") }
+            case .activity: view(.activity)
+            case .activityEmpty:
+                view(.activity) { parts in
+                    (parts.board as? SampleBoard)?.feeds = { _, _, _ in ActivityPage() }
+                }
+            case .activityOffline: view(.activity, SampleBoard.with(.trying(since: SampleBoard.now, .noAnswer)))
+            case .notifications: view(.notifications)
+            case .activityForm:
+                form(.activity) { FeedForm(state: $0, settings: .constant(FeedSettings()), start: .own) }
+            case .hours: view(.hours)
+            case .hoursUnfolded:
+                view(.hours) { parts in
+                    var place = HoursPlace()
+                    place.unfolded = Set(SampleBoard.someHours.hours.compactMap { $0.start?.text })
+                    parts.hours.places[Self.hoursName(parts)] = place
+                }
+            case .hoursYesterday:
+                view(.hours) { parts in
+                    let today = LocalDate(SampleBoard.now, in: .gmt)
+                    (parts.board as? SampleBoard)?.days = { request in
+                        if request.day == nil { return .here(SampleBoard.someHours) }
+                        return .noAnswer
+                    }
+                    parts.hours.places[Self.hoursName(parts)] = HoursPlace(day: today.adding(days: -1))
+                }
+            case .hoursOffline: view(.hours, SampleBoard.with(.trying(since: SampleBoard.now, .noAnswer)))
+            case .hoursForm:
+                form(.hours) { HoursForm(state: $0, settings: .constant(HoursSettings()), start: .own) }
             case .many: shell(SampleBoard.many(600)) { $0.look.place = .views }
             case .live: shell(SampleBoard.many(600)) { Self.keepChanging($0) }
             case .details: details("claude:search")
             case .tests: details("claude:tests")
+            case .progress: details("claude:links")
             case .merged: details("claude:start")
             case .archived:
                 details("claude:colours") { parts in
@@ -93,7 +152,22 @@
                         .moved(to: NamedCollector(name: "Laptop", fingerprint: SampleBoard.home.fingerprint))))
             case .choice:
                 sheet { SymbolsPage(look: SymbolLook(state: true)) { _ in } }
-            case .collectors: sheet { CollectorsPage(collectors: Self.several) }
+            case .collectors:
+                sheet {
+                    CollectorsPage(
+                        collectors: Self.several, permission: .allowed, updates: Self.newer.versionWords)
+                }
+            case .noticeQuestion: sheet { NoticeQuestionPage(ask: {}, later: {}) }
+            case .notices: sheet { NoticesPage(permission: .allowed) {} }
+            case .noticesNotAsked: sheet { NoticesPage(permission: .canAsk) {} }
+            case .noticesRefused: sheet { NoticesPage(permission: .refused) {} }
+            case .updates: sheet { UpdatesPage(state: Self.newer) }
+            case .updatesNone: sheet { UpdatesPage(state: UpdateState(current: "1.3.0", answer: .latest)) }
+            case .updateNotice:
+                shell(SampleBoard.busy)
+                    .modifier(UpdateNotice(state: Self.newer, isHere: true, open: { _ in }, dismiss: {}))
+            case .licenses: sheet { LicensesPage { _ in } }
+            case .license: sheet { LicensePage(license: .icons) }
             case .pair: sheet { page(.nothing) }
             case .cameraRefused: sheet { page(.nothing, isCameraRefused: true) }
             case .offer: sheet { page(.nothing, offered: Self.target) }
@@ -106,6 +180,14 @@
             case .scan: sheet { ScanPage { _ in } }
             }
         }
+
+        private static let newer = UpdateState(
+            current: "1.3.0",
+            release: Release(
+                version: "1.4.0",
+                notes: "Added\n\n• A list can show the machine first.\n• The board keeps the screen on.",
+                link: "https://example.com/r"),
+            isNews: true)
 
         private static let oldBoard: BoardState = {
             var state = SampleBoard.busy
@@ -121,6 +203,7 @@
             let folder = URL.temporaryDirectory.appending(path: UUID().uuidString)
             let board = SampleBoard(state)
             board.histories = { _, before in SampleBoard.history(before: before) }
+            board.feeds = { query, before, limit in SampleBoard.feed(query, before: before, limit: limit) }
             return BoardParts(
                 board: board, views: ViewList(file: folder.appending(path: "views.json"), firstName: "By project"),
                 settings: AppSettings(file: folder.appending(path: "settings.json")))
@@ -141,6 +224,87 @@
                 change($0)
                 $0.look.place = .views
                 $0.open(SessionTarget(id, of: collector ?? SampleBoard.home.fingerprint))
+            }
+        }
+
+        /// With more of my views than fit beside each other.
+        @MainActor
+        private func views(_ open: (ViewDesk) -> Void) -> some View {
+            shell(SampleBoard.busy) { parts in
+                var mine = SessionListSettings()
+                mine.group = [.machine, .project]
+                mine.filter.state.exclude = [SessionState.ended.rawValue]
+                mine.filter.machine.include = ["laptop", "attic"]
+                var none = SessionListSettings()
+                none.filter.category.include = ["Someday"]
+                let all = [
+                    ("2", "What waits", SessionListSettings()), ("3", "Sessions of the last week", .init()),
+                    ("4", "On the laptop", mine), ("5", "Someday", none),
+                ]
+                parts.look.place = .views
+                parts.viewDesk.change { views in
+                    for (id, name, settings) in all {
+                        views.add(SavedView(id: id, name: name, type: SavedView.sessions, settings: settings.json))
+                    }
+                    for type in ViewType.allCases where type != .sessions {
+                        views.add(
+                            SavedView(
+                                id: type.rawValue, name: type.label, type: type.rawValue, settings: type.newSettings))
+                    }
+                }
+                open(parts.viewDesk)
+            }
+        }
+
+        /// With three columns.
+        @MainActor
+        private func board(_ state: BoardState, _ change: (BoardParts) -> Void = { _ in }) -> some View {
+            shell(state) { parts in
+                var mine = SessionListSettings()
+                mine.group = [.machine]
+                parts.viewDesk.change {
+                    $0.add(SavedView(id: "2", name: "By machine", type: SavedView.sessions, settings: mine.json))
+                }
+                parts.changeBoard { $0.isOn = true }
+                change(parts)
+            }
+        }
+
+        /// The one view of that type.
+        @MainActor
+        private func view(
+            _ type: ViewType, _ state: BoardState = SampleBoard.busy, _ change: (BoardParts) -> Void = { _ in }
+        ) -> some View {
+            shell(state) { parts in
+                parts.look.place = .views
+                parts.viewDesk.change {
+                    $0.add(
+                        SavedView(id: type.rawValue, name: type.label, type: type.rawValue, settings: type.newSettings))
+                }
+                parts.look.view = type.rawValue
+                change(parts)
+            }
+        }
+
+        @MainActor
+        private static func hoursName(_ parts: BoardParts) -> String {
+            HoursView.name(parts.look, SampleBoard.home.fingerprint, ViewType.hours.rawValue)
+        }
+
+        /// Without the page around it, which begins with the first tab.
+        @MainActor
+        private func sessionsForm(_ start: FormTab) -> some View {
+            form(.sessions) {
+                SessionsForm(state: $0, settings: .constant(SessionListSettings()), start: start)
+            }
+        }
+
+        @MainActor
+        private func form(_ type: ViewType, @ViewBuilder _ content: (BoardState) -> some View) -> some View {
+            sheet {
+                content(SampleBoard.busy)
+                    .navigationTitle(type.formTitle)
+                    .navigationBarTitleDisplayMode(.inline)
             }
         }
 

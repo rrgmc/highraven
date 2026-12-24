@@ -37,6 +37,7 @@
 
 #include <QAction>
 #include <QApplication>
+#include <QCheckBox>
 #include <QCloseEvent>
 #include <QGuiApplication>
 #include <QHBoxLayout>
@@ -198,6 +199,9 @@ struct MainWindow::Private {
 
     int addTab(const QString &id);
     void showCurrent();
+    DashboardPage *pageOf(const QString &id); // made when it is first asked for
+    void askToCloseTab(const QString &id);
+    bool saveSettings();
     void dropPage(const QString &id);
     // The name, with a number when there is a dashboard of that name.
     QString detachedTitle(const Dashboard &dashboard) const;
@@ -232,7 +236,11 @@ void MainWindow::Private::load()
         appBar->setVisible(state.toolbar);
         toolbarAction->setChecked(state.toolbar);
     }
+    settings = UiSettings::load(settingsFile());
     if (services.data) {
+        services.data->setGroupColours(settings.groupColours);
+        connect(services.data, &CollectorData::groupColoursChanged, q,
+                [this] { saveSoon.start(); });
         services.data->setFoldsBranches(state.foldsBranches);
         connect(services.data, &CollectorData::foldsBranchesChanged, q, [this] {
             state.foldsBranches = services.data->foldsBranches();
@@ -319,7 +327,7 @@ void MainWindow::Private::buildWindow()
         saveSoon.start();
     });
     connect(tabs, &QTabBar::tabCloseRequested, q,
-            [this](int index) { q->closeTab(tabs->dashboardAt(index)); });
+            [this](int index) { askToCloseTab(tabs->dashboardAt(index)); });
     connect(tabs, &DashboardTabBar::newRequested, q, &MainWindow::newDashboard);
     connect(tabs, &DashboardTabBar::newStandardRequested, q, &MainWindow::newStandardDashboard);
     connect(tabs, &DashboardTabBar::listRequested, q, &MainWindow::showDashboards);
@@ -359,7 +367,8 @@ void MainWindow::Private::buildMenus()
     file->addAction(actions->exportFile());
     file->addSeparator();
     closeTabAction = action(MainWindow::tr("Close Tab"), QKeySequence::Close,
-                            [this] { q->closeTab(q->current()); });
+                            [this] { askToCloseTab(q->current()); });
+    closeTabAction->setObjectName(QStringLiteral("closeTab"));
     file->addAction(closeTabAction);
     // Shown by useTray().
     settingsAction = action(MainWindow::tr("Settings..."), Qt::CTRL | Qt::Key_Comma,
@@ -429,6 +438,11 @@ void MainWindow::Private::buildMenus()
     addMacWindowMenu(q);
 
     QMenu *help = q->menuBar()->addMenu(MainWindow::tr("&Help"));
+    QAction *updates = action(MainWindow::tr("Check for Updates..."), {},
+                              [this] { emit q->checkForUpdatesRequested(); });
+    updates->setObjectName(QStringLiteral("checkForUpdates"));
+    updates->setMenuRole(QAction::ApplicationSpecificRole); // on macOS below About
+    help->addAction(updates);
     aboutAction = action(MainWindow::tr("About High Raven"), {}, [this] { about(); });
     aboutAction->setMenuRole(QAction::AboutRole);
     help->addAction(aboutAction);
@@ -484,12 +498,7 @@ void MainWindow::Private::showCurrent()
         locks.lock();
     DashboardPage *page = nullptr;
     if (!id.isEmpty()) {
-        DashboardPage *&slot = pages[id];
-        if (!slot) {
-            slot = new DashboardPage(services, id);
-            stack->addWidget(slot);
-        }
-        page = slot;
+        page = pageOf(id);
     }
     stack->setCurrentWidget(page ? static_cast<QWidget *>(page) : nothingOpen);
     actions->setPage(page);
@@ -500,6 +509,54 @@ void MainWindow::Private::showCurrent()
     saveSoon.start();
     if (list)
         list->refresh();
+}
+
+DashboardPage *MainWindow::Private::pageOf(const QString &id)
+{
+    DashboardPage *&slot = pages[id];
+    if (!slot) {
+        slot = new DashboardPage(services, id);
+        stack->addWidget(slot);
+    }
+    return slot;
+}
+
+// The button of a tab is easily hit by accident.
+void MainWindow::Private::askToCloseTab(const QString &id)
+{
+    const Dashboard *dashboard = store.find(id);
+    if (!dashboard || !settings.confirmCloseTab) {
+        q->closeTab(id);
+        return;
+    }
+    QMessageBox box(QMessageBox::Question, MainWindow::tr("Close tab"),
+                    MainWindow::tr("Close the tab \"%1\"?").arg(dashboard->name),
+                    QMessageBox::Cancel, q);
+    box.setObjectName(QStringLiteral("confirmCloseTab"));
+    box.setTextFormat(Qt::PlainText);
+    box.setInformativeText(
+        MainWindow::tr("Its dashboard is kept. Open it again from All Dashboards."));
+    auto *never = new QCheckBox(MainWindow::tr("Do not ask again"));
+    box.setCheckBox(never);
+    QPushButton *close = box.addButton(MainWindow::tr("Close Tab"), QMessageBox::AcceptRole);
+    box.setDefaultButton(close);
+    box.exec();
+    if (box.clickedButton() != static_cast<QAbstractButton *>(close))
+        return;
+    if (never->isChecked()) {
+        settings.confirmCloseTab = false;
+        saveSettings();
+    }
+    q->closeTab(id);
+}
+
+bool MainWindow::Private::saveSettings()
+{
+    QString error;
+    if (settings.save(settingsFile(), &error))
+        return true;
+    banner->say(MainWindow::tr("The settings could not be saved: %1").arg(error));
+    return false;
 }
 
 void MainWindow::Private::dropPage(const QString &id)
@@ -532,6 +589,10 @@ void MainWindow::Private::saveState()
     QString error;
     if (!state.save(&error))
         banner->say(MainWindow::tr("The state of the windows could not be saved: %1").arg(error));
+    if (services.data && settings.groupColours != services.data->groupColours()) {
+        settings.groupColours = services.data->groupColours();
+        saveSettings();
+    }
 }
 
 // Only this window: a dashboard in a window of its own may be there to stay in sight.
@@ -624,6 +685,7 @@ MainWindow::~MainWindow()
 }
 
 void MainWindow::useTray(TrayPlace place, std::unique_ptr<GlobalHotkey> key,
+                         std::unique_ptr<GlobalHotkey> nextKey,
                          std::unique_ptr<Autostart> autostart, Notices *notices)
 {
     d->autostart = std::move(autostart);
@@ -631,6 +693,7 @@ void MainWindow::useTray(TrayPlace place, std::unique_ptr<GlobalHotkey> key,
     AppTray::Commands commands;
     commands.show = [this] { showInFront(); };
     commands.toggle = [this] { toggleApp(); };
+    commands.next = [this] { emit nextWanted(); };
     // Later, once the menu of the icon is done: the settings can remove it.
     commands.settings = [this] {
         QMetaObject::invokeMethod(
@@ -649,8 +712,9 @@ void MainWindow::useTray(TrayPlace place, std::unique_ptr<GlobalHotkey> key,
         else
             QApplication::quit();
     };
-    d->tray = std::make_unique<AppTray>(windowTitle(), std::move(commands), std::move(place),
-                                        std::move(key), d->autostart.get(), notices);
+    d->tray =
+        std::make_unique<AppTray>(windowTitle(), std::move(commands), std::move(place),
+                                  std::move(key), std::move(nextKey), d->autostart.get(), notices);
     connect(d->tray.get(), &AppTray::gaveUp, this, [this] {
         if (!std::exchange(d->pendingStart, false))
             return;
@@ -824,6 +888,32 @@ void MainWindow::closeTab(const QString &id)
         d->showCurrent();
 }
 
+bool MainWindow::selectSession(const QString &session)
+{
+    const auto selectInTab = [&](const QString &id) {
+        if (id.isEmpty() || !d->pageOf(id)->hasSession(session))
+            return false;
+        showInFront();
+        openDashboard(id);
+        d->pageOf(id)->showSession(session);
+        return true;
+    };
+    if (selectInTab(current()))
+        return true;
+    for (const auto &[id, detached] : d->windows) {
+        DashboardPage *page = detached.window->page();
+        if (!page || !page->hasSession(session))
+            continue;
+        if (!detached.window->isVisible())
+            showInFront(); // it hid with this one, and comes back with it
+        desktop::showInFront(detached.window);
+        page->showSession(session);
+        return true;
+    }
+    const QStringList tabs = openTabs();
+    return std::ranges::any_of(tabs, selectInTab);
+}
+
 void MainWindow::detach(const QString &id)
 {
     const Dashboard *dashboard = d->store.find(id);
@@ -919,6 +1009,8 @@ void MainWindow::showSettings()
                 }
             }
             d->settings = settings;
+            if (d->services.data) // the lists set them
+                d->settings.groupColours = d->services.data->groupColours();
             if (d->services.data) {
                 d->services.data->setSymbolLook(settings.symbols);
                 d->services.data->setTitlesBelow(settings.titlesBelow);
@@ -926,12 +1018,17 @@ void MainWindow::showSettings()
             if (d->dock)
                 d->dock->setCounts(settings.dock);
             QString error;
-            return settings.save(d->settingsFile(), &error)
+            return d->settings.save(d->settingsFile(), &error)
                        ? QString()
                        : tr("The settings could not be saved: %1").arg(error);
         },
         this);
     dialog.exec();
+}
+
+bool MainWindow::checksForUpdates() const
+{
+    return d->settings.checkForUpdates;
 }
 
 QString MainWindow::current() const

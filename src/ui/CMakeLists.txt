@@ -13,6 +13,7 @@ highraven_add_library(highraven_ui
     QuickFilters.cpp QuickFilters.h
     SettingsDialog.cpp SettingsDialog.h
     UiSettings.cpp UiSettings.h
+    UpdateNotifier.cpp UpdateNotifier.h
     WindowMenu.cpp WindowMenu.h
     dashboard/Dashboard.cpp dashboard/Dashboard.h
     dashboard/DashboardActions.cpp dashboard/DashboardActions.h
@@ -55,6 +56,7 @@ highraven_add_library(highraven_ui
     panels/SessionListPanel.cpp panels/SessionListPanel.h
     panels/UnknownPanel.cpp panels/UnknownPanel.h
     rows/ActivityDelegate.cpp rows/ActivityDelegate.h
+    rows/BusyMotion.cpp rows/BusyMotion.h
     rows/FieldColumns.cpp rows/FieldColumns.h
     rows/FieldPills.cpp rows/FieldPills.h
     rows/HoursDelegate.cpp rows/HoursDelegate.h
@@ -71,12 +73,15 @@ highraven_add_library(highraven_ui
     sessions/FilterForm.cpp sessions/FilterForm.h
     sessions/GroupEditor.cpp sessions/GroupEditor.h
     sessions/IconPicker.cpp sessions/IconPicker.h
+    sessions/NextSession.cpp sessions/NextSession.h
     sessions/OpenPlan.cpp sessions/OpenPlan.h
     sessions/PanelSettingsDialog.cpp sessions/PanelSettingsDialog.h
     sessions/PillLookEditor.cpp sessions/PillLookEditor.h
     sessions/PillsDialog.cpp sessions/PillsDialog.h
     sessions/SessionCommands.cpp sessions/SessionCommands.h
     sessions/SessionDetails.cpp sessions/SessionDetails.h
+    sessions/SessionSide.cpp sessions/SessionSide.h
+    sessions/SessionView.cpp sessions/SessionView.h
     sessions/SessionWindows.cpp sessions/SessionWindows.h
     sessions/TerminalShower.cpp sessions/TerminalShower.h
     sessions/ValueChip.cpp sessions/ValueChip.h
@@ -93,7 +98,8 @@ highraven_add_library(highraven_ui
 target_link_libraries(highraven_ui PUBLIC
     highraven_dialogs highraven_notices highraven_platform_channel highraven_platform_gui
     highraven_platform_terminal
-    highraven_protocol highraven_tray highraven_ui_data
+    highraven_protocol highraven_tray highraven_ui_data highraven_version
+    shared::update_check
     Qt6::Network Qt6::Svg Qt6::Widgets)
 qt_add_resources(highraven_ui pillicons
     PREFIX /pills

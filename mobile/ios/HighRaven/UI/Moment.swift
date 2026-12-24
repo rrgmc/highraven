@@ -22,6 +22,8 @@ struct Moment: Hashable {
 extension EnvironmentValues {
     /// Of a board with invented data. Nil for the real clock.
     @Entry var fixedNow: Instant?
+    /// The seconds between two ticks of `AtMoment`.
+    @Entry var momentStep = 10.0
 }
 
 /// Draws its content again as time goes on. While there is no connection, the moment is the one at which the
@@ -30,12 +32,13 @@ struct AtMoment<Content: View>: View {
     let state: BoardState
     @ViewBuilder var content: (Moment) -> Content
     @Environment(\.fixedNow) private var fixedNow
+    @Environment(\.momentStep) private var step
     @Environment(\.timeZone) private var zone
 
     var body: some View {
-        // No text here changes more often than each minute, and this is how late one can be. Between two
+        // No text here changes more often than each minute, and the step is how late one can be. Between two
         // ticks the moment stays the same, so a change draws only what it changed.
-        TimelineView(.periodic(from: Date(timeIntervalSinceReferenceDate: 0), by: 10)) { tick in
+        TimelineView(.periodic(from: Date(timeIntervalSinceReferenceDate: 0), by: step)) { tick in
             let now = fixedNow ?? Instant(tick.date)
             content(Moment(now: state.isLive ? now : state.dataAt ?? now, zone: zone))
         }
@@ -47,8 +50,9 @@ struct AtMoment<Content: View>: View {
 final class Held<Value> {
     private var value: Value?
 
-    func take(_ newest: Value, isHeld: Bool) -> Value {
-        if isHeld, let value { return value }
+    /// Also while it is held, `isHarmless` lets a value through that moves nothing.
+    func take(_ newest: Value, isHeld: Bool, isHarmless: (_ after: Value) -> Bool = { _ in false }) -> Value {
+        if isHeld, let value, !isHarmless(value) { return value }
         value = newest
         return newest
     }
@@ -75,6 +79,21 @@ final class Touch {
     fileprivate(set) var isOn = false
 }
 
+/// Another row for the top of a list, once: the one there is gone.
+struct Jump: Hashable {
+    var row: String
+    /// Another one each time.
+    var number: Int
+}
+
+/// The ID of what is above the first row of a list.
+private let listStart = "top"
+
+extension BoardLook {
+    /// Whether the list with this name shows its first row, as far as it is known.
+    func isAtTop(of list: String) -> Bool { (tops[list] ?? listStart) == listStart }
+}
+
 /// A list that keeps its place: when something comes in above, when the device is turned, and when the
 /// other layout shows it. What is in it needs IDs that are texts.
 ///
@@ -83,21 +102,20 @@ struct KeptScroll<Content: View>: View {
     let name: String
     let look: BoardLook
     var touch: Touch?
+    var jump: Jump?
     @ViewBuilder var content: Content
 
     var body: some View {
         // Another list begins where that one was, and all of them at their tops after a reset.
-        KeptList(name: name, look: look, touch: touch, content: content).id("\(look.resets) \(name)")
+        KeptList(name: name, look: look, touch: touch, jump: jump, content: content).id("\(look.resets) \(name)")
     }
 }
 
 private struct KeptList<Content: View>: View {
-    /// The one that shows what comes in above the first row, as a list keeps its first line where it is.
-    private static var start: String { "top" }
-
     let name: String
     let look: BoardLook
     let touch: Touch?
+    let jump: Jump?
     let content: Content
     /// The row at the top. In a state of the view, as the list goes back to its last known value whenever this
     /// is drawn and has another one, also in the middle of a swipe.
@@ -105,19 +123,21 @@ private struct KeptList<Content: View>: View {
     @State private var settling = Settling()
     @State private var width = 0.0
 
-    init(name: String, look: BoardLook, touch: Touch?, content: Content) {
+    init(name: String, look: BoardLook, touch: Touch?, jump: Jump?, content: Content) {
         self.name = name
         self.look = look
         self.touch = touch
+        self.jump = jump
         self.content = content
-        _top = State(initialValue: look.tops[name] ?? Self.start)
+        _top = State(initialValue: look.tops[name] ?? listStart)
     }
 
     var body: some View {
         ScrollViewReader { scroller in
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 0) {
-                    Color.clear.frame(height: 1).id(Self.start)
+                    // Shows what comes in above the first row, as a list keeps its first line where it is.
+                    Color.clear.frame(height: 1).id(listStart)
                     content
                 }
                 .scrollTargetLayout()
@@ -125,6 +145,7 @@ private struct KeptList<Content: View>: View {
             }
             .scrollPosition(id: $top, anchor: .top)
             .onChange(of: top) { if let top, !settling.isOn { look.tops[name] = top } }
+            .onChange(of: jump) { if let jump { top = jump.row } }
             .onGeometryChange(for: Double.self, of: { $0.size.width }) {
                 settling.isOn = true
                 width = $0
@@ -186,6 +207,8 @@ struct TouchWatch: UIViewRepresentable {
     final class Recognizer: UIGestureRecognizer {
         let touch: Touch
         private var end: Task<Void, Never>?
+        /// Whether a menu has no look before it opens. iPadOS 17 gives it one from the start, for good.
+        private var hasLookOnlyOpen = false
 
         init(touch: Touch) {
             self.touch = touch
@@ -200,6 +223,8 @@ struct TouchWatch: UIViewRepresentable {
         override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) {
             end?.cancel()
             touch.isOn = true
+            // No menu is open yet, or it would have taken the finger.
+            hasLookOnlyOpen = !hasMenuWithLook
         }
 
         override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent) { lifted(event) }
@@ -227,14 +252,26 @@ struct TouchWatch: UIViewRepresentable {
             return list.isTracking || list.isDragging || list.isDecelerating
         }
 
-        /// SwiftUI does not say when a menu closes. Its menus are interactions of the view that all of a page
-        /// is in, and the look of one is known only while it is open.
-        private var hasOpenMenu: Bool {
+        /// SwiftUI does not say when a menu closes.
+        private var hasOpenMenu: Bool { hasLookOnlyOpen ? hasMenuWithLook : isCovered }
+
+        /// The menus of SwiftUI are interactions of the view that all of a page is in.
+        private var hasMenuWithLook: Bool {
             sequence(first: view, next: { $0?.superview }).contains { place in
                 place?.interactions.contains {
                     ($0 as? UIContextMenuInteraction).map { $0.menuAppearance != .unknown } == true
                 } == true
             }
+        }
+
+        /// Whether a finger would meet something over the whole page, as an open menu lies over it in the window.
+        private var isCovered: Bool {
+            guard let list = view, let window = list.window else { return false }
+            let middle = list.convert(CGPoint(x: list.bounds.midX, y: list.bounds.midY), to: window)
+            guard let hit = window.hitTest(middle, with: nil),
+                let page = sequence(first: list, next: \.superview).first(where: { $0.superview === window })
+            else { return false }
+            return !hit.isDescendant(of: page)
         }
     }
 }

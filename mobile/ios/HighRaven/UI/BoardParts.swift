@@ -12,7 +12,12 @@ final class BoardParts {
     let marks: SessionMarks
     let menu: MenuDesk
     let views: ViewList
+    /// Every change of my views goes through it.
+    let viewDesk: ViewDesk
     let settings: AppSettings
+    /// What the views of the activity and of the notifications show.
+    let feeds: FeedDesks
+    let hours: HoursDesks
     let links: Links
     /// Says something once.
     let say: (String) -> Void
@@ -26,17 +31,22 @@ final class BoardParts {
         self.settings = settings
         self.look = look
         self.say = say
+        feeds = FeedDesks(board)
+        hours = HoursDesks(board)
         let desk = SessionDesk(board)
         self.desk = desk
         marks = SessionMarks(board) { desk.tryAgain() }
         menu = MenuDesk(board, details: desk)
+        viewDesk = ViewDesk(views, look: look) {
+            say("The change to your views could not be stored on this device. It lasts until the app ends.")
+        }
         links = Links(say: say)
     }
 
     /// The details of a session, over the list or beside it.
     func open(_ target: SessionTarget) {
-        // A tap on a notice comes also while the page of a menu is open.
-        menu.close()
+        // A tap on a notice comes also while a page is open.
+        closePages()
         if desk.open?.target == target { return }
         look.tops[SessionPage.list] = nil
         desk.open(target)
@@ -47,17 +57,30 @@ final class BoardParts {
         open(SessionTarget(session.id, of: board.state.collector?.fingerprint))
     }
 
-    /// A change of my views, which says it when it could not be stored.
-    func changeViews(_ how: (inout SavedViews) -> Void) {
-        if !views.change(how) {
-            say("The change to your views could not be stored on this device. It lasts until the app ends.")
-        }
+    /// Whether a page or a question about a session or a view is open over the board.
+    var hasPage: Bool {
+        menu.page != nil || viewDesk.page != nil || viewDesk.leaving != nil || look.showsBoardSettings
     }
 
-    func change(symbols: SymbolLook) {
-        if !settings.change(symbols: symbols) {
-            say("The change could not be stored on this device. It lasts until the app ends.")
-        }
+    /// What is open over the board makes room for something else.
+    func closePages() {
+        menu.close()
+        viewDesk.close()
+        viewDesk.keep()
+        look.showsBoardSettings = false
+    }
+
+    func change(symbols: SymbolLook) { sayUnless(isStored: settings.change(symbols: symbols)) }
+
+    /// Each change starts from what is stored by then.
+    func changeBoard(_ how: (inout BoardChoice) -> Void) {
+        var board = settings.board
+        how(&board)
+        if board != settings.board { sayUnless(isStored: settings.change(board: board)) }
+    }
+
+    private func sayUnless(isStored: Bool) {
+        if !isStored { say("The change could not be stored on this device. It lasts until the app ends.") }
     }
 }
 

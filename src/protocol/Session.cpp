@@ -110,6 +110,8 @@ QJsonObject Session::toJson() const
     put(json, "state_event_at"_L1, stateEventAt);
     if (needs)
         json.insert("needs"_L1, needs->toJson());
+    if (failure)
+        json.insert("failure"_L1, failure->toJson());
     put(json, "subagents"_L1, qint64(subagents));
     put(json, "wait_pr"_L1, waitPr);
     put(json, "background"_L1, background);
@@ -181,6 +183,8 @@ Session Session::fromJson(const QJsonObject &json)
     session.stateEventAt = timeAt(json, "state_event_at"_L1);
     if (json.value("needs"_L1).isObject())
         session.needs = Needs::fromJson(json.value("needs"_L1).toObject());
+    if (json.value("failure"_L1).isObject())
+        session.failure = Failure::fromJson(json.value("failure"_L1).toObject());
     session.subagents = json.value("subagents"_L1).toInt();
     session.waitPr = json.value("wait_pr"_L1).toString();
     session.background = json.value("background"_L1).toBool();

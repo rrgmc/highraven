@@ -68,6 +68,7 @@ private slots:
     void aGuessCanStayQuiet();
     void tellsWhatIsAnnouncedAfterAGuess();
     void errorsAndStuckOnlyWhenOn();
+    void anErrorSaysWhy();
     void stuckOncePerSpell();
     void finishingATurnIsQuiet();
     void showsInTheFeed();
@@ -423,6 +424,24 @@ void NoticesTest::errorsAndStuckOnlyWhenOn()
         tickAt(board, kNoon + 30min);
         QCOMPARE(kinds(board), on ? QStringList({u"error"_s, u"stuck"_s}) : QStringList());
     }
+}
+
+void NoticesTest::anErrorSaysWhy()
+{
+    TestBoard board({}, QTimeZone::UTC, everyKind());
+    Script s(u"s1"_s);
+    Event failed = s.event(EventType::TurnError, kNoon + 1s);
+    failed.failure = Failure{.reason = u"limit"_s, .limit = u"five_hours"_s, .until = kNoon + 3h};
+    board->apply({s.turn(kNoon), failed});
+    tickAt(board, kNoon + 2min);
+    const QList<Notice> notices = board->noticesAfter(0);
+    QCOMPARE(notices.size(), 1);
+    QCOMPARE(notices.first().failure, failed.failure);
+    QVERIFY(noticeBody(notices.first()).startsWith("5-hour limit, resets "_L1));
+    const ActivityPage page = board->activity({}, 10, {}, ActivityKind::Notice);
+    QCOMPARE(page.entries.size(), 1);
+    QCOMPARE(page.entries.first().failure, failed.failure);
+    QCOMPARE(Activity::fromJson(page.entries.first().toJson()), page.entries.first());
 }
 
 void NoticesTest::stuckOncePerSpell()

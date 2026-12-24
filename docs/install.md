@@ -1,6 +1,6 @@
 # Installing High Raven
 
-The installers for Windows and macOS and the archives for Linux are the files of a [release](https://github.com/rrgmc/highraven/releases). The installer for macOS is signed and notarised, the one for Windows is not signed yet. For Linux there are [two archives](#linux-and-wsl), and the collector also comes as a [container](#the-collector-in-a-container). For a phone or tablet there is an [app for Android](#android) and [one for iPhone and iPad](#iphone-and-ipad), which no release has yet and which you sign yourself.
+The installers for Windows and macOS and the archives for Linux are the files of a [release](https://github.com/rrgmc/highraven/releases). The installer for macOS is signed and notarised, the one for Windows is not signed yet. For Linux there are [two archives](#linux-and-wsl), and the collector also comes as a [container](#the-collector-in-a-container). For a phone or tablet there is an [app for Android](#android) and [one for iPhone and iPad](#iphone-and-ipad), which you sign yourself.
 
 ## Windows
 
@@ -13,7 +13,7 @@ Windows 10 (version 1809) or newer, 64 bits.
 
 It installs for your user alone, in `%LOCALAPPDATA%\Programs\HighRaven`, and needs no administrator. Start it from Explorer or from a terminal of your own, not from a session of the Claude Desktop app, whose programs [see folders and a registry of their own](platforms.md).
 
-To upgrade, start the setup of the new version. It stops what runs, keeps your choices, and starts it again. Sessions go on, and their events wait until then. The window opens again when you press **Finish** with **Start High Raven** ticked. Up to version 0.3 the icon showed the notifications; now High Raven does, so turn on **Start High Raven when I sign in** in its settings after that upgrade. Up to version 0.5 a part of the collector was called Reporter: see [From Reporter](#from-reporter).
+High Raven tells you when a newer version is out, and **Help > Check for Updates…** looks at once. To upgrade, start the setup of the new version. It stops what runs, keeps your choices, and starts it again. Sessions go on, and their events wait until then. The window opens again when you press **Finish** with **Start High Raven** ticked. Up to version 0.3 the icon showed the notifications; now High Raven does, so turn on **Start High Raven when I sign in** in its settings after that upgrade. Up to version 0.5 a part of the collector was called Reporter: see [From Reporter](#from-reporter).
 
 The collector can also run as a [Windows service](#the-collector-as-a-windows-service), with nobody signed in.
 
@@ -195,7 +195,7 @@ After the first pairing the app asks whether it may notify you. It then shows wh
 
 ### Upgrade and removal
 
-**To upgrade,** install the newer file over the app, which keeps what is paired. Android refuses an older version, and a file that is not signed with the same key as the installed one. To go back to an older version, remove the app first, and pair again afterwards.
+The app tells you when a newer version is out, and **Collectors > Updates** looks at once. **To upgrade,** install the newer file over the app, which keeps what is paired. Android refuses an older version, and a file that is not signed with the same key as the installed one. To go back to an older version, remove the app first, and pair again afterwards.
 
 **To check the file,** compare it with its line in `SHA256SUMS.txt` of the same release, on a computer: `sha256sum <file>` on Linux, `shasum -a 256 <file>` on macOS, or `Get-FileHash <file>` in PowerShell.
 
@@ -203,7 +203,7 @@ After the first pairing the app asks whether it may notify you. It then shows wh
 
 ## iPhone and iPad
 
-iOS or iPadOS 17 or newer. The app watches the sessions of a collector on another computer, and reports nothing itself. **Now** has what waits for you, what works and what is idle, and **Views** has the sessions by project. A tap on a session opens its details. In a wide window, as on an iPad, the list and the details are side by side. It is still being built, so no release has a file for it yet.
+iOS or iPadOS 17 or newer. The app watches the sessions of a collector on another computer, and reports nothing itself. **Now** has what waits for you, what works, what is left to finish and what is idle, and **Views** has the sessions by project and views of your own. A tap on a session opens its details. In a wide window, as on an iPad, the list and the details are side by side, or up to three views as the columns of a board.
 
 It is not in the App Store. An iPhone or iPad only runs an app that was signed for it, so you sign this one with your own Apple account, on a Mac with Xcode. The account sets how long the app then runs:
 
@@ -225,8 +225,6 @@ The time starts when the **provisioning profile** is made. That is Apple's file 
 Then [pair it](#pairing-the-iphone-or-ipad). To install it again after 7 days, repeat step 4.
 
 ### The file of a release
-
-No release has this file yet. Until then, make it from the source with `mobile/ios/package.sh`, which puts it into `mobile/ios/build`.
 
 `highraven-<version>-ios-unsigned.ipa` has no signature, so it does not install as it is. Signing it needs two things on the Mac:
 
@@ -278,7 +276,7 @@ iOS ends the app's connection soon after you leave it, so nothing comes from it 
 3. Install ntfy from the App Store. In its settings, enter as the default server exactly what `base-url` has, and subscribe to a topic with a name of your choice.
 4. On the primary collector's computer, open **Settings…** in the menu of its icon. On the page **Notifications**, enter the topic's address under **Address for ntfy**, such as `https://ntfy.example/topic`, and a token if your server asks for one.
 
-A notice that says only "New message" means that the device could not reach your server. What is sent is in [collector.md](collector.md#ntfy).
+A tap on a notice opens its session in High Raven, which has to show the collector that the session is on. A notice that says only "New message" means that the device could not reach your server. What is sent is in [collector.md](collector.md#ntfy).
 
 ### A newer version, and removal
 

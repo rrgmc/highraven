@@ -4,7 +4,6 @@
 #include "ui/CollectorCommands.h"
 #include "ui/data/PanelSettings.h"
 #include "ui/data/Texts.h"
-#include "ui/rows/RowListView.h"
 #include "ui/sessions/PanelSettingsDialog.h"
 #include "ui/style/Icons.h"
 #include "ui/style/MessageView.h"
@@ -68,7 +67,7 @@ DataPanel::~DataPanel()
     delete m_filterButton;
 }
 
-void DataPanel::setList(RowListView *list)
+void DataPanel::setList(QWidget *list)
 {
     m_list = list;
     m_stack->addWidget(list);

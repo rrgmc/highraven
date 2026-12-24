@@ -2,8 +2,10 @@
 
 #include "ui/data/Texts.h"
 #include "ui/rows/SessionParts.h"
+#include "ui/style/Colours.h"
 
 #include <algorithm>
+#include <cstddef>
 
 namespace highraven
 {
@@ -24,6 +26,9 @@ constexpr int kMeterWidth = 34;
 constexpr int kMeterHeight = 5;
 constexpr int kTitleLetters = 40;  // that the status and the title keep, before what is in columns
 constexpr int kStatusLetters = 26; // that the status keeps when the title is below it
+
+// Under the session that was active last. No state has this colour.
+const QColor kLatest{0x06, 0xb6, 0xd4};
 
 bool hasQuestion(const Session &session)
 {
@@ -106,7 +111,10 @@ SessionDelegate::SessionDelegate(const SessionListModel &model, const CollectorD
                                  QObject *parent)
     : RowDelegate(parent), m_model(model), m_data(data)
 {
-    connect(&model, &RowModel::updated, this, [this] { m_widest.reset(); });
+    connect(&model, &RowModel::updated, this, [this] {
+        m_widest.reset();
+        m_stripes.clear();
+    });
     connect(&data, &CollectorData::looksChanged, this, [this] { m_widest.reset(); });
 }
 
@@ -129,6 +137,41 @@ bool SessionDelegate::isTitleBelow() const
     return m_model.settings().titlesBelow.value_or(m_data.areTitlesBelow());
 }
 
+QColor SessionDelegate::tintOf(const SessionRow &row) const
+{
+    const GroupColours &colours = m_data.groupColours();
+    if (const QString chosen = colours.chosen(row.level, row.value); !chosen.isEmpty())
+        return QColor(chosen);
+    const SessionListSettings &settings = m_model.settings();
+    if (settings.groupColouring == GroupColouring::One)
+        return QColor(settings.groupColour);
+    if (settings.groupColouring != GroupColouring::Each)
+        return {};
+    // Those that have a colour everywhere keep it here.
+    switch (row.level) {
+    case GroupLevel::Category:
+        return QColor(row.colour);
+    case GroupLevel::Status:
+        return colourOf(statusKindFromText(row.value).value_or(SessionStatus::Kind::Unknown));
+    case GroupLevel::State:
+        return colourOf(sessionStateFromText(row.value).value_or(SessionState::Unknown));
+    default:
+        return QColor(colours.given(row.level, row.value));
+    }
+}
+
+bool SessionDelegate::isStriped(int row) const
+{
+    if (m_stripes.empty()) {
+        bool isOdd = false;
+        for (const SessionRow &one : m_model.rows()) {
+            isOdd = !one.isGroup && !isOdd;
+            m_stripes.push_back(!one.isGroup && !isOdd);
+        }
+    }
+    return row >= 0 && size_t(row) < m_stripes.size() && m_stripes[size_t(row)];
+}
+
 int SessionDelegate::heightOf(const QModelIndex &index, int viewWidth, const RowStyle &style) const
 {
     const SessionRow *row = m_model.at(index);
@@ -138,9 +181,10 @@ int SessionDelegate::heightOf(const QModelIndex &index, int viewWidth, const Row
         return style.lineHeight() + 2 * kPadding;
     const Session &session = row->session->session;
     const auto progress = progressOf(*row);
-    const int small = (viewWidth < kNarrow || isTitleBelow() ? 1 : 0) +
-                      (hasQuestion(session) ? 1 : 0) + (progress ? 1 : 0) +
-                      (hasSummary(*row, progress) ? 1 : 0) + repoLines(*row, m_data.asOf());
+    const int small =
+        (viewWidth < kNarrow || isTitleBelow() ? 1 : 0) + (hasQuestion(session) ? 1 : 0) +
+        (SessionParts::failureLine(session, m_data.asOf()).isEmpty() ? 0 : 1) + (progress ? 1 : 0) +
+        (hasSummary(*row, progress) ? 1 : 0) + repoLines(*row, m_data.asOf());
     return 2 * kPadding + style.lineHeight() + small * style.smallLineHeight();
 }
 
@@ -152,10 +196,22 @@ RowDrawing SessionDelegate::arrange(const QModelIndex &index, int width, int vie
     if (!row)
         return drawing;
     drawing.height = heightOf(index, viewWidth, style);
-    if (row->isGroup)
+    const QColor base = style.palette().color(QPalette::Base);
+    const bool isDark = colours::isDark(style.palette());
+    if (row->isGroup) {
         arrangeGroup(drawing, *row, width, style);
-    else
-        arrangeSession(drawing, *row, width, viewWidth < kNarrow, style);
+        if (const QColor tint = tintOf(*row); tint.isValid()) {
+            drawing.fill = colours::mix(base, tint, isDark ? 0.24 : 0.16);
+            drawing.edge = tint;
+        }
+        return drawing;
+    }
+    arrangeSession(drawing, *row, width, viewWidth < kNarrow, style);
+    if (row->isLatest)
+        drawing.fill = colours::mix(base, kLatest, isDark ? 0.15 : 0.1);
+    else if (m_model.settings().stripes && isStriped(index.row()))
+        drawing.fill =
+            colours::mix(base, style.palette().color(QPalette::Text), isDark ? 0.06 : 0.04);
     return drawing;
 }
 
@@ -198,6 +254,7 @@ void SessionDelegate::arrangeSession(RowDrawing &drawing, const SessionRow &row,
     const KnownSession &known = *row.session;
     const Session &session = known.session;
     const Time now = m_data.asOf();
+    const bool isBusy = m_data.isLive() && SessionParts::isBusy(session);
     drawing.isFaded = session.stale || session.state == SessionState::Ended;
     if (session.state == SessionState::Error || SessionParts::isBlocked(session))
         drawing.edge = rowcolours::bad;
@@ -222,7 +279,9 @@ void SessionDelegate::arrangeSession(RowDrawing &drawing, const SessionRow &row,
     if (row.showsTimes) {
         if (RowPart *age = line.column(texts::age(session.lastEventAt, now), Look::SmallDim,
                                        style.width(u"59 min"_s, Look::SmallDim)))
-            age->toolTip = tr("Last activity: %1").arg(texts::fullMoment(session.lastEventAt));
+            age->toolTip =
+                tr("Last activity: %1").arg(texts::fullMoment(session.lastEventAt)) +
+                (row.isLatest ? u'\n' + tr("The last one that was active here") : QString());
     }
 
     // Working time and the context, at the right of the first line, or of the second. Those that
@@ -289,10 +348,12 @@ void SessionDelegate::arrangeSession(RowDrawing &drawing, const SessionRow &row,
         SessionParts::addStatus(line, session, now,
                                 isNarrow ? SessionParts::AgentState::Dot
                                          : SessionParts::AgentState::Badge,
-                                m_model.settings().symbols.over(m_data.symbolLook()));
+                                m_model.settings().symbols.over(m_data.symbolLook()), isBusy);
     else {
-        if (RowPart *dot =
-                line.dot(SessionParts::statusColour(session), SessionParts::statusSymbol(session)))
+        const QColor colour = SessionParts::statusColour(session);
+        const Symbol symbol = SessionParts::statusSymbol(session);
+        if (RowPart *dot = isBusy && symbol == Symbol::Circle ? line.busy(colour, RowLine::kDot + 2)
+                                                              : line.dot(colour, symbol))
             dot->toolTip = SessionParts::statusToolTip(session, now);
         SessionParts::addAfterWork(line, session, now, SessionParts::AgentState::Dot);
     }
@@ -364,10 +425,20 @@ void SessionDelegate::arrangeSession(RowDrawing &drawing, const SessionRow &row,
                 text->toolTip = SessionParts::askedInFull(*session.needs);
         }
     }
+    if (const QString why = SessionParts::failureLine(session, now); !why.isEmpty()) {
+        RowLine failure = nextLine();
+        const int side = style.metrics(Look::Small).height();
+        if (RowPart *mark = failure.shape(RowPart::Kind::Failure, side, side))
+            mark->colour = rowcolours::bad;
+        if (RowPart *text = failure.text(why, Look::Small)) {
+            text->toolTip = why;
+            text->colour = rowcolours::bad;
+        }
+    }
     const auto progress = progressOf(row);
     if (progress) {
         RowLine bar = nextLine();
-        SessionParts::addProgress(bar, session, *progress, now);
+        SessionParts::addProgress(bar, session, *progress, now, isBusy);
     }
     if (hasSummary(row, progress)) {
         RowLine summary = nextLine();

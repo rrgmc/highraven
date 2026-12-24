@@ -9,7 +9,6 @@ run-name: >-
 
 # CI costs money, so it runs only on a pull request into master: the promotion of a batch from `next`.
 # Pull requests into next, pushes and the clock start nothing; a release tests every system on its tag.
-# For the time that the iOS app is built, ios.yml has one label that tests only it in next.
 on:
   # labeled/unlabeled: the labels ci:windows, ci:macos and ci:ios each add one platform, ci:full runs
   # them all, and ci:sanitizers the sanitizers; adding or removing one re-runs CI.
@@ -39,7 +38,7 @@ jobs:
   # Never give this job an `if`: skipped, it would skip the tests with it, and CI result would let an
   # untested pull request into master. So nothing here reads the variable CI_PAUSED.
   changes:
-    uses: RangelReale/personal-ai-rules/.github/workflows/changes.yml@v1.8.0
+    uses: RangelReale/personal-ai-rules/.github/workflows/changes.yml@v1.9.1
     with:
       # Of the components, a pull request builds this one only with its label: it needs a macOS runner.
       skip-after-queue: ios
@@ -56,7 +55,7 @@ jobs:
       components: |
         sanitizers: tools/linux/
         android: mobile/android/ tests/cases/mobile/
-        ios: mobile/ios/ .github/workflows/ios.yml
+        ios: mobile/ios/
       # The code where threads and waits live, its tests, and what sets the sanitizers up. It starts no
       # run, as they cost too much for every promotion: it tells which promotions are worth the label
       # ci:sanitizers. The hook, both parts of the collector and what they share
@@ -89,7 +88,7 @@ jobs:
   build:
     needs: changes
     if: needs.changes.outputs.main == 'true'
-    uses: RangelReale/personal-ai-rules/.github/workflows/cpp-ci.yml@v1.8.0
+    uses: RangelReale/personal-ai-rules/.github/workflows/cpp-ci.yml@v1.9.1
     with:
       full: ${{ needs.changes.outputs.full }}
       platforms: ${{ needs.changes.outputs.platforms }}
@@ -138,21 +137,33 @@ jobs:
   android:
     needs: changes
     if: contains(fromJSON(needs.changes.outputs.components), 'android')
-    uses: RangelReale/personal-ai-rules/.github/workflows/android-ci.yml@v1.8.0
+    uses: RangelReale/personal-ai-rules/.github/workflows/android-ci.yml@v1.9.1
     with:
       working-directory: mobile/android
 
-  # The iOS app. In a pull request only with the label ci:ios or ci:full; in a run by hand, always.
+  # The iOS app: the tests of its package, a build for the simulator with no certificate, the app's own
+  # tests, and the unsigned file that a release has. In a pull request only with the label ci:ios or
+  # ci:full; in a run by hand, always.
+  # The runner is not macos-26, whose newest Xcode is 26: this one has the version that the app is made
+  # with, and warnings are errors. It is a standard runner too.
   ios:
     needs: changes
     if: contains(fromJSON(needs.changes.outputs.components), 'ios')
-    uses: ./.github/workflows/ios.yml
+    runs-on: xcode-27
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - name: Test and build
+        run: ./mobile/ios/build.sh
+      # A release build leaves out what only debug builds have, so it can fail alone.
+      - name: The file of a release
+        run: ./mobile/ios/package.sh
 
   # Fragments in changelog.d/; passes when the repository keeps none.
   changelog:
     needs: changes
     if: github.event_name == 'pull_request'
-    uses: RangelReale/personal-ai-rules/.github/workflows/changelog-check.yml@v1.8.0
+    uses: RangelReale/personal-ai-rules/.github/workflows/changelog-check.yml@v1.9.1
 
   # The only check branch protection requires. Skipped jobs pass, so jobs can be added without
   # touching the protection: list every other job in needs.

@@ -13,7 +13,6 @@ namespace
 {
 
 constexpr OSType Signature = 'HiRv';
-constexpr UInt32 HotkeyId = 1;
 
 int keyCode(Qt::Key key)
 {
@@ -102,6 +101,8 @@ class MacBackend final : public GlobalHotkey::Backend
 public:
     MacBackend()
     {
+        static UInt32 last = 0;
+        m_id = ++last; // each has a handler, which gets the presses of all
         const EventTypeSpec spec = {kEventClassKeyboard, kEventHotKeyPressed};
         InstallApplicationEventHandler(&MacBackend::handler, 1, &spec, this, &m_handler);
     }
@@ -131,7 +132,7 @@ public:
         if (modifiers & Qt::ShiftModifier)
             mods |= shiftKey;
 
-        const EventHotKeyID id = {Signature, HotkeyId};
+        const EventHotKeyID id = {Signature, m_id};
         const OSStatus status = RegisterEventHotKey(static_cast<UInt32>(code), mods, id,
                                                     GetApplicationEventTarget(), 0, &m_hotkey);
         if (status != noErr) {
@@ -156,15 +157,17 @@ private:
     static OSStatus handler(EventHandlerCallRef, EventRef event, void *userData)
     {
         EventHotKeyID id;
+        auto *backend = static_cast<MacBackend *>(userData);
         if (GetEventParameter(event, kEventParamDirectObject, typeEventHotKeyID, nullptr,
                               sizeof(id), nullptr, &id) == noErr &&
-            id.signature == Signature && id.id == HotkeyId) {
-            static_cast<MacBackend *>(userData)->activated();
+            id.signature == Signature && id.id == backend->m_id) {
+            backend->activated();
             return noErr;
         }
         return eventNotHandledErr;
     }
 
+    UInt32 m_id = 0;
     EventHandlerRef m_handler = nullptr;
     EventHotKeyRef m_hotkey = nullptr;
 };

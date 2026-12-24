@@ -28,6 +28,16 @@ import Testing
         for text in texts { #expect(text.contains("Home")) }
     }
 
+    @Test func everyAnswerAboutUpdatesIsSaid() {
+        let release = Release(version: "1.4.0", link: "https://example.com/r")
+        func words(_ answer: UpdateAnswer) -> String? { UpdateState(current: "1.3.0", answer: answer).answerWords }
+        let texts = [UpdateAnswer.asking, .latest, .failed].compactMap(words)
+        #expect(Set(texts).count == 3)
+        #expect(words(.none) == nil)
+        #expect(UpdateState(current: "1.3.0").versionWords.contains("1.3.0"))
+        #expect(release.words.contains("1.4.0"))
+    }
+
     /// The system asks about the local network once. After a no, only these words help.
     @Test func whereToAllowTheLocalNetworkIsSaid() {
         let place = "Settings > Privacy & Security > Local Network"

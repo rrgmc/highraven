@@ -8,6 +8,13 @@ struct CollectorsPage: View {
     var pair: () -> Void = {}
     /// How the lists show the state and the status.
     var symbols: () -> Void = {}
+    /// What the system says of the notifications. Nil until it has.
+    var permission: NoticePermission?
+    var notices: () -> Void = {}
+    /// What the line of the updates says.
+    var updates = ""
+    var openUpdates: () -> Void = {}
+    var licenses: () -> Void = {}
     @State private var leaving: PairedCollector?
 
     var body: some View {
@@ -23,23 +30,12 @@ struct CollectorsPage: View {
                 Button(collectors.all.isEmpty ? "Pair with a collector" : "Pair with another…", action: pair)
             }
             Section {
-                Button(action: symbols) {
-                    HStack {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("State and status")
-                            Text("As labels or as coloured symbols in the lists")
-                                .font(.subheadline)
-                                .foregroundStyle(.secondary)
-                        }
-                        Spacer()
-                        Image(systemName: "chevron.forward")
-                            .font(.footnote.weight(.semibold))
-                            .foregroundStyle(.tertiary)
-                            .accessibilityHidden(true)
-                    }
-                    .contentShape(.rect)
-                }
-                .buttonStyle(.plain)
+                MoreLine("Notifications", about: permission?.words ?? "", action: notices)
+                MoreLine("State and status", about: "As labels or as coloured symbols in the lists", action: symbols)
+            }
+            Section {
+                MoreLine("Updates", about: updates, action: openUpdates)
+                MoreLine("Licenses", about: "Of High Raven and of what is in it", action: licenses)
             }
         }
         .navigationTitle("Collectors")
@@ -99,5 +95,38 @@ struct CollectorsPage: View {
             }
             .font(.subheadline)
         }
+    }
+}
+
+/// A line of a list that leads to another page.
+struct MoreLine: View {
+    let title: String
+    let about: String
+    let action: () -> Void
+
+    init(_ title: String, about: String, action: @escaping () -> Void) {
+        self.title = title
+        self.about = about
+        self.action = action
+    }
+
+    var body: some View {
+        Button(action: action) {
+            HStack {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title)
+                    Text(about)
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                }
+                Spacer()
+                Image(systemName: "chevron.forward")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(.tertiary)
+                    .accessibilityHidden(true)
+            }
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
     }
 }

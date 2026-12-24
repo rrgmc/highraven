@@ -117,8 +117,8 @@ struct UnfinishedBadge: View {
     let session: Session
 
     var body: some View {
-        let (done, all) = (session.tasks.completed, session.tasks.count)
-        if session.state != .working && session.state != .ended && done < all {
+        if session.hasUnfinishedTasks {
+            let (done, all) = (session.tasks.completed, session.tasks.count)
             Badge("\(done)/\(all)", .neutral, spoken: "Tasks: \(done) of \(all) done")
         }
     }
@@ -202,6 +202,13 @@ struct Meter: View {
         }
         .frame(height: 6)
         .accessibilityHidden(true)
+    }
+}
+
+extension Meter {
+    /// How far a session is: grey for what may not be so any more.
+    init(percent: Int, isOld: Bool) {
+        self.init(share: Double(percent) / 100, tone: isOld ? .neutral : percent == 100 ? .good : .busy)
     }
 }
 

@@ -17,10 +17,14 @@ namespace
 const QString CloseToTrayKey = QStringLiteral("closeToTray");
 const QString MinimiseToTrayKey = QStringLiteral("minimiseToTray");
 const QString GlobalKeyKey = QStringLiteral("globalKey");
+const QString NextKeyKey = QStringLiteral("nextKey");
 const QString StateAsCircleKey = QStringLiteral("stateAsCircle");
 const QString StatusAsSquareKey = QStringLiteral("statusAsSquare");
 const QString TitlesBelowKey = QStringLiteral("titlesBelow");
 const QString DockKey = QStringLiteral("dock");
+const QString CheckForUpdatesKey = QStringLiteral("checkForUpdates");
+const QString ConfirmCloseTabKey = QStringLiteral("confirmCloseTab");
+const QString GroupColoursKey = QStringLiteral("groupColours");
 
 QJsonObject read(const QString &file)
 {
@@ -39,10 +43,15 @@ UiSettings UiSettings::load(const QString &file)
     settings.minimiseToTray = json.value(MinimiseToTrayKey).toBool();
     settings.globalKey =
         QKeySequence::fromString(json.value(GlobalKeyKey).toString(), QKeySequence::PortableText);
+    settings.nextKey =
+        QKeySequence::fromString(json.value(NextKeyKey).toString(), QKeySequence::PortableText);
     settings.symbols = {json.value(StateAsCircleKey).toBool(),
                         json.value(StatusAsSquareKey).toBool()};
     settings.titlesBelow = json.value(TitlesBelowKey).toBool();
     settings.dock = DockCounts::fromJson(json.value(DockKey).toObject());
+    settings.checkForUpdates = json.value(CheckForUpdatesKey).toBool(settings.checkForUpdates);
+    settings.confirmCloseTab = json.value(ConfirmCloseTabKey).toBool(settings.confirmCloseTab);
+    settings.groupColours = GroupColours::fromJson(json.value(GroupColoursKey).toObject());
     return settings;
 }
 
@@ -54,10 +63,14 @@ bool UiSettings::save(const QString &file, QString *error) const
     json.insert(CloseToTrayKey, closeToTray);
     json.insert(MinimiseToTrayKey, minimiseToTray);
     json.insert(GlobalKeyKey, globalKey.toString(QKeySequence::PortableText));
+    json.insert(NextKeyKey, nextKey.toString(QKeySequence::PortableText));
     json.insert(StateAsCircleKey, symbols.state);
     json.insert(StatusAsSquareKey, symbols.status);
     json.insert(TitlesBelowKey, titlesBelow);
     json.insert(DockKey, dock.toJson(json.value(DockKey).toObject()));
+    json.insert(CheckForUpdatesKey, checkForUpdates);
+    json.insert(ConfirmCloseTabKey, confirmCloseTab);
+    json.insert(GroupColoursKey, groupColours.toJson());
     const QByteArray data = QJsonDocument(json).toJson();
     QSaveFile output(file);
     if (output.open(QIODevice::WriteOnly) && output.write(data) == data.size() && output.commit())

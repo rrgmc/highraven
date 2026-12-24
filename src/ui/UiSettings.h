@@ -1,6 +1,7 @@
 #pragma once
 
 #include "ui/DockCounts.h"
+#include "ui/data/GroupColours.h"
 #include "ui/data/SymbolLook.h"
 
 #include <QKeySequence>
@@ -16,9 +17,13 @@ struct UiSettings {
     bool closeToTray = true;
     bool minimiseToTray = false; // a minimised window leaves the taskbar or the Dock
     QKeySequence globalKey = {}; // shows or hides the app from any program
+    QKeySequence nextKey = {};   // goes to the next session that needs the user, from there too
     SymbolLook symbols = {};     // in every session list
     bool titlesBelow = false;    // there too: the titles on a line of their own
     DockCounts dock = DockCounts::standard();
+    bool checkForUpdates = true;    // at most once a day
+    bool confirmCloseTab = true;    // of a dashboard in the main window
+    GroupColours groupColours = {}; // in every session list. The lists set them, not the dialog
 
     // The icon is there only while something hides to it.
     bool needsTray() const { return closeToTray || minimiseToTray || !globalKey.isEmpty(); }

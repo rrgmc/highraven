@@ -71,4 +71,26 @@ import Testing
         let again = HoursSettings(json: settings.json)
         #expect(again.filter == settings.filter && again.count == settings.count && again.columns == settings.columns)
     }
+
+    /// A tap or a number at a time, from a new view.
+    @Test(arguments: try cases())
+    func theFormAsksForTheSame(_ one: SharedCase) throws {
+        let wanted = HoursSettings(json: one.input.object("settings"))
+        var made = HoursSettings()
+        made.filter = try #require(filterMade(by: wanted.filter))
+        made.count.waiting = wanted.count.waiting
+        made.count.background = wanted.count.background
+        made.count.list = wanted.count.list
+        func typed(_ time: Duration, _ most: Int) throws -> Duration {
+            try #require(HoursCount.minutes("\(time.wholeSeconds / 60)", most: most))
+        }
+        made.count.longestWait = try typed(wanted.count.longestWait, HoursCount.mostWait)
+        made.count.least = try typed(wanted.count.least, HoursCount.mostLeast)
+        made.showsMachine = wanted.showsMachine
+        let again = HoursSettings(json: made.json)
+        #expect(
+            HoursRequest(filter: again.filter, count: again.count).query
+                == HoursRequest(filter: wanted.filter, count: wanted.count).query)
+        #expect(again.showsMachine == wanted.showsMachine)
+    }
 }

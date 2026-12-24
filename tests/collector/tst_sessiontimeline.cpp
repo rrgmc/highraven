@@ -94,6 +94,7 @@ private slots:
     void anAnnouncedWaitTakesThePlaceOfAGuess();
     void aGuessIsNoLongerStuck();
     void aGuessNeverMakesItReady();
+    void whyATurnFailed();
     void dropsWhatATurnSaysAgain();
     void aTurnCanEndTwice();
     void dropsWhatAnOldTurnSays();
@@ -908,6 +909,19 @@ void SessionTimelineTest::aGuessIsNoLongerStuck()
     timeline.advance(kNoon + 2h, {});
     QVERIFY(!timeline.session().stuck);
     QVERIFY(timeline.session().mayNeedInput());
+}
+
+void SessionTimelineTest::whyATurnFailed()
+{
+    Script s(u"s1"_s);
+    Event failed = s.event(EventType::TurnError, kNoon + 5s);
+    failed.failure = Failure{.reason = u"limit"_s, .limit = u"week"_s, .until = kNoon + 1h};
+    const SessionTimeline timeline = after({s.turn(kNoon), failed});
+    QCOMPARE(timeline.session().failure, failed.failure);
+    QCOMPARE(Session::fromJson(timeline.session().toJson()).failure, failed.failure);
+    QCOMPARE(SessionTimeline::fromBase(timeline.toBase()).session().failure, failed.failure);
+    // It stays only as long as the error does.
+    QVERIFY(!after({s.turn(kNoon), failed, s.turn(kNoon + 2h)}).session().failure);
 }
 
 void SessionTimelineTest::aGuessNeverMakesItReady()

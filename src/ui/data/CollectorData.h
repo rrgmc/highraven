@@ -7,6 +7,7 @@
 #include "protocol/SessionFilter.h"
 #include "ui/data/CollectorClient.h"
 #include "ui/data/ForgeDesk.h"
+#include "ui/data/GroupColours.h"
 #include "ui/data/SessionSearch.h"
 #include "ui/data/SymbolLook.h"
 
@@ -73,6 +74,11 @@ public:
     // Whether they have the titles on a line of their own, under the statuses. From there too.
     void setTitlesBelow(bool areBelow);
     bool areTitlesBelow() const { return m_titlesBelow; }
+    // The colours of the groups, in every session list. From there too, and the lists change them.
+    void setGroupColours(const GroupColours &colours);
+    const GroupColours &groupColours() const { return m_groupColours; }
+    void chooseGroupColour(GroupLevel level, const QString &value, const QString &colour);
+    void giveGroupColour(GroupLevel level, const QString &value);
 
     const QHash<QString, SessionPointer> &sessions() const { return m_sessions; }
     SessionPointer find(const QString &id) const { return m_sessions.value(id); }
@@ -137,6 +143,7 @@ signals:
     void quickFilterChanged();
     void symbolLookChanged();
     void titlesBelowChanged();
+    void groupColoursChanged();
     void foldsBranchesChanged();
     void commandFailed(const QString &message);
     // The user wants the terminal of a session in front (ui/sessions/TerminalShower.h).
@@ -169,6 +176,7 @@ private:
     SessionFilter m_quickFilter;
     SymbolLook m_symbolLook;
     bool m_titlesBelow = false;
+    GroupColours m_groupColours;
     bool m_foldsBranches = false;
     Categories m_categories;
     PillLooks m_looks;

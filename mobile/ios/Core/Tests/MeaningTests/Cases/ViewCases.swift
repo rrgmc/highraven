@@ -41,6 +41,49 @@ import Testing
         #expect(try shown(one, given, settings) == shown(one, given.reversed(), again))
     }
 
+    /// A tap at a time, from a new view. So the form of a view reaches every list that a panel of the desktop
+    /// can show.
+    @Test(arguments: try cases())
+    func theFormLeadsToTheSameList(_ one: SharedCase) throws {
+        let wanted = SessionListSettings(json: one.input.object("settings"))
+        // Neither form has a value that is both asked for and left out. Such a one is only left out.
+        guard let filter = filterMade(by: wanted.filter) else { return }
+        var made = SessionListSettings()
+        made.filter = filter
+        for depth in wanted.group.indices { made.group = made.group.with(wanted.group[depth], at: depth) }
+        made.group = made.group.with(nil, at: wanted.group.count)
+        (made.order, made.reversed) = (wanted.order, wanted.reversed)
+        (made.needsInputFirst, made.archived) = (wanted.needsInputFirst, wanted.archived)
+        for path in wanted.collapsed { made.setCollapsed(path, true) }
+        for path in wanted.pinned { made.setPinned(path, true) }
+        let sessions = given(one)
+        let again = SessionListSettings(json: made.json)
+        #expect(try shown(one, sessions, again) == shown(one, sessions, wanted))
+    }
+
+    /// The filter is the one setting that says what the other types show. Each of them sends its own to the
+    /// collector, which goes by the same rules.
+    @Test(arguments: try cases())
+    func theFormsOfTheOtherTypesAskForTheSame(_ one: SharedCase) throws {
+        let wanted = SessionListSettings(json: one.input.object("settings")).filter
+        guard let made = filterMade(by: wanted) else { return }
+        let (feed, hours) = (
+            changed(FeedSettings()) { $0.filter = made }, changed(HoursSettings()) { $0.filter = made }
+        )
+        let sent = [
+            FeedQuery(filter: FeedSettings(json: feed.json).filter).parameters["filter"],
+            FeedQuery(filter: FeedSettings(json: feed.json).filter, onlyNotices: true).parameters["filter"],
+            HoursRequest(filter: HoursSettings(json: hours.json).filter).query["filter"],
+        ]
+        let now = try #require(one.input.time("now"))
+        for text in sent {
+            let filter = SessionFilter(json: text.flatMap(jsonObject(of:)) ?? [:])
+            for session in given(one) {
+                #expect(filter.matches(session, now: now) == wanted.matches(session, now: now), "\(session.id)")
+            }
+        }
+    }
+
     /// The rows that are in so many groups, each group with what is in it.
     private func list(of rows: [SessionList.Row], depth: Int) -> JSON {
         .list(
@@ -66,4 +109,25 @@ import Testing
                 }
             })
     }
+}
+
+/// What a form makes of a new view's filter, a tap at a time, to get the wanted one. Nil when no tap leads
+/// there, as one value is both asked for and left out.
+func filterMade(by wanted: SessionFilter) -> SessionFilter? {
+    var made = SessionFilter()
+    for field in FilterField.allCases {
+        let chosen = wanted[keyPath: field.path]
+        if chosen.include.contains(where: { value in chosen.exclude.contains { field.isSame($0, value) } }) {
+            return nil
+        }
+        for (values, choice) in [(chosen.include, Choice.only), (chosen.exclude, .not)] {
+            for value in values {
+                while made.choice(of: field, value) != choice {
+                    made.choose(field, value, made.choice(of: field, value).next)
+                }
+            }
+        }
+    }
+    made.maxAge = wanted.maxAge
+    return made
 }

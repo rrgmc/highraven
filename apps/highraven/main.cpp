@@ -11,6 +11,7 @@
 #include "platform/core/OldNames.h"
 #include "platform/core/StartOptions.h"
 #include "platform/core/StopSignals.h"
+#include "platform/core/SystemChanges.h"
 #include "platform/gui/Desktop.h"
 #include "platform/gui/GlobalHotkey.h"
 #include "platform/gui/GuiApplication.h"
@@ -18,11 +19,14 @@
 #include "platform/notify/Notifier.h"
 #include "secure/Tls.h"
 #include "ui/MainWindow.h"
+#include "ui/UpdateNotifier.h"
 #include "ui/data/CollectorData.h"
 #include "ui/data/PairedChoice.h"
 #include "ui/panels/DataPanelTypes.h"
 #include "ui/panels/PanelRegistry.h"
 #include "ui/rows/NoticeStrip.h"
+#include "ui/sessions/NextSession.h"
+#include "ui/sessions/SessionCommands.h"
 #include "ui/sessions/SessionWindows.h"
 
 #include <QApplication>
@@ -176,6 +180,7 @@ int main(int argc, char *argv[])
         window.save();
         QApplication::exit(0);
     };
+    sessions.setSelectInList([&window](const QString &id) { return window.selectSession(id); });
     const auto openSession = [&sessions](const QString &id) {
         // While the app is hidden, its window would have no menu bar and no icon in the Dock.
         desktop::setInDock(true);
@@ -185,12 +190,20 @@ int main(int argc, char *argv[])
         if (id.isEmpty())
             window.showInFront();
         else
+            sessions.show(id);
+    });
+    NextSession next(data);
+    QObject::connect(&window, &MainWindow::nextWanted, &window, [&] {
+        const QString id = next.take();
+        if (id.isEmpty())
+            window.showInFront(); // none waits, which it shows
+        else if (!SessionCommands::openAtMiddleClick(data, id, Qt::NoModifier))
             openSession(id);
     });
     UiChannelServer channel(paths, [&](const QString &action, const QJsonObject &message) {
         const QString id = message.value(QLatin1String("id")).toString();
         if (action == QLatin1String(uichannel::openSession) && !id.isEmpty()) {
-            openSession(id);
+            sessions.show(id);
             return true;
         }
         if (action == QLatin1String(uichannel::quit)) {
@@ -215,10 +228,17 @@ int main(int argc, char *argv[])
 
     data.start();
     notices.start();
-    window.useTray(systemTray(), std::make_unique<GlobalHotkey>(), systemAutostart(paths, App::Ui),
-                   &notices);
+    window.useTray(systemTray(), std::make_unique<GlobalHotkey>(), std::make_unique<GlobalHotkey>(),
+                   systemAutostart(paths, App::Ui), &notices);
+    UpdateNotifier updates({.file = paths.dataFolder(App::Ui) + QStringLiteral("/updates.json"),
+                            .isOn = [&window] { return window.checksForUpdates(); }},
+                           &window);
+    QObject::connect(&window, &MainWindow::checkForUpdatesRequested, &updates,
+                     &UpdateNotifier::checkNow);
+    if (maySetUpSystem()) // a test never asks GitHub
+        updates.start();
     window.start(startHidden);
     if (!session.isEmpty())
-        sessions.open(session);
+        sessions.show(session);
     return QApplication::exec();
 }

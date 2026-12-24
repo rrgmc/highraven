@@ -111,7 +111,7 @@ private:
         window.reset();
         QVERIFY(settings.save(folder->filePath("ui/config.json")));
         window = std::make_unique<Window>(AppPaths(folder->path()), *registry);
-        window->useTray(place.place(), keys.hotkey());
+        window->useTray(place.place(), keys.hotkey(), nextKeys.hotkey());
         window->start();
         QVERIFY(QTest::qWaitForWindowExposed(window.get()));
     }
@@ -120,6 +120,7 @@ private:
     std::unique_ptr<PanelRegistry> registry;
     testing::FakeTrayPlace place;
     testing::FakeHotkeys keys;
+    testing::FakeHotkeys nextKeys;
     std::unique_ptr<Window> window;
 };
 

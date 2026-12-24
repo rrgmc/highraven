@@ -1,0 +1,185 @@
+// The backgrounds of the rows of the session list, and the rings of what is at work.
+#include "SessionPanelFixture.h"
+#include "ui/rows/BusyMotion.h"
+#include "ui/rows/RowDelegate.h"
+#include "ui/sessions/SessionDetails.h"
+
+#include <QJsonArray>
+#include <QScopeGuard>
+
+using namespace highraven;
+using namespace highraven::testing;
+
+class ListColoursTest : public SessionPanelFixture
+{
+    Q_OBJECT
+
+private slots:
+    void theLastActiveOfEachGroup()
+    {
+        // "First" asked 5 minutes ago, after all that "Second" did.
+        start({{"order", "title"}});
+        QVERIFY(drawn("First").fill.isValid());
+        QVERIFY(!drawn("Second").fill.isValid());
+        QVERIFY(!drawn("Third").fill.isValid()); // alone in its group
+
+        live->board().apply({two->tool(live->now())});
+        QTRY_VERIFY(drawn("Second").fill.isValid());
+        QVERIFY(!drawn("First").fill.isValid());
+
+        // With no groups there is one of all.
+        panel->setSettings({{"order", "title"}, {"group", QJsonArray()}});
+        QVERIFY(drawn("Second").fill.isValid());
+        QVERIFY(!drawn("First").fill.isValid() && !drawn("Third").fill.isValid());
+
+        panel->setSettings({{"order", "title"}, {"highlight_latest", false}});
+        QVERIFY(!drawn("Second").fill.isValid());
+        QCOMPARE(panel->settings().value("highlight_latest"), QJsonValue(false));
+        // Where it is the first one anyway.
+        panel->setSettings({{"order", toText(SessionOrder::LastActivity)}});
+        QVERIFY(!drawn("Second").fill.isValid());
+    }
+
+    void stripes()
+    {
+        const QJsonObject plain{
+            {"order", "title"}, {"group", QJsonArray()}, {"highlight_latest", false}};
+        start(plain);
+        for (const char *title : {"First", "Second", "Third"})
+            QVERIFY(!drawn(title).fill.isValid());
+        QJsonObject striped = plain;
+        striped.insert("stripes", true);
+        panel->setSettings(striped);
+        QVERIFY(!drawn("First").fill.isValid());
+        QVERIFY(drawn("Second").fill.isValid());
+        QVERIFY(!drawn("Third").fill.isValid());
+        // Each group starts again.
+        striped.remove("group");
+        panel->setSettings(striped);
+        QVERIFY(drawn("Second").fill.isValid());
+        QVERIFY(!drawn("Third").fill.isValid());
+    }
+
+    void coloursOfTheGroups()
+    {
+        start();
+        QVERIFY(!drawn("example/shop").fill.isValid());
+        panel->setSettings({{"group_colouring", "one"}, {"group_colour", "#ff0000"}});
+        QCOMPARE(drawn("example/shop").edge, QColor("#ff0000"));
+        QCOMPARE(drawn("example/site").edge, QColor("#ff0000"));
+
+        panel->setSettings({{"group_colouring", "each"}});
+        const QColor shop = drawn("example/shop").edge;
+        QVERIFY(shop.isValid() && drawn("example/site").edge.isValid());
+        QVERIFY(shop != drawn("example/site").edge);
+
+        // The one from its menu goes before, in every list, and also where the list has none.
+        const auto choose = [&](const QString &name) {
+            QMenu menu;
+            sessions()->fillMenu(&menu, indexOf(list(), "example/shop"));
+            QAction *action = actionOf(*menu.findChild<QMenu *>("groupColourMenu"), name);
+            QVERIFY(action);
+            action->trigger();
+        };
+        choose("Pink");
+        QCOMPARE(drawn("example/shop").edge, QColor("#ec4899"));
+        panel->setSettings({});
+        QCOMPARE(drawn("example/shop").edge, QColor("#ec4899"));
+        QVERIFY(!drawn("example/site").edge.isValid());
+        choose("As the List Has It");
+        QVERIFY(!drawn("example/shop").edge.isValid());
+        panel->setSettings({{"group_colouring", "each"}});
+        QCOMPARE(drawn("example/shop").edge, shop); // as before
+    }
+
+    // A session has a ring only while it works.
+    void rings()
+    {
+        start();
+        QVERIFY(hasRing(drawn("Second")));
+        QVERIFY(!hasRing(drawn("First"))); // asks
+        QVERIFY(!hasRing(drawn("Second"), "Build"));
+        Session works = session(*two);
+        works.tasks = {{"Build", Task::Status::InProgress, live->now()}};
+        works.tasksAt = live->now();
+        live->data().put(works);
+        QTRY_VERIFY(hasRing(drawn("Second"), "Build"));
+
+        live->board().apply({two->turnEnd(live->now())});
+        QTRY_VERIFY(!hasRing(drawn("Second")));
+    }
+
+    // The timer runs only while a ring is painted, and never for who wants less motion.
+    void turnsOnlyWhereItShows()
+    {
+        const auto again = qScopeGuard([] { busymotion::setOn(true); });
+        busymotion::setOn(false);
+        QCOMPARE(busymotion::turn(), 0.0);
+        busymotion::setOn(true);
+        start();
+        int paintings = 0;
+        PaintCounter counter(paintings);
+        list()->viewport()->installEventFilter(&counter);
+        paintings = 0;
+        QTRY_VERIFY(paintings >= 3); // nothing else changes
+        busymotion::setOn(false);
+        handleEventsFor(std::chrono::milliseconds(200)); // what was under way
+        paintings = 0;
+        QVERIFY(staysFalse([&] { return paintings > 0; }, std::chrono::milliseconds(400)));
+    }
+
+    // Two places far apart are painted without the rows between them.
+    void paintsOnlyWhatTurns()
+    {
+        start();
+        QCOMPARE(list()->model()->rowCount(), 5);
+        int painted = 0;
+        qobject_cast<RowDelegate *>(list()->itemDelegate())
+            ->setPainted([&painted](const RowDrawing &, const QPoint &) { ++painted; });
+        const auto dotOf = [this](int row) {
+            const QRect rect = list()->visualRect(list()->model()->index(row, 0));
+            return QRect(rect.topLeft() + QPoint(4, 4), QSize(8, 8));
+        };
+        list()->viewport()->repaint();
+        painted = 0;
+        list()->viewport()->repaint(QRegion(dotOf(1)) + dotOf(4));
+        QCOMPARE(painted, 2);
+        painted = 0;
+        list()->viewport()->repaint(QRegion(dotOf(1)) + dotOf(1).translated(20, 10));
+        QCOMPARE(painted, 1); // once, also with two places in it
+    }
+
+private:
+    class PaintCounter : public QObject
+    {
+    public:
+        explicit PaintCounter(int &count) : m_count(count) {}
+        bool eventFilter(QObject *, QEvent *event) override
+        {
+            m_count += event->type() == QEvent::Paint ? 1 : 0;
+            return false;
+        }
+
+    private:
+        int &m_count;
+    };
+
+    RowDrawing drawn(const QString &title) const
+    {
+        const auto *delegate = qobject_cast<RowDelegate *>(list()->itemDelegate());
+        return delegate->arrange(indexOf(list(), title), 900, 900, delegate->styleOf(*list()));
+    }
+    // One whose tool tip has the text.
+    static bool hasRing(const RowDrawing &drawing, const QString &text = {})
+    {
+        return std::ranges::any_of(drawing.parts, [&text](const RowPart &part) {
+            return (part.kind == RowPart::Kind::Busy || part.isBusy) && part.toolTip.contains(text);
+        });
+    }
+};
+
+QTEST_MAIN(ListColoursTest)
+#include "tst_listcolours.moc"
+
+#include <algorithm>
+#include <chrono>

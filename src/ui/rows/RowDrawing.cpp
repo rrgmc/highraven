@@ -1,5 +1,6 @@
 #include "ui/rows/RowDrawing.h"
 
+#include "ui/rows/BusyMotion.h"
 #include "ui/style/Colours.h"
 #include "ui/style/IconLibrary.h"
 
@@ -7,6 +8,7 @@
 #include <QPainterPath>
 
 #include <algorithm>
+#include <utility>
 
 namespace highraven
 {
@@ -16,6 +18,7 @@ namespace
 
 constexpr int kBadgePadding = 5;
 constexpr int kOutlinePadding = 4;
+constexpr int kRingGap = 4; // after the ring of a badge
 constexpr int kPillPadding = 7;
 constexpr int kPillIconGap = 3;
 
@@ -233,6 +236,26 @@ RowPart *RowLine::badge(const QString &text, const QColor &colour)
     return placeBadge(text, colour, false);
 }
 
+RowPart *RowLine::busyBadge(const QString &text, const QColor &colour)
+{
+    RowPart part;
+    part.kind = RowPart::Kind::Badge;
+    part.text = text;
+    part.look = Look::Small;
+    part.colour = colour;
+    part.isBusy = true;
+    return place(std::move(part), badgeWidth(text) + kDot + kRingGap,
+                 std::min(m_height, m_style.metrics(Look::Small).height() + 2));
+}
+
+RowPart *RowLine::busy(const QColor &colour, int size)
+{
+    RowPart *part = shape(RowPart::Kind::Busy, size, size);
+    if (part)
+        part->colour = colour;
+    return part;
+}
+
 RowPart *RowLine::badgeAtEnd(const QString &text, const QColor &colour)
 {
     return placeBadge(text, colour, true);
@@ -323,7 +346,7 @@ RowPart *RowLine::dot(const QColor &colour, Symbol symbol, int size)
 
 RowPart *RowLine::icon(icons::Icon icon, Look look)
 {
-    const int side = m_style.metrics(Look::Small).height();
+    const int side = iconSize();
     RowPart *part = shape(RowPart::Kind::Icon, side, side);
     if (part) {
         part->icon = icon;
@@ -376,6 +399,21 @@ void paintText(QPainter &painter, const RowPart &part, const QRect &rect, const 
     painter.setPen(colour);
     painter.drawText(rect, flags | Qt::AlignVCenter | Qt::TextSingleLine,
                      style.metrics(part.look).elidedText(part.text, Qt::ElideRight, rect.width()));
+}
+
+// A pale ring with a part of it in the colour, which goes round.
+void paintBusy(QPainter &painter, const QRectF &rect, const QColor &colour)
+{
+    const qreal pen = std::max(1.5, rect.width() / 6);
+    const QRectF ring = rect.adjusted(pen / 2, pen / 2, -pen / 2, -pen / 2);
+    QColor pale = colour;
+    pale.setAlphaF(0.28f);
+    painter.setBrush(Qt::NoBrush);
+    painter.setPen(QPen(pale, pen));
+    painter.drawEllipse(ring);
+    painter.setPen(QPen(colour, pen, Qt::SolidLine, Qt::RoundCap));
+    // Clockwise from the top, in sixteenths of a degree.
+    painter.drawArc(ring, qRound((90 - 360 * busymotion::turn()) * 16), -110 * 16);
 }
 
 void paintArrow(QPainter &painter, const QRectF &rect, bool isOpen, const QColor &colour)
@@ -452,7 +490,14 @@ void paintRow(QPainter &painter, const RowDrawing &drawing, const QPoint &at, co
                 painter.drawRoundedRect(rect, 4, 4);
             }
             const int padding = (part.isOutline ? kOutlinePadding : kBadgePadding) - 1;
-            paintText(painter, part, rect.adjusted(padding, 0, -padding, 0), style,
+            const int before = part.isBusy ? RowLine::kDot + kRingGap : 0;
+            if (part.isBusy) {
+                const QRectF ring(rect.x() + kBadgePadding,
+                                  rect.y() + (rect.height() - RowLine::kDot) / 2.0, RowLine::kDot,
+                                  RowLine::kDot);
+                paintBusy(painter, ring, style.inked(part.colour));
+            }
+            paintText(painter, part, rect.adjusted(padding + before, 0, -padding, 0), style,
                       style.inked(part.colour), Qt::AlignHCenter);
             break;
         }
@@ -494,6 +539,9 @@ void paintRow(QPainter &painter, const RowDrawing &drawing, const QPoint &at, co
                 painter.setBrush(part.colour);
                 paintSymbol(painter, rect, part.symbol);
             }
+            break;
+        case RowPart::Kind::Busy:
+            paintBusy(painter, rect, part.colour);
             break;
         case RowPart::Kind::Done:
         case RowPart::Kind::Failed: {
@@ -544,12 +592,15 @@ void paintRow(QPainter &painter, const RowDrawing &drawing, const QPoint &at, co
             paintSegments(painter, rect, part.segments);
             break;
         case RowPart::Kind::Question:
+        case RowPart::Kind::Failure:
             painter.setPen(Qt::NoPen);
             painter.setBrush(style.fill(part.colour));
             painter.drawEllipse(rect);
             painter.setPen(style.inked(part.colour));
             painter.setFont(style.font(Look::Small));
-            painter.drawText(rect, Qt::AlignCenter, QStringLiteral("?"));
+            painter.drawText(rect, Qt::AlignCenter,
+                             part.kind == RowPart::Kind::Failure ? QStringLiteral("!")
+                                                                 : QStringLiteral("?"));
             break;
         }
     }

@@ -241,8 +241,9 @@ private slots:
         }));
         // Even where the status is only a dot.
         drawing = arranged(200);
-        QCOMPARE(partsOf(drawing, RowPart::Kind::Dot).size(), size_t(2));
-        QVERIFY(partsOf(drawing, RowPart::Kind::Dot).at(1).isOutline);
+        QCOMPARE(partsOf(drawing, RowPart::Kind::Busy).size(), size_t(1)); // it is at work
+        QCOMPARE(partsOf(drawing, RowPart::Kind::Dot).size(), size_t(1));
+        QVERIFY(partsOf(drawing, RowPart::Kind::Dot).at(0).isOutline);
 
         // Beside a question, both show.
         session.state = SessionState::NeedsInput;
@@ -260,8 +261,9 @@ private slots:
         badges = partsOf(arranged(), RowPart::Kind::Badge);
         QCOMPARE(badges.at(1).text, QStringLiteral("PR blocked"));
         QVERIFY(badges.at(1).toolTip.contains("The session stopped at "));
-        QVERIFY(badges.at(1).toolTip.endsWith("If it is still there a minute after that, it becomes "
-                                              "the session's status."));
+        QVERIFY(
+            badges.at(1).toolTip.endsWith("If it is still there a minute after that, it becomes "
+                                          "the session's status."));
 
         // Then it is the status, in red, and says since when.
         session.stateSince = live->data().asOf() - std::chrono::minutes(3);
@@ -274,6 +276,44 @@ private slots:
         QVERIFY(badges.at(0).toolTip.contains(
             "#7 has a conflict. The session stopped 3 min ago and left it."));
         QCOMPARE(drawing.edge, rowcolours::bad);
+    }
+
+    void whyItFailed()
+    {
+        start({{"group", QJsonArray()}});
+        Session session = live->data().find(two->key())->session;
+        const auto *delegate = qobject_cast<RowDelegate *>(list()->itemDelegate());
+        const RowStyle &style = delegate->styleOf(*list());
+        const auto arranged = [&] {
+            live->data().put(session);
+            QCoreApplication::processEvents();
+            return delegate->arrange(indexOf(list(), "Second"), 1400, 1400, style);
+        };
+        const auto textOf = [](const RowDrawing &drawing) {
+            for (std::size_t i = 0; i + 1 < drawing.parts.size(); ++i) {
+                if (drawing.parts[i].kind == RowPart::Kind::Failure)
+                    return drawing.parts[i + 1].text;
+            }
+            return QString();
+        };
+        session.state = SessionState::Error;
+        const RowDrawing plain = arranged();
+        QCOMPARE(textOf(plain), QString());
+
+        const Time now = live->now();
+        session.failure = Failure{.reason = "limit", .limit = "five_hours", .until = {}};
+        const RowDrawing known = arranged();
+        QCOMPARE(textOf(known), "5-hour limit");
+        QVERIFY(known.height > plain.height);
+        QCOMPARE(delegate->heightOf(indexOf(list(), "Second"), 1400, style), known.height);
+        session.failure->until = now + std::chrono::hours(72);
+        QVERIFY(textOf(arranged()).startsWith("5-hour limit, resets on "));
+        session.failure->until = now - std::chrono::hours(72);
+        QVERIFY(textOf(arranged()).startsWith("5-hour limit, over since "));
+
+        // One that only a newer version knows leaves no empty line.
+        session.failure = Failure{.reason = "sunspots", .limit = {}, .until = {}};
+        QCOMPARE(arranged().height, plain.height);
     }
 
     // One that can wait is there to read, and does not stand out.
@@ -969,7 +1009,8 @@ private slots:
                  delegate
                      ->arrange(indexOf(list(), "Second"), width, width, delegate->styleOf(*list()))
                      .parts) {
-                if (part.kind == RowPart::Kind::Icon)
+                if (part.kind == RowPart::Kind::Icon ||
+                    (part.kind == RowPart::Kind::Busy && part.toolTip.contains("Build")))
                     icons.push_back(part);
             }
             return icons;
@@ -978,10 +1019,9 @@ private slots:
             session.state = SessionState::Working;
             const std::vector<RowPart> atWork = iconsAt(width);
             QCOMPARE(atWork.size(), size_t(2));
-            QCOMPARE(atWork[0].icon, icons::Icon::Tasks);
-            QVERIFY(atWork[0].toolTip.contains("Build")); // the whole list
+            QCOMPARE(atWork[0].kind, RowPart::Kind::Busy); // turns in the place of the icon
             QCOMPARE(atWork[1].icon, icons::Icon::Branch);
-            QCOMPARE(atWork[1].rect.left(), atWork[0].rect.left());
+            QVERIFY(qAbs(atWork[1].rect.center().x() - atWork[0].rect.center().x()) <= 1);
 
             session.state = SessionState::Ready;
             const std::vector<RowPart> after = iconsAt(width);

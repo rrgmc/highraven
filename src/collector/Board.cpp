@@ -1138,6 +1138,7 @@ ActivityPage Board::pageOf(QList<Place> &places, const QString &before, int limi
         activity.detail = place.entry->detail;
         activity.question = place.entry->question;
         activity.reason = place.entry->reason;
+        activity.failure = place.entry->failure;
         activity.status = place.entry->status;
         activity.subagents = place.entry->subagents;
         activity.waitPr = place.entry->waitPr;
@@ -1359,6 +1360,7 @@ void Board::addToFeed(Member &member, const Notice &notice)
     entry.detail = notice.kind;
     entry.question = notice.question;
     entry.reason = notice.reason;
+    entry.failure = notice.failure;
     entry.status = notice.status;
     member.notices.push_back(entry);
 }
@@ -1498,6 +1500,8 @@ void Board::tellWhatIsDue(Time now)
                 notice.question = session.needs->message;
                 notice.reason = session.needs->reason;
             }
+            if (wait.kind == "error"_L1)
+                notice.failure = session.failure;
             notice.waitEventId = wait.id;
             notices.append(notice);
         }

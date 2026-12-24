@@ -1,0 +1,1 @@
+- manual: a real limit, of 5 hours and of a week, with the new collector. What is known of its line in the transcript comes from older sessions.

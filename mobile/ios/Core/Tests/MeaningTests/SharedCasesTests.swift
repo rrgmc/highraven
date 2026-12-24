@@ -11,8 +11,8 @@ protocol CasesSuite {
 
 private let suites: [any CasesSuite.Type] = [
     CheckLinkCases.self, FeedCases.self, HoursCases.self, HoursSettingsCases.self, LinkCases.self, NowCases.self,
-    PairingCases.self, PairingLinkCases.self, SearchCases.self, SessionCases.self, StatusCases.self, TaskCases.self,
-    TextCases.self, TimesCases.self, ViewCases.self,
+    PairingCases.self, PairingLinkCases.self, ProgressCases.self, SearchCases.self, SessionCases.self, StatusCases.self,
+    TaskCases.self, TextCases.self, TimesCases.self, ViewCases.self,
 ]
 
 extension SharedCase {

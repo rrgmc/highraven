@@ -21,6 +21,7 @@ namespace highraven
 
 class CardForm;
 class CollectorData;
+class ColourChooser;
 class GroupEditor;
 class PanelLookForm;
 
@@ -54,6 +55,7 @@ private:
     QVBoxLayout *addPage(const QString &name, const QString &title);
     FilterForm *addFilter(QVBoxLayout *column, FilterForm::Part part);
     void addView();
+    void addColours();
     // How the list shows something that File > Settings has a switch for: as every list does, or in
     // one of these two ways, whatever the switch says.
     QComboBox *addChoice(CardForm *form, const QString &title, const QString &name,
@@ -92,6 +94,11 @@ private:
     QComboBox *m_statusLook = nullptr;
     QComboBox *m_titlePlace = nullptr;
     QCheckBox *m_archived = nullptr;
+    QCheckBox *m_detailsBeside = nullptr;
+    QComboBox *m_groupColouring = nullptr;
+    ColourChooser *m_groupColour = nullptr;
+    QCheckBox *m_highlightsLatest = nullptr;
+    QCheckBox *m_stripes = nullptr;
     QList<std::pair<GroupLevel, QCheckBox *>> m_columns;
     QComboBox *m_counts = nullptr;
     QSpinBox *m_longestWait = nullptr;

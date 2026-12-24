@@ -24,6 +24,7 @@
 #include <QPointer>
 #include <QPushButton>
 #include <QScreen>
+#include <QSignalSpy>
 #include <QTemporaryDir>
 #include <QTimer>
 
@@ -105,6 +106,7 @@ private slots:
             registry->add(std::make_unique<FakePanelType>(type));
         place.isThere = true;
         keys.ofAnother = {};
+        nextKeys.ofAnother = {};
         autostart = {};
     }
 
@@ -274,6 +276,49 @@ private slots:
         QVERIFY(isSeen);
     }
 
+    void theKeyForTheNextSession()
+    {
+        const QKeySequence next("Alt+Shift+N");
+        start({.closeToTray = false, .nextKey = next});
+        QCOMPARE(nextKeys.taken, next);
+        QVERIFY(keys.taken.isEmpty());
+        QVERIFY(!place.icon); // it hides nothing
+        const QSignalSpy wanted(window.get(), &MainWindow::nextWanted);
+        nextKeys.press();
+        QCOMPARE(wanted.size(), 1);
+        QVERIFY(window->isVisible());
+
+        const auto setKeys = [this](const QKeySequence &app, const QKeySequence &other) {
+            QString problem;
+            QTimer::singleShot(0, this, [&, app, other] {
+                auto *dialog = window->findChild<SettingsDialog *>();
+                dialog->findChild<QKeySequenceEdit *>("globalKey")->setKeySequence(app);
+                dialog->findChild<QKeySequenceEdit *>("nextKey")->setKeySequence(other);
+                dialog->findChild<QDialogButtonBox *>()->button(QDialogButtonBox::Ok)->click();
+                if (dialog->isVisible()) {
+                    problem = dialog->findChild<QLabel *>("problem")->text();
+                    dialog->reject();
+                }
+            });
+            window->showSettings();
+            return problem;
+        };
+        QCOMPARE(setKeys(next, next), "The two keys must not be the same.");
+        QCOMPARE(nextKeys.taken, next);
+        QVERIFY(keys.taken.isEmpty());
+        // Each may take what the other had.
+        QCOMPARE(setKeys(key, next), QString());
+        QCOMPARE(setKeys(next, key), QString());
+        QCOMPARE(keys.taken, next);
+        QCOMPARE(nextKeys.taken, key);
+        // When one is refused, both stay as they were.
+        nextKeys.ofAnother = QKeySequence("Ctrl+Alt+K");
+        QVERIFY(setKeys(key, nextKeys.ofAnother).contains("another program"));
+        QCOMPARE(keys.taken, next);
+        QCOMPARE(nextKeys.taken, key);
+        QCOMPARE(UiSettings::load(file()).nextKey, key);
+    }
+
     void aKeyThatIsTaken()
     {
         keys.ofAnother = key;
@@ -323,6 +368,23 @@ private slots:
         QTRY_VERIFY(!place.icon);
         QVERIFY(keys.taken.isEmpty());
         QVERIFY(QApplication::quitOnLastWindowClosed());
+    }
+
+    void checkForUpdatesSetting()
+    {
+        start(allOff);
+        QVERIFY(window->checksForUpdates());
+        QTimer::singleShot(0, this, [this] {
+            auto *dialog = window->findChild<SettingsDialog *>();
+            dialog->findChild<QCheckBox *>("checkForUpdates")->click();
+            dialog->findChild<QDialogButtonBox *>()->button(QDialogButtonBox::Ok)->click();
+        });
+        window->showSettings();
+        QVERIFY(!window->checksForUpdates());
+        QVERIFY(!UiSettings::load(file()).checkForUpdates);
+        QSignalSpy asked(window.get(), &MainWindow::checkForUpdatesRequested);
+        window->findChild<QAction *>("checkForUpdates")->trigger();
+        QCOMPARE(asked.count(), 1);
     }
 
     void startAtSignInSetting()
@@ -486,7 +548,7 @@ private:
         window.reset();
         QVERIFY(settings.save(file()));
         window = std::make_unique<MainWindow>(AppPaths(folder->path()), *registry);
-        window->useTray(place.place(), keys.hotkey(),
+        window->useTray(place.place(), keys.hotkey(), nextKeys.hotkey(),
                         withAutostart ? std::make_unique<FakeAutostart>(autostart) : nullptr,
                         notices);
         window->start();
@@ -497,7 +559,8 @@ private:
         window.reset();
         QVERIFY(settings.save(file()));
         window = std::make_unique<MainWindow>(AppPaths(folder->path()), *registry);
-        window->useTray(place.place(), keys.hotkey(), std::make_unique<FakeAutostart>(autostart));
+        window->useTray(place.place(), keys.hotkey(), nextKeys.hotkey(),
+                        std::make_unique<FakeAutostart>(autostart));
         window->start(true);
     }
     static DetachedWindow *detached()
@@ -513,6 +576,7 @@ private:
     std::unique_ptr<PanelRegistry> registry;
     testing::FakeTrayPlace place;
     testing::FakeHotkeys keys;
+    testing::FakeHotkeys nextKeys;
     FakeAutostartState autostart;
     std::unique_ptr<MainWindow> window;
 };

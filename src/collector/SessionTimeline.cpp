@@ -75,6 +75,8 @@ QString saying(const Event &event)
         said.insert("running_subagents"_L1, *event.runningSubagents);
     if (event.needs)
         said.insert("needs"_L1, event.needs->toJson());
+    if (event.failure)
+        said.insert("failure"_L1, event.failure->toJson());
     return QString::fromUtf8(QJsonDocument(said).toJson(QJsonDocument::Compact));
 }
 
@@ -322,6 +324,7 @@ void SessionTimeline::act(const Event &event, const Rules &rules)
             m_session.stateConfidence = event.confidence;
             m_session.stateEventAt = event.lastSeenAt;
             m_session.needs = asks ? event.needs : std::nullopt;
+            m_session.failure = *state == SessionState::Error ? event.failure : std::nullopt;
             m_asked = asks && isQuestion(event);
         }
     } else if (isFirst) {

@@ -85,7 +85,7 @@ final class Following {
         var trouble: Trouble?
         var wait = timing.firstWait
         while !Task.isCancelled {
-            board.state.link = .trying(since: since, trouble)
+            say(.trying(since: since, trouble))
             board.hurry.clear()
             let end = await connect()
             if board.state.isLive {
@@ -317,11 +317,16 @@ final class Following {
     private func pause(_ next: LinkState) async {
         board.connection = nil
         let wasLive = board.state.isLive
-        board.state.link = next
+        say(next)
         if wasLive {
             board.state.dataAt = lastHeard
             await save()
         }
+    }
+
+    /// Nothing is drawn again for a try that ends as the one before it.
+    private func say(_ link: LinkState) {
+        if board.state.link != link { board.state.link = link }
     }
 
     private func save() async {

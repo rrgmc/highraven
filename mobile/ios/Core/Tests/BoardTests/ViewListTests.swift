@@ -48,6 +48,23 @@ import Testing
         #expect(!FileManager.default.fileExists(atPath: file.path))
     }
 
+    /// It stays without the second one when that one is deleted, or when the app is older than it.
+    @Test func onlyANewInstallationHasTheActivityToo() throws {
+        func names(also: SavedView? = ViewList.activityView("Activity")) -> [String] {
+            let list = ViewList(file: file, firstName: "By project")
+            list.load(also: also)
+            return list.views.views.map { "\($0.name): \($0.type)" }
+        }
+        let both = ["By project: sessions", "Activity: activity"]
+        #expect(names() == both)
+        #expect(names(also: nil) == both, "the next start is not the first, and has paired by then")
+        loaded().change { $0.remove("activity") }
+        #expect(names() == ["By project: sessions"])
+        try write("no JSON")
+        #expect(names() == ["By project: sessions"])
+        #expect(try written() == "no JSON")
+    }
+
     @Test func keepsWhatIsCollapsed() throws {
         #expect(try fold(loaded(), "project=a"))
         #expect(try settings(loaded()).collapsed == ["project=a"])

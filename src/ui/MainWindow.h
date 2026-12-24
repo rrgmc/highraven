@@ -36,7 +36,8 @@ public:
     // start at sign-in when `autostart` is given. `notices` are what it has switches for, and must
     // outlive the window. Before start(). Without it there is nothing to set.
     void useTray(TrayPlace place, std::unique_ptr<GlobalHotkey> key,
-                 std::unique_ptr<Autostart> autostart = {}, Notices *notices = nullptr);
+                 std::unique_ptr<GlobalHotkey> nextKey, std::unique_ptr<Autostart> autostart = {},
+                 Notices *notices = nullptr);
     // Shows the window where it was, and the detached ones. At the start of the program. With
     // `hidden`, stays in the tray until called when the tray is in use.
     void start(bool hidden = false);
@@ -46,6 +47,9 @@ public:
     void hideApp();
     // The key: hides the app when the user works in it, and shows it otherwise.
     void toggleApp();
+    // Goes to the row of the session in a session list: of the current dashboard, or else of one in
+    // a window of its own, or of another tab. False when no list has it, and then nothing changes.
+    bool selectSession(const QString &session);
     // Writes everything now: the program is about to end, with no window closing first.
     void save();
 
@@ -65,9 +69,17 @@ public:
     void showDashboards(); // the list of all of them
     void showSettings();
 
+    // Whether the user wants to hear of newer versions. After useTray().
+    bool checksForUpdates() const;
+
     QString current() const;
     QStringList openTabs() const;
     QStringList detached() const;
+
+signals:
+    void checkForUpdatesRequested(); // Help > Check for Updates...
+    // The other key: to the next session that needs the user.
+    void nextWanted();
 
 protected:
     void changeEvent(QEvent *event) override;

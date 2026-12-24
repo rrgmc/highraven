@@ -45,6 +45,8 @@ public:
     QWidget *widgetAt(const NodePath &path) const;
     std::optional<NodePath> pathOf(const QWidget *cell) const;
     std::vector<QWidget *> visibleCells() const; // skips cells in hidden tabs
+    // Opens every tab that the cell is in.
+    void bringToFront(const NodePath &path);
 
     // Takes a cell widget out of its place, for maximising, and leaves a gap
     // until reattachCell() puts it back.

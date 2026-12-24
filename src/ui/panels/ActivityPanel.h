@@ -50,6 +50,7 @@ private:
     ActivityModel *m_model = nullptr;
     ActivityDelegate *m_delegate = nullptr;
     RowListView *m_view = nullptr;
+    bool m_goesToList = false; // a click goes to the session's row, not to its window
 };
 
 } // namespace highraven

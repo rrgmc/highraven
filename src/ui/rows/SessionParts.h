@@ -56,8 +56,11 @@ public:
     // asks for is a symbol alone. A status that says the same as the state counts as the state.
     // Symbols go before labels, and the state's before all.
     enum class AgentState { Badge, Dot };
+    // With `isBusy`, a ring turns where the state is.
     static void addStatus(RowLine &line, const Session &session, Time now, AgentState state,
-                          const SymbolLook &look = {});
+                          const SymbolLook &look = {}, bool isBusy = false);
+    // Whether it does something now, as far as is known.
+    static bool isBusy(const Session &session);
     // The trouble of its pull requests that waits beside the status while it is at work
     // (Session::statusAfterWork): a badge in an outline of its colour, or the outline of a square.
     static void addAfterWork(RowLine &line, const Session &session, Time now, AgentState state,
@@ -85,6 +88,9 @@ public:
     // What it asks, in one line, and with the answers to choose from. Empty for an approval.
     static QString askedLine(const Needs &needs);
     static QString askedInFull(const Needs &needs);
+    // Why its last turn failed: "5-hour limit, resets at 07:00". Empty when it did not, or when it
+    // is not known.
+    static QString failureLine(const Session &session, Time now);
     // Of a question that the session goes on without.
     static QString whyItCanWait();
     // Why the state is thought to be so: "Known from Stop", or what a guess is made from.
@@ -97,8 +103,9 @@ public:
     // A bar with "87%", when that is known, "7/8", the step that it works on, and for how long or
     // how old: from its agent's list of tasks or from what it reported (Session::shownProgress()).
     // Greyed when that may no longer be true. "~60%" is a guess.
+    // With `isBusy`, a ring turns before the step.
     static void addProgress(RowLine &line, const Session &session, const ShownProgress &shown,
-                            Time now);
+                            Time now, bool isBusy = false);
     // "~60%".
     static QString percent(int percent, bool isGuess);
     static QColor progressColour(int percent, bool isOld);

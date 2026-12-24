@@ -10,8 +10,8 @@ public enum Place: String, CaseIterable, Sendable {
     case views
 }
 
-/// Where one is on the board, and what one looks for there. The phone's layout and browse both show this
-/// one, so it stays when the device is turned or its window changes. Which session is open is in
+/// Where one is on the board, and what one looks for there. The phone's layout, browse and the board all show
+/// this one, so it stays when the device is turned or its window changes. Which session is open is in
 /// `SessionDesk`.
 @MainActor
 @Observable
@@ -24,6 +24,10 @@ public final class BoardLook {
     public var isSearching = false
     /// On Now.
     public var showsIdle = false
+    /// The first column of the board that shows, where not all of them fit. It can be more than there are.
+    public var column = 0
+    /// Over the board.
+    public var showsBoardSettings = false
     /// Of each list, by its name, the ID of the row at its top. Nothing is drawn again for it.
     @ObservationIgnored public var tops: [String: String] = [:]
     /// How often it began anew, for the lists that show.
@@ -40,6 +44,7 @@ public final class BoardLook {
         search = ""
         isSearching = false
         showsIdle = false
+        column = 0
         tops = [:]
         resets += 1
     }

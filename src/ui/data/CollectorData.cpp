@@ -140,6 +140,27 @@ void CollectorData::setTitlesBelow(bool areBelow)
     emit titlesBelowChanged();
 }
 
+void CollectorData::setGroupColours(const GroupColours &colours)
+{
+    if (colours == m_groupColours)
+        return;
+    m_groupColours = colours;
+    emit groupColoursChanged();
+}
+
+void CollectorData::chooseGroupColour(GroupLevel level, const QString &value, const QString &colour)
+{
+    GroupColours colours = m_groupColours;
+    colours.choose(level, value, colour);
+    setGroupColours(colours);
+}
+
+void CollectorData::giveGroupColour(GroupLevel level, const QString &value)
+{
+    if (m_groupColours.give(level, value))
+        emit groupColoursChanged();
+}
+
 QString CollectorData::whyCopied() const
 {
     return isCopy()

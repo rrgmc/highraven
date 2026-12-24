@@ -1,5 +1,6 @@
 import Board
 import Foundation
+import Meaning
 import SwiftUI
 import Testing
 
@@ -58,5 +59,104 @@ struct AppModelTests {
         next.parts.desk.close()
         next.phaseChanged(to: .background)
         #expect(AppModel().parts.desk.open == nil)
+    }
+
+    /// The app that has a collector keeps the views that it has.
+    @Test func onlyANewInstallationHasTheActivityToo() throws {
+        let file = try storageFolder().appending(path: "views.json")
+        try? FileManager.default.removeItem(at: file)
+        defer { try? FileManager.default.removeItem(at: file) }
+        #expect(AppModel().parts.views.views.views.map(\.type) == ["sessions", "activity"])
+        try FileManager.default.removeItem(at: file)
+
+        let model = AppModel()
+        // It may have written them already.
+        try? FileManager.default.removeItem(at: file)
+        let home = NewlyPaired(
+            fingerprint: SampleBoard.home.fingerprint, name: "Home",
+            addresses: [Address(host: "192.0.2.10", port: 47611)], token: Token("hrv_sample"))
+        try model.collectors.add(home)
+        defer { try? model.collectors.remove(home.fingerprint) }
+        #expect(AppModel().parts.views.views.views.map(\.type) == ["sessions"])
+    }
+
+    private func open(_ link: String, in model: AppModel) throws { model.open(try #require(URL(string: link))) }
+
+    @Test func theLinkOfASessionOnlyOpensItsDetails() throws {
+        let model = AppModel()
+        let home = NewlyPaired(
+            fingerprint: SampleBoard.home.fingerprint, name: "Home",
+            addresses: [Address(host: "192.0.2.10", port: 47611)], token: Token("hrv_sample"))
+        try model.collectors.add(home)
+        defer { try? model.collectors.remove(home.fingerprint) }
+        let shown = model.collectors.state
+        model.sheet = .collectors
+        model.parts.look.place = .views
+        try open("highraven:session/claude%3A7", in: model)
+        // Of the collector that shows now, also when another one shows later.
+        #expect(model.parts.desk.open?.target == SessionTarget("claude:7", of: shown.shown?.fingerprint))
+        #expect(model.parts.look.place == .now)
+        #expect(model.sheet == nil)
+        #expect(model.collectors.state == shown)
+
+        for bad in ["highraven:session/", "highraven:session/a%0Ab", "highraven:session/..", "highraven:archive/a"] {
+            try open(bad, in: model)
+            #expect(model.parts.desk.open?.target.sessionId == "claude:7")
+            #expect(model.message == nil)
+        }
+        model.parts.desk.close()
+    }
+
+    @Test func withoutACollectorTheLinkOfASessionSaysSo() throws {
+        let model = AppModel()
+        model.parts.desk.close()
+        try #require(model.collectors.state.all.isEmpty)
+        try open("highraven:session/claude:7", in: model)
+        #expect(model.parts.desk.open == nil)
+        #expect(model.message?.contains("not paired") == true)
+    }
+
+    /// Only when it comes to the front, and never in these tests: the scheme says so to the app.
+    @Test func asksForUpdatesWhenItIsOpened() async throws {
+        let file = URL.temporaryDirectory.appending(path: "\(UUID().uuidString).json")
+        defer { try? FileManager.default.removeItem(at: file) }
+        var asked = 0
+        let updates = Updates(file: file, current: "1.3.0") {
+            asked += 1
+            return #"{"schema": 1, "version": "1.4.0", "url": "https://example.com/r", "assets": {"ios": {}}}"#
+        }
+        let model = AppModel(updates: updates)
+        model.phaseChanged(to: .background)
+        model.phaseChanged(to: .inactive)
+        try await Task.sleep(for: .milliseconds(100))
+        #expect(asked == 0)
+        model.phaseChanged(to: .active)
+        for _ in 1...6000 where !updates.state.isNews { try await Task.sleep(for: .milliseconds(5)) }
+        #expect(asked == 1)
+        #expect(updates.state.isNews)
+
+        // Nothing else may be over the board.
+        #expect(model.showsOnlyTheBoard)
+        model.sheet = .collectors
+        #expect(!model.showsOnlyTheBoard)
+        model.sheet = nil
+        model.message = "Something"
+        #expect(!model.showsOnlyTheBoard)
+
+        #expect(AppModel().updates.state.current == Updates.unversioned)
+    }
+
+    /// A tap can come just before the system says that the app is in front.
+    @Test func aTapAfterALongTimeStillOpensItsSession() {
+        let model = AppModel()
+        model.phaseChanged(to: .background)
+        model.leftAt = .now.adding(seconds: -3600)
+        model.open(SessionTarget("claude:1", of: SampleBoard.home.fingerprint))
+        model.phaseChanged(to: .active)
+        #expect(model.parts.desk.open?.target.sessionId == "claude:1")
+        // And without one the app begins anew.
+        model.leftAt = .now.adding(seconds: -3600)
+        model.phaseChanged(to: .active)
+        #expect(model.parts.desk.open == nil)
     }
 }

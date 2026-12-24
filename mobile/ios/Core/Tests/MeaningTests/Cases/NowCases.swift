@@ -14,7 +14,10 @@ import Testing
         let now = NowList(given(one))
         func ids(_ sessions: [Session]) -> JSON { .list(sessions.map { .text($0.id) }) }
         one.expect(
-            .object(["depend_on_me": ids(now.dependOnMe), "working": ids(now.working), "idle": ids(now.idle)]))
+            .object([
+                "depend_on_me": ids(now.dependOnMe), "working": ids(now.working), "to_finish": ids(now.toFinish),
+                "idle": ids(now.idle),
+            ]))
     }
 
     /// The collector sends them in any order.

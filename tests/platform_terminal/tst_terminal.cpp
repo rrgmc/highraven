@@ -15,7 +15,7 @@ private slots:
     {
         const qint64 self = QCoreApplication::applicationPid();
         const ShownTerminal shown =
-            showTerminal({self, lookAtProcess(self).started, processPlace()});
+            showTerminal({self, lookAtProcess(self).started, processPlace()}, QString());
         QCOMPARE(shown.what, ShownTerminal::What::Nothing);
         QVERIFY(!shown.why.isEmpty());
     }

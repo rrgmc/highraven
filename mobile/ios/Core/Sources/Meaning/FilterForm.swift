@@ -31,6 +31,21 @@ public enum FilterField: CaseIterable, Sendable {
     }
 }
 
+/// The fields in the two tabs of a form: how things go, and where.
+public enum FilterPart: CaseIterable, Sendable {
+    case state, place
+
+    public var fields: [FilterField] {
+        FilterField.allCases.filter { ($0 == .state || $0 == .status) == (self == .state) }
+    }
+
+    /// Whether the filter has something of this tab, which is easily forgotten while another one shows.
+    public func isSet(in filter: SessionFilter) -> Bool {
+        fields.contains { filter[keyPath: $0.path] != SessionFilter.Field() }
+            || self == .state && filter.maxAge != .zero
+    }
+}
+
 /// What a filter says of one value.
 public enum Choice: Sendable {
     case any, only, not
@@ -116,6 +131,39 @@ public struct FilterValues: Hashable, Sendable {
     }
 }
 
+/// What an open form offers. It stays as it was when the form opened, so that no button moves under the
+/// finger, and a value that only the filter had does not go with the tap that lets go of it.
+public struct OfferedValues: Hashable, Sendable {
+    private var values: FilterValues
+    private var seen: [FilterField: [String]] = [:]
+
+    public init(_ values: FilterValues, _ filter: SessionFilter) {
+        self.values = values
+        see(filter)
+    }
+
+    /// Once the sessions are other ones as a whole, such as after a connection.
+    public mutating func renew(_ values: FilterValues, _ filter: SessionFilter) {
+        self.values = values
+        see(filter)
+    }
+
+    private mutating func see(_ filter: SessionFilter) {
+        for field in FilterField.allCases {
+            let chosen = filter[keyPath: field.path]
+            seen[field] = (seen[field, default: []] + chosen.include + chosen.exclude).distinct { Letters($0) }
+        }
+    }
+
+    public func values(of field: FilterField, in filter: SessionFilter) -> [FilterValue] {
+        values.values(of: field, in: filter, seen: seen[field, default: []])
+    }
+
+    public func offers(_ field: FilterField, in filter: SessionFilter) -> Bool {
+        values.offers(field, in: filter) || !seen[field, default: []].isEmpty
+    }
+}
+
 extension Categories {
     /// The names of categories that the filter asks for and that the collector does not have.
     public func missing(from filter: SessionFilter) -> [String] {
@@ -132,6 +180,12 @@ extension SessionFilter {
 
 /// The groups of a view, outermost first.
 extension [GroupLevel] {
+    /// How many levels a form shows: those that there are, and one more while there is another to choose.
+    public var levelsOffered: Int { Swift.min(count + 1, GroupLevel.allCases.count) }
+
+    /// Nil where the groups have ended.
+    public func level(at depth: Int) -> GroupLevel? { indices.contains(depth) ? self[depth] : nil }
+
     /// What the level at `depth` can be: what those outside it do not have.
     public func choices(at depth: Int) -> [GroupLevel] {
         GroupLevel.allCases.filter { !prefix(depth).contains($0) }
@@ -141,5 +195,19 @@ extension [GroupLevel] {
     public func with(_ level: GroupLevel?, at depth: Int) -> [GroupLevel] {
         guard let level else { return Array(prefix(depth)) }
         return (prefix(depth) + [level] + dropFirst(depth + 1)).distinct { $0 }
+    }
+}
+
+extension HoursCount {
+    /// In minutes, what a form takes at most, as on the desktop.
+    public static let mostWait = 24 * 60
+    public static let mostLeast = 60
+
+    /// Any whole number of minutes up to `most`, as it was typed. Nil for anything else.
+    public static func minutes(_ typed: String, most: Int) -> Duration? {
+        guard !typed.isEmpty, typed.utf8.allSatisfy(isDigit), let minutes = Int(typed), minutes <= most else {
+            return nil
+        }
+        return .seconds(minutes * 60)
     }
 }

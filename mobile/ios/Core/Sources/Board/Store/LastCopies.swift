@@ -49,7 +49,12 @@ public struct LastCopy: Hashable, Sendable {
 /// so they are in the app's own storage alone, and go when their collector does.
 public actor LastCopies {
     // It can be written just after the device was locked, and is read only while it is unlocked.
-    private static let protection = Data.WritingOptions.completeFileProtectionUnlessOpen
+    #if os(macOS)
+        // Only the tests run there, also while the Mac's screen is locked.
+        private static let protection: Data.WritingOptions = []
+    #else
+        private static let protection = Data.WritingOptions.completeFileProtectionUnlessOpen
+    #endif
 
     private let folder: URL
     /// Whether this device still has that collector.

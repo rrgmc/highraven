@@ -35,9 +35,10 @@ public:
         int subagents = 0;
         QString waitPr;
         bool background = false;
-        QString question;     // of a notice, which the board adds
-        QString reason;       // of a notice too
-        SessionStatus status; // the same
+        QString question;               // of a notice, which the board adds
+        QString reason;                 // of a notice too
+        std::optional<Failure> failure; // the same
+        SessionStatus status;           // the same
     };
 
     // How the session was at some moment.

@@ -24,19 +24,23 @@ struct Browse: View {
         NavigationSplitView(columnVisibility: $columns) {
             sidebar(state).navigationSplitViewColumnWidth(min: 180, ideal: 210, max: 280)
         } content: {
-            BoardPage(parts: parts, actions: actions, place: parts.look.place, selected: selected(state))
+            BoardPage(parts: parts, actions: actions, place: parts.look.place, selected: parts.desk.selected(in: state))
                 .navigationSplitViewColumnWidth(min: 280, ideal: 350, max: 440)
         } detail: {
             NavigationStack {
-                if parts.desk.open == nil {
-                    ContentUnavailableView(
-                        "No session is selected", systemImage: "sidebar.squares.leading",
-                        description: Text("Choose one in the list to see its details here."))
-                } else {
-                    SessionPage(parts: parts, actions: actions, hasBanner: false)
-                        .navigationTitle("Session")
-                        .navigationBarTitleDisplayMode(.inline)
+                Group {
+                    if parts.desk.open == nil {
+                        ContentUnavailableView(
+                            "No session is selected", systemImage: "sidebar.squares.leading",
+                            description: Text("Choose one in the list to see its details here."))
+                    } else {
+                        SessionPage(parts: parts, actions: actions, hasBanner: false)
+                            .navigationTitle("Session")
+                            .navigationBarTitleDisplayMode(.inline)
+                    }
                 }
+                // Here, as the bar of the list is full.
+                .toolbar { ToolbarItem(placement: .primaryAction) { ShowBoardButton(parts: parts) } }
             }
         }
         .navigationSplitViewStyle(.balanced)
@@ -49,25 +53,27 @@ struct Browse: View {
         }
     }
 
-    /// The one in the list whose details show.
-    private func selected(_ state: BoardState) -> String? {
-        guard let target = parts.desk.open?.target,
-            target.collector == nil || target.collector == state.collector?.fingerprint
-        else { return nil }
-        return target.sessionId
-    }
-
     private func sidebar(_ state: BoardState) -> some View {
         List(selection: choice) {
             Label(Place.now.label, systemImage: Place.now.symbol).tag(Choice.now)
             Section(Place.views.label) {
                 ForEach(parts.views.views.views) { view in
-                    Label(view.shownName, systemImage: Place.views.symbol).tag(Choice.view(view.id))
+                    Label(view.shownName, systemImage: view.symbol)
+                        .modifier(WithViewMenu(view: view, parts: parts, isColumn: true))
+                        .tag(Choice.view(view.id))
                 }
+                .onMove(perform: move)
+                Button("Add a view…", systemImage: "plus", action: parts.viewDesk.openAdd)
             }
         }
         .navigationTitle(state.collector?.name ?? "")
         .navigationBarTitleDisplayMode(.inline)
+    }
+
+    /// Dragged to before the one at `to`.
+    private func move(from: IndexSet, to: Int) {
+        guard let at = from.first else { return }
+        parts.viewDesk.move(parts.views.views.views[at].id, by: to > at ? to - at - 1 : to - at)
     }
 
     private var choice: Binding<Choice?> {
@@ -78,8 +84,7 @@ struct Browse: View {
             switch chosen {
             case .now: look.place = .now
             case .view(let id):
-                look.place = .views
-                look.view = id
+                parts.viewDesk.show(id)
             case nil: break
             }
         }

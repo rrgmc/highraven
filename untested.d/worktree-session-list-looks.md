@@ -1,0 +1,2 @@
+- sanitizers: the timers of the turning rings (`BusyMotion`) and the details that are deleted while a button in them is clicked (`SessionSide::close`).
+- manual: a click on a real notification, with the window open, hidden, and with the program not running, on macOS and Windows. The rings with the system's setting for less motion on.

@@ -1,7 +1,7 @@
 import Foundation
 
 /// The settings of a view of the activity or of the notifications, in the format of the desktop's panels.
-public struct FeedSettings: Hashable, Sendable {
+public struct FeedSettings: ViewSettings {
     /// The columns that a form offers, in its order.
     public static let columnsOffered = [GroupLevel.machine, .account]
 

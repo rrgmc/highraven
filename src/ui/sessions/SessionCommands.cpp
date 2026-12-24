@@ -10,6 +10,7 @@
 
 #include <QAction>
 #include <QActionGroup>
+#include <QColorDialog>
 #include <QDesktopServices>
 #include <QMenu>
 #include <QPointer>
@@ -148,6 +149,43 @@ void SessionCommands::addProjectCategory(QMenu *menu, CollectorData &data, const
     QObject::connect(none, &QAction::triggered, &data,
                      [&data, project] { data.setProjectCategory(project, std::nullopt); });
     group->setEnabled(!isCopy);
+}
+
+void SessionCommands::addGroupColour(QMenu *menu, CollectorData &data, GroupLevel level,
+                                     const QString &value)
+{
+    QMenu *choices = menu->addMenu(tr("Group Colour"));
+    choices->setObjectName(u"groupColourMenu"_s);
+    auto *group = new QActionGroup(choices);
+    const QString chosen = data.groupColours().chosen(level, value);
+    const auto choose = [&data, level, value](const QString &colour) {
+        data.chooseGroupColour(level, value, colour);
+    };
+    QAction *none = addChoice(choices, group, tr("As the List Has It"), chosen.isEmpty());
+    none->setObjectName(u"noGroupColour"_s);
+    QObject::connect(none, &QAction::triggered, &data, [choose] { choose({}); });
+    choices->addSeparator();
+    bool isKnown = chosen.isEmpty();
+    for (const auto &[text, name] : kGroupPalette) {
+        const QString colour = QString::fromLatin1(text);
+        const bool isChosen = colour == chosen;
+        isKnown = isKnown || isChosen;
+        QAction *action = addChoice(choices, group, tr(name), isChosen);
+        action->setIcon(icons::colourDot(QColor(colour)));
+        QObject::connect(action, &QAction::triggered, &data, [choose, colour] { choose(colour); });
+    }
+    choices->addSeparator();
+    QAction *other = addChoice(choices, group, tr("Other..."), !isKnown);
+    if (!isKnown)
+        other->setIcon(icons::colourDot(QColor(chosen)));
+    const QPointer<QWidget> parent = menu->parentWidget();
+    QObject::connect(other, &QAction::triggered, &data, [choose, chosen, parent] {
+        const QColor picked = QColorDialog::getColor(
+            QColor(chosen.isEmpty() ? QString::fromLatin1(kGroupPalette.front().colour) : chosen),
+            parent ? parent->window() : nullptr, tr("Group colour"));
+        if (picked.isValid())
+            choose(picked.name());
+    });
 }
 
 void SessionCommands::addLooks(QMenu *menu, CollectorData &data,

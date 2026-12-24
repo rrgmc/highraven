@@ -21,14 +21,21 @@ private slots:
         QCOMPARE(settings, UiSettings());
         QVERIFY(settings.closeToTray);
         QVERIFY(settings.needsTray());
+        QVERIFY(settings.checkForUpdates);
+        QVERIFY(settings.confirmCloseTab);
     }
 
     void comesBack()
     {
         const QTemporaryDir folder;
         const QString file = folder.filePath("ui/config.json");
-        UiSettings settings{true, true, QKeySequence("Ctrl+Alt+H"), {.state = true}};
+        UiSettings settings{
+            true, true, QKeySequence("Ctrl+Alt+H"), QKeySequence("Ctrl+Alt+N"), {.state = true}};
         settings.titlesBelow = true;
+        settings.checkForUpdates = false;
+        settings.confirmCloseTab = false;
+        settings.groupColours.choose(GroupLevel::Project, "example/shop", "#112233");
+        settings.groupColours.give(GroupLevel::Machine, "laptop");
         settings.dock.left.isOn = true;
         settings.dock.right.filter.machine.include = {"laptop"};
         QString error;
@@ -42,6 +49,7 @@ private slots:
         QVERIFY((UiSettings{.closeToTray = true}.needsTray()));
         QVERIFY((UiSettings{.closeToTray = false, .minimiseToTray = true}.needsTray()));
         QVERIFY((UiSettings{.closeToTray = false, .globalKey = QKeySequence("F9")}.needsTray()));
+        QVERIFY(!(UiSettings{.closeToTray = false, .nextKey = QKeySequence("F9")}.needsTray()));
     }
 
     void keepsWhatItDoesNotKnow()

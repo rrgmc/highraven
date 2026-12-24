@@ -63,7 +63,7 @@ A **view** is a tab with one panel: a name, a [panel type](design.md#panel-types
 }
 ```
 
-- **The first start makes two:** "By project", without the ended sessions, and "Activity". An app that was there before "Activity" keeps the tabs that it has: `+` adds one.
+- **The first start makes two:** "By project", without the ended sessions, and "Activity". An app that was there before "Activity" keeps the tabs that it has: `+` adds one. On iOS, one that has a collector already counts as such an app.
 - Views are added, renamed, reordered, duplicated and deleted. The last one cannot be deleted.
 - The filter, grouping and order mean exactly what they do on the [desktop](design.md#panel-settings), with the same form: a tap goes from "any" to "only this" to "not this".
 - **A new view** has the desktop's default settings and its type's name, unless one writes another, and its form opens. "By project" does not come back by itself after it was deleted.
@@ -78,7 +78,7 @@ A **view** is a tab with one panel: a name, a [panel type](design.md#panel-types
 - **A file that cannot be read** never keeps the app from starting: it begins with "By project". One of a newer version is left as it is, and changes then last until the app ends. A broken one is set aside, as `views.json.broken`, at the first change.
 - **Each type has the settings that it has on the desktop:** sessions have a filter, groups and an order, activity and notifications a filter, and hours a filter and what counts as time.
 - A type that this version does not know shows as unknown, and keeps its settings.
-- **Hours** shows one day, as the [desktop's panel](design.md#panel-types) does: today at each start, with the days before it one by one or from a list. Below its name is the day's sum, and each hour has a line per session. A tap on a session opens it, and one on an hour tells all its times, which the desktop has in tooltips. The day and its hours are the collector's, told by the phone's own clock, so an hour that is on another date here says which. It asks again as the desktop does, and only while it shows. The search leaves it alone, and it says so.
+- **Hours** shows one day, as the [desktop's panel](design.md#panel-types) does: today at each start, with the days before it one by one or from a list. Below its name is the day's sum, and each hour has a line per session. A tap on a session opens it, and one on an hour tells all its times, which the desktop has in tooltips. On iOS they unfold in the list, below each session. The day and its hours are the collector's, told by the phone's own clock, so an hour that is on another date here says which. It asks again as the desktop does, and only while it shows. The search leaves it alone, and it says so.
 
 ## Screens
 
@@ -122,6 +122,7 @@ Three columns: Now and the views, the list, and the details of the selected sess
 - **The width of the window decides,** never the device: three columns from 980 points on, two from 735, and the phone's layout below that. With the largest text sizes it is always the phone's layout, as a column would hold a word or two.
 - **Both layouts show the same state,** so the place, the view, the selected session and the row at the top of the list stay when the device is turned or its window changes. A session that is selected in browse is the one whose details are open in the phone's layout, and Back there selects none.
 - **What is folded by hand stays so** until the window gets or loses the room for three columns.
+- **The views are in the first column,** with **Add a view…** below them. A long press on one has its menu, where it moves up and down in place of left and right. It can be dragged to another place too. The filter's button is in the bar of the list.
 
 ### Tablet: board
 
@@ -130,22 +131,34 @@ Up to three columns side by side, each with Now or one view. It is for a tablet 
 - There are as many columns as fit at about 300 dp each. The others are reached by swiping.
 - Each column's header chooses what it shows. That is the whole configuration: no splits, tabs or sizes.
 - A tap on a session opens its details over the board.
-- A setting keeps the screen on while the board shows, off at first. An old iPad [lost charge](platforms.md#not-tried-yet) that way even on its charger, so its energy use is measured in V4.
+- A setting keeps the screen on while the board shows, off at first. An old iPad [lost charge](platforms.md#not-tried-yet) that way even on its charger. What the board costs was not measured.
+
+Built on iOS:
+
+- **A button in browse shows the board,** and one on the board leads back. The choice stays, also after a start, until one makes the other. With the largest text sizes, which have the phone's layout in place of browse, the button is in the bar of that one.
+- **A window without room for browse** has the phone's layout here too. The columns, the open session and the place in each list are still there when it is wide again.
+- **At first the columns are Now and the first two views.** A header can also add a column, up to three, and remove one. What a header chooses that another column shows changes places with it, so no two columns show the same. A column goes when its view is deleted.
+- **A column is at least 300 points wide,** and more with a larger text: then fewer of them fit, and each still holds whole words. The other columns are reached by a swipe or with two buttons in the bar. One that is not seen does no work.
+- **The details** are on the right, over the board. A tap beside them closes them. A tap on a notification opens them there too.
+- **From afar:** without a connection the words that say why are large, on a coloured ground, and the columns lose their colours. The first try of a connection says so in small words only.
+- **The search is not on the board,** and what was typed in browse does not count there: a session that it leaves out would be missed.
+- **Keep the screen on** is behind the gear on the board, with what it costs. It holds only while the board shows and the app is in front.
+- **Nothing moves or ticks without a reason:** the times change once a minute, so an age can be a minute late, and a change draws only the session that it is about.
 
 ### A session's row
 
 What the [desktop's row](design.md#a-sessions-line) has, in the order of its narrow form. The third of these is at the end of the first line, before the age, where all of it fits there, which is most often with [symbols](#views) in place of labels or pills without a text:
 
 1. the status and the age, with [the second one](design.md#a-sessions-line) as a badge with an outline beside it, and below them the title, which so has the whole width. A guessed wait has a broken outline;
-2. the question, when the session waits on one, else [how far it is](protocol.md#progress) with a bar, the count and the step, else the summary, at most two lines. The summary stays under what the session reported. The iOS app has the step without a bar, and only from the agent's own list: it does not read the reports yet. This line and the last one start with [the desktop's icon](design.md#a-sessions-line) for what they are about, but the question's is a ring, not filled;
-3. the project, account and machine that the groups don't name, in this order (on iOS still project, machine and account), as pills in the desktop's colours and with its icons, the category, and the context size. The context size and the age have a switch each;
+2. the question, when the session waits on one, else [how far it is](protocol.md#progress) with a bar, the count and the step, else the summary, at most two lines. The summary stays under what the session reported. This line and the last one start with [the desktop's icon](design.md#a-sessions-line) for what they are about, but the question's is a ring, not filled;
+3. the project, account and machine that the groups don't name, in this order, as pills in the desktop's colours and with its icons, the category, and the context size. The context size and the age have a switch each;
 4. the most recent repository's pull request and checks, with "+2" for the others. The repository's name and the pull requests with their checks have a switch each, and either stands alone. [Old pull requests](design.md#a-sessions-line) are left out as they are there.
 
 Possibly stuck, stale and failing checks show as they do there. There are no tooltips, so what the desktop has in them is in the details.
 
 ### A session
 
-From the top: the state and its question in full, with the names of [its answers](protocol.md#questions), the summary, the progress that it reported (not on iOS yet), the repositories with their pull requests and checks, working time, tokens, and the timeline. A pull request or a failing check opens in the browser.
+From the top: the state and its question in full, with the names of [its answers](protocol.md#questions), the summary, the progress that it reported, the repositories with their pull requests and checks, working time, tokens, and the timeline. A pull request or a failing check opens in the browser.
 
 - **It follows the session** while it is open. One that ended or was archived stays, and says so. One that the collector does not know any more stays as it was last, with a line that says it.
 - **The address of a failing check** comes from GitHub or GitLab, and whoever sends a status to a commit can choose it. So it opens only when it is `https`, has a host, and has no user name or password in it: the same strict rule as for every web page here (`LinkKind.Check`, with its cases in `tests/cases/mobile/check_link.json`). Otherwise the check is a name without a link. The host can be any, since CI runs anywhere, and the desktop, which links to no check, is as it was.
@@ -231,7 +244,16 @@ On a computer High Raven stays in the tray and keeps a connection to the collect
 - Every viewer that is connected shows the notice. A device can turn its own off.
 - **One for each session,** which a newer one takes the place of, with the texts of the desktop. It goes when the matter is settled, not when one only looks at the session, and only while the app is open: the stream of the notices alone does not say so.
 - **On Android** what waits for me and what a pull request needs are two kinds in the system's settings, so each can have its own sound. A lock screen that hides private content shows only the first words, such as "Needs input", and of several together only the name of the app. A notice that comes late shows when it was made.
-- **Android's permission is asked for after the first pairing,** with the reason first, and once. Later it is under **Collectors > Notifications**. A refusal changes nothing else.
+- **The permission is asked for after the first pairing,** with the reason first, and once. Later it is under **Collectors > Notifications**. A refusal changes nothing else.
+- **What a lost connection missed** waits on iOS until the board is loaded again, and only what is not settled by then shows, one for each session. Android shows each at once, and then takes back what is settled.
+
+### iOS: only while the app is open
+
+- **Nothing comes while the app is closed,** or while another app has taken its place. The question for the permission says so, and so does the page **Notifications**, which names [ntfy](#ntfy) for that time. With ntfy, each notice comes twice while the app is open.
+- **What showed before stays** when the app is left, also once it is settled. It goes when the app is open again and connected.
+- **A locked screen** shows the title and the question, unless **Show Previews** in the system's settings hides them. Then it shows only the first words, such as "Needs input", as on Android.
+- **The system has no kinds with a sound of their own.** What waits for me and what a pull request needs are two groups in its list. The app has no switches for them either: the system's settings turn all of them off.
+- A notice that comes late shows when it came, as the system lets no app set that time.
 
 ### Android: the background service
 
@@ -263,6 +285,23 @@ Built, and described in [collector.md](collector.md#phones-only-when-away): `"ph
 ### Push of our own
 
 The collector could ask Apple to wake the app, with no ntfy. That needs a paid developer account and its push key on the collector, and the request would pass through Apple's servers. It is left for later, and would carry no text, only a request to fetch the notice.
+
+## Updates
+
+The apps tell when a newer version is out, from the same `update.json` as [the desktop](design.md#updates).
+
+- **It asks when the app is opened,** once a day at most, and never from the background service, or on iOS while the app is closed. A check that fails counts for that day and is silent. A build without a version (0.0.0) never asks by itself.
+- **The notice shows over the board,** with **Download**, which opens the APK in the browser, and **Later**. Either one ends the notice for that version.
+- **Collectors > Updates** has the version, the switch and **Check now**. A newer version stays there after Later.
+
+Two things differ on iOS:
+
+- **The button opens the page of the release,** not a file, and is called **Open its page**. A device takes an `.ipa` only once it is signed, so the browser cannot install it.
+- **Only a release with the app counts:** one whose `assets` in `update.json` have an entry `ios`. Until there is one, **Check now** says that there is no newer version of this app.
+
+The request has the version of the app and nothing else about the device, the user or the collector. On iOS the app also replaces the list of the device's languages, which the system would send. It follows redirects only to `https`, and gives up after 15 seconds or 1 MB. It needs no exception from App Transport Security, and the app has no privacy manifest to change.
+
+On iOS the rules are in `Release.swift` of `Meaning`, and the check is `Updates` with `ManifestSource` in `Board`. The scheme sets `HIGHRAVEN_NO_SYSTEM` for the app's tests, so that they never ask the network.
 
 ## One meaning, three languages
 
@@ -337,7 +376,7 @@ Done when every setting of a desktop panel, of each type, gives the same list on
 
 The same as V2 and V3, on the iPad, with [browse](#tablet-browse) and [board](#tablet-board), which are designed here on a real tablet. On an iPhone it is tried in the simulator only.
 
-One session builds all of V4, and no other one works on iOS until then: `CLAUDE.md` has the rule. Its label `ci:ios-port` tests the app on GitHub. Step 10 removes both. What other work leaves for the app is in the bullets `- ios:` of `untested.d/`, and has to be taken over before V4 is done.
+What other work leaves for the app is in the bullets `- ios:` of `untested.d/`.
 
 **What the test iPad decides.** It is of the 6th generation, whose last system is iPadOS 17.
 
@@ -395,17 +434,24 @@ One session builds all of V4, and no other one works on iOS until then: `CLAUDE.
    - **What both layouts share** is in `BoardParts`: the board, `BoardLook` (where one is), `SessionDesk` (the open session), `ViewList` (`views.json`) and `AppSettings` (`settings.json`). `Shell` chooses the layout, and `Browse` has the widths.
    - **A notification opens a session** with `AppModel.open`, also one of another paired collector. The details then offer to show that collector.
    - **The menu of a session** has its places: `SessionButton`, which is every card and row, and the toolbar of `SessionPage`.
-   - **A type of view** is a case in `ViewsPage`. The tabs of the views go above it. Until then the title is the view's name, and a view whose type is not known says so.
    - **A list is a `ScrollView`, not a `List`,** as a `List` does not say which row is at its top. `KeptScroll` keeps that row, and `TouchWatch` holds changes back while a finger is on the list.
    - **The icons** come from `resources/icons/icons.tsv`, which the project takes from there. `pathSteps` in `Meaning` reads their paths, and a test reads all of them.
-   - **The choice of labels or symbols** for state and status is under **Collectors**, for all views. What one view chooses for itself comes with its form.
+   - **The choice of labels or symbols** for state and status is under **Collectors**, for all views. What one view chooses for itself is in its form.
    - **The tokens for GitHub and GitLab** are not used, as on Android.
 5. **The notifications,** while the app is open: asked for once after the first pairing, one for each session, and gone when the matter is settled. A tap opens the details, and so does the link in ntfy's message. The app says plainly that nothing comes while it is closed, and that ntfy can do that. The licenses are here too.
+
+   **Built** (December 2026): what shows and what is settled is in `Core`, as `NoticeDesk`, `NoticeMemory` (`notices.json`) and `isSettled`. The app has `SystemNotices`, which is all that asks the system, and the pages for the question, the notifications and the licenses. It was tried in the simulator of an iPhone with iOS 27.0, against an invented collector: the question after the first pairing and not after the second, a notice over Now and over another session, one that takes the place of the one before, and one that goes when its matter is settled, also while the app was away. A notice and a link opened the right session with the app open and closed, one of another collector offered to show that one, and bad links did nothing. On a real iPad with iPadOS 17, **Open the settings** led to the app's page. A notice first came there without a banner while the app was open, and a list froze after a touch: [both were faults with that version](platforms.md#ios). With both mended, the banner of a real question showed over the open app, and its row went on once it was answered on the computer. ntfy's own app was not tried.
+   - **The desk does one thing after the other:** it shows what came, and then takes back what is settled, at most once a second. So nothing is taken back while a newer notice takes its place.
+   - **A failed check that no status tells of** stays until a newer notice, the session's end or the next start of the app: one of a tag, or one that is not required. Without that it would go in the moment it comes, as the status is the only sign that a trouble is over.
+   - **A tap can come before the app has started,** or just before it is in front. `SystemNotices` keeps it until the app can open the session, and coming back after a long time does not close that session again.
+   - **A link is untrusted,** as any app and any web page can open one. It opens the details of a session and does nothing else, and nothing at all while a pairing runs. `OpenedLink` refuses an ID that is too long, or that has control characters in it, and the ID is one part of a path, whatever is in it. The link names no collector, so it means the one that shows.
+   - **A device that was paired before this version** is not asked. The permission is under **Collectors > Notifications**.
+   - **The licenses** are the repository's `LICENSE` and `licenses/icons.txt`, which the project takes from there. A library of others would need its license in `LicensesPage`.
 6. **The release:** `package.sh` makes `highraven-<version>-ios-unsigned.ipa`, and a job without secrets attaches it to each release. [install.md](install.md) says how to sign and install it, how to install from Xcode instead, and how to set up ntfy. An app signed with a free Apple account runs for 7 days, with a paid one for up to a year.
 
    **Built** (December 2026), and not yet run by a release. A file from `package.sh` was signed by hand on a Mac with the steps of install.md, and got the same entitlements as a build from Xcode. Such a file (1.2.1-rc.1) was then installed on a real iPad with iPadOS 17, over the build from Xcode with the same profile. It opened and was still paired.
    - **`check.sh`** refuses a file for the simulator, of a debug build, of another version, with a signature or a profile, or with a path of the computer that made it.
-   - **No release has the app until V4 is done,** as the user decided on 2026-12-23. So `release.yml` has no job for it, and an app that lags behind stops no release. The job was built and no release ran it: [pull request 207](https://github.com/rrgmc/highraven/pull/207) has it, with the lines of `README.md`, `install.md` and `building.md` and the changelog entry. It runs `build.sh`, then `package.sh`, has no secrets, may only read the repository, and `publish` needs it.
+   - **The job `ios`** of `release.yml` runs `build.sh`, then `package.sh`. It has no secrets and may only read the repository. A release waits for it as for every other system, and is not published when it fails.
    - **A preview** that uses `Sample` stands in `#if DEBUG`, or no release build compiles. CI's job for the iOS app makes the file too, to find that before a release.
    - **The Keychain** belongs to the profile's prefix and the bundle ID together ([seen](platforms.md#signing-for-iphone-and-ipad)), so a release's file stays paired over a build from Xcode when both have the same prefix, as they do with the same profile.
 
@@ -422,10 +468,31 @@ Done when every shared case passes; when Now and "By project" show on the iPad w
    - **The message after a change** is the app's own, as iOS has none: 10 seconds at the bottom of the page, and with VoiceOver until it is closed.
    - **A list holds still** while one of its menus is open, as under a finger (`Touch`).
 8. **Views of one's own:** adding, renaming, moving, duplicating and deleting them, with the form for the sessions' filter, groups and order. In browse they are in the first column.
-9. **The other types:** activity, notifications and hours, each with its settings.
-10. **Board,** with its setting that keeps the screen on. Then an hour each with the board open and still, with the board open and sessions changing, and with the screen on without the app, for the charge that each costs. When the app costs much more than the screen alone, that is fixed before V4 is done. At the end, the release gets the app: what pull request 207 added comes back, with a changelog entry for all that the app can do.
 
-Done when every setting of a desktop panel, of each type, gives the same list on the iPad, and when what the board costs is written in [platforms.md](platforms.md#ios).
+   **Built** (December 2026): [as described above](#views), with the names, choices and defaults of the desktop. For every shared case of a view, a test begins with a new view and taps its way through the form's rules to the same list. Left out are the two cases that both ask for a value and leave it out, which the desktop's form cannot make either. The app's tests draw the pages in both layouts, and they were looked at in the simulator.
+   - **`ViewDesk`,** in `Core`, makes every change of the views and has the page that is open, so it stays when the layout changes. After the view that shows was deleted, the one that takes its place shows, or the one before it.
+   - **A type of view** is a case of the enum `ViewType`, in `UI/ViewTypes.swift`: its name, its symbol, its settings, their form and what it shows. A new case does not compile until it has all of them. The page for a new view asks for the type.
+   - **`FilterForm`** has the two tabs of the filter that every type has, and takes a third one from the type.
+   - **A form changes its settings through a `Binding`** that reads what is stored each time, so two quick taps both count.
+   - **What a page does not say:** a change that could not be stored is said once the page is closed, as nothing can be shown over it.
+   - **The form and a half-written name do not come back** when the system ended the app meanwhile, as they do on Android. Each change of the form was stored at once.
+   - **On a phone** `ViewTabs` has the tabs, and `SwipeWatch` tells of a swipe to the next one. Only the view that shows exists. A menu closes after each step of a move, unlike Android's.
+9. **The other types:** activity, notifications and hours, each with its settings.
+
+   **Built** (December 2026): [as described above](#views), with the texts of the Android app. The tests lead each form from a new view to the settings of the shared cases, a tap or a number at a time, and compare what is then asked of the collector. On a real iPad with iPadOS 17 and a real collector, the user found that all three work.
+   - **Activity and notifications** are one list, in `UI/FeedView.swift`. `FeedDesk`, in `Core`, loads it, with Android's pages and limits.
+   - **Hours** are in `UI/HoursView.swift`, with `HoursDesk` in `Core`. The day is chosen from a menu of the system. The form has one tab of its own, **Time and view**, where Android has two.
+   - **A desk works only while something follows it,** which the view does in a `task`. Two columns with the same list, or a form over its view, share one desk and so ask once.
+   - **The place in a list** of what happened stays when its top row goes, as the start of a turn does when it ends: the next row that is still there takes its place (`Jump` in `UI/Moment.swift`).
+   - **What an entry opens** needs only the session's ID. The details say when the collector does not know the session any more.
+10. **Board,** with its setting that keeps the screen on. The plan was to measure the charge that it costs, too. The user decided on 2026-12-24 to finish V4 without that. How to measure it: an hour each with the board open and still, with the board open and sessions changing, and with the screen on without the app.
+
+    **The layout is built** (December 2026): [as described above](#tablet-board), in `UI/BoardLayout.swift`, with its columns in `BoardChoice` in `Core`. The energy that it uses [is not known](platforms.md#not-tried-yet).
+    - **How much it draws** was counted in the simulator, with three columns and 600 sessions. In a minute without a change nothing was drawn, but for the times once a minute. With two changes a second, each one drew the row of its session in the columns that show it, and none when it was off the screen. `BoardLayoutTests` keeps it so.
+    - **A row compares what it shows** (`Equatable`), or each change would draw every row of every column. [The first seconds of a process are different](platforms.md#ios).
+    - **On a real iPad with iPadOS 17** and a real collector, the user found that these work: the board coming back after a restart, the swipe between columns that begins on a session, changing the columns, closing the details, **Keep the screen on**, and a row that changes when its question is answered on the computer.
+
+Done when every setting of a desktop panel, of each type, gives the same list on the iPad.
 
 #### On the iPad
 
@@ -438,7 +505,7 @@ These need the real iPad, unlocked and on the network of a collector. Each belon
 | 4 | Turning the iPad, split screen, large text and VoiceOver. **Open in Claude** without the Claude app. With it, that needs a device with a newer system, as the app does not support iPadOS 17 (said by the user, not looked up) |
 | 5 | A notice while the app is open, a tap on it, and a tap on one of ntfy with the app closed. The iPad locked, and away for longer than 10 minutes |
 | 6 | The release's file, signed and installed over the one from Xcode, still paired |
-| 10 | The energy |
+| 10 | The energy, not measured yet |
 
 ### V5 Android, wide
 

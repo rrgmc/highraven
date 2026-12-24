@@ -89,7 +89,9 @@ struct RowPart {
         Done,     // a tick in a circle of the colour
         Failed,   // a cross in one
         Segments, // a bar made of `segments`, by their sizes
-        Question  // the mark before one
+        Question, // the mark before one
+        Failure,  // the mark before why a turn failed
+        Busy      // a ring that turns: it is at work (BusyMotion.h)
     };
 
     Kind kind = Kind::Text;
@@ -105,6 +107,7 @@ struct RowPart {
     bool isOutline = false; // a badge or a dot that is only a whole outline: it does not count yet
                             // (a dot that is a guess too has a broken one)
     bool isRight = false;   // the text ends at the right edge
+    bool isBusy = false;    // a badge with such a ring before its text
     qreal share = 0;
     std::vector<std::pair<QColor, int>> segments;
     QString toolTip;
@@ -115,6 +118,7 @@ struct RowDrawing {
     std::vector<RowPart> parts;
     int height = 0;
     QColor edge;            // a mark along the left side: look here
+    QColor fill;            // under all of it, pale
     bool isFaded = false;   // it is over
     bool isHeading = false; // of a group, a day or an hour
     bool hasLine = true;    // under it
@@ -166,6 +170,8 @@ public:
     // was placed.
     RowPart *text(const QString &text, Look look, int maxWidth = -1);
     RowPart *badge(const QString &text, const QColor &colour);
+    RowPart *busyBadge(const QString &text, const QColor &colour);
+    RowPart *busy(const QColor &colour, int size = kDot);
     // Smaller, in an outline of its colour with no fill: what does not count yet.
     RowPart *outlineBadge(const QString &text, const QColor &colour);
     int outlineBadgeWidth(const QString &text) const;
@@ -174,6 +180,7 @@ public:
     RowPart *dot(const QColor &colour, Symbol symbol = Symbol::Circle, int size = kDot);
     RowPart *icon(icons::Icon icon, Look look);
     RowPart *shape(RowPart::Kind kind, int width, int height);
+    int iconSize() const { return m_style.metrics(Look::Small).height(); }
     int badgeWidth(const QString &text) const;
     int pillWidth(const QString &text) const; // with no text, of an icon alone
     int leastPillWidth() const;               // of one that is cut: "exa…" says nothing
