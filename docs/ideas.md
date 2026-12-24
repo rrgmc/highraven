@@ -63,6 +63,7 @@ A short text of my own on a session, such as "waits for the answer of the design
 
 Coral has [notes, tags and a search](https://github.com/subgentic/coral/blob/main/coral-go/agent_docs/session-history.md) over all past sessions.
 
+- **Planned already:** a note with a level of attention, such as On Hold, in [M25](milestones.md#m25-attention-and-ongoing-sessions). Here it would be on any session.
 - **What is there already:** the search finds an archived session by its title or its newest summary, but only in a list that shows archived sessions.
 - **To decide:** whether the search should offer the archived ones by itself when nothing else fits, and whether it should also look in older summaries.
 - **To decide:** whether a note is a [mark](protocol.md#marks), which a secondary trades with its primary, as the archive and the category are.

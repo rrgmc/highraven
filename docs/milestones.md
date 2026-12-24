@@ -29,6 +29,7 @@ The order of work for the first version of [the design](design.md). Tick a miles
 | [ ] | [M22 Keeping the screen on](#m22-keeping-the-screen-on) | M5 |
 | [x] | [M23 Session layouts](#m23-session-layouts) | M6 |
 | [x] | [M24 Session layouts on phones and tablets](#m24-session-layouts-on-phones-and-tablets) | M12 (V3, V4), M23 |
+| [ ] | [M25 Attention and ongoing sessions](#m25-attention-and-ongoing-sessions) | M15, M19, M20; M12 (V3, V4) for the phones |
 
 No milestone is tested on a Linux desktop ([decision](design.md#decisions)): there, code only has to build. The headless collector is tested on Linux, in a container.
 
@@ -783,3 +784,111 @@ Each step is a pull request. Steps 2 to 6 wait until the desktop has its changes
 Each step brings [mobile.md](mobile.md#views) up to date.
 
 Done when every view looks the same after the update as before it, one change of a layout shows in every view that uses it, and no layout can hide a question, a failure or its reason.
+
+## M25 Attention and ongoing sessions
+
+The app works out [a session's status](protocol.md#status) from what the agent and the forges say. Some things only I know: that a session waits for something outside, that I want nothing of it now, that I wait for it, or that its work has no end. M25 lets me say so by hand.
+
+**What I say never changes a fact.** The status and the state stay what they are. Only what the app does with them changes: what notifies, what counts, how the line looks, and when the session leaves the board.
+
+**Why not statuses that I define with conditions:** they would need AND, OR and an order in which they win, and a wrong rule could hide a session that needs me. The app cannot know these things anyway, so no condition would find them.
+
+### What I can say
+
+**Attention** says how much a session may disturb me. Each session has exactly one level.
+
+| Level | What it says |
+|---|---|
+| **Priority** | I am waiting for this one |
+| **Normal** | nothing: as before M25 |
+| **On Hold** | it is stuck on something outside, and I know |
+| **Muted** | not now |
+
+**Ongoing** is on or off, beside any level. It says that the work has no end, as in a session that coordinates a project, so a merge does not finish it.
+
+A level other than Normal can have a **note**, one line of at most 200 characters, such as "waits for the design team".
+
+[Set Aside](design.md#setting-a-session-aside) stays as it is. It puts off one question. On Hold and Muted are about the session, and last.
+
+### What each level does
+
+| | Priority | Normal | On Hold | Muted |
+|---|---|---|---|---|
+| A question (`needs_input`, `may_need_input`) | always notifies | as set | as set | silent |
+| A failed turn (`error`) | always notifies | as set | as set | silent |
+| Possibly stuck (`stuck`) | always notifies | as set | silent | silent |
+| Trouble (`pr_blocked`, `ci_failed`, `not_landed`) | as set | as set | silent | silent |
+| Good news (`ready_to_merge`, `pr_merged`, `all_merged`) | as set | as set | as set | silent |
+| The turn finished (`turn_finished`, new) | always notifies | never | never | never |
+| What it already waits for when I set the level | counts | counts | is set aside | does not count |
+| [Depends on me](#depends-on-me-or-not) | as today | as today | only with a new question or error | never |
+| Its line | the level's icon | as today | the level's icon and the note | the same, dimmed, after the active ones |
+| Kept on the board | no | no | yes | yes |
+| Ends by itself | when it has told that a turn finished | | at my next prompt | at my next prompt |
+
+- **"As set"** is what the settings of the notifications say. "Always" also counts for a kind that is off there. [Phones only when away](collector.md#phones-only-when-away) and [the computer in use](collector.md#the-computer-in-use) go on as before.
+- **On Hold lets good news through,** as it may be what I was waiting for, such as someone else's review.
+- **Kept on the board:** the clocks do not archive the session, also after it ended, and it does not go stale while it is idle or waits for my answer. One that was working and went silent still goes stale, as it has probably crashed. I can archive any of them by hand.
+- **When I set a level,** the notifications that it silences go away on every device, as when a session is [set aside](collector.md#handled-on-one-device).
+- **When On Hold or Muted ends,** nothing from before notifies. A question that is still open counts again at once.
+- **My next prompt** is a prompt of mine from after I set the level. The agent's own prompt is none, nor is one that only asks for a summary or for the progress. An answer to a question or to a permission prompt does not end a level.
+- **A finished turn** is one after which nothing goes on (`ready`), or the session's end, from after I set the level. It notifies when it has held for the usual 15 seconds. A turn that only gave a summary or the progress does not count.
+
+### What Ongoing does
+
+- **The session is kept on the board,** as above.
+- **"Merged" is news, not its last word.** It shows until my next prompt, and then the session reads "Idle", until another pull request is merged. For all other sessions "Merged" stays as it is: a last prompt such as "clean up the worktree" would otherwise turn a finished session into an idle one.
+- **It changes no notification and no count.** It never ends by itself.
+
+### Made for more
+
+More levels and more switches like Ongoing will come. So the collector has **one table** of them, in which each row says what it does, and no other code asks for a level by its name.
+
+- **A level is a row** of the effects above: what each group of notifications does (`as_set`, `always` or `silent`), what counts (`all`, `new` or `none`), what happens to a question that is already open, whether the line is dimmed, whether the session is kept, and what ends it (`never`, `prompt` or `finished`). A switch is a row of the effects that it adds. Where a level and a switch say different things of keeping, the session is kept.
+- **The collector works out the effects** and sends them with the session. So an app that does not know a level still counts and draws the session rightly.
+- **The apps make their menus from the collector's list.** For a level that an app does not know, it shows the name, the explanation and the icon that the collector sent, and a plain icon when it does not have that one.
+- **A new level with these effects** is one row, its texts, its icon and its cases in the tests. It needs no migration, no new request and no new app. **A new kind of effect,** such as an end at a date, does need code.
+- **Levels of my own** could later be rows that I make, with a name and these few effects. They would have no conditions, as I say by hand when they apply. Not part of M25.
+
+### On the wire
+
+- **`GET /attention`** gives what there is: `{"levels": [{"id": "on_hold", "name": "On Hold", "about": "…", "icon": "…"}, …], "switches": [{"id": "ongoing", …}]}`, in the order of the menu.
+- **`PUT /sessions/{id}/attention`** takes `{"level": "on_hold", "note": "…"}`, and `{"level": "normal"}` takes it back. **`PUT /sessions/{id}/switches`** takes `{"ongoing": true}`, and leaves those that are not named. Both answer 204, and 400 for one that the collector does not have. [A viewer](protocol.md#a-viewers-token) may send all three requests.
+- **A session** has `"attention": {"level", "note", "since", "counts", "dimmed"}`, left out for Normal, and `"switches": ["ongoing"]`, left out when there is none. `counts` says whether what it waits for now depends on me.
+- **`turn.start` has `own`,** `true` when the prompt is the agent's own, such as the one with which Claude Code goes on after work in the background. The watcher already tells these from mine and does not send it on. Without the field, as from an older watcher, the prompt counts as mine: a level then ends too early, which hides nothing.
+- **A pull request has `merged_at`,** the forge's time of the merge, so that a merge from before my last prompt can be told from a new one.
+- **An older collector** answers 404 to `GET /attention`, and then the apps offer none of this. An older app ignores the new fields: it still shows and counts the session as before, but gets no notification that the collector silences. It shows a `turn_finished` notification with the session's title alone.
+
+### In the collector
+
+- **Stored** in a table of its own, with a row for each session and level or switch: the value, the note and when I set it. So a new one needs no migration. Whether a level has ended is worked out from the session's events after that time, as other things are. The time of my last prompt goes into the session's base, as the log is deleted after 35 days.
+- **They are [marks](protocol.md#marks),** which a secondary trades with its primary. Today a collector refuses a whole `POST /marks` with a mark that it does not know. So `GET /marks` says which kinds the primary takes, a secondary asks before it sends, and it keeps the others until the primary is updated. A level that a collector does not have is kept and passed on, and counts as Normal there. That a level ended is no mark, as each collector works it out.
+- **The poller goes on for a session that is kept,** every 15 minutes from an hour after its end, while a pull request of it is open. Today it stops an hour after a session ends, and the merge that an ended session on hold waits for would never be seen.
+
+### In the apps
+
+- **The menu of a session and its details** have a submenu **Attention** with the levels, a tick at the current one, and **Note…** under them. A level counts at once, with no question. **Ongoing** is a command of its own with a tick. With several sessions selected they count for all.
+- **The line** has the level's icon beside the title, with its name, the note and its age in the tooltip: "On Hold for 12 days: waits for the design team". The age is there so that a hold is not forgotten. The note is also in the line, dim, in place of the summary. Ongoing has a small icon of its own.
+- **The filter** gets the fields **Attention** and **Ongoing**, and **Attention** is also a choice for the groups. A panel that asks only for what needs me leaves out what does not count, as with Set Aside.
+- **Grouped by status,** the muted sessions have a group of their own, after "Set aside". On Hold stays in the group of its status.
+- **The search** finds the note.
+- **On a phone or tablet** the same is in the session's menu and page, without tooltips: the page says it in words.
+
+### Steps
+
+Each step is a pull request with its tests, and brings the documents that it changes up to date.
+
+1. [ ] **My prompts and the agent's own:** `own` on `turn.start`, and the time of my last prompt with the session, also in its base. Tests: `tst_claudeadapter`, `tst_event`, and a base made after the log was deleted.
+2. [ ] **The table, On Hold and Muted, in the collector:** the table of effects, storage, the requests, the count, the notifications, the clocks and the poller. Tests: every row against every kind of notification, each end, an open question when the level is set and when it ends, a late event, a restart, a viewer, and a row that only the test has, which must work with no other change.
+3. [ ] **On Hold and Muted on the desktop:** the submenu, the note, the line, the filter, the groups and the search. Tests: new cases in `tests/cases` for the filter, the order and the count, a level that the app does not know, an older collector, and pictures in both themes.
+4. [ ] **Between a primary and its secondary.** Tests: the later of two counts, a primary that does not know the marks, and a level that only one of them has.
+5. [ ] **Ongoing,** in the collector and on the desktop, with `merged_at` from GitHub and GitLab. Tests: a merge before and after my prompt, the agent's own prompt after a merge, and a week without an event.
+6. [ ] **Priority,** in the collector and on the desktop, with `turn_finished`. Tests: a turn that ends with work in the background, one that asks something, one that only gives a summary, a kind that is turned off in the settings, and its own end.
+7. [ ] **Android:** all of it, from the same cases. Tests: the menu and the page, and TalkBack by hand.
+8. [ ] **iOS:** the same. Tests: the same, and VoiceOver by hand.
+
+**To see on real sessions:** whether every prompt with which an agent goes on by itself is told from mine. Known today is only Claude Code's `<task-notification>`, and it was not checked with [the probe of M20](#what-is-known-of-work-after-a-turn). Prompts that come at an interval or from another session are not known.
+
+**Left out:** an end at a date, as the age already shows a forgotten hold; "Done", as archiving does that; and a session pinned to the top, which is about the order.
+
+Done when a session on hold with a blocked pull request notifies nothing, and tells once when that pull request is ready to merge; when a muted one that asks something is in no count and on no phone until I prompt it; when an ongoing one is still on the board after a quiet week and reads "Idle" after my next prompt; when a priority one tells once that its turn finished and is Normal again; and when a level that only the collector has shows, counts and can be chosen in an app that does not know it.
