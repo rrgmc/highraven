@@ -65,6 +65,13 @@ private slots:
         COMPARE_WITH_CASE(said);
     }
 
+    // Those of the levels, which the phones do not run yet.
+    void knowsWhatALevelLeavesOut_data()
+    {
+        addSharedCases(u"attention/status.json"_s, {u"session"_s});
+    }
+    void knowsWhatALevelLeavesOut() { knowsWhoseMoveItIs(); }
+
     void followsTheTasks_data() { addSharedCases(u"tasks.json"_s, {u"session"_s, u"now"_s}); }
     void followsTheTasks()
     {

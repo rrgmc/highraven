@@ -33,8 +33,10 @@ extension SharedCase {
 
     /// None is left out on a phone.
     @Test func everyFileHasItsTest() throws {
-        let files = SharedCases.files().map { $0.path.dropFirst(SharedCases.folder.path.count + 1) }
-        #expect(Set(files.map(String.init)) == Set(suites.map { $0.file }))
+        let files = SharedCases.files().map { String($0.path.dropFirst(SharedCases.folder.path.count + 1)) }
+            // Of M25, whose step 8 brings them to this app and takes this line away.
+            .filter { !$0.hasPrefix("attention/") }
+        #expect(Set(files) == Set(suites.map { $0.file }))
         #expect(Set(suites.map { $0.file }).count == suites.count)
         for suite in suites { #expect(try !suite.cases().isEmpty) }
     }
