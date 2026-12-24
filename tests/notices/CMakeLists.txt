@@ -4,3 +4,6 @@ foreach(test tst_noticeclaims tst_shownnotices)
         SOURCES ${test}.cpp FakeNotifier.h ../watcher/FakeCollector.h
         LIBRARIES highraven_notices highraven_collector_core highraven_secure_test_support)
 endforeach()
+highraven_add_test(tst_shownnotice
+    SOURCES tst_shownnotice.cpp
+    LIBRARIES highraven_notices)

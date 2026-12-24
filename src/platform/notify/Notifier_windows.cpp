@@ -22,7 +22,7 @@ namespace
 class ToastNotifications : public Notifier
 {
 public:
-    bool show(const Notice &notice, QString *error) override
+    bool show(const Notice &notice, const QString &name, QString *error) override
     {
         enterApartment();
         if (!m_registered &&
@@ -32,12 +32,29 @@ public:
         try {
             winrt::Windows::Data::Xml::Dom::XmlDocument xml;
             xml.LoadXml(toast::xml(notice, picture(notice)).toStdWString());
-            notifier().Show(ToastNotification(xml));
+            const ToastNotification shown(xml);
+            shown.Tag(toast::tag(name).toStdWString());
+            shown.Group(toast::kGroup.toStdWString());
+            notifier().Show(shown);
             return true;
         } catch (const winrt::hresult_error &e) {
             if (error)
                 *error = QString::fromWCharArray(e.message().c_str());
             return false;
+        }
+    }
+
+    // Each by itself: Windows may throw for one that is not there any more.
+    void withdraw(const QStringList &names) override
+    {
+        enterApartment();
+        for (const QString &name : names) {
+            try {
+                ToastNotificationManager::History().Remove(toast::tag(name).toStdWString(),
+                                                           toast::kGroup.toStdWString(),
+                                                           toast::kAppId.toStdWString());
+            } catch (const winrt::hresult_error &) {
+            }
         }
     }
 

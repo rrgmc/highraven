@@ -28,8 +28,22 @@ struct Shown {
         return titles;
     }
 
+    // Those that nobody has taken away, by their titles.
+    QStringList stillThere() const
+    {
+        const QMutexLocker lock(&mutex);
+        QStringList titles;
+        for (qsizetype i = 0; i < list.size(); ++i) {
+            if (!withdrawn.contains(names[i]))
+                titles << list[i].title;
+        }
+        return titles;
+    }
+
     mutable QMutex mutex;
     QList<Notice> list;
+    QStringList names; // of those in `list`
+    QStringList withdrawn;
     std::atomic<Notifier::Setting> setting = Notifier::Setting::On;
     std::atomic<bool> fails = false;
     std::function<void(const QString &)> click;
@@ -45,7 +59,7 @@ public:
     }
     ~FakeNotifier() override { m_shown.click = nullptr; }
 
-    bool show(const Notice &notice, QString *error) override
+    bool show(const Notice &notice, const QString &name, QString *error) override
     {
         if (m_shown.fails) {
             *error = QStringLiteral("the system said no");
@@ -53,7 +67,13 @@ public:
         }
         const QMutexLocker lock(&m_shown.mutex);
         m_shown.list << notice;
+        m_shown.names << name;
         return true;
+    }
+    void withdraw(const QStringList &names) override
+    {
+        const QMutexLocker lock(&m_shown.mutex);
+        m_shown.withdrawn << names;
     }
     Setting setting() override { return m_shown.setting; }
 

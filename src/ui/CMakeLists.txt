@@ -14,6 +14,7 @@ highraven_add_library(highraven_ui
     PageLimits.h
     QuickFilters.cpp QuickFilters.h
     SettingsDialog.cpp SettingsDialog.h
+    SettledNotices.cpp SettledNotices.h
     UiSettings.cpp UiSettings.h
     UpdateNotifier.cpp UpdateNotifier.h
     WindowMenu.cpp WindowMenu.h
