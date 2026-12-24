@@ -852,12 +852,12 @@ More levels and more switches like Ongoing will come. So the collector has **one
 
 ### On the wire
 
-- **`GET /attention`** gives what there is: `{"levels": [{"id": "on_hold", "name": "On Hold", "about": "…", "icon": "…"}, …], "switches": [{"id": "ongoing", …}]}`, in the order of the menu.
+- **`GET /attention`** gives what there is: `{"levels": [{"id": "on_hold", "name": "On Hold", "about": "…", "icon": "…"}, …], "switches": [{"id": "ongoing", …}]}`, in the order of the menu. The level of a session without `attention` has `"default": true`, so that no app needs to know Normal by its ID.
 - **`PUT /sessions/{id}/attention`** takes `{"level": "on_hold", "note": "…"}`, and `{"level": "normal"}` takes it back. **`PUT /sessions/{id}/switches`** takes `{"ongoing": true}`, and leaves those that are not named. Both answer 204, and 400 for one that the collector does not have. [A viewer](protocol.md#a-viewers-token) may send all three requests.
 - **A session** has `"attention": {"level", "note", "since", "counts", "dimmed"}`, left out for Normal, and `"switches": ["ongoing"]`, left out when there is none. `counts` says whether what it waits for now depends on me.
 - **`turn.start` has `own`,** `true` when the prompt is the agent's own, such as the one with which Claude Code goes on after work in the background. Without the field, as from an older watcher, the prompt counts as mine: a level then ends too early, which hides nothing.
 - **A pull request has `merged_at`,** the forge's time of the merge, so that a merge from before my last prompt can be told from a new one.
-- **An older collector** answers 404 to `GET /attention`, and then the apps offer none of this. An older app ignores the new fields: it still shows and counts the session as before, but gets no notification that the collector silences. It shows a `turn_finished` notification with the session's title alone.
+- **An older collector** answers 404 to `GET /attention`, and then the apps offer none of this. An older app ignores the new fields: it still shows and counts the session as before, but for what On Hold sets aside, which has the status that it knows, but gets no notification that the collector silences. It shows a `turn_finished` notification with the session's title alone.
 
 ### In the collector
 
@@ -879,7 +879,7 @@ More levels and more switches like Ongoing will come. So the collector has **one
 Each step is a pull request with its tests, and brings the documents that it changes up to date.
 
 1. [x] **My prompts and the agent's own:** `own` on `turn.start`, and the time of my last prompt with the session (`my_prompt_at`), also in its base. Tests: `tst_claudeadapter`, `tst_event`, and a base made after the log was deleted.
-2. [ ] **The table, On Hold and Muted, in the collector:** the table of effects, storage, the requests, the count, the notifications, the clocks and the poller. Tests: every row against every kind of notification, each end, an open question when the level is set and when it ends, a late event, a restart, a viewer, and a row that only the test has, which must work with no other change.
+2. [x] **The table, On Hold and Muted, in the collector:** the table of effects, storage, the requests, the count, the notifications, the clocks and the poller. Tests: every row against every kind of notification, each end, an open question when the level is set and when it ends, a late event, a restart, a viewer, and a row that only the test has, which must work with no other change.
 3. [ ] **On Hold and Muted on the desktop:** the submenu, the note, the line, the filter, the groups and the search. Tests: new cases in `tests/cases` for the filter, the order and the count, a level that the app does not know, an older collector, and pictures in both themes.
 4. [ ] **Between a primary and its secondary.** Tests: the later of two counts, a primary that does not know the marks, and a level that only one of them has.
 5. [ ] **Ongoing,** in the collector and on the desktop, with `merged_at` from GitHub and GitLab. Tests: a merge before and after my prompt, the agent's own prompt after a merge, and a week without an event.
