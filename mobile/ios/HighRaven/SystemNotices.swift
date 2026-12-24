@@ -106,10 +106,14 @@ final class SystemNotices: NSObject, NoticeSystem {
 }
 
 extension SystemNotices: UNUserNotificationCenterDelegate {
-    /// While the app is open the system shows nothing by itself.
+    /// While the app is open the system shows nothing by itself. It wants the answer on the thread that it asks
+    /// on, which the `async` form of this does not give: iPadOS 17 then shows no banner.
     nonisolated func userNotificationCenter(
-        _ center: UNUserNotificationCenter, willPresent notification: UNNotification
-    ) async -> UNNotificationPresentationOptions { [.banner, .list, .sound] }
+        _ center: UNUserNotificationCenter, willPresent notification: UNNotification,
+        withCompletionHandler done: @escaping (UNNotificationPresentationOptions) -> Void
+    ) {
+        done([.banner, .list, .sound])
+    }
 
     /// The system takes the notification away.
     nonisolated func userNotificationCenter(

@@ -204,6 +204,8 @@ struct TouchWatch: UIViewRepresentable {
     final class Recognizer: UIGestureRecognizer {
         let touch: Touch
         private var end: Task<Void, Never>?
+        /// Whether a menu has no look before it opens. iPadOS 17 gives it one from the start, for good.
+        private var hasLookOnlyOpen = false
 
         init(touch: Touch) {
             self.touch = touch
@@ -218,6 +220,8 @@ struct TouchWatch: UIViewRepresentable {
         override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) {
             end?.cancel()
             touch.isOn = true
+            // No menu is open yet, or it would have taken the finger.
+            hasLookOnlyOpen = !hasMenuWithLook
         }
 
         override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent) { lifted(event) }
@@ -245,14 +249,26 @@ struct TouchWatch: UIViewRepresentable {
             return list.isTracking || list.isDragging || list.isDecelerating
         }
 
-        /// SwiftUI does not say when a menu closes. Its menus are interactions of the view that all of a page
-        /// is in, and the look of one is known only while it is open.
-        private var hasOpenMenu: Bool {
+        /// SwiftUI does not say when a menu closes.
+        private var hasOpenMenu: Bool { hasLookOnlyOpen ? hasMenuWithLook : isCovered }
+
+        /// The menus of SwiftUI are interactions of the view that all of a page is in.
+        private var hasMenuWithLook: Bool {
             sequence(first: view, next: { $0?.superview }).contains { place in
                 place?.interactions.contains {
                     ($0 as? UIContextMenuInteraction).map { $0.menuAppearance != .unknown } == true
                 } == true
             }
+        }
+
+        /// Whether a finger would meet something over the whole page, as an open menu lies over it in the window.
+        private var isCovered: Bool {
+            guard let list = view, let window = list.window else { return false }
+            let middle = list.convert(CGPoint(x: list.bounds.midX, y: list.bounds.midY), to: window)
+            guard let hit = window.hitTest(middle, with: nil),
+                let page = sequence(first: list, next: \.superview).first(where: { $0.superview === window })
+            else { return false }
+            return !hit.isDescendant(of: page)
         }
     }
 }
