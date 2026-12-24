@@ -429,6 +429,12 @@ void CollectorData::setArchived(const QString &session, bool archived)
     send("PUT", u"/sessions/%1/archived"_s.arg(session), {{"archived"_L1, archived}});
 }
 
+void CollectorData::setAside(const QString &session, const QString &wait)
+{
+    const QJsonValue value = wait.isEmpty() ? QJsonValue(QJsonValue::Null) : QJsonValue(wait);
+    send("PUT", u"/sessions/%1/aside"_s.arg(session), {{"wait"_L1, value}});
+}
+
 void CollectorData::setCategory(const QString &session, std::optional<qint64> category)
 {
     send("PUT", u"/sessions/%1/category"_s.arg(session), {{"category"_L1, orNull(category)}});

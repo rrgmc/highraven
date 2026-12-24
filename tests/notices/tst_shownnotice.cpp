@@ -93,6 +93,21 @@ private slots:
         QVERIFY(isSettled(kind, session(SessionState::Working, Kind::Working)));
     }
 
+    // I put off what it waits for, so its notice goes. One of a pull request has nothing to do
+    // with that.
+    void settingAsideSettlesTheWait()
+    {
+        const auto aside = [](SessionState state) { return session(state, Kind::SetAside); };
+        QVERIFY(isSettled(u"needs_input"_s, aside(SessionState::NeedsInput)));
+        QVERIFY(isSettled(u"may_need_input"_s, aside(SessionState::NeedsInput)));
+        QVERIFY(isSettled(u"error"_s, aside(SessionState::Error)));
+        Session stuck = aside(SessionState::Working);
+        stuck.stuck = true;
+        QVERIFY(isSettled(u"stuck"_s, stuck));
+        for (const QString &kind : {u"pr_blocked"_s, u"ready_to_merge"_s, u"pr_merged"_s})
+            QVERIFY2(!isSettled(kind, aside(SessionState::NeedsInput)), qPrintable(kind));
+    }
+
     void whatOnlyHappenedStays()
     {
         for (const QString &kind : {u"pr_merged"_s, u"all_merged"_s, u"from_the_future"_s})

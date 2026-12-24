@@ -74,7 +74,7 @@ fun sessionListOf(
                 listOf(row) + if (row.isCollapsed) emptyList() else rowsOf(members, depth + 1, row.path)
             }
     }
-    return SessionList(rowsOf(shown, 0, ""), shown.size, shown.count { it.state == SessionState.NeedsInput }, differingIn(shown))
+    return SessionList(rowsOf(shown, 0, ""), shown.size, shown.count { it.countsAsNeedingInput }, differingIn(shown))
 }
 
 // In lower case by the code of each letter, so the same in every language of the system.
@@ -96,7 +96,11 @@ private fun orderOf(settings: SessionListSettings, now: Instant): Comparator<Ses
         .thenBy { it.id }
 }
 
+/** Not one that I set aside. */
+private val Session.countsAsNeedingInput: Boolean get() = state == SessionState.NeedsInput && !isSetAside
+
 private fun needsInputRank(session: Session): Int = when {
+    session.state == SessionState.NeedsInput && session.isSetAside -> 2 // as a question that can wait
     session.mayNeedInput -> 1 // after what is certain
     session.state == SessionState.NeedsInput -> 0
     session.asksMeanwhile -> 2
@@ -142,8 +146,8 @@ private fun groupOf(
         colour = if (level == GroupLevel.Category) members.first().category.colour else "",
         path = path,
         count = members.size,
-        needsInput = members.count { it.state == SessionState.NeedsInput },
-        stuck = members.count { it.isStuck },
+        needsInput = members.count { it.countsAsNeedingInput },
+        stuck = members.count { it.isStuck && !it.isSetAside },
         isCollapsed = path in settings.collapsed,
         isPinned = path in settings.pinned,
     )

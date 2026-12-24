@@ -285,6 +285,11 @@ const QList<QStringList> &migrations()
             u"ALTER TABLE notices ADD COLUMN handled INTEGER NOT NULL DEFAULT 0"_s,
             u"ALTER TABLE notices ADD COLUMN session TEXT NOT NULL DEFAULT ''"_s,
         },
+        // 17. What a session needed me for when I set it aside (docs/collector.md, "Set aside"):
+        // the ID of the event that asked. It counts for as long as the session waits for that.
+        {
+            u"ALTER TABLE sessions ADD COLUMN aside_wait TEXT NOT NULL DEFAULT ''"_s,
+        },
     };
     return steps;
 }

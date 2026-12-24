@@ -110,6 +110,10 @@ struct Session {
     // What its pull requests or branch wait for, beside the status while it is at work, and for a
     // minute after. Only from a collector that knows it.
     std::optional<SessionStatus> statusAfterWork;
+    // What it waits for me for, as long as it does: the ID of the event that asked, or that it
+    // failed with, or of its silence. PUT /sessions/{id}/aside names it. Empty while it does not
+    // need me, and from a collector that is too old to set a session aside.
+    QString wait;
     bool stuck = false; // possibly
     bool stale = false;
     bool archived = false;
@@ -123,6 +127,8 @@ struct Session {
     }
     // It asked something, and goes on without the answer for now.
     bool asksMeanwhile() const { return state == SessionState::Background && needs.has_value(); }
+    // It needs me, and I said that I see to it later (docs/protocol.md, "Setting a session aside").
+    bool isSetAside() const { return status.kind == SessionStatus::Kind::SetAside; }
     // The session was asked something after its summary was written.
     bool isSummaryOutdated() const { return !summary.isEmpty() && summaryAt < lastPromptAt; }
     // The agent may have lost its list of tasks with its context: a step goes on in it, and the

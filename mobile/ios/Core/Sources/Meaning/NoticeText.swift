@@ -60,10 +60,12 @@ public func isSettled(_ kind: String, _ session: Session?) -> Bool {
     func isNoMore(_ what: StatusKind) -> Bool {
         switch session.status.kind {
         // A question comes before a pull request, which may be as it was behind it.
-        case what, .needsYou, .unknown: false
+        case what, .needsYou, .setAside, .unknown: false
         default: session.statusAfterWork?.kind != what
         }
     }
+    // I put off what it waits for: it notifies again when it needs me for something else.
+    if session.isSetAside && ["needs_input", "may_need_input", "error", "stuck"].contains(kind) { return true }
     return switch kind {
     case "needs_input", "may_need_input": session.state != .needsInput && !session.asksMeanwhile
     case "error": session.state != .error

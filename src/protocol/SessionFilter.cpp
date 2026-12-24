@@ -38,6 +38,27 @@ bool matchesState(const SessionFilter::Field &field, SessionState state)
     return !has(field.exclude) && (field.include.isEmpty() || has(field.include));
 }
 
+// Whether it lets in only what needs me, by these values of it.
+bool asksOnlyFor(const SessionFilter::Field &field, const QStringList &values)
+{
+    return !field.include.isEmpty() &&
+           std::ranges::all_of(field.include, [&values](const QString &one) {
+               return values.contains(one, Qt::CaseInsensitive);
+           });
+}
+
+// One that is set aside counts among those that need me where the filter asks for others too, so
+// that it stays in the lists that it was in.
+bool matchesStatus(const SessionFilter::Field &field, SessionStatus::Kind kind)
+{
+    if (field.matches(toText(kind)))
+        return true;
+    const QString needsYou = toText(SessionStatus::Kind::NeedsYou);
+    return kind == SessionStatus::Kind::SetAside &&
+           !field.exclude.contains(toText(kind), Qt::CaseInsensitive) &&
+           !asksOnlyFor(field, {needsYou}) && field.matches(needsYou);
+}
+
 } // namespace
 
 bool SessionFilter::Field::matches(const QString &value) const
@@ -49,7 +70,7 @@ bool SessionFilter::Field::matches(const QString &value) const
 
 bool SessionFilter::matches(const Session &session, SessionState asOf) const
 {
-    return matchesState(state, asOf) && status.matches(toText(session.status.kind)) &&
+    return matchesState(state, asOf) && matchesStatus(status, session.status.kind) &&
            project.matches(session.project) && machine.matches(session.machine) &&
            account.matches(session.account) && category.matches(session.category.name) &&
            agent.matches(session.agent);
@@ -57,6 +78,9 @@ bool SessionFilter::matches(const Session &session, SessionState asOf) const
 
 bool SessionFilter::matches(const Session &session, Time now) const
 {
+    if (session.isSetAside() &&
+        asksOnlyFor(state, {toText(SessionState::NeedsInput), toText(SessionState::Error)}))
+        return false;
     return matches(session, session.state) &&
            (maxAge.count() == 0 || now - session.lastEventAt <= maxAge);
 }

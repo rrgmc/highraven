@@ -17,7 +17,7 @@ What was seen on real devices is in [platforms.md](platforms.md#phones-and-table
 | Dashboards | None. [Saved views](#views) take their place | Decided |
 | Main screen | [Views](#views): tabs of my own with one panel each. The first is [Now](#the-view-now), until I change it. A page Now with cards, which had no filter, was given up in December 2026 | Decided |
 | Where views are kept | On each device, with no sync | Decided |
-| What a viewer may change | Archive a session, set its category, and change [the look of a pill](pills.md), nothing else | Decided |
+| What a viewer may change | Archive a session, set it aside, set its category, and change [the look of a pill](pills.md), nothing else | Decided |
 | Notifications | The apps show them by themselves: on Android also when closed, with a background service; on iOS only while open, with ntfy as an option for the rest | Decided |
 | Answering a question | In the agent's own app, which [a button](design.md#opening-a-session-in-its-own-app) opens | Decided |
 | While I am at a computer | A setting of the collector: [always, or only when away](#only-when-away) | Decided |
@@ -164,12 +164,13 @@ From the top: the state and its question in full, with the names of [its answers
   - **The session's ID finds the notification,** which has [a hash of it](claude-code.md#remote-control). When there is none, the link opens as before.
   - iOS lets no app see the notifications of another.
 
-The menu has **Archive**, **Category** and **Customize Pills**, the three [changes a viewer may make](#what-a-viewer-may-do). A long press on a row has them too, and so has TalkBack's list of actions. As on the desktop, the row changes when the collector says so, not before.
+The menu has **Archive**, **Set Aside** for a session that needs me, **Category** and **Customize Pills**, the four [changes a viewer may make](#what-a-viewer-may-do). A long press on a row has them too, and so has TalkBack's list of actions. As on the desktop, the row changes when the collector says so, not before.
 
 - **On its way,** the row and the details say "Archiving…", and the session takes no second change until that one ends.
-- **An archive offers Undo** in the message after it, as it is quickly done by accident. Undo brings the session back on the collector where it was archived, never on another one that shows by then.
+- **Set Aside** takes the session [out of what needs me](design.md#setting-a-session-aside) until it asks something new. **Take Back** then takes its place. If the session waits for something else by now, nothing is changed and a message says so.
+- **An archive offers Undo** in the message after it, as it is quickly done by accident. Undo brings the session back on the collector where it was archived, never on another one that shows by then. Setting aside has it too, as the session may leave the view.
 - **A failure is a short message,** and nothing is tried again or kept for later. Without an answer it says that the change *may* not have been made, since the request can have arrived.
-- **While the data is old** both are off, and the menu says why.
+- **While the data is old** they are off, and the menu says why.
 - **The category is of this session alone,** and the choice says so. A project's default is only named, as what the session has without a category of its own: a viewer [may not change it](#what-a-viewer-may-do).
 - **The details of an archived session** have **Unarchive** at the top too. The desktop calls it "Bring Back".
 
@@ -217,7 +218,7 @@ Built. Decided by its token in `AccessList`, as for the others, with [each reque
 | read sessions, histories, categories, the names of accounts, [the looks of pills](pills.md), the activity, the hours and the forges' troubles | send events |
 | follow the live stream, with its notices, or the notices alone | claim notices, so it never counts as [the computer in use](collector.md#the-computer-in-use) |
 | say that it [follows](protocol.md#following) this collector | read or change the settings |
-| archive a session, set a session's category, change [the look of a pill](pills.md) | change the categories themselves, or a project's default |
+| archive a session, set it aside, set its category, change [the look of a pill](pills.md) | change the categories themselves, or a project's default |
 | get the tokens for GitHub and GitLab, to read with, where a paired computer does | add, change or remove one |
 | remove itself | see, pair or remove other machines |
 
@@ -273,7 +274,7 @@ A setting in the app, off at first. A foreground service keeps [a stream of the 
 
 On Android, with the background service on. No app can draw on its own icon there: the launcher makes its badge from the app's notifications. Samsung's shows a number when the user chose that in the system's settings, and Android's own shows a dot.
 
-- **It counts the notifications of the sessions:** one for each that needs input, has an error or may be stuck. One that was wiped away or tapped counts no more, also when its session still waits.
+- **It counts the notifications of the sessions:** one for each that needs input, has an error or may be stuck. One that was wiped away or tapped counts no more, also when its session still waits. Nor does one whose session was [set aside](design.md#setting-a-session-aside), since that closes it.
 - **Neither a pull request, nor the lasting notification, nor a lost connection counts.** Whether a category counts is fixed when it is made, so the one of the pull requests has a new ID after 1.3.1, and takes over what the user had set.
 - **Up to 1.4.0 the lasting notification had the number of the sessions without one of their own,** and said "2 sessions need input". For that it moved between two categories. It looked like a second notification of the same question, and with its usual category turned off Android refused the way back and left it on the screen.
 - **Samsung's launcher counts like this,** [seen on a phone](platforms.md#android). A question of a collector that the app showed before stays in the number until its notification goes.

@@ -110,6 +110,7 @@ extension SampleBoard {
         {"sessions": [
           {"id": "claude:1", "agent": "claude", "machine": "laptop", "project": "example/shop",
            "title": "Add a search field", "state": "needs_input", "state_since": "2026-12-01T11:52:00Z",
+           "wait": "e1",
            "needs": {"reason": "question", "message": "Should the search also look in old orders?"},
            "last_event_at": "2026-12-01T11:52:00Z"},
           {"id": "claude:2", "agent": "claude", "machine": "desk", "project": "example/shop",

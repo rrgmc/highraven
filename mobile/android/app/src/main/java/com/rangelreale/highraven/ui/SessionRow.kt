@@ -54,6 +54,7 @@ import com.rangelreale.highraven.meaning.Texts
 import com.rangelreale.highraven.meaning.Tokens
 import com.rangelreale.highraven.meaning.current
 import com.rangelreale.highraven.meaning.hasFailingChecks
+import com.rangelreale.highraven.meaning.isSetAside
 import com.rangelreale.highraven.meaning.repoBrief
 import com.rangelreale.highraven.meaning.secondsLeft
 import com.rangelreale.highraven.meaning.shownProgress
@@ -149,10 +150,10 @@ private fun RowLines(
 /** A colour at the row's beginning, for what the badges say too. */
 @Composable
 private fun edgeOf(session: Session): Color? = when {
-    session.state == SessionState.Error || session.status.kind == StatusKind.PullBlocked -> Tone.Bad.shades.mark
+    session.state == SessionState.Error && !session.isSetAside || session.status.kind == StatusKind.PullBlocked -> Tone.Bad.shades.mark
     // Not while a failed check waits beside the work: the session may fix it.
     session.forge.hasFailingChecks && session.statusAfterWork?.kind != StatusKind.PullBlocked -> Tone.Bad.shades.mark
-    session.state == SessionState.NeedsInput -> Tone.Attention.shades.mark
+    session.state == SessionState.NeedsInput && !session.isSetAside -> Tone.Attention.shades.mark
     else -> null
 }
 
@@ -196,14 +197,15 @@ private fun IconLine(@DrawableRes icon: Int, tint: Color, firstLine: Dp, content
 @Composable
 private fun Doing(session: Session, settings: SessionListSettings, now: Instant) {
     val failure = failureText(session, now)
-    if (failure.isNotEmpty()) return FailureLine(failure)
+    if (failure.isNotEmpty()) return FailureLine(failure, session.isSetAside)
     val question = session.needs?.takeIf { it.message.isNotEmpty() || it.isPlan }?.let { askText(session, now) }.orEmpty()
     val quiet = MaterialTheme.colorScheme.onSurfaceVariant
     val progress = if (settings.tasks) session.shownProgress else null
     val hasSummary = settings.summaries && session.summary.isNotEmpty()
-    val waits = question.isNotEmpty() && session.state == SessionState.NeedsInput
+    val asks = question.isNotEmpty() && (session.state == SessionState.NeedsInput || session.asksMeanwhile)
+    val waits = asks && session.state == SessionState.NeedsInput && !session.isSetAside
     val (icon, text) = when {
-        waits || question.isNotEmpty() && session.asksMeanwhile -> R.drawable.ic_question to question
+        asks -> R.drawable.ic_question to question
         progress != null -> {
             ProgressLine(progress, now)
             if (!progress.isReport || !hasSummary) return
@@ -214,7 +216,7 @@ private fun Doing(session: Session, settings: SessionListSettings, now: Instant)
     }
     val style = MaterialTheme.typography.bodyMedium
     val height = with(LocalDensity.current) { style.lineHeight.toDp() }
-    // A question that can wait does not stand out.
+    // A question that can wait, or that is set aside, does not stand out.
     IconLine(icon, if (waits) Tone.Attention.shades.mark else quiet, height) {
         Text(
             text,
@@ -229,11 +231,11 @@ private fun Doing(session: Session, settings: SessionListSettings, now: Instant)
 }
 
 @Composable
-private fun FailureLine(text: String) {
-    val red = Tone.Bad.shades.mark
+private fun FailureLine(text: String, isQuiet: Boolean) {
+    val colour = if (isQuiet) MaterialTheme.colorScheme.onSurfaceVariant else Tone.Bad.shades.mark
     val style = MaterialTheme.typography.bodyMedium
-    IconLine(R.drawable.ic_failure, red, with(LocalDensity.current) { style.lineHeight.toDp() }) {
-        Text(text, Modifier.weight(1f), color = red, style = style, maxLines = 2, overflow = TextOverflow.Ellipsis)
+    IconLine(R.drawable.ic_failure, colour, with(LocalDensity.current) { style.lineHeight.toDp() }) {
+        Text(text, Modifier.weight(1f), color = colour, style = style, maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
 }
 

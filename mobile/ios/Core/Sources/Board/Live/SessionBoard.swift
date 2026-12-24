@@ -81,12 +81,15 @@ public enum SessionChange: Hashable, Sendable {
     case archive(Bool)
     /// Of this session alone: 0 is Uncategorized, and nil follows the project's default again.
     case setCategory(Int?)
+    /// For later: it no longer counts as one that needs me. With what it waits for, and nil takes it back.
+    case setAside(String?)
 
     /// The last part of its path.
     var path: String {
         switch self {
         case .archive: "archived"
         case .setCategory: "category"
+        case .setAside: "aside"
         }
     }
 
@@ -94,6 +97,7 @@ public enum SessionChange: Hashable, Sendable {
         switch self {
         case .archive(let isArchived): ["archived": .bool(isArchived)]
         case .setCategory(let category): ["category": category.map(JSON.integer) ?? .null]
+        case .setAside(let wait): ["wait": wait.map(JSON.text) ?? .null]
         }
     }
 }
@@ -103,6 +107,8 @@ public enum ChangeAnswer: Hashable, Sendable {
     case done
     /// The collector does not know the session, or the category, any more.
     case unknown
+    /// The session waits for something else by now, which I have not seen.
+    case outdated
     /// It answered with another error.
     case refused
     /// Whether it was made is not known when the connection broke after it was sent.

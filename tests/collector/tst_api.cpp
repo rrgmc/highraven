@@ -86,6 +86,7 @@ private slots:
     void asksNobodyWhenAllShowThem();
     void claimsSayWhetherPhonesGetIt();
     void takesWhatWasHandled();
+    void setsASessionAside();
     void aHandledNoticeIsNotClaimed();
     void givesWhatTheForgesSay();
     void givesTheStatusAfterWork();
@@ -1633,6 +1634,7 @@ const QMap<QString, int> &whoMayAsk()
         {u"GET /sessions"_s, Ui | Owner | Viewer},
         {u"GET /sessions/{id}/history"_s, Ui | Owner | Viewer},
         {u"PUT /sessions/{id}/archived"_s, Ui | Owner | Viewer},
+        {u"PUT /sessions/{id}/aside"_s, Ui | Owner | Viewer},
         {u"PUT /sessions/{id}/category"_s, Ui | Owner | Viewer},
         {u"GET /sessions/{id}"_s, Ui | Owner | Viewer},
         {u"GET /categories"_s, Ui | Owner | Viewer},
@@ -2030,6 +2032,40 @@ void ApiTest::takesWhatWasHandled()
         many.append(id);
     QCOMPARE(post({{"notices"_L1, many}}), 400);
     QCOMPARE(handled.count(), 0);
+}
+
+// docs/protocol.md, "Setting a session aside".
+void ApiTest::setsASessionAside()
+{
+    TestServer server;
+    server.machines.add(viewer(u"phone"_s, kViewerToken));
+    Script s(u"s1"_s);
+    server.board->apply({s.turn(kNoon), s.ask(kNoon + 1s, u"May I?"_s)});
+    const QString path = u"/sessions/claude:s1/aside"_s;
+    const auto session = [&server] { return server.get(u"/sessions/claude:s1"_s).json; };
+    const auto put = [&](const QJsonObject &body) {
+        return ask(server, "PUT", path, kViewerToken, QJsonDocument(body).toJson()).status;
+    };
+    const QString first = session()["wait"_L1].toString();
+    QVERIFY(!first.isEmpty());
+    QCOMPARE(session()["status"_L1]["kind"_L1].toString(), u"needs_you"_s);
+    QCOMPARE(put({{"wait"_L1, first}}), 204);
+    QCOMPARE(session()["status"_L1]["kind"_L1].toString(), u"set_aside"_s);
+    QCOMPARE(session()["state"_L1].toString(), u"needs_input"_s);
+    QCOMPARE(put({{"wait"_L1, QJsonValue::Null}}), 204);
+    QCOMPARE(session()["status"_L1]["kind"_L1].toString(), u"needs_you"_s);
+
+    // It asked something else before my click arrived.
+    server.board->apply({s.tool(kNoon + 2s), s.ask(kNoon + 3s, u"And this?"_s)});
+    const auto late = server.send("PUT", path, {{"wait"_L1, first}});
+    QCOMPARE(late.status, 409);
+    QCOMPARE(late.json["error"_L1].toString(), u"conflict"_s);
+    QCOMPARE(session()["status"_L1]["kind"_L1].toString(), u"needs_you"_s);
+
+    for (const QJsonObject &wrong : {QJsonObject{}, QJsonObject{{"wait"_L1, ""_L1}},
+                                     QJsonObject{{"wait"_L1, 1}}, QJsonObject{{"wait"_L1, true}}})
+        QCOMPARE(put(wrong), 400);
+    QCOMPARE(server.send("PUT", u"/sessions/claude:x/aside"_s, {{"wait"_L1, first}}).status, 404);
 }
 
 // I have tapped it on the phone while the computers were still asking which of them shows it.

@@ -167,7 +167,9 @@ private struct Header: View {
             Flow {
                 StatusBadge(session: session)
                 // What its agent reported, where the status says something else.
-                if session.isStatusItsOwn { Badge(Texts.state(session), Tone(session.state)) }
+                if session.isStatusItsOwn {
+                    Badge(Texts.state(session), session.isSetAside ? .neutral : Tone(session.state))
+                }
                 if let after = session.statusAfterWork { AfterWorkBadge(status: after) }
                 AttentionBadges(session: session)
                 if session.category.id != 0 { CategoryMark(category: session.category) }
@@ -225,6 +227,7 @@ private struct Question: View {
                 Text(ask).textSelection(.enabled)
                 ForEach(session.answers.indices, id: \.self) { Text("• \(session.answers[$0])").font(.subheadline) }
                 if session.mayNeedInput { Text(session.guessText(moment)).quiet(lines: nil) }
+                if session.isSetAside { Text("It counts again when it asks something new.").quiet(lines: nil) }
                 if session.asksMeanwhile { Text("This can wait: its work goes on meanwhile.").quiet(lines: nil) }
                 if !page.isEmpty {
                     LinkButton(session.openText(among: others), .web, page)
@@ -244,6 +247,7 @@ private struct Question: View {
     }
 
     private var title: String {
+        if session.isSetAside { return "Set aside for later" }
         if session.state == .error { return "Its turn failed" }
         if session.asksMeanwhile { return "Asks you" }
         return session.mayNeedInput ? "May wait for you" : "Waits for an answer"

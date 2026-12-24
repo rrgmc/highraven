@@ -100,6 +100,7 @@ void StoreTest::keepsEverything()
         store.setMarks(s.key(), {true, kNoon + 1h, kNoon + 2h, 2, Store::Marks::Category});
         store.setMarksFetched(12);
         store.setBase(s.key(), {{"x"_L1, 1}});
+        store.setAside(s.key(), u"e1"_s);
         store.setLogStart(kNoon - 1h);
     }
     const Store store(file());
@@ -108,6 +109,7 @@ void StoreTest::keepsEverything()
     QCOMPARE(sessions.first().id, s.key());
     QVERIFY(sessions.first().archived);
     QVERIFY(sessions.first().unarchivedAt == kNoon + 1h);
+    QCOMPARE(sessions.first().asideWait, u"e1"_s);
     QVERIFY(sessions.first().isCategoryManual);
     QCOMPARE(sessions.first().categoryId, home);
     QCOMPARE(sessions.first().base, (QJsonObject{{"x"_L1, 1}}));

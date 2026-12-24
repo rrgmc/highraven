@@ -34,6 +34,7 @@ public enum Texts {
         case .readyToMerge: "Ready to merge"
         case .yourTurn: "Draft or no checks"
         case .notLanded: "Not landed"
+        case .setAside: "Set aside"
         case .merged: "Merged"
         case .waiting: "Waiting"
         case .working: "Working"

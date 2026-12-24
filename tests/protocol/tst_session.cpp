@@ -101,7 +101,7 @@ void SessionTest::sessionsGoBothWays()
                  {"text":"Test","status":"pending"}],
         "tasks_at":"2026-12-18T10:29:30.000Z","tasks_since":"2026-12-18T10:20:00.000Z",
         "compacted_at":"2026-12-18T10:29:50.000Z",
-        "unreadable":["tokens"],
+        "unreadable":["tokens"],"wait":"e1",
         "stuck":true,"stale":true,"archived":true,
         "category":{"id":3,"name":"Work","colour":"#0d6efd","source":"project"},
         "worked_seconds":600,"waiting_seconds":60,"idle_seconds":6})");

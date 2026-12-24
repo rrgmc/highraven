@@ -60,7 +60,7 @@ extension SampleBoard {
           {"id": "claude:search", "agent": "claude", "agent_version": "2.1.300", "machine": "laptop",
            "account": "me@example.com", "project": "example/shop", "cwd": "/home/me/projects/shop",
            "title": "Add a search field to the order list", "state": "needs_input",
-           "state_since": "2026-12-01T11:52:00Z",
+           "state_since": "2026-12-01T11:52:00Z", "wait": "e1",
            "status": {"kind": "needs_you"},
            "status_after_work": {"kind": "pr_blocked", "reason": "checks_failed",
              "pull": "https://github.com/example/shop/pull/42"},
