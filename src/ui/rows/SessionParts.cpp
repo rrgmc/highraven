@@ -302,7 +302,8 @@ constexpr int kBarHeight = 5;
 // A symbol that stands for a label is a little larger than a dot beside one.
 int dotSize(const SymbolLook &look)
 {
-    return look.state || look.status ? 10 : RowLine::kDot;
+    using Mark = SessionLook::Mark;
+    return look.state == Mark::Symbol || look.status == Mark::Symbol ? 10 : RowLine::kDot;
 }
 
 bool showsChecks(const std::optional<Checks> &checks, SessionLook::Checks choice)
@@ -734,10 +735,17 @@ void SessionParts::addStatus(RowLine &line, const Session &session, Time now, Ag
     const QString toolTip = statusToolTip(session, now);
     const Symbol symbol = statusSymbol(session);
     const bool saysMore = symbol != Symbol::Circle; // than the state, which then shows too
-    const bool isAlone = saysMore ? look.status : look.state;
-    const bool isStateAlone = state == AgentState::Dot || look.state;
-    const bool isAfterWorkAlone = state == AgentState::Dot || look.status;
+    using Mark = SessionLook::Mark;
+    const bool hidesState = look.state == Mark::Hidden;
+    const bool hidesStatus = look.status == Mark::Hidden;
+    // One that says the same as the state shows as that, or in its place where the state is hidden.
+    const Mark own = saysMore || hidesState ? look.status : look.state;
+    const bool isAlone = own == Mark::Symbol;
+    const bool isStateAlone = state == AgentState::Dot || look.state == Mark::Symbol;
+    const bool isAfterWorkAlone = state == AgentState::Dot || look.status == Mark::Symbol;
     const auto addReported = [&] {
+        if (!saysMore || hidesState)
+            return;
         const QColor reported = colourOf(session.state);
         if (RowPart *part = isStateAlone
                                 ? (isBusy ? line.busy(reported, dotSize(look))
@@ -747,6 +755,8 @@ void SessionParts::addStatus(RowLine &line, const Session &session, Time now, Ag
             part->toolTip = toolTip;
     };
     const auto addOwn = [&] {
+        if (saysMore ? hidesStatus : own == Mark::Hidden)
+            return;
         const QColor colour = statusColour(session);
         const bool fades = isBusy && !saysMore; // the state's alone
         if (RowPart *part = isAlone ? (fades ? line.busy(colour, dotSize(look))
@@ -760,7 +770,7 @@ void SessionParts::addStatus(RowLine &line, const Session &session, Time now, Ag
     };
 
     // The symbols, the state's first, and then the labels.
-    if (saysMore && isStateAlone)
+    if (isStateAlone)
         addReported();
     if (isAlone)
         addOwn();
@@ -770,25 +780,26 @@ void SessionParts::addStatus(RowLine &line, const Session &session, Time now, Ag
         addOwn();
     if (!isAfterWorkAlone)
         addAfterWork(line, session, now, state, look);
-    if (saysMore && !isStateAlone)
+    if (!isStateAlone)
         addReported();
 }
 
 void SessionParts::addAfterWork(RowLine &line, const Session &session, Time now, AgentState state,
                                 const SymbolLook &look)
 {
-    if (!session.statusAfterWork)
+    using Mark = SessionLook::Mark;
+    if (!session.statusAfterWork || look.status == Mark::Hidden)
         return;
     const QColor colour = colourOf(session.statusAfterWork->kind);
     const QString text = texts::status(*session.statusAfterWork);
-    const bool isAlone = state == AgentState::Dot || look.status;
+    const bool isAlone = state == AgentState::Dot || look.status == Mark::Symbol;
     RowPart *part =
         isAlone ? line.dot(colour, Symbol::Square, dotSize(look)) : line.outlineBadge(text, colour);
     if (!part)
         return;
     part->isOutline = true;
     part->toolTip = afterWorkToolTip(session, now);
-    if (look.status) // it stands for the label
+    if (look.status == Mark::Symbol) // it stands for the label
         part->toolTip.prepend(text + u'\n');
 }
 

@@ -192,6 +192,14 @@ void SessionListPanel::chooseLayout(const QString &id)
     emit settingsChanged();
 }
 
+QString SessionListPanel::filterText() const
+{
+    const QString text = DataPanel::filterText();
+    if (!m_model->settings().onlyArchived)
+        return text;
+    return text.isEmpty() ? tr("archived") : tr("archived, %1").arg(text);
+}
+
 DataPanel::Message SessionListPanel::emptyMessage() const
 {
     if (collector().sessions().isEmpty())
@@ -199,7 +207,7 @@ DataPanel::Message SessionListPanel::emptyMessage() const
     if (!collector().search().isEmpty())
         return {tr("No session has \u201C%1\u201D").arg(collector().search().text()),
                 tr("Searched in the sessions that the filter lets in."), false};
-    if (wholeFilter().isEmpty())
+    if (!isFiltered())
         return {tr("No sessions"), tr("The archived ones are hidden."), true};
     return {};
 }

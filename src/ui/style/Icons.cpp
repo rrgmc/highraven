@@ -104,6 +104,20 @@ void draw(QPainter *p, Icon which)
     case Icon::Edit:
         pencil(p);
         break;
+    case Icon::Duplicate: // a sheet on another
+        p->drawRoundedRect(QRectF(5.6, 5.6, 8, 8), 1.4, 1.4);
+        p->drawPolyline(line({{3.6, 10.4}, {2.4, 10.4}, {2.4, 2.4}, {10.4, 2.4}, {10.4, 3.6}}));
+        break;
+    case Icon::Delete: // a bin
+        p->drawLine(QPointF(2.6, 4.2), QPointF(13.4, 4.2));
+        p->drawPolyline(line({{6, 4.2}, {6, 2.4}, {10, 2.4}, {10, 4.2}}));
+        p->drawPolyline(line({{4, 4.2}, {4.7, 13.8}, {11.3, 13.8}, {12, 4.2}}));
+        p->drawLine(QPointF(6.8, 6.8), QPointF(7, 11.2));
+        p->drawLine(QPointF(9.2, 6.8), QPointF(9, 11.2));
+        break;
+    case Icon::Default: // a tick
+        p->drawPolyline(line({{2.8, 8.6}, {6.4, 12.2}, {13.2, 4.4}}));
+        break;
     case Icon::Dashboards:
         p->drawRoundedRect(QRectF(4.6, 2.2, 9.2, 7.6), 1, 1);
         p->drawPolyline(line({{2.2, 5.2}, {2.2, 13.8}, {10.8, 13.8}}));
@@ -205,6 +219,12 @@ void draw(QPainter *p, Icon which)
             p->restore();
         }
         break;
+    case Icon::SessionLayout: // the line of a session: its status, its title, and what is below
+        p->drawRoundedRect(QRectF(1.8, 2.4, 12.4, 11.2), 1.4, 1.4);
+        dot(p, QPointF(4.8, 6.2), 1.15);
+        p->drawLine(QPointF(7.4, 6.2), QPointF(11.6, 6.2));
+        p->drawLine(QPointF(4.4, 10), QPointF(9.4, 10));
+        break;
     case Icon::Sessions:
         for (const qreal y : {3.8, 8.0, 12.2}) {
             dot(p, QPointF(3.4, y), 1.15);
@@ -231,8 +251,8 @@ void draw(QPainter *p, Icon which)
         p->drawPolyline(line({{8, 4.6}, {8, 8}, {10.4, 9.6}}));
         break;
     case Icon::Usage: // three bars, each filled in part
-        for (const auto &[y, filled] : {std::pair(4.0, 9.0), std::pair(8.0, 5.0),
-                                        std::pair(12.0, 11.4)}) {
+        for (const auto &[y, filled] :
+             {std::pair(4.0, 9.0), std::pair(8.0, 5.0), std::pair(12.0, 11.4)}) {
             p->drawLine(QPointF(2.2, y), QPointF(2.2 + filled, y));
             dot(p, QPointF(13.8, y), 0.8);
         }

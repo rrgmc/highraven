@@ -80,8 +80,8 @@ private slots:
         QVERIFY(layouts->isConverted());
         QCOMPARE(namesOf(first), (QStringList{"Main", "Quiet", "Main 2"}));
         QCOMPARE(namesOf(second), (QStringList{"Quiet", "Labels", "Quiet 2"}));
-        // That of File > Settings is the default: a list had it already.
-        QCOMPARE(layouts->set().standard().name, "Main");
+        // That of File > Settings is the default, with the stripes of a new layout. A list had it.
+        QCOMPARE(layouts->set().standard().name, "Main 2");
         QCOMPARE(layouts->set().standard().look, inSettings);
 
         const std::vector after{listsOf(first), listsOf(second)};
@@ -107,10 +107,21 @@ private slots:
 
     void fullWhenItIsThat()
     {
-        const QString id = store->add(dashboardOf("Main", {listOf("A", {}), listOf("B", {})}));
+        const QString id = store->add(dashboardOf(
+            "Main", {listOf("A", {{"stripes", true}}), listOf("B", {{"stripes", true}})}));
         listlayouts::convert(*store, *layouts, {});
         QCOMPARE(namesOf(id), (QStringList{"Full", "Full"}));
         QCOMPARE(layouts->set().layouts().size(), builtIn());
+        QCOMPARE(layouts->set().standard().id, "full");
+    }
+
+    // Lists had no stripes at first, and stay so.
+    void noStripesWhereThereWereNone()
+    {
+        const QString id = store->add(dashboardOf("Main", {listOf("A", {}), listOf("B", {})}));
+        listlayouts::convert(*store, *layouts, {});
+        QCOMPARE(namesOf(id), (QStringList{"A", "A"}));
+        QCOMPARE(layouts->set().layouts().back().look, (SessionLook{.stripes = false}));
         QCOMPARE(layouts->set().standard().id, "full");
     }
 
@@ -141,9 +152,9 @@ private slots:
     {
         SessionLayoutSet set = layouts->set();
         const QString quiet = set.add("Quiet", {.summary = false});
-        const QString striped = set.add("Striped", {.stripes = true});
+        const QString plain = set.add("Plain", {.stripes = false});
         set.add("Unused", {.workingTime = false});
-        set.setDefault(striped);
+        set.setDefault(plain);
         layouts->change(set);
         const QString id = store->add(dashboardOf(
             "Main", {listOf({}, {{"layout", quiet}}), listOf({}, {{"layout", "full"}}),
@@ -157,7 +168,7 @@ private slots:
         const QString copy = dashboardfiles::read(*store, layouts.get(), file, &error);
         QVERIFY2(!copy.isEmpty(), qPrintable(error));
         QCOMPARE(layouts->set(), set);
-        QCOMPARE(namesOf(copy), (QStringList{"Quiet", "Full", "Quiet", "Striped"}));
+        QCOMPARE(namesOf(copy), (QStringList{"Quiet", "Full", "Quiet", "Plain"}));
         QVERIFY(!store->find(copy)->extra.contains("layouts"));
 
         // On another computer, two are missing. Its default stays.
@@ -169,7 +180,7 @@ private slots:
         QCOMPARE(others.set().find(lists[0].settings.value("layout").toString())->look,
                  (SessionLook{.summary = false}));
         QCOMPARE(others.set().find(lists[3].settings.value("layout").toString())->look,
-                 (SessionLook{.stripes = true}));
+                 (SessionLook{.stripes = false}));
         QCOMPARE(others.set().standard().id, "full");
         QVERIFY(QFile::exists(folder->filePath("other/layouts.json")));
     }
@@ -210,8 +221,9 @@ private slots:
         SessionLayoutSet set = layouts->set();
         set.setDefault(set.add("Mine", {.state = SessionLook::Mark::Symbol, .stripes = true}));
         layouts->change(set);
-        const Dashboard old = dashboardOf("Old", {listOf("Quiet", {{"context", false}}),
-                                                  listOf({}, {{"state_as_circle", false}})});
+        const Dashboard old =
+            dashboardOf("Old", {listOf("Quiet", {{"context", false}}),
+                                listOf({}, {{"state_as_circle", false}, {"stripes", true}})});
         const QString file = folder->filePath("old.json");
         QFile target(file);
         QVERIFY(target.open(QIODevice::WriteOnly));
@@ -223,7 +235,8 @@ private slots:
         QCOMPARE(namesOf(id), (QStringList{"Quiet", "Full"}));
         QCOMPARE(layouts->set().find(listsOf(id)[0].settings.value("layout").toString())->look,
                  (SessionLook{.state = SessionLook::Mark::Symbol,
-                              .context = SessionLook::Context::Hidden}));
+                              .context = SessionLook::Context::Hidden,
+                              .stripes = false}));
         QCOMPARE(listsOf(id)[0].settings.value("context"), QJsonValue(false));
     }
 

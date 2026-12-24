@@ -147,9 +147,9 @@ QString nameOf(GroupLevel level)
     case GroupLevel::Account:
         return tr("Account");
     case GroupLevel::Status:
-        return tr("Status");
+        return tr("Work status");
     case GroupLevel::State:
-        return tr("State");
+        return tr("Agent state");
     case GroupLevel::Agent:
         break;
     }
@@ -198,7 +198,7 @@ QString nameOf(SessionOrder order)
 {
     switch (order) {
     case SessionOrder::Status:
-        return tr("Status");
+        return tr("Work status");
     case SessionOrder::Finish:
         return tr("Finishes soonest");
     case SessionOrder::LastActivity:
@@ -284,6 +284,7 @@ SessionListSettings SessionListSettings::fromJson(const QJsonObject &json)
         !json.value("ended"_L1).toBool(true) && !settings.filter.state.exclude.contains(ended))
         settings.filter.state.exclude.append(ended);
     settings.archived = json.value("archived"_L1).toBool(settings.archived);
+    settings.onlyArchived = settings.archived && json.value("archived_only"_L1).toBool();
     settings.collapsed = textsAt(json, "collapsed"_L1);
     settings.pinned = textsAt(json, "pinned"_L1);
     return settings;
@@ -308,6 +309,7 @@ QJsonObject SessionListSettings::toJson() const
     putUnless(json, "details_share"_L1, detailsShare, usual.detailsShare);
     json.remove("ended"_L1); // see fromJson()
     json.insert("archived"_L1, archived);
+    putUnless(json, "archived_only"_L1, archived && onlyArchived, false);
     if (collapsed.isEmpty())
         json.remove("collapsed"_L1);
     else

@@ -19,6 +19,7 @@ private slots:
     {
         // "First" asked 5 minutes ago, after all that "Second" did.
         start({{"order", "title"}});
+        useLook(live->data(), {.stripes = false}); // they have a fill too
         QVERIFY(drawn("First").fill.isValid());
         QVERIFY(!drawn("Second").fill.isValid());
         QVERIFY(!drawn("Third").fill.isValid()); // alone in its group
@@ -33,9 +34,9 @@ private slots:
         QVERIFY(!drawn("First").fill.isValid() && !drawn("Third").fill.isValid());
 
         panel->setSettings({{"order", "title"}});
-        useLook(live->data(), {.highlightsLatest = false});
+        useLook(live->data(), {.highlightsLatest = false, .stripes = false});
         QVERIFY(!drawn("Second").fill.isValid());
-        useLook(live->data(), {});
+        useLook(live->data(), {.stripes = false});
         QVERIFY(drawn("Second").fill.isValid());
         // Where it is the first one anyway.
         panel->setSettings({{"order", toText(SessionOrder::LastActivity)}});
@@ -45,10 +46,10 @@ private slots:
     void stripes()
     {
         start({{"order", "title"}, {"group", QJsonArray()}});
-        useLook(live->data(), {.highlightsLatest = false});
+        useLook(live->data(), {.highlightsLatest = false, .stripes = false});
         for (const char *title : {"First", "Second", "Third"})
             QVERIFY(!drawn(title).fill.isValid());
-        useLook(live->data(), {.highlightsLatest = false, .stripes = true});
+        useLook(live->data(), {.highlightsLatest = false});
         QVERIFY(!drawn("First").fill.isValid());
         QVERIFY(drawn("Second").fill.isValid());
         QVERIFY(!drawn("Third").fill.isValid());

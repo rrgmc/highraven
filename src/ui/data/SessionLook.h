@@ -11,7 +11,7 @@ namespace highraven
 // Each choice is saved as a text, so that it can get more values. One that this version does not
 // know shows as in Full, and is written back.
 struct SessionLook {
-    enum class Mark { Label, Symbol }; // a badge, or only its coloured shape
+    enum class Mark { Label, Symbol, Hidden }; // a badge, or only its coloured shape
     enum class Title { Beside, Below };
     // Of what it belongs to: always, only when the sessions of the list differ in it, or without
     // its name.
@@ -26,7 +26,8 @@ struct SessionLook {
 
     Mark state = Mark::Label;
     Mark status = Mark::Label;
-    Title title = Title::Beside; // the status, or on a line of its own under it
+    // The status, or on a line of its own under it. With neither state nor status, it is alone.
+    Title title = Title::Beside;
     Field project = Field::Always;
     Field account = Field::Always;
     Field agent = Field::Always;
@@ -45,7 +46,10 @@ struct SessionLook {
     bool lastActivity = true; // how long ago
     Spacing spacing = Spacing::Tight;
     bool highlightsLatest = true; // the session of each group that was active last
-    bool stripes = false;         // every other row a little darker
+    bool stripes = true;          // every other row a little darker
+
+    bool hasMarks() const { return state != Mark::Hidden || status != Mark::Hidden; }
+    bool isTitleBelow() const { return title == Title::Below && hasMarks(); }
 
     static SessionLook fromJson(const QJsonObject &json);
     // Over `stored`, whose other keys and values stay.

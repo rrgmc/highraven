@@ -2,6 +2,7 @@
 
 #include "protocol/SessionFilter.h"
 #include "ui/rows/RowDrawing.h"
+#include "ui/sessions/ValueChip.h"
 #include "ui/style/Card.h"
 
 #include <optional>
@@ -12,7 +13,6 @@ namespace highraven
 {
 
 class CollectorData;
-class ValueChip;
 enum class GroupLevel;
 
 // The filter of a panel (docs/design.md, "Panel settings"): for each field the values that there
@@ -39,6 +39,10 @@ public:
     SessionFilter filter() const;
     // Puts what is chosen here into a filter, and leaves its other fields.
     void writeTo(SessionFilter &filter) const;
+    // Adds the archived sessions to the states, for a session list. They are left out at first. A
+    // SessionFilter knows nothing of them (SessionListSettings).
+    void offerArchived(ValueChip::Choice choice);
+    ValueChip::Choice archived() const;
     bool isEmpty() const; // nothing is chosen here
     void clear();
 
@@ -69,6 +73,7 @@ private:
     const Part m_part;
     QList<Field> m_fields;
     QComboBox *m_age = nullptr;
+    ValueChip *m_archived = nullptr;
 };
 
 } // namespace highraven

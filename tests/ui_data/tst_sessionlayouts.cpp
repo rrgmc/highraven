@@ -23,7 +23,9 @@ std::vector<std::pair<QString, SessionLook>> eachChoice()
 {
     using Field = SessionLook::Field;
     return {{"state", {.state = Mark::Symbol}},
+            {"state", {.state = Mark::Hidden}},
             {"status", {.status = Mark::Symbol}},
+            {"status", {.status = Mark::Hidden}},
             {"title", {.title = SessionLook::Title::Below}},
             {"project", {.project = Field::WhenDifferent}},
             {"project", {.project = Field::Icon}},
@@ -49,7 +51,7 @@ std::vector<std::pair<QString, SessionLook>> eachChoice()
             {"spacing", {.spacing = SessionLook::Spacing::Medium}},
             {"spacing", {.spacing = SessionLook::Spacing::Wide}},
             {"highlight_latest", {.highlightsLatest = false}},
-            {"stripes", {.stripes = true}}};
+            {"stripes", {.stripes = false}}};
 }
 
 QJsonObject jsonOf(const QByteArray &text)
@@ -178,7 +180,7 @@ private slots:
             QCOMPARE(std::ranges::count(set.layouts(), layout.name, &SessionLayout::name), 1);
             SessionLayoutSet changed = set;
             changed.rename(layout.id, "Mine");
-            changed.setLook(layout.id, {.stripes = true});
+            changed.setLook(layout.id, {.stripes = false});
             changed.remove(layout.id);
             QCOMPARE(changed, set);
             ids << layout.id;
@@ -196,16 +198,16 @@ private slots:
             {"default", "mine"},
             {"layouts",
              QJsonArray{QJsonObject{
-                 {"id", "mine"}, {"name", "Calm"}, {"choices", QJsonObject{{"stripes", true}}}}}}};
+                 {"id", "mine"}, {"name", "Calm"}, {"choices", QJsonObject{{"stripes", false}}}}}}};
         SessionLayoutSet set = SessionLayoutSet::fromJson(json);
         QCOMPARE(namesOf(set), QStringList{"Calm 2"});
         QCOMPARE(set.standard().id, "mine"); // the lists still find it
-        QCOMPARE(set.standard().look, (SessionLook{.stripes = true}));
+        QCOMPARE(set.standard().look, (SessionLook{.stripes = false}));
         QCOMPARE(namesOf(SessionLayoutSet::fromJson(set.toJson())), QStringList{"Calm 2"});
 
         // One that comes with a dashboard, too.
         const QJsonObject theirs{
-            {"id", "theirs"}, {"name", "Compact"}, {"choices", QJsonObject{{"stripes", true}}}};
+            {"id", "theirs"}, {"name", "Compact"}, {"choices", QJsonObject{{"stripes", false}}}};
         QCOMPARE(set.find(set.take(theirs))->name, "Compact 2");
         // Unless it has the choices of the built-in one.
         QJsonObject same = theirs;
@@ -222,8 +224,12 @@ private slots:
         using enum SessionLook::Title;
         const SessionLook full;
         const auto look = [&](const QJsonObject &settings, const SessionLook &inSettings = {}) {
-            return lookOfSwitches(settings, inSettings);
+            QJsonObject striped = settings;
+            if (!striped.contains("stripes"))
+                striped.insert("stripes", true); // as in Full
+            return lookOfSwitches(striped, inSettings);
         };
+        QVERIFY(!lookOfSwitches({}, {}).stripes); // there were none unless the list said so
         QCOMPARE(look({}), full);
         QCOMPARE(look({{"tasks", false}}),
                  (SessionLook{.progress = SessionLook::Progress::Hidden}));
@@ -241,7 +247,7 @@ private slots:
         QCOMPARE(look({{"times", false}}),
                  (SessionLook{.workingTime = false, .lastActivity = false}));
         QCOMPARE(look({{"highlight_latest", false}}), (SessionLook{.highlightsLatest = false}));
-        QCOMPARE(look({{"stripes", true}}), (SessionLook{.stripes = true}));
+        QCOMPARE(look({{"stripes", false}}), (SessionLook{.stripes = false}));
 
         // As in Settings, unless the list says it.
         const SessionLook inSettings{.state = Mark::Symbol, .status = Mark::Symbol, .title = Below};
@@ -276,8 +282,8 @@ private slots:
         QCOMPARE(set.find(copy)->look, (SessionLook{.summary = false}));
         QVERIFY(set.find("full")->isBuiltIn && !set.find(own)->isBuiltIn);
 
-        set.setLook(copy, {.stripes = true});
-        QCOMPARE(set.find(copy)->look, (SessionLook{.stripes = true}));
+        set.setLook(copy, {.stripes = false});
+        QCOMPARE(set.find(copy)->look, (SessionLook{.stripes = false}));
         QCOMPARE(set.find(calm)->look, (SessionLook{.summary = false}));
         set.rename(copy, "Quiet one"); // taken
         QCOMPARE(set.find(copy)->name, "Quiet one 2");
@@ -300,8 +306,8 @@ private slots:
     {
         SessionLayoutSet set;
         QCOMPARE(set.withLook({}, "Work"), "full");
-        const QString first = set.withLook({.stripes = true}, "Work");
-        QCOMPARE(set.withLook({.stripes = true}, "Other"), first);
+        const QString first = set.withLook({.stripes = false}, "Work");
+        QCOMPARE(set.withLook({.stripes = false}, "Other"), first);
         const QString second = set.withLook({.workingTime = false}, "Work");
         QVERIFY(second != first);
         QCOMPARE(namesOf(set), (QStringList{"Work", "Work 2"}));
@@ -310,7 +316,7 @@ private slots:
     void takesWhatIsMissing()
     {
         SessionLayoutSet theirs;
-        const QString work = theirs.add("Work", {.stripes = true});
+        const QString work = theirs.add("Work", {.stripes = false});
         const QJsonObject exported = SessionLayoutSet::toExport(*theirs.find(work));
 
         SessionLayoutSet set;
@@ -323,7 +329,7 @@ private slots:
         set.setLook(work, {.workingTime = false});
         const QString other = set.take(exported);
         QVERIFY(other != work);
-        QCOMPARE(set.find(other)->look, (SessionLook{.stripes = true}));
+        QCOMPARE(set.find(other)->look, (SessionLook{.stripes = false}));
         QCOMPARE(set.find(work)->look, (SessionLook{.workingTime = false}));
         QCOMPARE(set.take(exported), other);
         QCOMPARE(namesOf(set), (QStringList{"Work", "Work 2"}));
@@ -354,7 +360,7 @@ private slots:
             QVERIFY(!QFile::exists(path));
             const QSignalSpy changed(&layouts, &SessionLayouts::changed);
             SessionLayoutSet set = layouts.set();
-            work = set.add("Work", {.stripes = true});
+            work = set.add("Work", {.stripes = false});
             set.setDefault(work);
             QVERIFY(layouts.change(set));
             QVERIFY(layouts.change(set)); // the same
@@ -378,7 +384,7 @@ private slots:
         QVERIFY(layouts.load(path).isEmpty());
         QVERIFY(layouts.isConverted());
         QCOMPARE(layouts.set().standard().id, work);
-        QCOMPARE(layouts.set().standard().look, (SessionLook{.stripes = true}));
+        QCOMPARE(layouts.set().standard().look, (SessionLook{.stripes = false}));
         SessionLayoutSet set = layouts.set();
         set.setLook(work, {.workingTime = false});
         QVERIFY(layouts.change(set));
@@ -390,7 +396,7 @@ private slots:
         choices = layout.value("choices").toObject();
         QCOMPARE(choices.value("font").toString(), "large");
         QCOMPARE(choices.value("context").toString(), "from_50");
-        QCOMPARE(choices.value("stripes"), QJsonValue(false));
+        QCOMPARE(choices.value("stripes"), QJsonValue(true));
         QCOMPARE(choices.value("working_time"), QJsonValue(false));
     }
 
