@@ -1,9 +1,10 @@
 # The icons of the app and of the UI, with their menus.
 highraven_add_library(highraven_tray
     Tray.cpp Tray.h
+    TrayGuest.cpp TrayGuest.h
     TrayPicture.cpp TrayPicture.h
     TrayView.cpp TrayView.h)
-target_link_libraries(highraven_tray PUBLIC highraven_platform_gui)
+target_link_libraries(highraven_tray PUBLIC highraven_platform_channel highraven_platform_gui)
 
 # Starts the headless collector for the app, and keeps it running. Links nothing of the collector.
 highraven_add_library(highraven_collector_starter

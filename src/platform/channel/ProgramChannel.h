@@ -2,6 +2,7 @@
 
 #include "platform/core/AppPaths.h"
 
+#include <QHash>
 #include <QJsonObject>
 #include <QLocalServer>
 #include <QObject>
@@ -21,7 +22,8 @@ namespace highraven
 //
 // Both programs know "status", whose answer has "tray": whether it has an icon. Watcher knows
 // "giveWay": it ends in order, and is not marked as stopped on purpose. The collector refuses it,
-// which only its own app of 0.4.0 asked for.
+// which only its own app of 0.4.0 asked for. The app
+// with the icon also takes "shareIcon", which keeps its connection (SharedIcon.h).
 
 // Nothing when no such program answers within `limit`.
 std::optional<QJsonObject> askProgram(const AppPaths &paths, App app, const QJsonObject &request,
@@ -44,6 +46,11 @@ public:
     bool listen(QString *error);
     void close();
 
+    // Takes over the connection that asked `action`, and says true. With false it is refused. An
+    // empty one leaves the action to the handler again.
+    using Keeper = std::function<bool(QLocalSocket *socket)>;
+    void setKeeper(const QString &action, Keeper keeper);
+
 private:
     void connected();
     void read(QLocalSocket *socket);
@@ -51,6 +58,7 @@ private:
     const AppPaths m_paths;
     const App m_app;
     Handler m_handler;
+    QHash<QString, Keeper> m_keepers;
     QLocalServer m_server;
 };
 

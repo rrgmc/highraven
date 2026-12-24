@@ -295,12 +295,23 @@ One UI runs per user and data folder. A second start asks the first one to show 
 
 And what follows from them:
 
-- **The icon is there only while one of the three tray options is on.** It shows the raven on its summit. A click opens the window, and the menu has the settings, **Show notifications**, **Start when I sign in**, and Quit.
+- **The icon is there only while one of the three tray options is on,** and while the collector's app shows none ([one icon for both](#one-icon-for-both)). It shows the raven on its summit. A click opens the window, and the menu has the settings, **Show notifications**, **Start when I sign in**, and Quit.
 - **Without a place for the icon nothing hides:** closing ends the program, and the notifications with it, and the key minimises the window.
 - **The windows come back where they hid,** on the same monitor if it is there. A monitor switched off or taken by a KVM switch leaves Windows, which pushes a window that no longer overlaps any screen onto the ones left. When the monitor returns, Windows moves back the shown windows but not the hidden ones ([more](platforms.md#from-the-qt-6-guide)). With other monitors than at the hiding, the place kept for those monitors counts instead.
 - **A dialog that waits for an answer never hides.** The key and the icon bring it to the front, and Quit in the icon's menu does not end the program under it.
 - **On macOS the app leaves the Dock** while everything is hidden. Opening it again from the Finder shows it.
 - **On macOS the main window comes to the Space that the user looks at** whenever the app is activated, also by a click on its Dock icon. macOS would otherwise switch to the window's Space. It is so from the start of the app.
+
+### One icon for both
+
+A computer with the UI and the [collector's app](watcher.md#the-tray) shows one icon, the collector's. While it shows, the UI has none of its own, and its entries are in the collector's menu, under **Open High Raven**: **High Raven Settings…**, **Show notifications**, **Start High Raven when I sign in** and **Quit High Raven**. The collector's own entries follow, under their usual names.
+
+- **For the UI it counts as its own icon:** closing or minimising the window hides it as before.
+- **When the collector's icon goes, the UI shows its own at once,** as a hidden window would be lost without one. That is so when the collector is stopped, crashes or is upgraded. The UI asks again every 5 s, and its own icon goes when the other is back. If the desktop has no place for its own icon, a hidden window shows again.
+- **The UI adds nothing while no tray option is on.** Then it needs no icon, and the collector's menu is as it is without the UI.
+- **How they talk:** the UI asks the collector's app over its [local socket](watcher.md#commands), and the connection stays open (`src/platform/channel/SharedIcon.h`). The end of the connection tells each side that the other is gone. The collector asks for the entries again each time the menu opens, and waits 200 ms at most.
+- **Each data folder has its own.** A test copy (`--data`) uses the icon of its own collector, or else one of its own. It never uses the installed collector's, so one icon never has the menus of two UIs.
+- A headless watcher, or a collector's app of before, refuses, and the UI shows its own icon.
 
 ### The next session that needs you
 

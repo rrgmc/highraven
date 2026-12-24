@@ -4,8 +4,11 @@
 #include "FakePanels.h"
 #include "notices/Notices.h"
 #include "paired/CollectorWatch.h"
+#include "platform/channel/ProgramChannel.h"
+#include "platform/channel/SharedIcon.h"
 #include "platform/core/Autostart.h"
 #include "support/Wait.h"
+#include "tray/Tray.h"
 #include "ui/Banner.h"
 #include "ui/MainWindow.h"
 #include "ui/SettingsDialog.h"
@@ -535,6 +538,57 @@ private slots:
         QCOMPARE(window->detached(), QStringList{id});
     }
 
+    // The icon of the collector's app has the menu, and this one comes back when that goes.
+    void inTheCollectorsIcon()
+    {
+        const AppPaths paths(folder->path());
+        testing::FakeTrayPlace other;
+        ProgramChannel channel(paths, App::Watcher,
+                               [](const QJsonObject &, const ProgramChannel::Answer &) {});
+        QVERIFY(channel.listen(nullptr));
+        IconHost host(channel);
+        Tray::Program program{.app = App::Watcher, .name = "Collector"};
+        program.look = [] { return TrayView(); };
+        program.openUi = [] {};
+        program.host = &host;
+        auto icon = std::make_unique<Tray>(program, other.place(), Tray::Timing());
+        start({.closeToTray = true});
+        QTRY_VERIFY(host.menu());
+        QTRY_VERIFY(!place.icon);
+        window->close();
+        QVERIFY(!window->isVisible());
+        const auto last = host.menu()->entries.last();
+        QCOMPARE(last.text, QString("&Quit High Raven"));
+
+        icon.reset();
+        QTRY_VERIFY(place.icon);
+        QVERIFY(!window->isVisible());
+        emit place.icon->triggered();
+        QVERIFY(window->isVisible());
+    }
+
+    // It went while the window was hidden, and there is no place for another.
+    void theCollectorsIconGoesForGood()
+    {
+        const AppPaths paths(folder->path());
+        ProgramChannel channel(paths, App::Watcher,
+                               [](const QJsonObject &, const ProgramChannel::Answer &) {});
+        QVERIFY(channel.listen(nullptr));
+        auto host = std::make_unique<IconHost>(channel);
+        host->setShown(true);
+        Tray::Timing timing;
+        timing.retry = std::chrono::milliseconds(2);
+        timing.giveUp = std::chrono::milliseconds(6);
+        start({.closeToTray = true}, false, nullptr, timing);
+        QTRY_VERIFY(host->menu());
+        QTRY_VERIFY(!place.icon);
+        place.isThere = false;
+        window->close();
+        QVERIFY(!window->isVisible());
+        host.reset();
+        QTRY_VERIFY(window->isVisible());
+    }
+
     void startsVisibleWithoutTrayOptions()
     {
         startHidden(allOff);
@@ -568,14 +622,15 @@ private slots:
 private:
     QString file() const { return folder->filePath("ui/config.json"); }
 
-    void start(const UiSettings &settings, bool withAutostart = false, Notices *notices = nullptr)
+    void start(const UiSettings &settings, bool withAutostart = false, Notices *notices = nullptr,
+               const Tray::Timing &timing = {})
     {
         window.reset();
         QVERIFY(settings.save(file()));
         window = std::make_unique<MainWindow>(AppPaths(folder->path()), *registry);
         window->useTray(place.place(), keys.hotkey(), nextKeys.hotkey(),
                         withAutostart ? std::make_unique<FakeAutostart>(autostart) : nullptr,
-                        notices);
+                        notices, timing);
         window->start();
         QVERIFY(QTest::qWaitForWindowExposed(window.get()));
     }
