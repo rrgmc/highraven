@@ -307,10 +307,19 @@ import os
         stream.event("session", session(1, "New"))
         // What comes after it has arrived, so it has too.
         stream.event("notice", #"{"id": 1, "kind": "ready"}"#, id: "1")
-        for await notice in news {
-            #expect(notice.collector == collector.fingerprint)
-            break
+        stream.event("handled", #"{"notices": [1]}"#)
+        var told: [CollectorNews] = []
+        for await one in news {
+            told.append(one)
+            if told.count == 2 { break }
         }
+        #expect(
+            told == [
+                .notice(
+                    CollectorNotice(
+                        collector: collector.fingerprint, notice: Notice(id: 1, kind: "ready", sessionId: ""))),
+                .handled([1], of: collector.fingerprint),
+            ])
         #expect(!board.state.isLive)
         mayAnswer.set()
         try await shows(board, "New")

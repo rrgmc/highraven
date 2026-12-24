@@ -12,7 +12,7 @@ public protocol SessionBoard: AnyObject, Observable {
     var state: BoardState { get }
 
     /// The shown collector's, as they come from now on. One can come again after a lost connection.
-    func notices() -> AsyncStream<CollectorNotice>
+    func notices() -> AsyncStream<CollectorNews>
 
     /// Each time from now on that something was added to the timelines, of any session.
     func activity() -> AsyncStream<Void>
@@ -107,6 +107,13 @@ public enum ChangeAnswer: Hashable, Sendable {
     case refused
     /// Whether it was made is not known when the connection broke after it was sent.
     case noAnswer
+}
+
+/// What a collector says of its notices.
+public enum CollectorNews: Hashable, Sendable {
+    case notice(CollectorNotice)
+    /// The IDs of those that I acted on at some device.
+    case handled(Set<Int>, of: Fingerprint)
 }
 
 /// A notice, and whose it is: its ID says nothing without that.

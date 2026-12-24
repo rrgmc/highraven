@@ -20,6 +20,8 @@ final class FakeCollector {
     /// What was asked to change, as "archived {"archived":true}".
     var changes: [String] = []
     var lastEventIds: [String?] = []
+    /// What was said to be handled.
+    var handled: [String] = []
     var removals = 0
     /// The number that it shows.
     var number = ""
@@ -98,6 +100,9 @@ final class FakeCollector {
             return .stream(stream)
         case ("PUT", "/following"):
             following.append(body.flag("following"))
+            return .text(204, "")
+        case ("POST", "/notices/handled"):
+            handled.append(body.jsonText)
             return .text(204, "")
         case (_, "/sessions"):
             let now = sessions
