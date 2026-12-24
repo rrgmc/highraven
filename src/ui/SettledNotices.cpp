@@ -18,6 +18,10 @@ SettledNotices::SettledNotices(const CollectorData &data, Notices &notices,
     connect(&data, &CollectorData::sessionsChanged, this, &SettledNotices::lookSoon);
     // The answer can have come while it was decided which computer shows the notice.
     connect(&notices, &Notices::presented, this, &SettledNotices::lookSoon);
+    connect(&data, &CollectorData::sessionOpened, this, [this](const QString &session) {
+        const auto collector = m_data.choice().current();
+        m_notices.opened(collector ? collector->id : QString(), session);
+    });
 }
 
 void SettledNotices::lookSoon()

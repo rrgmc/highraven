@@ -16,15 +16,20 @@ public struct ShownNotice: Hashable, Sendable {
     /// Empty for one that is about no session.
     public var sessionId: String
     public var kind: String
+    /// The ID of the notice. 0 for one that an older version of this app has shown.
+    public var noticeId: Int
 
-    public init(collector: Fingerprint, sessionId: String, kind: String) {
+    public init(collector: Fingerprint, sessionId: String, kind: String, noticeId: Int = 0) {
         self.collector = collector
         self.sessionId = sessionId
         self.kind = kind
+        self.noticeId = noticeId
     }
 
     public init(_ notice: CollectorNotice) {
-        self.init(collector: notice.collector, sessionId: notice.notice.sessionId, kind: notice.notice.kind)
+        self.init(
+            collector: notice.collector, sessionId: notice.notice.sessionId, kind: notice.notice.kind,
+            noticeId: notice.notice.id)
     }
 
     /// There is one for each session of each collector.
@@ -45,7 +50,7 @@ public protocol NoticeSystem: AnyObject {
 }
 
 /// Shows the notices of the shown collector, each wait once and one for each session, and takes them back
-/// when their matter is settled (docs/mobile.md, "Notifications"). Only while the app is open, as nothing
+/// when their matter is settled or I acted on them at another device (docs/mobile.md, "Notifications"). Only while the app is open, as nothing
 /// else brings notices or tells what is settled.
 @MainActor
 public final class NoticeDesk {
@@ -66,7 +71,9 @@ public final class NoticeDesk {
     /// How many wait for the board. For the tests.
     var waitingCount: Int { arrived.count }
     /// Of what this run has shown, by its ID. The system may not say yet that a newer one took the place.
-    private var kinds: [String: String] = [:]
+    private var latest: [String: ShownNotice] = [:]
+    /// The IDs of the notices that I acted on at some device, as each collector said.
+    private var handled: [Fingerprint: Set<Int>] = [:]
     /// The IDs of failed checks that no status told of when they came: of a tag, or of a check that is not
     /// required. So no status says either when they are over.
     private var untold: Set<String> = []
@@ -95,7 +102,7 @@ public final class NoticeDesk {
         hasBegun = true
         let notices = board.notices()
         Task { [weak self] in
-            for await notice in notices { self?.take(notice) }
+            for await news in notices { self?.take(news) }
         }
         collectors.onChange { [news] in news.set() }
         watchBoard()
@@ -121,8 +128,13 @@ public final class NoticeDesk {
         }
     }
 
-    private func take(_ notice: CollectorNotice) {
-        arrived.append(Arrived(notice: notice, isLate: !board.state.isLive))
+    private func take(_ told: CollectorNews) {
+        switch told {
+        case .notice(let notice): arrived.append(Arrived(notice: notice, isLate: !board.state.isLive))
+        case .handled(let notices, let collector):
+            handled[collector, default: []].formUnion(notices)
+            arrived.removeAll { $0.notice.collector == collector && notices.contains($0.notice.notice.id) }
+        }
         news.set()
     }
 
@@ -148,7 +160,7 @@ public final class NoticeDesk {
         }
         for notice in order.compactMap({ newest[$0] }) {
             let about = ShownNotice(notice)
-            kinds[about.id] = about.kind
+            latest[about.id] = about
             untold.remove(about.id)
             if about.kind == "ci_failed" && isSettled(about, in: state) { untold.insert(about.id) }
             await system.show(notice)
@@ -162,15 +174,15 @@ public final class NoticeDesk {
         let shown = await system.shown()
         let state = board.state
         let over = shown.filter {
-            var one = $0
-            one.kind = kinds[one.id] ?? one.kind
+            let one = latest[$0.id] ?? $0
             if collectors.state[one.collector] == nil { return true }
+            if handled[one.collector]?.contains(one.noticeId) == true { return true }
             // An archived session is over in any case.
             let isKept = untold.contains(one.id) && state.data.session(one.sessionId) != nil
             return state.isLive && !isKept && isSettled(one, in: state)
         }.map(\.id)
         for id in over {
-            kinds[id] = nil
+            latest[id] = nil
             untold.remove(id)
         }
         if !over.isEmpty { system.takeBack(over) }

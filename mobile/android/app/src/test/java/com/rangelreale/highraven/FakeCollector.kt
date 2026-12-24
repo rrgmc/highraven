@@ -53,6 +53,9 @@ class FakeCollector(val key: HeldCertificate = newKey(), port: Int = 0, tls: Lis
     @Volatile var changed: () -> MockResponse = { MockResponse(204) }
     val lastEventIds = CopyOnWriteArrayList<String?>()
 
+    /** What was said to be handled. */
+    val handled = CopyOnWriteArrayList<String>()
+
     /** Null for a collector that is too old for them. */
     @Volatile var looks: String? = """{"looks": [{"field": "machine", "value": "laptop", "icon": "lucide:laptop", "shows": "icon"}]}"""
 
@@ -122,6 +125,11 @@ class FakeCollector(val key: HeldCertificate = newKey(), port: Int = 0, tls: Lis
                 streams += stream
                 MockResponse.Builder().addHeader("Content-Type", "text/event-stream").body(stream)
                     .onResponseEnd(SocketEffect.ShutdownConnection).build()
+            }
+            "/notices/handled" -> {
+                check(request.method == "POST") { asked.last() }
+                handled += body.toString()
+                MockResponse(204)
             }
             "/following" -> {
                 following += body["following"].toString()

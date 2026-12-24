@@ -26,7 +26,7 @@ public final class LiveBoard: SessionBoard {
     @ObservationIgnored let copies: LastCopies
     @ObservationIgnored let timing: Timing
     @ObservationIgnored let clock: () -> Instant
-    @ObservationIgnored let news = Broadcast<CollectorNotice>(keeping: 64)
+    @ObservationIgnored let news = Broadcast<CollectorNews>(keeping: 64)
     @ObservationIgnored let happened = Broadcast<Void>(keeping: 1)
     /// Ends the wait for the next try.
     @ObservationIgnored let hurry = Signal()
@@ -150,7 +150,7 @@ public final class LiveBoard: SessionBoard {
 
     // What the screens ask.
 
-    public func notices() -> AsyncStream<CollectorNotice> { news.listen() }
+    public func notices() -> AsyncStream<CollectorNews> { news.listen() }
 
     public func activity() -> AsyncStream<Void> { happened.listen() }
 

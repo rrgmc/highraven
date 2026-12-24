@@ -94,8 +94,8 @@ class LiveBoard(
     override val state: StateFlow<BoardState> = told.asStateFlow()
 
     private val news =
-        MutableSharedFlow<CollectorNotice>(extraBufferCapacity = 64, onBufferOverflow = BufferOverflow.DROP_OLDEST)
-    override val notices: Flow<CollectorNotice> = news
+        MutableSharedFlow<CollectorNews>(extraBufferCapacity = 64, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+    override val notices: Flow<CollectorNews> = news
 
     private val happened = MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
     override val activity: Flow<Unit> = happened
@@ -370,6 +370,7 @@ class LiveBoard(
                 StreamEvent.Removed -> throw Lost(noMore("removed"))
                 is StreamEvent.Moved -> throw Lost(noMore("moved", change.primary))
                 is StreamEvent.Noticed -> news.tryEmit(CollectorNotice(collector.fingerprint, change.notice))
+                is StreamEvent.NoticesHandled -> news.tryEmit(HandledNotices(collector.fingerprint, change.ids))
                 StreamEvent.ActivityChanged -> happened.tryEmit(Unit)
                 // Nothing here uses it yet.
                 StreamEvent.ForgeAccessChanged -> Unit

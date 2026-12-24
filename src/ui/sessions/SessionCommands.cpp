@@ -245,9 +245,11 @@ QString SessionCommands::terminalText()
     return tr("Show the Terminal");
 }
 
-void SessionCommands::openLink(CollectorData &data, const QString &link)
+void SessionCommands::openLink(CollectorData &data, const QString &session, const QString &link)
 {
-    if (!QDesktopServices::openUrl(QUrl(link, QUrl::StrictMode)))
+    if (QDesktopServices::openUrl(QUrl(link, QUrl::StrictMode)))
+        emit data.sessionOpened(session);
+    else
         emit data.commandFailed(tr("This computer could not open %1").arg(link));
 }
 
@@ -255,8 +257,8 @@ void SessionCommands::addOpen(QMenu *menu, CollectorData &data, const Session &s
 {
     const OpenPlan plan = openPlan(data, session);
     const auto add = [&](const QString &text, const QString &name, const QString &link) {
-        QAction *action =
-            menu->addAction(asItem(text), &data, [&data, link] { openLink(data, link); });
+        QAction *action = menu->addAction(
+            asItem(text), &data, [&data, id = session.id, link] { openLink(data, id, link); });
         action->setObjectName(name);
     };
     const bool hasBoth = !plan.defaultLink.isEmpty();
@@ -301,7 +303,7 @@ bool SessionCommands::openAtMiddleClick(CollectorData &data, const QString &sess
     }
     if (link.isEmpty())
         return false;
-    openLink(data, link);
+    openLink(data, session, link);
     return true;
 }
 

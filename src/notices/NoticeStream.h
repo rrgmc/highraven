@@ -3,6 +3,7 @@
 #include "protocol/EventStreamParser.h"
 #include "protocol/Notice.h"
 
+#include <QList>
 #include <QObject>
 #include <QPointer>
 #include <QTimer>
@@ -51,6 +52,8 @@ signals:
     // An attempt ended, or the stream did. It tries again by itself.
     void failed(const QString &why);
     void received(const highraven::Notice &notice);
+    // The user has dealt with these notices, here or on another device, now or earlier.
+    void handled(const QList<qint64> &ids);
 
 private:
     void linkChanged();

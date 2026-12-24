@@ -199,7 +199,8 @@ final class Following {
         case .removed: return .lost(noMore("removed"))
         case .moved(let primary): return .lost(noMore("moved", primary))
         case .noticed(let notice):
-            board.news.send(CollectorNotice(collector: collector.fingerprint, notice: notice))
+            board.news.send(.notice(CollectorNotice(collector: collector.fingerprint, notice: notice)))
+        case .noticesHandled(let notices): board.news.send(.handled(notices, of: collector.fingerprint))
         case .activityChanged: board.happened.send(())
         // Nothing here uses the tokens for GitHub and GitLab yet. What will use them keeps them in
         // memory alone, and asks for them again here (docs/mobile.md, "What a viewer may do").

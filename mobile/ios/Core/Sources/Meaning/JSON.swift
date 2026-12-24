@@ -87,6 +87,17 @@ extension JSON: CustomStringConvertible {
     }
 }
 
+extension JSON {
+    fileprivate var integerOrNil: Int? {
+        switch self {
+        case .integer(let value): value
+        // Up to the largest number for which a double holds every whole one.
+        case .number(let value) where value.rounded() == value && abs(value) <= 0x1p53: Int(value)
+        default: nil
+        }
+    }
+}
+
 extension [String: JSON] {
     /// As it is written, in one line.
     public var jsonText: String { JSON.object(self).description }
@@ -97,14 +108,7 @@ extension [String: JSON] {
     }
 
     /// Nil also for a number that is not whole.
-    public func integerOrNil(_ key: String) -> Int? {
-        switch self[key] {
-        case .integer(let value): value
-        // Up to the largest number for which a double holds every whole one.
-        case .number(let value) where value.rounded() == value && abs(value) <= 0x1p53: Int(value)
-        default: nil
-        }
-    }
+    public func integerOrNil(_ key: String) -> Int? { self[key]?.integerOrNil }
 
     public func integer(_ key: String) -> Int { integerOrNil(key) ?? 0 }
 
@@ -132,6 +136,12 @@ extension [String: JSON] {
     public func objects(_ key: String) -> [JSONObject] {
         guard case .list(let values) = self[key] else { return [] }
         return values.map { if case .object(let value) = $0 { value } else { [:] } }
+    }
+
+    /// The whole numbers of a list, without what is none.
+    public func integers(_ key: String) -> [Int] {
+        guard case .list(let values) = self[key] else { return [] }
+        return values.compactMap(\.integerOrNil)
     }
 
     /// The texts of a list, without what is none.

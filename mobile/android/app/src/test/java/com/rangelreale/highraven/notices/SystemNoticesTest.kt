@@ -73,8 +73,33 @@ class SystemNoticesTest {
     fun takesBackOnlyWhatIsOver() {
         notices.show(home, notice("claude:1"))
         notices.show(laptop, notice("claude:1"))
-        notices.withdraw { collector, session, kind -> collector == home.text && session == "claude:1" && kind == "needs_input" }
+        notices.withdraw { it == ShownNotice(home.text, "claude:1", "needs_input", 1) }
         assertEquals(listOf(SessionTarget("claude:1", laptop.text)), tapped())
+    }
+
+    @Test
+    fun takesBackWhatWasHandledElsewhere() {
+        notices.show(home, notice("claude:1").copy(id = 7))
+        notices.show(home, notice("claude:2").copy(id = 8))
+        notices.show(laptop, notice("claude:1").copy(id = 7))
+        notices.withdrawHandled(home, setOf(6, 7))
+        assertEquals(setOf(SessionTarget("claude:2", home.text), SessionTarget("claude:1", laptop.text)), tapped().toSet())
+        // One that took the place of a handled one stays.
+        notices.show(home, notice("claude:2").copy(id = 9))
+        notices.withdrawHandled(home, setOf(8))
+        assertEquals(2, titles().size)
+    }
+
+    @Test
+    fun whoeverWipesOneAwaySaysWhichItWas() {
+        notices.show(home, notice("claude:1").copy(id = 7))
+        notices.show(home, notice("claude:2").copy(id = 8))
+        notices.show(home, notice("claude:1").copy(id = 9)) // in the place of the first
+        val cleared = manager.activeNotifications.map { shadowOf(it.notification.deleteIntent) }
+        assertTrue(cleared.all { it.isBroadcast && it.isImmutable })
+        assertTrue(cleared.all { it.savedIntent.component?.className == NoticeCleared::class.java.name })
+        assertTrue(cleared.all { it.savedIntent.getStringExtra(NoticeCleared.COLLECTOR) == home.text })
+        assertEquals(setOf(8L, 9L), cleared.map { it.savedIntent.getLongExtra(NoticeCleared.ID, 0) }.toSet())
     }
 
     /** What a launcher makes of the notifications: at least one for each that may count. */

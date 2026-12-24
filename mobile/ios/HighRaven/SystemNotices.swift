@@ -1,6 +1,7 @@
 import Board
 import Foundation
 import Meaning
+import UIKit
 import UserNotifications
 
 /// The notifications as iOS has them, and the taps on them.
@@ -12,6 +13,7 @@ final class SystemNotices: NSObject, NoticeSystem {
     private nonisolated static let collector = "collector"
     private nonisolated static let session = "session"
     private nonisolated static let kind = "kind"
+    private nonisolated static let noticeId = "notice"
     /// Of a kind that this version does not know.
     private nonisolated static let otherKind = "other"
 
@@ -23,6 +25,9 @@ final class SystemNotices: NSObject, NoticeSystem {
             onTap(waiting)
         }
     }
+
+    /// Those of the app that shows. Clearing a notification can start the app without its screens.
+    weak var collectors: CollectorList?
 
     private var waiting: SessionTarget?
     private var center: UNUserNotificationCenter { .current() }
@@ -66,8 +71,10 @@ final class SystemNotices: NSObject, NoticeSystem {
     /// Where the system hides what is in a notification, as on a locked screen, it shows only these words.
     private static var categories: Set<UNNotificationCategory> {
         func category(_ id: String, _ words: String) -> UNNotificationCategory {
+            // With the option the system tells when the user clears one.
             UNNotificationCategory(
-                identifier: id, actions: [], intentIdentifiers: [], hiddenPreviewsBodyPlaceholder: words)
+                identifier: id, actions: [], intentIdentifiers: [], hiddenPreviewsBodyPlaceholder: words,
+                options: .customDismissAction)
         }
         return Set(NoticeText.kinds.map { category($0, NoticeText.heading(kind: $0)) })
             .union([category(otherKind, "News of a session")])
@@ -82,7 +89,9 @@ final class SystemNotices: NSObject, NoticeSystem {
         content.categoryIdentifier = NoticeText.kinds.contains(about.kind) ? about.kind : otherKind
         // The system puts those of one kind together.
         content.threadIdentifier = isAboutPulls(about.kind) ? "pulls" : "waits"
-        content.userInfo = [collector: notice.collector.text, session: about.sessionId, kind: about.kind]
+        content.userInfo = [
+            collector: notice.collector.text, session: about.sessionId, kind: about.kind, noticeId: about.id,
+        ]
         return content
     }
 
@@ -91,7 +100,8 @@ final class SystemNotices: NSObject, NoticeSystem {
         guard let collector = text(collector).flatMap(Fingerprint.init(text:)), let session = text(session),
             let kind = text(kind)
         else { return nil }
-        return ShownNotice(collector: collector, sessionId: session, kind: kind)
+        return ShownNotice(
+            collector: collector, sessionId: session, kind: kind, noticeId: content.userInfo[noticeId] as? Int ?? 0)
     }
 
     /// Nil for one that is about no session: the app just opens.
@@ -102,6 +112,11 @@ final class SystemNotices: NSObject, NoticeSystem {
 
     private func tapped(_ target: SessionTarget) {
         if let onTap { onTap(target) } else { waiting = target }
+    }
+
+    private func cleared(_ notice: ShownNotice) {
+        let collectors = self.collectors ?? .stored()
+        UIApplication.shared.finish { await collectors.tellCleared(notice.noticeId, of: notice.collector) }
     }
 }
 
@@ -120,10 +135,21 @@ extension SystemNotices: UNUserNotificationCenterDelegate {
         _ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
         withCompletionHandler done: @escaping () -> Void
     ) {
-        if response.actionIdentifier == UNNotificationDefaultActionIdentifier,
-            let target = Self.target(of: response.notification.request.content)
-        {
-            Task { @MainActor in self.tapped(target) }
+        let content = response.notification.request.content
+        switch response.actionIdentifier {
+        case UNNotificationDefaultActionIdentifier:
+            if let target = Self.target(of: content) { Task { @MainActor in self.tapped(target) } }
+        case UNNotificationDismissActionIdentifier:
+            if let notice = Self.notice(of: content) {
+                // The system stops the app after its answer, so what is to go on begins before it.
+                nonisolated(unsafe) let done = done
+                Task { @MainActor in
+                    self.cleared(notice)
+                    done()
+                }
+                return
+            }
+        default: break
         }
         done()
     }

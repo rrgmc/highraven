@@ -37,6 +37,8 @@ signals:
     void failed(const QString &error);
     // A notification was clicked.
     void clicked(const QString &sessionId);
+    // The user closed one, by the name that show() gave it.
+    void dismissed(const QString &name);
 
 private:
     const std::unique_ptr<Notifier> m_notifier;

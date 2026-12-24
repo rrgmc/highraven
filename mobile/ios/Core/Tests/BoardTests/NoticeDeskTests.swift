@@ -209,6 +209,37 @@ import Testing
         withExtendedLifetime(desk) {}
     }
 
+    @Test func itGoesWhenIActedOnItAtAnotherDevice() async throws {
+        let desk = follow()
+        tell(1)
+        tell(2, "claude:2", "all_merged")
+        try await shows("claude:1 needs_input", "claude:2 all_merged")
+        board.tellHandled([1], of: laptop)  // which means another one with it
+        board.tellHandled([2, 9], of: home)
+        try await shows("claude:1 needs_input")
+        // A newer one of the session took its place, and the system may still say the old one.
+        tell(3)
+        try await told("claude:1 needs_input", "claude:2 all_merged", "claude:1 needs_input")
+        board.tellHandled([1], of: home)
+        try await settle()
+        #expect(system.notices.count == 1)
+        withExtendedLifetime(desk) {}
+    }
+
+    @Test func whatWasHandledBeforeItShowedNeverShows() async throws {
+        let connected = board.state
+        board.state.link = .trying(since: SampleBoard.now, .noAnswer)
+        let desk = follow()
+        tell(1)
+        tell(2, "claude:2", "from_the_future")
+        try await waitUntil("both have come") { desk.waitingCount == 2 }
+        board.tellHandled([1], of: home)
+        try await waitUntil("one is left") { desk.waitingCount == 1 }
+        board.state = connected
+        try await told("claude:2 from_the_future")
+        withExtendedLifetime(desk) {}
+    }
+
     /// The status of a session says nothing of a tag, or of a check that is not required.
     @Test func aFailedCheckThatNoStatusTellsOfStays() async throws {
         let desk = follow()

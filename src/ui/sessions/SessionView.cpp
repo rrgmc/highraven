@@ -345,14 +345,14 @@ QWidget *SessionView::makeHeader()
             return;
         const OpenPlan plan = SessionCommands::openPlan(m_data, m_known->session);
         if (plan.hasLink())
-            SessionCommands::openLink(m_data, plan.link);
+            SessionCommands::openLink(m_data, m_session, plan.link);
     });
     m_openDefault = m_openMenu->addAction(QString(), this, [this] {
         if (!m_known)
             return;
         const OpenPlan plan = SessionCommands::openPlan(m_data, m_known->session);
         if (!plan.defaultLink.isEmpty())
-            SessionCommands::openLink(m_data, plan.defaultLink);
+            SessionCommands::openLink(m_data, m_session, plan.defaultLink);
     });
     m_openDefault->setObjectName(u"openDefault"_s);
     m_openHere = m_openMenu->addAction(SessionCommands::openHereText(), this, [this] {
@@ -362,7 +362,7 @@ QWidget *SessionView::makeHeader()
     m_openHere->setObjectName(u"openHere"_s);
     m_openPage = m_openMenu->addAction(SessionCommands::openPageText(), this, [this] {
         if (m_known)
-            SessionCommands::openLink(m_data, m_known->session.open.web);
+            SessionCommands::openLink(m_data, m_session, m_known->session.open.web);
     });
     m_openPage->setObjectName(u"openPage"_s);
     commands->addWidget(m_openButton);

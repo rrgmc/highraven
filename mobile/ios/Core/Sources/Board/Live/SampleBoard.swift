@@ -7,7 +7,7 @@ import Observation
 public final class SampleBoard: SessionBoard {
     public var state: BoardState
 
-    @ObservationIgnored private let news = Broadcast<CollectorNotice>(keeping: 64)
+    @ObservationIgnored private let news = Broadcast<CollectorNews>(keeping: 64)
     @ObservationIgnored private let happened = Broadcast<Void>(keeping: 1)
 
     /// What `history` answers.
@@ -34,12 +34,16 @@ public final class SampleBoard: SessionBoard {
     }
 
     /// As if the collector had sent it.
-    public func tell(_ notice: CollectorNotice) { news.send(notice) }
+    public func tell(_ notice: CollectorNotice) { news.send(.notice(notice)) }
+
+    public func tellHandled(_ notices: Set<Int>, of collector: Fingerprint) {
+        news.send(.handled(notices, of: collector))
+    }
 
     /// As if something had happened in a session.
     public func tellOfActivity() { happened.send(()) }
 
-    public func notices() -> AsyncStream<CollectorNotice> { news.listen() }
+    public func notices() -> AsyncStream<CollectorNews> { news.listen() }
     public func activity() -> AsyncStream<Void> { happened.listen() }
     public func tryNow() {}
 

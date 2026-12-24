@@ -28,6 +28,16 @@ fun noticePermission(isAllowed: Boolean, wasRefused: Boolean, mayExplain: Boolea
     else -> NoticePermission.CanAsk
 }
 
+/** What a notification that shows is about. */
+data class ShownNotice(
+    /** The text of its fingerprint. */
+    val collector: String,
+    val session: String,
+    val kind: String,
+    /** The notice's ID. 0 for one that an older version of this app has shown. */
+    val id: Long,
+)
+
 /** The notifications as Android has them. From any thread. */
 class SystemNotices(private val context: Context) {
     private val manager = context.getSystemService(NotificationManager::class.java)
@@ -85,6 +95,7 @@ class SystemNotices(private val context: Context) {
             .setShowWhen(true)
             .setAutoCancel(true)
             .setContentIntent(activity(open))
+            .setDeleteIntent(NoticeCleared.of(context, collector, notice))
             // What a lock screen shows that hides what is sensitive: neither the title nor the question.
             .setVisibility(Notification.VISIBILITY_PRIVATE)
             .setPublicVersion(
@@ -99,6 +110,7 @@ class SystemNotices(private val context: Context) {
                     putString(COLLECTOR, collector.text)
                     putString(SESSION, notice.sessionId)
                     putString(KIND, notice.kind)
+                    putLong(ID, notice.id)
                 },
             )
             .build()
@@ -106,14 +118,20 @@ class SystemNotices(private val context: Context) {
     }
 
     /** Takes back those that show, and of which this says that they are over. */
-    fun withdraw(isOver: (collector: String, session: String, kind: String) -> Boolean) {
+    fun withdraw(isOver: (ShownNotice) -> Boolean) {
         manager.activeNotifications.filter { it.id == NOTICE }.forEach {
             val about = it.notification.extras
-            if (isOver(about.getString(COLLECTOR).orEmpty(), about.getString(SESSION).orEmpty(), about.getString(KIND).orEmpty())) {
+            val shown = ShownNotice(
+                about.getString(COLLECTOR).orEmpty(), about.getString(SESSION).orEmpty(), about.getString(KIND).orEmpty(), about.getLong(ID),
+            )
+            if (isOver(shown)) {
                 manager.cancel(it.tag, NOTICE)
             }
         }
     }
+
+    /** Takes back those that the user acted on elsewhere. */
+    fun withdrawHandled(collector: Fingerprint, ids: Set<Long>) = withdraw { it.collector == collector.text && it.id in ids }
 
     /**
      * What Android wants to show for as long as the service runs. It says nothing of the sessions, which
@@ -222,5 +240,6 @@ class SystemNotices(private val context: Context) {
         private const val COLLECTOR = "highraven.collector"
         private const val SESSION = "highraven.session"
         private const val KIND = "highraven.kind"
+        private const val ID = "highraven.id"
     }
 }

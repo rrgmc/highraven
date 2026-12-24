@@ -61,6 +61,7 @@ Toasts through WinRT.
 - Until an ID's first toast, `Setting` fails with "element not found". That means "not known yet", not "off".
 - With the screen locked, or under Do Not Disturb, notices wait in the notification centre.
 - **Taking one away:** `ToastNotificationManager::History().Remove(tag, group, app ID)`, on the screen and in the notification centre, also after a restart of the program. A toast needs a tag for it, of 16 characters at most before Windows 10 1703. As documented; not tried yet.
+- **Closing one** raises the toast's `Dismissed` with `UserCanceled`, and a banner that ends by itself with `TimedOut`. The documentation says nothing of a clear in the notification centre, and the object of a toast is gone after a restart of the program. As documented; not tried yet.
 - **A toast cannot style its text**: no colours, fills or rounded labels. What should look like the app is drawn as a picture. An `<image>` with no `placement`, given as a `file:///` path, shows below the text as wide as the toast; drawn as wide as the toast with the parts at its left, the badge and pills of the session rows kept their size (Windows 11 build 26300, dark notifications, seen in December 2026). The large `appLogoOverride` picture beside the text was tried first and judged too big.
 - **Toasts follow the Windows mode, not the app mode**: `SystemUsesLightTheme` under `HKCU\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize`. Qt's colour scheme follows the apps' one, so a picture for a toast asks the registry.
 
@@ -92,6 +93,7 @@ Through the system's UserNotifications framework, from an app bundle. Seen in M0
 - **`osascript`** shows a notification under Script Editor's name, and a click opens Script Editor. It is only a last resort.
 - **`terminal-notifier`** opens a URL on a click, and replaces older notices of the same group. Homebrew's build is signed ad hoc, so macOS refuses its notices until the app is registered with `lsregister -f`, opened once, and allowed in the settings.
 - **Taking one away:** `removeDeliveredNotificationsWithIdentifiers:`, by the identifier that its request had. It leaves the others, does not mind one that is gone, and works after a restart of the program too. Seen on macOS 27.3 with a bundle signed ad hoc.
+- **Closing one** is told only for a category with `UNNotificationCategoryOptionCustomDismissAction`, as `UNNotificationDismissActionIdentifier`. A banner that ends by itself is not a dismissal. Not tried yet, and neither is Clear All.
 - **A bundle below `/private/tmp` gets no permission:** "Notifications are not allowed for this application", without a question. The same one in a folder of the user's got it.
 - With the screen locked, the content is hidden by the preview setting. Under Focus, notices are held and shown afterwards.
 - The first connection of a new background program to the local network can fail once, most likely while macOS asks about or checks the access. Try again before reporting an error.
@@ -103,7 +105,7 @@ freedesktop.org's Desktop Notifications over D-Bus. As its specification says, a
 
 - `Notify` answers with a number, and `CloseNotification` with that number takes the notification away.
 - **The numbers count only while the program runs:** a server that starts again gives them anew. So one of an earlier run is left alone.
-- `NotificationClosed` comes when one expires too. A desktop that then still lists it keeps it there.
+- `NotificationClosed` comes when one expires too. A desktop that then still lists it keeps it there. Its reason says which it was: 1 expired, 2 closed by the user, 3 taken away by `CloseNotification`.
 
 ## Starting at logon
 

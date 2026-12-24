@@ -111,6 +111,7 @@ fun App(
         look.reset()
         opened = target
         over = Over.Session
+        app.notices.opened(target)
     }
     LaunchedEffect(isNoticesAsked) {
         if (!isNoticesAsked) return@LaunchedEffect
@@ -176,8 +177,10 @@ fun App(
         },
         onAllow = { over = Over.Network },
         onOpen = {
-            opened = SessionTarget(it.id, board.collector?.fingerprint?.text)
+            val session = SessionTarget(it.id, board.collector?.fingerprint?.text)
+            opened = session
             over = Over.Session
+            app.notices.opened(session)
         },
         onViews = { how ->
             scope.launch { if (!app.views.change(how)) messages.showSnackbar(resources.getString(R.string.view_not_kept)) }

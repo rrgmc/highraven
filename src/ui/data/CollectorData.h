@@ -164,6 +164,9 @@ signals:
     void pageWanted(const Session &session);
     // The user wants the terminal of a session in front (ui/sessions/TerminalShower.h).
     void terminalWanted(const QString &session);
+    // The user went to this session: its details, its app, its page or its terminal, or its row by
+    // a click on a notification. Selecting a row is none.
+    void sessionOpened(const QString &session);
     // That went wrong, or only in part.
     void terminalAnswered(const QString &session, const QString &message);
 
