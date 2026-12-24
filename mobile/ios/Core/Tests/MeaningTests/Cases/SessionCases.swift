@@ -106,3 +106,16 @@ import Testing
         one.expect(.bool(SessionSearch(one.input.text("search")).matches(Session(json: one.input.object("session")))))
     }
 }
+
+@Suite struct FailureCases: CasesSuite {
+    static let file = "mobile/failure.json"
+
+    static func cases() throws -> [SharedCase] { try SharedCases.of(file, keys: ["session", "now", "utc_offset"]) }
+
+    @Test(arguments: try cases())
+    func saysWhyItFailed(_ one: SharedCase) throws {
+        let session = Session(json: one.input.object("session"))
+        let now = try #require(one.input.time("now"))
+        one.expect(.text(Texts.failure(session, now: now, in: zone(one.input.text("utc_offset")))))
+    }
+}

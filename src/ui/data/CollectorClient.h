@@ -8,9 +8,11 @@
 #include "protocol/Usage.h"
 #include "secure/PinnedClient.h"
 
+#include <QHash>
 #include <QJsonObject>
 #include <QObject>
 #include <QPointer>
+#include <QSet>
 #include <QTimer>
 #include <QUrlQuery>
 
@@ -103,8 +105,9 @@ private:
     void take(const EventStreamParser::Message &message);
     void retryLater();
     void setState(State state, const QString &problem = {});
-    // Says so to that collector, and forgets about the answer.
+    // Says so to that collector, after what it is being told already.
     void tellFollowing(const QString &id, bool following);
+    void tellNext(const QString &id);
     // To the one that it followed, unless that is `except`.
     void stopFollowing(const QString &except = {});
 
@@ -119,7 +122,10 @@ private:
     std::chrono::milliseconds m_wait;
     State m_state = State::NoCollector;
     QString m_problem;
-    QString m_followed; // the ID of the collector that was told so
+    QString m_followed;            // the ID of the collector that was told so
+    QHash<QString, bool> m_toTell; // whether it is followed, by the ID, once it can be told
+    QSet<QString> m_telling;       // the IDs of those that have not answered yet
+    QTimer m_tellAgain;            // that it is followed, after a failure
     bool m_started = false;
     bool m_paused = false;
 };

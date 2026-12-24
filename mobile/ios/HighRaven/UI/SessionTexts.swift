@@ -23,9 +23,15 @@ extension Session {
         return category.source == .project ? "\(category.name) (the project’s default)" : category.name
     }
 
-    /// What it asks of me. Nil when it asks nothing.
-    var askText: String? {
-        if state == .error { return "Its last turn failed." }
+    /// Why its last turn failed: "5-hour limit, resets at 07:00". Nil when it did not, or when that is not
+    /// known.
+    func failureText(_ moment: Moment) -> String? {
+        Texts.failure(self, now: moment.now, in: moment.zone).nonEmpty
+    }
+
+    /// What it asks of me, or why it stopped. Nil when it asks nothing.
+    func askText(_ moment: Moment) -> String? {
+        if state == .error { return failureText(moment) ?? "Its last turn failed." }
         guard state == .needsInput || asksMeanwhile else { return nil }
         guard let needs else { return "It does not say for what." }
         if !needs.message.isEmpty {

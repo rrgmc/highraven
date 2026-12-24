@@ -49,6 +49,7 @@ The files of the folder `mobile` are for the phone apps alone, so no C++ test ru
 | File | `input` | `expected` |
 |---|---|---|
 | `mobile/check_link.json` | `link`, the page of a check | whether it may be opened. The desktop opens none |
+| `mobile/failure.json` | `session`, `now`, `utc_offset` of the place | why its last turn failed, or an empty text. The words are the desktop's, whose own tests have them too |
 | `mobile/layouts.json` | `rule`, which one of the session layouts; the rest depends on it | depends on it |
 
 ### session.json
