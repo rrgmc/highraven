@@ -402,6 +402,11 @@
       "expected": "Notified: CI failed"
     },
     {
+      "name": "activity: a notice of a finished turn",
+      "input": {"text": "activity", "entry": {"kind": "notice", "detail": "turn_finished"}},
+      "expected": "Notified: turn finished"
+    },
+    {
       "name": "activity: a notice of another kind",
       "input": {"text": "activity", "entry": {"kind": "notice", "detail": "something_new"}},
       "expected": "Notified"
@@ -528,6 +533,11 @@
       "name": "notice: not_landed",
       "input": {"text": "notice", "kind": "not_landed"},
       "expected": "Not landed"
+    },
+    {
+      "name": "notice: turn_finished",
+      "input": {"text": "notice", "kind": "turn_finished"},
+      "expected": "Turn finished"
     },
     {
       "name": "notice: from_the_future",
