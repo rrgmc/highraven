@@ -2,6 +2,7 @@ package com.rangelreale.highraven.notices
 
 import com.rangelreale.highraven.meaning.Needs
 import com.rangelreale.highraven.meaning.Session
+import com.rangelreale.highraven.meaning.SessionAttention
 import com.rangelreale.highraven.meaning.SessionState
 import com.rangelreale.highraven.meaning.SessionStatus
 import com.rangelreale.highraven.meaning.StatusKind
@@ -67,9 +68,25 @@ class SettledTest {
         for (kind in listOf("pr_blocked", "ready_to_merge", "pr_merged")) assertFalse(kind, isSettled(kind, asks))
     }
 
+    /** Its status still says that it needs me, and only its level that this does not count. */
+    @Test
+    fun aLevelThatLeavesItOutSettlesTheWait() {
+        fun held(session: Session, counts: Boolean) = session.copy(attention = SessionAttention("quiet", counts = counts, dimmed = true))
+        val waits = mapOf(
+            "needs_input" to session(SessionState.NeedsInput, StatusKind.NeedsYou),
+            "error" to session(SessionState.Error, StatusKind.NeedsYou),
+            "stuck" to session(SessionState.Working, StatusKind.Working).copy(isStuck = true),
+        )
+        for ((kind, session) in waits) {
+            assertTrue(kind, isSettled(kind, held(session, counts = false)))
+            assertFalse(kind, isSettled(kind, held(session, counts = true)))
+        }
+        assertFalse(isSettled("pr_blocked", held(session(SessionState.Ready, StatusKind.PullBlocked), counts = false)))
+    }
+
     @Test
     fun whatOnlyHappenedStays() {
-        for (kind in listOf("pr_merged", "all_merged", "from_the_future")) {
+        for (kind in listOf("turn_finished", "pr_merged", "all_merged", "from_the_future")) {
             assertFalse(kind, isSettled(kind, session(SessionState.Ended, StatusKind.Ended)))
         }
     }

@@ -8,6 +8,7 @@ import com.rangelreale.highraven.connection.ServerEvent
 import com.rangelreale.highraven.connection.StreamPart
 import com.rangelreale.highraven.connection.Token
 import com.rangelreale.highraven.meaning.ActivityPage
+import com.rangelreale.highraven.meaning.AttentionChoices
 import com.rangelreale.highraven.meaning.Categories
 import com.rangelreale.highraven.meaning.ChosenLook
 import com.rangelreale.highraven.meaning.FeedQuery
@@ -60,6 +61,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 
@@ -419,6 +421,7 @@ class LiveBoard(
             val accounts = async { get("accounts") }
             val troubles = async { get("forges") }
             val looks = async { get("looks") }
+            val attention = async { get("attention") }
             val list = get("sessions", if (hasArchived) mapOf("archived" to "1") else emptyMap())
             val all = (list as? Answer.Ok)?.json?.let(::sessionsFrom) ?: throw Lost(list)
             val mine = categories.await().let { (it as? Answer.Ok)?.json?.let(Categories::fromJson) ?: throw Lost(it) }
@@ -430,13 +433,8 @@ class LiveBoard(
                 // Without these the board is still worth showing.
                 accounts = (accounts.await() as? Answer.Ok)?.json?.let(::accountsFrom) ?: before.accounts,
                 forgeTroubles = (troubles.await() as? Answer.Ok)?.json?.let(::forgeTroublesFrom) ?: before.forgeTroubles,
-                looks = looks.await().let { answer ->
-                    when {
-                        answer is Answer.Ok -> PillLooks.fromJson(answer.json)
-                        answer is Answer.Refused && answer.status == 404 -> null
-                        else -> before.looks
-                    }
-                },
+                looks = looks.await().orOlder(before.looks, null, PillLooks::fromJson),
+                attention = attention.await().orOlder(before.attention, AttentionChoices(), AttentionChoices::fromJson),
             ).withSessions()
             lastHeard = clock()
             connection = place?.let { Connection(collector.fingerprint, client, it, token) }
@@ -505,6 +503,13 @@ class LiveBoard(
             withContext(NonCancellable) { collectors.end(collector.fingerprint, ended) }
         }
     }
+}
+
+/** What an older collector does not have, and [before] when it could not say now. */
+private fun <Value> Answer.orOlder(before: Value, none: Value, read: (JsonObject) -> Value): Value = when {
+    this is Answer.Ok -> read(json)
+    this is Answer.Refused && status == 404 -> none
+    else -> before
 }
 
 private fun troubleOf(why: Answer?): Trouble = when (why) {

@@ -348,6 +348,10 @@ data class Session(
     val isStale: Boolean = false,
     val isArchived: Boolean = false,
     val category: SessionCategory = SessionCategory(),
+    /** The level that I gave it. Null for the default one. */
+    val attention: SessionAttention? = null,
+    /** The IDs of its switches that are on. */
+    val switches: List<String> = emptyList(),
     val times: WorkTimes = WorkTimes(),
 ) {
     /** It may wait for me: a guess, where the agent does not say so. */
@@ -468,6 +472,8 @@ data class Session(
         say("stale", isStale)
         say("archived", isArchived)
         put("category", category.toJson())
+        if (attention != null) put("attention", attention.toJson())
+        say("switches", jsonTexts(switches))
         say("worked_seconds", times.worked)
         say("waiting_seconds", times.waiting)
         say("idle_seconds", times.idle)
@@ -530,6 +536,8 @@ data class Session(
                 isStale = json.flag("stale"),
                 isArchived = json.flag("archived"),
                 category = SessionCategory.fromJson(json.obj("category")),
+                attention = json.objectOrNull("attention")?.let(SessionAttention::fromJson)?.takeIf { it.level.isNotEmpty() },
+                switches = json.texts("switches").filter { it.isNotEmpty() }.distinct(),
                 times = WorkTimes.fromJson(json),
             )
             // An older collector does not tell it, and a newer one may tell one that is not known here.

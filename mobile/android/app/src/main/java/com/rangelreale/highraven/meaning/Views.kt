@@ -12,6 +12,7 @@ enum class GroupLevel(override val wire: String) : Named {
     Account("account"),
     Status("status"),
     State("state"),
+    Attention("attention"),
     Agent("agent"),
 }
 

@@ -63,6 +63,7 @@ import com.rangelreale.highraven.live.BoardState
 import com.rangelreale.highraven.live.ChangeAnswer
 import com.rangelreale.highraven.live.LookAnswer
 import com.rangelreale.highraven.live.SessionChange
+import com.rangelreale.highraven.meaning.AttentionChoices
 import com.rangelreale.highraven.meaning.Categories
 import com.rangelreale.highraven.meaning.CategorySource
 import com.rangelreale.highraven.meaning.ChosenLook
@@ -81,6 +82,8 @@ import kotlinx.coroutines.launch
 /** What a viewer may change of a session, wherever one shows. */
 internal class SessionMenu(
     val open: (Session) -> Unit,
+    /** The same, where it has the levels and the switches. */
+    val openAttention: (Session) -> Unit,
     /** Null when nothing is on its way. */
     val underWay: (sessionId: String) -> SessionChange?,
     val change: (Session, SessionChange) -> Unit,
@@ -103,8 +106,19 @@ internal fun WithSessionMenu(
     val state by marks.state.collectAsStateWithLifecycle()
     // Another session in the details closes the menu of the one before.
     var openFor by rememberSaveable(details?.id) { mutableStateOf<String?>(null) }
+    var openAt by rememberSaveable(details?.id) { mutableStateOf(SheetPart.Menu) }
+    var noteFor by rememberSaveable(details?.id) { mutableStateOf<String?>(null) }
     var pill by rememberSaveable(details?.id) { mutableStateOf<PillOwner?>(null) }
-    val menu = SessionMenu({ openFor = it.id }, { state.of(board.collector?.fingerprint, it) }, marks::change)
+    fun open(session: Session, part: SheetPart) {
+        openAt = part
+        openFor = session.id
+    }
+    val menu = SessionMenu(
+        { open(it, SheetPart.Menu) },
+        { open(it, SheetPart.Attention) },
+        { state.of(board.collector?.fingerprint, it) },
+        marks::change,
+    )
     val behind = rememberSaveableStateHolder()
     val collector = board.collector
     pill?.let { owner ->
@@ -114,16 +128,27 @@ internal fun WithSessionMenu(
         }
     }
     behind.SaveableStateProvider("content") {
-        CompositionLocalProvider(LocalSessionMenu provides menu, LocalPillLooks provides (board.data.looks ?: PillLooks()), content = content)
+        CompositionLocalProvider(
+            LocalSessionMenu provides menu,
+            LocalPillLooks provides (board.data.looks ?: PillLooks()),
+            LocalAttention provides board.data.attention,
+            content = content,
+        )
     }
 
-    val session = openFor?.let { id -> board.data.find(id) ?: details?.takeIf { it.id == id } }
+    fun find(id: String?) = id?.let { board.data.find(it) ?: details?.takeIf { one -> one.id == it } }
+    val noted = find(noteFor)
+    LaunchedEffect(noteFor, noted == null) { if (noted == null) noteFor = null }
+    if (noted != null) NoteDialog(noted, board, menu) { noteFor = null }
+    val session = find(openFor)
     // It can have been archived elsewhere meanwhile. The menu does not come back with it.
     LaunchedEffect(openFor, session == null) { if (session == null) openFor = null }
     if (session != null) {
         // A collector that is too old for looks sends none.
         val onPill = { owner: PillOwner -> pill = owner }.takeIf { setLook != null && board.data.looks != null }
-        SessionSheet(session, board, menu, onPill) { openFor = null }
+        CompositionLocalProvider(LocalAttention provides board.data.attention) {
+            SessionSheet(session, board, menu, openAt, onPill, { noteFor = session.id }) { openFor = null }
+        }
     }
 }
 
@@ -138,7 +163,7 @@ internal fun ChangeMessages(board: BoardState, marks: SessionMarks, messages: Sn
             if (result == null) return@collectLatest
             val canUndo = result.undo != null && latest.collector?.fingerprint == result.asked.collector
             val answer = messages.showSnackbar(
-                changeText(resources, result, latest.data.categories),
+                changeText(resources, result, latest.data.categories, latest.data.attention),
                 if (canUndo) resources.getString(R.string.undo) else null,
                 duration = SnackbarDuration.Long,
             )
@@ -147,7 +172,12 @@ internal fun ChangeMessages(board: BoardState, marks: SessionMarks, messages: Sn
     }
 }
 
-internal fun changeText(resources: Resources, result: ChangeResult, categories: Categories): String {
+internal fun changeText(
+    resources: Resources,
+    result: ChangeResult,
+    categories: Categories,
+    attention: AttentionChoices = AttentionChoices(),
+): String {
     val asked = result.asked
     val title = shortened(asked.title).ifEmpty { resources.getString(R.string.no_title) }
     return when (result.answer) {
@@ -166,6 +196,13 @@ internal fun changeText(resources: Resources, result: ChangeResult, categories: 
                 else -> resources.getString(R.string.category_done, categories.nameOf(id), title)
             }
             is SessionChange.SetAside -> resources.getString(if (change.wait != null) R.string.aside_done else R.string.taken_back_done, title)
+            is SessionChange.SetLevel -> when (change.note) {
+                null -> resources.getString(R.string.level_done, Texts.level(attention, change.level.id), title)
+                "" -> resources.getString(R.string.note_removed_done, title)
+                else -> resources.getString(R.string.note_done, title)
+            }
+            is SessionChange.SetSwitch ->
+                resources.getString(if (change.isOn) R.string.switch_on_done else R.string.switch_off_done, Texts.switchName(attention, change.choice.id), title)
         }
     }
 }
@@ -228,6 +265,19 @@ private fun underWayText(change: SessionChange) = when (change) {
     is SessionChange.Archive -> if (change.isArchived) R.string.archiving else R.string.unarchiving
     is SessionChange.SetCategory -> R.string.setting_category
     is SessionChange.SetAside -> if (change.wait != null) R.string.setting_aside else R.string.taking_back
+    is SessionChange.SetLevel -> if (change.note == null) R.string.setting_level else R.string.setting_note
+    is SessionChange.SetSwitch -> if (change.isOn) R.string.setting_switch else R.string.clearing_switch
+}
+
+/** Why nothing can be changed of the session now. Null when it can. */
+@Composable
+internal fun whyNoChange(session: Session, board: BoardState, menu: SessionMenu): String? {
+    val underWay = menu.underWay(session.id)
+    return when {
+        !board.isLive -> stringResource(R.string.change_not_connected, board.collector?.name.orEmpty())
+        underWay != null -> stringResource(underWayText(underWay))
+        else -> null
+    }
 }
 
 /** In the bar of the details. */
@@ -267,13 +317,21 @@ internal fun ArchivedNote(session: Session, isLive: Boolean) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun SessionSheet(session: Session, board: BoardState, menu: SessionMenu, onPill: ((PillOwner) -> Unit)?, onClosed: () -> Unit) {
+private fun SessionSheet(
+    session: Session,
+    board: BoardState,
+    menu: SessionMenu,
+    openAt: SheetPart,
+    onPill: ((PillOwner) -> Unit)?,
+    onNote: () -> Unit,
+    onClosed: () -> Unit,
+) {
     val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val scope = rememberCoroutineScope()
-    var part by rememberSaveable(session.id) { mutableStateOf(SheetPart.Menu) }
+    var part by rememberSaveable(session.id) { mutableStateOf(openAt) }
     val pills = if (onPill == null) emptyList() else pillsOf(session)
-    val underWay = menu.underWay(session.id)
-    val isEnabled = board.isLive && underWay == null
+    val why = whyNoChange(session, board, menu)
+    val isEnabled = why == null
 
     fun leave(then: () -> Unit = {}) {
         scope.launch { sheet.hide() }.invokeOnCompletion {
@@ -291,6 +349,7 @@ private fun SessionSheet(session: Session, board: BoardState, menu: SessionMenu,
             Text(
                 when (part) {
                     SheetPart.Menu -> titleOf(session)
+                    SheetPart.Attention -> stringResource(R.string.attention_title)
                     SheetPart.Categories -> stringResource(R.string.category_title)
                     SheetPart.Pills -> stringResource(R.string.pill_which)
                 },
@@ -299,11 +358,6 @@ private fun SessionSheet(session: Session, board: BoardState, menu: SessionMenu,
                 maxLines = 3,
                 overflow = TextOverflow.Ellipsis,
             )
-            val why = when {
-                !board.isLive -> stringResource(R.string.change_not_connected, board.collector?.name.orEmpty())
-                underWay != null -> stringResource(underWayText(underWay))
-                else -> null
-            }
             if (why != null) {
                 Text(
                     why,
@@ -313,6 +367,7 @@ private fun SessionSheet(session: Session, board: BoardState, menu: SessionMenu,
                 )
             }
             when (part) {
+                SheetPart.Attention -> AttentionPart(session, isEnabled, onSame = { leave() }, onNote = { leave(onNote) }, onChange = ::change)
                 SheetPart.Categories -> CategoryChoices(session, board, isEnabled) { chosen ->
                     if (chosen == session.category.chosen) leave() else change(chosen)
                 }
@@ -329,6 +384,13 @@ private fun SessionSheet(session: Session, board: BoardState, menu: SessionMenu,
                             change(SessionChange.SetAside(session.wait))
                         }
                     }
+                    val choices = board.data.attention
+                    if (choices.levels.isNotEmpty()) {
+                        val now = momentOf(board)
+                        val level = session.attention?.let { Texts.attention(choices, it, now) } ?: Texts.level(choices, "")
+                        MenuItem(stringResource(R.string.attention_choose), level, isEnabled) { part = SheetPart.Attention }
+                    }
+                    SwitchItems(session, isEnabled, ::change)
                     MenuItem(
                         stringResource(if (session.isArchived) R.string.unarchive else R.string.archive),
                         if (session.isArchived) null else stringResource(R.string.archive_text),
@@ -344,7 +406,7 @@ private fun SessionSheet(session: Session, board: BoardState, menu: SessionMenu,
     }
 }
 
-private enum class SheetPart { Menu, Categories, Pills }
+private enum class SheetPart { Menu, Attention, Categories, Pills }
 
 /** Those whose looks can be changed here. */
 private fun pillsOf(session: Session): List<PillOwner> = listOf(
@@ -355,7 +417,7 @@ private fun pillsOf(session: Session): List<PillOwner> = listOf(
 ).filter { it.name.isNotEmpty() }
 
 @Composable
-private fun MenuItem(text: String, more: String?, isEnabled: Boolean, onClick: () -> Unit) = Column(
+internal fun MenuItem(text: String, more: String?, isEnabled: Boolean, onClick: () -> Unit) = Column(
     Modifier
         .fillMaxWidth()
         .clickable(isEnabled, role = Role.Button, onClick = onClick)
@@ -389,7 +451,7 @@ private fun CategoryChoices(session: Session, board: BoardState, isEnabled: Bool
     Column(Modifier.selectableGroup()) {
         @Composable
         fun choice(category: Long?, text: String, more: String? = null, colour: String = "") =
-            Choice(text, more, colour, chosen == category, isEnabled) { onChoose(SessionChange.SetCategory(category)) }
+            Choice(text, more, chosen == category, isEnabled, { colourFrom(colour)?.let { Dot(it) } }) { onChoose(SessionChange.SetCategory(category)) }
 
         for (category in categories.categories) choice(category.id, category.name, colour = category.colour)
         choice(0, Texts.UNCATEGORIZED)
@@ -404,8 +466,16 @@ private fun CategoryChoices(session: Session, board: BoardState, isEnabled: Bool
     }
 }
 
+/** One of several, with its [mark] before its words. */
 @Composable
-private fun Choice(text: String, more: String?, colour: String, isChosen: Boolean, isEnabled: Boolean, onChoose: () -> Unit) = Row(
+internal fun Choice(
+    text: String,
+    more: String?,
+    isChosen: Boolean,
+    isEnabled: Boolean,
+    mark: @Composable () -> Unit = {},
+    onChoose: () -> Unit,
+) = Row(
     Modifier
         .fillMaxWidth()
         .selectable(isChosen, isEnabled, Role.RadioButton, onClick = onChoose)
@@ -416,7 +486,7 @@ private fun Choice(text: String, more: String?, colour: String, isChosen: Boolea
     verticalAlignment = Alignment.CenterVertically,
 ) {
     RadioButton(isChosen, onClick = null)
-    colourFrom(colour)?.let { Dot(it) }
+    mark()
     Column(Modifier.weight(1f)) {
         Text(text, style = MaterialTheme.typography.bodyLarge)
         if (more != null) SmallText(more, maxLines = Int.MAX_VALUE)
