@@ -121,7 +121,7 @@ private const val BUSY_SESSIONS = """
        "last_event_at": "2026-12-01T11:58:00Z",
        "summary": "Three agents read a third of the pages each.", "summary_at": "2026-12-01T11:44:00Z",
        "last_prompt_at": "2026-12-01T11:30:00Z",
-       "progress": {"percent": 65, "guess": true, "done": 13, "total": 20,
+       "progress": {"percent": 65, "guess": true, "done": 13, "total": 20, "eta_seconds": 2400, "every_seconds": 900,
          "goal": "Every link of the guide leads somewhere", "now": "The pages about maps",
          "next": "Mend the links that are left",
          "steps": [{"text": "List the pages", "status": "completed"},

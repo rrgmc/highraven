@@ -388,6 +388,8 @@
     <string name="progress_reported_now">Reported just now.</string>
     <string name="progress_guess">The percentage is its own guess.</string>
     <string name="progress_outdated">It was asked something else since.</string>
+    <string name="progress_next_in">The next report is due in %s.</string>
+    <string name="progress_next_due">The next report is due.</string>
     <string name="summary">Summary</string>
     <string name="summary_on_request">on request</string>
     <string name="summary_outdated">older than your last prompt</string>

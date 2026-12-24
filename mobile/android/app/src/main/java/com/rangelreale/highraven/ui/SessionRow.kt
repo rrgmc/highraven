@@ -100,7 +100,7 @@ internal fun SessionRow(
                 StatusBadge(session, look)
                 session.statusAfterWork?.let { AfterWorkBadge(it, look) }
                 AttentionBadges(session)
-                CountBadge(session, look.progress)
+                CountBadge(session, look.progress, now)
             }
         },
         age = { if (look.lastActivity) Age(session.lastEventAt, now) },
@@ -235,7 +235,7 @@ private fun Doing(session: Session, look: SessionLook, now: Instant) {
     if (failure.isNotEmpty()) return FailureLine(failure, session.isSetAside)
     val question = session.needs?.takeIf { it.message.isNotEmpty() || it.isPlan }?.let { askText(session, now) }.orEmpty()
     val quiet = MaterialTheme.colorScheme.onSurfaceVariant
-    val progress = if (look.progress == SessionLook.Progress.Bar) session.shownProgress else null
+    val progress = if (look.progress == SessionLook.Progress.Bar) session.shownProgress(now) else null
     val hasSummary = look.summary && session.summary.isNotEmpty()
     val asks = question.isNotEmpty() && (session.state == SessionState.NeedsInput || session.asksMeanwhile)
     val waits = asks && session.state == SessionState.NeedsInput && !session.isSetAside
@@ -313,11 +313,16 @@ internal fun ProgressBar(percent: Int, isOld: Boolean, modifier: Modifier = Modi
 internal fun percentText(percent: Int, isGuess: Boolean): String =
     stringResource(if (isGuess) R.string.percent_guess else R.string.percent, percent)
 
-/** "2/4 Share the database · 3 min", without what is not known. */
+/** "~30 min left". */
+@Composable
+internal fun leftText(seconds: Long?): String? = seconds?.let { stringResource(R.string.checks_left, Texts.checksLeft(it)) }
+
+/** "2/4 Share the database · 3 min", or "2/4 · ~30 min left · Share the database · 3 min", without what is not known. */
 @Composable
 internal fun progressText(progress: ShownProgress, now: Instant): String {
     val count = if (progress.total > 0) "${progress.done}/${progress.total}" else ""
-    val text = listOf(count, progress.step).filter { it.isNotEmpty() }.joinToString(" ")
+    val left = leftText(progress.secondsLeft)
+    val text = listOf(count, left.orEmpty(), progress.step).filter { it.isNotEmpty() }.joinToString(if (left == null) " " else " · ")
     if (progress.isOld && !progress.isReport) return stringResource(R.string.step_out_of_date, text)
     return listOf(text, Texts.age(progress.since, now)).filter { it.isNotEmpty() }.joinToString(" · ")
 }

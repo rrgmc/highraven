@@ -820,12 +820,14 @@ void SessionView::showProgress()
         return;
     const Progress &progress = *session.progress;
     const Time now = m_data.asOf();
-    const bool isOld = session.isProgressOutdated();
+    const bool isOld = session.isProgressOutdated(now);
     QStringList known;
     if (progress.percent)
         known << SessionParts::percent(*progress.percent, progress.isGuess);
     if (progress.total > 0)
         known << tr("%1 of %2 done").arg(progress.done).arg(progress.total);
+    if (const auto left = session.reportedLeft(now))
+        known << tr("%1 left").arg(texts::timeLeft(int(left->count())));
     m_progressSection.heading->setText(
         known.isEmpty() ? tr("Progress") : tr("Progress: %1").arg(known.join(", "_L1)));
     m_progressBar->setVisible(progress.percent.has_value());

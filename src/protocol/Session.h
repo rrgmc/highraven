@@ -146,11 +146,20 @@ struct Session {
         return isSet(compactedAt) && !isOver(tasks) && !(compactedAt < tasksAt);
     }
 
-    // The same for what it reported of its progress.
-    bool isProgressOutdated() const { return progress && progressAt < lastPromptAt; }
+    // I asked it something after it reported its progress. A prompt of its own goes on with the
+    // same work, but a collector from before M25 does not tell the two apart.
+    bool wasAskedSinceReport() const
+    {
+        return progress && progressAt < (isSet(myPromptAt) ? myPromptAt : lastPromptAt);
+    }
+    // And no newer report is about to come: one that reports at an interval may leave out one.
+    bool isProgressOutdated(Time now) const;
+    // How long it may still need, by what it reported (docs/protocol.md, "Progress"). Nothing when
+    // it did not say, when that time is over, or when the report says nothing of now.
+    std::optional<std::chrono::seconds> reportedLeft(Time now) const;
     // What its line of progress shows (docs/protocol.md, "Progress"). Nothing when neither its list
     // of tasks nor a report says anything of now.
-    std::optional<ShownProgress> shownProgress() const;
+    std::optional<ShownProgress> shownProgress(Time now) const;
 
     // How long its list of tasks may still take, at the pace of the steps that it finished
     // (docs/protocol.md, "When a list of tasks may end"). Nothing without a list that goes on, a

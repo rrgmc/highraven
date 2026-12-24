@@ -14,8 +14,30 @@ The [website](https://rrgmc.github.io/highraven/) gives a short tour.
 - **Notifies you** when a session has waited for 15 seconds, on the computer that you are using, or on your phone through [ntfy](docs/collector.md#ntfy).
 - **Follows pull requests and checks.** With a read-only token for GitHub or GitLab, each session shows its pull requests, their reviews and their CI.
 - **Keeps the story of each session:** its summaries, its task list, its timeline, the tokens it used, and the hours it worked.
+- **Shows as much or as little as you want.** You choose [what each session shows](#as-much-or-as-little-as-you-want), from a title and one line to every branch and check.
 - **Fits the way you work.** Dashboards are made of panels that you arrange, with filters, groups and categories of your own.
 - **Stays on your computers.** There is no account and no cloud service. Prompts, replies, transcripts and tool output never leave the computer where the session runs. [What does](docs/design.md#security-and-privacy) goes to your own collector: titles, states, one-line summaries, the questions that sessions ask, and the like.
+
+## As much or as little as you want
+
+The picture above has the layout **Full**, which shows every part of a session at once. You start with it, but you do not have to keep it. This is the same kind of list with the layout **Calm**:
+
+![A session list with the layout Calm: each session has a coloured dot, its title and at most a line or two](docs/images/layout-calm.png)
+
+To change it, open the menu of the session list (**⋮**), and choose another one under **Session Layout**:
+
+| Layout | Shows |
+|---|---|
+| **Full** | every part |
+| **Compact** | the most in the fewest lines |
+| **Calm** | a title and one line with the summary |
+| **Pull requests** | the branches and checks, those with a problem first |
+
+You can also make layouts of your own, in **View > Session Layouts…**. Each part of a session can be shown, shortened or hidden, and a preview follows each choice:
+
+![The settings of a session layout, with the choices above and a preview of four sessions below](docs/images/layout-settings.png)
+
+Every session list can have a different layout. A question that waits for you, and the reason why a session failed, show in all of them.
 
 ## Screenshots
 

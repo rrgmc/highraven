@@ -267,6 +267,28 @@ claude -p --model haiku --settings '{"disableAllHooks": true}' --setting-sources
 - **Finding `claude`:** the configured path, the `PATH`, then where the installers put it (`~/.local/bin`; `%APPDATA%\npm` on Windows; `~/.claude/local`, `/opt/homebrew/bin` and `/usr/local/bin` elsewhere).
 - **On Windows** prefer `claude.exe` to `claude.cmd`. A `.cmd` runs only through `cmd.exe`, whose quoting differs: each argument must be quoted for the C runtime, then every `cmd.exe` metacharacter escaped twice. Run it in a job that kills its members when closed, so a timeout ends everything it started.
 
+## A report that does not show in the chat
+
+Whether the reply to [`/highraven-progress`](watcher.md#on-demand) can go to the app alone. Tried on 2026-12-24 with 2.1.358 on macOS, on a session of our own with 47,555 tokens of context, all on Haiku. What the documentation says is marked as such.
+
+| Way | Shows in the chat | Whole conversation read | Knows the conversation |
+|---|---|---|---|
+| The skill's reply, as now | prompt and reply | once | yes |
+| A command or a local request | prompt, the call and a reply | twice: for the call, and after it | yes |
+| A subagent in the background | prompt, the call and its result | three times: to brief it, after the start, and when it ends | only what it is told |
+| A fork (`subagent_type: fork`) | as a subagent | not tried. By the documentation it has the conversation, its model and its cache | yes |
+| `claude -p --resume <id> --fork-session --no-session-persistence` | nothing | once, outside the session | yes, up to what the transcript has |
+| A call of its own with only a few texts, as [for a summary](#running-claude--p-for-a-summary) | nothing | never: 1,152 tokens | what it is given |
+
+- **A copy of the session shares its cache only when it is alike:** with the same model, tools and system prompt it read 47,553 tokens from the cache and wrote 332. With a system prompt of its own and no tools it wrote 22,558, and with another model 22,830. The cache is per model, by the [documentation](https://code.claude.com/docs/en/prompt-caching). A session of the Desktop app has tools and instructions that a call from outside does not have, so expect the whole price there. That was not tried.
+- **The call of its own** had the first and the last prompt, the last reply and the list of tasks. It took 1 s and gave the percentage, the count, the time left, the step and the next one. Its time left was its own guess.
+- **An HTML comment is not hidden:** the terminal shows `<!-- Progress: 40% -->` as it is. The Desktop app and the phone were not looked at.
+- **The hook `MessageDisplay`** can replace what is shown: with `displayContent` "[sent]" the terminal showed only that. It gets the text in `delta`, runs for every message, and must answer on stdout, which our hook never writes to. The tokens stay the same, and by the documentation Claude still sees the text. Whether the Desktop app follows it is not known.
+- **`UserPromptSubmit` can stop a prompt** before the model: no turn and no cost. The chat then shows the reason that the hook gives, and with `suppressOriginalPrompt` not the prompt. That needs an answer on stdout too.
+- **A scheduled prompt cannot be hidden,** nor run on another model or outside the conversation: the [documentation](https://code.claude.com/docs/en/scheduled-tasks) names no way. Without a schedule in the session there is nothing to hide.
+- **`/btw`** answers from the conversation and stays out of it, but by the documentation only a person can ask it.
+- **A skill with `context: fork`** does not see the conversation, and its result arrives there, by the [documentation](https://code.claude.com/docs/en/skills).
+
 ## The plan's limits
 
 How much of a subscription is used, for [M13](milestones.md#m13-account-usage). Seen on Windows 11 with Claude Code 2.1.353 and one account, and on macOS 27.3 with 2.1.358 and two accounts, each with a config folder of its own. The numbers here are invented.

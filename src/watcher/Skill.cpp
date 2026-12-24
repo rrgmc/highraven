@@ -62,6 +62,8 @@ Reply with lines in this form and nothing else:
 ```
 Progress: 65%
 Steps: 13/20
+ETA: 45m
+Every: 10m
 Goal: Move the settings pages to the new layout
 Now: Accounts page
 Next: Notifications page
@@ -74,6 +76,8 @@ This is best effort, and must stay cheap. Use only what you already know from th
 
 - `Progress`: how much of the work that the user asked for is done, from 0 to 100, only when a figure comes to mind at once. 100 only when nothing is left.
 - `Steps`: how many are done of how many, only when the work already has such a count.
+- `ETA`: how long until all of it is done, such as `45m` or `1h 30m`, only when a rough figure comes to mind at once. Leave it out when you do not know, and when nothing is left.
+- `Every`: the interval, such as `10m`, only while a scheduled task of this session runs this skill, also in the reply that sets it up. It is the one line that may tell of the schedule.
 - `Goal`, `Now`, `Next`: a few words each.
 - The list: only when the work already has one, at most 30 lines. `[x]` is done, `[~]` is in progress and `[ ]` is to do. The number in brackets is the size, from 1 (small) to 3 (large); leave it out when you do not know it.
 

@@ -3,6 +3,8 @@ import TestSupport
 import Testing
 
 @Suite struct ProgressTests {
+    private let now = time("2026-12-18T12:00:00Z")
+
     private func session(_ text: String) -> Session { Session(json: json(text)) }
 
     @Test func saysSinceWhen() {
@@ -11,12 +13,12 @@ import Testing
             {"id": "claude:1", "state": "working", "tasks_at": "2026-12-18T11:30:00Z",
              "tasks": [{"text": "Build", "status": "in_progress", "started_at": "2026-12-18T11:20:00Z"}]}
             """)
-        #expect(working.shownProgress?.since == working.tasks[0].startedAt)
-        #expect(working.shownProgress?.since != nil)
+        #expect(working.shownProgress(now: now)?.since == working.tasks[0].startedAt)
+        #expect(working.shownProgress(now: now)?.since != nil)
         let reported = session(
             #"{"id": "claude:1", "state": "ready", "progress": {"percent": 60}, "progress_at": "2026-12-18T11:40:00Z"}"#
         )
-        #expect(reported.shownProgress?.since == reported.progressAt)
+        #expect(reported.shownProgress(now: now)?.since == reported.progressAt)
         #expect(reported.progressAt != nil)
     }
 
