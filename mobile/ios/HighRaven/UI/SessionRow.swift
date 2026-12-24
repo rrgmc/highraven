@@ -156,7 +156,7 @@ private struct Doing: View {
                 .question, question, tint: waits ? Tone.attention.mark : .secondary,
                 ink: waits ? Color.primary : Color.secondary, lines: waits ? 4 : 2)
         } else {
-            let progress = look.progress == .bar ? session.shownProgress : nil
+            let progress = look.progress == .bar ? session.shownProgress(now: moment.now) : nil
             if let progress { ProgressLine(progress: progress, moment: moment) }
             if look.summary, !session.summary.isEmpty, progress?.isReport != false {
                 line(.summary, session.summary, tint: .secondary, ink: Color.secondary)
