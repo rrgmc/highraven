@@ -24,6 +24,7 @@ struct SessionLine {
         Question,
         Failure,
         Progress,
+        Note, // mine, in place of the summary
         Summary,
         Repository
     };

@@ -668,7 +668,7 @@ std::vector<SessionParts::Tag> SessionParts::tagsOf(const Session &session)
     std::vector<Tag> tags;
     if (session.stuck)
         tags.push_back({tr("possibly stuck"),
-                        session.isSetAside() ? rowcolours::neutral : rowcolours::attention,
+                        session.isLeftOut() ? rowcolours::neutral : rowcolours::attention,
                         tr("Nothing has come from it for a while."), false});
     // The second badge says it already, while the session is at work.
     const bool isSaid = session.statusAfterWork &&
@@ -701,10 +701,58 @@ void SessionParts::addTag(RowLine &line, const Tag &tag)
     }
 }
 
+int SessionParts::attentionWidth(const RowLine &line, const Session &session)
+{
+    const int icons = (session.attention ? 1 : 0) + int(session.switches.size());
+    return icons * (line.iconSize() + RowLine::kGap);
+}
+
+QString SessionParts::attentionToolTip(const Session &session, const AttentionChoices &choices,
+                                       Time now)
+{
+    if (!session.attention)
+        return {};
+    const QString said = texts::attention(choices, *session.attention, now);
+    const AttentionChoice *level = choices.levelOf(session.attention);
+    return level && !level->about.isEmpty() ? said + u'\n' + level->about : said;
+}
+
+void SessionParts::addAttention(RowLine &line, const Session &session,
+                                const AttentionChoices &choices, Time now, Attention look)
+{
+    const auto add = [&](const AttentionChoice *choice, const QString &text, int room) {
+        const QString toolTip =
+            choice && !choice->about.isEmpty() ? text + u'\n' + choice->about : text;
+        if (RowPart *icon = line.icon(icons::Icon::Level, Look::SmallDim)) {
+            icon->chosenIcon = choice ? choice->icon : QString();
+            icon->toolTip = toolTip;
+        }
+        if (look == Attention::InWords) {
+            if (RowPart *said = line.text(text, Look::SmallDim, room))
+                said->toolTip = toolTip;
+        }
+    };
+    // In words, the switches keep their room beside a long note.
+    int beside = 0;
+    for (const QString &id : session.switches)
+        beside += line.iconSize() + 2 * RowLine::kGap +
+                  line.textWidth(texts::switchName(choices, id), Look::SmallDim);
+    if (session.attention) {
+        const int room = line.room() - line.iconSize() - RowLine::kGap - beside;
+        add(choices.levelOf(session.attention), texts::attention(choices, *session.attention, now),
+            room);
+    }
+    for (const QString &id : session.switches)
+        add(choices.switchOf(id), texts::switchName(choices, id), line.room());
+}
+
 QColor SessionParts::statusColour(const Session &session)
 {
     using Kind = SessionStatus::Kind;
     const Kind kind = session.status.kind;
+    // What does not count is not to stand out.
+    if (kind == Kind::NeedsYou && session.isLeftOut())
+        return rowcolours::neutral;
     // These two have states of different colours.
     return kind == Kind::NeedsYou || kind == Kind::Working ? colourOf(session.state)
                                                            : colourOf(kind);
@@ -747,8 +795,9 @@ void SessionParts::addStatus(RowLine &line, const Session &session, Time now, Ag
     const auto addReported = [&] {
         if (!saysMore || hidesState)
             return;
-        // Set aside, what it asks is not to stand out.
-        const QColor reported = session.isSetAside() && !SessionParts::isBusy(session)
+        // Set aside, or left out by its level, what it asks is not to stand out.
+        const QColor reported = session.isLeftOut() && !SessionParts::isBusy(session) &&
+                                        session.state != SessionState::Background
                                     ? rowcolours::neutral
                                     : colourOf(session.state);
         if (RowPart *part = isStateAlone
@@ -767,7 +816,7 @@ void SessionParts::addStatus(RowLine &line, const Session &session, Time now, Ag
                                              : line.dot(colour, symbol, dotSize(look)))
                             : fades ? line.busyBadge(texts::status(session), colour)
                                     : line.badge(texts::status(session), colour)) {
-            part->isGuess = session.mayNeedInput() && !session.isSetAside();
+            part->isGuess = session.mayNeedInput() && !session.isLeftOut();
             part->isOutline = isAlone && part->isGuess; // broken, as a badge's is
             part->toolTip = toolTip;
         }

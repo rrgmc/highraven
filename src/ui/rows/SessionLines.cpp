@@ -15,6 +15,13 @@ bool hasQuestion(const Session &session)
            session.needs && !SessionParts::askedLine(*session.needs).isEmpty();
 }
 
+// It has the place of the summary, and goes with it where the look hides that. Mine says more than
+// the agent's, also than what its list says it does now.
+bool hasNote(const Session &session, const SessionLook &look)
+{
+    return look.summary && session.attention && !session.attention->note.isEmpty();
+}
+
 // What its list says it does now says more than what it had done.
 bool hasSummary(const Session &session, const SessionLook &look,
                 const std::optional<ShownProgress> &progress)
@@ -71,7 +78,9 @@ std::vector<SessionLine> linesOf(const SessionRow &row, const SessionLook &look,
     const auto progress = progressOf(session, look);
     if (progress)
         lines.push_back({Kind::Progress});
-    if (hasSummary(session, look, progress))
+    if (hasNote(session, look))
+        lines.push_back({Kind::Note});
+    else if (hasSummary(session, look, progress))
         lines.push_back({Kind::Summary});
     const SessionParts::RepoLook repos(look);
     if (look.repositories == Repositories::All) {

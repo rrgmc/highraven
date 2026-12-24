@@ -1,5 +1,6 @@
 #pragma once
 
+#include "protocol/Attention.h"
 #include "protocol/Session.h"
 #include "ui/data/SessionLook.h"
 #include "ui/data/SymbolLook.h"
@@ -71,6 +72,16 @@ public:
     // Italic when it comes from the project's default.
     static Tag categoryTag(const SessionCategory &category);
     static void addTag(RowLine &line, const Tag &tag);
+    // The icons of what I said of it by hand: its level, with the note and the age in the tooltip,
+    // and each switch that is on. A plain one where this version does not have the icon.
+    enum class Attention { Icons, InWords }; // with the text of the tooltip beside each icon
+    static void addAttention(RowLine &line, const Session &session, const AttentionChoices &choices,
+                             Time now, Attention look = Attention::Icons);
+    static int attentionWidth(const RowLine &line, const Session &session);
+    // "On Hold for 12 days: waits for the design team", and under it what the level does. Empty for
+    // the default level.
+    static QString attentionToolTip(const Session &session, const AttentionChoices &choices,
+                                    Time now);
     // Its status, "PR blocked" in its colour, or "May need you" in a broken outline. Then the state
     // that the agent reported, when that says something else: a badge, or only a dot. What `look`
     // asks for is a symbol alone, or nothing. A status that says the same as the state counts as
