@@ -57,14 +57,26 @@ public struct SessionList: Hashable, Sendable {
         _ sessions: some Collection<Session>, categories: Categories, settings: SessionListSettings, now: Instant,
         search: SessionSearch = SessionSearch()
     ) {
-        let shown = sessions.filter {
-            (settings.archived || !$0.isArchived) && settings.filter.matches($0, now: now) && search.matches($0)
-        }
+        let shown = sessions.filter { settings.letsIn($0, now: now) && search.matches($0) }
         count = shown.count
         needsInput = shown.count(where: \.countsAsNeedingInput)
         differing = GroupLevel.differing(in: shown)
         let groups = Groups(settings: settings, categories: categories)
         rows = groups.rows(of: shown.ordered(by: settings, now: now), depth: 0, path: "")
+    }
+}
+
+extension SessionListSettings {
+    fileprivate func letsIn(_ session: Session, now: Instant) -> Bool {
+        let isOnly = archived && onlyArchived
+        if !session.isArchived {
+            return !(isOnly && filter.state.include.isEmpty) && filter.matches(session, now: now)
+        }
+        if !archived { return false }
+        // Asked for alone, "archived" is one of the states that the filter wants.
+        var ofArchived = filter
+        if isOnly { ofArchived.state.include = [] }
+        return ofArchived.matches(session, now: now)
     }
 }
 

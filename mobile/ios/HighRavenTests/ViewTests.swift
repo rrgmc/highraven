@@ -53,6 +53,10 @@ import Testing
         }
         settings.symbols.state.wrappedValue = true
         settings.group.wrappedValue = [.machine]
+        // Three quick taps on "Archived", and one more.
+        for _ in 0..<4 { settings.archivedChoice.wrappedValue = settings.archivedChoice.wrappedValue.next }
+        #expect(settings.wrappedValue.archivedChoice == .any)
+        settings.archivedChoice.wrappedValue = settings.archivedChoice.wrappedValue.next
 
         let again = ViewList(file: folder.appending(path: "views.json"), nowName: "none", byProjectName: "none")
         again.load()
@@ -60,10 +64,15 @@ import Testing
         #expect(!read.tasks && read.filter.project.include == ["example/shop"])
         #expect(read.filter.state.exclude == ["ended"], "what it had")
         #expect(read.collapsed == ["project=a"] && read.symbols.state == true && read.group == [.machine])
+        #expect(read.archived && read.onlyArchived)
         #expect(settings.wrappedValue == SessionListSettings(json: parts.views.views["by-project"]?.settings ?? [:]))
     }
 
     @Test func whatIsChosenHasTheNamesOfTheDesktop() {
+        #expect(FilterPart.allCases.map(\.title) == ["Agent and work", "Project and machine"])
+        #expect(FilterField.state.title == "Agent state" && FilterField.status.title == "Work status")
+        #expect(GroupLevel.state.title == "Agent state" && GroupLevel.status.title == "Work status")
+        #expect(SessionOrder.status.title == "Work status")
         #expect(FilterField.state.text(of: "needs_input") == "Needs input")
         #expect(FilterField.state.text(of: "dreaming") == "dreaming")
         #expect(FilterField.status.text(of: "pr_blocked") == "PR blocked")

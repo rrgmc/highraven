@@ -65,6 +65,20 @@ fun SessionFilter.with(field: FilterField, value: String, choice: Choice): Sessi
     )
 }
 
+/** The archived sessions stand among the states of the form, but are no state: they show with the others, alone, or not. */
+val SessionListSettings.archivedChoice: Choice
+    get() = when {
+        !archived -> Choice.Not
+        onlyArchived -> Choice.Only
+        else -> Choice.Any
+    }
+
+fun SessionListSettings.withArchived(choice: Choice) = copy(archived = choice != Choice.Not, onlyArchived = choice == Choice.Only)
+
+/** Archived sessions that show with the others are no filter, so they stay. */
+fun SessionListSettings.withoutFilter(): SessionListSettings =
+    copy(filter = SessionFilter()).let { if (archivedChoice == Choice.Only) it.withArchived(Choice.Not) else it }
+
 /** What a filter can be made of now. */
 data class FilterValues(private val known: Map<FilterField, List<String>>) {
     /**

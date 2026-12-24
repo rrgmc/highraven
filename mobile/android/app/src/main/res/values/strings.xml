@@ -146,7 +146,7 @@
     <string name="view_by_project">By project</string>
     <string name="view_unknown">This view is of a kind that this version does not know. It is kept as it is.</string>
     <string name="view_empty">No sessions</string>
-    <string name="view_empty_filter">The filter and the switches of this view let no session through.</string>
+    <string name="view_empty_filter">The filter of this view lets no session through.</string>
     <string name="view_empty_text">They show here as soon as an agent starts one.</string>
     <string name="view_not_kept">The change to your views could not be stored on this device. It lasts until the app ends.</string>
     <string name="view_change_filter">Change the filter…</string>
@@ -202,7 +202,7 @@
 
     <!-- The form of a view. Its words are those of the desktop -->
     <string name="form_sessions">Filter and groups</string>
-    <string name="form_state">State</string>
+    <string name="form_state">Agent and work</string>
     <string name="form_place">Project and machine</string>
     <string name="form_filtered">Filters by something here</string>
     <string name="form_filter_hint">Tap a value to show only its sessions. Tap it again to leave them out.</string>
@@ -220,8 +220,8 @@
     <string name="form_order">Sort by</string>
     <string name="form_direction">Direction</string>
     <string name="form_needs_input_first">Needs input first</string>
-    <string name="form_state_as">State as</string>
-    <string name="form_status_as">Status as</string>
+    <string name="form_state_as">Agent state as</string>
+    <string name="form_status_as">Work status as</string>
     <string name="form_as_in_app">As in the whole app (%s)</string>
     <string name="form_as_label">Label</string>
     <string name="form_as_circle">Coloured circle</string>
@@ -232,7 +232,7 @@
     <string name="form_pulls">Show pull requests and checks</string>
     <string name="form_context">Show the context size</string>
     <string name="form_times">Show the last activity</string>
-    <string name="form_archived">Show archived sessions</string>
+    <string name="form_archived">Archived</string>
     <string name="form_choose">Choose another</string>
     <plurals name="form_shows">
         <item quantity="one">This shows %d session</item>
@@ -246,8 +246,8 @@
     <string name="choice_any_next">Show only these</string>
     <string name="choice_only_next">Leave these out</string>
     <string name="choice_not_next">Filter by it no more</string>
-    <string name="field_state">State</string>
-    <string name="field_status">Status</string>
+    <string name="field_state">Agent state</string>
+    <string name="field_status">Work status</string>
     <string name="field_category">Category</string>
     <string name="field_project">Project</string>
     <string name="field_machine">Machine</string>
@@ -257,7 +257,7 @@
     <string name="no_machine">No machine</string>
     <string name="no_account">No account</string>
     <string name="no_agent">No agent</string>
-    <string name="order_status">Status</string>
+    <string name="order_status">Work status</string>
     <string name="order_finish">Finishes soonest</string>
     <string name="order_last_activity">Last activity</string>
     <string name="order_start">Start</string>
@@ -599,12 +599,12 @@
     <string name="notices_system">Sound and lock screen…</string>
     <string name="notices_battery">Battery and permissions…</string>
 
-    <!-- The state and the status in the lists -->
-    <string name="symbols">State and status</string>
+    <!-- The agent state and the work status in the lists -->
+    <string name="symbols">Agent state and work status</string>
     <string name="symbols_about">As labels or as coloured symbols in the lists</string>
     <string name="symbols_text">In the lists of Views, a coloured circle or square can take the place of a label such as Working or PR blocked. Some have the same colour. The details of a session always have the words.</string>
-    <string name="symbols_state">Show a session’s state as a coloured circle</string>
-    <string name="symbols_status">Show a session’s status as a coloured square</string>
+    <string name="symbols_state">Show a session’s agent state as a coloured circle</string>
+    <string name="symbols_status">Show a session’s work status as a coloured square</string>
     <string name="symbols_views">A view can have its own choice, under View in its filter and groups.</string>
     <string name="symbols_not_kept">The change could not be stored on this device. It lasts until the app ends.</string>
 

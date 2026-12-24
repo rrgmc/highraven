@@ -1,0 +1,6 @@
+- linux: `tests/cases/view.json` has new cases with `archived_only`. `tst_viewcases` runs them, and passed on macOS.
+- windows: the same new cases, in `tst_viewcases`.
+- manual: "Archived" in the form with a real collector that has archived sessions, on a real phone and an iPad: with the others, alone, and left out again, and the count at the bottom.
+- manual: TalkBack and VoiceOver on "Archived" and on the new names. Only the texts were checked.
+- manual: how the form looks on Android, in light and dark, and with large text. No Android device or emulator was used.
+- manual: the look of "Archived" after each tap on iOS. Only the form as it opens, with "Archived" left out, was looked at in the simulator. The tests check the settings that each tap makes.

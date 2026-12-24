@@ -11,7 +11,7 @@ enum FormTab: Hashable {
 
 /// The form of every type of view: its filter in two tabs, how things go and where, and after them a tab for
 /// what the type has of its own. Each tab has a scroll of its own.
-struct FilterForm<Own: View, More: View>: View {
+struct FilterForm<Own: View>: View {
     /// When the values are other ones as a whole.
     private struct Source: Hashable {
         var collector: Fingerprint?
@@ -21,12 +21,12 @@ struct FilterForm<Own: View, More: View>: View {
 
     let state: BoardState
     @Binding var filter: SessionFilter
+    /// Of the sessions alone. It stands among the states.
+    var archived: Binding<Choice>?
     /// Of the last tab.
     let ownTitle: String
     @State var chosen = FormTab.filter(.state)
     @ViewBuilder var own: Own
-    /// Stands below what the filter has of the state.
-    @ViewBuilder var more: More
     /// Nil until the form is there.
     @State private var offered: OfferedValues?
 
@@ -34,7 +34,7 @@ struct FilterForm<Own: View, More: View>: View {
         VStack(spacing: 0) {
             TabRow(shown: chosen) {
                 ForEach(FilterPart.allCases, id: \.self) { part in
-                    tab(.filter(part), part.title, isMarked: part.isSet(in: filter))
+                    tab(.filter(part), part.title, isMarked: part.isSet(in: filter) || part == .state && isOnlyArchived)
                 }
                 tab(.own, ownTitle)
             }
@@ -52,6 +52,8 @@ struct FilterForm<Own: View, More: View>: View {
             if offered == nil { offered = OfferedValues(values, filter) } else { offered?.renew(values, filter) }
         }
     }
+
+    private var isOnlyArchived: Bool { archived?.wrappedValue == .only }
 
     private var source: Source {
         Source(
@@ -75,7 +77,7 @@ struct FilterForm<Own: View, More: View>: View {
             ForEach(part.fields.filter { offered.offers($0, in: filter) }, id: \.self) { field in
                 FieldValues(
                     field: field, values: offered.values(of: field, in: filter), categories: state.data.categories,
-                    filter: $filter)
+                    filter: $filter, archived: field == .state ? archived : nil)
             }
         }
         if part == .state {
@@ -83,12 +85,16 @@ struct FilterForm<Own: View, More: View>: View {
                 Picker("Last active", selection: $filter.maxAge) {
                     ForEach(filter.ages, id: \.self) { Text(Texts.maxAge($0).capitalizedFirst) }
                 }
-                more
             }
         }
         Section {
             // Of both tabs.
-            Button("Clear the filter") { filter = SessionFilter() }.disabled(filter == SessionFilter())
+            Button("Clear the filter") {
+                filter = SessionFilter()
+                // With the others, they are no filter.
+                if isOnlyArchived { archived?.wrappedValue = .not }
+            }
+            .disabled(filter == SessionFilter() && !isOnlyArchived)
         }
     }
 }
@@ -99,6 +105,8 @@ private struct FieldValues: View {
     let values: [FilterValue]
     let categories: Categories
     @Binding var filter: SessionFilter
+    /// After the values, where there is a choice.
+    let archived: Binding<Choice>?
 
     var body: some View {
         Section {
@@ -114,6 +122,14 @@ private struct FieldValues: View {
                         ) {
                             // Of what is chosen by then.
                             filter.choose(field, value.value, filter.choice(of: field, value.value).next)
+                        }
+                    }
+                    if let archived {
+                        ValueChip(
+                            text: "Archived", dot: Tone(SessionState.ended).mark, isSquare: false,
+                            choice: archived.wrappedValue, isGone: false
+                        ) {
+                            archived.wrappedValue = archived.wrappedValue.next
                         }
                     }
                 }
