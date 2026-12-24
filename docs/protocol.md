@@ -687,7 +687,7 @@ A collector refuses a whole request with a kind of mark that it does not know. S
 - **A secondary asks before it sends.** The first answer to `GET /marks` on each connection has the primary's `kinds`. It sends only those. The others wait on the secondary, however long, and go once the primary is updated.
 - **A primary without `kinds` in its answer** is older, and takes `archived` and `category`.
 - **A secondary without `kinds` in its request** is older, and gets `archived` and `category`. Once it is updated, it asks for all marks again, without `since`.
-- **A level or a switch that a collector does not have** is of a kind that it takes: it keeps it, passes it on as it came, and it counts as Normal there. It counts in full once that collector is updated.
+- **A level or a switch that a collector does not have** is of a kind that it takes: it keeps it and passes it on as it came. There the session has the default level, or is without that switch, until that collector is updated.
 
 #### A level as a mark
 

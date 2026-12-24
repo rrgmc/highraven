@@ -282,10 +282,10 @@ void SecondaryCollectorTest::copiesFromThePrimary()
                           {{"level"_L1, "on_hold"_L1}, {"note"_L1, "The vendor"_L1}})
                  .status,
              204);
-    QCOMPARE(askCollector(laptop.paths(), "PUT", "/sessions/claude:two/switches",
-                          {{"ongoing"_L1, true}})
-                 .status,
-             204);
+    QCOMPARE(
+        askCollector(laptop.paths(), "PUT", "/sessions/claude:two/switches", {{"ongoing"_L1, true}})
+            .status,
+        204);
     step("marks made while the primary is away");
     QVERIFY(home.start());
     WAIT_UNTIL(isArchived(home, one) && categoryOf(home, two) == work &&
