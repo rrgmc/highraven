@@ -1,8 +1,11 @@
 #include "tray/Tray.h"
 
+#include "platform/channel/SharedIcon.h"
 #include "tray/TrayPicture.h"
 
 #include <QAction>
+
+#include <algorithm>
 
 namespace highraven
 {
@@ -11,7 +14,13 @@ Tray::Tray(Program program, TrayPlace place, const Timing &timing, QObject *pare
     : QObject(parent), m_program(std::move(program)), m_place(std::move(place)), m_timing(timing)
 {
     fillMenu();
+    if (m_program.host) {
+        connect(m_program.host, &IconHost::menuChanged, this, &Tray::showGuest);
+        connect(m_program.host, &IconHost::frontWanted, this, [this] { m_program.openUi(); });
+    }
     connect(&m_menu, &QMenu::aboutToShow, this, [this] {
+        if (m_program.host)
+            m_program.host->look();
         look();
         lookAtCommands();
         lookAtSwitches();
@@ -26,7 +35,13 @@ Tray::Tray(Program program, TrayPlace place, const Timing &timing, QObject *pare
     tryToShow();
 }
 
-Tray::~Tray() = default;
+Tray::~Tray()
+{
+    if (m_program.host) {
+        m_program.host->disconnect(this);
+        m_program.host->setShown(false);
+    }
+}
 
 void Tray::fillMenu()
 {
@@ -39,6 +54,8 @@ void Tray::fillMenu()
     QAction *open = m_menu.addAction(tr("&Open High Raven"));
     connect(open, &QAction::triggered, this, [this] { m_program.openUi(); });
     m_menu.setDefaultAction(open); // what a click on the icon does
+    m_afterGuest = m_menu.addSeparator();
+    m_afterGuest->setVisible(false);
     for (const Command &entry : m_program.commands) {
         QAction *action = m_menu.addAction(entry.text);
         connect(action, &QAction::triggered, this, entry.run);
@@ -62,6 +79,37 @@ void Tray::fillMenu()
     connect(m_stop, &QAction::triggered, this, [this] { m_program.stop(); });
 }
 
+// The entries stay the same ones while only their looks change, as the menu can be open.
+void Tray::showGuest()
+{
+    const std::optional<SharedMenu> &menu = m_program.host->menu();
+    const QList<SharedMenu::Entry> entries = menu ? menu->entries : QList<SharedMenu::Entry>();
+    const bool same = std::ranges::equal(
+        m_guest, entries, [](const QAction *action, const SharedMenu::Entry &entry) {
+            return action->data().toInt() == entry.id && action->isCheckable() == !!entry.on;
+        });
+    if (!same) {
+        qDeleteAll(m_guest);
+        m_guest.clear();
+        for (const SharedMenu::Entry &entry : entries) {
+            auto *action = new QAction(this);
+            action->setData(entry.id);
+            action->setCheckable(entry.on.has_value());
+            connect(action, &QAction::triggered, this,
+                    [this, id = entry.id](bool on) { m_program.host->run(id, on); });
+            m_menu.insertAction(m_afterGuest, action);
+            m_guest.append(action);
+        }
+        m_afterGuest->setVisible(!m_guest.isEmpty());
+    }
+    for (qsizetype i = 0; i < entries.size(); ++i) {
+        m_guest[i]->setText(entries[i].text);
+        m_guest[i]->setEnabled(entries[i].enabled);
+        m_guest[i]->setChecked(entries[i].on.value_or(false));
+    }
+    look();
+}
+
 void Tray::tryToShow()
 {
     if (m_place.isAvailable()) {
@@ -71,6 +119,8 @@ void Tray::tryToShow()
         m_view.reset();
         look();
         m_look.start();
+        if (m_program.host)
+            m_program.host->setShown(true);
         emit shown();
         return;
     }
@@ -95,7 +145,9 @@ QIcon Tray::picture() const
 
 void Tray::look()
 {
-    const TrayView view = m_program.look();
+    TrayView view = m_program.look();
+    if (m_program.host && m_program.host->menu())
+        view.lines << m_program.host->menu()->lines;
     if (m_view == view)
         return;
     const bool newPicture =

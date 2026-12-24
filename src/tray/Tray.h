@@ -19,6 +19,8 @@ class QAction;
 namespace highraven
 {
 
+class IconHost;
+
 // The icon of a program that runs without a window, with its state and its menu. The program works
 // the same without it: where the desktop has no place for icons, it goes on with none.
 class Tray : public QObject
@@ -33,6 +35,8 @@ public:
         std::function<std::optional<bool>()> state;
         // Gives what went wrong, or an empty text.
         std::function<QString(bool on)> set;
+        // In place of the text, in the menu of the collector's app (TrayGuest.h).
+        QString textBeside = {};
     };
     // An entry that does something, such as opening a dialog.
     struct Command {
@@ -40,6 +44,7 @@ public:
         std::function<void()> run;
         // In place of the text, looked at again whenever the menu opens. Empty hides the entry.
         std::function<QString()> changingText = {};
+        QString textBeside = {}; // as a switch's
     };
     struct Program {
         App app;
@@ -53,6 +58,9 @@ public:
         // In place of stopText, looked at again whenever the menu opens.
         std::function<QString()> changingStopText = {};
         QString version = {}; // behind the name, in the menu alone: the tool tip has little room
+        QString stopTextBeside = {}; // as a switch's
+        // Takes the UI's menu into this one, while the icon shows. It may be null.
+        IconHost *host = nullptr;
     };
     struct Timing {
         // At sign-in the taskbar may only be starting.
@@ -79,6 +87,7 @@ private:
     void lookAtSwitches();
     void lookAtCommands();
     void fillMenu();
+    void showGuest();
 
     const Program m_program;
     const TrayPlace m_place;
@@ -87,6 +96,8 @@ private:
     QMenu m_menu;
     QList<QAction *> m_lines;
     QAction *m_afterLines = nullptr;
+    QList<QAction *> m_guest; // the UI's entries, with their IDs as data
+    QAction *m_afterGuest = nullptr;
     QList<QAction *> m_commands;
     QList<QAction *> m_switches;
     QAction *m_stop = nullptr;

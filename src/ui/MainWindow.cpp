@@ -799,7 +799,8 @@ MainWindow::~MainWindow()
 
 void MainWindow::useTray(TrayPlace place, std::unique_ptr<GlobalHotkey> key,
                          std::unique_ptr<GlobalHotkey> nextKey,
-                         std::unique_ptr<Autostart> autostart, Notices *notices)
+                         std::unique_ptr<Autostart> autostart, Notices *notices,
+                         const Tray::Timing &timing)
 {
     d->autostart = std::move(autostart);
     d->notices = notices;
@@ -825,12 +826,16 @@ void MainWindow::useTray(TrayPlace place, std::unique_ptr<GlobalHotkey> key,
         else
             QApplication::quit();
     };
-    d->tray =
-        std::make_unique<AppTray>(windowTitle(), std::move(commands), std::move(place),
-                                  std::move(key), std::move(nextKey), d->autostart.get(), notices);
+    d->tray = std::make_unique<AppTray>(d->paths, windowTitle(), std::move(commands),
+                                        std::move(place), std::move(key), std::move(nextKey),
+                                        d->autostart.get(), notices, timing);
     connect(d->tray.get(), &AppTray::gaveUp, this, [this] {
-        if (!std::exchange(d->pendingStart, false))
+        if (!std::exchange(d->pendingStart, false)) {
+            // The collector's icon went while this was hidden, and there is no place for its own.
+            if (!isVisible())
+                showInFront();
             return;
+        }
         d->keeper->restore();
         showMinimized();
     });
