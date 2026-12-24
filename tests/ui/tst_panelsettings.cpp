@@ -267,7 +267,7 @@ private slots:
         auto *layout = dialog.findChild<QComboBox *>("layout");
         QVERIFY(layout);
         QCOMPARE(layout->currentText(), "Default (Full)");
-        QCOMPARE(layout->count(), 3);
+        QCOMPARE(layout->count(), qsizetype(set.layouts().size()) + 1);
         QVERIFY(dialog.settings().layout.isEmpty());
         layout->setCurrentIndex(layout->findText("Calm & quiet"));
         QCOMPARE(dialog.settings().toJson().value("layout").toString(), calm);
@@ -309,36 +309,74 @@ private slots:
         QVERIFY(!form->isEnabled() && !button("deleteLayout")->isEnabled() &&
                 !button("makeDefaultLayout")->isEnabled());
 
-        dialog.findChild<QListWidget *>("layoutList")->setCurrentRow(1);
+        // The last one, after those that are built in.
+        dialog.findChild<QListWidget *>("layoutList")->setCurrentRow(list->count() - 1);
         QCOMPARE(dialog.selected(), work);
         QVERIFY(form->isEnabled());
         SessionLook expected;
         const auto is = [&] { return dialog.set().find(dialog.selected())->look == expected; };
-        for (const char *box : {"stateLook", "statusLook", "titlePlace"})
-            dialog.findChild<QComboBox *>(box)->setCurrentIndex(1);
-        expected.state = expected.status = SessionLook::Mark::Symbol;
-        expected.title = SessionLook::Title::Below;
+        // Each box has the values of its choice, and shows them again.
+        const auto choose = [&](const char *name, auto SessionLook::*choice, auto... values) {
+            auto *box = dialog.findChild<QComboBox *>(name);
+            const std::vector all{values...};
+            if (!box || box->count() != int(all.size()) || !box->isEnabled())
+                return false;
+            for (int i = box->count() - 1; i >= 0; --i) {
+                box->setCurrentIndex(i);
+                expected.*choice = all[size_t(i)];
+                if (!is())
+                    return false;
+            }
+            box->setCurrentIndex(1);
+            expected.*choice = all[1];
+            return is();
+        };
+        using Mark = SessionLook::Mark;
+        QVERIFY(choose("stateLook", &SessionLook::state, Mark::Label, Mark::Symbol));
+        QVERIFY(choose("statusLook", &SessionLook::status, Mark::Label, Mark::Symbol));
+        using Title = SessionLook::Title;
+        QVERIFY(choose("titlePlace", &SessionLook::title, Title::Beside, Title::Below));
+        using Field = SessionLook::Field;
+        for (const auto &[name, field] : {std::pair{"projectField", &SessionLook::project},
+                                          std::pair{"accountField", &SessionLook::account},
+                                          std::pair{"agentField", &SessionLook::agent},
+                                          std::pair{"machineField", &SessionLook::machine}})
+            QVERIFY(choose(name, field, Field::Always, Field::WhenDifferent, Field::Icon,
+                           Field::Hidden));
+        using Progress = SessionLook::Progress;
+        QVERIFY(choose("progress", &SessionLook::progress, Progress::Bar, Progress::Count,
+                       Progress::Hidden));
+        auto *most = dialog.findChild<QSpinBox *>("mostRepositories");
+        QVERIFY(!most->isEnabled()); // while there is no limit
+        using Repositories = SessionLook::Repositories;
+        QVERIFY(choose("repositories", &SessionLook::repositories, Repositories::All,
+                       Repositories::AtMost, Repositories::Hidden));
+        QVERIFY(most->isEnabled());
+        most->setValue(7);
+        expected.mostRepositories = 7;
         QVERIFY(is());
+        using Pulls = SessionLook::Pulls;
+        QVERIFY(choose("pulls", &SessionLook::pulls, Pulls::All, Pulls::Problems, Pulls::Hidden));
+        using Checks = SessionLook::Checks;
+        QVERIFY(choose("checks", &SessionLook::checks, Checks::Always, Checks::UnlessPassed,
+                       Checks::Hidden));
+        using Context = SessionLook::Context;
+        QVERIFY(choose("context", &SessionLook::context, Context::Bar, Context::Number,
+                       Context::From80, Context::Hidden));
+        using Spacing = SessionLook::Spacing;
+        QVERIFY(choose("spacing", &SessionLook::spacing, Spacing::Tight, Spacing::Medium,
+                       Spacing::Wide));
         const auto click = [&dialog](const char *name) {
             dialog.findChild<QCheckBox *>(name)->click();
         };
-        click("tasks");
-        expected.progress = SessionLook::Progress::Hidden;
-        QVERIFY(is());
         click("summaries");
         expected.summary = false;
         QVERIFY(is());
-        click("repositories");
-        expected.repositories = SessionLook::Repositories::Hidden;
+        click("workingTime");
+        expected.workingTime = false;
         QVERIFY(is());
-        click("pulls");
-        expected.pulls = SessionLook::Pulls::Hidden;
-        QVERIFY(is());
-        click("context");
-        expected.context = SessionLook::Context::Hidden;
-        QVERIFY(is());
-        click("times");
-        expected.times = false;
+        click("lastActivity");
+        expected.lastActivity = false;
         QVERIFY(is());
         click("highlightsLatest");
         expected.highlightsLatest = false;
@@ -351,6 +389,8 @@ private slots:
         QCOMPARE(dialog.findChild<QLineEdit *>("layoutName")->text(), "Work 2");
         QVERIFY(is());
         QVERIFY(dialog.findChild<QCheckBox *>("stripes")->isChecked());
+        QCOMPARE(most->value(), 7);
+        const int count = list->count();
         auto *name = dialog.findChild<QLineEdit *>("layoutName");
         name->selectAll();
         QTest::keyClicks(name, "Quiet");
@@ -362,9 +402,9 @@ private slots:
         button("addLayout")->click();
         expected = {};
         QVERIFY(is());
-        QCOMPARE(list->count(), 4);
+        QCOMPARE(list->count(), count + 1);
         button("deleteLayout")->click();
-        QCOMPARE(list->count(), 3);
+        QCOMPARE(list->count(), count);
         QCOMPARE(dialog.selected(), dialog.set().standard().id);
     }
 
@@ -383,14 +423,15 @@ private slots:
         const QList<QAction *> actions = layouts->actions();
         QCOMPARE(actions[0]->text(), "Default (Full)");
         QVERIFY(actions[0]->isChecked() && !actions[1]->isChecked());
-        QCOMPARE(actions[2]->text(), "Calm && quiet");
-        actions[2]->trigger();
+        const qsizetype last = qsizetype(set.layouts().size()); // after the default
+        QCOMPARE(actions[last]->text(), "Calm && quiet");
+        actions[last]->trigger();
         QCOMPARE(changed.count(), 1);
         QCOMPARE(panel->settings().value("layout").toString(), calm);
 
         QMenu again;
         panel->fillCellMenu(&again);
-        QVERIFY(again.findChild<QMenu *>("layouts")->actions()[2]->isChecked());
+        QVERIFY(again.findChild<QMenu *>("layouts")->actions()[last]->isChecked());
         inDialog("sessionLayoutsDialog", [](QWidget *dialog) {
             dialog->findChild<QPushButton *>("addLayout")->click();
             dialog->findChild<QDialogButtonBox *>()->button(QDialogButtonBox::Ok)->click();

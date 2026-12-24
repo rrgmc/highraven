@@ -1,6 +1,7 @@
 #pragma once
 
 #include "protocol/Session.h"
+#include "ui/data/SessionLook.h"
 #include "ui/data/SymbolLook.h"
 #include "ui/rows/RowDrawing.h"
 
@@ -23,21 +24,40 @@ public:
     // prompt, else the one that it worked in last, and those with a pull request that is not over.
     // The main checkout is not, while the session works in a worktree of it. Active leaves out the
     // pull requests that are old news: over for a day, or not known of for three, since the session
-    // last linked them. Places are those that it worked in, with nothing of their pull requests
-    // and checks.
-    enum class Repos { Active, All, Places };
+    // last linked them.
+    enum class Repos { Active, All };
+    // What shows of them. Without the healthy pull requests, or any, only the repositories that it
+    // works in have a line, and those with a problem while that shows.
+    struct RepoLook {
+        RepoLook(Repos repos = Repos::All) : which(repos) {} // implicit: all of what there is
+        explicit RepoLook(const SessionLook &look);
+
+        Repos which;
+        SessionLook::Pulls pulls = SessionLook::Pulls::All;
+        SessionLook::Checks checks = SessionLook::Checks::Always;
+        bool problemsFirst = false; // among the pull requests of a line
+    };
     // How many lines its repositories take.
-    static int repoLines(const Session &session, Repos which, Time now);
+    static int repoLines(const Session &session, const RepoLook &look, Time now);
+    // With at most so many lines: those that show, with the ones that have a problem first, and
+    // those that are only counted.
+    struct RepoPick {
+        std::vector<int> shown;
+        std::vector<int> rest;
+    };
+    static RepoPick pickRepos(const Session &session, const RepoLook &look, int most, Time now);
     // One of them: `shop · fix-login`, then each pull request's chip, its review, and the bar of
-    // its checks.
-    static void addRepoLine(RowLine &line, const Session &session, Repos which, int index,
-                            Time now);
+    // its checks. Then "+5 more" for the `rest`, which says so when one of them has a problem.
+    static void addRepoLine(RowLine &line, const Session &session, const RepoLook &look, int index,
+                            Time now, const std::vector<int> &rest = {});
 
     // Beside a title, in place of those lines: the chips of the pull requests that are not over, or
     // else of one that is, and "+2" for the others. Then the tags and commits whose checks run or
     // failed.
-    static void addPulls(RowLine &line, const Session &session, Time now);
-    static int pullsWidth(const Session &session, Time now, const RowStyle &style);
+    static void addPulls(RowLine &line, const Session &session, const RepoLook &look, Time now);
+    static bool hasPulls(const Session &session, const RepoLook &look, Time now);
+    static int pullsWidth(const Session &session, const RepoLook &look, Time now,
+                          const RowStyle &style);
 
     // What stands beside a title.
     struct Tag {
@@ -113,6 +133,8 @@ public:
     static QString aboutReport(const Session &session, Time now);
     // Of one that stopped before its list was done: how far it came.
     static std::optional<Tag> unfinishedTag(const Session &session, Time now);
+    // In place of the line of its progress: "4/6" or "~60%". None when it has no number.
+    static std::optional<Tag> progressTag(const Session &session, Time now);
     // "Updated 3 h ago": when the agent last changed its list. Empty when that is not known.
     static QString tasksAge(const Session &session, Time now);
     // "Its steps may end in about 20 min": Session::timeLeft(). Empty when it cannot tell.
@@ -131,6 +153,7 @@ public:
 
     // Amber from 80% of the window, red from 90%.
     static QColor contextColour(const Tokens &tokens);
+    static bool isContextHigh(const Session &session); // from 80%
     static QString checksToolTip(const Checks &checks, Time polledAt, Time now);
 };
 

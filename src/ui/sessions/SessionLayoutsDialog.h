@@ -7,6 +7,7 @@
 #include <functional>
 #include <vector>
 
+class QComboBox;
 class QLabel;
 class QLineEdit;
 class QListWidget;
@@ -37,13 +38,13 @@ public:
 private:
     void addCommands(QVBoxLayout *column);
     void addChoices();
-    // One of two values of a choice: with a switch, or with a box that names both.
-    template <typename Choice>
+    // A choice: a switch, or a box that names its values.
     void addSwitch(const QString &text, const QString &name, const QString &toolTip,
-                   Choice SessionLook::*choice, Choice on, Choice off);
+                   bool SessionLook::*choice);
     template <typename Choice>
-    void addBox(const QString &title, const QString &name, Choice SessionLook::*choice,
-                const std::vector<std::pair<QString, Choice>> &values);
+    QComboBox *addBox(const QString &title, const QString &name, Choice SessionLook::*choice,
+                      const std::vector<std::pair<QString, Choice>> &values);
+    void addMostRepositories(QComboBox *choice); // the number of its "At most"
     void change(const std::function<void(SessionLook &)> &how);
 
     QString titleOf(const SessionLayout &layout) const; // in the list

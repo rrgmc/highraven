@@ -9,6 +9,7 @@
 #include <QUrl>
 
 #include <algorithm>
+#include <functional>
 #include <limits>
 #include <map>
 #include <utility>
@@ -307,6 +308,56 @@ QStringList sessionsIn(const QMimeData *mime)
     return ids;
 }
 
+std::vector<GroupLevel> differingOf(const std::vector<SessionPointer> &sessions)
+{
+    std::vector<GroupLevel> differing;
+    for (const GroupLevel level : kPillLevels) {
+        const auto textOf = [level](const SessionPointer &known) {
+            return fieldOf(known->session, level).text;
+        };
+        if (std::ranges::adjacent_find(sessions, std::ranges::not_equal_to(), textOf) !=
+            sessions.end())
+            differing.push_back(level);
+    }
+    return differing;
+}
+
+SessionLook::Field choiceOf(const SessionLook &look, GroupLevel level)
+{
+    switch (level) {
+    case GroupLevel::Project:
+        return look.project;
+    case GroupLevel::Account:
+        return look.account;
+    case GroupLevel::Agent:
+        return look.agent;
+    case GroupLevel::Machine:
+        return look.machine;
+    case GroupLevel::Category:
+    case GroupLevel::Status:
+    case GroupLevel::State:
+        break; // these have badges
+    }
+    return SessionLook::Field::Always;
+}
+
+// Leaves the fields that the look shows.
+void takeFields(SessionRows &built, const SessionLook &look)
+{
+    using Field = SessionLook::Field;
+    const auto isHidden = [&](const SessionField &field) {
+        const Field choice = choiceOf(look, field.level);
+        return choice == Field::Hidden ||
+               (choice == Field::WhenDifferent &&
+                std::ranges::find(built.differing, field.level) == built.differing.end());
+    };
+    for (SessionRow &row : built.rows) {
+        std::erase_if(row.fields, isHidden);
+        for (SessionField &field : row.fields)
+            field.isIcon = choiceOf(look, field.level) == Field::Icon;
+    }
+}
+
 bool isPillLevel(GroupLevel level)
 {
     return std::ranges::find(kPillLevels, level) != kPillLevels.end();
@@ -351,7 +402,7 @@ SessionRows rowsOf(const QHash<QString, SessionPointer> &sessions, const Categor
                       Order{settings.needsInputFirst, settings.order, settings.isReversed(), now});
     Builder builder(settings, categories);
     builder.add(shown, 0, {}, std::nullopt);
-    return {std::move(builder.rows), int(shown.size()), needsInputCount};
+    return {std::move(builder.rows), int(shown.size()), needsInputCount, differingOf(shown)};
 }
 
 SessionListModel::SessionListModel(CollectorData &data, QObject *parent)
@@ -369,8 +420,8 @@ SessionListModel::SessionListModel(CollectorData &data, QObject *parent)
             m_settings.order == SessionOrder::Finish)
             refresh();
     });
+    takeLook();
     refresh();
-    refreshLook();
 }
 
 void SessionListModel::setSettings(const SessionListSettings &settings)
@@ -380,19 +431,29 @@ void SessionListModel::setSettings(const SessionListSettings &settings)
         m_archived.reset();
     else if (!m_archived)
         m_archived = m_data.needArchived();
+    const bool isNew = takeLook();
     refresh();
-    refreshLook();
+    if (isNew)
+        emit lookChanged();
 }
 
 void SessionListModel::refreshLook()
+{
+    if (!takeLook())
+        return;
+    refresh(); // the rows have the fields that show
+    emit lookChanged();
+}
+
+bool SessionListModel::takeLook()
 {
     SessionLook look = m_data.layouts().set().used(m_settings.layout).look;
     if (m_data.foldsBranches())
         look.repositories = SessionLook::Repositories::Hidden;
     if (look == m_look)
-        return;
+        return false;
     m_look = look;
-    emit lookChanged();
+    return true;
 }
 
 void SessionListModel::setOuterFilter(const SessionFilter &filter)
@@ -484,6 +545,7 @@ std::vector<SessionRow> SessionListModel::build()
 {
     SessionRows built = rowsOf(m_data.sessions(), m_data.categories(), settingsNow(),
                                m_data.search(), m_data.asOf());
+    takeFields(built, m_look);
     if (m_settings.groupColouring == GroupColouring::Each) {
         for (const SessionRow &row : built.rows) {
             // The others have a colour of their own already.

@@ -1007,9 +1007,10 @@ struct Pictures {
         take(window, "sessions-symbols-narrow");
         window.resize(1200, 760);
         take(window, "sessions-symbols");
-        testing::useLook(
-            panels.data,
-            {.state = Mark::Symbol, .context = SessionLook::Context::Hidden, .times = false});
+        testing::useLook(panels.data, {.state = Mark::Symbol,
+                                       .context = SessionLook::Context::Hidden,
+                                       .workingTime = false,
+                                       .lastActivity = false});
         take(window, "sessions-state-symbols-no-numbers");
         testing::useLook(panels.data, {});
         SessionDetails *details = panels.windows.open("claude:prices");

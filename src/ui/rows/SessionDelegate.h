@@ -6,6 +6,7 @@
 #include "ui/rows/SessionLines.h"
 
 #include <QFont>
+#include <QHash>
 
 #include <optional>
 #include <vector>
@@ -39,6 +40,7 @@ private:
                       const RowStyle &style) const;
     void arrangeSession(RowDrawing &drawing, const SessionRow &row, int width, bool isNarrow,
                         const RowStyle &style) const;
+    const std::vector<SessionLine> &linesOf(const SessionRow &row, bool isNarrow) const;
     // The status, the title, the pills and the numbers, on one line or two.
     void arrangeHead(RowLine line, std::optional<RowLine> second, SessionLine::Kind first,
                      const SessionRow &row, int width, bool isNarrow, const RowStyle &style) const;
@@ -58,6 +60,14 @@ private:
     const CollectorData &m_data;
     mutable std::optional<Widest> m_widest; // until the rows change
     mutable std::vector<bool> m_stripes;    // as long
+
+    // Of a session, so that its repositories are not put in order for each drawing.
+    struct Lines {
+        SessionPointer session;
+        bool isNarrow = false;
+        std::vector<SessionLine> lines;
+    };
+    mutable QHash<QString, Lines> m_lines; // until the rows, the look or the time change
 };
 
 } // namespace highraven

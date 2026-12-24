@@ -29,28 +29,51 @@ constexpr auto valuesOf(SessionLook::Title)
     return std::array{Named{Beside, "beside"_L1}, Named{Below, "below"_L1}};
 }
 
+constexpr auto valuesOf(SessionLook::Field)
+{
+    using enum SessionLook::Field;
+    return std::array{Named{Always, "always"_L1}, Named{WhenDifferent, "when_different"_L1},
+                      Named{Icon, "icon"_L1}, Named{Hidden, "hidden"_L1}};
+}
+
 constexpr auto valuesOf(SessionLook::Progress)
 {
     using enum SessionLook::Progress;
-    return std::array{Named{Bar, "bar"_L1}, Named{Hidden, "hidden"_L1}};
+    return std::array{Named{Bar, "bar"_L1}, Named{Count, "count"_L1}, Named{Hidden, "hidden"_L1}};
 }
 
 constexpr auto valuesOf(SessionLook::Repositories)
 {
     using enum SessionLook::Repositories;
-    return std::array{Named{All, "all"_L1}, Named{Hidden, "hidden"_L1}};
+    return std::array{Named{All, "all"_L1}, Named{AtMost, "at_most"_L1},
+                      Named{Hidden, "hidden"_L1}};
 }
 
 constexpr auto valuesOf(SessionLook::Pulls)
 {
     using enum SessionLook::Pulls;
-    return std::array{Named{All, "all"_L1}, Named{Hidden, "hidden"_L1}};
+    return std::array{Named{All, "all"_L1}, Named{Problems, "problems"_L1},
+                      Named{Hidden, "hidden"_L1}};
+}
+
+constexpr auto valuesOf(SessionLook::Checks)
+{
+    using enum SessionLook::Checks;
+    return std::array{Named{Always, "always"_L1}, Named{UnlessPassed, "unless_passed"_L1},
+                      Named{Hidden, "hidden"_L1}};
 }
 
 constexpr auto valuesOf(SessionLook::Context)
 {
     using enum SessionLook::Context;
-    return std::array{Named{Bar, "bar"_L1}, Named{Hidden, "hidden"_L1}};
+    return std::array{Named{Bar, "bar"_L1}, Named{Number, "number"_L1}, Named{From80, "from_80"_L1},
+                      Named{Hidden, "hidden"_L1}};
+}
+
+constexpr auto valuesOf(SessionLook::Spacing)
+{
+    using enum SessionLook::Spacing;
+    return std::array{Named{Tight, "tight"_L1}, Named{Medium, "medium"_L1}, Named{Wide, "wide"_L1}};
 }
 
 // Leaves the choice as it is when the text is none of them.
@@ -69,6 +92,12 @@ void read(const QJsonValue &json, bool &choice)
     choice = json.toBool(choice);
 }
 
+void read(const QJsonValue &json, int &choice)
+{
+    if (const int number = json.toInt(); number >= 1 && number <= SessionLook::kMostRepositories)
+        choice = number;
+}
+
 template <typename Choice>
 QJsonValue written(Choice choice)
 {
@@ -84,6 +113,11 @@ QJsonValue written(bool choice)
     return choice;
 }
 
+QJsonValue written(int choice)
+{
+    return choice;
+}
+
 // Every choice with its key, for reading and for writing.
 template <typename Look, typename Visit>
 void forEachChoice(Look &look, Visit visit)
@@ -91,21 +125,33 @@ void forEachChoice(Look &look, Visit visit)
     visit("state"_L1, look.state);
     visit("status"_L1, look.status);
     visit("title"_L1, look.title);
+    visit("project"_L1, look.project);
+    visit("account"_L1, look.account);
+    visit("agent"_L1, look.agent);
+    visit("machine"_L1, look.machine);
     visit("progress"_L1, look.progress);
     visit("summary"_L1, look.summary);
     visit("repositories"_L1, look.repositories);
+    visit("most_repositories"_L1, look.mostRepositories);
     visit("pulls"_L1, look.pulls);
+    visit("checks"_L1, look.checks);
     visit("context"_L1, look.context);
-    visit("times"_L1, look.times);
+    visit("working_time"_L1, look.workingTime);
+    visit("last_activity"_L1, look.lastActivity);
+    visit("spacing"_L1, look.spacing);
     visit("highlight_latest"_L1, look.highlightsLatest);
     visit("stripes"_L1, look.stripes);
 }
+
+// The first files had one choice for the working time and the last activity.
+constexpr QLatin1StringView kBothTimes{"times"};
 
 } // namespace
 
 SessionLook SessionLook::fromJson(const QJsonObject &json)
 {
     SessionLook look;
+    look.workingTime = look.lastActivity = json.value(kBothTimes).toBool(true);
     forEachChoice(look,
                   [&json](QLatin1StringView key, auto &choice) { read(json.value(key), choice); });
     return look;
@@ -114,6 +160,7 @@ SessionLook SessionLook::fromJson(const QJsonObject &json)
 QJsonObject SessionLook::toJson(const QJsonObject &stored) const
 {
     QJsonObject json = stored;
+    json.remove(kBothTimes);
     // What reads as the same choice stays: it can be a value of a newer version.
     const SessionLook before = fromJson(stored);
     QJsonObject same;
@@ -153,7 +200,7 @@ SessionLook lookOfSwitches(const QJsonObject &listSettings, const SessionLook &i
         look.pulls = SessionLook::Pulls::Hidden;
     if (!isOn("context"_L1, true))
         look.context = SessionLook::Context::Hidden;
-    look.times = isOn("times"_L1, look.times);
+    look.workingTime = look.lastActivity = isOn("times"_L1, true);
     look.highlightsLatest = isOn("highlight_latest"_L1, look.highlightsLatest);
     look.stripes = isOn("stripes"_L1, look.stripes);
     return look;

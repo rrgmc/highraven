@@ -289,9 +289,11 @@ private slots:
             QVERIFY(shows(true, true));
             useLook(live->data(), {.context = SessionLook::Context::Hidden});
             QVERIFY(shows(false, true));
-            useLook(live->data(), {.times = false});
+            useLook(live->data(), {.workingTime = false, .lastActivity = false});
             QVERIFY(shows(true, false));
-            useLook(live->data(), {.context = SessionLook::Context::Hidden, .times = false});
+            useLook(live->data(), {.context = SessionLook::Context::Hidden,
+                                   .workingTime = false,
+                                   .lastActivity = false});
             QVERIFY(shows(false, false));
         }
     }
