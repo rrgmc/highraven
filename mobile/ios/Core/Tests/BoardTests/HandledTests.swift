@@ -11,6 +11,8 @@ import Testing
     private let list: CollectorList
     private let home: FakeCollector
     private let laptop: FakeCollector
+    /// A busy computer can need more than the app gives a collector.
+    private let patient = Duration.seconds(60)
 
     init() async throws {
         list = CollectorList(file: folder.url.appending(path: "collectors.json"), tokens: MemoryTokens())
@@ -31,12 +33,12 @@ import Testing
     }
 
     @Test func tellsTheCollectorThatTheNoticeIsOf() async {
-        await list.tellCleared(7, of: laptop.fingerprint)
-        await list.tellOpened(SessionTarget("claude:1", of: laptop.fingerprint))
+        await list.tellCleared(7, of: laptop.fingerprint, limit: patient)
+        await list.tellOpened(SessionTarget("claude:1", of: laptop.fingerprint), limit: patient)
         #expect(laptop.handled == [#"{"notices":[7]}"#, #"{"session":"claude:1"}"#])
         #expect(home.asked.isEmpty)
         // A link names no collector, so it is of the one that shows.
-        await list.tellOpened(SessionTarget("claude:2", of: nil))
+        await list.tellOpened(SessionTarget("claude:2", of: nil), limit: patient)
         #expect(home.handled == [#"{"session":"claude:2"}"#])
         await end()
     }
@@ -46,14 +48,14 @@ import Testing
         await list.tellCleared(7, of: fingerprint("9"))  // not paired any more
         await list.tellOpened(SessionTarget("claude:1", of: fingerprint("9")))
         list.end(home.fingerprint, .removed)
-        await list.tellCleared(7, of: home.fingerprint)
+        await list.tellCleared(7, of: home.fingerprint, limit: patient)
         #expect(home.asked.isEmpty && laptop.asked.isEmpty)
         await end()
     }
 
     @Test func anOlderCollectorIsAskedOnce() async {
         home.refuses = refusal(403, "forbidden")
-        await list.tellCleared(7, of: home.fingerprint)
+        await list.tellCleared(7, of: home.fingerprint, limit: patient)
         #expect(home.asked.filter { $0 == "POST /notices/handled" }.count == 1)
         await end()
     }
