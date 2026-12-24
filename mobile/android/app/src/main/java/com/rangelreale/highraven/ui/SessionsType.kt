@@ -26,9 +26,12 @@ import com.rangelreale.highraven.meaning.Session
 import com.rangelreale.highraven.meaning.SessionListSettings
 import com.rangelreale.highraven.meaning.SessionOrder
 import com.rangelreale.highraven.meaning.View
+import com.rangelreale.highraven.meaning.archivedChoice
 import com.rangelreale.highraven.meaning.levelsAt
 import com.rangelreale.highraven.meaning.sessionListOf
+import com.rangelreale.highraven.meaning.withArchived
 import com.rangelreale.highraven.meaning.withLevel
+import com.rangelreale.highraven.meaning.withoutFilter
 import kotlinx.serialization.json.JsonObject
 
 /** The sessions, in groups: the desktop's session list. */
@@ -78,9 +81,14 @@ private fun SessionsForm(
     settings: SessionListSettings,
     onChange: ((SessionListSettings) -> SessionListSettings) -> Unit,
 ) = Column(Modifier.fillMaxSize()) {
-    val filters = filterTabs(state, settings.filter, { how -> onChange { it.copy(filter = how(it.filter)) } }) {
-        SwitchRow(stringResource(R.string.form_archived), settings.archived) { isOn -> onChange { it.copy(archived = isOn) } }
-    }
+    val filters = filterTabs(
+        state,
+        settings.filter,
+        { how -> onChange { it.copy(filter = how(it.filter)) } },
+        archived = settings.archivedChoice,
+        onArchived = { onChange { it.withArchived(it.archivedChoice.next) } },
+        onClear = { onChange { it.withoutFilter() } },
+    )
     val view = FormTab(R.string.form_view) {
         Column {
             GroupLevels(settings.group) { depth, level -> onChange { it.copy(group = withLevel(it.group, depth, level)) } }

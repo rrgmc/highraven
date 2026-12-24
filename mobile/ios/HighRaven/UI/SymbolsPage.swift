@@ -9,15 +9,15 @@ struct SymbolsPage: View {
     var body: some View {
         Form {
             Section {
-                Toggle("Show a session’s state as a coloured circle", isOn: choice(\.state))
-                Toggle("Show a session’s status as a coloured square", isOn: choice(\.status))
+                Toggle("Show a session’s agent state as a coloured circle", isOn: choice(\.state))
+                Toggle("Show a session’s work status as a coloured square", isOn: choice(\.status))
             } footer: {
                 Text(
                     "In the lists of Views, a coloured circle or square can take the place of a label such as Working "
                         + "or PR blocked. Some have the same colour. The details of a session always have the words.")
             }
         }
-        .navigationTitle("State and status")
+        .navigationTitle("Agent state and work status")
         .navigationBarTitleDisplayMode(.inline)
     }
 

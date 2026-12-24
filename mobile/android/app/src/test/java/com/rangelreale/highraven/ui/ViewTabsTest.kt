@@ -19,6 +19,7 @@ import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
@@ -209,7 +210,7 @@ class ViewTabsTest {
         val edit = tab("Third").can().getValue("Filter and groups")
         compose.runOnIdle { edit() }
         compose.onNodeWithText("Third").assertIsDisplayed()
-        compose.onNodeWithText("Show archived sessions").assertExists()
+        compose.onNodeWithText("Archived").assertExists()
     }
 
     @Test
@@ -275,7 +276,7 @@ class ViewTabsTest {
         show()
         compose.onNodeWithText("Change the filter…").performClick()
         compose.onNodeWithText("This shows 0 sessions").assertIsDisplayed()
-        formTab("State").assert(hasContentDescription("Filters by something here").not())
+        formTab("Agent and work").assert(hasContentDescription("Filters by something here").not())
         formTab("Project and machine").assert(hasContentDescription("Filters by something here")).performClick()
         val gone = compose.onNodeWithContentDescription("attic, which no session has now").performScrollTo()
         compose.onNodeWithText("With a broken outline", substring = true).assertExists()
@@ -290,21 +291,61 @@ class ViewTabsTest {
         row("desk").performClick()
         assertEquals(listOf("desk"), settings(0).filter.machine.exclude)
         compose.onNodeWithText("This shows 1 session").assertIsDisplayed()
-        formTab("State").performClick()
+        formTab("Agent and work").performClick()
         choose("Last active", "Last 4 h")
         assertEquals(4L, settings(0).filter.maxAge.toHours())
-        formTab("State").assert(hasContentDescription("Filters by something here"))
+        formTab("Agent and work").assert(hasContentDescription("Filters by something here"))
         row("Clear the filter").performClick()
         assertEquals(SessionFilter(), settings(0).filter)
         row("Clear the filter").assertIsNotEnabled()
     }
 
     @Test
+    fun theArchivedOnesAreAmongTheStates() {
+        val old = SampleBoard.connected.data.sessions.first().copy(id = "claude:old", isArchived = true)
+        board = board.copy(data = board.data.copy(archived = listOf(old)))
+        views = Views(listOf(flat("a", "Mine"), View("f", "Activity", View.ACTIVITY)))
+        show()
+        openForm()
+        fun says(choice: String, count: String, isMarked: Boolean = false) {
+            row("Archived").assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, choice))
+            compose.onNodeWithText("This shows $count").assertIsDisplayed()
+            val mark = hasContentDescription("Filters by something here")
+            formTab("Agent and work").assert(if (isMarked) mark else mark.not())
+            row("Clear the filter").let { if (isMarked) it.assertIsEnabled() else it.assertIsNotEnabled() }
+        }
+        compose.onNodeWithText("Agent state").assertExists()
+        compose.onNodeWithText("Work status").assertExists()
+        says("Left out", "3 sessions")
+        row("Archived").performClick()
+        says("Not filtered", "4 sessions")
+        row("Archived").performClick()
+        says("Shown", "1 session", isMarked = true)
+        assertEquals(SessionFilter(), settings(0).filter)
+        assertEquals(true to true, settings(0).archived to settings(0).onlyArchived)
+        row("Archived").performClick()
+        says("Left out", "3 sessions")
+
+        repeat(2) { row("Archived").performClick() }
+        row("Clear the filter").performClick()
+        says("Left out", "3 sessions")
+        // With the others they are no filter, so they stay.
+        row("Archived").performClick()
+        row("Error").performClick()
+        row("Clear the filter").performClick()
+        says("Not filtered", "4 sessions")
+
+        back()
+        tab("Activity").performClick()
+        compose.onNodeWithContentDescription("Filter and view").performClick()
+        compose.onNodeWithText("Agent state").assertExists()
+        compose.onAllNodesWithText("Archived").assertCountEquals(0)
+    }
+
+    @Test
     fun theGroupsTheOrderAndTheSwitchesAreThoseOfTheDesktop() {
         show()
         openForm()
-        row("Show archived sessions").assertIsOff().performClick()
-        assertTrue(settings(0).archived)
         formTab("View").performClick()
         choose("Group by", "Machine")
         assertEquals(listOf(GroupLevel.Machine), settings(0).group)
@@ -328,10 +369,10 @@ class ViewTabsTest {
         row("Needs input first").assertIsOn().performClick()
         assertEquals(false to SessionOrder.Finish, settings(0).needsInputFirst to settings(0).order)
 
-        choose("State as", "Coloured circle")
-        choose("Status as", "Label")
+        choose("Agent state as", "Coloured circle")
+        choose("Work status as", "Label")
         assertEquals(SymbolChoice(state = true, status = false), settings(0).symbols)
-        choose("State as", "As in the whole app (Label)")
+        choose("Agent state as", "As in the whole app (Label)")
         assertEquals(SymbolChoice(status = false), settings(0).symbols)
 
         val switches = listOf<Pair<String, (SessionListSettings) -> Boolean>>(
@@ -449,7 +490,7 @@ class ViewTabsTest {
         menu("By project", "Delete…")
         inDialog("Cancel").performClick()
         openForm()
-        row("Show archived sessions").performClick()
+        row("Archived").performClick()
         assertTrue(settings(0).archived)
         compose.onNodeWithText("This shows 3 sessions").assertIsDisplayed()
     }

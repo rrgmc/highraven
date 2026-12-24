@@ -31,7 +31,7 @@ struct CollectorsPage: View {
             }
             Section {
                 MoreLine("Notifications", about: permission?.words ?? "", action: notices)
-                MoreLine("State and status", about: "As labels or as coloured symbols in the lists", action: symbols)
+                MoreLine("Agent state and work status", about: "As labels or as coloured symbols in the lists", action: symbols)
             }
             Section {
                 MoreLine("Updates", about: updates, action: openUpdates)

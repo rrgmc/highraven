@@ -11,12 +11,14 @@ struct SessionsForm: View {
     @Environment(\.parts) private var parts
 
     var body: some View {
-        FilterForm(state: state, filter: $settings.filter, ownTitle: "View", chosen: start) {
+        FilterForm(
+            state: state, filter: $settings.filter, archived: $settings.archivedChoice, ownTitle: "View", chosen: start
+        ) {
             groups
             order
             Section {
-                symbol("State as", "Coloured circle", inAll: symbolLook.state, $settings.symbols.state)
-                symbol("Status as", "Coloured square", inAll: symbolLook.status, $settings.symbols.status)
+                symbol("Agent state as", "Coloured circle", inAll: symbolLook.state, $settings.symbols.state)
+                symbol("Work status as", "Coloured square", inAll: symbolLook.status, $settings.symbols.status)
             }
             Section {
                 Toggle("Show the step a session works on", isOn: $settings.tasks)
@@ -26,8 +28,6 @@ struct SessionsForm: View {
                 Toggle("Show the context size", isOn: $settings.context)
                 Toggle("Show the last activity", isOn: $settings.times)
             }
-        } more: {
-            Toggle("Show archived sessions", isOn: $settings.archived)
         }
         .safeAreaInset(edge: .bottom, spacing: 0) { WhatShows(state: state, settings: settings) }
         .task(id: settings.archived) {
