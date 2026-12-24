@@ -1,0 +1,3 @@
+- manual: the number on the icon on a Samsung phone, set to numbers under Settings > Notifications > App icon badges, with the background service on. Look whether it counts the lasting notification, adds up the numbers, and follows as questions come, are answered and are wiped away.
+- android: whether the lasting notification of a running service moves between its two channels on a real device; Robolectric takes any change.
+- sanitizers: `LiveStream` got a new kind of change, `waiting`; look at `tst_livestream`.

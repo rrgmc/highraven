@@ -9,11 +9,15 @@ import android.content.pm.ServiceInfo
 import android.os.IBinder
 import com.rangelreale.highraven.HighRaven
 import com.rangelreale.highraven.R
+import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
 
 /**
@@ -25,10 +29,14 @@ class NoticeService : Service() {
     private val notices get() = (application as HighRaven).notices
     private var watch: NoticeWatch? = null
 
+    /** Whether the lasting notification is to stay. */
+    private var isGoingOn = false
+
     private val signals = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             when {
                 intent.action == DevicePower.WAKE -> watch?.woken()
+                intent.action == SystemNotices.GONE -> notices.system.lookAgain()
                 // The user turned the notifications off in the system's settings, so nobody would see any.
                 !notices.system.mayShow() -> stopSelf()
                 // Somebody is here, and the device is awake anyway.
@@ -58,7 +66,7 @@ class NoticeService : Service() {
     private fun goToForeground(): Boolean = try {
         startForeground(
             SystemNotices.LASTING,
-            notices.system.lasting(watch?.state?.value ?: WatchState.Starting),
+            notices.system.lasting(watch?.state?.value ?: WatchState.Starting, watch?.waiting?.value),
             ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE,
         )
         true
@@ -69,7 +77,10 @@ class NoticeService : Service() {
 
     private fun start() {
         // Not ACTION_USER_PRESENT, which comes from the system's UI: only an exported receiver gets it.
-        val filter = IntentFilter(DevicePower.WAKE).apply { addAction(Intent.ACTION_SCREEN_ON) }
+        val filter = IntentFilter(DevicePower.WAKE).apply {
+            addAction(Intent.ACTION_SCREEN_ON)
+            addAction(SystemNotices.GONE)
+        }
         registerReceiver(signals, filter, RECEIVER_NOT_EXPORTED)
         val watch = notices.newWatch(DevicePower(this)).also { this.watch = it }
         scope.launch {
@@ -78,23 +89,27 @@ class NoticeService : Service() {
             // This is first: a start by the system can come after it was turned off.
             combine(notices.memory.inBackground, watch.state) { isWanted, state -> isWanted to state }
                 .distinctUntilChanged()
-                .collect { (isWanted, state) -> tell(isWanted, state) }
+                .onEach { (isWanted, state) -> tell(isWanted, state) }
+                // Once it is quiet: what shows is not up to date at once after a change.
+                .combine(combine(watch.waiting, notices.system.changes) { heard, _ -> heard }) { (_, state), heard -> state to heard }
+                .collectLatest { (state, heard) ->
+                    delay(QUIET)
+                    if (isGoingOn) notices.system.changeLasting(state, heard)
+                }
         }
     }
 
     private fun tell(isWanted: Boolean, state: WatchState) {
         notices.watching.value = state
+        isGoingOn = isWanted && state != WatchState.NoCollector && state !is WatchState.NeedsPairing
         when {
-            !isWanted || state == WatchState.NoCollector -> stopSelf()
+            isGoingOn -> notices.system.takeBackStopped()
             // Nothing comes of this until the user pairs again, which starts it again.
-            state is WatchState.NeedsPairing -> {
+            isWanted && state is WatchState.NeedsPairing -> {
                 notices.system.tellStopped(notices.system.textOf(state))
                 stopSelf()
             }
-            else -> {
-                notices.system.takeBackStopped()
-                notices.system.changeLasting(state)
-            }
+            else -> stopSelf()
         }
     }
 
@@ -106,6 +121,7 @@ class NoticeService : Service() {
     }
 
     companion object {
+        private val QUIET = 300.milliseconds
         private const val TURN_OFF = "com.rangelreale.highraven.TURN_OFF"
 
         fun start(context: Context) = Intent(context, NoticeService::class.java)

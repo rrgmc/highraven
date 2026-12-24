@@ -99,6 +99,13 @@ public:
 
     // The most recently active first.
     QList<Session> sessions(bool withArchived);
+    // The IDs of the sessions that wait for me, in a fixed order. No archived ones.
+    struct WaitingSessions {
+        QStringList needInput; // those that the state needs_input is for
+        QStringList meanwhile; // asked something, and go on without the answer for now
+        bool operator==(const WaitingSessions &) const = default;
+    };
+    WaitingSessions waitingSessions();
     Session session(const QString &id);
     // By hand: each is a mark, with the time it was made (docs/one-app.md, "Sessions' marks").
     void setArchived(const QString &id, bool archived);

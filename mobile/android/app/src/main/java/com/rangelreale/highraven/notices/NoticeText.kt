@@ -5,6 +5,7 @@ import com.rangelreale.highraven.meaning.Session
 import com.rangelreale.highraven.meaning.SessionState
 import com.rangelreale.highraven.meaning.StatusKind
 import com.rangelreale.highraven.meaning.Texts
+import com.rangelreale.highraven.meaning.Waiting
 
 /**
  * A notice as text, as the desktop has it (docs/collector.md, "Notifications"):
@@ -50,6 +51,13 @@ fun isAboutPulls(kind: String): Boolean = when (kind) {
     "ci_failed", "pr_merged", "pr_blocked", "ready_to_merge", "all_merged", "not_landed" -> true
     else -> false
 }
+
+/** Whether it tells of a session that needs input. */
+fun isQuestion(kind: String): Boolean = kind == "needs_input" || kind == "may_need_input"
+
+/** Whether what a notice told of is over, by which sessions wait now. That says nothing of other kinds. */
+fun isSettled(kind: String, session: String, waiting: Waiting): Boolean =
+    isQuestion(kind) && session !in waiting.needInput && session !in waiting.meanwhile
 
 /**
  * Whether what a notice told of is over, by what the collector says of its [session] now: null for

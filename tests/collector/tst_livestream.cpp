@@ -186,6 +186,7 @@ private slots:
     void tellsAWatcherOnlyNotices();
     void tellsAViewerWhatItMayRead();
     void givesTheNoticesAlone();
+    void tellsAViewerWhoWaits();
     void holdsBackAViewersNotices();
     void startsAViewerBeforeWhatIsUndecided();
     void goesOnForAViewerWhenItIsTurnedOff();
@@ -504,6 +505,7 @@ void LiveStreamTest::givesTheNoticesAlone()
     Reader phone(server, {}, kViewerToken, only);
     const Reader ui(server, {}, kToken, only); // any token that may read them
     QTRY_VERIFY(phone.count("reset") == 1 && ui.count("reset") == 1);
+    QTRY_COMPARE(phone.count("waiting"), 1); // tellsAViewerWhoWaits()
     server.board->apply({s.turn(kNoon)});
     server.board->addCategory(u"Work"_s, {});
     server.board->tellForgeTroubles();
@@ -511,7 +513,7 @@ void LiveStreamTest::givesTheNoticesAlone()
     const Notice first = server.board->addNotice(aNotice(kNoon));
     for (const Reader *reader : {&std::as_const(phone), &ui}) {
         QTRY_COMPARE(reader->count("notice"), 1);
-        QCOMPARE(reader->messages().size(), 2);
+        QCOMPARE(reader->messages().size(), reader == &ui ? 2 : 3);
         QCOMPARE(reader->messages().last().data, first.toJson());
         QCOMPARE(reader->messages().last().id, QByteArray::number(first.id));
     }
@@ -523,7 +525,7 @@ void LiveStreamTest::givesTheNoticesAlone()
     for (const QString &query : {only, QString()}) {
         const Reader again(server, QByteArray::number(first.id), kViewerToken, query);
         QTRY_COMPARE(again.count("notice"), 1);
-        QCOMPARE(again.messages().last().data, missed.toJson());
+        QCOMPARE(again.messages().at(1).data, missed.toJson());
     }
 
     // Nothing else can be asked for alone, and a secondary's collector gets no notices this way.
@@ -538,6 +540,57 @@ void LiveStreamTest::givesTheNoticesAlone()
         QCOMPARE(refused.reply().attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt(),
                  status);
     }
+}
+
+// `waiting`, for the number on the icon of an app in the background.
+void LiveStreamTest::tellsAViewerWhoWaits()
+{
+    TestServer server(kQuick);
+    addViewer(server);
+    Script asks(u"asks"_s), other(u"other"_s), goesOn(u"goes-on"_s);
+    server.board->apply({asks.turn(kNoon), asks.ask(kNoon + 1s, u"Which one?"_s)});
+    const Reader phone(server, {}, kViewerToken, u"?only=notices"_s);
+    const Reader open(server, {}, kViewerToken); // it sees the sessions themselves
+    const Reader watcher(server, {}, kWatcherToken);
+    const auto last = [&phone](QLatin1StringView which) {
+        QStringList ids;
+        const QJsonArray all = phone.messages().last().data[which].toArray();
+        for (const QJsonValue &id : all)
+            ids.append(id.toString());
+        return ids;
+    };
+    QTRY_COMPARE(phone.count("waiting"), 1);
+    QTRY_VERIFY(open.count("reset") == 1 && watcher.count("reset") == 1);
+    QCOMPARE(phone.messages().first().event, QByteArray("reset"));
+    QCOMPARE(last("sessions"_L1), QStringList{asks.key()});
+    QCOMPARE(last("meanwhile"_L1), QStringList());
+
+    // Not for what changes nothing of it.
+    server.board->apply({other.turn(kNoon + 2s)});
+    QTRY_COMPARE(open.stateOf(other.key()), u"working"_s);
+    server.board->apply({other.ask(kNoon + 3s, u"And here?"_s)});
+    QTRY_COMPARE(phone.count("waiting"), 2);
+    QCOMPARE(last("sessions"_L1), (QStringList{asks.key(), other.key()}));
+
+    // Answered, archived, and one that asks while its subagent works.
+    server.board->apply({asks.turn(kNoon + 4s)});
+    QTRY_COMPARE(last("sessions"_L1), QStringList{other.key()});
+    server.board->setArchived(other.key(), true);
+    QTRY_COMPARE(last("sessions"_L1), QStringList());
+    server.board->apply({goesOn.turn(kNoon + 5s),
+                         goesOn.subagent(EventType::SubagentStart, kNoon + 6s, u"a1"_s),
+                         goesOn.questionMeanwhile(kNoon + 7s, u"Later?"_s)});
+    QTRY_COMPARE(last("meanwhile"_L1), QStringList{goesOn.key()});
+    QCOMPARE(last("sessions"_L1), QStringList());
+    QCOMPARE(open.count("waiting") + watcher.count("waiting"), 0);
+
+    // Its notice comes first, so that this tells whether it is over.
+    const Notice read = server.board->addNotice(aNotice(kNoon));
+    server.board->addNotice(aNotice(kNoon));
+    const Reader later(server, QByteArray::number(read.id), kViewerToken, u"?only=notices"_s);
+    QTRY_COMPARE(later.count("waiting"), 1);
+    QCOMPARE(later.count("notice"), 1);
+    QCOMPARE(later.messages().last().event, QByteArray("waiting"));
 }
 
 namespace

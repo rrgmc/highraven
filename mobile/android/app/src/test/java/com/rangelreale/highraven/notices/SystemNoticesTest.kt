@@ -2,6 +2,7 @@ package com.rangelreale.highraven.notices
 
 import android.app.Application
 import android.app.Notification
+import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
@@ -10,7 +11,9 @@ import com.rangelreale.highraven.MainActivity
 import com.rangelreale.highraven.SessionTarget
 import com.rangelreale.highraven.meaning.Fingerprint
 import com.rangelreale.highraven.meaning.Notice
+import com.rangelreale.highraven.meaning.Waiting
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -73,6 +76,40 @@ class SystemNoticesTest {
         assertEquals(listOf(SessionTarget("claude:1", laptop.text)), tapped())
     }
 
+    /** What a launcher makes of the notifications: at least one for each that may count. */
+    private fun numberOnTheIcon(): Int = manager.activeNotifications.map { it.notification }
+        .filter { manager.getNotificationChannel(it.channelId).canShowBadge() }.sumOf { maxOf(1, it.number) }
+
+    @Test
+    fun theIconCountsEachSessionThatNeedsInputOnce() {
+        val connected = WatchState.Connected("Home")
+        fun number(vararg sessions: String): Int {
+            notices.changeLasting(connected, NoticeWatch.Heard(home, Waiting(sessions.toSet())))
+            return numberOnTheIcon()
+        }
+        notices.changeLasting(connected, null)
+        assertEquals(0, numberOnTheIcon())
+        assertEquals(0, number())
+        assertEquals(3, number("claude:1", "claude:2", "claude:3")) // none has a notification
+        notices.show(home, notice("claude:1"))
+        assertEquals(3, number("claude:1", "claude:2", "claude:3"))
+        assertEquals(1, number("claude:1"))
+        // Neither a pull request, nor the same session of another collector.
+        notices.show(home, notice("claude:2").copy(kind = "ci_failed"))
+        assertEquals(2, number("claude:1", "claude:2"))
+        manager.cancelAll() // as the user wipes them away
+        assertEquals(2, number("claude:1", "claude:2"))
+    }
+
+    @Test
+    fun whoWaitsNoMoreNeedsNoNotification() {
+        val waiting = Waiting(setOf("claude:1"), setOf("claude:2"))
+        assertFalse(isSettled("needs_input", "claude:1", waiting))
+        assertFalse(isSettled("may_need_input", "claude:2", waiting))
+        assertTrue(isSettled("needs_input", "claude:3", waiting))
+        for (kind in listOf("error", "ci_failed", "all_merged")) assertFalse(kind, isSettled(kind, "claude:3", waiting))
+    }
+
     @Test
     fun anIntentOfAnotherAppIsOnlyAWish() {
         fun link(text: String) = MainActivity.targetOf(Intent(Intent.ACTION_VIEW, Uri.parse(text)))
@@ -83,5 +120,28 @@ class SystemNoticesTest {
         assertNull(session(""))
         assertNull(session("claude:\n1"))
         assertNull(session("x".repeat(501)))
+    }
+}
+
+/** The first start of a version whose pull requests have a new channel. */
+@RunWith(RobolectricTestRunner::class)
+@Config(application = Application::class)
+class PullsChannelTest {
+    private val manager get() = RuntimeEnvironment.getApplication().getSystemService(NotificationManager::class.java)
+    private val notices by lazy { SystemNotices(RuntimeEnvironment.getApplication()) }
+
+    @Test
+    fun theOldChannelOfThePullsLeavesWhatTheUserSet() {
+        manager.createNotificationChannel(
+            NotificationChannel("pulls", "Old", NotificationManager.IMPORTANCE_HIGH).apply { enableVibration(true) },
+        )
+        repeat(2) { // each start of the app
+            notices.makeChannels()
+            assertNull(manager.getNotificationChannel("pulls"))
+            val pulls = manager.getNotificationChannel("pull_requests")
+            assertEquals(NotificationManager.IMPORTANCE_HIGH, pulls.importance)
+            assertTrue(pulls.shouldVibrate())
+            assertFalse(pulls.canShowBadge())
+        }
     }
 }

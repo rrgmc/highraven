@@ -551,6 +551,12 @@
     <string name="channel_waits_about">A session asks something, has an error, or may be stuck.</string>
     <string name="channel_pulls">Pull requests</string>
     <string name="channel_pulls_about">A pull request of a session is blocked, ready to merge or merged.</string>
+    <string name="channel_count">Number on the icon</string>
+    <string name="channel_count_about">The connection in the background, while sessions need input that have no notification of their own. The number on the app’s icon counts them too. Without a sound.</string>
+    <plurals name="service_need_input">
+        <item quantity="one">%d session needs input</item>
+        <item quantity="other">%d sessions need input</item>
+    </plurals>
     <string name="channel_service">Connection in the background</string>
     <string name="channel_service_about">Shows that High Raven listens while it is closed. Without a sound.</string>
     <string name="notice_hidden">News of a session</string>
@@ -578,6 +584,7 @@
     <string name="notices_text">Your collector decides what is worth a notification. High Raven shows it while it is open.</string>
     <string name="notices_background">Also while it is closed</string>
     <string name="notices_background_text">High Raven then keeps a connection to your collector at all times, also after a restart of this device. Android shows a lasting notification while it does. It costs some battery, and how much has not been measured over a whole night yet.</string>
+    <string name="notices_background_number">The app’s icon then counts the sessions that need input, where your launcher shows a number. Some show only a dot, or want the number turned on in the system’s settings.</string>
     <string name="notices_background_limits">Some devices end it to save battery. The lasting notification is gone then, and nothing comes until you open High Raven. If that happens, set its battery use to unrestricted in the settings.</string>
     <string name="notices_background_away">Away from home it needs a way to your collector, such as a private network. If you use ntfy for the same notifications, turn one of the two off.</string>
     <string name="notices_not_running">It is not running now.</string>

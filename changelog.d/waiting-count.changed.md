@@ -1,0 +1,2 @@
+- On Android, the notification of a question also goes away while the app is closed, once the question was answered.
+- On Android, notifications about pull requests no longer count in the number on the app's icon.
