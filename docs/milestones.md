@@ -307,17 +307,19 @@ Native viewers for Android and iOS. The design and its steps, V0 to V5, are in [
 How much of each account's plan is used, and when each limit starts again, beside the sessions that use it. A proposal, to design when its turn comes:
 
 - **Claude:** the watcher asks `claude -p "/usage"` for each config folder that has our hooks ([what it answers](claude-code.md#the-plans-limits)). It costs no tokens, but takes seconds, so it runs in the background, on a timer and only while that account has sessions. The answer is text for people: what cannot be read is shown as unknown, never as 0 or as the last value.
-- **Codex:** the limits are in the [transcript](codex.md#tokens) that the watcher reads already, so they are as old as the last reply.
+- **Codex:** the limits are in the [transcript](codex.md#tokens) that the watcher reads already, so they are as old as the last reply. When no session of Codex runs, the newest session files on disk still have the last reading.
+- **Antigravity:** its command line answers `agy usage --json`, with groups of models that each have a 5-hour and a weekly limit, what is left of it and when it starts again. Not tried here: it is what [Coral](https://github.com/subgentic/coral/blob/main/coral-go/internal/quota/agy.go) reads (December 2026). By its notes each call asks Antigravity's servers, so it reads every 5 minutes at most, and a limit of which nothing is used can come without a time.
 - **Other agents** show nothing until their adapter finds a source.
 - **Neutral, like the events:** a reading has the agent, the account, the time it was taken, and a list of limits, each with a name, the percentage used and when it starts again. Agents and plans differ in how many limits they have and how long those last, so none is built in.
+- **An old reading is never shown as the present one.** Once a limit's time to start again has passed, its percentage belongs to the time before, and is left out. A reading older than 30 minutes is marked as old. Both are Coral's rules.
 - **What leaves the machine** is that and nothing else. Claude's answer also names skills, subagents, plugins and MCP servers: those stay. The list in [Security and privacy](design.md#security-and-privacy) changes with it.
 - **One account on several machines** is one entry, with the newest reading. [The account's ID](watcher.md#accounts) says that it is the same one, for Claude.
 - **The UI:** a panel with a bar for each limit, when it starts again, and the age of the reading.
 - **Not the saved login.** Asking Anthropic directly with Claude Code's own token is ruled out: its [terms](https://code.claude.com/docs/en/legal-and-compliance) do not let other programs handle those credentials.
 
-To check first: an account with a 5-hour limit, a second config folder, an API key instead of a plan, macOS, how the text changes with the system's language, and that the call leaves no session behind.
+To check first: what `agy usage --json` answers, an account with a 5-hour limit, a second config folder, an API key instead of a plan, macOS, how the text changes with the system's language, and that the call leaves no session behind.
 
-Later, perhaps: a notice when a limit is nearly used up.
+Later, perhaps: a notice when a limit is nearly used up, and [one when it is over](ideas.md#a-notice-when-a-limit-is-over).
 
 ## M14 One app
 
