@@ -101,19 +101,21 @@ private struct MinutesRow: View {
     var body: some View {
         let isWrong = typed != minutes && HoursCount.minutes(typed, most: most) == nil
         VStack(alignment: .leading, spacing: 4) {
-            HStack(spacing: 8) {
+            Beside {
                 Text(title).frame(maxWidth: .infinity, alignment: .leading).accessibilityHidden(true)
-                TextField("0", text: $typed)
-                    .keyboardType(.numberPad)
-                    .multilineTextAlignment(.trailing)
-                    .textFieldStyle(.roundedBorder)
-                    .frame(width: room)
-                    .focused(field, equals: own)
-                    .accessibilityLabel("\(title), in minutes")
-                Text("min").foregroundStyle(.secondary).accessibilityHidden(true)
+                HStack(spacing: 8) {
+                    TextField("0", text: $typed)
+                        .keyboardType(.numberPad)
+                        .multilineTextAlignment(.trailing)
+                        .textFieldStyle(.roundedBorder)
+                        .frame(width: room)
+                        .focused(field, equals: own)
+                        .accessibilityLabel("\(title), in minutes")
+                    Text("min").foregroundStyle(.secondary).fixedSize().accessibilityHidden(true)
+                }
             }
             if isWrong {
-                Text("A whole number from 0 to \(most)").font(.footnote).foregroundStyle(.red)
+                Text(verbatim: "A whole number from 0 to \(most)").font(.footnote).foregroundStyle(.red)
             } else if let zero, minutes == "0" {
                 Text(zero).quiet()
             }
@@ -153,3 +155,7 @@ private struct WhatCounts: View {
         }
     }
 }
+
+#if DEBUG
+    #Preview("Form") { Sample.hoursForm.view }
+#endif

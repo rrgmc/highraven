@@ -61,8 +61,8 @@
             case .unknownView:
                 shell(SampleBoard.busy) {
                     $0.look.place = .views
-                    $0.look.view = "x"
                     $0.viewDesk.change { $0.add(SavedView(id: "x", name: "Later", type: "later")) }
+                    $0.look.view = "x"
                 }
             case .manyViews: views { $0.show("4") }
             case .form: views { $0.openForm("4") }

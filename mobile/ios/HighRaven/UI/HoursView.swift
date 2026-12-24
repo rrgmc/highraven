@@ -126,7 +126,7 @@ private struct AboveHours: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: 8) {
+            Beside {
                 VStack(alignment: .leading, spacing: 2) {
                     if let day {
                         Text(totalText(day, settings.count)).font(.subheadline.weight(.semibold))
@@ -291,10 +291,14 @@ private struct HourHeading: View {
         Button(action: fold) {
             VStack(alignment: .leading, spacing: 4) {
                 HStack(spacing: 8) {
-                    Text(span).font(.headline).accessibilityLabel(spoken)
-                    if hour.isCurrent { Text("now").quiet() }
-                    Spacer(minLength: 0)
-                    Text(Texts.duration(seconds: hour.counted)).font(.headline)
+                    Beside {
+                        HStack(alignment: .firstTextBaseline, spacing: 8) {
+                            Text(span).font(.headline).accessibilityLabel(spoken)
+                            if hour.isCurrent { Text("now").quiet() }
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        Text(Texts.duration(seconds: hour.counted)).font(.headline)
+                    }
                     Image(systemName: isUnfolded ? "chevron.up" : "chevron.down")
                         .font(.footnote.weight(.semibold))
                         .foregroundStyle(.secondary)
@@ -326,6 +330,8 @@ private struct HourHeading: View {
         }
         .buttonStyle(Tappable())
         .background(Color.primary.opacity(0.08))
+        // An hour without a session is followed by the next one at once.
+        .overlay(alignment: .bottom) { Divider() }
         .accessibilityAddTraits(.isHeader)
         .accessibilityHint(isUnfolded ? "Hides the times of its sessions" : "Shows the times of its sessions")
     }
@@ -341,7 +347,7 @@ private struct HourLine: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
-            HStack(alignment: .firstTextBaseline, spacing: 12) {
+            Beside(alignment: .firstTextBaseline, spacing: 12) {
                 Text(one.title.isEmpty ? "(no title)" : one.title)
                     .font(.subheadline.weight(.semibold))
                     .atMost(2)
@@ -369,3 +375,7 @@ private struct HourLine: View {
         .padding(.vertical, 8)
     }
 }
+
+#if DEBUG
+    #Preview("Hours") { Sample.hoursUnfolded.view }
+#endif

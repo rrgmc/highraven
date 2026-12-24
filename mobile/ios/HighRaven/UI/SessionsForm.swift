@@ -116,6 +116,9 @@ struct FormResult: View {
     var body: some View {
         Text(text)
             .font(.subheadline.weight(.medium))
+            // It takes its room from the form, so it stops growing with the text at some size.
+            .dynamicTypeSize(...DynamicTypeSize.accessibility2)
+            .multilineTextAlignment(.center)
             .frame(maxWidth: .infinity)
             .padding(.horizontal, 16)
             .padding(.vertical, 12)

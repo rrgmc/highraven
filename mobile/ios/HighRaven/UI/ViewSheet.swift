@@ -20,10 +20,11 @@ struct ViewSheet: View {
             }
             .navigationBarTitleDisplayMode(.inline)
         }
-        .presentationDetents(isForm ? [.large] : [.medium, .large])
+        .presentationDetents(isShort ? [.medium, .large] : [.large])
     }
 
-    private var isForm: Bool { if case .form = page.kind { true } else { false } }
+    /// A name alone. The types fill more than half of a phone.
+    private var isShort: Bool { if case .rename = page.kind { true } else { false } }
 
     private func form(_ type: ViewType, _ view: SavedView) -> some View {
         type.form(ShownView(state: parts.board.state, view: view, parts: parts))

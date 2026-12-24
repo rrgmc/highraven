@@ -145,18 +145,11 @@ private struct FeedLine: View {
     let settings: FeedSettings
     let onlyNotices: Bool
     let zone: TimeZone
-    @Environment(\.dynamicTypeSize) private var size
 
     var body: some View {
         let isGuess = entry.isInferred && (onlyNotices || entry.kind == .state)
         let tone = onlyNotices ? Tone(noticeKind: entry.detail) : Tone(entry)
-        // With the largest text sizes there is no room for the time beside the rest.
-        let isLarge = size.isAccessibilitySize
-        let layout =
-            isLarge
-            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
-            : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 10))
-        layout {
+        Beside(alignment: .firstTextBaseline, spacing: 10) {
             HStack(alignment: .firstTextBaseline, spacing: 10) {
                 Text(Texts.clock(entry.time, in: zone)).quiet().monospacedDigit()
                 Dot(tone.mark, isOutline: isGuess).asLetter()
@@ -301,3 +294,9 @@ private struct NothingInFeed: View {
         .modifier(WantsOlder(state: state, desk: desk))
     }
 }
+
+#if DEBUG
+    #Preview("Activity") { Sample.activity.view }
+
+    #Preview("Notifications") { Sample.notifications.view }
+#endif

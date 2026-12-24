@@ -37,6 +37,22 @@ struct Explanation: View {
     }
 }
 
+/// In a row, and with the largest text sizes, which leave no room for that, below each other.
+struct Beside<Content: View>: View {
+    var alignment = VerticalAlignment.center
+    var spacing = 8.0
+    @ViewBuilder var content: Content
+    @Environment(\.dynamicTypeSize) private var size
+
+    var body: some View {
+        let layout =
+            size.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+            : AnyLayout(HStackLayout(alignment: alignment, spacing: spacing))
+        layout { content }
+    }
+}
+
 /// A word about what is below it, or in place of it.
 struct Remark: View {
     let text: String
