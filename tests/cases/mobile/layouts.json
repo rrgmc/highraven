@@ -66,14 +66,14 @@
           "state": "symbol",
           "status": "symbol",
           "project": "when_different",
-          "account": "when_different",
-          "agent": "when_different",
+          "account": "hidden",
           "machine": "when_different",
           "progress": "count",
           "summary": false,
-          "repositories": "at_most",
-          "most_repositories": 2,
-          "checks": "unless_passed"
+          "repositories": "hidden",
+          "pulls": "problems",
+          "checks": "unless_passed",
+          "context": "from_80"
         }
       }
     },
