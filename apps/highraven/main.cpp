@@ -19,6 +19,7 @@
 #include "platform/notify/Notifier.h"
 #include "secure/Tls.h"
 #include "ui/MainWindow.h"
+#include "ui/SettledNotices.h"
 #include "ui/UpdateNotifier.h"
 #include "ui/data/CollectorData.h"
 #include "ui/data/PairedChoice.h"
@@ -176,6 +177,7 @@ int main(int argc, char *argv[])
     CollectorData data(choice);
     QObject::connect(&data, &CollectorData::looksChanged, &data,
                      [&data, looks] { *looks = data.looks(); });
+    const SettledNotices settled(data, notices);
     SessionWindows sessions(data);
     PanelRegistry registry;
     addDataPanels(registry, {data, sessions});

@@ -87,16 +87,16 @@ public:
         [m_delegate forget]; // a click may be on its way
     }
 
-    bool show(const Notice &notice, QString *) override
+    bool show(const Notice &notice, const QString &name, QString *) override
     {
         UNMutableNotificationContent *content = [UNMutableNotificationContent new];
         content.title = noticeTitle(notice).toNSString();
         content.body = noticeBody(notice).toNSString();
         content.userInfo = @{@"session" : notice.sessionId.toNSString()};
-        NSString *name = NSUUID.UUID.UUIDString;
-        UNNotificationRequest *request = [UNNotificationRequest requestWithIdentifier:name
-                                                                              content:content
-                                                                              trigger:nil];
+        UNNotificationRequest *request =
+            [UNNotificationRequest requestWithIdentifier:name.toNSString()
+                                                 content:content
+                                                 trigger:nil];
         [UNUserNotificationCenter.currentNotificationCenter
             addNotificationRequest:request
              withCompletionHandler:^(NSError *error) {
@@ -105,6 +105,15 @@ public:
                               error.localizedDescription.UTF8String);
              }];
         return true;
+    }
+
+    void withdraw(const QStringList &names) override
+    {
+        NSMutableArray<NSString *> *all = [NSMutableArray new];
+        for (const QString &name : names)
+            [all addObject:name.toNSString()];
+        [UNUserNotificationCenter.currentNotificationCenter
+            removeDeliveredNotificationsWithIdentifiers:all];
     }
 
     // As of the last time: macOS answers later.

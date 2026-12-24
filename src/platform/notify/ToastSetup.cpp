@@ -3,6 +3,7 @@
 #include "platform/channel/SessionLink.h"
 #include "protocol/NoticeText.h"
 
+#include <QCryptographicHash>
 #include <QUrl>
 
 namespace highraven::toast
@@ -11,6 +12,7 @@ namespace highraven::toast
 using namespace Qt::StringLiterals;
 
 const QString kAppId = u"RangelReale.HighRaven"_s;
+const QString kGroup = u"notices"_s;
 
 namespace
 {
@@ -31,6 +33,12 @@ QString escaped(const QString &text)
 }
 
 } // namespace
+
+QString tag(const QString &name)
+{
+    const QByteArray hash = QCryptographicHash::hash(name.toUtf8(), QCryptographicHash::Sha256);
+    return QString::fromLatin1(hash.toHex().first(16));
+}
 
 bool registerApp(UserRegistry &registry, const QString &uiProgram, QString *error)
 {

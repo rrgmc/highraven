@@ -14,6 +14,12 @@ namespace toast
 
 // Our app ID, which names the notifications in the notification centre and in the settings.
 extern const QString kAppId;
+// The group of all our toasts, which Windows wants beside the tag to take one away.
+extern const QString kGroup;
+
+// What Windows knows a notification by: `name` can be longer than the 16 characters that every
+// Windows 10 takes.
+QString tag(const QString &name);
 
 // Registers the app ID, and the program that opens our addresses (SessionLink.h). To be done before
 // the first toast: Windows remembers the name from that one for good.

@@ -1,1 +1,0 @@
-- A session that stopped with an error says why, when its agent does: "5-hour limit, resets at 07:00", a sign-in that does not work, or a server that failed. It is in the list, the details window and the notification.

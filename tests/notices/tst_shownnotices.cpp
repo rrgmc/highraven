@@ -7,6 +7,7 @@
 #include "notices/Notices.h"
 #include "paired/CollectorWatch.h"
 #include "platform/core/PrivateWrite.h"
+#include "protocol/Session.h"
 #include "secure/TestTls.h"
 #include "support/AwayPort.h"
 #include "support/Wait.h"
@@ -65,6 +66,10 @@ private slots:
     void movesBackAfterASteadyMinute();
     void saysOnceThatTheMainOneIsAway();
     void tellsOfAClick();
+    void takesAwayWhatIsSettled();
+    void aNewerOneTakesTheOldOneAway();
+    void failedChecksThatNoStatusTellsOf();
+    void takesAwayThoseOfARemovedCollector();
     void saysWhatIsWrong();
     void aWrongTokenGetsNothing();
     void noticesOneThatNeverAnswers();
@@ -127,6 +132,8 @@ void ShownNoticesTest::init()
     m_paths = std::make_unique<AppPaths>(m_folder->path());
     m_known.clear();
     m_shown.list.clear();
+    m_shown.names.clear();
+    m_shown.withdrawn.clear();
     m_shown.setting = Notifier::Setting::On;
     m_shown.fails = false;
 }
@@ -356,9 +363,11 @@ void ShownNoticesTest::saysOnceThatTheMainOneIsAway()
     QTest::qWait(200);
     QCOMPARE(m_shown.titles().size(), 1);
 
-    // Again only after it has been back.
+    // Again only after it has been back, which settles it.
+    QCOMPARE(m_shown.stillThere(), QStringList{home});
     m_collectors[0] = serve(u"home"_s, port);
     QTRY_VERIFY_WITH_TIMEOUT(m_watch->main()->isAnswering(), 30000);
+    QTRY_COMPARE(m_shown.stillThere(), QStringList());
     QVERIFY(goes());
     *m_clock += 11s;
     m_watch->decide();
@@ -373,6 +382,88 @@ void ShownNoticesTest::tellsOfAClick()
     m_shown.click(u"claude:one"_s);
     QTRY_COMPARE(clicked.size(), 1);
     QCOMPARE(clicked.value(0).value(0).toString(), u"claude:one"_s);
+}
+
+// By what the collector of the notice says, and also after a restart.
+void ShownNoticesTest::takesAwayWhatIsSettled()
+{
+    addCollector(u"home"_s);
+    startAndWait();
+    QVERIFY(!m_notices->mayShowAny());
+    m_collectors[0]->board->addNotice(notice(u"one"_s, u"e1"_s));
+    m_collectors[0]->board->addNotice(notice(u"two"_s, u"e2"_s));
+    QTRY_COMPARE(m_shown.stillThere(), (QStringList{u"one"_s, u"two"_s}));
+    QVERIFY(m_notices->mayShowAny());
+    startAndWait();
+
+    Session waits;
+    waits.state = SessionState::NeedsInput;
+    Session works;
+    works.state = SessionState::Working;
+    const auto find = [&](const QString &id) { return id == "claude:one"_L1 ? &works : &waits; };
+    m_notices->settle(u"another collector"_s, find);
+    m_notices->settle(m_known[0].id.toString(), find);
+    QTRY_COMPARE(m_shown.stillThere(), QStringList{u"two"_s});
+    QCOMPARE(m_shown.withdrawn, QStringList{u"e1"_s});
+    // Archived, or gone.
+    m_notices->settle(m_known[0].id.toString(), [](const QString &) { return nullptr; });
+    QTRY_COMPARE(m_shown.stillThere(), QStringList());
+    QVERIFY(!m_notices->mayShowAny());
+}
+
+void ShownNoticesTest::aNewerOneTakesTheOldOneAway()
+{
+    addCollector(u"home"_s);
+    startAndWait();
+    Notice first = notice(u"one"_s, u"e1"_s);
+    Notice second = first;
+    second.title = u"one asks again"_s;
+    second.waitEventId = u"e2"_s;
+    Notice failed = first;
+    failed.kind = u"error"_s;
+    failed.title = u"one failed"_s;
+    failed.waitEventId = u"e3"_s;
+    for (const Notice &one : {first, notice(u"two"_s, u"e4"_s), second, failed})
+        m_collectors[0]->board->addNotice(one);
+    QTRY_COMPARE(m_shown.titles().size(), 4);
+    QTRY_COMPARE(m_shown.stillThere(),
+                 (QStringList{u"two"_s, u"one asks again"_s, u"one failed"_s}));
+}
+
+// Such as those of a tag: the status never says that they failed, so it cannot say that they pass.
+void ShownNoticesTest::failedChecksThatNoStatusTellsOf()
+{
+    addCollector(u"home"_s);
+    startAndWait();
+    Notice failed = notice(u"one"_s, u"e1"_s);
+    failed.kind = u"ci_failed"_s;
+    m_collectors[0]->board->addNotice(failed);
+    QTRY_COMPARE(m_shown.stillThere(), QStringList{u"one"_s});
+
+    Session session;
+    session.status.kind = SessionStatus::Kind::Working;
+    const QString home = m_known[0].id.toString();
+    const auto find = [&session](const QString &) { return &session; };
+    m_notices->settle(home, find);
+    QVERIFY(m_notices->mayShowAny());
+    session.status.kind = SessionStatus::Kind::PullBlocked;
+    m_notices->settle(home, find);
+    QVERIFY(m_notices->mayShowAny());
+    session.status.kind = SessionStatus::Kind::Working;
+    m_notices->settle(home, find);
+    QTRY_COMPARE(m_shown.stillThere(), QStringList());
+}
+
+void ShownNoticesTest::takesAwayThoseOfARemovedCollector()
+{
+    addCollector(u"home"_s);
+    addCollector(u"spare"_s);
+    startAndWait();
+    m_collectors[0]->board->addNotice(notice(u"one"_s, u"e1"_s));
+    QTRY_COMPARE(m_shown.stillThere(), QStringList{u"one"_s});
+    m_known.removeFirst();
+    pair();
+    QTRY_COMPARE(m_shown.stillThere(), QStringList());
 }
 
 void ShownNoticesTest::saysWhatIsWrong()

@@ -1,1 +1,0 @@
-- **Open in Claude** can go through another program for each account, such as one that runs several accounts of Claude's app. Set what to open in **Settings > App Links**. A session's menu then has both the custom link and the default one, and you choose which one a middle click opens (Windows and macOS).

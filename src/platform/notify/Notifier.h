@@ -3,6 +3,7 @@
 #include "protocol/Notice.h"
 
 #include <QString>
+#include <QStringList>
 
 #include <functional>
 #include <memory>
@@ -13,8 +14,8 @@ namespace highraven
 class AppPaths;
 
 // Shows notices the way the system does (docs/platforms.md, "Notifications"). Made in the main
-// thread before its event loop runs; show() and setting() are then called from one other thread,
-// since the system can take its time.
+// thread before its event loop runs; show(), withdraw() and setting() are then called from one
+// other thread, since the system can take its time.
 class Notifier
 {
 public:
@@ -31,8 +32,11 @@ public:
     virtual ~Notifier() = default;
 
     // The notice comes as it is, and is made into text here, at the last moment. On failure gives
-    // false and says why in `error`.
-    virtual bool show(const Notice &notice, QString *error) = 0;
+    // false and says why in `error`. `name` is for withdraw(), and of none that shows now.
+    virtual bool show(const Notice &notice, const QString &name, QString *error) = 0;
+    // Takes away those that still show, on the screen or in the system's list. Also those of an
+    // earlier run, but not on Linux.
+    virtual void withdraw(const QStringList &names) = 0;
     virtual Setting setting() = 0;
 
     // Called from any thread when the user clicks one. To be set before the event loop runs. Not

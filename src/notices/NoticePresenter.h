@@ -24,7 +24,10 @@ public:
     // Waits for the one that it is showing.
     ~NoticePresenter() override;
 
-    void show(const Notice &notice);
+    // `name` as in Notifier::show().
+    void show(const Notice &notice, const QString &name);
+    // After those that wait to be shown.
+    void withdraw(const QStringList &names);
     // What the user told the system, as of the last look. look() asks again.
     Notifier::Setting setting() const { return m_setting; }
     void look();

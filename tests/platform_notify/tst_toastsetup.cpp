@@ -42,6 +42,7 @@ private slots:
     void writesTheToast();
     void leavesOutWhatXmlCannotHold();
     void leavesOutWhatIsMissing();
+    void tagsAreShort();
     void testsShowNone();
 };
 
@@ -124,6 +125,14 @@ void ToastSetupTest::leavesOutWhatIsMissing()
     QVERIFY2(!text.contains("<image"_L1), qPrintable(text));
     QVERIFY2(!text.contains("attribution"_L1), qPrintable(text));
     QCOMPARE(text.count("<text>"_L1), 1);
+}
+
+void ToastSetupTest::tagsAreShort()
+{
+    const QString name = QString(64, u'a') + u"#1"_s;
+    QCOMPARE(toast::tag(name).size(), 16);
+    QCOMPARE(toast::tag(name), toast::tag(name));
+    QVERIFY(toast::tag(name) != toast::tag(QString(64, u'a') + u"#2"_s));
 }
 
 void ToastSetupTest::testsShowNone()

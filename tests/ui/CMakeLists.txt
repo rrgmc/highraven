@@ -59,6 +59,11 @@ if(HIGHRAVEN_SANITIZE) # many times slower, so its times say nothing
     target_compile_definitions(tst_manysessions PRIVATE HIGHRAVEN_SANITIZED)
 endif()
 
+# From the answer to a question to the notification that goes away.
+highraven_add_test(tst_settlednotices
+    SOURCES tst_settlednotices.cpp ../notices/FakeNotifier.h
+    LIBRARIES highraven_ui highraven_collector_core highraven_secure_test_support)
+
 # One file for each topic of the session list. A test of something new gets its own.
 foreach(test tst_applinks tst_detailsbeside tst_dockcounts tst_listcolours tst_paneldialogs tst_panelsettings tst_sessionpanel tst_sessionrows)
     highraven_add_test(${test}
