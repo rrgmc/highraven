@@ -18,11 +18,27 @@ public struct ListLook: Hashable, Sendable {
 }
 
 /// What is behind a row, besides the plain ones.
-public enum RowGround: Hashable, Sendable {
+public struct RowGround: Hashable, Sendable {
     /// One of every two.
-    case stripe
-    /// The session of its group that was active last.
-    case latest
+    public var isStriped: Bool
+    /// The session of its group that was active last. Its highlight goes before the stripe.
+    public var isLatest: Bool
+
+    public init(isStriped: Bool = false, isLatest: Bool = false) {
+        self.isStriped = isStriped
+        self.isLatest = isLatest
+    }
+}
+
+/// How the highlight of the last active session goes, as on the desktop (docs/design.md, "The colours of the
+/// rows"). In seconds.
+public enum Highlight {
+    /// After the last activity.
+    public static let stays = 15.0
+    public static let fades = 2.0
+
+    /// From 1, all of it, to 0, so long after the last activity.
+    public static func strength(at age: Double) -> Double { min(max(1 - (age - stays) / fades, 0), 1) }
 }
 
 extension [SessionList.Row] {
@@ -35,11 +51,13 @@ extension [SessionList.Row] {
         var grounds: [String: RowGround] = [:]
         var members: [Session] = []
         func endGroup() {
-            if look.stripes { for (at, one) in members.enumerated() where at % 2 == 1 { grounds[one.id] = .stripe } }
+            if look.stripes {
+                for (at, one) in members.enumerated() where at % 2 == 1 { grounds[one.id] = RowGround(isStriped: true) }
+            }
             if marksLatest, members.count > 1,
                 let latest = members.max(by: { $0.lastEventAt.orOldest < $1.lastEventAt.orOldest })
             {
-                grounds[latest.id] = .latest
+                grounds[latest.id, default: RowGround()].isLatest = true
             }
             members = []
         }

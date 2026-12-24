@@ -33,6 +33,7 @@
           "last_activity": true,
           "spacing": "tight",
           "highlight_latest": false,
+          "highlight_fades": true,
           "stripes": false
         },
         "written": {
@@ -52,6 +53,7 @@
           "last_activity": true,
           "spacing": "tight",
           "highlight_latest": false,
+          "highlight_fades": true,
           "stripes": false
         }
       }
@@ -962,6 +964,7 @@
                 "last_activity": false,
                 "spacing": "tight",
                 "highlight_latest": false,
+                "highlight_fades": true,
                 "stripes": false
               }
             }

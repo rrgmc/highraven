@@ -31,6 +31,8 @@ data class SessionLook(
     val spacing: Spacing = Spacing.Tight,
     /** The session of each group that was active last. */
     val highlightsLatest: Boolean = false,
+    /** Some seconds after its last activity: see [Highlight]. */
+    val highlightFades: Boolean = true,
     /** Every other row a little darker. */
     val stripes: Boolean = false,
 ) {
@@ -147,6 +149,7 @@ data class SessionLook(
             "last_activity" to JsonPrimitive(lastActivity),
             "spacing" to JsonPrimitive(spacing.wire),
             "highlight_latest" to JsonPrimitive(highlightsLatest),
+            "highlight_fades" to JsonPrimitive(highlightFades),
             "stripes" to JsonPrimitive(stripes),
         )
 
@@ -177,6 +180,7 @@ data class SessionLook(
                 lastActivity = json.flagOrNull("last_activity") ?: full.lastActivity,
                 spacing = named<Spacing>(json.text("spacing")) ?: full.spacing,
                 highlightsLatest = json.flagOrNull("highlight_latest") ?: full.highlightsLatest,
+                highlightFades = json.flagOrNull("highlight_fades") ?: full.highlightFades,
                 stripes = json.flagOrNull("stripes") ?: full.stripes,
             )
         }

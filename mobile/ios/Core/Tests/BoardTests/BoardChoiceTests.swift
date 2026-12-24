@@ -15,6 +15,21 @@ import Testing
         SavedViews(ids.map { SavedView(id: $0, name: $0, type: SavedView.sessions) })
     }
 
+    @Test func aPauseLastsUntilItIsEnded() {
+        func started() -> Instant? {
+            let settings = AppSettings(file: file)
+            settings.load()
+            return settings.pausedSince
+        }
+        let settings = AppSettings(file: file)
+        let noon = Instant(milliseconds: 1_796_126_400_000)
+        #expect(started() == nil)
+        #expect(settings.change(pausedSince: noon))
+        #expect(started() == noon)
+        settings.change(pausedSince: nil)
+        #expect(started() == nil)
+    }
+
     @Test func beginsWithTheFirstViews() {
         let choice = BoardChoice()
         #expect(!choice.isOn && !choice.keepsScreenOn)

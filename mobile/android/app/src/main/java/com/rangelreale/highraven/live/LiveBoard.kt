@@ -79,6 +79,8 @@ class LiveBoard(
     private val mayReach: (List<Address>) -> Boolean,
     private val timing: Timing = Timing(),
     private val clock: () -> Instant = Instant::now,
+    /** Since when the user has paused the app. Null while it is not paused. */
+    private val pausedSince: StateFlow<Instant?> = MutableStateFlow(null),
 ) : Board {
     data class Timing(
         /** Before the second try. It doubles with each. */
@@ -127,12 +129,12 @@ class LiveBoard(
         }
         scope.launch(oneByOne) {
             collectors.state
-                .combine(isLookedAt) { collectors, looks -> collectors to looks }
+                .combine(combine(isLookedAt, pausedSince, ::Pair)) { collectors, wish -> collectors to wish }
                 // Of the list, only the shown one matters to the connection.
-                .distinctUntilChanged { (old, oldLooks), (new, newLooks) ->
-                    old.shown == new.shown && old.isLoaded == new.isLoaded && oldLooks == newLooks
+                .distinctUntilChanged { (old, oldWish), (new, newWish) ->
+                    old.shown == new.shown && old.isLoaded == new.isLoaded && oldWish == newWish
                 }
-                .collectLatest { (collectors, looks) -> show(collectors, looks) }
+                .collectLatest { (collectors, wish) -> show(collectors, looks = wish.first, wish.second) }
         }
         scope.launch(oneByOne) {
             collectors.state.map { it.all.size > 1 }.distinctUntilChanged().collect { isOneOfSeveral ->
@@ -221,7 +223,7 @@ class LiveBoard(
         }
     }
 
-    private suspend fun show(collectors: Collectors, looks: Boolean) {
+    private suspend fun show(collectors: Collectors, looks: Boolean, paused: Instant?) {
         val shown = collectors.shown
         if (shown == null) {
             told.value = BoardState(isLoaded = collectors.isLoaded)
@@ -239,6 +241,7 @@ class LiveBoard(
             ended is Ended.Moved -> setLink(Link.Moved(ended.primary))
             ended is Ended.Removed -> setLink(Link.Removed)
             shown.token == null -> setLink(Link.KeyLost)
+            paused != null -> setLink(Link.Paused(paused))
             !looks -> setLink(Link.Closed)
             else -> Following(shown, shown.token).run()
         }
@@ -304,7 +307,8 @@ class LiveBoard(
             } finally {
                 withContext(NonCancellable) {
                     val wasLive = told.value.isLive
-                    pause(Link.Closed)
+                    // At once, not only after the goodbye.
+                    pause(pausedSince.value?.let(Link::Paused) ?: Link.Closed)
                     if (wasLive) follow(false, timing.goodbye)
                     client.close()
                 }

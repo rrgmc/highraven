@@ -97,8 +97,12 @@ internal fun SessionsView(
                         onPin = { onChange { it.withPinned(row.path, !row.isPinned) } },
                         onFoldAll = ::foldAll,
                     )
-                    is SessionList.SessionRow ->
-                        SessionRow(row.session, rowLook, now, { onOpen(row.session) }, ground = grounds[row.session.id])
+                    is SessionList.SessionRow -> {
+                        val ground = grounds[row.session.id]
+                        val fades = ground?.isLatest == true && look.highlightFades
+                        val highlight = if (fades) fadingHighlight(row.session.lastEventAt, now.takeUnless { state.isLive }) else null
+                        SessionRow(row.session, rowLook, now, { onOpen(row.session) }, ground = ground, highlight = { highlight?.value ?: 1f })
+                    }
                 }
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             }
@@ -211,6 +215,7 @@ internal class SampleLayouts : PreviewParameterProvider<SessionLook> {
         pulls = SessionLook.Pulls.Problems,
         spacing = SessionLook.Spacing.Wide,
         highlightsLatest = true,
+        highlightFades = false,
         stripes = true,
     )
 }

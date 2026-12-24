@@ -6,6 +6,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import com.rangelreale.highraven.meaning.Activity
 import com.rangelreale.highraven.meaning.ActivityKind
@@ -111,15 +112,18 @@ internal fun toneOf(entry: Activity): Tone = when (entry.kind) {
 
 /**
  * Behind a row, faint enough for the text and the badges on it, and see-through. The last active one has
- * the desktop's cyan (`kLatest` in src/ui/rows/SessionDelegate.cpp).
+ * the desktop's cyan (`kLatest` in src/ui/rows/SessionDelegate.cpp), as much of it as [strength] says.
  */
 @Composable
-internal fun Modifier.ground(ground: RowGround?): Modifier {
+internal fun Modifier.ground(ground: RowGround?, strength: () -> Float): Modifier {
+    if (ground == null) return this
     val isDark = isSystemInDarkTheme()
-    return when (ground) {
-        null -> this
-        RowGround.Stripe -> background(MaterialTheme.colorScheme.onSurface.copy(alpha = if (isDark) 0.06f else 0.04f))
-        RowGround.Latest -> background(Color(0xFF06B6D4).copy(alpha = if (isDark) 0.15f else 0.1f))
+    val stripe = MaterialTheme.colorScheme.onSurface.copy(alpha = if (isDark) 0.06f else 0.04f)
+    val latest = Color(0xFF06B6D4).copy(alpha = if (isDark) 0.09f else 0.06f)
+    return drawBehind {
+        val share = if (ground.isLatest) strength() else 0f
+        if (ground.isStriped) drawRect(stripe, alpha = 1 - share)
+        if (share > 0) drawRect(latest, alpha = share)
     }
 }
 

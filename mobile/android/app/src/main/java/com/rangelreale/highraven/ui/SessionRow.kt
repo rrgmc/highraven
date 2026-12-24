@@ -84,6 +84,8 @@ internal fun SessionRow(
     onOpen: (() -> Unit)?,
     modifier: Modifier = Modifier,
     ground: RowGround? = null,
+    /** How much of the highlight of the last active one shows, from 0 to 1. */
+    highlight: () -> Float = { 1f },
 ) {
     val isFaded = session.attention?.dimmed == true || session.isStale || session.state == SessionState.Ended
     val quiet = MaterialTheme.colorScheme.onSurfaceVariant
@@ -91,7 +93,7 @@ internal fun SessionRow(
     RowLines(
         modifier
             .fillMaxWidth()
-            .ground(ground)
+            .ground(ground, highlight)
             .then(if (onOpen == null) Modifier.semantics(mergeDescendants = true) {} else Modifier.clicks(sessionClicks(session, onOpen)))
             .edge(edgeOf(session))
             .padding(horizontal = 16.dp, vertical = look.spacing.padding),

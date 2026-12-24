@@ -16,7 +16,7 @@
         case hours, hoursUnfolded, hoursYesterday, hoursOffline, hoursForm
         case details, detailsBeside, tests, progress, turnFailed, merged, archived, gone, elsewhere, notThere, bright
         case archiving, undo, refusedChange, categories, pills, pill, icons
-        case notPaired, noAnswer, notAllowed, removed, moved
+        case paused, boardPaused, notPaired, noAnswer, notAllowed, removed, moved
         case collectors, pair, cameraRefused, offer, connecting, compare, confirmed, localNetwork, failed, paired
         case scan
         case layouts, layout, layoutBuiltIn, layoutDelete
@@ -123,6 +123,8 @@
                 }
             case .board: board(SampleBoard.busy)
             case .boardOld: board(Self.oldBoard)
+            case .paused: shell(SampleBoard.with(.paused(since: SampleBoard.now)))
+            case .boardPaused: board(SampleBoard.with(.paused(since: SampleBoard.now)))
             case .boardRemoved: board(SampleBoard.with(.removed))
             case .boardNothing:
                 board(BoardState(collector: SampleBoard.home, link: .connected, dataAt: .now, isLoaded: true))
