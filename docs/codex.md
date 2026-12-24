@@ -98,9 +98,25 @@ The watcher leaves the file to Codex, over `codex app-server` (0.179.0, Windows,
 - `input_tokens` **includes** the cached ones, which Claude's does not: take `cached_input_tokens` off.
 - **Count the differences of the total** (`total_token_usage`), since the same `token_count` can come twice. The file of a forked session begins with the total of the other one. After a compaction the last reply's counts are 0, with only `total_tokens`, a guess at what is left (all stand-in).
 - A subagent has a transcript of its own, in `agent_transcript_path`.
-- **The plan's limits** are beside the counts, in `rate_limits`: `primary` and `secondary`, each with `used_percent`, `window_minutes` and `resets_at` (seconds since 1970), and `plan_type`. Seen once, on a free plan: one window of 43,200 minutes (30 days), and `secondary` was null. Not read yet ([M13](milestones.md#m13-account-usage)).
+- **The plan's limits** are beside the counts, in `rate_limits`: `primary` and `secondary`, each with `used_percent`, `window_minutes` and `resets_at` (seconds since 1970), and `plan_type`. Seen once, on a free plan: one window of 43,200 minutes (30 days), and `secondary` was null. [The app server](#the-app-server) gives the same without a session.
 - The transcript also has `task_complete` and `turn_aborted`. After the app was closed in the middle of a turn it has neither.
 
 ## The app server
 
 `codex app-server` gives each session a status, with `waitingOnApproval` while an approval is open. It matched the hooks, and is not needed for them.
+
+**The plan's limits** come from its method `account/rateLimits/read` (0.179.0, macOS 27.3, signed in with ChatGPT on a free plan; the numbers here are invented):
+
+```jsonc
+{ "rateLimits": { … },              // one of those below, for older clients
+  "rateLimitsByLimitId": { "codex": {
+    "limitId": "codex", "limitName": null, "planType": "free",
+    "primary": { "usedPercent": 12, "windowDurationMins": 43200, "resetsAt": 1798900000 },
+    "secondary": null, … } },
+  "accountId": "…", … }
+```
+
+- It took 1.4 s with the start of the program, needs no session and starts none, and costs no tokens. No folder `sessions` was there before or after.
+- So it works where the transcripts have nothing: that computer had no session file of Codex at all.
+- By the schema that the program writes (`codex app-server generate-json-schema`), `resetsAt`, `windowDurationMins`, `limitName`, `primary` and `secondary` can be null, and `rateLimitsByLimitId` can hold several.
+- Not seen: a paid plan with a 5-hour and a weekly limit, an API key, and what it answers when nobody is signed in.
