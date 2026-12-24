@@ -6,7 +6,6 @@ import com.rangelreale.highraven.FakeStream
 import com.rangelreale.highraven.LIMIT
 import com.rangelreale.highraven.connection.NewlyPaired
 import com.rangelreale.highraven.connection.Token
-import com.rangelreale.highraven.meaning.Waiting
 import com.rangelreale.highraven.store.CollectorList
 import com.rangelreale.highraven.store.Ended
 import com.rangelreale.highraven.store.MemoryKeys
@@ -143,25 +142,11 @@ class NoticeWatchTest {
     }
 
     @Test
-    fun knowsWhoWaitsUntilAnotherCollectorIsShown() = test {
+    fun saysWhoWaits() = test {
         pair()
-        val watch = watch()
-        val stream = connected(watch)
-        assertEquals(null, watch.waiting.value) // an older collector never says it
-        stream.event("waiting", """{"sessions": ["claude:1", "claude:2"], "meanwhile": ["claude:3"]}""")
-        val heard = NoticeWatch.Heard(collector.fingerprint, Waiting(setOf("claude:1", "claude:2"), setOf("claude:3")))
-        watch.waiting.waitFor { it == heard }
-        assertEquals(listOf("${collector.fingerprint.text.take(4)}: [claude:1, claude:2]"), settled.toList())
+        connected(watch()).event("waiting", """{"sessions": ["claude:1", "claude:2"], "meanwhile": ["claude:3"]}""")
+        waitUntil("it was told") { settled.toList() == listOf("${collector.fingerprint.text.take(4)}: [claude:1, claude:2]") }
         waitUntil("the device may sleep again") { !power.isAwake }
-
-        // It stays while nobody answers, as nothing says that it is over.
-        stream.end()
-        connected(watch)
-        assertEquals(heard, watch.waiting.value)
-        val office = FakeCollector().also { closing += it }
-        pair(office)
-        list.show(office.fingerprint)
-        watch.waiting.waitFor { it == null }
     }
 
     @Test
@@ -298,6 +283,51 @@ class NoticeWatchTest {
         collector.refuses = null
         connected(watch)
         Unit
+    }
+
+    @Test
+    fun warnsOnceNobodyAnsweredForAsLongAsTheUserChose() = test {
+        pair()
+        val watch = watch()
+        val stream = connected(watch)
+        collector.refuses = refusal(503, "stopping")
+        stream.end()
+        slept.set(14.minutes)
+        watch.state.waitFor { it is WatchState.Away }
+        assertEquals(null, watch.silent.value)
+        slept.set(16.minutes)
+        val silence = checkNotNull(watch.silent.waitFor { it != null })
+        assertEquals("Home", silence.name)
+        val tries = power.alarms.size
+        waitUntil("it has tried again") { power.alarms.size > tries + 2 }
+        assertEquals(silence, watch.silent.value) // the same, so nothing shows anew
+        collector.refuses = null
+        connected(watch)
+        watch.silent.waitFor { it == null }
+        Unit
+    }
+
+    @Test
+    fun whoeverWantsNoWarningGetsNone() = test {
+        pair()
+        memory.setWarnAfter(null)
+        val watch = watch()
+        val stream = connected(watch)
+        collector.refuses = refusal(503, "stopping")
+        stream.end()
+        slept.set(5.hours)
+        watch.state.waitFor { it is WatchState.Away }
+        assertEquals(null, watch.silent.value)
+    }
+
+    @Test
+    fun theDeviceWakesInTimeForTheWarning() = test {
+        pair()
+        memory.setWarnAfter(5.minutes)
+        collector.refuses = refusal(403, "no") // which it tries again after the longest wait
+        watch(lastWait = 1.hours)
+        waitUntil("it waits") { power.alarms.isNotEmpty() }
+        assertTrue("${power.alarms}", power.alarms.first() in 4.minutes..5.minutes)
     }
 
     @Test

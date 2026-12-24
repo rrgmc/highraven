@@ -46,7 +46,15 @@ private enum class Over { Nothing, Collectors, Pair, Scan, Network, Session, Not
 
 /** Every screen, and the ways between them. */
 @Composable
-fun App(app: HighRaven, link: String?, onLinkTaken: () -> Unit, target: SessionTarget? = null, onTargetTaken: () -> Unit = {}) {
+fun App(
+    app: HighRaven,
+    link: String?,
+    onLinkTaken: () -> Unit,
+    target: SessionTarget? = null,
+    onTargetTaken: () -> Unit = {},
+    isNoticesAsked: Boolean = false,
+    onNoticesTaken: () -> Unit = {},
+) {
     val context = LocalContext.current
     val resources = LocalResources.current
     val activity = LocalActivity.current
@@ -104,6 +112,12 @@ fun App(app: HighRaven, link: String?, onLinkTaken: () -> Unit, target: SessionT
         opened = target
         over = Over.Session
         app.notices.opened(target)
+    }
+    LaunchedEffect(isNoticesAsked) {
+        if (!isNoticesAsked) return@LaunchedEffect
+        onNoticesTaken()
+        app.pairing.close()
+        over = Over.Notices
     }
     val shownTarget = opened.takeIf { over == Over.Session }
     LaunchedEffect(shownTarget) { if (shownTarget != null) app.session.open(shownTarget) else app.session.close() }
