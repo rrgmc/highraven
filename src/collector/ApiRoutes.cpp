@@ -16,6 +16,7 @@ const QList<ApiRoute> &apiRoutes()
         {"GET", u"/stream"_s, StreamReader},
         {"PUT", u"/following"_s, Viewer},
         {"GET", u"/notices"_s, NoticeReader},
+        {"POST", u"/notices/handled"_s, Viewer},
         {"POST", u"/notices/{id}/claim"_s, NoticeClaimer},
         {"GET", u"/activity"_s, Viewer},
         {"GET", u"/hours"_s, Viewer},
