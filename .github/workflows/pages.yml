@@ -1,0 +1,38 @@
+# The website, https://rrgmc.github.io/highraven/: site/ and the pictures of the README. It runs when a
+# promotion brings a change of them to master, and by hand: gh workflow run pages.yml --ref master.
+# It builds nothing and tests nothing, so it takes under a minute on a standard runner.
+name: Website
+
+on:
+  push:
+    branches: [master]
+    paths: [site/**, docs/images/**, scripts/site.sh, .github/workflows/pages.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One at a time, and never stop one halfway.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: sh scripts/site.sh _site
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: _site
+      - id: deploy
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
