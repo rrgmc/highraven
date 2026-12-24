@@ -28,7 +28,7 @@ The order of work for the first version of [the design](design.md). Tick a miles
 | [ ] | [M21 Sessions elsewhere](#m21-sessions-elsewhere) | M3, M6; optional, not planned |
 | [ ] | [M22 Keeping the screen on](#m22-keeping-the-screen-on) | M5 |
 | [x] | [M23 Session layouts](#m23-session-layouts) | M6 |
-| [ ] | [M24 Session layouts on phones and tablets](#m24-session-layouts-on-phones-and-tablets) | M12 (V3, V4), M23 |
+| [x] | [M24 Session layouts on phones and tablets](#m24-session-layouts-on-phones-and-tablets) | M12 (V3, V4), M23 |
 
 No milestone is tested on a Linux desktop ([decision](design.md#decisions)): there, code only has to build. The headless collector is tested on Linux, in a container.
 
