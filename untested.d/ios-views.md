@@ -1,7 +1,5 @@
-- ios: nobody looked at the tabs of the views, their menu, the pages for a new view and another name, or the form:
-  on an iPhone and an iPad, in light, dark and with the largest text. The app's tests only draw them. The samples
-  `manyViews`, `form`, `formPlace`, `formView`, `addView`, `renameView`, `deleteView`, `nothingInView` and
-  `unknownView` have them.
+- ios: nobody looked at the menu of a tab, nor at the second and third tab of the form in dark and with the largest
+  text. The samples `formPlace` and `formView` have those. The other pages were looked at in the simulator.
 - ios: a swipe to the next view (`SwipeWatch`), beside a list that scrolls, a long press on a row and a tab row that
   scrolls. No test makes one.
 - ios: in browse, dragging a view to another place, and turning the iPad with the form open.
