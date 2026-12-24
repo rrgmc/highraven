@@ -1,0 +1,2 @@
+- manual: on an Android phone, whether "Connected" stays away after a swipe while the connection breaks and comes back, whether the warning comes after the chosen time in deep sleep and goes again, and whether **Notification settings** opens the page.
+- ios: `FakeCollector.swift`, where two merged changes met. Run the tests of `mobile/ios/Core`.
