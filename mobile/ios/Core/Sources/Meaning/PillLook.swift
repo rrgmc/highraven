@@ -44,7 +44,6 @@ public enum PillField: String, CaseIterable, Sendable {
     case project
     case machine
     case account
-    /// Not in `Session.pillOwners`: no list can show it yet (docs/milestones.md, M24).
     case agent
 }
 
@@ -62,8 +61,10 @@ public struct PillOwner: Hashable, Sendable {
 extension Session {
     /// The pills whose looks can be changed here, in the order of the desktop.
     public var pillOwners: [PillOwner] {
-        [PillOwner(.project, project), PillOwner(.account, account), PillOwner(.machine, machine)]
-            .filter { !$0.name.isEmpty }
+        [
+            PillOwner(.project, project), PillOwner(.account, account), PillOwner(.agent, agent),
+            PillOwner(.machine, machine),
+        ].filter { !$0.name.isEmpty }
     }
 }
 
