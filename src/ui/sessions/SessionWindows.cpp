@@ -43,8 +43,12 @@ void SessionWindows::showNow()
 {
     m_wait.stop();
     const QString session = std::exchange(m_wanted, {});
-    if (session.isEmpty() || (m_selectInList && m_selectInList(session)))
+    if (session.isEmpty())
         return;
+    if (m_selectInList && m_selectInList(session)) {
+        emit m_data.sessionOpened(session);
+        return;
+    }
     // While the app is hidden, its window would have no menu bar and no icon in the Dock.
     desktop::setInDock(true);
     open(session);
@@ -52,6 +56,7 @@ void SessionWindows::showNow()
 
 SessionDetails *SessionWindows::open(const QString &session)
 {
+    emit m_data.sessionOpened(session);
     QPointer<SessionDetails> &window = m_windows[session];
     if (window) {
         desktop::showInFront(window);

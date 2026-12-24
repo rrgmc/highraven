@@ -12,6 +12,7 @@ struct Session;
 // A notification that this computer shows, as far as it has to be known again to take it away.
 struct ShownNotice {
     QString name;      // for the system: Notifier::show()
+    qint64 id = 0;     // the collector's; 0 for one of before 1.5, which did not keep it
     QString collector; // the fingerprint of the one that told of it
     QString sessionId;
     QString kind;

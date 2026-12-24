@@ -13,6 +13,8 @@ public enum StreamEvent: Hashable, Sendable {
     /// The tokens for GitHub and GitLab that the app has may be old.
     case forgeAccessChanged
     case noticed(Notice)
+    /// The IDs of notices that I acted on at some device, so that no other one needs to show them.
+    case noticesHandled(Set<Int>)
     /// This device has to be paired again: never try again with this token.
     case removed
     /// Another collector took this one's place: pair with it, and never try again with this token.
@@ -32,6 +34,7 @@ public enum StreamEvent: Hashable, Sendable {
             case "forges": read().map { .forgeTroublesChanged(ForgeTrouble.list(from: $0)) }
             case "forge_access": .forgeAccessChanged
             case "notice": read().map { .noticed(Notice(json: $0)) }
+            case "handled": read().map { .noticesHandled(Set($0.integers("notices"))) }
             case "removed": .removed
             // The stream has ended all the same.
             case "moved": .moved(to: read().flatMap { NamedCollector(json: $0.object("primary")) })

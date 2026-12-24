@@ -65,6 +65,9 @@
                 android:value="Keeps a connection to the user's own computer, which the user turns on, to show its notices of coding sessions that wait for an answer. There is no push service between the two." />
         </service>
         <receiver
+            android:name=".notices.NoticeCleared"
+            android:exported="false" />
+        <receiver
             android:name=".notices.StartWithDevice"
             android:exported="false">
             <intent-filter>

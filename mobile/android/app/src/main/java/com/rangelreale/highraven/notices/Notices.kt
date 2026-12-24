@@ -3,8 +3,11 @@ package com.rangelreale.highraven.notices
 import android.content.Context
 import android.os.SystemClock
 import com.rangelreale.highraven.R
+import com.rangelreale.highraven.SessionTarget
 import com.rangelreale.highraven.connection.Address
 import com.rangelreale.highraven.live.Board
+import com.rangelreale.highraven.live.CollectorNotice
+import com.rangelreale.highraven.live.HandledNotices
 import com.rangelreale.highraven.store.CollectorList
 import java.io.File
 import kotlin.time.Duration.Companion.milliseconds
@@ -39,6 +42,7 @@ class Notices(
     val system = SystemNotices(context)
     val memory = NoticeMemory(file)
     private val desk = NoticeDesk(memory, system::show)
+    private val handled = HandledWord(collectors, mayReach)
 
     /** What the service does. Null while it does not run. */
     val watching = MutableStateFlow<WatchState?>(null)
@@ -55,20 +59,25 @@ class Notices(
     fun follow() {
         scope.launch(Dispatchers.Default) {
             load()
-            board.notices.collect { desk.take(it.collector, it.notice) }
+            board.notices.collect { news ->
+                when (news) {
+                    is CollectorNotice -> desk.take(news.collector, news.notice)
+                    is HandledNotices -> system.withdrawHandled(news.collector, news.ids)
+                }
+            }
         }
         // What the board shows as over needs no notification. Without the board nothing says so.
         scope.launch(Dispatchers.Default) {
             board.state.filter { it.isLive }.conflate().collect { state ->
                 val sessions = state.data.sessions.associateBy { it.id }
-                system.withdraw { collector, session, kind ->
-                    collector == state.collector?.fingerprint?.text && isSettled(kind, sessions[session])
+                system.withdraw {
+                    it.collector == state.collector?.fingerprint?.text && isSettled(it.kind, sessions[it.session])
                 }
             }
         }
         scope.launch {
             collectors.state.filter { it.isLoaded }.map { it.all.map { one -> one.fingerprint.text } }.distinctUntilChanged()
-                .collect { paired -> system.withdraw { collector, _, _ -> collector !in paired } }
+                .collect { paired -> system.withdraw { it.collector !in paired } }
         }
         // A collector that was paired just now, or chosen in place of one that needs pairing.
         scope.launch { collectors.state.collect { if (isOpen) startIfWanted() } }
@@ -103,13 +112,31 @@ class Notices(
         }
     }
 
+    /** The user opened a session, from its notification or in the app. */
+    fun opened(target: SessionTarget) {
+        scope.launch { handled.opened(target.collector, target.sessionId) }
+    }
+
+    /** The user wiped a notification away. */
+    fun cleared(collector: String, id: Long, then: () -> Unit) {
+        system.lookAgain()
+        scope.launch {
+            try {
+                handled.cleared(collector, id)
+            } finally {
+                then()
+            }
+        }
+    }
+
     private var running: NoticeWatch? = null
 
     fun newWatch(power: Power) = NoticeWatch(
         collectors, memory, desk,
         settle = { from, waiting ->
-            system.withdraw { collector, session, kind -> collector == from.text && isSettled(kind, session, waiting) }
+            system.withdraw { it.collector == from.text && isSettled(it.kind, it.session, waiting) }
         },
+        handled = system::withdrawHandled,
         networkChanges, hasNetwork, mayReach, power,
         elapsed = { SystemClock.elapsedRealtime().milliseconds },
     ).also { running = it }

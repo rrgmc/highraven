@@ -29,6 +29,8 @@ constexpr qsizetype kMaxAccountName = 64;
 // long.
 constexpr int kPruneSessions = 20;
 constexpr auto kNoticesFor = 1h;
+// A device keeps no more notifications than this (NoticeState), and most far fewer.
+constexpr int kHandledTold = 200;
 // A status is news only when the session, or what a forge said of it, is no older than this.
 constexpr auto kFreshStatus = 30min;
 // A session that said nothing for longer than this did nothing on the days after it either.
@@ -1380,9 +1382,32 @@ void Board::addToFeed(Member &member, const Notice &notice)
 
 QList<Notice> Board::noticesAfter(qint64 id) const
 {
-    QList<Notice> notices = m_store.noticesAfter(id, now() - kNoticesFor);
+    QList<Notice> notices = m_store.openNoticesAfter(id, now() - kNoticesFor);
     setMustClaim(notices);
     return notices;
+}
+
+void Board::handleNotices(const QList<qint64> &ids)
+{
+    Store::Transaction transaction(m_store);
+    const QList<qint64> changed = m_store.handleNotices(ids);
+    transaction.commit();
+    if (!changed.isEmpty())
+        emit noticesHandled(changed);
+}
+
+void Board::handleNoticesOf(const QString &sessionId)
+{
+    Store::Transaction transaction(m_store);
+    const QList<qint64> changed = m_store.handleNoticesOf(sessionId);
+    transaction.commit();
+    if (!changed.isEmpty())
+        emit noticesHandled(changed);
+}
+
+QList<qint64> Board::handledNotices() const
+{
+    return m_store.handledNotices(kHandledTold);
 }
 
 std::optional<Notice> Board::notice(qint64 id) const

@@ -4,7 +4,9 @@
 #include "paired/CollectorLink.h"
 
 #include <QHttpHeaders>
+#include <QJsonArray>
 #include <QJsonDocument>
+#include <QJsonObject>
 
 #include <algorithm>
 
@@ -118,6 +120,15 @@ void NoticeStream::take(const EventStreamParser::Message &message)
     }
     if (message.event == "removed") {
         breakOff(u"this computer was removed from it"_s);
+        return;
+    }
+    if (message.event == "handled") {
+        QList<qint64> ids;
+        const QJsonArray sent =
+            QJsonDocument::fromJson(message.data).object().value("notices"_L1).toArray();
+        for (const QJsonValue &one : sent)
+            ids.append(one.toInteger());
+        emit handled(ids);
         return;
     }
     if (message.event != "notice")

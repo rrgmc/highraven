@@ -69,6 +69,8 @@ private slots:
     void takesAwayWhatIsSettled();
     void aNewerOneTakesTheOldOneAway();
     void failedChecksThatNoStatusTellsOf();
+    void takesAwayWhatWasHandledElsewhere();
+    void saysWhatWasClosedHere();
     void takesAwayThoseOfARemovedCollector();
     void saysWhatIsWrong();
     void aWrongTokenGetsNothing();
@@ -452,6 +454,52 @@ void ShownNoticesTest::failedChecksThatNoStatusTellsOf()
     session.status.kind = SessionStatus::Kind::Working;
     m_notices->settle(home, find);
     QTRY_COMPARE(m_shown.stillThere(), QStringList());
+}
+
+void ShownNoticesTest::takesAwayWhatWasHandledElsewhere()
+{
+    addCollector(u"home"_s);
+    startAndWait();
+    Board &board = *m_collectors[0]->board;
+    const qint64 one = board.addNotice(notice(u"one"_s, u"e1"_s)).id;
+    const qint64 two = board.addNotice(notice(u"two"_s, u"e2"_s)).id;
+    board.addNotice(notice(u"three"_s, u"e3"_s));
+    QTRY_COMPARE(m_shown.stillThere().size(), 3);
+    board.handleNotices({one});
+    QTRY_COMPARE(m_shown.stillThere(), (QStringList{u"two"_s, u"three"_s}));
+    // Also while this program was closed, and then what it has not seen never shows.
+    m_notices.reset();
+    const qint64 four = board.addNotice(notice(u"four"_s, u"e4"_s)).id;
+    board.handleNotices({two, four});
+    board.addNotice(notice(u"five"_s, u"e5"_s));
+    startAndWait();
+    QTRY_COMPARE(m_shown.stillThere(), (QStringList{u"three"_s, u"five"_s}));
+    QCOMPARE(m_shown.titles().count(u"four"_s), 0);
+}
+
+void ShownNoticesTest::saysWhatWasClosedHere()
+{
+    addCollector(u"home"_s);
+    startAndWait();
+    Board &board = *m_collectors[0]->board;
+    const Notice first = notice(u"one"_s, u"e1"_s);
+    Notice merged = notice(u"merged"_s, u"e2"_s);
+    merged.kind = u"pr_merged"_s;
+    merged.sessionId = first.sessionId;
+    board.addNotice(first);
+    const qint64 id = board.addNotice(merged).id;
+    QTRY_COMPARE(m_shown.stillThere().size(), 2);
+    // Closing one says nothing of the session's other one.
+    m_shown.close(u"merged"_s);
+    QTRY_COMPARE(board.handledNotices(), QList<qint64>{id});
+    m_shown.close(u"merged"_s); // the system says it twice
+    QVERIFY(m_notices->mayShowAny());
+    // Opening the session is about all of them.
+    m_notices->opened(QString(), first.sessionId);
+    QTRY_COMPARE(board.handledNotices().size(), 2);
+    QTRY_VERIFY(m_shown.stillThere().contains(u"merged"_s)); // the system had closed it
+    QVERIFY(!m_shown.stillThere().contains(u"one"_s));
+    QVERIFY(!m_notices->mayShowAny());
 }
 
 void ShownNoticesTest::takesAwayThoseOfARemovedCollector()

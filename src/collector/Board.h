@@ -216,17 +216,26 @@ public:
     // that is committed, so that nobody hears of a notice that is not kept.
     Notice storeNotice(Notice notice);
     void tellNotice(const Notice &notice);
-    // The notices after `id` of the last hour, oldest first.
+    // The notices after `id` of the last hour that nobody has handled, oldest first.
     QList<Notice> noticesAfter(qint64 id) const;
     // That one, if it is of the last hour.
     std::optional<Notice> notice(qint64 id) const;
     qint64 newestNoticeId() const { return m_store.newestNoticeId(); }
 
+    // The user has dealt with these notices on one device, or with all that a session has, so the
+    // others take them away (docs/collector.md, "Handled on one device"). Nothing for a notice that
+    // is not there any more. It changes nothing of the session.
+    void handleNotices(const QList<qint64> &ids);
+    void handleNoticesOf(const QString &sessionId);
+    bool isNoticeHandled(qint64 id) const { return m_store.isNoticeHandled(id); }
+    // The newest ones, oldest first, for a device that was away.
+    QList<qint64> handledNotices() const;
+
     // For the phones, which are the viewers and ntfy (docs/collector.md, "Phones only when away").
     // With NoticeRules::Phones::Away a new notice is undecided, until PhoneDesk decides it.
 
     // The notices after `id` of the last hour that go to them, oldest first: none that was held
-    // back, and only up to the first undecided one.
+    // back or handled, and only up to the first undecided one.
     QList<Notice> phoneNoticesAfter(qint64 id) const;
     // Where one begins that has none yet: the newest, or the last before the first undecided one.
     qint64 newestPhoneNoticeId() const;
@@ -258,6 +267,7 @@ signals:
     void looksChanged();
     void activityChanged();
     void noticeAdded();
+    void noticesHandled(const QList<qint64> &ids); // each once
     void phonesDecided(); // after noticeAdded(), and only for notices that were undecided
     void forgeTroublesChanged();
     // A mark made by hand here, by setArchived() or setSessionCategory(), after sessionsChanged().

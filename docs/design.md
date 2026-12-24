@@ -627,6 +627,7 @@ It follows the live stream of one collector ([which one](#the-main-collector)) a
   - **A second question of a session** takes the place of its first one. Other kinds stay beside each other.
   - **Failed checks that no status told of,** such as those of a tag, stay until the session is archived: no status says when they pass.
   - **After a restart too:** `ui/notices.json` keeps which ones may still show. Not on Linux, whose notifications have numbers that only count while the program runs.
+- **It also goes once I acted on it at another device,** and a click, a close or an opened session here [does the same there](collector.md#handled-on-one-device). An open window is none of these.
 - The streams go over the same connections as the rest, with the paired key and the UI's token, and the same `CollectorWatch` says which one is followed. A collector that is paired, removed or put in another order counts at once, with no restart.
 - `ui/notices.json` keeps the switches, the last 1,000 waits shown, the notifications that may still show, and the last notice of each collector, by its fingerprint. So a restart repeats nothing, and loses nothing of the last 10 minutes. Without it, what the watcher kept up to version 0.3, when it showed the notifications, is taken over once.
 - **A test copy shows none,** and registers nothing with the system.

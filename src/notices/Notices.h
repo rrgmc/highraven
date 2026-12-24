@@ -38,7 +38,9 @@ struct Session;
 // chosen among the others.
 //
 // It takes a notification away once its matter is settled. The streams here do not say that, so
-// whoever has the sessions calls settle() (ui/SettledNotices.h).
+// whoever has the sessions calls settle() (ui/SettledNotices.h). It also takes one away that the
+// user has handled on another device, and tells the collector of those handled here
+// (docs/collector.md, "Handled on one device").
 //
 // While CollectorWatch is paused it listens to none. What it missed comes then, except what is old.
 class Notices : public QObject
@@ -89,6 +91,10 @@ public:
     // archived or gone.
     void settle(const QString &collector,
                 const std::function<const Session *(const QString &id)> &find);
+    // The user has opened this session, in High Raven or from a notification. So its notifications
+    // go, here and on the user's other devices, of which `collector` tells: the fingerprint of the
+    // one that the windows show, or nothing.
+    void opened(const QString &collector, const QString &session);
     // Whether settle() has anything to look at.
     bool mayShowAny() const { return !m_state.showing().isEmpty(); }
 
@@ -130,6 +136,10 @@ private:
     void take(const Fingerprint &id, const Notice &notice);
     void show(const Source &source, const Notice &notice);
     void present(const QString &collector, const Notice &notice, const QString &wait);
+    void takeHandled(const Fingerprint &id, const QList<qint64> &notices);
+    void dismissed(const QString &name);
+    // One try: without an answer the other devices keep theirs.
+    void tellHandled(const QString &collector, const QJsonObject &what);
     void withdrawOfOthers(const QStringList &collectors); // than these
     void claim(CollectorLink &link, const Notice &notice, const QString &wait);
     void decided(const NoticeClaim *claim, bool show);

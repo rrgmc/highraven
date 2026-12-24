@@ -22,6 +22,8 @@ namespace
 const QString kService = u"org.freedesktop.Notifications"_s;
 const QString kPath = u"/org/freedesktop/Notifications"_s;
 constexpr int kAnswerMs = 5000;
+// Why NotificationClosed came: the user did it. 1 is that its time was over, and 3 our own call.
+constexpr uint kDismissed = 2;
 
 // freedesktop.org's Desktop Notifications. The server gives each notice a number, and names the one
 // that was clicked by it.
@@ -96,10 +98,15 @@ private slots:
         if (session)
             clicked(*session);
     }
-    void closed(uint number, uint /*reason*/)
+    void closed(uint number, uint reason)
     {
-        const QMutexLocker lock(&m_mutex);
-        m_showing.remove(number);
+        QString name;
+        {
+            const QMutexLocker lock(&m_mutex);
+            name = m_showing.take(number).name;
+        }
+        if (reason == kDismissed && !name.isEmpty())
+            dismissed(name);
     }
 
 private:

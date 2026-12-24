@@ -55,7 +55,8 @@ public:
     static QString openHereText();
     static bool canOpenHere(const CollectorData &data, const Session &session);
     static QString terminalText();
-    static void openLink(CollectorData &data, const QString &link);
+    // One of the session's links: its app, or its page in the browser.
+    static void openLink(CollectorData &data, const QString &session, const QString &link);
     static void addPulls(QMenu *menu, const Session &session);
 
     // The home page of a repository that a session works in or linked a pull request of.

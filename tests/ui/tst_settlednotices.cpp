@@ -25,6 +25,7 @@ private slots:
     void anAnswer();
     void anAnswerWhileThisProgramWasClosed();
     void aSessionPutAway();
+    void aSessionThatIsOpened();
 
 private:
     void start();
@@ -142,6 +143,26 @@ void SettledNoticesTest::aSessionPutAway()
     QTRY_VERIFY(m_data->find(session.key()));
     const auto archived = m_data->needArchived(); // then the copy still has it
     m_data->setArchived(session.key(), true);
+    QTRY_COMPARE(m_shown.stillThere().size(), 0);
+}
+
+// Its notification goes, here and in what the other devices are told, though it still waits.
+void SettledNoticesTest::aSessionThatIsOpened()
+{
+    Script first(u"s1"_s);
+    Script second(u"s2"_s);
+    ask(first, kNoon);
+    ask(second, kNoon + 2min);
+    QTRY_COMPARE(m_shown.stillThere().size(), 2);
+    QTRY_VERIFY(m_data->find(second.key()));
+    emit m_data->sessionOpened(first.key());
+    QCOMPARE(m_notices->mayShowAny(), true);
+    QTRY_COMPARE(m_collector->board->handledNotices().size(), 1);
+    QTRY_COMPARE(m_shown.stillThere().size(), 1);
+    QCOMPARE(m_data->find(first.key())->session.state, SessionState::NeedsInput);
+    // The page and the terminal count as well.
+    emit m_data->terminalWanted(second.key());
+    QTRY_COMPARE(m_collector->board->handledNotices().size(), 2);
     QTRY_COMPARE(m_shown.stillThere().size(), 0);
 }
 

@@ -43,10 +43,9 @@ final class AppModel {
 
     /// `updates` only in a test.
     init(updates: Updates? = nil) {
-        let folder = (try? storageFolder()) ?? .applicationSupportDirectory
+        let folder = Self.storage
         self.folder = folder
-        let collectors = CollectorList(file: folder.appending(path: "collectors.json"), tokens: Keychain())
-        collectors.load()
+        let collectors = CollectorList.stored()
         self.collectors = collectors
         let copies = LastCopies(folder: folder.appending(path: "copies")) { collectors.state[$0] != nil }
         board = LiveBoard(collectors: collectors, copies: copies)
@@ -56,6 +55,8 @@ final class AppModel {
         self.updates = updates ?? Updates(file: folder.appending(path: "updates.json"), current: Self.version)
         comeBack()
     }
+
+    fileprivate static var storage: URL { (try? storageFolder()) ?? .applicationSupportDirectory }
 
     /// The scheme says so for its tests, which start the app too and never ask the network. Without a version
     /// the app does not ask by itself.
@@ -71,7 +72,12 @@ final class AppModel {
         views.load(also: isNew ? ViewList.activityView(ViewType.activity.label) : nil)
         let settings = AppSettings(file: folder.appending(path: "settings.json"))
         settings.load()
-        return BoardParts(board: board, views: views, settings: settings) { [weak self] in self?.message = $0 }
+        return BoardParts(
+            board: board, views: views, settings: settings, say: { [weak self] in self?.message = $0 },
+            // The other devices then need no notification of it any more.
+            opened: { [collectors] target in
+                UIApplication.shared.finish { await collectors.tellOpened(target) }
+            })
     }
 
     private var lastLook: URL { folder.appending(path: "look.json") }
@@ -80,7 +86,7 @@ final class AppModel {
     private func comeBack() {
         guard let last = LastLook(file: lastLook), last.isRecent(.now) else { return }
         parts.look.view = last.view
-        if let session = last.session { parts.open(session) }
+        if let session = last.session { parts.show(session) }
     }
 
     /// Opens a session's details, as a tap on a notice does. It can be one of another collector, which the
@@ -124,18 +130,8 @@ final class AppModel {
         let now = Instant.now
         leftAt = now
         LastLook(at: now, view: parts.look.view, session: parts.desk.open?.target).write(to: lastLook)
-        let application = UIApplication.shared
-        var id = UIBackgroundTaskIdentifier.invalid
-        func end() {
-            application.endBackgroundTask(id)
-            id = .invalid
-        }
-        id = application.beginBackgroundTask(expirationHandler: end)
         board.setLookedAt(false)
-        Task {
-            await board.settle()
-            end()
-        }
+        UIApplication.shared.finish { [board] in await board.settle() }
     }
 
     func open(_ link: URL) {
@@ -223,5 +219,30 @@ final class AppModel {
         if case .paired = pairing.state { hasPaired = true }
         offered = nil
         pairing.close()
+    }
+}
+
+extension CollectorList {
+    /// As they are on the disk.
+    static func stored() -> CollectorList {
+        let list = CollectorList(file: AppModel.storage.appending(path: "collectors.json"), tokens: Keychain())
+        list.load()
+        return list
+    }
+}
+
+extension UIApplication {
+    /// Goes on with this for some seconds when the user leaves the app meanwhile.
+    func finish(_ work: @escaping @MainActor () async -> Void) {
+        var id = UIBackgroundTaskIdentifier.invalid
+        func end() {
+            endBackgroundTask(id)
+            id = .invalid
+        }
+        id = beginBackgroundTask(expirationHandler: end)
+        Task {
+            await work()
+            end()
+        }
     }
 }

@@ -26,8 +26,10 @@ internal fun JsonObject.text(key: String): String =
     (this[key] as? JsonPrimitive)?.takeIf { it.isString }?.content.orEmpty()
 
 /** Null also for a number that is not whole. */
-internal fun JsonObject.longOrNull(key: String): Long? {
-    val number = (this[key] as? JsonPrimitive)?.takeUnless { it.isString }?.content ?: return null
+internal fun JsonObject.longOrNull(key: String): Long? = this[key]?.longOrNull()
+
+private fun JsonElement.longOrNull(): Long? {
+    val number = (this as? JsonPrimitive)?.takeUnless { it.isString }?.content ?: return null
     return number.toLongOrNull()
         ?: number.toDoubleOrNull()?.takeIf { it % 1.0 == 0.0 && it in -MOST_EXACT..MOST_EXACT }?.toLong()
 }
@@ -58,6 +60,10 @@ internal fun JsonObject.texts(key: String): List<String> =
     (this[key] as? JsonArray).orEmpty().mapNotNull { value ->
         (value as? JsonPrimitive)?.takeIf { it.isString }?.content
     }
+
+/** The whole numbers of a list, without what is none. */
+internal fun JsonObject.longs(key: String): List<Long> =
+    (this[key] as? JsonArray).orEmpty().mapNotNull { it.longOrNull() }
 
 internal fun JsonObjectBuilder.say(key: String, value: String) {
     if (value.isNotEmpty()) put(key, JsonPrimitive(value))

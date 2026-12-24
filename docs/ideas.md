@@ -29,9 +29,12 @@ Seen in the same program, as its collapsed window.
 
 A command that takes a session out of what [depends on me](milestones.md#depends-on-me-or-not), for a question that I have read and will answer later. The session stays in its list, marked as set aside, but no longer counts in the tray, on the Dock icon and for [the key to the next session](design.md#the-next-session-that-needs-you). When it asks something new, it counts again.
 
+It also leaves a panel that lists only what needs input. Nothing goes to the agent: the question stays open in the session, with its buttons, however long that takes.
+
 Seen in [Coral](https://github.com/subgentic/coral/blob/main/coral-go/agent_docs/using-the-dashboard.md), which removes a request from its list "Needs you" and sends nothing to the agent.
 
 - **What is there already:** the archive also takes a session out of the counts, and [its next event brings it back](collector.md#clocks). But it hides the session, which is wrong for one that I still have to answer.
+- **Closing its notification does not do it:** that [handles the notice](collector.md#handled-on-one-device) alone, and the session still needs me.
 - **To decide:** whether it can also end at a time, such as in an hour or tomorrow morning. [M11](milestones.md#m11-custom-notifications) has a button to snooze a notification, and the two should be one thing.
 - **To decide:** whether a phone may do it. A viewer's token changes [three things](protocol.md#a-viewers-token) today.
 - **To keep in mind:** it belongs to the wait and not to the session, so the collector keeps it with the event that began the wait. Then every computer shows the same.
@@ -49,7 +52,7 @@ Coral goes further and can resume such agents by itself. High Raven only watches
 
 ## Seen and unseen
 
-A session counts as unseen from the moment it starts to need me, finishes its turn or fails, until I open it, click its notice or prompt it. A mark on its line shows it. So I can tell what is new since I last looked, which matters more as the board fills up.
+A session counts as unseen from the moment it starts to need me, finishes its turn or fails, until I open it, click its notice or prompt it. A mark on its line shows it. The collector already knows which [notices were handled](collector.md#handled-on-one-device), on any device. So I can tell what is new since I last looked, which matters more as the board fills up.
 
 Coral has a dot on each finished run of its automations that was not opened yet. Opening the run on one device clears the dot on all of them.
 

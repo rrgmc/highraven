@@ -140,16 +140,25 @@ public:
     qint64 addNotice(const Notice &notice, bool phonesWait = false);
     // The notices after `id` that are not older than `since`, oldest first.
     QList<Notice> noticesAfter(qint64 id, Time since) const;
+    // Of those, the ones that nobody has handled.
+    QList<Notice> openNoticesAfter(qint64 id, Time since) const;
     QList<Notice> notice(qint64 id, Time since) const; // one or none
     // The newest ID that was ever given out; 0 before the first.
     qint64 newestNoticeId() const;
-    // Those that go to the phones: without the ones held back, and only up to the first that is
-    // not decided yet, so that they come in the order of their IDs.
+    // Those that go to the phones: without the handled ones and the ones held back, and only up to
+    // the first that is not decided yet, so that they come in the order of their IDs.
     QList<Notice> phoneNoticesAfter(qint64 id, Time since) const;
     // The ones that are not decided yet, oldest first.
     QList<qint64> undecidedForPhones() const;
     // Whether an undecided one goes to the phones, or is held back for good. Nothing for others.
     void decidePhones(qint64 id, bool goes);
+    // The user has dealt with these. Gives those that were not handled before.
+    QList<qint64> handleNotices(const QList<qint64> &ids);
+    // The same for all that the session has. None that was stored before version 16.
+    QList<qint64> handleNoticesOf(const QString &sessionId);
+    bool isNoticeHandled(qint64 id) const;
+    // The newest `count` that are handled, oldest first.
+    QList<qint64> handledNotices(int count) const;
     void deleteNotices(Time before);
     // Remembers that I was told of the session's wait of that kind which began at `since`.
     void setTold(const QString &sessionId, const QString &kind, Time since);

@@ -42,6 +42,10 @@ CollectorData::CollectorData(CollectorChoice &choice, const CollectorClient::Tim
     connect(&m_clock, &QTimer::timeout, this, &CollectorData::clockTicked);
     m_clock.start();
 
+    connect(this, &CollectorData::pageWanted, this,
+            [this](const Session &session) { emit sessionOpened(session.id); });
+    connect(this, &CollectorData::terminalWanted, this, &CollectorData::sessionOpened);
+
     connect(&m_client, &CollectorClient::reset, this, &CollectorData::load);
     connect(&m_client, &CollectorClient::sessionChanged, this, [this](const Session &session) {
         if (m_loading)
