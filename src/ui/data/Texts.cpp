@@ -470,6 +470,8 @@ QString activity(const Activity &entry)
             return tr("Notified: CI failed");
         if (entry.detail == "pr_merged"_L1)
             return tr("Notified: merged");
+        if (entry.detail == "turn_finished"_L1)
+            return tr("Notified: turn finished");
         return tr("Notified");
     case ActivityKind::State:
         break;

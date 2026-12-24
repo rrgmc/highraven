@@ -2089,10 +2089,11 @@ void ApiTest::setsALevel()
     const Seen table = ask(server, "GET", u"/attention"_s, kViewerToken, {});
     QCOMPARE(table.status, 200);
     const QJsonObject choices = QJsonDocument::fromJson(table.body).object();
-    QCOMPARE(choices["levels"_L1].toArray().size(), 3);
-    QCOMPARE(choices["levels"_L1][1].toObject().keys(),
+    QCOMPARE(choices["levels"_L1].toArray().size(), 4);
+    QCOMPARE(choices["levels"_L1][0]["id"_L1].toString(), u"priority"_s);
+    QCOMPARE(choices["levels"_L1][2].toObject().keys(),
              (QStringList{u"about"_s, u"icon"_s, u"id"_s, u"name"_s}));
-    QCOMPARE(choices["levels"_L1][0]["default"_L1].toBool(), true);
+    QCOMPARE(choices["levels"_L1][1]["default"_L1].toBool(), true);
     QCOMPARE(choices["switches"_L1].toArray().size(), 1);
     QCOMPARE(choices["switches"_L1][0]["id"_L1].toString(), u"ongoing"_s);
     QCOMPARE(choices["switches"_L1][0]["name"_L1].toString(), u"Ongoing"_s);

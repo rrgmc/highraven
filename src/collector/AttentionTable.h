@@ -31,7 +31,8 @@ struct AttentionLevel {
     };
     enum class Ends {
         Never,
-        Prompt // at my next prompt
+        Prompt,  // at my next prompt
+        Finished // once I was told that a turn finished
     };
 
     AttentionChoice choice; // `isDefault` for one level of the table
@@ -40,6 +41,8 @@ struct AttentionLevel {
     Notify stuck = Notify::AsSet;
     Notify trouble = Notify::AsSet;
     Notify goodNews = Notify::AsSet;
+    // Of "turn_finished", for which there is no setting: as set is off.
+    Notify finished = Notify::AsSet;
     Counts counts = Counts::All;
     Open open = Open::Counts;
     bool isDimmed = false;

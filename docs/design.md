@@ -335,6 +335,8 @@ For a question that I have read and will answer later. **Set Aside** is in the m
 
 Set Aside puts off one question. A **level** is about the session, and lasts: **On Hold** for one that waits for something outside, and **Muted** for one that I want nothing of now. [The collector](collector.md#attention) decides what each does, and ends both at my next prompt.
 
+**Priority** is the level for a session that I wait for. Its questions, errors and silences always notify, also when these are off in the settings. It tells once when [its turn finished](collector.md#a-finished-turn), as "Turn finished: Fix the tray icon", and then the session is Normal again. It changes neither the order nor a count.
+
 **Ongoing** is a switch beside the level, for a session whose work has no end, such as one that coordinates a project. The session stays on the board, and it reads "Merged" [only until my next prompt](collector.md#ongoing), then "Idle". It changes no notification and no count, and never ends by itself.
 
 ### The numbers on the Dock icon
@@ -639,7 +641,7 @@ It follows the live stream of one collector ([which one](#the-main-collector)) a
 - **Only of sessions on** limits them to some machines, by their names, and **Show notifications**, in the settings and in the menu of the icon, turns all of them off. Notifications that are turned on again start from then on.
 - **It listens to every paired collector, and shows what the followed one says.** So after a move nothing has to be connected first. What the next one said in the 2 minutes before the move is shown then, unless it was shown already.
 - **It says once that the main collector is away,** when another one has been on offer for a minute. A restart, or a network that comes back after a sleep, takes less. A click brings the window, which asks. It goes when the main one is back, or the user has agreed to the other one. This notice is the UI's own (`main_away`), and no collector sends it.
-- **A notification goes once its matter is settled:** the question was answered, the error or the stuck spell is over, the session was [set aside](#setting-a-session-aside), the pull request can go on or is merged, or the session is archived or gone. One that only tells of something that happened, such as `pr_merged`, stays. It is the rule of [the phones](mobile.md#notifications) (`ShownNotice::isSettled`).
+- **A notification goes once its matter is settled:** the question was answered, the error or the stuck spell is over, the session was [set aside](#setting-a-session-aside), the pull request can go on or is merged, or the session is archived or gone. One that only tells of something that happened, such as `pr_merged` or `turn_finished`, stays. It is the rule of [the phones](mobile.md#notifications) (`ShownNotice::isSettled`).
   - **The sessions of the windows say so,** since the notices' streams do not. So it takes about a second, and only the collector that told of a notice can settle it: while the windows show another one, or it does not answer, its notifications stay.
   - **A second question of a session** takes the place of its first one. Other kinds stay beside each other.
   - **Failed checks that no status told of,** such as those of a tag, stay until the session is archived: no status says when they pass.

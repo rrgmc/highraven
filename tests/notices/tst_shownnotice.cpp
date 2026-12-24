@@ -110,8 +110,11 @@ private slots:
 
     void whatOnlyHappenedStays()
     {
-        for (const QString &kind : {u"pr_merged"_s, u"all_merged"_s, u"from_the_future"_s})
+        for (const QString &kind :
+             {u"pr_merged"_s, u"all_merged"_s, u"turn_finished"_s, u"from_the_future"_s})
             QVERIFY2(!isSettled(kind, session(SessionState::Ended, Kind::Ended)), qPrintable(kind));
+        // Also when the session goes on by itself: it says so only once.
+        QVERIFY(!isSettled(u"turn_finished"_s, session(SessionState::Working, Kind::Working)));
     }
 
     void theSameMatter()
