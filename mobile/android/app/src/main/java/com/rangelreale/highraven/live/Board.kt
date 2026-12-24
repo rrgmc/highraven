@@ -136,6 +136,9 @@ sealed interface Link {
     /** Nobody looks, so there is no connection. */
     data object Closed : Link
 
+    /** The user has paused the app, so there is no connection until they resume it. */
+    data class Paused(val since: Instant) : Link
+
     /** With everything loaded. */
     data object Connected : Link
 

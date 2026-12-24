@@ -26,6 +26,7 @@ import Testing
         let texts = try links.map { try #require(words($0)) }
         #expect(Set(texts).count == texts.count)
         for text in texts { #expect(text.contains("Home")) }
+        #expect(words(.paused(since: now))?.hasPrefix("Paused since") == true)
     }
 
     @Test func everyAnswerAboutUpdatesIsSaid() {
