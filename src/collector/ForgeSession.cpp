@@ -160,6 +160,21 @@ QList<ForgeSession::Shown> ForgeSession::shown(const ForgeTables &tables) const
     return all;
 }
 
+QList<ForgeSession::Link> ForgeSession::openPulls(const ForgeTables &tables) const
+{
+    QList<Link> open;
+    for (const Line &line : lines) {
+        if (const auto own = pullOf(line, tables); own && tables.pulls.value(*own).status.isOpen())
+            open.append({*own, line.name, {}, line.entry});
+    }
+    for (const Link &link : links) {
+        const auto known = tables.pulls.constFind(link.pull);
+        if (known == tables.pulls.constEnd() || known->status.isOpen())
+            open.append(link);
+    }
+    return open;
+}
+
 std::optional<ForgeTables::PullKey> ForgeSession::waitedPull(const ForgeTables &tables) const
 {
     if (!isWaiting)

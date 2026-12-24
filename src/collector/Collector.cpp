@@ -286,7 +286,6 @@ void Collector::open(const CollectorConfig &config)
     m_pairing->setLinkSource([this] { return pairingLink(); });
     m_forges = std::make_unique<ForgePoller>(*m_board, *m_store,
                                              ForgePoller::Settings{.config = config.forges,
-                                                                   .notices = config.notices,
                                                                    .keep = config.rules.keepEvents,
                                                                    .clock = settings.clock,
                                                                    .tick = m_options.forgeTick});
@@ -368,7 +367,7 @@ QString Collector::whyNotAt(const CollectorConfig &config) const
 void Collector::takeShared(const CollectorConfig &config)
 {
     m_board->setRules(config.rules, config.notices);
-    m_forges->setRules(config.notices, config.rules.keepEvents);
+    m_forges->setKeep(config.rules.keepEvents);
     m_tick.start(m_board->tickInterval());
     awaitNextGuess();
     if (config.ntfy != this->config().ntfy)

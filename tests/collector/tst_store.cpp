@@ -81,6 +81,8 @@ void StoreTest::keepsEverything()
 {
     Script s(u"s1"_s);
     Event event = s.question(kNoon, u"Which one?"_s);
+    const Store::Attention held{u"on_hold"_s, u"The vendor"_s, kNoon, kNoon + 1h, u"e1"_s};
+    const Store::Attention pinned{Store::Attention::kOn, {}, kNoon + 1h, kNoon + 1h, {}};
     qint64 work = 0;
     qint64 home = 0;
     {
@@ -101,6 +103,10 @@ void StoreTest::keepsEverything()
         store.setMarksFetched(12);
         store.setBase(s.key(), {{"x"_L1, 1}});
         store.setAside(s.key(), u"e1"_s);
+        store.setAttention(s.key(), Store::Attention::kLevel,
+                           {u"muted"_s, {}, kNoon, kNoon, u"e1"_s});
+        store.setAttention(s.key(), Store::Attention::kLevel, held);
+        store.setAttention(s.key(), u"pinned"_s, pinned);
         store.setLogStart(kNoon - 1h);
     }
     const Store store(file());
@@ -110,6 +116,9 @@ void StoreTest::keepsEverything()
     QVERIFY(sessions.first().archived);
     QVERIFY(sessions.first().unarchivedAt == kNoon + 1h);
     QCOMPARE(sessions.first().asideWait, u"e1"_s);
+    QCOMPARE(
+        sessions.first().attention,
+        (QMap<QString, Store::Attention>{{Store::Attention::kLevel, held}, {u"pinned"_s, pinned}}));
     QVERIFY(sessions.first().isCategoryManual);
     QCOMPARE(sessions.first().categoryId, home);
     QCOMPARE(sessions.first().base, (QJsonObject{{"x"_L1, 1}}));
@@ -216,6 +225,7 @@ void StoreTest::upgradesAnOlderDatabase()
         Store store(file());
         QCOMPARE(store.categories().categories.size(), 1);
         QCOMPARE(store.sessions().size(), 1);
+        QVERIFY(store.sessions().first().attention.isEmpty());
         QVERIFY(ForgeStore(store).load().pulls.isEmpty());
         QVERIFY(MachineStore(store).load().isEmpty());
     }

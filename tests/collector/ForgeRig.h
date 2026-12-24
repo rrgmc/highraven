@@ -60,7 +60,6 @@ public:
     {
         ForgePoller::Settings settings;
         settings.config = configOf({gitHubEntry(QStringLiteral("SECRET-1")), gitLabEntry()});
-        settings.notices = notices;
         settings.keep = keep;
         settings.clock = [this] { return board.time(); };
         settings.limits = limits;

@@ -8,6 +8,7 @@
 
 #include <QHash>
 #include <QJsonObject>
+#include <QMap>
 #include <QSqlDatabase>
 #include <QVariant>
 
@@ -37,6 +38,25 @@ public:
         bool operator==(const Marks &) const = default;
     };
 
+    // What I said of a session by hand: its level, or one switch (docs/collector.md, "Attention").
+    struct Attention {
+        // The name of the level's row. That of a switch is its ID.
+        static inline const QString kLevel = QStringLiteral("level");
+
+        QString value; // the level's ID; kOn or kOff of a switch
+        QString note;
+        // What ends the level comes after this. It is when I set it, but for the clock of the
+        // session's computer: see Board::setAttention().
+        Time since{};
+        Time setAt{}; // the last change by hand, also of the note alone
+        QString wait; // what the session waited for then; empty for nothing
+
+        static inline const QString kOn = QStringLiteral("1");
+        static inline const QString kOff = QStringLiteral("0");
+
+        bool operator==(const Attention &) const = default;
+    };
+
     // What is stored of a session besides its events.
     struct StoredSession {
         QString id;
@@ -47,9 +67,10 @@ public:
         QJsonObject base;          // SessionTimeline::toBase(), or empty
         QHash<QString, Time> told; // see setTold()
         Marks marks;
-        bool isOtherComputers = false; // see setOtherComputers()
-        qint64 owner = 0;              // see setOwner()
-        QString asideWait;             // see setAside()
+        bool isOtherComputers = false;      // see setOtherComputers()
+        qint64 owner = 0;                   // see setOwner()
+        QString asideWait;                  // see setAside()
+        QMap<QString, Attention> attention; // by its name
     };
 
     // Several changes that are made together or not at all. Without commit() they are undone.
@@ -80,6 +101,7 @@ public:
     void setMarks(const QString &id, const Marks &marks);
     // What the session needed me for when I set it aside (Session::wait); empty for nothing.
     void setAside(const QString &id, const QString &wait);
+    void setAttention(const QString &id, const QString &name, const Attention &attention);
     // The session had an event from another computer's token, not from the collector's own
     // computer. It stays so.
     void setOtherComputers(const QString &id);
@@ -157,7 +179,10 @@ public:
     void decidePhones(qint64 id, bool goes);
     // The user has dealt with these. Gives those that were not handled before.
     QList<qint64> handleNotices(const QList<qint64> &ids);
-    // The same for all that the session has. None that was stored before version 16.
+    // All that the session has and nobody has handled, oldest first. None that was stored before
+    // version 16.
+    QList<Notice> openNoticesOf(const QString &sessionId) const;
+    // The same as handleNotices() for all of those.
     QList<qint64> handleNoticesOf(const QString &sessionId);
     bool isNoticeHandled(qint64 id) const;
     // The newest `count` that are handled, oldest first.

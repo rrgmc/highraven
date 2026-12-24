@@ -45,6 +45,8 @@ struct ForgeSession {
     std::optional<ForgeTables::PullKey> pullOf(const Line &line, const ForgeTables &tables) const;
     // Every pull request that is known: the lines' own, then the linked ones.
     QList<Shown> shown(const ForgeTables &tables) const;
+    // Those that are open, and the linked ones that no forge was asked about yet.
+    QList<Link> openPulls(const ForgeTables &tables) const;
     // The one that the session waits on: the one that the wait names, or else the only one of its
     // lines. With several the wait cannot be tied to one, and its limit ends it.
     std::optional<ForgeTables::PullKey> waitedPull(const ForgeTables &tables) const;
@@ -60,6 +62,9 @@ struct ForgeSession {
     // once then, since a push can have mended what they wait for (docs/collector.md, "What is
     // polled").
     Time stoppedAt{};
+    // It ended long ago, and I keep it on the board: only its open pull requests are asked about,
+    // and seldom.
+    bool isLongOver = false;
 };
 
 // "github.com/Example/Shop" as ForgeTables has it.

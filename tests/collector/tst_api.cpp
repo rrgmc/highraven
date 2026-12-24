@@ -87,6 +87,8 @@ private slots:
     void claimsSayWhetherPhonesGetIt();
     void takesWhatWasHandled();
     void setsASessionAside();
+    void setsALevel();
+    void setsSwitches();
     void aHandledNoticeIsNotClaimed();
     void givesWhatTheForgesSay();
     void givesTheStatusAfterWork();
@@ -1648,6 +1650,9 @@ const QMap<QString, int> &whoMayAsk()
         {u"PUT /looks"_s, Ui | Owner | Viewer},
         {u"GET /usage"_s, Ui | Owner | Viewer},
         {u"POST /usage"_s, Watcher | Ui | Owner},
+        {u"GET /attention"_s, Ui | Owner | Viewer},
+        {u"PUT /sessions/{id}/attention"_s, Ui | Owner | Viewer},
+        {u"PUT /sessions/{id}/switches"_s, Ui | Owner | Viewer},
         {u"PUT /projects/{project}/category"_s, Ui | Owner},
         {u"GET /machines"_s, Ui | Owner},
         {u"PUT /machines/this/collector"_s, Secondary},
@@ -2066,6 +2071,69 @@ void ApiTest::setsASessionAside()
                                      QJsonObject{{"wait"_L1, 1}}, QJsonObject{{"wait"_L1, true}}})
         QCOMPARE(put(wrong), 400);
     QCOMPARE(server.send("PUT", u"/sessions/claude:x/aside"_s, {{"wait"_L1, first}}).status, 404);
+}
+
+// All of it from a phone, whose token may only do a few things.
+void ApiTest::setsALevel()
+{
+    TestServer server;
+    server.machines.add(viewer(u"phone"_s, kViewerToken));
+    Script s(u"s1"_s);
+    server.board->apply({s.turn(kNoon), s.ask(kNoon + 1s, u"May I?"_s)});
+    const QString path = u"/sessions/claude:s1/attention"_s;
+    const auto session = [&server] { return server.get(u"/sessions/claude:s1"_s).json; };
+    const auto put = [&](const QJsonObject &body) {
+        return ask(server, "PUT", path, kViewerToken, QJsonDocument(body).toJson()).status;
+    };
+    const Seen table = ask(server, "GET", u"/attention"_s, kViewerToken, {});
+    QCOMPARE(table.status, 200);
+    const QJsonObject choices = QJsonDocument::fromJson(table.body).object();
+    QCOMPARE(choices["levels"_L1].toArray().size(), 3);
+    QCOMPARE(choices["levels"_L1][1].toObject().keys(),
+             (QStringList{u"about"_s, u"icon"_s, u"id"_s, u"name"_s}));
+    QCOMPARE(choices["levels"_L1][0]["default"_L1].toBool(), true);
+    QCOMPARE(choices["switches"_L1], QJsonValue(QJsonArray()));
+
+    QVERIFY(!session().contains("attention"_L1) && !session().contains("switches"_L1));
+    QCOMPARE(put({{"level"_L1, "muted"_L1}, {"note"_L1, "The vendor"_L1}}), 204);
+    QCOMPARE(session()["attention"_L1].toObject(),
+             (QJsonObject{{"level"_L1, "muted"_L1},
+                          {"note"_L1, "The vendor"_L1},
+                          {"since"_L1, timeToText(server.board.time())},
+                          {"counts"_L1, false},
+                          {"dimmed"_L1, true}}));
+    QCOMPARE(put({{"level"_L1, "on_hold"_L1}}), 204);
+    QCOMPARE(session()["status"_L1]["kind"_L1].toString(), u"set_aside"_s);
+    QCOMPARE(put({{"level"_L1, "normal"_L1}}), 204);
+    QVERIFY(!session().contains("attention"_L1));
+
+    for (const QJsonObject &wrong :
+         {QJsonObject{}, QJsonObject{{"level"_L1, "loud"_L1}}, QJsonObject{{"level"_L1, 1}},
+          QJsonObject{{"level"_L1, "muted"_L1}, {"note"_L1, 1}},
+          QJsonObject{{"level"_L1, "muted"_L1}, {"note"_L1, QString(201, u'x')}},
+          QJsonObject{{"level"_L1, "normal"_L1}, {"note"_L1, "Why"_L1}}})
+        QCOMPARE(put(wrong), 400);
+    QVERIFY(!session().contains("attention"_L1));
+    QCOMPARE(
+        server.send("PUT", u"/sessions/claude:x/attention"_s, {{"level"_L1, "muted"_L1}}).status,
+        404);
+}
+
+void ApiTest::setsSwitches()
+{
+    TestServer server;
+    server.machines.add(viewer(u"phone"_s, kViewerToken));
+    Script s(u"s1"_s);
+    server.board->apply({s.turn(kNoon)});
+    const QString path = u"/sessions/claude:s1/switches"_s;
+    const auto put = [&](const QJsonObject &body) {
+        return ask(server, "PUT", path, kViewerToken, QJsonDocument(body).toJson()).status;
+    };
+    QCOMPARE(put({}), 204);
+    // There is none yet.
+    QCOMPARE(put({{"loud"_L1, true}}), 400);
+    QCOMPARE(put({{"loud"_L1, 1}}), 400);
+    QCOMPARE(ask(server, "PUT", u"/sessions/claude:x/switches"_s, kViewerToken, "{}").status, 404);
 }
 
 // I have tapped it on the phone while the computers were still asking which of them shows it.

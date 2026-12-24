@@ -19,7 +19,7 @@ using namespace std::chrono_literals;
 namespace
 {
 
-constexpr auto kEndedFor = 1h;    // a session that ended is polled this long
+constexpr auto kEndedFor = 1h;    // a session that ended is polled this long, but see sessions()
 constexpr auto kRejectedFor = 1h; // a token that was refused is left alone this long
 // Out of quota, or low on it, when the forge does not say until when.
 constexpr auto kLimitedFor = 1min;
@@ -262,15 +262,24 @@ void ForgePoller::tick()
     }
 }
 
-// Those that are polled.
+// Those that are polled. One that I keep on the board goes on after its end for as long as a pull
+// request of it is open: its merge can be what I wait for.
 QList<ForgeSession> ForgePoller::sessions() const
 {
     const Time now = m_settings.clock();
     QList<ForgeSession> polled;
     const QList<Session> all = m_board.sessions(false);
     for (const Session &session : all) {
-        if (session.state != SessionState::Ended || now - session.lastEventAt <= kEndedFor)
+        if (session.state != SessionState::Ended || now - session.lastEventAt <= kEndedFor) {
             polled.append(ForgeSession::of(session, m_settings.config));
+            continue;
+        }
+        if (!m_board.isKept(session.id))
+            continue;
+        ForgeSession kept = ForgeSession::of(session, m_settings.config);
+        kept.isLongOver = true;
+        if (!kept.openPulls(m_tables).isEmpty())
+            polled.append(kept);
     }
     return polled;
 }
@@ -528,16 +537,21 @@ void ForgePoller::keep(const ForgeTables &changed)
     const Time now = m_settings.clock();
     const QSet<QString> news = newsIn(changed, m_tables);
     const QList<ForgeSession> polled = sessions();
-    const QList<DueNotice> due = dueNotices(polled, m_tables, changed, m_settings.notices, now);
+    const QList<DueNotice> due = dueNotices(polled, m_tables, changed, now);
     QList<Notice> stored;
     {
         Store::Transaction transaction(m_store);
         m_forgeStore.save(changed, now);
         for (const DueNotice &notice : due) {
+            const Board::NoticeWay way = m_board.noticeWay(notice.sessionId, notice.kind);
+            if (way == Board::NoticeWay::Off)
+                continue;
             const Session session = m_board.session(notice.sessionId);
             if (session.stale ||
                 !m_forgeStore.remember(notice.sessionId, notice.kind, notice.subject, now))
                 continue;
+            if (way == Board::NoticeWay::Silent)
+                continue; // it counts as told
             Notice told;
             told.kind = notice.kind;
             told.time = now;

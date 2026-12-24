@@ -290,6 +290,20 @@ const QList<QStringList> &migrations()
         {
             u"ALTER TABLE sessions ADD COLUMN aside_wait TEXT NOT NULL DEFAULT ''"_s,
         },
+        // 18 (M25). What I said of a session by hand (docs/collector.md, "Attention"): its level,
+        // and each switch, in a row of its own, so that a new one needs no column.
+        {
+            u"CREATE TABLE session_attention ("
+            "    session_id TEXT NOT NULL REFERENCES sessions(id),"
+            "    name       TEXT NOT NULL," // 'level', or the ID of a switch
+            "    value      TEXT NOT NULL," // the ID of the level, or '1' or '0' of a switch
+            "    note       TEXT NOT NULL,"
+            "    since      TEXT NOT NULL," // what ends it comes after this
+            "    set_at     TEXT NOT NULL," // the last change by hand, also of the note alone
+            "    wait       TEXT NOT NULL," // what the session waited for when it was set
+            "    PRIMARY KEY (session_id, name)"
+            ")"_s,
+        },
     };
     return steps;
 }
