@@ -25,7 +25,10 @@
         static var asked: Sample? { UserDefaults.standard.string(forKey: "sample").flatMap(Sample.init) }
 
         private static var layout: SessionLook? {
-            guard let text = UserDefaults.standard.string(forKey: "layout") else { return nil }
+            // UserDefaults has no value for one in braces, as it reads that as a property list.
+            let arguments = ProcessInfo.processInfo.arguments
+            guard let at = arguments.firstIndex(of: "-layout"), at + 1 < arguments.count else { return nil }
+            let text = arguments[at + 1]
             return SessionLayouts()[text]?.look ?? jsonObject(of: text).map(SessionLook.init(json:))
         }
 

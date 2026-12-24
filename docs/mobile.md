@@ -173,7 +173,7 @@ No view can choose one [yet](milestones.md#m24-session-layouts-on-phones-and-tab
 - **Compact has fewer pills than the desktop's.** With all four, most rows needed a line for the pills alone, and Compact was hardly shorter than Full. With two, they fit beside the symbols, so most sessions have two lines.
 - **Calm leaves the pull requests out,** as the status says in words when one is blocked.
 - **Pull requests keeps five lines,** as a session with so many branches is what it is for. Most have one.
-- **None has stripes or the highlight.** A line between the rows parts them already, and on a phone a shaded row looked like a selected or a touched one.
+- **None has stripes or the highlight.** A line between the rows parts them already, and the shade is close to that of the groups' headings, which are never far from it on a phone.
 
 ### A session
 

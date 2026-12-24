@@ -78,10 +78,10 @@
         <item quantity="one">and %d more pull request</item>
         <item quantity="other">and %d more pull requests</item>
     </plurals>
-    <string name="branches_more">+%d more</string>
-    <string name="branches_more_spoken">and %d more</string>
-    <string name="branches_more_problems">+%1$d more, %2$d with a problem</string>
-    <string name="branches_more_problems_spoken">and %1$d more, %2$d with a problem</string>
+    <string name="branches_more" tools:ignore="PluralsCandidate">+%d more</string>
+    <string name="branches_more_spoken" tools:ignore="PluralsCandidate">and %d more</string>
+    <string name="branches_more_problems" tools:ignore="PluralsCandidate">+%1$d more, %2$d with a problem</string>
+    <string name="branches_more_problems_spoken" tools:ignore="PluralsCandidate">and %1$d more, %2$d with a problem</string>
 
     <!-- What can be changed of a session -->
     <string name="session_menu">Archive or set the category…</string>
