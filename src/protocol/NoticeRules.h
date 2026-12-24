@@ -37,7 +37,7 @@ struct NoticeRules {
     bool readyToMerge = true;
     bool allMerged = true;
     bool notLanded = false;
-    std::chrono::milliseconds after = std::chrono::minutes(1);
+    std::chrono::milliseconds after = std::chrono::seconds(15);
     std::chrono::milliseconds mayNeedInputAfter = std::chrono::minutes(3);
     Computers computers = Computers::InUse;
     Phones phones = Phones::Always;

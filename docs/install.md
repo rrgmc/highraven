@@ -338,7 +338,7 @@ Codex keeps a list of its tasks only when that is turned on. With **Turn on the 
 
 ## Notifications
 
-High Raven shows one when a session has waited for you for a minute, on the computer that you use. It does so while it runs, also with its window closed: its icon stays in the tray or the menu bar until you choose **Quit** there. What shows on a computer is under **Notifications** in **File > Settings…**. A computer needs no coding agent for it, only High Raven, [connected to the collector](#more-computers).
+High Raven shows one when a session has waited for you for 15 seconds, on the computer that you use. **Tell me when it waits for**, under **Notifications** in the collector's settings, changes that time. It does so while it runs, also with its window closed: its icon stays in the tray or the menu bar until you choose **Quit** there. What shows on a computer is under **Notifications** in **File > Settings…**. A computer needs no coding agent for it, only High Raven, [connected to the collector](#more-computers).
 
 ## More computers
 

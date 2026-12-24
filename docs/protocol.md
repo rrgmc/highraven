@@ -513,7 +513,7 @@ What a collector's settings window changes, through the API as every program bes
   "accounts": [{"id": "0a1b", "name": "work"}], // the names given to accounts
   "looks": [ … ],                  // as GET /looks gives them
   "rules": {"stuck": "20m", …},    // every one, as config.json names them
-  "notify": {"needs_input": true, …, "after": "1m", "computers": "in_use",
+  "notify": {"needs_input": true, …, "after": "15s", "computers": "in_use",
              "phones": "always", "away_after": "5m"}, // every one
   "ntfy": {"address": "http://ntfy.example/topic", "has_token": true}
 }
