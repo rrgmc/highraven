@@ -1,17 +1,20 @@
 #include "ui/rows/SessionDelegate.h"
 
 #include "ui/data/Texts.h"
+#include "ui/rows/BusyMotion.h"
 #include "ui/rows/SessionLines.h"
 #include "ui/rows/SessionParts.h"
 #include "ui/style/Colours.h"
 
 #include <algorithm>
+#include <chrono>
 #include <cstddef>
 
 namespace highraven
 {
 
 using namespace Qt::StringLiterals;
+using namespace std::chrono_literals;
 using sessionlines::kPadding;
 
 namespace
@@ -29,6 +32,10 @@ constexpr int kStatusLetters = 26; // that the status keeps when the title is be
 
 // Under the session that was active last. No state has this colour.
 const QColor kLatest{0x06, 0xb6, 0xd4};
+// After its last activity it stays for this long, and then fades.
+constexpr std::chrono::milliseconds kHighlighted = 15s;
+constexpr std::chrono::milliseconds kFade = 2s;
+constexpr std::chrono::milliseconds kFadeStep = 80ms;
 
 // Under the title, so that the titles and what belongs to them are one block.
 int textLeft(const SessionRow &row)
@@ -120,9 +127,21 @@ QColor SessionDelegate::tintOf(const SessionRow &row) const
     }
 }
 
-bool SessionDelegate::isHighlighted(const SessionRow &row) const
+SessionDelegate::Highlight SessionDelegate::highlightOf(const SessionRow &row) const
 {
-    return row.isLatest && m_model.look().highlightsLatest;
+    if (!row.isLatest || !m_model.look().highlightsLatest)
+        return {};
+    if (!fadesHighlight())
+        return {1, 0ms};
+    const auto age = std::chrono::duration_cast<std::chrono::milliseconds>(
+        m_context.asOf() - row.session->session.lastEventAt);
+    const bool goesOn = m_context.isLive(); // else the time stands still
+    if (age < kHighlighted)
+        return {1, goesOn ? kHighlighted - age : 0ms};
+    if (age >= kHighlighted + kFade || !busymotion::isOn())
+        return {};
+    return {1 - qreal((age - kHighlighted).count()) / qreal(kFade.count()),
+            goesOn ? kFadeStep : 0ms};
 }
 
 bool SessionDelegate::isStriped(int row) const
@@ -175,11 +194,15 @@ RowDrawing SessionDelegate::arrange(const QModelIndex &index, int width, int vie
         return drawing;
     }
     arrangeSession(drawing, *row, width, viewWidth < kWideFrom, style);
-    if (isHighlighted(*row))
-        drawing.fill = colours::mix(base, kLatest, isDark ? 0.15 : 0.1);
-    else if (m_model.look().stripes && isStriped(index.row()))
+    if (m_model.look().stripes && isStriped(index.row()))
         drawing.fill =
             colours::mix(base, style.palette().color(QPalette::Text), isDark ? 0.06 : 0.04);
+    if (const Highlight highlight = highlightOf(*row); highlight.strength > 0) {
+        const QColor full = colours::mix(base, kLatest, isDark ? 0.09 : 0.06);
+        const QColor without = drawing.fill.isValid() ? drawing.fill : base;
+        drawing.fill = colours::mix(without, full, highlight.strength);
+        drawing.lasts = highlight.lasts;
+    }
     return drawing;
 }
 
@@ -266,7 +289,8 @@ void SessionDelegate::arrangeHead(RowLine line, std::optional<RowLine> second,
                                        style.width(u"59 min"_s, Look::SmallDim)))
             age->toolTip =
                 tr("Last activity: %1").arg(texts::fullMoment(session.lastEventAt)) +
-                (isHighlighted(row) ? u'\n' + tr("The last one that was active here") : QString());
+                (highlightOf(row).strength > 0 ? u'\n' + tr("The last one that was active here")
+                                               : QString());
     }
 
     // Working time and the context, at the right of the first line, or of the second. Those that

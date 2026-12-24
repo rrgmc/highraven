@@ -51,6 +51,7 @@ std::vector<std::pair<QString, SessionLook>> eachChoice()
             {"spacing", {.spacing = SessionLook::Spacing::Medium}},
             {"spacing", {.spacing = SessionLook::Spacing::Wide}},
             {"highlight_latest", {.highlightsLatest = false}},
+            {"highlight_fades", {.highlightFades = false}},
             {"stripes", {.stripes = false}}};
 }
 

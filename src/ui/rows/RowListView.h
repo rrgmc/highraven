@@ -3,6 +3,8 @@
 #include "ui/rows/BusyMotion.h"
 
 #include <QListView>
+#include <QRegion>
+#include <QTimer>
 #include <QUrl>
 
 #include <functional>
@@ -12,6 +14,7 @@ namespace highraven
 
 class RowDelegate;
 class RowModel;
+struct RowDrawing;
 
 // The list of a panel: rows of different heights, drawn by a RowDelegate. When rows come, go or
 // move, what the user looks at stays where it is, and so does the selection.
@@ -58,6 +61,8 @@ protected:
     void timerEvent(QTimerEvent *event) override;
 
 private:
+    // After painting a row at this place.
+    void painted(const RowDrawing &drawing, const QPoint &at);
     void remember();
     void restore();
     QUrl linkAt(const QPoint &position) const;
@@ -67,6 +72,8 @@ private:
     std::function<void(const QUrl &)> m_openLink;
     QUrl m_pressedLink;
     BusyDots m_dots{viewport(), this};
+    QTimer m_changes;             // until the first of the rows below looks different by itself
+    QRegion m_changing;           // these rows, painted since it last ran out
     bool m_middlePressed = false; // the middle button, or Option/Alt and the left one, is down
     QString m_middleKey;          // of the row that it went down on
 

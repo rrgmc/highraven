@@ -12,6 +12,7 @@
 #include <QString>
 #include <QUrl>
 
+#include <chrono>
 #include <utility>
 #include <vector>
 
@@ -122,6 +123,8 @@ struct RowDrawing {
     bool isFaded = false;   // it is over
     bool isHeading = false; // of a group, a day or an hour
     bool hasLine = true;    // under it
+    // How long it looks like this, when it changes with time alone; 0 for until something happens.
+    std::chrono::milliseconds lasts{0};
 
     const RowPart *partAt(const QPoint &position) const; // relative to the row
 };

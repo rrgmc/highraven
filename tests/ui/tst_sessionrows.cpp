@@ -1287,6 +1287,7 @@ private slots:
                                  .lastActivity = false,
                                  .spacing = SessionLook::Spacing::Wide,
                                  .highlightsLatest = false,
+                                 .highlightFades = false,
                                  .stripes = false};
         std::vector<SessionLook> looks{{}, hidden};
         // Each choice apart, on both.
@@ -1320,6 +1321,7 @@ private slots:
             looks.push_back(layout.look);
         looks.push_back({.repositories = SessionLook::Repositories::AtMost, .mostRepositories = 1});
         change(&SessionLook::highlightsLatest);
+        change(&SessionLook::highlightFades);
         change(&SessionLook::stripes);
 
         const auto *delegate = qobject_cast<RowDelegate *>(list()->itemDelegate());

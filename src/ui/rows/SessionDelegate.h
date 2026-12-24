@@ -9,6 +9,7 @@
 #include <QFont>
 #include <QHash>
 
+#include <chrono>
 #include <optional>
 #include <vector>
 
@@ -33,9 +34,17 @@ public:
                        const RowStyle &style) const override;
     int heightOf(const QModelIndex &index, int viewWidth, const RowStyle &style) const override;
 
+protected:
+    // Whether the highlight of the last active session goes after a while.
+    virtual bool fadesHighlight() const { return m_model.look().highlightFades; }
+
 private:
-    // As the last one that was active in its group.
-    bool isHighlighted(const SessionRow &row) const;
+    // The mark of the last one that was active in its group.
+    struct Highlight {
+        qreal strength = 0;                 // 1 is all of it
+        std::chrono::milliseconds lasts{0}; // as RowDrawing has it
+    };
+    Highlight highlightOf(const SessionRow &row) const;
     // Of the row of a group; invalid for none.
     QColor tintOf(const SessionRow &row) const;
     // Every other session of a group.

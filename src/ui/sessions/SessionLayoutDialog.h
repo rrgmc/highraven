@@ -43,8 +43,8 @@ private:
     // A card under its heading, for the next choices.
     void addGroup(const QString &heading);
     // A choice: a switch, or a box that names its values.
-    void addSwitch(const QString &text, const QString &name, const QString &toolTip,
-                   bool SessionLook::*choice);
+    QWidget *addSwitch(const QString &text, const QString &name, const QString &toolTip,
+                       bool SessionLook::*choice);
     template <typename Choice>
     QComboBox *makeBox(const QString &name, Choice SessionLook::*choice,
                        const std::vector<std::pair<QString, Choice>> &values);
