@@ -131,7 +131,7 @@ Up to three columns side by side, each with Now or one view. It is for a tablet 
 - There are as many columns as fit at about 300 dp each. The others are reached by swiping.
 - Each column's header chooses what it shows. That is the whole configuration: no splits, tabs or sizes.
 - A tap on a session opens its details over the board.
-- A setting keeps the screen on while the board shows, off at first. An old iPad [lost charge](platforms.md#not-tried-yet) that way even on its charger, so its energy use is measured in V4.
+- A setting keeps the screen on while the board shows, off at first. An old iPad [lost charge](platforms.md#not-tried-yet) that way even on its charger. What the board costs was not measured.
 
 Built on iOS:
 
@@ -485,14 +485,14 @@ Done when every shared case passes; when Now and "By project" show on the iPad w
    - **A desk works only while something follows it,** which the view does in a `task`. Two columns with the same list, or a form over its view, share one desk and so ask once.
    - **The place in a list** of what happened stays when its top row goes, as the start of a turn does when it ends: the next row that is still there takes its place (`Jump` in `UI/Moment.swift`).
    - **What an entry opens** needs only the session's ID. The details say when the collector does not know the session any more.
-10. **Board,** with its setting that keeps the screen on. Then an hour each with the board open and still, with the board open and sessions changing, and with the screen on without the app, for the charge that each costs. When the app costs much more than the screen alone, that is fixed before V4 is done.
+10. **Board,** with its setting that keeps the screen on. The plan was to measure the charge that it costs, too. The user decided on 2026-12-24 to finish V4 without that. How to measure it: an hour each with the board open and still, with the board open and sessions changing, and with the screen on without the app.
 
-    **The layout is built** (December 2026): [as described above](#tablet-board), in `UI/BoardLayout.swift`, with its columns in `BoardChoice` in `Core`. Left are the three hours of measuring.
+    **The layout is built** (December 2026): [as described above](#tablet-board), in `UI/BoardLayout.swift`, with its columns in `BoardChoice` in `Core`. The energy that it uses [is not known](platforms.md#not-tried-yet).
     - **How much it draws** was counted in the simulator, with three columns and 600 sessions. In a minute without a change nothing was drawn, but for the times once a minute. With two changes a second, each one drew the row of its session in the columns that show it, and none when it was off the screen. `BoardLayoutTests` keeps it so.
     - **A row compares what it shows** (`Equatable`), or each change would draw every row of every column. [The first seconds of a process are different](platforms.md#ios).
     - **On a real iPad with iPadOS 17** and a real collector, the user found that these work: the board coming back after a restart, the swipe between columns that begins on a session, changing the columns, closing the details, **Keep the screen on**, and a row that changes when its question is answered on the computer.
 
-Done when every setting of a desktop panel, of each type, gives the same list on the iPad, and when what the board costs is written in [platforms.md](platforms.md#ios).
+Done when every setting of a desktop panel, of each type, gives the same list on the iPad.
 
 #### On the iPad
 
@@ -505,7 +505,7 @@ These need the real iPad, unlocked and on the network of a collector. Each belon
 | 4 | Turning the iPad, split screen, large text and VoiceOver. **Open in Claude** without the Claude app. With it, that needs a device with a newer system, as the app does not support iPadOS 17 (said by the user, not looked up) |
 | 5 | A notice while the app is open, a tap on it, and a tap on one of ntfy with the app closed. The iPad locked, and away for longer than 10 minutes |
 | 6 | The release's file, signed and installed over the one from Xcode, still paired |
-| 10 | The energy |
+| 10 | The energy, not measured yet |
 
 ### V5 Android, wide
 
