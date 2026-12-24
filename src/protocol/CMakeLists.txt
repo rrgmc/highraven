@@ -33,5 +33,6 @@ highraven_add_library(highraven_protocol
     TagLink.cpp TagLink.h
     Task.cpp Task.h
     Text.cpp Text.h
-    Time.cpp Time.h)
+    Time.cpp Time.h
+    Usage.cpp Usage.h)
 target_link_libraries(highraven_protocol PUBLIC Qt6::Core)

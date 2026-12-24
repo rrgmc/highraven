@@ -531,7 +531,7 @@ Planned for [M13](milestones.md#m13-account-usage), not built yet. A **reading**
 - **The stream** says `usage` with the same data when one changes, to whoever sees the board.
 - **An older collector** answers 404. The watcher then sends it no more readings until it connects again, and the UI says that the collector is too old. An older UI or phone app ignores the stream's `usage`.
 
-How a reading is shown is the same for every program, with shared cases in `tests/cases/usage.json`:
+How a reading is shown is the same for every program (`src/protocol/Usage.h`). When the phone apps show it too, its cases move to `tests/cases`:
 
 - **Once `resets_at` has passed,** `used` belongs to the time before. It is left out, and the limit says that it started again since.
 - **A reading older than 30 minutes** is marked as old, with its age.
