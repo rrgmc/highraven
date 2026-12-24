@@ -815,6 +815,59 @@
         }
       },
       "expected": {"status": {"kind": "working"}, "status_after_work": null}
+    },
+    {
+      "name": "failure: a limit",
+      "input": {
+        "session": {
+          "id": "claude:s1",
+          "state": "error",
+          "failure": {"reason": "limit", "limit": "five_hours", "until": "2026-12-18T12:00:00Z"}
+        }
+      },
+      "expected": {"state": "error", "failure": {"reason": "limit", "limit": "five_hours", "until": "2026-12-18T12:00:00.000Z"}}
+    },
+    {
+      "name": "failure: a limit of a newer watcher, without its end",
+      "input": {"session": {"id": "claude:s1", "state": "error", "failure": {"reason": "limit", "limit": "month"}}},
+      "expected": {"failure": {"reason": "limit", "limit": "month"}}
+    },
+    {
+      "name": "failure: only a limit has a part and an end",
+      "input": {
+        "session": {
+          "id": "claude:s1",
+          "state": "error",
+          "failure": {"reason": "server", "limit": "week", "until": "2026-12-18T12:00:00Z"}
+        }
+      },
+      "expected": {"failure": {"reason": "server"}}
+    },
+    {
+      "name": "failure: a reason of a newer watcher is kept",
+      "input": {"session": {"id": "claude:s1", "state": "error", "failure": {"reason": "tired"}}},
+      "expected": {"failure": {"reason": "tired"}}
+    },
+    {
+      "name": "failure: names are cleaned and cut to 40 characters",
+      "input": {
+        "session": {
+          "id": "claude:s1",
+          "state": "error",
+          "failure": {"reason": " limit\n", "limit": " abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyz", "until": 5}
+        }
+      },
+      "expected": {"failure": {"reason": "limit", "limit": "abcdefghijklmnopqrstuvwxyzabcdefghijklmn"}}
+    },
+    {
+      "name": "failure: one that is no object is none",
+      "input": {"session": {"id": "claude:s1", "state": "error", "failure": "limit"}},
+      "expected": {"state": "error", "failure": null}
+    },
+    {
+      "name": "failure: none",
+      "input": {"session": {"id": "claude:s1", "state": "error"}},
+      "expected": {"state": "error", "failure": null}
     }
   ]
 }
