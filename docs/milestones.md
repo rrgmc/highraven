@@ -305,7 +305,7 @@ Native viewers for Android and iOS. The design and its steps, V0 to V5, are in [
 
 ## M13 Account usage
 
-How much of each account's plan is used, and when each limit starts again, beside the sessions that use it. **Designed, not built** (2026-12-24). The parts:
+How much of each account's plan is used, and when each limit starts again, beside the sessions that use it. **Designed and agreed** on 2026-12-24, and being built. Decided then: Codex is asked through its app server, reading is on from the start with 10 minutes between two calls, and the phone apps come [later](#later). The parts:
 
 | Part | Where |
 |---|---|
