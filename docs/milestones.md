@@ -219,7 +219,7 @@ Done when a question left unanswered for a minute shows one notification on the 
 
 - [The rules](collector.md#notifications) are decided from the events and a clock that is passed in. [ntfy](collector.md#ntfy) was tested against a fake server only.
 - **Only the machine in use shows the notification** ([how it is chosen](collector.md#the-computer-in-use)), and each wait shows once. A setting makes every machine show it. Tested with two watchers on one real collector in one process. How long ago a machine was used was passed in by the tests; the real time was not tried on two machines.
-- A notice stays when its wait ends; taking it back is for [M11](#m11-custom-notifications).
+- A notice stayed when its wait ended. Since December 2026 [it goes](design.md#notifications).
 - [After a move](design.md#notifications) nothing has to be connected first, since the UI listens to every collector. Tested between two real collectors in one process, over the paired connections of M4.
 - [The tray version takes over](design.md#the-watcher) from a headless one while hooks call, and loses no event (`tst_scriptedday`). On macOS it was also tried with the real programs, while 1,519 hooks ran: both changes took under a second, and no event was lost.
 - [Starting at logon](platforms.md#starting-at-logon) uses a LaunchAgent on macOS, not `SMAppService`, which needs a signed app.
@@ -296,7 +296,7 @@ Looks and behaviour of my own, beyond what M7 shows, on code made to be customiz
 - **Styles** turn a notice into what to show: lines, icon, colour, image, sound, buttons, how long it stays, what it replaces. Rules on the notice's fields (kind, project, category, machine) choose one. Both are settings, not code, with an editor in the UI.
 - **Presenters** show it, one per system behind M7's interface, and leave out what that system cannot do. Windows of our own, drawn with Qt, can be one more.
 - **Buttons** name an action from one list (open the session, snooze, mute the session).
-- A notice is replaced when its session moves on, and withdrawn when the question is answered.
+- A notice is replaced when its session moves on. That it goes when the question is answered is [built](design.md#notifications).
 
 ## M12 Phone and tablet apps
 
