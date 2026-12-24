@@ -319,4 +319,33 @@ QJsonObject SessionListSettings::toJson() const
     return json;
 }
 
+SessionFilter UsageSettings::ofAccounts(const SessionFilter &filter)
+{
+    SessionFilter own;
+    own.account = filter.account;
+    own.agent = filter.agent;
+    return own;
+}
+
+UsageSettings UsageSettings::fromJson(const QJsonObject &json)
+{
+    UsageSettings settings;
+    settings.stored = json;
+    settings.filter = ofAccounts(SessionFilter::fromJson(json.value("filter"_L1).toObject()));
+    settings.usesDashboardFilter = json.value("dashboard_filter"_L1).toBool(true);
+    if (json.value("order"_L1) == "name"_L1)
+        settings.order = UsageOrder::Name;
+    settings.modelLimits = json.value("model_limits"_L1).toBool(true);
+    return settings;
+}
+
+QJsonObject UsageSettings::toJson() const
+{
+    QJsonObject json = stored;
+    putFilter(json, filter, usesDashboardFilter);
+    putUnless(json, "order"_L1, order == UsageOrder::Name ? "name"_L1 : "fullest"_L1, "fullest"_L1);
+    putUnless(json, "model_limits"_L1, modelLimits, true);
+    return json;
+}
+
 } // namespace highraven

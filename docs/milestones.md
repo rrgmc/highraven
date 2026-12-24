@@ -305,7 +305,7 @@ Native viewers for Android and iOS. The design and its steps, V0 to V5, are in [
 
 ## M13 Account usage
 
-How much of each account's plan is used, and when each limit starts again, beside the sessions that use it. **Designed and agreed** on 2026-12-24, and being built. Decided then: Codex is asked through its app server, reading is on from the start with 10 minutes between two calls, and the phone apps come [later](#later). The parts:
+How much of each account's plan is used, and when each limit starts again, beside the sessions that use it. All steps are built, on 2026-12-24. **Left:** a day of use on a Mac with real accounts, and the checks that are open below. Decided that day: Codex is asked through its app server, reading is on from the start with 10 minutes between two calls, and the phone apps come [later](#later). The parts:
 
 | Part | Where |
 |---|---|
@@ -344,9 +344,9 @@ Each is a pull request into `next`, and the apps work after each.
 
 1. [x] **The reading:** `src/protocol/Usage`, with the rules for what is shown. Its cases are in the C++ test, since the phone apps have to run every file of `tests/cases`. Tests: a round trip, wrong and unknown fields, a limit whose time has passed, a reading that is old, one without a percentage, and each trouble.
 2. [x] **The collector:** the table, `POST` and `GET /usage`, and `usage` on the stream. Tests: a database of before is upgraded, each token gets what it may, the newest reading of two machines counts, a trouble does not hide a fresh reading of another machine, a clock that is ahead, a removed machine, and the limits on sizes.
-3. [ ] **The watcher:** the call and the reader of each agent, the timer, the sender, the setting with its place in the window, and `status`. Tests with invented answers: both wordings of Claude's time, no year around New Year, minutes, a zone, a line that is not known, no plan, an answer that is another command's, and that nothing after the limits is sent or logged. With a stand-in for the programs and [time that the test moves](../CLAUDE.md): only accounts in use are asked, one call at a time, one that hangs is ended, the pause after a failure doubles, an account that changed gets no reading of the one before, and an older collector's 404. Then by hand, a day on the Mac with real accounts.
-4. [ ] **The panel,** with its settings, its samples for `highraven_pictures`, and the changelog. Tests: wide and narrow, light and dark, an old reading, one whose time has passed while the panel is open, each trouble, an older collector, and the filters.
-5. [ ] **The documents** say what there is, without "planned", and `untested.d/` what Windows and Linux should look at.
+3. [x] **The watcher:** the call and the reader of each agent, the timer, the sender, the setting with its place in the window, and `status`. Tests with invented answers: both wordings of Claude's time, no year around New Year, minutes, a zone, a line that is not known, no plan, an answer that is another command's, and that nothing after the limits is sent or logged. With a stand-in for the programs and [time that the test moves](../CLAUDE.md): only accounts in use are asked, one call at a time, one that hangs is ended, the pause after a failure doubles, an account that changed gets no reading of the one before, and an older collector's 404. A day by hand is still left.
+4. [x] **The panel,** with its settings, its samples for `highraven_pictures`, and the changelog. Tests: wide and narrow, light and dark, an old reading, one whose time has passed while the panel is open, each trouble, an older collector, and the filters.
+5. [x] **The documents** say what there is, without "planned", and `untested.d/` what Windows and Linux should look at.
 
 Done when the panel shows the accounts of the sessions that work now with the same numbers as the agents' own programs, no session comes of it on the board or in Claude Code's list, and a computer that nobody uses starts no agent's program.
 

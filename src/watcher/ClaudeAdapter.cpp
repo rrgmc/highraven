@@ -1,8 +1,10 @@
 #include "watcher/ClaudeAdapter.h"
 
 #include "watcher/ClaudeHooks.h"
+#include "watcher/ClaudeProgram.h"
 #include "watcher/ClaudeTools.h"
 #include "watcher/ClaudeTranscript.h"
+#include "watcher/ClaudeUsage.h"
 #include "watcher/HandOver.h"
 #include "watcher/Text.h"
 
@@ -236,6 +238,15 @@ public:
         return qEnvironmentVariable("CLAUDE_CODE_SESSION_ID").trimmed();
     }
     bool takesSkill() const override { return true; }
+    bool saysUsage() const override { return true; }
+    std::optional<ChildCommand> usageCommand(const UsageCall &call, QString *error) const override
+    {
+        return claudeUsageCommand(call, error);
+    }
+    UsageAnswer usageIn(const QByteArray &output, Time now) const override
+    {
+        return claudeUsageIn(output, now);
+    }
 };
 
 } // namespace

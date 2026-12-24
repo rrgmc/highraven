@@ -5,6 +5,7 @@
 #include "protocol/PillLook.h"
 #include "protocol/Session.h"
 #include "protocol/SessionFilter.h"
+#include "protocol/Usage.h"
 #include "ui/data/CollectorClient.h"
 #include "ui/data/ForgeDesk.h"
 #include "ui/data/GroupColours.h"
@@ -101,6 +102,10 @@ public:
     bool hasLooks() const { return m_hasLooks; }
     // The tokens for GitHub and GitLab that the collector cannot use now.
     const QList<ForgeTrouble> &forgeTroubles() const { return m_forgeTroubles; }
+    // How much of each account's plan is used: one reading for each account.
+    enum class UsageState { Loading, Loaded, Failed, TooOld };
+    const QList<UsageReading> &usage() const { return m_usage; }
+    UsageState usageState() const { return m_usageState; }
     // The collector is a secondary, which copies its settings from the primary of this name: the
     // categories with the projects' defaults, and the names of the accounts are changed there, and
     // only marks of sessions here (docs/one-app.md, "What is copied"). Empty for a primary.
@@ -137,6 +142,7 @@ public:
     // For the client, and for pictures of what no collector says yet.
     void put(const Session &session);
     void setLooks(const PillLooks &looks);
+    void setUsage(UsageState state, const QList<UsageReading> &usage = {});
 
 signals:
     // Also those of SessionContext. stateChanged() tells of isLoaded() too, and of why not.
@@ -145,6 +151,7 @@ signals:
     void reloaded();
     void sessionsChanged(const QSet<QString> &ids);
     void categoriesChanged();
+    void usageChanged();
     void activityChanged();
     void forgeTroublesChanged();
     void copiedFromChanged();
@@ -164,6 +171,7 @@ private:
     void load();
     void loadForgeTroubles();
     void loadLooks();
+    void loadUsage();
     void setForgeTroubles(const QList<ForgeTrouble> &troubles);
     void loadRole();
     void setCopiedFrom(const QString &primary);
@@ -193,6 +201,8 @@ private:
     PillLooks m_looks;
     bool m_hasLooks = false;
     QList<ForgeTrouble> m_forgeTroubles;
+    QList<UsageReading> m_usage;
+    UsageState m_usageState = UsageState::Loading;
     Time m_loadedAt{};
     Time m_lostAt{};
     bool m_live = false;
@@ -203,6 +213,7 @@ private:
     QPointer<PinnedReply> m_forgesReply; // on its own: the sessions do not wait for it
     QPointer<PinnedReply> m_roleReply;   // so is this
     QPointer<PinnedReply> m_looksReply;  // and this
+    QPointer<PinnedReply> m_usageReply;  // and this
     QString m_copiedFrom;
     std::optional<QList<Session>> m_loadedSessions;
     std::optional<Categories> m_loadedCategories;

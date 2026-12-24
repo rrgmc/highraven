@@ -19,7 +19,8 @@ enum class Reading {
     RemoteLink,   // its ID for remote use
     Tokens,       // the replies in the transcript, with what they used
     Steps,        // the numbers of the transcript's steps
-    Account       // whose account its folder is signed in to
+    Account,      // whose account its folder is signed in to
+    Usage         // how much of the account's plan is used
 };
 
 // "task_list", as the protocol writes it.

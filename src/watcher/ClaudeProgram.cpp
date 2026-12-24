@@ -2,6 +2,7 @@
 
 #include "watcher/Agent.h"
 #include "watcher/AgentProgram.h"
+#include "watcher/AgentUsage.h"
 #include "watcher/ClaudeAdapter.h"
 #include "watcher/SessionCache.h"
 #include "watcher/Text.h"
@@ -16,6 +17,7 @@
 namespace highraven
 {
 
+using namespace std::chrono_literals;
 using namespace Qt::StringLiterals;
 
 namespace
@@ -135,6 +137,38 @@ QString summaryIn(const QByteArray &output)
             return summary;
     }
     return {};
+}
+
+std::optional<ChildCommand> claudeUsageCommand(const UsageCall &call, QString *error)
+{
+    const QString program = findClaude(call.program, call.environment, error);
+    if (program.isEmpty())
+        return std::nullopt;
+    // Not --disable-slash-commands, as /usage is one of them.
+    const QStringList arguments{u"-p"_s,
+                                u"/usage"_s,
+                                u"--output-format"_s,
+                                u"json"_s,
+                                u"--model"_s, // were it a prompt after all, a cheap one
+                                u"haiku"_s,
+                                u"--settings"_s,
+                                u"{\"disableAllHooks\": true}"_s,
+                                u"--setting-sources"_s,
+                                QString(),
+                                u"--strict-mcp-config"_s,
+                                u"--tools"_s,
+                                QString(),
+                                u"--no-session-persistence"_s};
+    auto command = programCommand(program, arguments, call.environment, error);
+    if (!command)
+        return std::nullopt;
+    QProcessEnvironment variables = variablesFor(program, call.configFolder, call.environment);
+    variables.insert(u"HIGHRAVEN_SUMMARY"_s, u"1"_s); // our own hook does nothing then
+    variables.insert(u"TZ"_s, u"UTC"_s);              // it writes times without their zone's rules
+    command->environment = variables;
+    command->limit = 2min; // seconds, but over a minute on a computer that is very busy
+    command->outputLimit = 256 * 1024;
+    return command;
 }
 
 std::optional<ChildCommand> accountCommand(const QString &program, const QString &configFolder,

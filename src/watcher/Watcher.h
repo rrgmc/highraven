@@ -27,6 +27,8 @@ class ProgramChannel;
 class SessionCache;
 class SessionQueues;
 class Summaries;
+class UsageSender;
+class UsageWatch;
 
 // The resident app of every machine, with or without an icon: the events come in (Intake), are
 // worked on (SessionQueues, Summaries) and go out (Outbox).
@@ -109,6 +111,8 @@ private:
     std::unique_ptr<Outbox> m_outbox;
     std::unique_ptr<Summaries> m_summaries;
     std::unique_ptr<AccountIds> m_accounts;
+    std::unique_ptr<UsageSender> m_usageSender;
+    std::unique_ptr<UsageWatch> m_usage;
     std::unique_ptr<SessionQueues> m_queues;
     std::unique_ptr<Intake> m_intake;
     std::unique_ptr<Liveness> m_liveness;

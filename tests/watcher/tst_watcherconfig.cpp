@@ -50,6 +50,8 @@ void WatcherConfigTest::withoutAFile()
     QVERIFY(!config->summaries.automatic);
     QCOMPARE(config->summaries.interval, 15min);
     QCOMPARE(config->heartbeat, 30s);
+    QVERIFY(config->usage.read);
+    QCOMPARE(config->usage.interval, 10min);
     QVERIFY(!config->ecapplog.enabled);
 }
 
@@ -61,6 +63,7 @@ void WatcherConfigTest::everything()
         "heartbeat_seconds": 0,
         "summaries": {"automatic": true, "interval_minutes": 5, "model": "small",
                       "claude": "/opt/claude", "prompts": 3},
+        "usage": {"read": false, "interval_minutes": 60},
         "ecapplog": "127.0.0.1:14200",
         "from_the_future": 1})");
     QVERIFY2(config, qPrintable(m_error)); // "accounts" was for an older version
@@ -71,6 +74,8 @@ void WatcherConfigTest::everything()
     QCOMPARE(config->summaries.model, u"small"_s);
     QCOMPARE(config->summaries.claude, u"/opt/claude"_s);
     QCOMPARE(config->summaries.prompts, 3);
+    QVERIFY(!config->usage.read);
+    QCOMPARE(config->usage.interval, 60min);
     QVERIFY(config->ecapplog.enabled);
     QCOMPARE(config->ecapplog.port, quint16(14200));
 }
@@ -86,6 +91,11 @@ void WatcherConfigTest::mistakesShow_data()
                                << u"automatic"_s;
     QTest::newRow("interval") << QByteArray(R"({"summaries": {"interval_minutes": -1}})")
                               << u"interval"_s;
+    QTest::newRow("read") << QByteArray(R"({"usage": {"read": 1}})") << u"\"read\""_s;
+    QTest::newRow("too often") << QByteArray(R"({"usage": {"interval_minutes": 4}})")
+                               << u"from 5 to 60"_s;
+    QTest::newRow("too seldom") << QByteArray(R"({"usage": {"interval_minutes": 61}})")
+                                << u"from 5 to 60"_s;
     QTest::newRow("ecapplog") << QByteArray(R"({"ecapplog": 123})") << u"ecapplog"_s;
 }
 
@@ -122,6 +132,7 @@ void WatcherConfigTest::changesOnlyWhatDiffers()
     WatcherConfig after = *before;
     after.summaries.automatic = true;
     after.summaries.interval = 0min;
+    after.usage.interval = 20min;
     QVERIFY2(WatcherConfig::change(paths, *before, after, error), qPrintable(error));
     const QJsonObject expected{
         {"from_the_future"_L1, 1},
@@ -131,7 +142,8 @@ void WatcherConfigTest::changesOnlyWhatDiffers()
         {"summaries"_L1, QJsonObject{{"prompts"_L1, 3},
                                      {"later"_L1, true},
                                      {"automatic"_L1, true},
-                                     {"interval_minutes"_L1, 0}}}};
+                                     {"interval_minutes"_L1, 0}}},
+        {"usage"_L1, QJsonObject{{"interval_minutes"_L1, 20}}}};
     QCOMPARE(content(), expected);
     QVERIFY(isPrivate(file));
 
@@ -140,6 +152,8 @@ void WatcherConfigTest::changesOnlyWhatDiffers()
     QCOMPARE(now->heartbeat, 7s);
     QCOMPARE(now->summaries.interval, 0min);
     QVERIFY(now->summaries.automatic);
+    QVERIFY(now->usage.read);
+    QCOMPARE(now->usage.interval, 20min);
 }
 
 void WatcherConfigTest::writesNothingWrong()

@@ -14,14 +14,19 @@ using namespace Qt::StringLiterals;
 
 // Stands in for `claude -p`. FAKE_CLAUDE_FOLDER is where it writes what it was given, as
 // <process>.json, and where it looks for what to do: "answer", "error", "exit" or "hang".
-// "hang" starts another one of it, as a tree that has to end as a whole.
+// "hang" starts another one of it, as a tree that has to end as a whole. Asked for the usage of a
+// plan, which `agy usage` does too, it looks for "usage-answer" and so on.
 int main(int argc, char *argv[])
 {
     const QCoreApplication application(argc, argv);
     const QProcessEnvironment environment = QProcessEnvironment::systemEnvironment();
     const QString folder = environment.value(u"FAKE_CLAUDE_FOLDER"_s) + u'/';
-    const auto read = [&folder](const QString &name) {
-        QFile file(folder + name);
+    const QStringList arguments = QCoreApplication::arguments();
+    const QString kind = arguments.contains(u"/usage"_s) || arguments.value(1) == "usage"_L1
+                             ? u"usage-"_s
+                             : QString();
+    const auto read = [&](const QString &name) {
+        QFile file(folder + kind + name);
         return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
     };
     QFile in;
@@ -45,7 +50,7 @@ int main(int argc, char *argv[])
     record.close();
     record.rename(folder + name);
 
-    if (QFile::exists(folder + u"hang"_s)) {
+    if (QFile::exists(folder + kind + u"hang"_s)) {
         if (!environment.contains(u"FAKE_CLAUDE_CHILD"_s)) {
             qputenv("FAKE_CLAUDE_CHILD", "1");
             QProcess child;
@@ -55,7 +60,7 @@ int main(int argc, char *argv[])
         }
         QThread::sleep(600);
     }
-    while (QFile::exists(folder + u"wait"_s))
+    while (QFile::exists(folder + kind + u"wait"_s))
         QThread::msleep(5);
     const QByteArray answer = read(u"answer"_s);
     std::fwrite(answer.constData(), 1, size_t(answer.size()), stdout);

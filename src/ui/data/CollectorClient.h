@@ -5,6 +5,7 @@
 #include "protocol/ForgeTrouble.h"
 #include "protocol/PillLook.h"
 #include "protocol/Session.h"
+#include "protocol/Usage.h"
 #include "secure/PinnedClient.h"
 
 #include <QJsonObject>
@@ -89,6 +90,7 @@ signals:
     void looksChanged(const highraven::PillLooks &looks);
     void activityChanged();
     void forgeTroublesChanged(const QList<highraven::ForgeTrouble> &troubles);
+    void usageChanged(const QList<UsageReading> &usage);
     void settingsChanged(); // ask for them again
 
 private:

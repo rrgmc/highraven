@@ -2,7 +2,8 @@ foreach(test tst_antigravityadapter tst_antigravitytranscript
         tst_claudeadapter tst_claudehooks tst_codexadapter tst_codextranscript tst_formats
         tst_hooklistener tst_intake tst_progresstext tst_pullrequests tst_pushedtags tst_watcher tst_watcherconfig
         tst_repositories tst_sendqueue tst_sessioncache tst_sessionprocess
-        tst_sessionqueues tst_sessiontext tst_tasklist tst_throttle tst_transcript)
+        tst_sessionqueues tst_sessiontext tst_tasklist tst_throttle tst_transcript
+        tst_usageanswers)
     highraven_add_test(${test}
         SOURCES ${test}.cpp
         LIBRARIES highraven_watcher_core)
@@ -35,4 +36,12 @@ highraven_add_test(tst_antigravityhooks
 add_dependencies(tst_antigravityhooks fake_codex)
 highraven_add_test(tst_collectorsender
     SOURCES tst_collectorsender.cpp FakeCollector.h
+    LIBRARIES highraven_watcher_core highraven_secure_test_support)
+# The account's usage, with programs in the place of claude, codex and agy.
+highraven_add_test(tst_usagewatch
+    SOURCES tst_usagewatch.cpp
+    LIBRARIES highraven_watcher_core highraven_test_support highraven_virtual_time)
+add_dependencies(tst_usagewatch fake_claude fake_codex)
+highraven_add_test(tst_usagesender
+    SOURCES tst_usagesender.cpp FakeCollector.h
     LIBRARIES highraven_watcher_core highraven_secure_test_support)

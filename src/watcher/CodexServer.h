@@ -1,5 +1,7 @@
 #pragma once
 
+#include "platform/core/ChildProcess.h"
+
 #include <QJsonObject>
 #include <QProcessEnvironment>
 #include <QString>
@@ -15,6 +17,13 @@ namespace highraven
 std::optional<QJsonObject> askCodex(const QString &folder, const QString &method,
                                     const QJsonObject &params,
                                     const QProcessEnvironment &environment, QString *error);
+
+// The same in two steps, for a caller that does not wait: the command, whose folder and limit it may
+// change, and what its output says.
+std::optional<ChildCommand> codexQuestion(const QString &folder, const QString &method,
+                                          const QJsonObject &params,
+                                          const QProcessEnvironment &environment, QString *error);
+std::optional<QJsonObject> codexAnswer(const QByteArray &output, QString *error);
 
 // Codex keeps a list of its tasks only when its config.toml says so (docs/codex.md, "The list of
 // tasks"). It reads and writes that file itself, so nothing else in it is touched.

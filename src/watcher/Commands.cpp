@@ -258,6 +258,16 @@ void printStatus(const QJsonObject &status, const AppPaths &paths)
         ago(summaries.value("last_sent"_L1).toString())));
     if (const QString error = summaries.value("last_error"_L1).toString(); !error.isEmpty())
         printLine(u"  last error: "_s + error);
+    const QJsonObject usage = status.value("usage"_L1).toObject();
+    printLine(u"reading how much of the accounts' plans is used: %1"_s.arg(
+        usage.value("on"_L1).toBool() ? u"on"_s : u"off"_s));
+    const QJsonArray accounts = usage.value("accounts"_L1).toArray();
+    for (const QJsonValue &account : accounts) {
+        const QString error = account["error"_L1].toString();
+        printLine(u"  %1 in %2: last read %3%4"_s.arg(
+            account["agent"_L1].toString(), account["place"_L1].toString(),
+            ago(account["read"_L1].toString()), error.isEmpty() ? QString() : u"; "_s + error));
+    }
 }
 
 // Such as "claude|codex".

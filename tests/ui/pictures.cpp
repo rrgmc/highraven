@@ -68,6 +68,7 @@
 #include "ui/sessions/SessionCommands.h"
 #include "ui/sessions/SessionDetails.h"
 #include "ui/sessions/SessionLayoutsDialog.h"
+#include "ui/sessions/UsageSettingsDialog.h"
 #include "watcher/ClaudeHooks.h"
 #include "watcher/Watcher.h"
 
@@ -778,6 +779,65 @@ struct Pictures {
         wait([&] { return !panels.data.isLive(); });
         take(window, "offline");
         window.close();
+    }
+
+    // The usage of the accounts (M13), wide and narrow, and why there is none.
+    void usage() const
+    {
+        testing::RealPanels panels;
+        const Time now = currentTime();
+        Session session;
+        session.id = "claude:shop";
+        session.agent = "claude";
+        session.account = "work";
+        session.accountId = "a1";
+        session.state = SessionState::Working;
+        panels.data.put(session);
+        const auto reading = [now](const char *agent, const char *id, const char *place) {
+            UsageReading reading;
+            reading.agent = QLatin1String(agent);
+            reading.accountId = QLatin1String(id);
+            reading.accountPlace = QLatin1String(place);
+            reading.machine = "laptop";
+            reading.takenAt = now - std::chrono::minutes(4);
+            return reading;
+        };
+        const Time soon = now + std::chrono::minutes(130);
+        const Time later = now + std::chrono::hours(75);
+        UsageReading work = reading("claude", "a1", "~/.claude-work");
+        work.limits = {{.minutes = 300, .used = 84, .resetsAt = soon},
+                       {.minutes = 10080, .used = 40, .resetsAt = later},
+                       {.minutes = 10080, .scope = "Fable", .used = 97, .resetsAt = later}};
+        UsageReading home = reading("claude", "a2", "~/.claude");
+        home.takenAt = now - std::chrono::minutes(45);
+        home.limits = {{.minutes = 300, .used = 24, .resetsAt = now - std::chrono::minutes(5)},
+                       {.minutes = 10080, .used = 60, .resetsAt = later}};
+        UsageReading codex = reading("codex", "b1", "~/.codex");
+        codex.limits = {{.minutes = 43200, .used = 12, .resetsAt = now + std::chrono::days(20)}};
+        UsageReading agy = reading("antigravity", "c1", "~/.gemini");
+        agy.limits = {{.minutes = 300, .scope = "Gemini Models", .used = 0},
+                      {.minutes = 10080, .scope = "Gemini Models"}};
+        UsageReading key = reading("claude", "a3", "~/.claude-key");
+        key.trouble = UsageReading::Trouble::NoPlan;
+        panels.data.setUsage(CollectorData::UsageState::Loaded, {work, home, codex, agy, key});
+        const std::unique_ptr<PanelWidget> panel(
+            panels.registry.type("usage").createWidget(nullptr));
+        panel->setSettings({});
+        if (QWidget *button = panel->headerWidget()) // it is the frame's, and there is none here
+            button->hide();
+        panel->resize(760, 460);
+        panel->show();
+        take(*panel, "usage");
+        panel->resize(380, 460);
+        take(*panel, "usage-narrow");
+        panel->resize(240, 460);
+        take(*panel, "usage-very-narrow");
+        panel->hide();
+
+        UsageSettingsDialog dialog(panels.data, {}, nullptr, PanelLook{"Accounts", "#3b82f6"});
+        dialog.show();
+        take(dialog, "usage-settings");
+        dialog.hide();
     }
 
     // The quick filters of the toolbar, and the filter of a dashboard.
@@ -1575,8 +1635,8 @@ int main(int argc, char *argv[])
     const std::vector<std::pair<QString, void (Pictures::*)() const>> parts{
         {"windows", &Pictures::all},           {"sessions", &Pictures::sessions},
         {"layouts", &Pictures::layouts},       {"layouts-window", &Pictures::layoutsWindow},
-        {"collectors", &Pictures::collectors}, {"accounts", &Pictures::accounts},
-        {"settings", &Pictures::settings}};
+        {"collectors", &Pictures::collectors}, {"usage", &Pictures::usage},
+        {"accounts", &Pictures::accounts},     {"settings", &Pictures::settings}};
     const QStringList wanted = application.arguments().sliced(1);
     const bool isKnown = std::ranges::all_of(wanted.mid(1), [&parts](const QString &name) {
         return std::ranges::any_of(parts, [&name](const auto &part) { return part.first == name; });
@@ -1584,7 +1644,7 @@ int main(int argc, char *argv[])
     if (wanted.isEmpty() || !isKnown) {
         qWarning(
             "usage: highraven_pictures <folder> [windows] [sessions] [layouts] [layouts-window] "
-            "[collectors] [accounts] [settings]");
+            "[collectors] [usage] [accounts] [settings]");
         return 2;
     }
     if (!useSystemTls())

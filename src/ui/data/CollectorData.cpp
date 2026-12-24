@@ -66,6 +66,11 @@ CollectorData::CollectorData(CollectorChoice &choice, const CollectorClient::Tim
         m_hasLooks = true;
         setLooks(looks);
     });
+    connect(&m_client, &CollectorClient::usageChanged, this,
+            [this](const QList<UsageReading> &usage) {
+                CollectorClient::cancel(std::exchange(m_usageReply, nullptr)); // this is newer
+                setUsage(UsageState::Loaded, usage);
+            });
     connect(&m_client, &CollectorClient::settingsChanged, this, &CollectorData::loadRole);
     connect(&m_client, &CollectorClient::stateChanged, this, [this] {
         if (m_client.state() != CollectorClient::State::Connected) {
@@ -225,6 +230,7 @@ void CollectorData::load()
     loadForgeTroubles();
     loadRole();
     loadLooks();
+    loadUsage();
 }
 
 void CollectorData::loadRole()
@@ -262,6 +268,32 @@ void CollectorData::loadLooks()
     });
 }
 
+void CollectorData::loadUsage()
+{
+    m_usageReply = m_client.get(u"/usage"_s, {}, this, [this](const auto &answer) {
+        m_usageReply = nullptr;
+        if (answer.ok()) {
+            setUsage(UsageState::Loaded,
+                     fromJsonArray<UsageReading>(answer.json.value("usage"_L1).toArray()));
+        } else if (answer.isNotFound()) {
+            setUsage(UsageState::TooOld);
+        } else {
+            qWarning("cannot load the usage of the accounts: %s", qPrintable(answer.error));
+            // What was there says how old it is.
+            setUsage(m_usage.isEmpty() ? UsageState::Failed : UsageState::Loaded, m_usage);
+        }
+    });
+}
+
+void CollectorData::setUsage(UsageState state, const QList<UsageReading> &usage)
+{
+    const bool isSame = state == m_usageState && usage == m_usage;
+    m_usageState = state;
+    m_usage = usage;
+    if (!isSame)
+        emit usageChanged();
+}
+
 void CollectorData::setLooks(const PillLooks &looks)
 {
     if (std::exchange(m_looks, looks) != looks)
@@ -294,6 +326,7 @@ void CollectorData::stopLoading()
     CollectorClient::cancel(std::exchange(m_forgesReply, nullptr));
     CollectorClient::cancel(std::exchange(m_roleReply, nullptr));
     CollectorClient::cancel(std::exchange(m_looksReply, nullptr));
+    CollectorClient::cancel(std::exchange(m_usageReply, nullptr));
     m_loadedSessions.reset();
     m_loadedCategories.reset();
     m_meanwhile.clear();
@@ -371,6 +404,7 @@ void CollectorData::forget()
     setCopiedFrom({});
     m_hasLooks = false;
     setLooks({});
+    setUsage(UsageState::Loading);
     emit reloaded();
     emit stateChanged();
 }

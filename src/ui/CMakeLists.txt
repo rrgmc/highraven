@@ -60,6 +60,7 @@ highraven_add_library(highraven_ui
     panels/PanelType.cpp panels/PanelType.h
     panels/SessionListPanel.cpp panels/SessionListPanel.h
     panels/UnknownPanel.cpp panels/UnknownPanel.h
+    panels/UsagePanel.cpp panels/UsagePanel.h
     rows/ActivityDelegate.cpp rows/ActivityDelegate.h
     rows/BusyMotion.cpp rows/BusyMotion.h
     rows/FieldColumns.cpp rows/FieldColumns.h
@@ -74,6 +75,7 @@ highraven_add_library(highraven_ui
     rows/SessionLines.cpp rows/SessionLines.h
     rows/SessionParts.cpp rows/SessionParts.h
     rows/TimelineDelegate.cpp rows/TimelineDelegate.h
+    rows/UsageDelegate.cpp rows/UsageDelegate.h
     sessions/AccountsDialog.cpp sessions/AccountsDialog.h
     sessions/FilterDialog.cpp sessions/FilterDialog.h
     sessions/FilterForm.cpp sessions/FilterForm.h
@@ -93,6 +95,7 @@ highraven_add_library(highraven_ui
     sessions/SessionView.cpp sessions/SessionView.h
     sessions/SessionWindows.cpp sessions/SessionWindows.h
     sessions/TerminalShower.cpp sessions/TerminalShower.h
+    sessions/UsageSettingsDialog.cpp sessions/UsageSettingsDialog.h
     sessions/ValueChip.cpp sessions/ValueChip.h
     style/Card.cpp style/Card.h
     style/Colours.h

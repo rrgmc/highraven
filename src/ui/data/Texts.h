@@ -4,6 +4,7 @@
 #include "protocol/ForgeTrouble.h"
 #include "protocol/Hours.h"
 #include "protocol/SessionFilter.h"
+#include "protocol/Usage.h"
 #include "ui/data/CollectorData.h"
 
 #include <QDate>
@@ -40,6 +41,17 @@ QString clock(Time time);            // "14:32"
 QString moment(Time time, Time now); // "14:32", or with its day when that is another one
 QString day(QDate day, QDate today); // "Today", "Yesterday", "Monday 14 December"
 QString fullMoment(Time time);       // for a tooltip
+
+// Of a time to come: "14:00", "Sat 15:00", or with its date when that is further away.
+QString momentAhead(Time time, Time now);
+
+// How much of an account's plan is used.
+QString usageLimit(const UsageLimit &limit);        // "5 hours", "Week · Fable"
+QString startsAgain(Time time, Time now);           // "starts again at 14:00, in 2 h"
+QString usageOf(const UsageLimit &limit, Time now); // "24% used, starts again at 14:00, in 2 h"
+QString readAgo(Time then, Time now);               // "read 4 min ago"
+// "No answer"
+QString usageTrouble(UsageReading::Trouble trouble, const QString &agent);
 
 // "working, shop, not ended": the short form of a filter, for a panel's header.
 QString filter(const SessionFilter &filter);

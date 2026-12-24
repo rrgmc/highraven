@@ -239,6 +239,80 @@ QString moment(Time time, Time now)
     return u"%1 %2"_s.arg(words().toString(dayOf(time), u"d MMM"_s), clock(time));
 }
 
+QString momentAhead(Time time, Time now)
+{
+    if (dayOf(time) == dayOf(now))
+        return clock(time);
+    // Seven days ahead has the name of today.
+    if (dayOf(now).daysTo(dayOf(time)) < 7)
+        return u"%1 %2"_s.arg(words().toString(dayOf(time), u"ddd"_s), clock(time));
+    return moment(time, now);
+}
+
+QString usageLimit(const UsageLimit &limit)
+{
+    constexpr int hour = 60;
+    constexpr int day = 24 * hour;
+    const int minutes = limit.minutes;
+    const auto several = [](int count, const char *one, const char *many) {
+        return count == 1 ? tr(one) : tr(many).arg(count);
+    };
+    const QString name = minutes <= 0              ? limit.name
+                         : minutes == 7 * day      ? tr("Week")
+                         : minutes % (7 * day) == 0 ? tr("%1 weeks").arg(minutes / (7 * day))
+                         : minutes % day == 0      ? several(minutes / day, "Day", "%1 days")
+                         : minutes % hour == 0     ? several(minutes / hour, "Hour", "%1 hours")
+                                                   : tr("%1 min").arg(minutes);
+    return limit.scope.isEmpty() ? name : name + QStringLiteral(" \u00B7 ") + limit.scope;
+}
+
+QString startsAgain(Time time, Time now)
+{
+    if (dayOf(time) != dayOf(now))
+        return tr("starts again on %1").arg(momentAhead(time, now));
+    return tr("starts again at %1, in %2")
+        .arg(clock(time),
+             duration(std::chrono::duration_cast<std::chrono::seconds>(time - now).count()));
+}
+
+QString usageOf(const UsageLimit &limit, Time now)
+{
+    switch (limit.shownAt(now)) {
+    case UsageLimit::Shown::Used:
+        return isSet(limit.resetsAt)
+                   ? tr("%1% used, %2").arg(*limit.used).arg(startsAgain(limit.resetsAt, now))
+                   : tr("%1% used").arg(*limit.used);
+    case UsageLimit::Shown::StartedAgain:
+        return (dayOf(limit.resetsAt) == dayOf(now)
+                    ? tr("started again at %1, not read since")
+                    : tr("started again on %1, not read since"))
+            .arg(moment(limit.resetsAt, now));
+    case UsageLimit::Shown::Unknown:
+        break;
+    }
+    return tr("unknown");
+}
+
+QString readAgo(Time then, Time now)
+{
+    return now - then < std::chrono::minutes(1) ? tr("read just now")
+                                                : tr("read %1 ago").arg(age(then, now));
+}
+
+QString usageTrouble(UsageReading::Trouble trouble, const QString &agent)
+{
+    switch (trouble) {
+    case UsageReading::Trouble::NoPlan:
+        return tr("No plan with limits");
+    case UsageReading::Trouble::Unreadable:
+        return tr("%1's answer cannot be read").arg(texts::agent(agent));
+    case UsageReading::Trouble::None:
+    case UsageReading::Trouble::NoAnswer:
+        break;
+    }
+    return tr("No answer");
+}
+
 QString notLive(const CollectorData &data, Time now)
 {
     const QString from = moment(data.asOf(), now);

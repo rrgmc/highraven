@@ -2,6 +2,8 @@
 
 #include "watcher/AgentHooks.h"
 
+#include <QProcessEnvironment>
+
 namespace highraven
 {
 
@@ -14,6 +16,11 @@ const HooksFormat &antigravityHooks();
 // is not written as ours are. One file for each system.
 std::optional<QString> antigravityCommand(const QStringList &words, QString *error);
 QStringList antigravityWords(const QString &command);
+
+// Its command line: the names to look for, best first, and the usual places. One file for each
+// system.
+QStringList antigravityNames();
+QStringList antigravityPlaces(const QProcessEnvironment &environment);
 
 // What there is to say of hooks that are in the file and do not run, or empty: the whole group can
 // be turned off in Antigravity.
