@@ -81,6 +81,7 @@ private slots:
     void sessionsAtWork();
     void aCrowd();
     void onHoldUntilMyNextPrompt();
+    void priorityUntilItsTurnFinished();
     void ongoingAfterAMerge();
     void theTrayTakesOver();
     void theCollectorGoesAway();
@@ -416,6 +417,62 @@ void ScriptedDayTest::onHoldUntilMyNextPrompt()
     QCOMPARE(level(), QString());
     hook(u"held"_s, u"Stop"_s, reply(u"It works."_s));
     QTRY_VERIFY_WITH_TIMEOUT(isAllSent(), kArrives);
+}
+
+// It tells once that the turn finished, also when the collector restarts in between.
+void ScriptedDayTest::priorityUntilItsTurnFinished()
+{
+    const auto ask = [this](const QByteArray &method, const QByteArray &path,
+                            const QJsonObject &body = {}) {
+        return testing::askCollector(*m_paths, method, path, body);
+    };
+    const auto level = [this] {
+        return session(u"awaited"_s)["attention"_L1]["level"_L1].toString();
+    };
+    const auto isIn = [this](const QString &state) {
+        return session(u"awaited"_s)["state"_L1].toString() == state;
+    };
+    const auto told = [&ask] {
+        int count = 0;
+        const QJsonArray notices =
+            ask("GET", "/notices?since=0").json().value_or(QJsonObject())["notices"_L1].toArray();
+        for (const auto &notice : notices) {
+            if (notice["kind"_L1] == "turn_finished"_L1 &&
+                notice["session"_L1] == "claude:awaited"_L1)
+                ++count;
+        }
+        return count;
+    };
+    // How long a wait is left alone.
+    const auto setAfter = [&ask](const QString &after) {
+        QCOMPARE(ask("PUT", "/settings", {{"notify"_L1, QJsonObject{{"after"_L1, after}}}}).status,
+                 200);
+    };
+    setAfter(u"10m"_s);
+    hook(u"awaited"_s, u"UserPromptSubmit"_s, {{"prompt"_L1, "Build the release"_L1}});
+    QTRY_VERIFY_WITH_TIMEOUT(isIn(u"working"_s), kArrives);
+    QCOMPARE(ask("PUT", "/sessions/claude:awaited/attention", {{"level"_L1, "priority"_L1}}).status,
+             204);
+    hook(u"awaited"_s, u"Stop"_s, reply(u"It is built."_s));
+    QTRY_VERIFY_WITH_TIMEOUT(isIn(u"ready"_s), kArrives);
+
+    stopCollector();
+    startCollector();
+    QCOMPARE(level(), u"priority"_s);
+    QCOMPARE(told(), 0);
+    setAfter(u"1s"_s);
+    QTRY_COMPARE_WITH_TIMEOUT(told(), 1, kArrives);
+    QCOMPARE(level(), QString());
+
+    stopCollector();
+    startCollector();
+    QCOMPARE(level(), QString());
+    hook(u"awaited"_s, u"UserPromptSubmit"_s, {{"prompt"_L1, "And publish it"_L1}});
+    QTRY_VERIFY_WITH_TIMEOUT(isIn(u"working"_s), kArrives);
+    hook(u"awaited"_s, u"Stop"_s, reply(u"It is out."_s));
+    QTRY_VERIFY_WITH_TIMEOUT(isIn(u"ready"_s), kArrives);
+    QCOMPARE(told(), 1);
+    setAfter(u"15s"_s);
 }
 
 // Its pull request was merged on the forge, which is news until I prompt it again.
