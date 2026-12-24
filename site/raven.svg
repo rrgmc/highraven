@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- The app icon of mobile/ios/HighRaven/AppIcon.icon as one picture: gradient, moon, summit and raven. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#202A5C"/><stop offset="1" stop-color="#5B7CFA"/></linearGradient>
+    <clipPath id="tile"><rect width="512" height="512" rx="112"/></clipPath>
+  </defs>
+  <g clip-path="url(#tile)">
+    <path fill="url(#sky)" d="M0,0H512V512H0z"/>
+    <circle cx="290" cy="214" r="150" fill="#FFD27A"/>
+    <path fill="#12162B" d="M-10,530L66,470L128,440L168,450L252,388L306,432L352,424L430,470L522,530z"/>
+    <path fill="#12162B" d="M52,384L190,246C200,182 240,138 294,138C322,138 342,148 355,166C392,168 424,184 442,216C444,222 439,225 434,222C410,209 384,209 358,218C362,232 358,240 360,250C356,300 322,342 272,356L277,396L260,396L251,361L236,362L243,399L226,403L214,360C200,358 188,354 178,348L82,410L86,388L62,400L68,378z"/>
+    <path fill="none" stroke="#3A4A94" stroke-width="9" stroke-linecap="round" d="M204,262C218,298 206,330 150,358"/>
+    <circle cx="316" cy="180" r="11" fill="#FFD27A"/>
+  </g>
+</svg>

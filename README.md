@@ -6,6 +6,8 @@ See every AI coding session on all your computers in one window: which ones are 
 
 If you run several sessions of Claude Code, OpenAI Codex or Google Antigravity at once, on one computer or on many, High Raven tells you where you are needed, so you do not have to go from terminal to terminal to find out.
 
+The [website](https://rrgmc.github.io/highraven/) gives a short tour.
+
 ## What it does
 
 - **Shows what depends on you.** A session that asks a question, waits for an approval or failed stands out from the others.

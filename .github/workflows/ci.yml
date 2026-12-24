@@ -44,11 +44,12 @@ jobs:
       skip-after-queue: ios
       version-files: CMakeLists.txt
       # What no build or test reads. The installers and the archives are only made and tried by the
-      # release. packaging/linux/desktop has a test. No run of this workflow uses release.yml either.
+      # release. packaging/linux/desktop has a test. No run of this workflow uses release.yml either, nor
+      # the website, which pages.yml publishes.
       ignore: >-
         Taskfile.yml .clang-format .dockerignore licenses/ probes/
         packaging/macos/ packaging/windows/ packaging/linux/*.sh packaging/linux/Dockerfile*
-        .github/workflows/release.yml
+        .github/workflows/release.yml .github/workflows/pages.yml site/ scripts/site.sh
       # tools/linux is only the sanitizers' container: a component, so that it builds nothing else.
       # The Android app is one too: a change to it builds no C++, and one to the C++ builds no app.
       # So is the iOS app. tests/cases/mobile has the cases that only the phone apps run.
