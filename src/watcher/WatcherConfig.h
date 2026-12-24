@@ -19,6 +19,7 @@ namespace highraven
 //     "heartbeat_seconds": 30,
 //     "summaries": {"automatic": true, "interval_minutes": 15, "model": "haiku", "claude": "",
 //                   "prompts": 5},
+//     "progress": {"automatic": true, "interval_minutes": 10},
 //     "usage": {"read": true, "interval_minutes": 10}
 //   }
 //
@@ -32,6 +33,16 @@ struct WatcherConfig {
         int prompts = 5; // how many are kept for a summary; 0 keeps none
 
         bool operator==(const Summaries &) const = default;
+    };
+
+    // How far the sessions are, written the same way and with the same model and program.
+    struct ProgressReports {
+        static constexpr int kLeastMinutes = 1;
+
+        bool automatic = false;
+        std::chrono::minutes interval{10}; // between two of a session
+
+        bool operator==(const ProgressReports &) const = default;
     };
 
     // Asking the agents how much of the accounts' plans is used.
@@ -48,6 +59,7 @@ struct WatcherConfig {
     QString machine;                    // the same that pairing tells the collector
     std::chrono::seconds heartbeat{30}; // between two tool events of a session; 0 sends all
     Summaries summaries;
+    ProgressReports progress;
     Usage usage;
     EcAppLogSettings ecapplog; // off by default
 

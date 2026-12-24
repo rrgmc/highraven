@@ -542,9 +542,11 @@ void WatcherSettingsDialog::addSummaries()
     const WatcherConfig::Summaries &summaries = m_before.summaries;
     QFormLayout *form = addForm(
         u"summaries"_s, tr("Summaries"),
-        tr("After a turn, Claude Code can write one line about the session for the dashboards. "
-           "This "
-           "uses the allowance of the session's account. Only the line leaves this computer."));
+        tr("Claude Code can write one line about each session for the dashboards, and how far it "
+           "is "
+           "with the time left. It reads the last prompts, the last reply and the list of tasks, "
+           "and uses a little of the allowance of the session's account. Nothing shows in the "
+           "session. Only the result goes to the dashboards."));
     QWidget *page = form->parentWidget();
     m_automatic = new QCheckBox(tr("Write summaries &automatically"), page);
     m_automatic->setObjectName(u"automatic"_s);
@@ -556,6 +558,21 @@ void WatcherSettingsDialog::addSummaries()
     m_interval->setSpecialValueText(tr("after every turn"));
     form->addRow(tr("At most one for a session &every:"), m_interval);
 
+    const WatcherConfig::ProgressReports &progress = m_before.progress;
+    m_automaticProgress = new QCheckBox(tr("Write the &progress automatically"), page);
+    m_automaticProgress->setObjectName(u"automaticProgress"_s);
+    m_automaticProgress->setChecked(progress.automatic);
+    m_automaticProgress->setToolTip(
+        tr("After a turn, and when the list of tasks changes. A session that was asked with "
+           "/highraven-progress says it itself."));
+    form->addRow(m_automaticProgress);
+
+    m_progressInterval =
+        makeNumber(u"progressInterval"_s, int(progress.interval.count()), 1440, page);
+    m_progressInterval->setMinimum(WatcherConfig::ProgressReports::kLeastMinutes);
+    m_progressInterval->setSuffix(tr(" minutes"));
+    form->addRow(tr("At most one for a &session every:"), m_progressInterval);
+
     m_model = new QLineEdit(summaries.model, page);
     m_model->setObjectName(u"model"_s);
     m_model->setPlaceholderText(WatcherConfig::Summaries().model);
@@ -563,8 +580,8 @@ void WatcherSettingsDialog::addSummaries()
 
     m_prompts = makeNumber(u"prompts"_s, summaries.prompts, 100, page);
     m_prompts->setSpecialValueText(tr("none"));
-    m_prompts->setToolTip(tr("They are kept on this computer, for the next summary."));
-    form->addRow(tr("&Last prompts to summarize:"), m_prompts);
+    m_prompts->setToolTip(tr("They are kept on this computer, for the next summary or progress."));
+    form->addRow(tr("&Last prompts to read:"), m_prompts);
 
     auto *program = new QWidget(page);
     m_claude = new QLineEdit(QDir::toNativeSeparators(summaries.claude), program);
@@ -621,6 +638,8 @@ WatcherConfig WatcherSettingsDialog::wanted() const
     const QString model = m_model->text().trimmed();
     config.summaries.model = model.isEmpty() ? WatcherConfig::Summaries().model : model;
     config.summaries.prompts = m_prompts->value();
+    config.progress.automatic = m_automaticProgress->isChecked();
+    config.progress.interval = std::chrono::minutes(m_progressInterval->value());
     config.usage.read = m_readUsage->isChecked();
     config.usage.interval = std::chrono::minutes(m_usageInterval->value());
     const QString claude = m_claude->text().trimmed();
