@@ -17,7 +17,7 @@ namespace highraven
 struct Notice {
     qint64 id = 0; // grows, and is never used again
     QString kind;  // "needs_input", "may_need_input", "error", "stuck", "ci_failed", "pr_merged",
-                   // "pr_blocked", "ready_to_merge", "all_merged", "not_landed",
+                   // "pr_blocked", "ready_to_merge", "all_merged", "not_landed", "turn_finished",
                    // and Watcher's own "main_away", which no collector sends
     Time time{};
     QString sessionId;

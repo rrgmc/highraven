@@ -51,6 +51,14 @@ const QStringList &waitNoticeKinds()
     return kinds;
 }
 
+// Of a session whose level tells of it. It has no setting.
+const QString kTurnFinished = u"turn_finished"_s;
+
+Wait waitFor(const SessionTimeline::Finish &finish)
+{
+    return {kTurnFinished, kTurnFinished + u':' + finish.eventId, finish.at};
+}
+
 QString unusedColour(const QList<Category> &categories)
 {
     for (const QLatin1StringView colour : kColours) {
@@ -237,7 +245,10 @@ void Board::watchKinds(Time now)
     Store::Transaction transaction(m_store);
     for (auto &[id, member] : m_members) {
         QList<Wait> waits = untoldWaits(member, now);
-        waits.removeIf([&before](const Wait &wait) { return before.contains(wait.kind); });
+        // Without a setting, a kind was never off.
+        waits.removeIf([&before](const Wait &wait) {
+            return before.contains(wait.kind) || wait.kind == kTurnFinished;
+        });
         storeTold(id, waits);
         countAsTold(member, waits); // a failure here ends the start
     }
@@ -482,10 +493,34 @@ const AttentionLevel &Board::levelOf(const Member &member) const
     // One of a newer version is kept, and does nothing here.
     if (!level)
         return table.defaultLevel();
-    // Worked out and not stored, so that a prompt that comes late ends it too.
-    const bool hasEnded = level->ends == AttentionLevel::Ends::Prompt &&
-                          member.timeline.session().myPromptAt > said->since;
+    const bool hasEnded = [&] {
+        switch (level->ends) {
+        case AttentionLevel::Ends::Prompt:
+            // Worked out and not stored, so that a prompt that comes late ends it too.
+            return member.timeline.session().myPromptAt > said->since;
+        case AttentionLevel::Ends::Finished: {
+            // By what was told, which is stored: no late event changes that.
+            if (member.told.value(kTurnFinished, kNoTime) > said->knownUntil)
+                return true;
+            // Nobody has to tell of a turn after which I prompted the session myself. It can have
+            // been told elsewhere, before its events came here.
+            const std::optional<Wait> past = pastFinish(member);
+            return past && member.timeline.session().myPromptAt > past->since;
+        }
+        case AttentionLevel::Ends::Never:
+            break;
+        }
+        return false;
+    }();
     return hasEnded ? table.defaultLevel() : *level;
+}
+
+std::optional<Wait> Board::pastFinish(const Member &member) const
+{
+    const Time known = member.attention.value(Store::Attention::kLevel).knownUntil;
+    const auto finish =
+        member.timeline.pastFinish(known, m_settings.notices.afterFor(kTurnFinished));
+    return finish ? std::optional(waitFor(*finish)) : std::nullopt;
 }
 
 bool Board::isKept(const Member &member) const
@@ -928,6 +963,13 @@ void Board::changeAttention(const QString &id, Member &found, const AttentionRow
             }
         }
         if (isNewLevel) {
+            // A turn that finished between the moment when I set the level elsewhere and now was
+            // told there. The level is over here too when nobody will tell of it any more.
+            const auto finish = found.timeline.finish();
+            if (const std::optional<Wait> past = pastFinish(found))
+                seen.append(*past);
+            else if (finish && finish->at > said.knownUntil && (archived || isStale(found, now)))
+                seen.append(waitFor(*finish));
             if (news && !(wasNewsTold && isNewsTold()))
                 m_toldStatuses.remember(id, news->kind, news->subject, now);
             const bool leavesOutOpen = levelOf(found).leavesOutOpen();
@@ -1975,8 +2017,12 @@ QList<Wait> Board::untoldWaits(const Member &member, Time now) const
     // Nothing is noted of what a level silences: the prompt that ends the level also ends the wait,
     // and what comes after that prompt has to be told, also when the prompt itself comes late.
     const bool isOut = isLeftOut(member, waitOf(member, now));
-    waits.removeIf(
-        [&](const Wait &wait) { return isOut || noticeWay(member, wait.kind) != NoticeWay::Tell; });
+    const Time known = member.attention.value(Store::Attention::kLevel).knownUntil;
+    waits.removeIf([&](const Wait &wait) {
+        // It had finished already when I set the level, also when its event came here only later.
+        const bool isOldFinish = wait.kind == kTurnFinished && wait.since <= known;
+        return isOut || isOldFinish || noticeWay(member, wait.kind) != NoticeWay::Tell;
+    });
     return waits;
 }
 
@@ -1986,6 +2032,8 @@ QList<Wait> Board::openUntold(const Member &member, Time now) const
     if (!isSet(session.startedAt) || isStale(member, now))
         return {};
     QList<Wait> waits = openWaits(session, member.timeline.stateEventId());
+    if (const auto finish = member.timeline.finish())
+        waits.append(waitFor(*finish));
     waits.removeIf([&member](const Wait &wait) {
         return wait.since <= member.told.value(wait.kind, kNoTime);
     });
@@ -2007,6 +2055,7 @@ void Board::countAsTold(Member &member, const QList<Wait> &waits)
 void Board::tellWhatIsDue(Time now)
 {
     bool hasNews = false;
+    QSet<QString> ended; // whose level is over now that it told
     for (auto &[id, member] : m_members) {
         if (member.archived)
             continue;
@@ -2035,11 +2084,16 @@ void Board::tellWhatIsDue(Time now)
         for (Notice &notice : notices)
             notice.id = m_store.addNotice(notice, mustPhonesWait());
         transaction.commit();
+        const AttentionLevel &level = levelOf(member);
         countAsTold(member, due);
+        if (&levelOf(member) != &level)
+            ended.insert(id);
         for (const Notice &notice : std::as_const(notices))
             addToFeed(member, notice);
         hasNews = true;
     }
+    if (!ended.isEmpty())
+        emit sessionsChanged(ended);
     if (hasNews) {
         emit noticeAdded();
         emit activityChanged();

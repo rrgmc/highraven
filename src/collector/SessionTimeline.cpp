@@ -9,6 +9,7 @@
 
 #include <algorithm>
 #include <iterator>
+#include <utility>
 
 namespace highraven
 {
@@ -22,6 +23,7 @@ namespace
 constexpr qsizetype kMaxPulls = 50; // the most recently linked
 constexpr qsizetype kMaxTags = 5;   // the most recently pushed
 constexpr qsizetype kMaxPastTurns = 20;
+constexpr qsizetype kMaxPastFinishes = 20;
 // Far more than any session has. One event has at most 4 KB of its agent's data, but each could
 // bring other names; and an end that never comes leaves its subagent for an hour.
 constexpr qsizetype kMaxAgentData = 16 * 1024; // of JSON
@@ -146,6 +148,18 @@ QJsonObject SessionTimeline::toBase() const
     put(base, "turn_ended"_L1, m_turnEnded);
     put(base, "past_turns"_L1, m_pastTurns);
     put(base, "last_said"_L1, m_lastSaid);
+    put(base, "turn_goes_on"_L1, m_turnGoesOn);
+    put(base, "uncounted"_L1, m_isUncounted);
+    put(base, "finished_at"_L1, m_finish.at);
+    put(base, "finish_event_id"_L1, m_finish.eventId);
+    QJsonArray finishes;
+    for (const PastFinish &past : m_pastFinishes) {
+        finishes.append(QJsonObject{{"at"_L1, timeToText(past.finish.at)},
+                                    {"event_id"_L1, past.finish.eventId},
+                                    {"until"_L1, timeToText(past.until)}});
+    }
+    if (!finishes.isEmpty())
+        base.insert("past_finishes"_L1, finishes);
     return base;
 }
 
@@ -198,6 +212,17 @@ SessionTimeline SessionTimeline::fromBase(const QJsonObject &base)
     timeline.m_turnEnded = base.value("turn_ended"_L1).toBool();
     timeline.m_pastTurns = textsAt(base, "past_turns"_L1);
     timeline.m_lastSaid = base.value("last_said"_L1).toString();
+    timeline.m_turnGoesOn = base.value("turn_goes_on"_L1).toBool();
+    timeline.m_isUncounted = base.value("uncounted"_L1).toBool();
+    timeline.m_finish = {timeAt(base, "finished_at"_L1),
+                         base.value("finish_event_id"_L1).toString()};
+    const QJsonArray finishes = base.value("past_finishes"_L1).toArray();
+    for (const auto &value : finishes) {
+        const QJsonObject json = value.toObject();
+        timeline.m_pastFinishes.append(
+            {{timeAt(json, "at"_L1), json.value("event_id"_L1).toString()},
+             timeAt(json, "until"_L1)});
+    }
     if (const Time from = timeAt(base, "stretch_from"_L1); isSet(from))
         timeline.mark(from);
     return timeline;
@@ -355,6 +380,7 @@ void SessionTimeline::act(const Event &event, const Rules &rules)
     } else if (isFirst) {
         m_session.stateSince = event.time;
     }
+    followTurn(event);
     mark(event.time);
     m_stretches.back().lastEvent = event.time;
 
@@ -502,6 +528,68 @@ void SessionTimeline::rememberTurn(const Event &event)
         m_turnEnded = true;
 }
 
+void SessionTimeline::followTurn(const Event &event)
+{
+    if (event.type == EventType::TurnStart && event.subagentId.isEmpty())
+        m_isUncounted = event.forReport;
+    if (isBrokenOff(event)) {
+        // A report that is broken off leaves what an earlier turn has in the background.
+        if (!m_isUncounted || m_session.state != SessionState::Background)
+            m_turnGoesOn = false;
+        m_isUncounted = true;
+    }
+    switch (m_session.state) {
+    case SessionState::Working:
+    case SessionState::Background:
+    case SessionState::NeedsInput:
+    case SessionState::Error:
+        // The last turn stays finished while the session only reports on it.
+        if (!m_isUncounted) {
+            m_turnGoesOn = true;
+            if (isSet(m_finish.at))
+                m_pastFinishes.append({std::exchange(m_finish, {}), event.time});
+            if (m_pastFinishes.size() > kMaxPastFinishes)
+                m_pastFinishes.removeFirst();
+        }
+        break;
+    case SessionState::Ready:
+    case SessionState::Ended:
+        nothingGoesOn(event.time, event.id);
+        break;
+    case SessionState::Idle: // a new process: what went on in the one before never finished
+        m_turnGoesOn = false;
+        m_isUncounted = false;
+        break;
+    case SessionState::Unknown:
+        break;
+    }
+}
+
+void SessionTimeline::nothingGoesOn(Time time, const QString &eventId)
+{
+    if (m_turnGoesOn)
+        m_finish = {time, eventId};
+    m_turnGoesOn = false;
+    m_isUncounted = false;
+}
+
+std::optional<SessionTimeline::Finish> SessionTimeline::finish() const
+{
+    const bool rests = m_session.state == SessionState::Ready ||
+                       m_session.state == SessionState::Ended ||
+                       m_session.state == SessionState::Idle;
+    return rests && isSet(m_finish.at) ? std::optional(m_finish) : std::nullopt;
+}
+
+std::optional<SessionTimeline::Finish>
+SessionTimeline::pastFinish(Time known, std::chrono::milliseconds held) const
+{
+    const auto found = std::ranges::find_if(m_pastFinishes, [&](const PastFinish &past) {
+        return past.finish.at > known && past.until - past.finish.at >= held;
+    });
+    return found == m_pastFinishes.end() ? std::nullopt : std::optional(found->finish);
+}
+
 Time SessionTimeline::nextGuess() const
 {
     // Elsewhere nothing runs, or I am needed already. Then it counts once that is over.
@@ -598,6 +686,7 @@ void SessionTimeline::quietTasks(Time time)
         m_session.stateEvent.clear();
         m_session.stateOrigin = EventOrigin::NotSaid;
         m_session.stateConfidence = Confidence::NotSaid;
+        nothingGoesOn(time, m_stateEventId);
         m_stateEventId.clear();
     }
     mark(time);
@@ -621,6 +710,7 @@ void SessionTimeline::endCiWait(Time time, const QString &reason)
     m_session.stateEvent.clear();
     m_session.stateOrigin = EventOrigin::NotSaid;
     m_session.stateConfidence = Confidence::NotSaid;
+    nothingGoesOn(time, m_stateEventId);
     m_stateEventId.clear();
     mark(time);
     addStateEntry(time, SessionState::Background);
