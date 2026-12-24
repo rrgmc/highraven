@@ -126,6 +126,23 @@ import Testing
         #expect(asked.changes == [.setCategory(3), .setCategory(4), .setCategory(0), .setCategory(nil)])
     }
 
+    @Test func settingAsideIsTakenBack() async throws {
+        func give(_ kind: StatusKind) {
+            board.state.data.sessions = [changed(session) { $0.status = SessionStatus(kind) }]
+        }
+        answer { _ in .done }
+        let marks = marks()
+        marks.change(session, .setAside("e1"))
+        try await waitUntil("it is asked for") { asked.changes.count == 1 }
+        #expect(await staysFalse { marks.underWay(session.id) == nil })
+        give(.setAside)
+        let aside = try await result(of: marks)
+        marks.undo(aside)
+        give(.needsYou)
+        #expect(try await result(of: marks).undo == nil)
+        #expect(asked.changes == [.setAside("e1"), .setAside(nil)])
+    }
+
     /// It is not on the board, which so never shows the change.
     @Test func theCategoryOfAnArchivedOneIsAskedForAgain() async throws {
         board.state.data.sessions = []
@@ -158,7 +175,7 @@ import Testing
         #expect(asked.changes == [.archive(true)])
     }
 
-    @Test(arguments: [ChangeAnswer.refused, .unknown, .noAnswer])
+    @Test(arguments: [ChangeAnswer.refused, .unknown, .outdated, .noAnswer])
     func aFailureIsSaidOnceAndNotTriedAgain(_ failure: ChangeAnswer) async throws {
         let before = board.state
         answer { _ in failure }

@@ -64,9 +64,9 @@ FilterForm::FilterForm(const CollectorData &collector, const SessionFilter &filt
 
     QList<Value> statuses;
     using Kind = SessionStatus::Kind;
-    for (const Kind kind :
-         {Kind::NeedsYou, Kind::PullBlocked, Kind::ReadyToMerge, Kind::YourTurn, Kind::NotLanded,
-          Kind::Merged, Kind::Waiting, Kind::Working, Kind::Idle, Kind::Ended, Kind::Unknown})
+    for (const Kind kind : {Kind::NeedsYou, Kind::PullBlocked, Kind::ReadyToMerge, Kind::YourTurn,
+                            Kind::NotLanded, Kind::SetAside, Kind::Merged, Kind::Waiting,
+                            Kind::Working, Kind::Idle, Kind::Ended, Kind::Unknown})
         statuses.append({toText(kind), texts::status(kind), colourOf(kind), Symbol::Square});
     addField(tr("Work status"), u"filterStatus"_s, statuses, &SessionFilter::status);
 

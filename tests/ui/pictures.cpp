@@ -686,6 +686,7 @@ struct Pictures {
         }
         tasks(window, panels);
         secondStatus(window, panels);
+        setAside(window, panels);
 
         SessionListSettings settings;
         settings.filter.state.exclude = {"ended"};
@@ -1072,6 +1073,27 @@ struct Pictures {
         panel->setSettings({});
         for (const Session &session : std::as_const(originals))
             panels.data.put(session);
+    }
+
+    // A question that is set aside, in the list and in the details.
+    void setAside(MainWindow &window, testing::RealPanels &panels) const
+    {
+        const QString id = QStringLiteral("claude:checkout");
+        const Session original = panels.data.find(id)->session;
+        SessionDetails *details = panels.windows.open(id);
+        auto *button = details->findChild<QToolButton *>("asideButton");
+        Session session = original;
+        session.wait = QStringLiteral("question");
+        panels.data.put(session);
+        wait([&] { return button->text() == SessionCommands::asideText(); });
+        take(*details, "details-can-be-set-aside");
+        session.status = {SessionStatus::Kind::SetAside, SessionStatus::Reason::None, {}, {}};
+        panels.data.put(session);
+        wait([&] { return button->text() == SessionCommands::takeBackText(); });
+        take(*details, "details-set-aside");
+        take(window, "sessions-set-aside");
+        details->close();
+        panels.data.put(original);
     }
 
     // Each built-in session layout, over the same sessions. "Shop" is a list whose sessions are of

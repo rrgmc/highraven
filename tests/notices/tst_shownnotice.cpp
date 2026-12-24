@@ -27,7 +27,7 @@ Session session(SessionState state, Kind status = Kind::Unknown,
 
 ShownNotice notice(const QString &kind, const QString &id = u"claude:1"_s)
 {
-    return {.name = u"e1"_s, .collector = u"home"_s, .sessionId = id, .kind = kind};
+    return {.name = u"e1"_s, .id = 7, .collector = u"home"_s, .sessionId = id, .kind = kind};
 }
 
 bool isSettled(const QString &kind, const Session &session)
@@ -91,6 +91,21 @@ private slots:
         QVERIFY(!isSettled(kind, session(SessionState::Ready))); // not known
         QVERIFY(isSettled(kind, session(SessionState::Ready, Kind::Merged)));
         QVERIFY(isSettled(kind, session(SessionState::Working, Kind::Working)));
+    }
+
+    // I put off what it waits for, so its notice goes. One of a pull request has nothing to do
+    // with that.
+    void settingAsideSettlesTheWait()
+    {
+        const auto aside = [](SessionState state) { return session(state, Kind::SetAside); };
+        QVERIFY(isSettled(u"needs_input"_s, aside(SessionState::NeedsInput)));
+        QVERIFY(isSettled(u"may_need_input"_s, aside(SessionState::NeedsInput)));
+        QVERIFY(isSettled(u"error"_s, aside(SessionState::Error)));
+        Session stuck = aside(SessionState::Working);
+        stuck.stuck = true;
+        QVERIFY(isSettled(u"stuck"_s, stuck));
+        for (const QString &kind : {u"pr_blocked"_s, u"ready_to_merge"_s, u"pr_merged"_s})
+            QVERIFY2(!isSettled(kind, aside(SessionState::NeedsInput)), qPrintable(kind));
     }
 
     void whatOnlyHappenedStays()

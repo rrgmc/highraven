@@ -199,6 +199,7 @@ A finished turn says little by itself: the work can be merged, stuck on a confli
 
 | Status | When |
 |---|---|
+| `set_aside` | the session needs me, and I [set it aside](#setting-a-session-aside): the state is `needs_input` or `error`, or it is possibly stuck |
 | `needs_you` | the state is `needs_input` or `error` |
 | `working` | the session is [at work](#at-work-and-a-second-status): the state is `working`, or `background` with a subagent or a task of the agent's own |
 | `pr_blocked` | an open pull request has a failed check (`checks_failed`), a conflict (`conflict`) or requested changes (`changes_requested`) |
@@ -211,7 +212,7 @@ A finished turn says little by itself: the work can be merged, stuck on a confli
 | `unknown` | the state is `unknown` |
 
 - `your_turn` is said only of a pull request. Before M19 it was also the status of a finished turn; an older collector still answers so, and an older UI shows "Idle" of an `idle` status from a newer one.
-- **What depends on me:** `needs_you`, and a session that is possibly stuck and not ended: they wait for a decision of mine. The rest does not, `pr_blocked`, `ready_to_merge`, `your_turn` and `not_landed` included: they say how a pull request or a branch stands, and can wait. The tray counts what depends on me, as `depend_on_you` in the collector's status (M19).
+- **What depends on me:** `needs_you`, and a session that is possibly stuck and not ended: they wait for a decision of mine. The rest does not, `set_aside`, `pr_blocked`, `ready_to_merge`, `your_turn` and `not_landed` included: they say how a pull request or a branch stands, and can wait. The tray counts what depends on me, as `depend_on_you` in the collector's status (M19).
 - The words in brackets are its `reason`. A session has `"status": {"kind", "reason", "pull", "branch"}`, with the address of the pull request that it is about, or the branch. It is worked out for each answer and never stored, so its rules can change.
 - With several open pull requests, what is mine to do comes first: blocked, ready, then the rest.
 - While the session itself waits on CI, its status is `waiting` unless a pull request is blocked: it has armed the merge already.
@@ -225,7 +226,7 @@ A finished turn says little by itself: the work can be merged, stuck on a confli
 A session is **at work** while its state is `working`, or `background` with a subagent, with a task of its own within its limit ([Background](#background)), or with a CI wait that it armed itself. Its pull requests can be in trouble meanwhile, which the session is often busy mending: a conflict, a failed check.
 
 - **While it is at work, a trouble of its pull requests is a second status,** `status_after_work`, beside the status, which says what the session does. A trouble is `pr_blocked`, `ready_to_merge`, `your_turn` or `not_landed`. The second one does not depend on me.
-- **Beside `needs_you`** the second status is there too, so both show.
+- **Beside `needs_you` and `set_aside`** the second status is there too, so both show.
 - **When the session stops and leaves the trouble, it is the status a minute later** (`pr_after_work` in the [rules](collector.md#clocks), `0` for none), from the start of the state that ended the work. Until then the status is `idle`, with the trouble beside it. The agent often goes on within the minute by itself.
 - A trouble that comes up long after the session stopped is the status at once. An ended session has no grace.
 - With only a CI wait that it armed, a blocked pull request makes the status `waiting` (`checks`) with the trouble beside it, until the poll that [ends the wait](#waiting-on-ci). A merge that it armed shows no trouble: the forge merges it, and the session waits for that.
@@ -340,6 +341,7 @@ HTTPS with JSON bodies, checked against the collector's [fingerprint](design.md#
 | `GET /sessions/{id}` | one session, for the details window |
 | `GET /sessions/{id}/history?before=…&limit=…` | its timeline, in pages, and how it spent each day |
 | `PUT /sessions/{id}/archived`, `PUT /sessions/{id}/category` | `{"archived": true}`; `{"category": id}`, with `0` for Uncategorized and `null` for the project's default |
+| `PUT /sessions/{id}/aside` | `{"wait": "<id>"}` [sets it aside](#setting-a-session-aside), and `{"wait": null}` takes it back |
 | `GET`, `POST /categories`, `PATCH`, `DELETE /categories/{id}`, `PUT /categories/order` | my categories, and the projects' defaults; the order is `{"ids": […]}`, every category once |
 | `PUT /projects/{project}/category` | a project's default category, `{"category": id}` or `null`; project names hold slashes |
 | `GET /accounts` | the accounts of all sessions, the last active first: `{"accounts": [{"id", "agent", "name", "places": [{"machine", "place"}]}]}` |
@@ -348,7 +350,8 @@ HTTPS with JSON bodies, checked against the collector's [fingerprint](design.md#
 | `POST /usage`, `GET /usage` | [how much of each account's plan is used](#account-usage) |
 | `GET /activity?before=…&limit=…&filter=…&kind=…` | the feed, newest first, in pages of 100 (at most 1000), filtered by the collector. `kind` asks for one kind of entry only, such as `notice` |
 | `GET /hours?day=…&filter=…&count=…` | a day's digests with each hour's working times, [counted as the panel asks](#what-an-hour-counts) |
-| `GET /notices?since=…` | the notices of the last hour after that ID, oldest first, and the newest ID: `{"notices", "newest"}` |
+| `GET /notices?since=…` | the notices of the last hour after that ID that are not [handled](#handling-a-notice), oldest first, and the newest ID: `{"notices", "newest"}` |
+| `POST /notices/handled` | [the user acted on these](#handling-a-notice) |
 | `POST /notices/{id}/claim` | [whether this machine shows the notice](#claiming-a-notice) |
 | `GET /forges` | the forge tokens that do not work now: `{"troubles": [{"host", "kind", "owners", "trouble", "until"}]}`. `trouble` is `rejected` or `rate_limited`, no `owners` means the host's fallback, and `until` is when it is tried again |
 | `GET`, `POST /forges/tokens`, `PUT`, `DELETE /forges/tokens/{id}` | [the tokens for GitHub and GitLab](#the-tokens-for-github-and-gitlab): what they are for, never the tokens themselves |
@@ -597,7 +600,8 @@ A paired machine whose collector is to be [a secondary](one-app.md#becoming-a-se
 | `POST /events` | yes | yes | yes | no |
 | `GET /notices` | yes | yes | yes | no |
 | `POST /notices/{id}/claim` | yes | yes | no: it is no machine | no |
-| `GET /stream` | `reset` and `notice` | everything | everything | `settings` and `successors` |
+| `POST /notices/handled` | no | yes | yes | no |
+| `GET /stream` | `reset`, `notice` and `handled` | everything | everything | `settings` and `successors` |
 | `GET /settings` | no | without tokens | without tokens | **with the tokens for GitHub and GitLab** |
 | `GET`, `POST /marks` ([marks](#marks)) | no | no | no | yes |
 | `GET /successors` ([moving](#what-the-old-primary-prepares)) | yes | yes | yes | no |
@@ -661,6 +665,20 @@ A mark is `{"session", "at"}` with `"archived": true` or `false`, or with `"cate
 - **Its sessions** are those whose `machine` is the computer's name as the primary has it, the one that it paired with: the watcher's `machine` in its `config.json`, beside the list of collectors, or else the system's name. The watcher names the sessions' machine so too. Never one that had an event with another computer's token, whatever its name.
 - **Every request has a limit of 30 s.** A round that fails leaves the marks as they were, for the next one: 401 makes it look whether the token was taken back, 404 is a primary too old for marks, and 409 `read_only` one that is a secondary itself. The collector's `status` has `marks`, with `synced_at`, when a round ended well last, and `error`, why the last one did not.
 
+### Setting a session aside
+
+A question that I have read and will answer later need not count until then. So I can set the session aside, and it no longer [depends on me](#status). Nothing is sent to the agent: the question stays open in the session, with its buttons.
+
+- **What it waits for has an ID,** `wait` in the session: that of the event that asked, or that the turn failed with. For a session that is possibly stuck it is made from the time of its last event. It is there while the session is in `needs_input` or `error`, or possibly stuck, also while it is set aside.
+- **`PUT /sessions/{id}/aside`** takes `{"wait": "<id>"}`, the ID that the user saw. `{"wait": null}` takes it back. The answer is 204.
+- **409 `conflict`** when the session waits for something else by now, or for nothing. So a new question that comes at the same moment is never set aside unseen. A `wait` that is missing, empty or no text is answered 400.
+- **It belongs to the wait and not to the session.** The next question has another ID, so the session counts again. A second question while the first is still open is a new one too.
+- **While it is set aside** the status is `set_aside`, with no reason. The state stays as it is, and so does the [second status](#at-work-and-a-second-status).
+- **In a filter,** a session that is set aside is left out where the filter asks only for the state `needs_input` or `error`, or only for the status `needs_you`. One that asks for others too still has it, unless it excludes `set_aside`. In the feed and in the hours, the filter by the state goes by what was so then.
+- **An older collector** sends no `wait`, and then the apps do not offer the command. An older app does not know the status, and works out `needs_you` from the state.
+
+What the collector does with it is in [collector.md](collector.md#set-aside).
+
 ### A viewer's token
 
 A **viewer** is a phone or tablet ([mobile.md](mobile.md)): it shows the board and reports nothing. It pairs [as a machine does](#pairing), with `"kind": "viewer"`, and gets one token, `hrv_…`. The Android app [does so](mobile.md#v2-android-the-first-apk).
@@ -670,7 +688,8 @@ A **viewer** is a phone or tablet ([mobile.md](mobile.md)): it shows the board a
 | `GET /sessions`, `/sessions/{id}`, `/sessions/{id}/history`, `/categories`, `/accounts`, `/looks`, `/activity`, `/hours`, `/forges` | read the board |
 | `GET /stream`, and `GET /stream?only=notices` | [follow it](#the-live-stream), or its notices alone |
 | `PUT /following` | say that it [follows](#following) this collector |
-| `PUT /sessions/{id}/archived`, `PUT /sessions/{id}/category`, `PUT /looks` | the three things that it may change |
+| `POST /notices/handled` | say that its user [acted on a notice](#handling-a-notice) |
+| `PUT /sessions/{id}/archived`, `PUT /sessions/{id}/aside`, `PUT /sessions/{id}/category`, `PUT /looks` | the four things that it may change |
 | `GET /forges/access` | [the tokens for GitHub and GitLab](#the-tokens-for-a-paired-computer), under the rules for a paired computer |
 | `DELETE /machines/this` | remove itself |
 
@@ -702,6 +721,20 @@ Its rules:
 - Only for a notice of the last hour. Another one is answered 404.
 - It takes the token of a machine, since the collector must know who asks.
 - The claims also say whether [phones get the notice](collector.md#phones-only-when-away), which changes nothing of the answers.
+- A notice that was [handled](#handling-a-notice) meanwhile is answered `{"show": false}`.
+
+### Handling a notice
+
+A device says that its user acted on notices, so that every other one takes its notification away ([what counts](collector.md#handled-on-one-device)). `POST /notices/handled` has one of two bodies:
+
+- `{"notices": [41, 42]}`: these, at most 200. For a notification that was closed.
+- `{"session": "claude:…"}`: every notice of that session until now. For a session that was opened, also by a click on its notification.
+
+The answer is 204, also when the collector knows none of them or they were handled before. Another body is answered 400.
+
+- **Every client hears of it** with the event `handled` of [the live stream](#the-live-stream), also the one that said it.
+- **It is asked once.** There is no second try without an answer.
+- **An older collector** answers 404, or 403 to a viewer. Then nothing happens, and the notifications go when [the matter is settled](design.md#notifications).
 
 ### Errors
 
@@ -716,7 +749,7 @@ Its rules:
 | 401 | `moved` | the collector [stepped down](#stepping-down); `primary` has the `name` and `fingerprint` of the one in its place |
 | 403 | `forbidden` | the token does not open this |
 | 404, 405 | `not_found`, `method_not_allowed` | no such route or thing; `Allow` says what the route takes |
-| 409 | `conflict` | a category's name is taken, a token does not go with the others, a `config.json` with a mistake in it, or a port that is taken |
+| 409 | `conflict` | a category's name is taken, a session to [set aside](#setting-a-session-aside) waits for something else, a token does not go with the others, a `config.json` with a mistake in it, or a port that is taken |
 | 409 | `read_only` | a change on a secondary of what it copies from its primary, or of any setting on a collector that [steps down](#stepping-down); `primary` has the `name` and `fingerprint` of the one that holds them |
 | 409 | `no_stream` | `{"following": true}` from a token that has no stream open |
 | 413 | `too_large` | a body over 16 MB, or over 4 KB without a valid token |
@@ -744,12 +777,13 @@ Server-sent events:
 | `forge_access` | empty, and only to [a viewer](#a-viewers-token), which reads no settings: a token for GitHub or GitLab was added, changed or removed, so [the ones it has](#the-tokens-for-a-paired-computer) may be old |
 | `successors` | empty, and only to [a secondary's token](#a-secondarys-token): the list of [machines](#what-the-old-primary-prepares) has a new revision |
 | `notice` | one notice, with its ID as the event's |
-| `waiting` | only to [a viewer](#a-viewers-token) with `?only=notices`, for [the number on its app's icon](mobile.md#the-number-on-the-icon): `sessions`, the IDs of those that need input, and `meanwhile`, those that asked something and go on without the answer for now. No archived ones. Once after the `reset` and the notices that were missed, then when either list changes |
+| `handled` | `{"notices": […]}`, the IDs of notices that the user [acted on](#handling-a-notice) at some device: take their notifications away. After the `reset` and the notices that were missed it has the newest 200, if there are any, then the new ones |
+| `waiting` | only to [a viewer](#a-viewers-token) with `?only=notices`, for [the number on its app's icon](mobile.md#the-number-on-the-icon): `sessions`, the IDs of those that need input, and `meanwhile`, those that asked something and go on without the answer for now. No archived ones, and none that is [set aside](#setting-a-session-aside). Once after the `reset` and the notices that were missed, then when either list changes |
 | `removed` | the machine was removed. The stream ends, and the client must not try again with this token |
 | `revoked` | only to [a secondary's token](#a-secondarys-token): it was taken back. The stream ends, and the client must not try again with this token |
 | `moved` | the collector [stepped down](#stepping-down), with `primary`, as the 401 `moved` has it. Not to a secondary's token. The stream ends, and the client must not try again with this token |
 
-A caller that may only read notices gets `reset` and `notice`. So does any other that may read them and asks for **`GET /stream?only=notices`**, such as a phone's app while nobody looks at it, and a viewer then gets `waiting` too. Another value of `only` is answered 400, and a secondary's token 403. [A viewer](#a-viewers-token) without it gets everything but `settings` and `successors`. [A secondary's token](#a-secondarys-token) gets `settings` and `successors`, and nothing else: one `settings` first, in place of `reset`, and one of either at each change, then `revoked` or `removed` at the end.
+A caller that may only read notices gets `reset`, `notice` and `handled`. So does any other that may read them and asks for **`GET /stream?only=notices`**, such as a phone's app while nobody looks at it, and a viewer then gets `waiting` too. Another value of `only` is answered 400, and a secondary's token 403. [A viewer](#a-viewers-token) without it gets everything but `settings` and `successors`. [A secondary's token](#a-secondarys-token) gets `settings` and `successors`, and nothing else: one `settings` first, in place of `reset`, and one of either at each change, then `revoked` or `removed` at the end.
 
 Its rules:
 
@@ -758,7 +792,7 @@ Its rules:
 - **Send a comment line every 25 s,** so proxies keep a quiet stream open, and no write timeout on the server may cut the stream.
 - **Shutting down ends every stream first,** or the server waits for clients that never leave.
 - **Notices carry IDs.** A client that reconnects with `Last-Event-ID` gets the notices it missed, for at most the last hour. Without one, it starts at the newest. IDs are never used again, even after old notices are deleted.
-- **To a viewer, notices come once they are decided.** With [`"phones": "away"`](collector.md#phones-only-when-away) its stream, whole or with `?only=notices`, stops at the first notice that is not decided, so that the notices keep the order of their IDs and `Last-Event-ID` skips none. Everything else goes on meanwhile. One that was held back never comes, whatever `Last-Event-ID` says. Without a `Last-Event-ID` it starts before the first undecided one: the `id` of its `reset` is never that of a notice that it could still get.
+- **To a viewer, notices come once they are decided.** With [`"phones": "away"`](collector.md#phones-only-when-away) its stream, whole or with `?only=notices`, stops at the first notice that is not decided, so that the notices keep the order of their IDs and `Last-Event-ID` skips none. Everything else goes on meanwhile. One that was held back or [handled](#handling-a-notice) never comes, whatever `Last-Event-ID` says. Without a `Last-Event-ID` it starts before the first undecided one: the `id` of its `reset` is never that of a notice that it could still get.
 
 ### Following
 
@@ -768,7 +802,7 @@ A program that shows a collector's board and its notices says that it follows it
 - **The stream comes first:** without an open one of that token the answer is 409 `no_stream`, and nothing counts. So the UI sends it after the `reset` of each stream it opens, and it does not matter which stream of the token stays open. One with `?only=notices` does not count: it goes on while nobody looks at the board.
 - **One token is one follower,** whatever number of streams it has open. The UI's token of a machine, the owner's and a viewer's may follow; the watcher's token, which reads only notices, gets 403.
 - **The UI follows the collector that it shows** ([the main collector](design.md#the-main-collector), or the one that stands in for it), and sends `false` to the last one when it moves to another, or is paused. A collector that is too old to know the path answers 404, which the UI ignores.
-- **The last request that arrives counts,** and requests on several connections can overtake each other. So the UI waits for the answer to one before it sends that collector the next. When `true` gets no answer, or a 5xx, it sends it again after 15 s, for as long as the stream is open.
+- **The last request that arrives counts,** and requests on several connections can overtake each other. So the UI waits for the answer to one before it sends that collector the next. When `true` gets no answer, or a 5xx, it sends it again after 15 s, for as long as the stream is open. The phone apps send a failed `true` again in the same way.
 - The collector's program channel gives the count in its status, `following`, and `asks_forges`: whether its poller asks GitHub and GitLab now.
 
 ### What a stranger can make it hold

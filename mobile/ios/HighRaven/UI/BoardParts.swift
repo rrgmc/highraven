@@ -21,16 +21,19 @@ final class BoardParts {
     let links: Links
     /// Says something once.
     let say: (String) -> Void
+    /// Told of each session that the user opens, also when its details were open already.
+    private let opened: (SessionTarget) -> Void
 
     init(
         board: any SessionBoard, views: ViewList, settings: AppSettings, look: BoardLook = BoardLook(),
-        say: @escaping (String) -> Void = { _ in }
+        say: @escaping (String) -> Void = { _ in }, opened: @escaping (SessionTarget) -> Void = { _ in }
     ) {
         self.board = board
         self.views = views
         self.settings = settings
         self.look = look
         self.say = say
+        self.opened = opened
         feeds = FeedDesks(board)
         hours = HoursDesks(board)
         let desk = SessionDesk(board)
@@ -45,6 +48,12 @@ final class BoardParts {
 
     /// The details of a session, over the list or beside it.
     func open(_ target: SessionTarget) {
+        opened(target)
+        show(target)
+    }
+
+    /// The same by the app's own wish, as when it comes back to where one was.
+    func show(_ target: SessionTarget) {
         // A tap on a notice comes also while a page is open.
         closePages()
         if desk.open?.target == target { return }

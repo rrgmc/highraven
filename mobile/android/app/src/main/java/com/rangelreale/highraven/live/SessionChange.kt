@@ -20,6 +20,12 @@ sealed interface SessionChange {
         override val path get() = "category"
         override val body get() = JsonObject(mapOf("category" to (category?.let(::JsonPrimitive) ?: JsonNull)))
     }
+
+    /** For later: it no longer counts as one that needs me. [wait] is what it waits for, and null takes it back. */
+    data class SetAside(val wait: String?) : SessionChange {
+        override val path get() = "aside"
+        override val body get() = JsonObject(mapOf("wait" to (wait?.let(::JsonPrimitive) ?: JsonNull)))
+    }
 }
 
 enum class ChangeAnswer {
@@ -28,6 +34,9 @@ enum class ChangeAnswer {
 
     /** The collector does not know the session, or the category, any more. */
     Unknown,
+
+    /** The session waits for something else by now, which I have not seen. */
+    Outdated,
 
     /** It answered with another error. */
     Refused,

@@ -100,6 +100,7 @@ private:
     QAction *m_openHere = nullptr;
     QAction *m_openPage = nullptr;
     QToolButton *m_categoryButton = nullptr;
+    QToolButton *m_asideButton = nullptr;
     QToolButton *m_archiveButton = nullptr;
     QLabel *m_question = nullptr;
     QLabel *m_progressSaid = nullptr; // the goal, and what it does now and next

@@ -20,6 +20,8 @@ final class FakeCollector {
     /// What was asked to change, as "archived {"archived":true}".
     var changes: [String] = []
     var lastEventIds: [String?] = []
+    /// What was said to be handled.
+    var handled: [String] = []
     var removals = 0
     /// The number that it shows.
     var number = ""
@@ -39,6 +41,8 @@ final class FakeCollector {
     var beforeSessions: () async -> Void = {}
     var activity = #"{"entries": [], "more": ""}"#
     var hours: Reply = .text(200, #"{"day": "2026-12-18", "today": "2026-12-18", "hours": []}"#)
+    /// Of the next words that somebody follows, one for each. Without one it takes them.
+    var followingAnswers: [Reply] = []
     /// Of a change.
     var changed: Reply = .text(204, "")
     /// Nil for a collector that is too old for them.
@@ -98,12 +102,16 @@ final class FakeCollector {
             return .stream(stream)
         case ("PUT", "/following"):
             following.append(body.flag("following"))
+            return followingAnswers.isEmpty ? .text(204, "") : followingAnswers.removeFirst()
+        case ("POST", "/notices/handled"):
+            handled.append(body.jsonText)
             return .text(204, "")
         case (_, "/sessions"):
             let now = sessions
             await beforeSessions()
             return .text(200, now)
-        case ("PUT", "/sessions/claude:1/archived"), ("PUT", "/sessions/claude:1/category"), ("PUT", "/looks"):
+        case ("PUT", "/sessions/claude:1/archived"), ("PUT", "/sessions/claude:1/category"),
+            ("PUT", "/sessions/claude:1/aside"), ("PUT", "/looks"):
             changes.append("\(request.path.split(separator: "/").last ?? "") \(body.jsonText)")
             return changed
         case (_, "/sessions/claude:1"):

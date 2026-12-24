@@ -81,6 +81,54 @@ void SessionCommands::addArchive(QMenu *menu, CollectorData &data,
     add(tr("Bring Back from the Archive"), archived, false);
 }
 
+bool SessionCommands::canSetAside(const Session &session)
+{
+    return !session.wait.isEmpty() && dependsOnMe(session);
+}
+
+QString SessionCommands::asideText()
+{
+    return tr("Set Aside");
+}
+
+QString SessionCommands::takeBackText()
+{
+    return tr("Take Back");
+}
+
+QString SessionCommands::asideToolTip(bool isSetAside)
+{
+    return isSetAside
+               ? tr("The session counts again as one that needs you.")
+               : tr("For later: the session no longer counts as one that needs you, until it asks "
+                    "something new. Nothing is sent to its agent, so you can still answer.");
+}
+
+void SessionCommands::addAside(QMenu *menu, CollectorData &data,
+                               const QList<SessionPointer> &sessions)
+{
+    QList<SessionPointer> open;
+    QList<SessionPointer> aside;
+    for (const SessionPointer &known : sessions) {
+        if (known->session.isSetAside())
+            aside << known;
+        else if (canSetAside(known->session))
+            open << known;
+    }
+    const auto add = [&](const QString &text, const QList<SessionPointer> &of, bool isAside) {
+        if (of.isEmpty())
+            return;
+        QAction *action = menu->addAction(text, &data, [&data, of, isAside] {
+            for (const SessionPointer &known : of)
+                data.setAside(known->session.id, isAside ? known->session.wait : QString());
+        });
+        action->setObjectName(isAside ? u"setAside"_s : u"takeBack"_s);
+        action->setEnabled(data.isLive());
+    };
+    add(asideText(), open, true);
+    add(takeBackText(), aside, false);
+}
+
 void SessionCommands::addCategory(QMenu *menu, CollectorData &data,
                                   const QList<SessionPointer> &sessions)
 {
@@ -245,9 +293,11 @@ QString SessionCommands::terminalText()
     return tr("Show the Terminal");
 }
 
-void SessionCommands::openLink(CollectorData &data, const QString &link)
+void SessionCommands::openLink(CollectorData &data, const QString &session, const QString &link)
 {
-    if (!QDesktopServices::openUrl(QUrl(link, QUrl::StrictMode)))
+    if (QDesktopServices::openUrl(QUrl(link, QUrl::StrictMode)))
+        emit data.sessionOpened(session);
+    else
         emit data.commandFailed(tr("This computer could not open %1").arg(link));
 }
 
@@ -255,8 +305,8 @@ void SessionCommands::addOpen(QMenu *menu, CollectorData &data, const Session &s
 {
     const OpenPlan plan = openPlan(data, session);
     const auto add = [&](const QString &text, const QString &name, const QString &link) {
-        QAction *action =
-            menu->addAction(asItem(text), &data, [&data, link] { openLink(data, link); });
+        QAction *action = menu->addAction(
+            asItem(text), &data, [&data, id = session.id, link] { openLink(data, id, link); });
         action->setObjectName(name);
     };
     const bool hasBoth = !plan.defaultLink.isEmpty();
@@ -301,7 +351,7 @@ bool SessionCommands::openAtMiddleClick(CollectorData &data, const QString &sess
     }
     if (link.isEmpty())
         return false;
-    openLink(data, link);
+    openLink(data, session, link);
     return true;
 }
 

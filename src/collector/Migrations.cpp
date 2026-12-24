@@ -278,6 +278,18 @@ const QList<QStringList> &migrations()
             "    PRIMARY KEY (agent, account_id, machine)"
             ")"_s,
         },
+        // 16. Whether the user has dealt with a notice on one device, so that the others take it
+        // away (docs/collector.md, "Handled on one device"), and the session that it is about,
+        // which is empty for the ones of before.
+        {
+            u"ALTER TABLE notices ADD COLUMN handled INTEGER NOT NULL DEFAULT 0"_s,
+            u"ALTER TABLE notices ADD COLUMN session TEXT NOT NULL DEFAULT ''"_s,
+        },
+        // 17. What a session needed me for when I set it aside (docs/collector.md, "Set aside"):
+        // the ID of the event that asked. It counts for as long as the session waits for that.
+        {
+            u"ALTER TABLE sessions ADD COLUMN aside_wait TEXT NOT NULL DEFAULT ''"_s,
+        },
     };
     return steps;
 }

@@ -44,6 +44,8 @@ final class Following {
     private var tell: AsyncStream<Happening>.Continuation?
     /// What this connection has begun. It ends with it.
     private var tasks: [Task<Void, Never>] = []
+    /// Says that this device follows, until the collector has answered. It ends with the connection too.
+    private var telling: Task<Void, Never>?
 
     private var sessions: [String: Session] = [:]
     /// The IDs of `sessions`, in the order in which they came.
@@ -122,9 +124,9 @@ final class Following {
 
     private func leave() async {
         let wasLive = board.state.isLive
-        async let told: Void = wasLive ? follow(false, limit: timing.goodbye) : ()
+        async let told = wasLive ? follow(false, limit: timing.goodbye) : nil
         await pause(.closed)
-        await told
+        _ = await told
         client.close()
     }
 
@@ -136,6 +138,8 @@ final class Following {
             tell.finish()
             loading?.cancel()
             loading = nil
+            telling?.cancel()
+            telling = nil
             for task in tasks { task.cancel() }
             tasks = []
             meanwhile = []
@@ -189,13 +193,14 @@ final class Following {
         switch change {
         case .reset:
             startLoading()
-            // With each stream, as it counts for as long as that is open. An older collector does not
-            // know it, and the next stream says it again.
-            tasks.append(Task { await follow(true, limit: timing.answer) })
+            // With each stream, as it counts for as long as that is open.
+            telling?.cancel()
+            telling = Task { await sayItFollows() }
         case .removed: return .lost(noMore("removed"))
         case .moved(let primary): return .lost(noMore("moved", primary))
         case .noticed(let notice):
-            board.news.send(CollectorNotice(collector: collector.fingerprint, notice: notice))
+            board.news.send(.notice(CollectorNotice(collector: collector.fingerprint, notice: notice)))
+        case .noticesHandled(let notices): board.news.send(.handled(notices, of: collector.fingerprint))
         case .activityChanged: board.happened.send(())
         // Nothing here uses the tokens for GitHub and GitLab yet. What will use them keeps them in
         // memory alone, and asks for them again here (docs/mobile.md, "What a viewer may do").
@@ -307,9 +312,23 @@ final class Following {
         }
     }
 
-    private func follow(_ does: Bool, limit: Duration) async {
-        guard let place else { return }
-        _ = await client.send(
+    /// Again after a pause when there was no answer or a failure, until its task is cancelled.
+    private func sayItFollows() async {
+        while !Task.isCancelled {
+            switch await follow(true, limit: timing.answer) {
+            // An older collector answers 404, and one that has lost the stream meanwhile 409: then the
+            // next stream says it again.
+            case .ok, .nonsense: return
+            case .refused(let status, _) where status < 500: return
+            case .refused, .unreachable, .wrongKey, .notAllowed: try? await Task.sleep(for: timing.followAgain)
+            }
+        }
+    }
+
+    @discardableResult
+    private func follow(_ does: Bool, limit: Duration) async -> Answer {
+        guard let place else { return .unreachable }
+        return await client.send(
             "PUT", place, ["following"], body: ["following": .bool(does)], token: token, limit: limit)
     }
 

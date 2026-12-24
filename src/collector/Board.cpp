@@ -29,6 +29,8 @@ constexpr qsizetype kMaxAccountName = 64;
 // long.
 constexpr int kPruneSessions = 20;
 constexpr auto kNoticesFor = 1h;
+// A device keeps no more notifications than this (NoticeState), and most far fewer.
+constexpr int kHandledTold = 200;
 // A status is news only when the session, or what a forge said of it, is no older than this.
 constexpr auto kFreshStatus = 30min;
 // A session that said nothing for longer than this did nothing on the days after it either.
@@ -163,6 +165,7 @@ void Board::load()
         member.marks = session.marks;
         member.isOtherComputers = session.isOtherComputers;
         member.owner = session.owner;
+        member.asideWait = session.asideWait;
         member.told = session.told;
         if (!session.base.isEmpty())
             member.timeline = SessionTimeline::fromBase(session.base);
@@ -449,17 +452,28 @@ Session Board::described(const Member &member, Time now) const
     // Old news is not a crash to look at now.
     session.stuck = session.stuck && !session.stale;
     session.times = member.timeline.timesIn(kNoTime, now);
-    addStatus(session);
+    addStatus(session, member);
     return session;
 }
 
-void Board::addStatus(Session &session) const
+QString Board::waitOf(const Member &member, Time now) const
 {
+    Session session = member.timeline.session();
+    session.stuck = session.stuck && !isStale(session, now);
+    return waitForMe(session, member.timeline.askEventId());
+}
+
+void Board::addStatus(Session &session, const Member &member) const
+{
+    const Time time = now();
     if (m_forges)
         session.forge = m_forges->statusOf(session);
-    SessionStatuses statuses = statusesOf(session, now(), m_settings.rules.prAfterWork);
+    SessionStatuses statuses = statusesOf(session, time, m_settings.rules.prAfterWork);
     session.status = statuses.status;
     session.statusAfterWork = std::move(statuses.afterWork);
+    session.wait = waitOf(member, time);
+    if (!session.wait.isEmpty() && session.wait == member.asideWait)
+        session.status = {SessionStatus::Kind::SetAside, SessionStatus::Reason::None, {}, {}};
 }
 
 // A trouble of its pull requests, which waited beside the session's status since it stopped, is the
@@ -484,7 +498,7 @@ Session Board::filterable(const Member &member, const SessionFilter &filter) con
 {
     Session session = labelled(member);
     if (!filter.status.isEmpty())
-        addStatus(session);
+        addStatus(session, member);
     return session;
 }
 
@@ -530,12 +544,15 @@ QList<Session> Board::sessions(bool withArchived)
 
 Board::WaitingSessions Board::waitingSessions()
 {
-    settle(now());
+    const Time time = now();
+    settle(time);
     WaitingSessions waiting;
     for (const auto &[id, member] : m_members) {
         const Session &session = member.timeline.session();
         const bool needsInput = session.state == SessionState::NeedsInput;
         if ((!needsInput && !session.asksMeanwhile()) || isArchived(member))
+            continue;
+        if (needsInput && waitOf(member, time) == member.asideWait)
             continue;
         (needsInput ? waiting.needInput : waiting.meanwhile).append(id);
     }
@@ -594,6 +611,31 @@ void Board::setSessionCategory(const QString &id, std::optional<qint64> category
     found.marks = marks;
     emit sessionsChanged({id});
     emit markMade();
+}
+
+void Board::setAside(const QString &id, const QString &wait)
+{
+    Member &found = member(id);
+    const Time time = now();
+    settle(time);
+    if (!wait.isEmpty() && wait != waitOf(found, time)) {
+        throw RequestError(RequestError::Kind::Conflict,
+                           u"the session does not wait for that any more"_s);
+    }
+    if (wait == found.asideWait)
+        return;
+    // Who sets it aside has seen what it waits for, also when that was not told yet.
+    const QList<Wait> seen = wait.isEmpty() ? QList<Wait>() : untoldWaits(found, time);
+    Store::Transaction transaction(m_store);
+    m_store.setAside(id, wait);
+    storeTold(id, seen);
+    const QList<qint64> handled = wait.isEmpty() ? QList<qint64>() : m_store.handleNoticesOf(id);
+    transaction.commit();
+    countAsTold(found, seen);
+    found.asideWait = wait;
+    emit sessionsChanged({id});
+    if (!handled.isEmpty())
+        emit noticesHandled(handled);
 }
 
 bool Board::isOf(const Member &member, const QString &machine)
@@ -1380,9 +1422,32 @@ void Board::addToFeed(Member &member, const Notice &notice)
 
 QList<Notice> Board::noticesAfter(qint64 id) const
 {
-    QList<Notice> notices = m_store.noticesAfter(id, now() - kNoticesFor);
+    QList<Notice> notices = m_store.openNoticesAfter(id, now() - kNoticesFor);
     setMustClaim(notices);
     return notices;
+}
+
+void Board::handleNotices(const QList<qint64> &ids)
+{
+    Store::Transaction transaction(m_store);
+    const QList<qint64> changed = m_store.handleNotices(ids);
+    transaction.commit();
+    if (!changed.isEmpty())
+        emit noticesHandled(changed);
+}
+
+void Board::handleNoticesOf(const QString &sessionId)
+{
+    Store::Transaction transaction(m_store);
+    const QList<qint64> changed = m_store.handleNoticesOf(sessionId);
+    transaction.commit();
+    if (!changed.isEmpty())
+        emit noticesHandled(changed);
+}
+
+QList<qint64> Board::handledNotices() const
+{
+    return m_store.handledNotices(kHandledTold);
 }
 
 std::optional<Notice> Board::notice(qint64 id) const
@@ -1582,7 +1647,7 @@ void Board::tellStatuses(Time now)
         const bool isOut = member.archived || !isSet(session.startedAt) || isStale(session, now);
         if (isOut && newKinds.isEmpty())
             continue;
-        addStatus(session);
+        addStatus(session, member);
         const bool due = isDue(member, session, now);
         const std::optional<StatusNews> &news = member.standing->news;
         // What was so before its kind was on was seen, and must not come up all at once.

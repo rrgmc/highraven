@@ -71,6 +71,8 @@ import com.rangelreale.highraven.meaning.PillLooks
 import com.rangelreale.highraven.meaning.Session
 import com.rangelreale.highraven.meaning.SessionCategory
 import com.rangelreale.highraven.meaning.Texts
+import com.rangelreale.highraven.meaning.canBeSetAside
+import com.rangelreale.highraven.meaning.isSetAside
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
@@ -150,6 +152,7 @@ internal fun changeText(resources: Resources, result: ChangeResult, categories: 
     val title = shortened(asked.title).ifEmpty { resources.getString(R.string.no_title) }
     return when (result.answer) {
         ChangeAnswer.NoAnswer -> resources.getString(R.string.change_no_answer, asked.collectorName)
+        ChangeAnswer.Outdated -> resources.getString(R.string.change_outdated, title)
         ChangeAnswer.Refused -> resources.getString(R.string.change_refused, asked.collectorName)
         ChangeAnswer.Unknown -> resources.getString(
             if (asked.change is SessionChange.SetCategory) R.string.change_unknown_category else R.string.change_unknown,
@@ -162,6 +165,7 @@ internal fun changeText(resources: Resources, result: ChangeResult, categories: 
                 0L -> resources.getString(R.string.category_none_done, title)
                 else -> resources.getString(R.string.category_done, categories.nameOf(id), title)
             }
+            is SessionChange.SetAside -> resources.getString(if (change.wait != null) R.string.aside_done else R.string.taken_back_done, title)
         }
     }
 }
@@ -223,6 +227,7 @@ internal fun ChangeUnderWay(session: Session) {
 private fun underWayText(change: SessionChange) = when (change) {
     is SessionChange.Archive -> if (change.isArchived) R.string.archiving else R.string.unarchiving
     is SessionChange.SetCategory -> R.string.setting_category
+    is SessionChange.SetAside -> if (change.wait != null) R.string.setting_aside else R.string.taking_back
 }
 
 /** In the bar of the details. */
@@ -315,6 +320,15 @@ private fun SessionSheet(session: Session, board: BoardState, menu: SessionMenu,
                     MenuItem(owner.field.spoken(owner.name), null, board.isLive) { leave { onPill?.invoke(owner) } }
                 }
                 SheetPart.Menu -> {
+                    if (session.isSetAside) {
+                        MenuItem(stringResource(R.string.take_back), stringResource(R.string.take_back_text), isEnabled) {
+                            change(SessionChange.SetAside(null))
+                        }
+                    } else if (session.canBeSetAside) {
+                        MenuItem(stringResource(R.string.set_aside), stringResource(R.string.set_aside_text), isEnabled) {
+                            change(SessionChange.SetAside(session.wait))
+                        }
+                    }
                     MenuItem(
                         stringResource(if (session.isArchived) R.string.unarchive else R.string.archive),
                         if (session.isArchived) null else stringResource(R.string.archive_text),

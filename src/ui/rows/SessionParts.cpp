@@ -667,7 +667,8 @@ std::vector<SessionParts::Tag> SessionParts::tagsOf(const Session &session)
 {
     std::vector<Tag> tags;
     if (session.stuck)
-        tags.push_back({tr("possibly stuck"), rowcolours::attention,
+        tags.push_back({tr("possibly stuck"),
+                        session.isSetAside() ? rowcolours::neutral : rowcolours::attention,
                         tr("Nothing has come from it for a while."), false});
     // The second badge says it already, while the session is at work.
     const bool isSaid = session.statusAfterWork &&
@@ -746,7 +747,10 @@ void SessionParts::addStatus(RowLine &line, const Session &session, Time now, Ag
     const auto addReported = [&] {
         if (!saysMore || hidesState)
             return;
-        const QColor reported = colourOf(session.state);
+        // Set aside, what it asks is not to stand out.
+        const QColor reported = session.isSetAside() && !SessionParts::isBusy(session)
+                                    ? rowcolours::neutral
+                                    : colourOf(session.state);
         if (RowPart *part = isStateAlone
                                 ? (isBusy ? line.busy(reported, dotSize(look))
                                           : line.dot(reported, Symbol::Circle, dotSize(look)))
@@ -763,7 +767,7 @@ void SessionParts::addStatus(RowLine &line, const Session &session, Time now, Ag
                                              : line.dot(colour, symbol, dotSize(look)))
                             : fades ? line.busyBadge(texts::status(session), colour)
                                     : line.badge(texts::status(session), colour)) {
-            part->isGuess = session.mayNeedInput();
+            part->isGuess = session.mayNeedInput() && !session.isSetAside();
             part->isOutline = isAlone && part->isGuess; // broken, as a badge's is
             part->toolTip = toolTip;
         }
@@ -839,7 +843,7 @@ QString SessionParts::afterWorkToolTip(const Session &session, Time now)
         return {};
     const SessionStatus &trouble = *session.statusAfterWork;
     const QString what = troubleText(trouble);
-    if (session.status.kind == SessionStatus::Kind::NeedsYou) {
+    if (session.status.kind == SessionStatus::Kind::NeedsYou || session.isSetAside()) {
         return what + u' ' +
                tr("The session waits for you first, and may see to it once it goes on.");
     }
@@ -1238,6 +1242,8 @@ QString SessionParts::statusToolTip(const Session &session, Time now)
         lines.prepend(left);
     if (status != texts::state(session) || !why.isEmpty())
         lines.prepend(why.isEmpty() ? status : status + u" · "_s + why);
+    if (session.isSetAside())
+        lines << tr("It counts again when it asks something new.");
     if (session.state == SessionState::Unknown)
         lines << tr("Nothing has said yet what it is doing.");
     const QString known = howKnown(session, now);

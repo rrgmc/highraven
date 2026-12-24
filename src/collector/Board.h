@@ -100,7 +100,8 @@ public:
 
     // The most recently active first.
     QList<Session> sessions(bool withArchived);
-    // The IDs of the sessions that wait for me, in a fixed order. No archived ones.
+    // The IDs of the sessions that wait for me, in a fixed order. None that is archived or set
+    // aside.
     struct WaitingSessions {
         QStringList needInput; // those that the state needs_input is for
         QStringList meanwhile; // asked something, and go on without the answer for now
@@ -112,6 +113,11 @@ public:
     void setArchived(const QString &id, bool archived);
     // Nothing clears it, so that the project's default counts again; 0 is Uncategorized.
     void setSessionCategory(const QString &id, std::optional<qint64> categoryId);
+
+    // Sets the session aside: it no longer counts as one that needs me, for as long as it waits for
+    // `wait` (Session::wait), and its notices are handled. A Conflict when it waits for something
+    // else by now, which I may not have seen. An empty `wait` takes it back.
+    void setAside(const QString &id, const QString &wait);
 
     // The marks made by hand, between a primary and its secondary (docs/protocol.md, "Marks"). Only
     // those of the sessions of one computer, by its `machine` name, as it was paired: what the
@@ -216,17 +222,26 @@ public:
     // that is committed, so that nobody hears of a notice that is not kept.
     Notice storeNotice(Notice notice);
     void tellNotice(const Notice &notice);
-    // The notices after `id` of the last hour, oldest first.
+    // The notices after `id` of the last hour that nobody has handled, oldest first.
     QList<Notice> noticesAfter(qint64 id) const;
     // That one, if it is of the last hour.
     std::optional<Notice> notice(qint64 id) const;
     qint64 newestNoticeId() const { return m_store.newestNoticeId(); }
 
+    // The user has dealt with these notices on one device, or with all that a session has, so the
+    // others take them away (docs/collector.md, "Handled on one device"). Nothing for a notice that
+    // is not there any more. It changes nothing of the session.
+    void handleNotices(const QList<qint64> &ids);
+    void handleNoticesOf(const QString &sessionId);
+    bool isNoticeHandled(qint64 id) const { return m_store.isNoticeHandled(id); }
+    // The newest ones, oldest first, for a device that was away.
+    QList<qint64> handledNotices() const;
+
     // For the phones, which are the viewers and ntfy (docs/collector.md, "Phones only when away").
     // With NoticeRules::Phones::Away a new notice is undecided, until PhoneDesk decides it.
 
     // The notices after `id` of the last hour that go to them, oldest first: none that was held
-    // back, and only up to the first undecided one.
+    // back or handled, and only up to the first undecided one.
     QList<Notice> phoneNoticesAfter(qint64 id) const;
     // Where one begins that has none yet: the newest, or the last before the first undecided one.
     qint64 newestPhoneNoticeId() const;
@@ -258,6 +273,7 @@ signals:
     void looksChanged();
     void activityChanged();
     void noticeAdded();
+    void noticesHandled(const QList<qint64> &ids); // each once
     void phonesDecided(); // after noticeAdded(), and only for notices that were undecided
     void forgeTroublesChanged();
     // A mark made by hand here, by setArchived() or setSessionCategory(), after sessionsChanged().
@@ -280,6 +296,7 @@ private:
         Store::Marks marks;
         bool isOtherComputers = false;               // had an event from another computer's token
         qint64 owner = 0;                            // the machine that it belongs to; 0 for none
+        QString asideWait;                           // what it needed me for when I set it aside
         bool stale = false;                          // as it was last told
         QHash<QString, Time> told;                   // by kind, when the last wait told of began
         std::vector<SessionTimeline::Entry> notices; // for the feed
@@ -313,7 +330,10 @@ private:
     static bool isArchived(const Member &member);
     // labelled(), with its status when `filter` asks for that.
     Session filterable(const Member &member, const SessionFilter &filter) const;
-    void addStatus(Session &session) const;
+    // What it needs me for now. A stale one that may be stuck is old news.
+    QString waitOf(const Member &member, Time now) const;
+    // With its status goes what it waits for.
+    void addStatus(Session &session, const Member &member) const;
     bool isGraceOver(const Session &session, Time from, Time to) const;
     SessionCategory categoryOf(const Member &member) const;
     QString accountOf(const Member &member) const;

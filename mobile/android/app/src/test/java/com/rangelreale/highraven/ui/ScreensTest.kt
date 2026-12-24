@@ -13,6 +13,9 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
@@ -474,6 +477,24 @@ class ScreensTest {
         compose.onNodeWithText("Open in Claude").assertHasClickAction()
         shown = session("{$asks}")
         compose.onAllNodesWithText("Open in Claude").assertCountEquals(0)
+    }
+
+    @Test
+    fun thePageOfTheNotificationsOffersWhenToWarnAndHowToHide() {
+        show { NoticesPreview() }
+        compose.onNodeWithText("After 15 minutes").assertIsSelected()
+        for (choice in listOf("After 5 minutes", "After 30 minutes", "After 60 minutes", "Never")) {
+            compose.onNodeWithText(choice).assertIsNotSelected()
+        }
+        compose.onNodeWithText("Hide “Connected”…").assertExists()
+    }
+
+    @Test
+    fun theSwitchForClaudesNotificationsLeadsToTheSystem() {
+        var asked = 0
+        show { AgentNoticesScreen(isOn = false, onChange = { asked++ }, onAppSettings = {}, onBack = {}) }
+        compose.onNodeWithText("Open Claude’s notification").assertIsOff().performClick().assertIsOff()
+        assertEquals(1, asked)
     }
 
     /** At 200% the words need more lines, and none may take the whole screen. */

@@ -103,10 +103,10 @@ struct SessionRow: View {
 
     /// A colour at the row's beginning, for what the badges say too.
     private var edge: Color? {
-        if session.state == .error || session.status.kind == .pullBlocked { return Tone.bad.mark }
+        if session.state == .error && !session.isSetAside || session.status.kind == .pullBlocked { return Tone.bad.mark }
         // Not while a failed check waits beside the work: the session may fix it.
         if session.forge.hasFailingChecks && session.statusAfterWork?.kind != .pullBlocked { return Tone.bad.mark }
-        return session.state == .needsInput ? Tone.attention.mark : nil
+        return session.state == .needsInput && !session.isSetAside ? Tone.attention.mark : nil
     }
 }
 
@@ -146,10 +146,11 @@ private struct Doing: View {
 
     var body: some View {
         if let failure = session.failureText(moment) {
-            line(.failure, failure, tint: Tone.bad.mark, ink: Tone.bad.mark)
+            let colour = session.isSetAside ? Color.secondary : Tone.bad.mark
+            line(.failure, failure, tint: colour, ink: colour)
         } else if let question {
-            // A question that can wait does not stand out.
-            let waits = session.state == .needsInput
+            // A question that can wait, or that is set aside, does not stand out.
+            let waits = session.state == .needsInput && !session.isSetAside
             // Most of the others can be read whole without opening the session.
             line(
                 .question, question, tint: waits ? Tone.attention.mark : .secondary,

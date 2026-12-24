@@ -61,6 +61,7 @@ Toasts through WinRT.
 - Until an ID's first toast, `Setting` fails with "element not found". That means "not known yet", not "off".
 - With the screen locked, or under Do Not Disturb, notices wait in the notification centre.
 - **Taking one away:** `ToastNotificationManager::History().Remove(tag, group, app ID)`, on the screen and in the notification centre, also after a restart of the program. A toast needs a tag for it, of 16 characters at most before Windows 10 1703. As documented; not tried yet.
+- **Closing one** raises the toast's `Dismissed` with `UserCanceled`, and a banner that ends by itself with `TimedOut`. The documentation says nothing of a clear in the notification centre, and the object of a toast is gone after a restart of the program. As documented; not tried yet.
 - **A toast cannot style its text**: no colours, fills or rounded labels. What should look like the app is drawn as a picture. An `<image>` with no `placement`, given as a `file:///` path, shows below the text as wide as the toast; drawn as wide as the toast with the parts at its left, the badge and pills of the session rows kept their size (Windows 11 build 26300, dark notifications, seen in December 2026). The large `appLogoOverride` picture beside the text was tried first and judged too big.
 - **Toasts follow the Windows mode, not the app mode**: `SystemUsesLightTheme` under `HKCU\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize`. Qt's colour scheme follows the apps' one, so a picture for a toast asks the registry.
 
@@ -92,6 +93,7 @@ Through the system's UserNotifications framework, from an app bundle. Seen in M0
 - **`osascript`** shows a notification under Script Editor's name, and a click opens Script Editor. It is only a last resort.
 - **`terminal-notifier`** opens a URL on a click, and replaces older notices of the same group. Homebrew's build is signed ad hoc, so macOS refuses its notices until the app is registered with `lsregister -f`, opened once, and allowed in the settings.
 - **Taking one away:** `removeDeliveredNotificationsWithIdentifiers:`, by the identifier that its request had. It leaves the others, does not mind one that is gone, and works after a restart of the program too. Seen on macOS 27.3 with a bundle signed ad hoc.
+- **Closing one** is told only for a category with `UNNotificationCategoryOptionCustomDismissAction`, as `UNNotificationDismissActionIdentifier`. A banner that ends by itself is not a dismissal. Not tried yet, and neither is Clear All.
 - **A bundle below `/private/tmp` gets no permission:** "Notifications are not allowed for this application", without a question. The same one in a folder of the user's got it.
 - With the screen locked, the content is hidden by the preview setting. Under Focus, notices are held and shown afterwards.
 - The first connection of a new background program to the local network can fail once, most likely while macOS asks about or checks the access. Try again before reporting an error.
@@ -103,7 +105,7 @@ freedesktop.org's Desktop Notifications over D-Bus. As its specification says, a
 
 - `Notify` answers with a number, and `CloseNotification` with that number takes the notification away.
 - **The numbers count only while the program runs:** a server that starts again gives them anew. So one of an earlier run is left alone.
-- `NotificationClosed` comes when one expires too. A desktop that then still lists it keeps it there.
+- `NotificationClosed` comes when one expires too. A desktop that then still lists it keeps it there. Its reason says which it was: 1 expired, 2 closed by the user, 3 taken away by `CloseNotification`.
 
 ## Starting at logon
 
@@ -319,7 +321,11 @@ The app is made for API 37, with OkHttp 5.3.2. What names no version was seen on
 - **`USER_PRESENT` never reaches a receiver with `RECEIVER_NOT_EXPORTED`** (Android 16): the system's UI sends it, under a user ID of its own. `SCREEN_ON` comes from the system itself, and does.
 - **A refused start is an exception:** `ForegroundServiceStartNotAllowedException` from `startForegroundService` or from `startForeground`. Uncaught, it ends the app.
 - **After two refusals of `POST_NOTIFICATIONS` Android asks no more** (Android 16), and answers no at once. Only the system's settings help then.
+- **A foreground service goes on without its notification** (Android 17, Samsung, 2026-12-24): with its notification wiped away, and with its channel turned off, the service of the type `specialUse` stayed in the foreground and kept its connection. Seen for some minutes with the screen on.
+- **Updating a notification into a channel that is turned off changes nothing:** the system refuses the update ("Suppressing notification … by user request"), and what showed in the other channel stays. So a notification never moves between channels.
 - **Samsung's launcher adds up the numbers of an app's notifications** (Android 17, the badge set to numbers, 2026-12-24). One without a number counts as one, and the lasting one of a foreground service counts with its `setNumber`, also in a channel of low importance. The summary that the system adds to a group by itself does not count. The notification of a running service moves to another channel with `notify()`, and the number on the icon follows within seconds.
+- **A notification listener can be connected on demand** (API 34): with `android.service.notification.default_autobind_listenerservice` set to `false` in the manifest, the system connects it only after `requestRebind()`, until `requestUnbind()`. Otherwise it stays connected, and the app's process with it.
+- **`PendingIntent.getCreatorPackage()` is null for an app that this one does not see** (Android 17), also for the `contentIntent` of a notification that a listener gets. `StatusBarNotification.getPackageName()` names the app all the same, and sending the intent works.
 
 ### iOS
 
@@ -389,7 +395,7 @@ Seen on Windows 11 (10.0.26300), 2026-12-22, with the code of the [pairing link]
 - Tailscale on both systems, left out for now: the key check, App Transport Security and whether its address needs the permission.
 - An iPad that is away for longer than 10 minutes. After a short lock the app connected again (iPadOS 17).
 - The energy that the app uses on an iPad. After the hour with the screen on and the stream open, the user saw that the charger did not keep up (iPad of the 6th generation). Nothing was measured, so whether the screen, the stream or the probe's own drawing caused it is not known. The finished app with its board was not measured either: [how to do it](mobile.md#v4-ios) is in step 10.
-- The address of a session with Remote Control on, on an iPad that has the Claude app (the user says that it does not support iPadOS 17, so this needs a newer system; without it, **Open in Claude** opened claude.ai in the default browser, which was not Safari), and on either system with another account signed in. What was seen is in [claude-code.md](claude-code.md#remote-control).
+- The address of a session with Remote Control on, on an iPad that has the Claude app (the user says that it does not support iPadOS 17, so this needs a newer system; without it, **Open in Claude** opened claude.ai in the default browser, which was not Safari), also with another account signed in. What was seen is in [claude-code.md](claude-code.md#remote-control).
 - ntfy on the iPad, and a tap on its notice, left out for now.
 - The time from opening over mobile data, which needs a way in from outside such as Tailscale.
 - The notice service through a night on a real phone, in the deep sleep that comes by itself: the delay of each notice, the battery it uses with a comment from the collector every 25 s, whether the maker's own battery saver ends it, and whether it needs the exemption. A restart of a real phone. Its other types for longer than a few seconds.

@@ -39,6 +39,8 @@ import com.rangelreale.highraven.meaning.CategorySource
 import com.rangelreale.highraven.meaning.Session
 import com.rangelreale.highraven.meaning.SessionCategory
 import com.rangelreale.highraven.meaning.SessionListSettings
+import com.rangelreale.highraven.meaning.SessionStatus
+import com.rangelreale.highraven.meaning.StatusKind
 import com.rangelreale.highraven.meaning.View
 import com.rangelreale.highraven.meaning.Views
 import com.rangelreale.highraven.store.ViewList
@@ -82,6 +84,10 @@ class SessionMenuTest {
                         if (change.isArchived) state.filter { it.id != id } else all
                     is SessionChange.SetCategory -> state.map {
                         if (it.id == id) it.copy(category = SessionCategory(change.category ?: 0, source = CategorySource.Manual)) else it
+                    }
+                    is SessionChange.SetAside -> state.map {
+                        val kind = if (change.wait == null) StatusKind.NeedsYou else StatusKind.SetAside
+                        if (it.id == id) it.copy(status = SessionStatus(kind)) else it
                     }
                 }
             })
@@ -132,6 +138,38 @@ class SessionMenuTest {
         text("1/2 Share the database").assertIsDisplayed()
         text("Unarchived: Speed up the tests").assertIsDisplayed()
         assertEquals("claude:2" to SessionChange.Archive(false), asked.last())
+    }
+
+    @Test
+    fun aQuestionIsSetAsideAndTakenBack() {
+        obey()
+        show()
+        press("Add a search field")
+        inMenu("Set aside").performClick()
+        text("Set aside: Add a search field").assertIsDisplayed()
+        assertEquals("claude:1" to SessionChange.SetAside("e1"), asked.last())
+        // It stays in the view, with its question.
+        text("Should the search also look in old orders?").assertIsDisplayed()
+        press("Add a search field")
+        inMenu("Take back").performClick()
+        text("Taken back: Add a search field").assertIsDisplayed()
+        assertEquals("claude:1" to SessionChange.SetAside(null), asked.last())
+    }
+
+    @Test
+    fun onlyWhatNeedsMeCanBeSetAside() {
+        show()
+        press("Speed up the tests")
+        inMenu("Archive").assertIsDisplayed()
+        inMenu("Set aside").assertDoesNotExist()
+    }
+
+    @Test
+    fun theDetailsSayThatItIsSetAside() {
+        val session = board.state.value.data.sessions.first()
+        show(details = session.copy(status = SessionStatus(StatusKind.SetAside)))
+        text("Set aside for later").assertIsDisplayed()
+        text("Should the search also look in old orders?").assertIsDisplayed()
     }
 
     @Test

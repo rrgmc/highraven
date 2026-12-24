@@ -15,6 +15,9 @@ namespace highraven
 //
 // {"state": {"include": ["working"], "exclude": ["ended"]}, "category": {"include": ["Work"]},
 //  "max_age_seconds": 86400}
+//
+// A session that I set aside is not one of those that need me: a filter that asks for nothing else
+// leaves it out. One that asks for others too still has it.
 struct SessionFilter {
     // The values of one field are alternatives. An exclusion always wins.
     struct Field {

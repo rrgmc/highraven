@@ -42,11 +42,19 @@ import kotlin.time.Duration.Companion.minutes
 import kotlinx.coroutines.launch
 
 /** What is over the board, if anything. */
-private enum class Over { Nothing, Collectors, Pair, Scan, Network, Session, NoticeQuestion, Notices, Symbols, Updates, Licenses }
+private enum class Over { Nothing, Collectors, Pair, Scan, Network, Session, NoticeQuestion, Notices, AgentNotices, Symbols, Updates, Licenses }
 
 /** Every screen, and the ways between them. */
 @Composable
-fun App(app: HighRaven, link: String?, onLinkTaken: () -> Unit, target: SessionTarget? = null, onTargetTaken: () -> Unit = {}) {
+fun App(
+    app: HighRaven,
+    link: String?,
+    onLinkTaken: () -> Unit,
+    target: SessionTarget? = null,
+    onTargetTaken: () -> Unit = {},
+    isNoticesAsked: Boolean = false,
+    onNoticesTaken: () -> Unit = {},
+) {
     val context = LocalContext.current
     val resources = LocalResources.current
     val activity = LocalActivity.current
@@ -67,7 +75,7 @@ fun App(app: HighRaven, link: String?, onLinkTaken: () -> Unit, target: SessionT
     val behind = rememberSaveableStateHolder()
     var opened by rememberSaveable(stateSaver = TargetSaver) { mutableStateOf<SessionTarget?>(null) }
     val links = remember(context) {
-        LinkOpener(context) { link -> scope.launch { messages.showSnackbar(resources.getString(R.string.cannot_open, link)) } }
+        LinkOpener(context, app.agentNotices) { link -> scope.launch { messages.showSnackbar(resources.getString(R.string.cannot_open, link)) } }
     }
     var offered by rememberSaveable { mutableStateOf<String?>(null) }
     var isCameraRefused by rememberSaveable { mutableStateOf(false) }
@@ -103,6 +111,13 @@ fun App(app: HighRaven, link: String?, onLinkTaken: () -> Unit, target: SessionT
         look.reset()
         opened = target
         over = Over.Session
+        app.notices.opened(target)
+    }
+    LaunchedEffect(isNoticesAsked) {
+        if (!isNoticesAsked) return@LaunchedEffect
+        onNoticesTaken()
+        app.pairing.close()
+        over = Over.Notices
     }
     val shownTarget = opened.takeIf { over == Over.Session }
     LaunchedEffect(shownTarget) { if (shownTarget != null) app.session.open(shownTarget) else app.session.close() }
@@ -148,7 +163,7 @@ fun App(app: HighRaven, link: String?, onLinkTaken: () -> Unit, target: SessionT
         when (over) {
             Over.Pair -> actions.close()
             Over.Scan -> over = Over.Pair
-            Over.Notices, Over.Symbols, Over.Updates, Over.Licenses -> over = Over.Collectors
+            Over.Notices, Over.AgentNotices, Over.Symbols, Over.Updates, Over.Licenses -> over = Over.Collectors
             else -> over = Over.Nothing
         }
     }
@@ -162,8 +177,10 @@ fun App(app: HighRaven, link: String?, onLinkTaken: () -> Unit, target: SessionT
         },
         onAllow = { over = Over.Network },
         onOpen = {
-            opened = SessionTarget(it.id, board.collector?.fingerprint?.text)
+            val session = SessionTarget(it.id, board.collector?.fingerprint?.text)
+            opened = session
             over = Over.Session
+            app.notices.opened(session)
         },
         onViews = { how ->
             scope.launch { if (!app.views.change(how)) messages.showSnackbar(resources.getString(R.string.view_not_kept)) }
@@ -223,6 +240,7 @@ fun App(app: HighRaven, link: String?, onLinkTaken: () -> Unit, target: SessionT
             messages = messages,
         ) {
             NoticesLine(app.notices) { over = Over.Notices }
+            AgentNoticesLine(app.agentNotices) { over = Over.AgentNotices }
             MoreLine(stringResource(R.string.symbols), stringResource(R.string.symbols_about)) { over = Over.Symbols }
             UpdatesLine(updates) { over = Over.Updates }
             MoreLine(stringResource(R.string.licenses), stringResource(R.string.licenses_about)) { over = Over.Licenses }
@@ -232,6 +250,7 @@ fun App(app: HighRaven, link: String?, onLinkTaken: () -> Unit, target: SessionT
             if (isRefused) scope.launch { messages.showSnackbar(resources.getString(R.string.notices_later)) }
         }
         Over.Notices -> NoticesPage(app.notices, onBack = { over = Over.Collectors })
+        Over.AgentNotices -> AgentNoticesPage(app.agentNotices, onBack = { over = Over.Collectors })
         Over.Symbols -> SymbolsPage(
             symbols,
             onChange = { how ->

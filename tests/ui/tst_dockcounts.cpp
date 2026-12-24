@@ -65,6 +65,13 @@ private slots:
         live->data().setSearch("nothing");
         QCOMPARE(counter.right(), 2);
 
+        // Set aside, it still waits, and no longer counts.
+        live->data().setAside(two->key(), live->data().find(two->key())->session.wait);
+        QTRY_COMPARE(counter.right(), 1);
+        QCOMPARE(live->data().find(two->key())->session.state, SessionState::NeedsInput);
+        live->data().setAside(two->key(), {});
+        QTRY_COMPARE(counter.right(), 2);
+
         live->data().setArchived(one->key(), true);
         QTRY_COMPARE(counter.right(), 1);
         // Also while a panel has the archived ones in the copy.

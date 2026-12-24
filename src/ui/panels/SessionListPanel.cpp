@@ -368,6 +368,7 @@ void SessionListPanel::fillMenu(QMenu *menu, const QModelIndex &index)
         if (sessions.size() == 1)
             SessionCommands::addProjectCategory(menu, collector(),
                                                 sessions.first()->session.project);
+        SessionCommands::addAside(menu, collector(), sessions);
         SessionCommands::addArchive(menu, collector(), sessions);
         if (sessions.size() == 1)
             SessionCommands::addLooks(menu, collector(),

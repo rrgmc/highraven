@@ -11,7 +11,7 @@ SQLite, in the collector's data folder. Times are stored so that they sort as te
 | `machines` | the paired machines and [viewers](protocol.md#a-viewers-token): which of the two it is, its name, the hashes of a machine's [two tokens](protocol.md#tokens) or of a viewer's one, whether it is the collector's own, when paired, last heard from and removed. A removed one keeps its row, so that it can be told so. Also whether its collector asks to be, or may be, [a secondary](protocol.md#a-secondarys-token), with the hash of that token and of the last one taken back, and the name and fingerprint that its collector [named](protocol.md#what-the-old-primary-prepares) |
 | `primary_machines` | on a secondary, its primary's machines as [it gave them](protocol.md#what-the-old-primary-prepares) last: names, the hashes of their tokens, which may be secondaries, and their collectors |
 | `events` | the log: each event as it came, with its ID, session and time |
-| `sessions` | what the log does not say: archived, the category set by hand, and the **base**, which is what the session's deleted events had made of it. Also [the marks](protocol.md#marks) made by hand, each with its time: the archive by hand apart from `archived`, which the clocks change too, and when the category was given; the number of their last change, for `GET /marks`; and, on a secondary, which of them the primary has not taken yet, which a secondary made the primary forgets. Whether an event of the session came with the token of another computer than the collector's own, as a secondary [never sends or takes](one-app.md#a-secondary-for-other-computers) the marks of those. And its owner, the machine [that it belongs to](protocol.md#whose-a-session-is) |
+| `sessions` | what the log does not say: archived, the category set by hand, and the **base**, which is what the session's deleted events had made of it. Also [the marks](protocol.md#marks) made by hand, each with its time: the archive by hand apart from `archived`, which the clocks change too, and when the category was given; the number of their last change, for `GET /marks`; and, on a secondary, which of them the primary has not taken yet, which a secondary made the primary forgets. Whether an event of the session came with the token of another computer than the collector's own, as a secondary [never sends or takes](one-app.md#a-secondary-for-other-computers) the marks of those. Its owner, the machine [that it belongs to](protocol.md#whose-a-session-is). And what it waited for when it was [set aside](#set-aside) |
 | `categories`, `project_categories` | my labels, and the projects' defaults |
 | `account_names` | my name for each account, by its ID |
 | `notices` | what was notified; IDs never used again. Also whether [phones get it](#phones-only-when-away): yes, not decided yet, or held back |
@@ -69,6 +69,18 @@ My own labels, such as "client work" or "side projects". Claude never sees them.
 - Deleting a category removes it from projects and sessions; those sessions follow their project's default again.
 - Names are unique whatever their case, of at most 64 characters. They have a colour and an order.
 - **They are managed at the collector:** on the page **Categories** of its settings, in the menu of the app's icon on its computer, and with `highraven-collector categories` where there is no screen. The UI only gives them to sessions and projects, from any computer. On a secondary the page shows the primary's, and changes nothing.
+
+## Set aside
+
+A session that needs me can be [set aside](protocol.md#setting-a-session-aside), from a computer or a phone. It then no longer depends on me, until it asks something new.
+
+- **What is stored** is the ID of what it waited for, with the session (`aside_wait`, migration 17). The session is set aside for as long as it waits for just that. So nothing has to be cleared when it goes on, and it stays set aside after a restart.
+- **It leaves** the count of the tray, the number on the Dock icon and on a phone's, [the key to the next session](design.md#the-next-session-that-needs-you), and the panels that list only what needs me.
+- **It handles the session's notices** until then, [on every device](#handled-on-one-device), and one that was still to come does not. Taking the session back notifies nothing. Its next question does.
+- **It has no end time.** It ends when the session asks something new or goes on, or when I take it back.
+- **The archive is apart from it:** a session that comes back from the archive with the same question is still set aside.
+- **The [hours](#hours-and-the-digest) and the [working time](#working-time) do not know of it:** the session still waited on me.
+- **A [secondary](one-app.md#what-is-copied) does not copy it** from its primary, nor sends it there. It is no [mark](protocol.md#marks).
 
 ## Accounts
 
@@ -186,6 +198,33 @@ What it cannot see:
 - So does the user of a computer that follows another collector. A [secondary](one-app.md#what-is-copied) has this setting from its primary, and decides for the viewers paired with it, by the claims that it gets itself. While its computers follow the primary it gets none, so its viewers get every notice, 5 s later.
 
 It needs `"computers": "in_use"`, the default, as there are no claims without it. With `"all"`, `away` is refused, at the start and by [the API](protocol.md#settings), and the message says why. The settings window offers it only with **the computer I use**.
+
+### Handled on one device
+
+When I act on a notification at one computer or phone, the others take theirs away. The notice is then **handled**, which the collector stores for good and [tells every device](protocol.md#handling-a-notice).
+
+| Handles a notice | Does not |
+|---|---|
+| a click or a tap on it | High Raven is open, or its window is in front |
+| closing it, wiping it away or clearing it | the system takes its banner away after some seconds |
+| [setting its session aside](#set-aside) | |
+| opening its session from High Raven: its details, its page or its terminal | the session shows in a list, or is selected there |
+
+*Why only these:* an open window does not say that somebody looks. Who has gone for a glass of water still gets the notice on the phone.
+
+- **It changes nothing of the session.** It still needs me, on the board and in every count. Only the answer changes that, or [setting it aside](#set-aside), and [closes the notification](design.md#notifications) in any case.
+- **A click, a tap or an opened session handles every notice of that session** until then. Closing a notification handles that one alone.
+- **The next wait of the session notifies again.**
+- **Nobody gets a handled notice any more:** not a device that connects later, not a phone for which it was [not decided yet](#phones-only-when-away), not ntfy, and no computer that still [asks whether to show it](#the-computer-in-use). It stays in the feed and in the session's history.
+- **A device says it once.** When the collector does not answer, the other devices keep their notifications.
+
+What it does not reach:
+
+- **ntfy's own notifications** stay as they are, and closing one tells the collector nothing. A tap that opens the app counts.
+- **An iPhone or iPad whose app is closed** takes its notifications away [once the app is open again](mobile.md#ios-only-while-the-app-is-open).
+- **Devices that follow another collector.** A [secondary](one-app.md#what-is-copied) does not copy it from its primary.
+- **A clear in the notification centre of Windows,** of which [Windows tells nothing](platforms.md#windows). A click there counts.
+- **Notices from before the update** that brought this are not found by their session.
 
 ### ntfy
 

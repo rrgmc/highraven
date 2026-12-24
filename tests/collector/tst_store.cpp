@@ -35,6 +35,7 @@ private slots:
     void givesOldMarksATime();
     void takesOldMachinesForMachines();
     void sendsOldNoticesToPhones();
+    void remembersWhatWasHandled();
     void givesOldSessionsNoOwner();
     void keepsWhatTheForgesSaid();
 
@@ -99,6 +100,7 @@ void StoreTest::keepsEverything()
         store.setMarks(s.key(), {true, kNoon + 1h, kNoon + 2h, 2, Store::Marks::Category});
         store.setMarksFetched(12);
         store.setBase(s.key(), {{"x"_L1, 1}});
+        store.setAside(s.key(), u"e1"_s);
         store.setLogStart(kNoon - 1h);
     }
     const Store store(file());
@@ -107,6 +109,7 @@ void StoreTest::keepsEverything()
     QCOMPARE(sessions.first().id, s.key());
     QVERIFY(sessions.first().archived);
     QVERIFY(sessions.first().unarchivedAt == kNoon + 1h);
+    QCOMPARE(sessions.first().asideWait, u"e1"_s);
     QVERIFY(sessions.first().isCategoryManual);
     QCOMPARE(sessions.first().categoryId, home);
     QCOMPARE(sessions.first().base, (QJsonObject{{"x"_L1, 1}}));
@@ -375,6 +378,40 @@ void StoreTest::sendsOldNoticesToPhones()
     QCOMPARE(store.phoneNoticesAfter(0, kNoon).first().id, 1);
     QCOMPARE(store.undecidedForPhones(), QList<qint64>{3});
     QCOMPARE(store.noticesAfter(0, kNoon).size(), 3);
+}
+
+// And the migration to version 16: nothing of before is handled, nor known by its session.
+void StoreTest::remembersWhatWasHandled()
+{
+    for (const QStringList &step : migrations().first(15)) {
+        for (const QString &statement : step)
+            run(statement);
+    }
+    run(u"PRAGMA user_version = 15"_s);
+    run(u"INSERT INTO notices (time, payload) VALUES ('%1', '{\"session\": \"claude:a\"}')"_s.arg(
+        timeToText(kNoon)));
+    Notice notice;
+    notice.time = kNoon;
+    {
+        Store store(file());
+        QVERIFY(!store.isNoticeHandled(1));
+        for (const QString &session : {u"claude:a"_s, u"claude:b"_s, u"claude:a"_s, QString()}) {
+            notice.sessionId = session;
+            store.addNotice(notice);
+        }
+        QCOMPARE(store.handleNoticesOf(u"claude:a"_s), (QList<qint64>{2, 4}));
+        QCOMPARE(store.handleNoticesOf(u"claude:a"_s), QList<qint64>());
+        QCOMPARE(store.handleNoticesOf(QString()), QList<qint64>());
+        QCOMPARE(store.handleNotices({4, 1, 77}), QList<qint64>{1});
+    }
+    const Store store(file());
+    QVERIFY(store.isNoticeHandled(1) && !store.isNoticeHandled(3) && !store.isNoticeHandled(77));
+    QCOMPARE(store.handledNotices(10), (QList<qint64>{1, 2, 4}));
+    QCOMPARE(store.handledNotices(2), (QList<qint64>{2, 4}));
+    // The feed still has them all.
+    QCOMPARE(store.noticesAfter(0, kNoon).size(), 5);
+    QCOMPARE(store.openNoticesAfter(0, kNoon).size(), 2);
+    QCOMPARE(store.phoneNoticesAfter(0, kNoon).size(), 2);
 }
 
 void StoreTest::keepsWhatTheForgesSaid()

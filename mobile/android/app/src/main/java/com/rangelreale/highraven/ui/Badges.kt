@@ -43,6 +43,7 @@ import com.rangelreale.highraven.meaning.TaskStatus
 import com.rangelreale.highraven.meaning.Texts
 import com.rangelreale.highraven.meaning.completed
 import com.rangelreale.highraven.meaning.hasFailingChecks
+import com.rangelreale.highraven.meaning.isSetAside
 import com.rangelreale.highraven.meaning.orOldest
 import com.rangelreale.highraven.meaning.shownProgress
 import com.rangelreale.highraven.meaning.SessionState
@@ -103,7 +104,7 @@ internal val Session.isStatusItsOwn: Boolean get() = Texts.badge(this) != Texts.
  */
 @Composable
 internal fun StatusBadge(session: Session, look: SessionLook = SessionLook()) {
-    val form = if (session.mayNeedInput) BadgeForm.Broken else BadgeForm.Filled
+    val form = if (session.mayNeedInput && !session.isSetAside) BadgeForm.Broken else BadgeForm.Filled
 
     @Composable
     fun Shown(mark: Mark, word: String, tone: Tone, isSquare: Boolean = false) = when (mark) {
@@ -115,8 +116,14 @@ internal fun StatusBadge(session: Session, look: SessionLook = SessionLook()) {
         !session.isStatusItsOwn ->
             Shown(if (look.state == Mark.Hidden) look.status else look.state, Texts.badge(session), toneOf(session))
         look.status != Mark.Hidden -> Shown(look.status, Texts.badge(session), toneOf(session), isSquare = true)
-        else -> Shown(look.state, Texts.state(session), toneOf(session.state))
+        else -> Shown(look.state, Texts.state(session), toneOfState(session))
     }
+}
+
+/** What it asked does not stand out once it is set aside. */
+private fun toneOfState(session: Session): Tone {
+    val isBusy = session.state == SessionState.Working || session.state == SessionState.Background
+    return if (session.isSetAside && !isBusy) Tone.Neutral else toneOf(session.state)
 }
 
 /** What waits beside the status. */
@@ -144,7 +151,7 @@ private fun SymbolAlone(spoken: String, tone: Tone, isSquare: Boolean, form: Bad
 /** Possibly stuck, failing checks, stale and archived. */
 @Composable
 internal fun AttentionBadges(session: Session) {
-    if (session.isStuck) Badge(stringResource(R.string.tag_stuck), Tone.Attention)
+    if (session.isStuck) Badge(stringResource(R.string.tag_stuck), if (session.isSetAside) Tone.Neutral else Tone.Attention)
     // The second status says it already, while the session is at work.
     if (session.forge.hasFailingChecks && session.statusAfterWork?.reason != StatusReason.ChecksFailed) {
         Badge(stringResource(R.string.tag_checks_failing), Tone.Bad)

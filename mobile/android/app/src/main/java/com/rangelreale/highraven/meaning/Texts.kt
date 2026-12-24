@@ -35,6 +35,7 @@ object Texts {
         StatusKind.ReadyToMerge -> "Ready to merge"
         StatusKind.YourTurn -> "Draft or no checks"
         StatusKind.NotLanded -> "Not landed"
+        StatusKind.SetAside -> "Set aside"
         StatusKind.Merged -> "Merged"
         StatusKind.Waiting -> "Waiting"
         StatusKind.Working -> "Working"

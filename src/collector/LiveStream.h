@@ -45,7 +45,8 @@ public:
     // of a secondary gets `settings` in its place, and nothing but `settings` and `successors`
     // after it. With `onlyNotices`, one that may read more gets `reset` and the notices alone, and
     // a viewer also `waiting`, for the number on its app's icon. A viewer gets a notice once it is
-    // decided that phones get it (collector/PhoneDesk.h), and the later ones after that.
+    // decided that phones get it (collector/PhoneDesk.h), and the later ones after that. Whoever
+    // gets notices also hears which ones the user has handled: at first all of late.
     void add(HttpStream *stream, const Access &access, std::optional<qint64> lastNotice,
              bool onlyNotices = false);
     // The machine was removed: tells each of its streams, and ends them.
@@ -110,6 +111,9 @@ private:
         bool successors = false;
         bool waiting = false;
         QSet<QString> sessions;
+        // The notices that the user has dealt with, or all of late, for one that was away.
+        QSet<qint64> handled;
+        bool allHandled = false;
         // The last `waiting`, which goes out only when it is another one.
         std::optional<Board::WaitingSessions> toldWaiting;
 
@@ -120,10 +124,12 @@ private:
         bool showsBoard() const { return kind == Kind::Everything || kind == Kind::Viewer; }
         // Whether it is told which sessions wait, as it does not see them.
         bool hearsWaiting() const { return kind == Kind::Notices && isViewer; }
+        bool hearsNotices() const { return kind != Kind::Settings; }
         bool hasNews() const
         {
             return reset || notices || categories || looks || usage || activity || forges ||
-                   settings || forgeAccess || successors || waiting || !sessions.isEmpty();
+                   settings || forgeAccess || successors || waiting || allHandled ||
+                   !sessions.isEmpty() || !handled.isEmpty();
         }
     };
     using Clients = std::vector<std::shared_ptr<Client>>;

@@ -20,6 +20,17 @@ struct SessionMenuItems: View {
         let underWay = parts.marks.underWay(session.id)
         Section {
             Group {
+                if let change = session.asideChange {
+                    Button {
+                        parts.marks.change(session, change)
+                    } label: {
+                        Label(session.asideText, systemImage: session.isSetAside ? "arrow.uturn.backward" : "clock")
+                        Text(
+                            session.isSetAside
+                                ? "It counts again as one that needs you."
+                                : "For later: it no longer counts as one that needs you, until it asks something new.")
+                    }
+                }
                 Button {
                     parts.marks.change(session, .archive(!session.isArchived))
                 } label: {
@@ -48,6 +59,14 @@ struct SessionMenuItems: View {
 
 extension Session {
     fileprivate var archiveText: String { isArchived ? "Unarchive" : "Archive" }
+
+    fileprivate var asideText: String { isSetAside ? "Take Back" : "Set Aside" }
+
+    /// Nil for one that does not need me.
+    var asideChange: SessionChange? {
+        if isSetAside { return .setAside(nil) }
+        return canBeSetAside ? .setAside(wait) : nil
+    }
 }
 
 /// Gives a card or a row the menu, by a long press and as actions of VoiceOver.
@@ -62,6 +81,9 @@ struct WithSessionMenu: ViewModifier {
                 .contextMenu { SessionMenuItems(session: session, parts: parts) }
                 .accessibilityActions {
                     if offer.isLive {
+                        if let change = session.asideChange {
+                            Button(session.asideText) { parts.marks.change(session, change) }
+                        }
                         Button(session.archiveText) { parts.marks.change(session, .archive(!session.isArchived)) }
                         Button("Category…") { parts.menu.open(.categories, for: session) }
                         if offer.hasPills(session) {

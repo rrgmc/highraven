@@ -164,7 +164,7 @@ extension SessionStatus {
     /// The same of the second status, and what it means while the first one still goes on.
     func afterWorkText(beside first: SessionStatus) -> String? {
         guard let text = troubleText else { return nil }
-        if first.kind == .needsYou { return "\(text) The session waits for you first." }
+        if first.kind == .needsYou || first.kind == .setAside { return "\(text) The session waits for you first." }
         // It asks for nothing, so no more is said of it.
         return kind == .yourTurn
             ? text : "\(text) If it is still there a minute after the session stops, it becomes the session’s status."

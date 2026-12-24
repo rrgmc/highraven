@@ -91,6 +91,10 @@
     <string name="unarchive">Unarchive</string>
     <string name="undo">Undo</string>
     <string name="session_archived">This session is archived.</string>
+    <string name="set_aside">Set aside</string>
+    <string name="set_aside_text">For later: it no longer counts as one that needs you, until it asks something new.</string>
+    <string name="take_back">Take back</string>
+    <string name="take_back_text">It counts again as one that needs you.</string>
     <string name="category_choose">Category…</string>
     <string name="category_title">Category of this session</string>
     <string name="category_scope">For this session alone. A project\'s default is chosen on a computer.</string>
@@ -98,14 +102,19 @@
     <string name="category_default_is">%1$s: %2$s</string>
     <string name="archiving">Archiving…</string>
     <string name="unarchiving">Unarchiving…</string>
+    <string name="setting_aside">Setting aside…</string>
+    <string name="taking_back">Taking back…</string>
     <string name="setting_category">Setting the category…</string>
     <string name="archived_done">Archived: %s</string>
     <string name="unarchived_done">Unarchived: %s</string>
+    <string name="aside_done">Set aside: %s</string>
+    <string name="taken_back_done">Taken back: %s</string>
     <string name="category_done">Category %1$s: %2$s</string>
     <string name="category_none_done">No category: %s</string>
     <string name="category_default_done">The project\'s category: %s</string>
     <string name="change_not_connected">Nothing can be changed while %s is not connected.</string>
     <string name="change_no_answer">%s did not answer, so the change may not have been made.</string>
+    <string name="change_outdated">It waits for something else by now: %s</string>
     <string name="change_refused">%s did not take the change.</string>
     <string name="change_unknown">%s does not know this session any more.</string>
     <string name="change_unknown_category">%s does not know this session or this category any more.</string>
@@ -355,6 +364,8 @@
     <string name="ask_waits">Waits for an answer</string>
     <string name="ask_may_wait">May wait for you</string>
     <string name="ask_meanwhile">Asks you</string>
+    <string name="ask_aside">Set aside for later</string>
+    <string name="ask_aside_text">It counts again when it asks something new.</string>
     <string name="ask_error">Its turn failed</string>
     <string name="ask_can_wait">This can wait: its work goes on meanwhile.</string>
     <string name="ask_answer_there">Answer it where the session runs.</string>
@@ -542,14 +553,10 @@
     <string name="channel_waits_about">A session asks something, has an error, or may be stuck.</string>
     <string name="channel_pulls">Pull requests</string>
     <string name="channel_pulls_about">A pull request of a session is blocked, ready to merge or merged.</string>
-    <string name="channel_count">Number on the icon</string>
-    <string name="channel_count_about">The connection in the background, while sessions need input that have no notification of their own. The number on the app’s icon counts them too. Without a sound.</string>
-    <plurals name="service_need_input">
-        <item quantity="one">%d session needs input</item>
-        <item quantity="other">%d sessions need input</item>
-    </plurals>
+    <string name="channel_lost">Connection lost</string>
+    <string name="channel_lost_about">Your collector has not answered for a while, or High Raven had to stop listening. Without a sound.</string>
     <string name="channel_service">Connection in the background</string>
-    <string name="channel_service_about">Shows that High Raven listens while it is closed. Without a sound.</string>
+    <string name="channel_service_about">The lasting “Connected” notification, while High Raven listens in the background. You can turn it off: everything else still comes.</string>
     <string name="notice_hidden">News of a session</string>
     <string name="service_starting">Starting…</string>
     <string name="service_connecting">Connecting to %s…</string>
@@ -557,7 +564,9 @@
     <string name="service_away">%1$s has not answered since %2$s</string>
     <string name="service_no_permission">High Raven may not reach your local network, so it cannot ask %s</string>
     <string name="service_needs_pairing">%s does not know this device any more. Open High Raven and pair again.</string>
-    <string name="service_turn_off">Turn off</string>
+    <string name="service_settings">Notification settings</string>
+    <string name="silence_title">Not connected to %s</string>
+    <string name="silence_text">No answer since %s. No notifications come until it answers again.</string>
     <string name="service_stopped_title">Not listening for notifications</string>
     <string name="service_refused">Android did not let High Raven start in the background. Open it to start it again.</string>
 
@@ -575,8 +584,16 @@
     <string name="notices_text">Your collector decides what is worth a notification. High Raven shows it while it is open.</string>
     <string name="notices_background">Also while it is closed</string>
     <string name="notices_background_text">High Raven then keeps a connection to your collector at all times, also after a restart of this device. Android shows a lasting notification while it does. It costs some battery, and how much has not been measured over a whole night yet.</string>
-    <string name="notices_background_number">The app’s icon then counts the sessions that need input, where your launcher shows a number. Some show only a dot, or want the number turned on in the system’s settings.</string>
-    <string name="notices_background_limits">Some devices end it to save battery. The lasting notification is gone then, and nothing comes until you open High Raven. If that happens, set its battery use to unrestricted in the settings.</string>
+    <string name="notices_warn">Tell me when it is not connected</string>
+    <plurals name="notices_warn_after">
+        <item quantity="one">After %d minute</item>
+        <item quantity="other">After %d minutes</item>
+    </plurals>
+    <string name="notices_warn_never">Never</string>
+    <string name="notices_hide_text">Swipe the “Connected” notification away, and it stays away until High Raven starts again. To hide it for good, turn off its category in the system’s settings. The notifications of your sessions still come.</string>
+    <string name="notices_hide">Hide “Connected”…</string>
+    <string name="notices_background_number">The app’s icon counts the notifications of the sessions that wait for you, where your launcher shows a number. Some show only a dot, or want the number turned on in the system’s settings.</string>
+    <string name="notices_background_limits">Some devices end it to save battery, without a word. Nothing comes then until you open High Raven. If that happens, set its battery use to unrestricted in the settings.</string>
     <string name="notices_background_away">Away from home it needs a way to your collector, such as a private network. If you use ntfy for the same notifications, turn one of the two off.</string>
     <string name="notices_not_running">It is not running now.</string>
     <string name="notices_system">Sound and lock screen…</string>
@@ -590,6 +607,17 @@
     <string name="symbols_status">Show a session’s status as a coloured square</string>
     <string name="symbols_views">A view can have its own choice, under View in its filter and groups.</string>
     <string name="symbols_not_kept">The change could not be stored on this device. It lasts until the app ends.</string>
+
+    <!-- Opening a session through the notification of Claude's own app -->
+    <string name="agent_notices">Claude’s accounts</string>
+    <string name="agent_notices_on">Opens Claude’s notification, which can change the account</string>
+    <string name="agent_notices_off">Opens a link, which cannot change the account</string>
+    <string name="agent_notices_why">The Claude app shows the sessions of one account at a time. When you open a session of another account, it says that the session is not available, and you have to change the account there.</string>
+    <string name="agent_notices_switch">Open Claude’s notification</string>
+    <string name="agent_notices_text">When Claude shows a notification of the session, High Raven opens that in place of the link, and Claude offers to change the account. Without one it opens the link.</string>
+    <string name="agent_notices_access">You turn this on and off in Android’s settings, as notification access. Android gives that only for the notifications of all apps. High Raven uses Claude’s alone, only while it is open, and stores and sends nothing of them.</string>
+    <string name="agent_notices_restricted">Android may refuse it, as this app does not come from a store. Then open the app’s settings, and choose “Allow restricted settings” in the menu at the top.</string>
+    <string name="agent_notices_app">The app’s settings…</string>
 
     <!-- Newer versions of the app -->
     <string name="updates">Updates</string>

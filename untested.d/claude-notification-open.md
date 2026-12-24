@@ -1,0 +1,1 @@
+- manual: whether Android refuses the notification access (**Collectors > Claude's accounts**) to an app installed from a file, and whether "Allow restricted settings" is where the page says. An app installed with `adb` was not refused.

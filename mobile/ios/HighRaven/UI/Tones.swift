@@ -82,7 +82,8 @@ extension Tone {
             case .merged: .merged
             case .waiting: .elsewhere
             case .working: .busy
-            case .idle, .ended, .unknown: .neutral
+            // One that is set aside is not to stand out.
+            case .setAside, .idle, .ended, .unknown: .neutral
             }
     }
 

@@ -369,6 +369,8 @@ public struct Session: Hashable, Sendable, Identifiable {
     public var status = SessionStatus()
     /// What its pull requests or branch wait for, beside the status. Only a collector says it.
     public var statusAfterWork: SessionStatus?
+    /// The ID of what it needs me for. Empty when it does not, or when the collector is too old to say it.
+    public var wait = ""
     /// Possibly.
     public var isStuck = false
     public var isStale = false
@@ -427,6 +429,7 @@ public struct Session: Hashable, Sendable, Identifiable {
         status = SessionStatus(json: json.object("status"))
         let after = SessionStatus(json: json.object("status_after_work"))
         statusAfterWork = after.kind == .unknown ? nil : after
+        wait = json.text("wait")
         isStuck = json.flag("stuck")
         isStale = json.flag("stale")
         isArchived = json.flag("archived")
@@ -488,6 +491,7 @@ public struct Session: Hashable, Sendable, Identifiable {
         json.say("unreadable", unreadable)
         json["status"] = status.kind == .unknown ? nil : .object(status.json)
         json["status_after_work"] = statusAfterWork.map { .object($0.json) }
+        json.say("wait", wait)
         json.say("stuck", isStuck)
         json.say("stale", isStale)
         json.say("archived", isArchived)

@@ -60,16 +60,22 @@ struct StatusBadge: View {
             if look.status != .hidden {
                 mark(look.status, Texts.badge(session), Tone(session), isSquare: true)
             } else {
-                mark(look.state, Texts.state(session), Tone(session.state))
+                mark(look.state, Texts.state(session), stateTone)
             }
         } else {
             mark(look.state == .hidden ? look.status : look.state, Texts.badge(session), Tone(session))
         }
     }
 
+    /// What it asked does not stand out once it is set aside.
+    private var stateTone: Tone {
+        let isBusy = session.state == .working || session.state == .background
+        return session.isSetAside && !isBusy ? .neutral : Tone(session.state)
+    }
+
     @ViewBuilder
     private func mark(_ mark: SessionLook.Mark, _ word: String, _ tone: Tone, isSquare: Bool = false) -> some View {
-        let form = session.mayNeedInput ? Badge.Form.broken : .filled
+        let form = session.mayNeedInput && !session.isSetAside ? Badge.Form.broken : .filled
         switch mark {
         case .label: Badge(word, tone, form: form)
         case .symbol: SymbolAlone(spoken: word, tone: tone, isSquare: isSquare, form: form)
@@ -115,7 +121,7 @@ struct AttentionBadges: View {
     let session: Session
 
     var body: some View {
-        if session.isStuck { Badge("Possibly stuck", .attention) }
+        if session.isStuck { Badge("Possibly stuck", session.isSetAside ? .neutral : .attention) }
         // The second status says it already, while the session is at work.
         if session.forge.hasFailingChecks && session.statusAfterWork?.reason != .checksFailed {
             Badge("Checks failing", .bad)

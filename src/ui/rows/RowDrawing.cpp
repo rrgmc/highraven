@@ -184,6 +184,7 @@ QColor colourOf(SessionStatus::Kind kind)
         return colourOf(SessionState::Background);
     case Kind::Working:
         return colourOf(SessionState::Working);
+    case Kind::SetAside: // it is not to stand out
     case Kind::Idle:
     case Kind::Ended:
     case Kind::Unknown:
