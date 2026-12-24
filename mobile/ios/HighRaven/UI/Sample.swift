@@ -44,18 +44,31 @@
         /// With the clock and the zone of the invented day.
         @MainActor
         var view: some View {
-            screen.environment(\.fixedNow, hasClock ? nil : SampleBoard.now).environment(\.timeZone, .gmt)
-                .onAppear { if UserDefaults.standard.bool(forKey: "turned") { Self.turn() } }
+            Turned { screen }.environment(\.fixedNow, hasClock ? nil : SampleBoard.now).environment(\.timeZone, .gmt)
                 .task { if UserDefaults.standard.bool(forKey: "scrolled") { await Self.scroll() } }
         }
 
         /// To measure what the board costs: its times go on as those of a real one.
         private var hasClock: Bool { self == .boardStill || self == .boardLive }
 
-        @MainActor
-        private static func turn() {
-            for case let scene as UIWindowScene in UIApplication.shared.connectedScenes {
-                scene.requestGeometryUpdate(.iOS(interfaceOrientations: .landscapeRight)) { _ in }
+        /// Shows it once the phone is on its side, as the system does not turn one whose sheet is open. An iPad
+        /// stays as it is.
+        private struct Turned<Content: View>: View {
+            @ViewBuilder let content: () -> Content
+            @State private var waits = UserDefaults.standard.bool(forKey: "turned")
+
+            var body: some View {
+                if waits {
+                    Color.clear.task {
+                        for case let scene as UIWindowScene in UIApplication.shared.connectedScenes {
+                            scene.requestGeometryUpdate(.iOS(interfaceOrientations: .landscapeRight)) { _ in }
+                        }
+                        try? await Task.sleep(for: .seconds(1))
+                        waits = false
+                    }
+                } else {
+                    content()
+                }
             }
         }
 
@@ -63,7 +76,7 @@
         @MainActor
         private static func scroll() async {
             // Once the page is there.
-            try? await Task.sleep(for: .seconds(2))
+            try? await Task.sleep(for: .seconds(3))
             for case let scene as UIWindowScene in UIApplication.shared.connectedScenes {
                 var top = scene.keyWindow?.rootViewController
                 while let next = top?.presentedViewController { top = next }
