@@ -19,6 +19,7 @@ namespace highraven
 {
 
 class CollectorWatch;
+struct Session;
 
 // Shows the notices of the collector that this computer follows, which CollectorWatch decides
 // (docs/design.md, "Notifications").
@@ -35,6 +36,9 @@ class CollectorWatch;
 // and shows the notice when the answer is yes, or when there is none in time. Unless the user wants
 // them all on this computer: then it shows each at once and tells nobody, so that the one in use is
 // chosen among the others.
+//
+// It takes a notification away once its matter is settled. The streams here do not say that, so
+// whoever has the sessions calls settle() (ui/SettledNotices.h).
 //
 // While CollectorWatch is paused it listens to none. What it missed comes then, except what is old.
 class Notices : public QObject
@@ -80,6 +84,14 @@ public:
     const QStringList &machines() const { return m_state.machines(); }
     bool setMachines(const QStringList &machines, QString *error = nullptr);
 
+    // Takes away the notifications whose matter is over, of those that `collector` told of, which
+    // is a fingerprint. `find` gives a session as that collector has it now, null for one that is
+    // archived or gone.
+    void settle(const QString &collector,
+                const std::function<const Session *(const QString &id)> &find);
+    // Whether settle() has anything to look at.
+    bool mayShowAny() const { return !m_state.showing().isEmpty(); }
+
     // The collector has yet to say whether this computer shows a notice.
     bool isDeciding() const { return !m_claims.empty(); }
 
@@ -92,6 +104,7 @@ public:
 
 signals:
     void clicked(const QString &sessionId);
+    void presented(); // one more for settle()
 
 private:
     struct Source {
@@ -116,11 +129,14 @@ private:
     void follow();
     void take(const Fingerprint &id, const Notice &notice);
     void show(const Source &source, const Notice &notice);
+    void present(const QString &collector, const Notice &notice, const QString &wait);
+    void withdrawOfOthers(const QStringList &collectors); // than these
     void claim(CollectorLink &link, const Notice &notice, const QString &wait);
     void decided(const NoticeClaim *claim, bool show);
     void save();
     void lookAtOffer();
     void tellOfOffer();
+    void takeBackOffer();
 
     CollectorWatch &m_collectors;
     const QString m_whyNone;
@@ -132,6 +148,7 @@ private:
     QTimer m_offer;
     bool m_hasToldOffer = false; // since the main collector went away
     QString m_lastError;
+    bool m_isTellingOffer = false; // that notification may still show
     bool m_running = false;
     bool m_isPaused = false;
 };

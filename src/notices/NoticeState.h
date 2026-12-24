@@ -1,6 +1,9 @@
 #pragma once
 
+#include "notices/ShownNotice.h"
+
 #include <QHash>
+#include <QList>
 #include <QString>
 #include <QStringList>
 
@@ -12,8 +15,8 @@ namespace highraven
 class AppPaths;
 
 // What this computer must not forget about notices, in ui/notices.json: whether I turned them off
-// or want them all here, and of which machines, which waits it has shown, and how far it read in
-// each collector's, by their fingerprints.
+// or want them all here, and of which machines, which waits it has shown, which of those
+// notifications may still show, and how far it read in each collector's, by their fingerprints.
 class NoticeState
 {
 public:
@@ -32,6 +35,11 @@ public:
     bool wasShown(const QString &wait) const { return m_shown.contains(wait); }
     void setShown(const QString &wait);
 
+    // The notifications to take away once their matter is settled, the oldest first. The user may
+    // have closed one, which nobody tells us.
+    const QList<ShownNotice> &showing() const { return m_showing; }
+    void setShowing(const QList<ShownNotice> &showing);
+
     std::optional<qint64> lastId(const QString &collector) const;
     void setLastId(const QString &collector, qint64 id);
     // Forgets the others.
@@ -46,6 +54,7 @@ private:
     bool m_always = false;
     QStringList m_machines;
     QStringList m_shown; // the oldest first
+    QList<ShownNotice> m_showing;
     QHash<QString, qint64> m_lastIds;
 };
 
