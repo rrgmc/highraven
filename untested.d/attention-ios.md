@@ -2,3 +2,4 @@
 - manual: the menu **Attention** with a real session, from a long press and from the button in the details, on an iPhone and an iPad: the icons, the ticks and the sentences below the names. The page of the note opens over the list and over the details, and the keyboard does not cover the field.
 - manual: the menu, the row and the page of the note with the largest text size, in light and dark.
 - manual: a level that is set on the iPhone shows on the desktop and the other way round, and the notifications that it silences go away while the app is open.
+- manual: each iOS check above on iPadOS 17 too. The menu was only drawn on a simulator with iOS 27, with a level, a note and a switch.
