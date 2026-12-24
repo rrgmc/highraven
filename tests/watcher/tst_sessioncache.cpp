@@ -67,6 +67,7 @@ private slots:
     void theSkillsTurnIsNoWork();
     void repositories();
     void whenASummaryIsDue();
+    void whenItsProgressIsDue();
     void survivesARestart();
     void writesOnlyWhatChanged();
     void goesWithItsSession();
@@ -202,6 +203,30 @@ void SessionCacheTest::repositories()
     QCOMPARE(folders(session), QStringList{u"/r1"_s} + many.sliced(3, 7));
 }
 
+void SessionCacheTest::whenItsProgressIsDue()
+{
+    CachedSession session;
+    QCOMPARE(session.untilProgress(10min, kMorning), std::nullopt);
+    session.record(prompt(u"build it"_s), 5);
+    QCOMPARE(session.untilProgress(10min, kMorning), std::nullopt); // nothing is done of it yet
+    session.record(stop(u"half of it is built"_s), 5);
+    QCOMPARE(session.untilProgress(10min, kMorning), 0ms);
+    session.progressTried = kMorning;
+    QCOMPARE(session.untilProgress(10min, kMorning.addSecs(240)), 6min);
+    QCOMPARE(session.untilProgress(10min, kMorning.addSecs(600)), 0ms);
+    QCOMPARE(session.untilProgress(10min, kMorning.addDays(-1)), 0ms); // the clock was set back
+
+    // It says so itself every 15 minutes, and one can be late.
+    session.progressedByHand({.percent = 50, .everySeconds = 900}, kMorning);
+    QCOMPARE(session.untilProgress(10min, kMorning.addSecs(600)), std::nullopt);
+    session.record(stop(u"more of it is built"_s), 5);
+    QCOMPARE(session.untilProgress(10min, kMorning.addSecs(600)), 20min);
+    session.record(prompt(u"/highraven-progress"_s), 5); // and its turn is no news
+    session.progressChanged = false;
+    session.record(stop(u"Progress: 60%"_s), 5);
+    QCOMPARE(session.untilProgress(10min, kMorning.addDays(1)), std::nullopt);
+}
+
 void SessionCacheTest::whenASummaryIsDue()
 {
     CachedSession session;
@@ -251,6 +276,12 @@ void SessionCacheTest::survivesARestart()
         session.record(stop(u"built"_s), 5);
         session.touch({u"/shop"_s}, kMorning);
         session.summaryTried = session.summarySent = session.summaryByHand = kMorning;
+        session.progressTried = session.progressSent = kMorning;
+        session.progressedByHand({.percent = 40, .goal = u"Build it"_s}, kMorning);
+        session.progressChanged = true;
+        session.tasksSince = Time(1s);
+        session.tasksAt = Time(2s);
+        session.compactedAt = Time(3s);
         session.reportAsked = Report::Progress;
         session.reportTurn = true;
         session.model = u"some-model"_s;
