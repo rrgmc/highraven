@@ -86,6 +86,8 @@ class NoticeWatch(
     private val desk: NoticeDesk,
     /** Told which sessions wait, in the order of the notices: before the next one shows. */
     private val settle: (Fingerprint, Waiting) -> Unit,
+    /** Told which notices I acted on at some device, by their IDs. */
+    private val handled: (Fingerprint, Set<Long>) -> Unit,
     /** Each change of the network that this device uses. */
     private val networkChanges: Flow<Unit>,
     private val hasNetwork: () -> Boolean,
@@ -319,6 +321,11 @@ class NoticeWatch(
                 is StreamEvent.Noticed -> {
                     power.stayAwake()
                     desk.take(collector.fingerprint, news.notice, event.id.ifEmpty { null })
+                    power.mayRest()
+                }
+                is StreamEvent.NoticesHandled -> {
+                    power.stayAwake()
+                    handled(collector.fingerprint, news.ids)
                     power.mayRest()
                 }
                 is StreamEvent.WaitingChanged -> {
