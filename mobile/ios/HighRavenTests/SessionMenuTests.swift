@@ -124,7 +124,12 @@ import UIKit
     @Test func aListGoesOnWhereAClosedMenuHasALook() async throws {
         let touch = Touch()
         let noMenus = NoMenus()
-        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 380, height: 700))
+        let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let window = UIWindow(windowScene: scene)
+        window.frame = CGRect(x: 0, y: 0, width: 380, height: 700)
+        // Nothing is met in a hidden one.
+        window.isHidden = false
+        defer { window.isHidden = true }
         let page = UIView(frame: window.bounds)
         page.addInteraction(MenuWithLook(delegate: noMenus))
         let list = UIScrollView(frame: window.bounds)
