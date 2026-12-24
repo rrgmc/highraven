@@ -1,0 +1,121 @@
+{
+  "about": "Why the last turn of a session failed, as its row and its details say it, or nothing. The words are the desktop's (failureText in src/protocol/NoticeText.cpp).",
+  "cases": [
+    {
+      "name": "a limit that ends today",
+      "input": {"session": {"id": "claude:s1", "state": "error", "failure": {"reason": "limit", "limit": "five_hours", "until": "2026-12-18T12:00:00Z"}}, "now": "2026-12-18T10:30:00Z", "utc_offset": "+00:00"},
+      "expected": "5-hour limit, resets at 12:00"
+    },
+    {
+      "name": "one millisecond before its end",
+      "input": {"session": {"id": "claude:s1", "state": "error", "failure": {"reason": "limit", "limit": "five_hours", "until": "2026-12-18T10:30:00.001Z"}}, "now": "2026-12-18T10:30:00Z", "utc_offset": "+00:00"},
+      "expected": "5-hour limit, resets at 10:30"
+    },
+    {
+      "name": "at its end",
+      "input": {"session": {"id": "claude:s1", "state": "error", "failure": {"reason": "limit", "limit": "five_hours", "until": "2026-12-18T10:30:00Z"}}, "now": "2026-12-18T10:30:00Z", "utc_offset": "+00:00"},
+      "expected": "5-hour limit, over since 10:30"
+    },
+    {
+      "name": "after its end",
+      "input": {"session": {"id": "claude:s1", "state": "error", "failure": {"reason": "limit", "limit": "five_hours", "until": "2026-12-18T07:00:00Z"}}, "now": "2026-12-18T10:30:00Z", "utc_offset": "+00:00"},
+      "expected": "5-hour limit, over since 07:00"
+    },
+    {
+      "name": "a limit that ends on another day",
+      "input": {"session": {"id": "claude:s1", "state": "error", "failure": {"reason": "limit", "limit": "week", "until": "2026-12-21T07:05:00Z"}}, "now": "2026-12-18T10:30:00Z", "utc_offset": "+00:00"},
+      "expected": "Weekly limit, resets on 21 Dec at 07:05"
+    },
+    {
+      "name": "a limit that was over on another day",
+      "input": {"session": {"id": "claude:s1", "state": "error", "failure": {"reason": "limit", "limit": "model_week", "until": "2026-09-07T10:00:00Z"}}, "now": "2026-12-18T10:30:00Z", "utc_offset": "+00:00"},
+      "expected": "Weekly limit of the model, over since 7 Sept 10:00"
+    },
+    {
+      "name": "the clock and the day are those of the place",
+      "input": {"session": {"id": "claude:s1", "state": "error", "failure": {"reason": "limit", "limit": "five_hours", "until": "2026-12-18T19:00:00Z"}}, "now": "2026-12-18T10:30:00Z", "utc_offset": "+05:45"},
+      "expected": "5-hour limit, resets on 19 Dec at 00:45"
+    },
+    {
+      "name": "the same day there, and another one in UTC",
+      "input": {"session": {"id": "claude:s1", "state": "error", "failure": {"reason": "limit", "limit": "five_hours", "until": "2026-12-19T03:00:00Z"}}, "now": "2026-12-18T10:30:00Z", "utc_offset": "-05:00"},
+      "expected": "5-hour limit, resets at 22:00"
+    },
+    {
+      "name": "another year is not named",
+      "input": {"session": {"id": "claude:s1", "state": "error", "failure": {"reason": "limit", "limit": "week", "until": "2027-01-02T07:00:00Z"}}, "now": "2026-12-18T10:30:00Z", "utc_offset": "+00:00"},
+      "expected": "Weekly limit, resets on 2 Jan at 07:00"
+    },
+    {
+      "name": "without its end",
+      "input": {"session": {"id": "claude:s1", "state": "error", "failure": {"reason": "limit", "limit": "five_hours"}}, "now": "2026-12-18T10:30:00Z", "utc_offset": "+00:00"},
+      "expected": "5-hour limit"
+    },
+    {
+      "name": "a limit without its part",
+      "input": {"session": {"id": "claude:s1", "state": "error", "failure": {"reason": "limit", "until": "2026-12-18T12:00:00Z"}}, "now": "2026-12-18T10:30:00Z", "utc_offset": "+00:00"},
+      "expected": "Usage limit, resets at 12:00"
+    },
+    {
+      "name": "a limit of a newer watcher",
+      "input": {"session": {"id": "claude:s1", "state": "error", "failure": {"reason": "limit", "limit": "month"}}, "now": "2026-12-18T10:30:00Z", "utc_offset": "+00:00"},
+      "expected": "Usage limit"
+    },
+    {
+      "name": "too_many",
+      "input": {"session": {"id": "claude:s1", "state": "error", "failure": {"reason": "too_many"}}, "now": "2026-12-18T10:30:00Z", "utc_offset": "+00:00"},
+      "expected": "Too many requests at once"
+    },
+    {
+      "name": "sign_in",
+      "input": {"session": {"id": "claude:s1", "state": "error", "failure": {"reason": "sign_in"}}, "now": "2026-12-18T10:30:00Z", "utc_offset": "+00:00"},
+      "expected": "Its sign-in does not work"
+    },
+    {
+      "name": "billing",
+      "input": {"session": {"id": "claude:s1", "state": "error", "failure": {"reason": "billing"}}, "now": "2026-12-18T10:30:00Z", "utc_offset": "+00:00"},
+      "expected": "Trouble with the payment"
+    },
+    {
+      "name": "server",
+      "input": {"session": {"id": "claude:s1", "state": "error", "failure": {"reason": "server"}}, "now": "2026-12-18T10:30:00Z", "utc_offset": "+00:00"},
+      "expected": "The model's server failed"
+    },
+    {
+      "name": "model",
+      "input": {"session": {"id": "claude:s1", "state": "error", "failure": {"reason": "model"}}, "now": "2026-12-18T10:30:00Z", "utc_offset": "+00:00"},
+      "expected": "The model is not available"
+    },
+    {
+      "name": "too_long",
+      "input": {"session": {"id": "claude:s1", "state": "error", "failure": {"reason": "too_long"}}, "now": "2026-12-18T10:30:00Z", "utc_offset": "+00:00"},
+      "expected": "The reply was too long"
+    },
+    {
+      "name": "refused",
+      "input": {"session": {"id": "claude:s1", "state": "error", "failure": {"reason": "refused"}}, "now": "2026-12-18T10:30:00Z", "utc_offset": "+00:00"},
+      "expected": "The request was refused"
+    },
+    {
+      "name": "a reason of a newer watcher is shown as none",
+      "input": {"session": {"id": "claude:s1", "state": "error", "failure": {"reason": "tired"}}, "now": "2026-12-18T10:30:00Z", "utc_offset": "+00:00"},
+      "expected": ""
+    },
+    {
+      "name": "a failure without a reason",
+      "input": {"session": {"id": "claude:s1", "state": "error", "failure": {}}, "now": "2026-12-18T10:30:00Z", "utc_offset": "+00:00"},
+      "expected": ""
+    },
+    {
+      "name": "not known",
+      "input": {"session": {"id": "claude:s1", "state": "error"}, "now": "2026-12-18T10:30:00Z", "utc_offset": "+00:00"},
+      "expected": ""
+    },
+    {
+      "name": "only while the state is an error",
+      "why": "The collector leaves it out then. The desktop looks at the state too.",
+      "input": {"session": {"id": "claude:s1", "state": "working", "failure": {"reason": "limit", "limit": "five_hours", "until": "2026-12-18T12:00:00Z"}}, "now": "2026-12-18T10:30:00Z", "utc_offset": "+00:00"},
+      "expected": ""
+    }
+  ]
+}

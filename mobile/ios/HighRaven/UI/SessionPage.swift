@@ -212,7 +212,7 @@ private struct Part<Content: View>: View {
     }
 }
 
-/// What it asks, in full, and where it can be answered: never here.
+/// What it asks, in full, or why it stopped, and where it can be answered: never here.
 private struct Question: View {
     let session: Session
     let others: [Session]
@@ -220,7 +220,7 @@ private struct Question: View {
 
     var body: some View {
         let page = session.open.web
-        if let ask = session.askText {
+        if let ask = session.askText(moment) {
             Part(title) {
                 Text(ask).textSelection(.enabled)
                 ForEach(session.answers.indices, id: \.self) { Text("• \(session.answers[$0])").font(.subheadline) }

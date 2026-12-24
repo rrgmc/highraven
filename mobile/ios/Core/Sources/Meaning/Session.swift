@@ -46,6 +46,7 @@ public enum Confidence: String, Sendable {
 // The longest texts that are kept, in characters.
 private let maxId = 200
 private let maxWord = 100
+private let maxReason = 40
 private let maxRepo = 300
 private let maxSha = 64
 private let maxOption = 80
@@ -96,6 +97,37 @@ public struct Needs: Hashable, Sendable {
         json.say("can_wait", canWait)
         json.say("options", options)
         json.say("questions", questions)
+        return json
+    }
+}
+
+/// Why a turn ended with an error, as far as it is known (docs/protocol.md, "Why a turn failed").
+public struct Failure: Hashable, Sendable {
+    /// The account has used up what its plan allows.
+    static let limitReason = "limit"
+
+    /// "limit", "too_many", "sign_in", "billing", "server", "model", "too_long", "refused", or one that
+    /// only a newer watcher knows, which says nothing here.
+    public var reason = ""
+    /// For a limit: "five_hours", "week" or "model_week", when it is known which.
+    public var limit = ""
+    /// For a limit: when it is over.
+    public var until: Instant?
+
+    public init() {}
+
+    public init(json: JSONObject) {
+        reason = cleanName(json.text("reason"), maxLength: maxReason)
+        guard reason == Self.limitReason else { return }
+        limit = cleanName(json.text("limit"), maxLength: maxReason)
+        until = json.time("until")
+    }
+
+    public var json: JSONObject {
+        var json: JSONObject = [:]
+        json.say("reason", reason)
+        json.say("limit", limit)
+        json.say("until", until)
         return json
     }
 }
@@ -294,6 +326,8 @@ public struct Session: Hashable, Sendable, Identifiable {
     public var stateEventAt: Instant?
     /// While it needs input, and in the background for a question that can wait.
     public var needs: Needs?
+    /// Why its last turn failed, while the state is an error and its agent says why.
+    public var failure: Failure?
     /// Running now.
     public var subagents = 0
     /// The CI wait: an address, `waitOnCI`, `waitOnRun`, or empty.
@@ -366,6 +400,7 @@ public struct Session: Hashable, Sendable, Identifiable {
         stateConfidence = json.named("state_confidence") ?? .notSaid
         stateEventAt = json.time("state_event_at")
         needs = json.objectOrNil("needs").map(Needs.init(json:))
+        failure = json.objectOrNil("failure").map(Failure.init(json:))
         subagents = json.int("subagents")
         waitPr = json.text("wait_pr")
         background = json.flag("background")
@@ -427,6 +462,7 @@ public struct Session: Hashable, Sendable, Identifiable {
         json.say("state_confidence", stateConfidence.rawValue)
         json.say("state_event_at", stateEventAt)
         json["needs"] = needs.map { .object($0.json) }
+        json["failure"] = failure.map { .object($0.json) }
         json.say("subagents", subagents)
         json.say("wait_pr", waitPr)
         json.say("background", background)

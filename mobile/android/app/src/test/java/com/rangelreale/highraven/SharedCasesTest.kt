@@ -1,6 +1,7 @@
 package com.rangelreale.highraven
 
 import com.rangelreale.highraven.meaning.CheckLinkCasesTest
+import com.rangelreale.highraven.meaning.FailureCasesTest
 import com.rangelreale.highraven.meaning.FeedCasesTest
 import com.rangelreale.highraven.meaning.HoursCasesTest
 import com.rangelreale.highraven.meaning.HoursSettingsCasesTest
@@ -35,6 +36,7 @@ class SharedCasesTest {
             "hours_settings.json" to HoursSettingsCasesTest.cases(),
             "link.json" to LinkCasesTest.cases(),
             "mobile/check_link.json" to CheckLinkCasesTest.cases(),
+            "mobile/failure.json" to FailureCasesTest.cases(),
             "pairing.json" to PairingCasesTest.cases(),
             "pairing_link.json" to PairingLinkCasesTest.cases(),
             "search.json" to SearchCasesTest.cases(),
