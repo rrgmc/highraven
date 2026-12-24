@@ -1,7 +1,6 @@
 - ios: the CI job never built or ran the notifications. Look at `NoticeDeskTests`, `OpenedLinkTests` and
   `SettledTests` of `Core`, and at `SystemNoticesTests` and `AppModelTests` of the app.
-- manual: on a real iPad with iPadOS 17: the question after the first pairing, a tap on a notice, and that it goes once
-  the session goes on. A test banner showed over the open app there, and a real notice came to the Notification Center.
+- manual: on a real iPad with iPadOS 17: the question after the first pairing, and a tap on a notice.
 - manual: the notifications on an iPad of any kind: beside the details of another session, in dark and with the
   largest text. No iPad was looked at, not even in the simulator.
 - manual: a tap on a notice of ntfy, with the app closed and open. Only the link in it was opened, with `simctl`.
