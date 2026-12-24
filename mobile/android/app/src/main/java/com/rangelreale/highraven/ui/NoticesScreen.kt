@@ -189,6 +189,7 @@ private fun NoticesScreen(
                 }
             }
             Explanation(stringResource(R.string.notices_background_text))
+            Explanation(stringResource(R.string.notices_background_number))
             Explanation(stringResource(R.string.notices_background_limits))
             Explanation(stringResource(R.string.notices_background_away))
             Column {

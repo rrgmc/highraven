@@ -20,6 +20,11 @@ class ProtocolTest {
         assertEquals(StreamEvent.ForgeAccessChanged, streamEventOf("forge_access", "{}"))
         assertEquals(StreamEvent.Removed, streamEventOf("removed", "{}"))
         assertEquals(
+            StreamEvent.WaitingChanged(Waiting(setOf("claude:s1", "codex:s2"), setOf("claude:s3"))),
+            streamEventOf("waiting", """{"sessions": ["claude:s1", "codex:s2"], "meanwhile": ["claude:s3"]}"""),
+        )
+        assertEquals(StreamEvent.WaitingChanged(Waiting(emptySet())), streamEventOf("waiting", "{}"))
+        assertEquals(
             StreamEvent.SessionChanged(Session("claude:s1", state = SessionState.Idle, status = SessionStatus(StatusKind.Idle))),
             streamEventOf("session", """{"id": "claude:s1", "state": "idle"}"""),
         )

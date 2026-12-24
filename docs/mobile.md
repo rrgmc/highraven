@@ -242,7 +242,7 @@ On a computer High Raven stays in the tray and keeps a connection to the collect
 - **A tap opens the session's details,** and takes the notification away. Back leads to Now. When another collector shows by then, the details offer to change to it, and a session that the collector does not know any more says so. The notice shows the question too, as it comes straight from the collector. What the lock screen shows of it is up to the system's settings.
 - Only the notices of the shown collector, each once, by its ID. After a lost connection, `Last-Event-ID` brings those of the last hour.
 - Every viewer that is connected shows the notice. A device can turn its own off.
-- **One for each session,** which a newer one takes the place of, with the texts of the desktop. It goes when the matter is settled, not when one only looks at the session, and only while the app is open: the stream of the notices alone does not say so.
+- **One for each session,** which a newer one takes the place of, with the texts of the desktop. It goes when the matter is settled, not when one only looks at the session. While the app is closed only a question goes, as [`waiting`](protocol.md#the-live-stream) says that it was answered; the rest waits until the app is open.
 - **On Android** what waits for me and what a pull request needs are two kinds in the system's settings, so each can have its own sound. A lock screen that hides private content shows only the first words, such as "Needs input", and of several together only the name of the app. A notice that comes late shows when it was made.
 - **The permission is asked for after the first pairing,** with the reason first, and once. Later it is under **Collectors > Notifications**. A refusal changes nothing else.
 - **What a lost connection missed** waits on iOS until the board is loaded again, and only what is not settled by then shows, one for each session. Android shows each at once, and then takes back what is settled.
@@ -266,6 +266,17 @@ A setting in the app, off at first. A foreground service keeps [a stream of the 
 - **It ends** when it is turned off (also in its notification), when no collector is left, and when notifications are not allowed. When Android does not let it start, or the shown collector needs pairing again, a silent notification says that none come. Opening the app starts it again.
 - The service's type cannot be `dataSync`, which Android 15 and later stops after 6 hours a day. `specialUse` [kept its connection](platforms.md#android) for 6 minutes with the screen off and without the battery exemption. A whole night in deep sleep is still to be checked, in [V0](#steps), and the page of the setting says so.
 - Away from home it needs the private network, as the rest of the app does.
+
+### The number on the icon
+
+On Android, with the background service on. No app can draw on its own icon there: the launcher makes its badge from the app's notifications. Samsung's shows a number when the user chose that in the system's settings, and Android's own shows a dot.
+
+- **It counts the sessions that need input,** as [the number on the Dock icon](design.md#the-numbers-on-the-dock-icon) does at first, and beside them an error or a session that may be stuck, for as long as its notification shows.
+- **A launcher adds up the notifications,** and takes each for one at least. So a session's own notification counts for it, and the lasting one has the number of those without one (`setNumber`): wiped away, tapped, or older than the hour that the collector sends again. With none of those, it moves to a channel that is not counted (`SystemNotices.lasting`).
+- **What a pull request needs does not count.** Whether a channel counts is fixed when it is made, so the one of the pull requests has a new ID after 1.3.1, and takes over what the user had set.
+- **The lasting notification says the number too:** "2 sessions need input".
+- **It stays as it is while the collector does not answer,** and with one of 1.3.1 or before, which does not send `waiting`, each notification counts as one.
+- **Samsung's launcher counts like this,** [seen on a phone](platforms.md#android). A question of a collector that the app showed before stays in the number until its notification goes.
 
 ### ntfy
 

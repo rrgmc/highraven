@@ -1,0 +1,2 @@
+- manual: with the Android app's background service on, wipe away the notification of a question that still waits: the number on the app's icon must stay the same, as the lasting notification takes it over.
+- sanitizers: `LiveStream` got a new kind of change, `waiting`; look at `tst_livestream`.

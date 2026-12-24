@@ -1,9 +1,9 @@
 #include "collector/LiveStream.h"
 
-#include "collector/Board.h"
 #include "protocol/Json.h"
 
 #include <QHash>
+#include <QJsonArray>
 #include <QJsonDocument>
 #include <QLoggingCategory>
 
@@ -51,6 +51,8 @@ LiveStream::LiveStream(Board &board, const Timing &timing, QObject *parent)
                 client.reset = true;
             }
         });
+        for (const auto &client : m_clients)
+            client->waiting = client->waiting || client->hearsWaiting();
     });
     connect(&board, &Board::categoriesChanged, this,
             [this] { note([](Client &client) { client.categories = true; }); });
@@ -88,6 +90,7 @@ void LiveStream::add(HttpStream *stream, const Access &access, std::optional<qin
                    : access.view       ? Kind::Viewer
                                        : Kind::Notices;
     client->isViewer = access.view;
+    client->waiting = client->hearsWaiting();
     if (client->kind == Kind::Settings) {
         // It asks for the settings at each of these, and wants nothing else.
         client->reset = client->notices = false;
@@ -279,6 +282,7 @@ void LiveStream::flushTo(Client &client, QHash<QString, QByteArray> &sessions)
     const bool settings = std::exchange(client.settings, false);
     const bool forgeAccess = std::exchange(client.forgeAccess, false);
     const bool successors = std::exchange(client.successors, false);
+    const bool waiting = std::exchange(client.waiting, false);
     const QSet<QString> changed = std::exchange(client.sessions, {});
     QByteArray text;
     try {
@@ -319,6 +323,17 @@ void LiveStream::flushTo(Client &client, QHash<QString, QByteArray> &sessions)
                 client.lastNotice = notice.id;
             }
         }
+        // After the notices: it says which of them are over.
+        if (waiting) {
+            Board::WaitingSessions now = m_board.waitingSessions();
+            if (client.toldWaiting != now) {
+                text += message(
+                    "waiting",
+                    {{QStringLiteral("sessions"), QJsonArray::fromStringList(now.needInput)},
+                     {QStringLiteral("meanwhile"), QJsonArray::fromStringList(now.meanwhile)}});
+                client.toldWaiting = std::move(now);
+            }
+        }
     } catch (const StoreError &error) {
         qWarning("cannot read what changed: %s", qPrintable(error.message()));
         // Nothing is lost: it loads everything again once this works. look() tries again.
@@ -327,6 +342,8 @@ void LiveStream::flushTo(Client &client, QHash<QString, QByteArray> &sessions)
             client.successors = successors;
         } else
             client.reset = client.notices = true;
+        client.waiting = client.hearsWaiting();
+        client.toldWaiting.reset();
         return;
     }
     if (text.isEmpty())
