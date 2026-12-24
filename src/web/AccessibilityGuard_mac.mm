@@ -3,8 +3,8 @@
 //
 // It replaces +[QMacAccessibilityElement elementWithId:] of Qt's plugin with a method that first
 // checks what -initWithId:role: uses unchecked for a table's cell (qcocoaaccessibilityelement.mm,
-// Qt 6.10.3): the cell's table, which can be null, and its row and column as places in arrays. Qt has
-// only a Q_ASSERT there, which does nothing in a release.
+// Qt 6.10.3): the cell's table, which can be null, and its row and column as places in arrays. Qt
+// has only a Q_ASSERT there, which does nothing in a release.
 #include "web/AccessibilityGuard.h"
 
 #include <QAccessible>

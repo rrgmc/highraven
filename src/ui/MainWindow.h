@@ -17,6 +17,7 @@ class DashboardStore;
 class GlobalHotkey;
 class LockState;
 class Notices;
+class PageTabs;
 class PanelRegistry;
 
 // The main window: a row of tabs over the current dashboard (docs/design.md, "Dashboards"). It
@@ -55,6 +56,8 @@ public:
 
     DashboardStore &store() const;
     LockState &locks() const;
+    // The tabs after those of the dashboards.
+    PageTabs &pageTabs() const;
     // Quit and About, for the menu bar that the other windows have on macOS.
     QList<QAction *> appActions() const;
 
@@ -72,7 +75,7 @@ public:
     // Whether the user wants to hear of newer versions. After useTray().
     bool checksForUpdates() const;
 
-    QString current() const;
+    QString current() const; // empty while a page is shown, or nothing
     QStringList openTabs() const;
     QStringList detached() const;
 
@@ -84,6 +87,9 @@ signals:
 protected:
     void changeEvent(QEvent *event) override;
     void closeEvent(QCloseEvent *event) override;
+    void showEvent(QShowEvent *event) override;
+    void hideEvent(QHideEvent *event) override;
+    bool event(QEvent *event) override;
     bool nativeEvent(const QByteArray &eventType, void *message, qintptr *result) override;
     bool eventFilter(QObject *watched, QEvent *event) override;
 

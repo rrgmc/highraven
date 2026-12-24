@@ -182,8 +182,7 @@ int main(int argc, char *argv[])
     MainWindow window(paths, registry, &data);
     sessions.setAppActions(window.appActions());
 #ifdef HIGHRAVEN_WEB
-    SessionPages pages(paths, data);
-    pages.setAppActions(window.appActions());
+    const SessionPages pages(paths, data, window.pageTabs());
 #endif
 
     const auto quit = [&window] {

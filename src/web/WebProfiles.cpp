@@ -31,8 +31,8 @@ namespace
 // Nothing is saved without the user's word: the page may be another computer's choice.
 void askWhereTo(QWebEngineDownloadRequest *download)
 {
-    const QWebEngineView *view = download->page() ? QWebEngineView::forPage(download->page())
-                                                  : nullptr;
+    const QWebEngineView *view =
+        download->page() ? QWebEngineView::forPage(download->page()) : nullptr;
     if (!view) {
         download->cancel();
         return;

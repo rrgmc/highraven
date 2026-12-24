@@ -25,6 +25,13 @@ void setStaysOnTop(QWidget *window, bool isOnTop)
     changeStaysOnTop(window, isOnTop);
 }
 
+void renew(QWidget *window)
+{
+    followToCurrentSpace(window);
+    if (staysOnTop(window))
+        changeStaysOnTop(window, true);
+}
+
 bool staysOnTop(const QWidget *window)
 {
     return window->property(onTopProperty).toBool();

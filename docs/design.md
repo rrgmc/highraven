@@ -518,21 +518,28 @@ Built in the desktop UI. On phones it comes with [M12](milestones.md#m12-phone-a
 - **Never Claude's `resume` link:** it takes a session away from the terminal that [still has it open](claude-code.md#links-to-a-session-in-the-desktop-app). For a terminal session without Remote Control there is [its terminal](#showing-the-terminal).
 - The app's links are not documented by Anthropic. When one stops working, the page still does.
 
-### The page in a window of High Raven
+### The page in a tab
 
-**Open in High Raven**, in the same menus, shows the session's page in a window of its own, with Qt WebEngine (`src/web`). It is there whenever the session has a page, on Windows and macOS.
+**Open in High Raven**, in the same menus, shows the session's page in a tab of the main window, with Qt WebEngine (`src/web`). It is there whenever the session has a page, on Windows and macOS.
 
-- **Each account has its own web folder,** so the page is signed in to the account that owns the session, whatever the browser is signed in to. The user signs in once for each account, on each computer. The window names the account.
+- **The tabs come after the dashboards',** behind a thin line, as the temporary tabs of Mirante Pages do. They can be dragged among themselves. Each has the title and the icon of its page.
+- **A session has one tab.** Opening it again goes to that tab, also from a details window or a detached dashboard: then the main window comes to the front.
+- **Close Tab** and a middle click close a page without a question. The next page is shown, or the one before it, or the dashboard that was shown last.
+- **They are not kept.** The next start has the dashboards only.
+- **Only 5 pages stay loaded,** as each can hold a few hundred MB. With more, the one not looked at for longest is unloaded: its tab stays, and it loads again, where it was, when the user goes to it. There is no limit on the tabs.
+- **All are unloaded when the window was minimised or hidden for 5 minutes.** The one that is shown loads again with the window. Text that was typed and not sent is lost with an unloaded page.
+- **Settings > Session Pages** changes both numbers. They are in `ui/config.json`, as `pagesLoaded` and `unloadPagesAfter`, in minutes, where 0 is never.
+- **Each account has its own web folder,** so the page is signed in to the account that owns the session, whatever the browser is signed in to. The user signs in once for each account, on each computer. The page's toolbar names the account.
 - **Where they are:** `ui/web/<name>` in the app's own folder, with the cookies, the site data and the answers about the clipboard, and `cache/ui/web/<name>`, which can be deleted. The name is a hash of the agent and [the account's ID](watcher.md#accounts), as both come from other computers. Sessions without an account share one folder for each agent. The folders are readable by their owner only.
 - **Signing in:** the window of a site that signs in for another opens beside it, in the same web folder. Google refuses to sign in some accounts in an embedded browser. The code that Claude sends by email works in its place, and so does **Open in the Browser**.
 - **What a page may do:** other links open in the browser. A page never starts another program. A download asks where to save it, and the clipboard is asked about once for each site. The camera, the microphone, the location and notifications are refused.
-- **The window shows the host of the page,** since the address came from another computer.
+- **The toolbar shows the host of the page,** since the address came from another computer.
 - **High Raven reads nothing of the page.** What is typed there goes to its site, as in a browser.
-- **Nothing of it runs before the first page is opened.** Closing the window ends its page.
+- **Nothing of it runs before the first page is opened.** Closing the tab ends its page.
 - **What it costs:** Qt WebEngine holds Chromium, and makes the installed app about 500 MB larger on macOS.
 - **Not on Linux.** Chromium's sandbox needs a right that Ubuntu 24.04 and others give only to programs that an administrator allowed, and the archives are installed without one. There is only the browser. `HIGHRAVEN_WEB` builds it there too, untested.
 
-The web folders follow [Mirante Pages](https://github.com/rrgmc/mirantepages), which has one for each of its profiles.
+The tabs and the web folders follow [Mirante Pages](https://github.com/rrgmc/mirantepages), which has a folder for each of its profiles.
 
 ### Showing the terminal
 
@@ -602,7 +609,7 @@ The code is in [`mirante-core`](https://github.com/rrgmc/mirante-core), under th
 | `src/ui/AppStyle.*` (here in `src/dialogs`, as the collector app has it too), `RootTabBar.*`, `RootDashboardsDialog.*`, `DetachedWindow.*`, `ColourChooser.*` | adapted, for the same look and the same tab row |
 | their tests in `tests/core/` and `tests/layout/` | copied with them, and passing before the first panel is written |
 | `TaskCell`, task dashboards, the preview slot, workspace sync, modules | left out |
-| web views | left out; [the pages of sessions](#the-page-in-a-window-of-high-raven) follow Mirante Pages |
+| web views | left out; [the pages of sessions](#the-page-in-a-tab) follow Mirante Pages |
 
 - **Why not all of it.** Mirante was retired because it became too complex and hard to use. What is left out is what depends on its groups, projects and tasks; the layout itself does not.
 - **Comparing trees.** `sameShape()` decides whether an edit needs the widgets rebuilt. It must compare panel IDs, not settings, or every change of a filter would rebuild the panel.
@@ -628,7 +635,7 @@ The code is in [`mirante-core`](https://github.com/rrgmc/mirante-core), under th
 - **A secondary listens on loopback alone** until it is let [take other computers](one-app.md#a-secondary-for-other-computers), and refuses their tokens while that is off.
 - **The watcher listens on loopback only,** and asks for a local token that is readable by its owner. That keeps other users of the machine out, not the same user's own programs.
 - **Files that hold prompts, replies or tokens** are readable by their owner only: mode 600, or a protected access list on Windows, from the moment they are made. The collector's key and the tokens of pairing are never read or written [through a link](platforms.md#files) on macOS and Linux. On Windows a folder of another account of the computer is refused, and one from a backup or an older Windows is [made the user's](platforms.md#files).
-- **The web folders** hold the sign-ins of [the pages that High Raven shows](#the-page-in-a-window-of-high-raven), in folders that only their owner can read. They never leave the computer. Whoever can read them can act as that account on its site.
+- **The web folders** hold the sign-ins of [the pages that High Raven shows](#the-page-in-a-tab), in folders that only their owner can read. They never leave the computer. Whoever can read them can act as that account on its site.
 - **Local sockets** are for programs of the same user only, [on both ends](#files-and-the-test-mode).
 
 ## The name

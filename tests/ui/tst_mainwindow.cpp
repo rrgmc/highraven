@@ -12,6 +12,7 @@
 #include "ui/dashboard/DashboardTabBar.h"
 #include "ui/dashboard/DashboardsDialog.h"
 #include "ui/dashboard/DetachedWindow.h"
+#include "ui/dashboard/PageTabs.h"
 #include "ui/layout/CellFrame.h"
 #include "ui/layout/DragMime.h"
 #include "ui/layout/LayoutView.h"
@@ -77,6 +78,59 @@ private slots:
         start();
         QCOMPARE(window->openTabs(), ids);
         QCOMPARE(window->store().dashboards().size(), std::size_t(1));
+    }
+
+    void pagesComeAfterTheDashboards()
+    {
+        start();
+        window->newDashboard();
+        const QStringList dashboards = window->openTabs();
+        window->openDashboard(dashboards.first());
+        PageTabs &pages = window->pageTabs();
+
+        QWidget *page = openPage("a", "Fix R&D");
+        QCOMPARE(tabBar()->count(), 3);
+        QCOMPARE(tabBar()->currentIndex(), 2);
+        QCOMPARE(tabBar()->tabText(2), QStringLiteral("Fix R&&D"));
+        QVERIFY(page->isVisible());
+        QCOMPARE(window->current(), QString());
+        QCOMPARE(window->openTabs(), dashboards);
+        QVERIFY(!window->findChild<QToolButton *>("editButton")->isEnabled());
+        page->setWindowTitle("Done");
+        QCOMPARE(tabBar()->tabText(2), QStringLiteral("Done"));
+        openPage("b", "Other");
+
+        // A new dashboard goes left of them, and one that is dragged past them comes back.
+        window->newDashboard();
+        const QString third = window->current();
+        QCOMPARE(tabBar()->indexOf(third), 2);
+        tabBar()->moveTab(2, 4);
+        QTest::mouseClick(tabBar(), Qt::LeftButton, {}, tabBar()->tabRect(0).center());
+        QCOMPARE(tabBar()->indexOf(third), 2);
+        QCOMPARE(pages.ids(), (QStringList{"a", "b"}));
+        QCOMPARE(window->store().dashboards().size(), std::size_t(3));
+
+        // The command closes the page without a question: the next is shown, then the one before.
+        openPage("c", "Last");
+        QVERIFY(pages.show("b"));
+        window->findChild<QAction *>("closeTab")->trigger();
+        QCOMPARE(pages.current(), QStringLiteral("c"));
+        window->findChild<QAction *>("closeTab")->trigger();
+        QCOMPARE(pages.current(), QStringLiteral("a"));
+        // After the last one, the dashboard that was shown before.
+        window->openDashboard(dashboards.first());
+        QVERIFY(pages.show("a"));
+        const QPointer<QWidget> gone = page;
+        window->findChild<QAction *>("closeTab")->trigger();
+        QCOMPARE(window->current(), dashboards.first());
+        QTRY_VERIFY(!gone);
+        QVERIFY(!pages.show("a"));
+
+        // The next start has the dashboard, and no page.
+        openPage("d", "Again");
+        start();
+        QCOMPARE(window->current(), dashboards.first());
+        QVERIFY(window->pageTabs().ids().isEmpty());
     }
 
     void tabs()
@@ -595,6 +649,15 @@ private:
                 }
             }
         });
+    }
+
+    // The tabs of pages, as those of sessions are (docs/design.md, "The page in a tab").
+    QWidget *openPage(const QString &id, const QString &title) const
+    {
+        auto *page = new QWidget;
+        page->setWindowTitle(title);
+        window->pageTabs().open(id, page);
+        return page;
     }
 
     // Ends the window that is there, as quitting does, and starts it again.

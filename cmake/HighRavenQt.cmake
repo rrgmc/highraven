@@ -42,8 +42,8 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux") # for the notifications
         PATHS "${HIGHRAVEN_QT_DIR}" NO_DEFAULT_PATH)
 endif()
 
-# A session's page in a window of High Raven (src/web), with Qt WebEngine. Off on Linux, whose
-# archives would need more than Qt's libraries for it (docs/design.md, "The page in a window of High
+# A session's page in a tab of High Raven (src/web), with Qt WebEngine. Off on Linux, whose
+# archives would need more than Qt's libraries for it (docs/design.md, "The page in a tab
 # Raven"), and with sanitizers, as Chromium's processes are not built for them.
 if(WIN32 OR (APPLE AND NOT HIGHRAVEN_SANITIZE))
     set(highraven_web_default ON)

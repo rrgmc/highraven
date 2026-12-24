@@ -32,8 +32,9 @@ public:
     // "Group Colour", for the row of this group in every session list.
     static void addGroupColour(QMenu *menu, CollectorData &data, GroupLevel level,
                                const QString &value);
-    // "Open in Claude", where the session's question can be answered, its page here or in the browser,
-    // and "Show the Terminal". Adds nothing for a session that cannot be opened from this computer.
+    // "Open in Claude", where the session's question can be answered, its page here or in the
+    // browser, and "Show the Terminal". Adds nothing for a session that cannot be opened from this
+    // computer.
     static void addOpen(QMenu *menu, CollectorData &data, const Session &session);
     // For a middle click on a row: opens the agent's app, else shows the session's terminal, and
     // never the browser in place of them. With Shift it opens the page in the browser. False when
@@ -44,7 +45,8 @@ public:
     // "Open in Claude", with the account when there are several.
     static QString openText(CollectorData &data, const Session &session);
     static QString openPageText();
-    // For the page in a window of ours, where the program has that (CollectorData::showsPages()).
+    // For the page in a tab of the main window, where the program has that
+    // (CollectorData::showsPages()).
     static QString openHereText();
     static bool canOpenHere(const CollectorData &data, const Session &session);
     static QString terminalText();

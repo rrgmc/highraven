@@ -8,9 +8,10 @@ class QWebEnginePermission;
 namespace highraven
 {
 
-// A page in one of our windows, after the WebPage of Mirante Pages. What it opens beside itself goes
-// to the browser, except a sign-in window, which must share its web folder (PageDialog). Of what a
-// page can ask for, the user is asked about the clipboard, and the rest is refused.
+// A page in a tab or a window of ours, after the WebPage of Mirante Pages. What it opens beside
+// itself goes to the browser, except a sign-in window, which must share its web folder
+// (PageDialog). Of what a page can ask for, the user is asked about the clipboard, and the rest is
+// refused.
 class WebPage : public QWebEnginePage
 {
     Q_OBJECT

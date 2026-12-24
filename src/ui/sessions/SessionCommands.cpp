@@ -256,8 +256,8 @@ void SessionCommands::addOpen(QMenu *menu, CollectorData &data, const Session &s
     if (plan.hasLink())
         add(openText(data, session), u"openInApp"_s, plan.link);
     if (canOpenHere(data, session)) {
-        QAction *action =
-            menu->addAction(openHereText(), &data, [&data, session] { emit data.pageWanted(session); });
+        QAction *action = menu->addAction(openHereText(), &data,
+                                          [&data, session] { emit data.pageWanted(session); });
         action->setObjectName(u"openHere"_s);
     }
     if (!plan.page.isEmpty())

@@ -25,6 +25,7 @@
 #include <QPushButton>
 #include <QScreen>
 #include <QSignalSpy>
+#include <QSpinBox>
 #include <QTemporaryDir>
 #include <QTimer>
 
@@ -538,6 +539,30 @@ private slots:
     {
         startHidden(allOff);
         QVERIFY(window->isVisible());
+    }
+
+    // Only a program that shows pages has their settings.
+    void settingsOfPages()
+    {
+        UiSettings applied;
+        const auto apply = [&applied](const UiSettings &settings, bool) {
+            applied = settings;
+            return QString();
+        };
+        const UiSettings before{.pages = {.loaded = 3}};
+        SettingsDialog without(before, {}, true, nullptr, nullptr, false, apply, nullptr);
+        QVERIFY(!without.findChild<QSpinBox *>("pagesLoaded"));
+        without.findChild<QDialogButtonBox *>()->button(QDialogButtonBox::Ok)->click();
+        QCOMPARE(applied.pages, before.pages);
+
+        SettingsDialog dialog(before, {}, true, nullptr, nullptr, true, apply, nullptr);
+        QCOMPARE(dialog.findChild<QSpinBox *>("pagesLoaded")->value(), 3);
+        QCOMPARE(dialog.findChild<QSpinBox *>("unloadPagesAfter")->value(), 5);
+        dialog.findChild<QSpinBox *>("pagesLoaded")->setValue(8);
+        dialog.findChild<QSpinBox *>("unloadPagesAfter")->setValue(0);
+        dialog.findChild<QDialogButtonBox *>()->button(QDialogButtonBox::Ok)->click();
+        QCOMPARE(applied.pages.loaded, 8);
+        QCOMPARE(applied.pages.unloadAfter.count(), 0);
     }
 
 private:

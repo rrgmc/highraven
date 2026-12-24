@@ -72,6 +72,14 @@ void setInDock(bool isThere);
 // the right; none for 0. Elsewhere nothing.
 void setDockCounts(int left, int right);
 
+// After Qt made the system's window of `window` anew (QEvent::WinIdChange): sets again what the
+// functions here had set on the old one.
+void renew(QWidget *window);
+
+// macOS: calls `changed` when the user hides the app, as with Cmd+H, and when it comes back, until
+// `context` is gone. Qt does not tell it (docs/platforms.md). Elsewhere there is no such thing.
+void whenAppHides(QObject *context, std::function<void(bool isHidden)> changed);
+
 // macOS: calls `show` when the app is opened again while it runs, from the Finder or the Dock. No
 // second process starts there that could ask for the window. Once, before the event loop starts.
 void whenReopened(std::function<void()> show);

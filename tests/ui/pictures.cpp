@@ -348,7 +348,7 @@ struct Pictures {
                             std::make_unique<testing::FakeNotifier>(shown), {}, Notices::Options());
             SettingsDialog settings(
                 {.closeToTray = true, .globalKey = QKeySequence("Alt+Shift+H")}, true, true,
-                &notices, &panels.data, [](const UiSettings &, bool) { return QString(); },
+                &notices, &panels.data, true, [](const UiSettings &, bool) { return QString(); },
                 &window);
             settings.show();
             take(settings, "settings");
@@ -356,6 +356,8 @@ struct Pictures {
             take(settings, "settings-notifications");
             settings.showPage("dock");
             take(settings, "settings-dock");
+            settings.showPage("pages");
+            take(settings, "settings-pages");
         }
         {
             const QString manifest = data.filePath("update.json");

@@ -1,5 +1,5 @@
-// Copied from tests/platform/tst_accessibility_guard_macos.cpp of Mirante Pages, the author's own, and
-// adapted. Copyright (c) 2026 rrgmc, MIT license: licenses/mirante-pages.txt
+// Copied from tests/platform/tst_accessibility_guard_macos.cpp of Mirante Pages, the author's own,
+// and adapted. Copyright (c) 2026 rrgmc, MIT license: licenses/mirante-pages.txt
 //
 // Tests that on macOS the accessibility guard stops Qt's Cocoa plugin from
 // crashing on a table cell without its table, as Qt WebEngine can give, or
@@ -19,7 +19,8 @@
 
 using namespace highraven;
 
-namespace {
+namespace
+{
 
 // A plain interface, such as a button's.
 class FakeInterface : public QAccessibleInterface
@@ -120,7 +121,8 @@ Class elementClass()
 id elementWithId(QAccessible::Id axid)
 {
     using Send = id (*)(Class, SEL, QAccessible::Id);
-    return reinterpret_cast<Send>(objc_msgSend)(elementClass(), sel_registerName("elementWithId:"), axid);
+    return reinterpret_cast<Send>(objc_msgSend)(elementClass(), sel_registerName("elementWithId:"),
+                                                axid);
 }
 
 } // namespace
@@ -137,8 +139,8 @@ private slots:
         QVERIFY(!elementClass());
         QVERIFY(!installAccessibilityGuard());
 
-        const QString path = QLibraryInfo::path(QLibraryInfo::PluginsPath)
-                             + QStringLiteral("/platforms/libqcocoa.dylib");
+        const QString path = QLibraryInfo::path(QLibraryInfo::PluginsPath) +
+                             QStringLiteral("/platforms/libqcocoa.dylib");
         QLibrary plugin(path);
         QVERIFY2(plugin.load(), qPrintable(plugin.errorString()));
         QVERIFY(elementClass());
@@ -150,7 +152,8 @@ private slots:
     // crashes.
     void givesNoElementForACellWithoutItsTable()
     {
-        const QAccessible::Id axid = QAccessible::registerAccessibleInterface(new FakeCell(nullptr, 0, 0));
+        const QAccessible::Id axid =
+            QAccessible::registerAccessibleInterface(new FakeCell(nullptr, 0, 0));
         const auto cleanup = qScopeGuard([axid] { QAccessible::deleteAccessibleInterface(axid); });
         QVERIFY(elementWithId(axid) == nil);
     }
@@ -173,9 +176,12 @@ private slots:
         QFETCH(int, column);
         auto *table = new FakeTable;
         const QAccessible::Id tableId = QAccessible::registerAccessibleInterface(table);
-        const auto cleanupTable = qScopeGuard([tableId] { QAccessible::deleteAccessibleInterface(tableId); });
-        const QAccessible::Id axid = QAccessible::registerAccessibleInterface(new FakeCell(table, row, column));
-        const auto cleanupCell = qScopeGuard([axid] { QAccessible::deleteAccessibleInterface(axid); });
+        const auto cleanupTable =
+            qScopeGuard([tableId] { QAccessible::deleteAccessibleInterface(tableId); });
+        const QAccessible::Id axid =
+            QAccessible::registerAccessibleInterface(new FakeCell(table, row, column));
+        const auto cleanupCell =
+            qScopeGuard([axid] { QAccessible::deleteAccessibleInterface(axid); });
         QVERIFY(elementWithId(axid) == nil);
     }
 

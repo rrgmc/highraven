@@ -60,6 +60,8 @@ void WebPage::openBeside(QWebEngineNewWindowRequest &request)
     const bool isSignIn = request.destination() == QWebEngineNewWindowRequest::InNewDialog;
     if (isSignIn || url.isEmpty() || url.scheme() == "about"_L1) {
         auto *dialog = new PageDialog(profile(), request.requestedGeometry().size(), window());
+        // It can outlive neither this page's web folder nor the window that waits for it.
+        connect(this, &QObject::destroyed, dialog, [dialog] { delete dialog; });
         request.openIn(dialog->page());
         dialog->show();
         return;
@@ -76,10 +78,10 @@ void WebPage::decide(QWebEnginePermission permission)
         permission.deny();
         return;
     }
-    auto *question = new QMessageBox(
-        QMessageBox::Question, tr("Use the Clipboard"),
-        tr("May %1 read and change the clipboard?").arg(permission.origin().host()),
-        QMessageBox::Yes | QMessageBox::No, asker);
+    auto *question =
+        new QMessageBox(QMessageBox::Question, tr("Use the Clipboard"),
+                        tr("May %1 read and change the clipboard?").arg(permission.origin().host()),
+                        QMessageBox::Yes | QMessageBox::No, asker);
     question->setObjectName(u"clipboardQuestion"_s);
     question->setAttribute(Qt::WA_DeleteOnClose);
     question->setTextFormat(Qt::PlainText);
@@ -91,6 +93,7 @@ void WebPage::decide(QWebEnginePermission permission)
         else
             permission.deny();
     });
+    connect(this, &QObject::destroyed, question, &QWidget::close);
     question->open();
 }
 

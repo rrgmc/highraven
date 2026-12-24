@@ -1,5 +1,5 @@
-# The web page of a session in a window of ours, with Qt WebEngine (docs/design.md, "The page in a
-# window of High Raven"). Only the UI links it, and only where HIGHRAVEN_WEB is on.
+# The web page of a session in a tab of the main window, with Qt WebEngine (docs/design.md, "The page
+# in a tab"). Only the UI links it, and only where HIGHRAVEN_WEB is on.
 highraven_add_library(highraven_web
     AccessibilityGuard.h
     PageDialog.cpp PageDialog.h

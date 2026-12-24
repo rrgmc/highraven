@@ -10,6 +10,7 @@ highraven_add_library(highraven_ui
     MainWindow.cpp MainWindow.h
     NotificationsButton.cpp NotificationsButton.h
     OfferBanner.cpp OfferBanner.h
+    PageLimits.h
     QuickFilters.cpp QuickFilters.h
     SettingsDialog.cpp SettingsDialog.h
     UiSettings.cpp UiSettings.h
@@ -27,6 +28,7 @@ highraven_add_library(highraven_ui
     dashboard/DetachedWindow.cpp dashboard/DetachedWindow.h
     dashboard/EditBar.cpp dashboard/EditBar.h
     dashboard/LayoutEditor.cpp dashboard/LayoutEditor.h
+    dashboard/PageTabs.cpp dashboard/PageTabs.h
     dashboard/PanelCellFactory.cpp dashboard/PanelCellFactory.h
     dashboard/PanelTypeList.cpp dashboard/PanelTypeList.h
     dashboard/ToolRow.cpp dashboard/ToolRow.h
