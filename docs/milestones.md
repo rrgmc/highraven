@@ -27,6 +27,7 @@ The order of work for the first version of [the design](design.md). Tick a miles
 | [x] | [M20 A second status, and work after a turn](#m20-a-second-status-and-work-after-a-turn) | M19 |
 | [ ] | [M21 Sessions elsewhere](#m21-sessions-elsewhere) | M3, M6; optional, not planned |
 | [ ] | [M22 Keeping the screen on](#m22-keeping-the-screen-on) | M5 |
+| [ ] | [M23 Session layouts](#m23-session-layouts) | M6 |
 
 No milestone is tested on a Linux desktop ([decision](design.md#decisions)): there, code only has to build. The headless collector is tested on Linux, in a container.
 
@@ -607,3 +608,75 @@ A setting in the desktop UI on macOS that keeps the screen on, so that a board s
 - While it is on, macOS neither dims the screen nor turns it off for being idle. Without it, the system's own settings hold.
 
 To decide when its turn comes: whether it counts only while the main window shows, and whether it also counts on battery. To check first: what it does to the screen saver and to the lock after idle time.
+
+## M23 Session layouts
+
+A **session layout** says how a session looks in a list: which parts it has, and how each one shows. Layouts have names and belong to the program, not to a panel. Each session list chooses one. This replaces the switches that every panel, **File > Settings…** and the tab **View** have for it today.
+
+[A session's line](design.md#a-sessions-line) holds much, and today's switches cannot make it calm:
+
+- **The lines of the branches have no limit.** A session with nine branches takes eleven lines, and the only choices are all of them or none.
+- **What is well takes as much room as what is not.** Checks that all passed have the same bar as those that failed, so a conflict is hard to find among them.
+- **Some pills say the same on every row,** such as the agent and the machine, and go only when the list is grouped by them.
+- **The choices are in three places,** and each panel has to be set by itself. Their effect shows only after **OK**.
+
+ClaudeSessionMonitor shows how little can be enough: a dot and the title, the state and the time at the right, and one dim line under them.
+
+### What a layout says
+
+| Part | Choices | In **Full** |
+|---|---|---|
+| State, and status | a label or a symbol, for each | labels |
+| Title | beside the status, or on a line of its own | beside |
+| Project, account, agent, machine | for each: always, only when the sessions differ in it, as an icon, or hidden | always |
+| Working time, and last activity | shown or hidden, for each | shown |
+| Context size | number and bar, number, only from 80%, or hidden | number and bar |
+| Progress | bar and step, only the count beside the title, or hidden | bar and step |
+| Summary | shown or hidden | shown |
+| Repositories and branches | all, at most a number of them, or hidden | all |
+| Pull requests | all, only those with a problem, or hidden | all |
+| Checks | always, unless all passed, or hidden | always |
+| Rows | the space between them, stripes, and the highlight of the last active session | tight, no stripes, highlight |
+
+- **Always there:** the title, a question that waits for me, why a session failed, the badges such as "possibly stuck", and the coloured edge of a row. No layout can hide what needs me. The state must not be told by its colour alone, so a symbol keeps its shape and its tooltip.
+- **With a limit on the branches,** those with a problem come first, then the order of today. The last line ends with "+5 more", which has their names in its tooltip, and says so when one of them has a problem.
+- **A problem** of a pull request is a conflict, a request for changes, or a failed check.
+- **"Only when the sessions differ"** looks at all sessions of the list, also those in collapsed groups, so that a pill does not come and go with a click. A field that the list is grouped by stays hidden, as today.
+- **What a layout hides** is still in the [details window](design.md#session-details).
+- **Narrow panels keep their own form** of the line, with the same layout.
+- **The order of the parts is fixed.** The columns and the narrow form depend on it, so parts cannot be dragged to other places.
+
+### Layouts and panels
+
+- **Built-in layouts** cannot be changed or deleted, only duplicated: **Full**, which looks as the list does before this milestone, **Compact**, **Calm** and **Pull requests**. What the last three choose is decided on pictures of real boards, in step 2.
+- **One layout is the default.** New lists follow it, and so does a list whose layout is gone. At first it is **Full**.
+- **A list keeps** its filter, groups, order, group colours, archived sessions, and the details beside the list. In its settings, one choice **Layout** with a button **Edit…** takes the place of the switches. Its menu has the layouts too, to change them without a dialog.
+- **Fold Branches** stays, on top of every layout.
+- **The window Session Layouts…** has the list of layouts, a preview, and the choices of the one that is selected. It can add, duplicate, rename and delete, and set the default. It says how many panels use a layout, as a change shows in all of them. **Cancel** drops every change.
+- **The preview** is drawn by the code of the real list, wide or narrow, and follows each choice at once. Its sessions are invented, so that every part shows: one that asks something, one at work with a list of tasks, one with many branches and a conflict, and one that failed.
+
+### Where they are kept
+
+- **On each computer,** in `ui/layouts.json`, as the dashboards are. A list refers to a layout by its ID. What a newer version wrote is kept.
+- **An exported dashboard has the layouts that its lists use.** An import adds those that this computer lacks, and uses the one that is there when both are the same.
+- **What was chosen before is converted once.** A list with no layout in its settings gets one that looks the same, with "As in Settings" resolved. Equal choices share a layout: **Full** when it is that, or else one named after the first panel that has it. A dashboard imported from an older version is converted in the same way. The choices in **File > Settings…** become the default layout, and then leave the window.
+- **The old keys stay in the panel's settings,** unused, so that an older version still finds them.
+- **The phone apps do not change.** They have switches of their own.
+
+### How it is built
+
+- **One list of lines for a row.** `SessionDelegate` works out the height and the drawing of a row apart from each other. With more choices the two could disagree, so both have to come from one list of the lines that the row has. This comes before any new choice, and changes no picture.
+- **The preview needs no collector.** `rowsOf()` already makes rows from any sessions. The delegate takes little from `CollectorData`: the time, whether it is live, the looks of the pills, and the colours of the groups. It gets these through a small interface, which the preview fills by itself. The sessions in `tests/samples` are not part of the program, so the preview brings its own few.
+- **The speed test holds.** The limit and the check for sessions that differ are worked out once for a list, not for each drawing.
+
+### Steps
+
+1. [ ] **Layouts, with today's look:** the one list of lines, the layouts and their file, the conversion, export and import, and the choice in the panel's settings and menu. The switches that exist today are the only choices, in a plain form.
+2. [ ] **The new choices:** the limit on branches, problems first, checks unless all passed, pull requests with a problem, pills when the sessions differ or as icons, the parts of the times and the context, and the space between rows. Then the built-in layouts, decided on pictures (`highraven_pictures`).
+3. [ ] **The window with the preview.**
+
+Each step brings [the design](design.md#a-sessions-line) up to date, and its tests: the conversion of every old choice, a round trip of the file with keys of a newer version, export and import, and that the height of a row is that of its lines for each choice, wide and narrow.
+
+Done when the lists look the same after the update as before it, one change of a layout shows in every list that uses it, and a session with nine branches can take three lines without hiding a question or a conflict.
+
+To decide when its turn comes: whether the preview can also show my own sessions.
