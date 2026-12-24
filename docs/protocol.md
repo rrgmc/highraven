@@ -444,7 +444,7 @@ A session also says when its list began, so that a UI can tell at what pace its 
 
 ### Progress
 
-What a session says of how far it is, when it is asked with [`/highraven-progress`](watcher.md#on-demand). It sends what it has at hand, so every field can be missing, the percentage too. An event with none of them is refused.
+What a session says of how far it is, when it is asked with [`/highraven-progress`](watcher.md#on-demand), or what its watcher [had written about it](watcher.md#how-far-it-is-automatically). It sends what it has at hand, so every field can be missing, the percentage too. An event with none of them is refused.
 
 | Field of `progress` | What |
 |---|---|
