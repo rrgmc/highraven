@@ -78,6 +78,10 @@ void bringAllToFront();
 // chooses that apart from the mode of the apps. Elsewhere false. From any thread.
 bool systemIsDark();
 
+// Whether the user asked the system for less motion: "Reduce motion" on macOS, "Animation effects"
+// turned off on Windows. Not looked up on Linux, where it is false.
+bool wantsLessMotion();
+
 // Whether a program is installed that opens links of `scheme`, such as "claude". Opening one
 // without it would ask the user to look for an app, or do nothing.
 bool hasProgramFor(const QString &scheme);

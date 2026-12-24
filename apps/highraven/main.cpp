@@ -180,6 +180,7 @@ int main(int argc, char *argv[])
         window.save();
         QApplication::exit(0);
     };
+    sessions.setSelectInList([&window](const QString &id) { return window.selectSession(id); });
     const auto openSession = [&sessions](const QString &id) {
         // While the app is hidden, its window would have no menu bar and no icon in the Dock.
         desktop::setInDock(true);
@@ -189,7 +190,7 @@ int main(int argc, char *argv[])
         if (id.isEmpty())
             window.showInFront();
         else
-            openSession(id);
+            sessions.show(id);
     });
     NextSession next(data);
     QObject::connect(&window, &MainWindow::nextWanted, &window, [&] {
@@ -202,7 +203,7 @@ int main(int argc, char *argv[])
     UiChannelServer channel(paths, [&](const QString &action, const QJsonObject &message) {
         const QString id = message.value(QLatin1String("id")).toString();
         if (action == QLatin1String(uichannel::openSession) && !id.isEmpty()) {
-            openSession(id);
+            sessions.show(id);
             return true;
         }
         if (action == QLatin1String(uichannel::quit)) {
@@ -238,6 +239,6 @@ int main(int argc, char *argv[])
         updates.start();
     window.start(startHidden);
     if (!session.isEmpty())
-        sessions.open(session);
+        sessions.show(session);
     return QApplication::exec();
 }

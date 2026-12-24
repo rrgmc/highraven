@@ -56,6 +56,13 @@ bool canReverse(SessionOrder order);
 // "Newest first" and "Oldest first", or "A to Z" and "Z to A".
 QString directionName(SessionOrder order, bool reversed);
 
+// The colour of the rows of groups: none, the same for all, or another for each. One that was
+// chosen for a group (GroupColours) goes before all of them.
+enum class GroupColouring { None, One, Each };
+inline constexpr GroupColouring kGroupColourings[] = {GroupColouring::None, GroupColouring::One,
+                                                      GroupColouring::Each};
+QString toText(GroupColouring colouring);
+
 // The settings of a session list (docs/design.md, "Panel types").
 struct SessionListSettings {
     SessionFilter filter;
@@ -81,6 +88,14 @@ struct SessionListSettings {
     // Whether the titles have a line of their own. Written only when chosen too: {"title_below":
     // true}.
     std::optional<bool> titlesBelow;
+    // Written only when they are not as here: {"highlight_latest": false, "stripes": true,
+    // "group_colouring": "one", "group_colour": "#3b82f6", "details_beside": true}.
+    bool highlightsLatest = true; // the session of each group that was active last
+    bool stripes = false;         // every other row a little darker
+    GroupColouring groupColouring = GroupColouring::None;
+    QString groupColour;        // with One
+    bool detailsBeside = false; // a click on a session shows its details at the right of the list
+    int detailsShare = 50;      // how much of the width they have there, in percent
     bool archived = false;
     QStringList collapsed; // the paths of groups; the newest last
     QStringList pinned;    // the paths of groups that go before the others at their level
@@ -89,6 +104,8 @@ struct SessionListSettings {
     void setCollapsed(const QString &path, bool isCollapsed);
     void setPinned(const QString &path, bool isPinned);
     bool isReversed() const { return reversed && canReverse(order); }
+    // In a list by last activity its place says it already.
+    bool showsLatest() const { return highlightsLatest && order != SessionOrder::LastActivity; }
 
     static SessionListSettings fromJson(const QJsonObject &json);
     QJsonObject toJson() const;

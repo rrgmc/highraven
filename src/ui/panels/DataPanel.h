@@ -42,7 +42,7 @@ public:
 
 protected:
     // Once, from the constructor. The panel shows it.
-    void setList(RowListView *list);
+    void setList(QWidget *list);
     // A place above the list.
     QVBoxLayout *top() const { return m_top; }
 

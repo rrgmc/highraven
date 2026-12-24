@@ -47,6 +47,9 @@ public:
     void hideApp();
     // The key: hides the app when the user works in it, and shows it otherwise.
     void toggleApp();
+    // Goes to the row of the session in a session list: of the current dashboard, or else of one in
+    // a window of its own, or of another tab. False when no list has it, and then nothing changes.
+    bool selectSession(const QString &session);
     // Writes everything now: the program is about to end, with no window closing first.
     void save();
 

@@ -262,6 +262,12 @@ bool systemIsDark()
     return status == ERROR_SUCCESS && light == 0;
 }
 
+bool wantsLessMotion()
+{
+    BOOL animates = TRUE;
+    return SystemParametersInfoW(SPI_GETCLIENTAREAANIMATION, 0, &animates, 0) && !animates;
+}
+
 bool hasProgramFor(const QString &scheme)
 {
     // Not ASSOCSTR_COMMAND: it fails for every scheme on Windows 11 (build 26300).

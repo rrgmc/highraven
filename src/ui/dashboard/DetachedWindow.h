@@ -24,6 +24,7 @@ public:
                    QAction *about);
 
     QString dashboard() const { return m_dashboard; }
+    DashboardPage *page() const { return m_page; }
     DashboardPage *takePage();                        // before the window goes
     AppToolBar *toolBar() const { return m_toolBar; } // null without a collector
 

@@ -110,6 +110,17 @@ private slots:
         qInfo("one painting of a panel: %.1f ms", double(scroll) / steps);
         QVERIFY(isWithin(scroll / steps, 200));
 
+        const QModelIndex top = view->indexAt(QPoint(5, 5));
+        const QModelIndex low = view->indexAt(QPoint(5, view->viewport()->height() - 5));
+        const auto ringOf = [view](const QModelIndex &index) {
+            return QRect(view->visualRect(index).center(), QSize(4, 4));
+        };
+        const qint64 rings = time([&] {
+            for (int i = 0; i < steps; ++i)
+                view->viewport()->repaint(QRegion(ringOf(top)) + ringOf(low));
+        });
+        qInfo("one step of the rings of two sessions: %.1f ms", double(rings) / steps);
+
         const qint64 resize = time([&] {
             for (int i = 0; i < steps; ++i) {
                 panels.front()->resize(500 + i * 5, 900);

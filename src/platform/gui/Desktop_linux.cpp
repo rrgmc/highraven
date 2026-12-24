@@ -47,6 +47,11 @@ bool systemIsDark()
     return false;
 }
 
+bool wantsLessMotion()
+{
+    return false;
+}
+
 bool hasProgramFor(const QString & /*scheme*/)
 {
     return false;

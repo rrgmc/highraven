@@ -1,6 +1,7 @@
 #include "ui/sessions/PanelSettingsDialog.h"
 
 #include "dialogs/AppStyle.h"
+#include "dialogs/ColourChooser.h"
 #include "dialogs/TabList.h"
 #include "ui/data/CollectorData.h"
 #include "ui/panels/PanelLookForm.h"
@@ -134,6 +135,8 @@ void PanelSettingsDialog::addPages()
 
     if (m_isList || !m_offered.isEmpty())
         addView();
+    if (m_isList)
+        addColours();
     if (!m_isList && m_filterSettings.count)
         addTime(*m_filterSettings.count);
 }
@@ -220,6 +223,54 @@ void PanelSettingsDialog::addView()
                            toText(level) + "Column"_L1, m_filterSettings.columns.contains(level))});
         }
     }
+    column->addWidget(form);
+    column->addStretch(1);
+}
+
+// The backgrounds of the rows, and where the details show.
+void PanelSettingsDialog::addColours()
+{
+    QVBoxLayout *column = addPage(u"coloursPage"_s, tr("Colours and details"));
+    QWidget *content = column->parentWidget();
+    auto *form = new CardForm(content);
+    m_groupColouring = new QComboBox(content);
+    m_groupColouring->setObjectName(u"groupColouring"_s);
+    m_groupColouring->setAttribute(Qt::WA_LayoutUsesWidgetRect);
+    m_groupColouring->addItem(tr("No colour"), int(GroupColouring::None));
+    m_groupColouring->addItem(tr("The same colour for all"), int(GroupColouring::One));
+    m_groupColouring->addItem(tr("Another colour for each"), int(GroupColouring::Each));
+    m_groupColouring->setCurrentIndex(m_groupColouring->findData(int(m_settings.groupColouring)));
+    m_groupColouring->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
+    m_groupColouring->setToolTip(tr("A group can also have a colour of its own, from its menu. "
+                                    "That one goes before what is chosen here."));
+    m_groupColour = new ColourChooser(content);
+    m_groupColour->setObjectName(u"groupColour"_s);
+    m_groupColour->setColour(m_settings.groupColour);
+    auto *colouring = new QWidget(content);
+    auto *colouringColumn = new QVBoxLayout(colouring);
+    colouringColumn->setContentsMargins(0, 0, 0, 0);
+    colouringColumn->addWidget(m_groupColouring);
+    colouringColumn->addWidget(m_groupColour);
+    colouring->setFocusProxy(m_groupColouring);
+    const auto showColour = [this] {
+        const bool isOne = m_groupColouring->currentData().toInt() == int(GroupColouring::One);
+        if (isOne && m_groupColour->colour().isEmpty())
+            m_groupColour->setColour(QString::fromLatin1(kGroupPalette.front().colour));
+        m_groupColour->setVisible(isOne);
+    };
+    showColour();
+    connect(m_groupColouring, &QComboBox::currentIndexChanged, this, showColour);
+    form->addRow(tr("Rows of groups"), colouring);
+    m_highlightsLatest = addSwitch(form, tr("Highlight the session that was active last"),
+                                   u"highlightsLatest"_s, m_settings.highlightsLatest);
+    m_highlightsLatest->setToolTip(tr("In each group. A list sorted by last activity has no need "
+                                      "for it, and never shows it."));
+    m_stripes =
+        addSwitch(form, tr("Stripes: shade every other row"), u"stripes"_s, m_settings.stripes);
+    m_detailsBeside = addSwitch(form, tr("One click shows the details beside the list"),
+                                u"detailsBeside"_s, m_settings.detailsBeside);
+    m_detailsBeside->setToolTip(tr("They open at the right, inside of this panel. A double "
+                                   "click opens them in a window of their own either way."));
     column->addWidget(form);
     column->addStretch(1);
 }
@@ -423,6 +474,13 @@ SessionListSettings PanelSettingsDialog::settings() const
         settings.symbols = {chosen(m_stateLook), chosen(m_statusLook)};
         settings.titlesBelow = chosen(m_titlePlace);
         settings.archived = m_archived->isChecked();
+        settings.detailsBeside = m_detailsBeside->isChecked();
+        settings.groupColouring = GroupColouring(m_groupColouring->currentData().toInt());
+        settings.groupColour = settings.groupColouring == GroupColouring::One
+                                   ? m_groupColour->colour()
+                                   : m_settings.groupColour;
+        settings.highlightsLatest = m_highlightsLatest->isChecked();
+        settings.stripes = m_stripes->isChecked();
     }
     return settings;
 }

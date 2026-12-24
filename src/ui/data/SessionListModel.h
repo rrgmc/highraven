@@ -48,6 +48,7 @@ struct SessionRow {
 
     // Of a session.
     SessionPointer session;
+    bool isLatest = false;            // the last active one of its group, where the list shows that
     std::vector<SessionField> fields; // in the order of kPillLevels
     bool showsCategory = true;
     bool showsTasks = true;
@@ -92,6 +93,12 @@ public:
     void setCollapsed(const QString &path, bool isCollapsed);
     void setAllCollapsed(bool areCollapsed);
     void setPinned(const QString &path, bool isPinned);
+    void setDetailsShare(int percent) { m_settings.detailsShare = percent; } // no row changes
+
+    // Whether the filters and the search let the session in, also while nobody sees the panel.
+    bool letsIn(const QString &session) const;
+    // Opens the groups that it is in, and makes sure of its row. False when none was closed.
+    bool expandTo(const QString &session);
 
     // While nobody sees the panel, it does no work.
     void setActive(bool active);
@@ -116,6 +123,7 @@ signals:
 
 private:
     void refresh();
+    SessionListSettings settingsNow() const; // with what is around the panel
     std::vector<SessionRow> build();
     std::optional<qint64> categoryToDrop(int row, const QModelIndex &parent) const;
 

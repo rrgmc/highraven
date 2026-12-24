@@ -6,17 +6,29 @@
 #include "ui/rows/SessionDelegate.h"
 #include "ui/sessions/PanelSettingsDialog.h"
 #include "ui/sessions/SessionCommands.h"
+#include "ui/sessions/SessionSide.h"
 #include "ui/sessions/SessionWindows.h"
 
 #include <QGuiApplication>
 #include <QMenu>
+#include <QShortcut>
+#include <QSplitter>
+#include <QStyleHints>
 
 #include <algorithm>
+#include <utility>
 
 namespace highraven
 {
 
 using namespace Qt::StringLiterals;
+
+namespace
+{
+
+constexpr int kBothFit = 720; // the list and the details beside each other
+
+} // namespace
 
 SessionListPanel::SessionListPanel(const PanelServices &services, QWidget *parent)
     : DataPanel(services, parent), m_model(new SessionListModel(services.data, this))
@@ -31,13 +43,44 @@ SessionListPanel::SessionListPanel(const PanelServices &services, QWidget *paren
     m_view->setDragDropMode(QAbstractItemView::DragDrop);
     m_view->setDefaultDropAction(Qt::MoveAction);
     m_view->setDragDropOverwriteMode(true); // onto a row, not between two
-    setList(m_view);
+    m_side = new SessionSide(services.data, this);
+    m_splitter = new QSplitter(Qt::Horizontal, this);
+    m_splitter->setObjectName(u"detailsSplitter"_s);
+    m_splitter->setChildrenCollapsible(false);
+    m_splitter->addWidget(m_view);
+    m_splitter->addWidget(m_side);
+    setList(m_splitter);
     setFocusProxy(m_view);
+
+    connect(m_splitter, &QSplitter::splitterMoved, this, [this] {
+        const QList<int> sizes = m_splitter->sizes();
+        if (const int both = sizes.at(0) + sizes.at(1); both > 0)
+            m_model->setDetailsShare(std::clamp(100 * sizes.at(1) / both, 10, 90));
+        emit settingsChanged();
+    });
+    connect(m_side, &SessionSide::closed, this, [this] {
+        m_closeSide->setEnabled(false);
+        m_view->show();
+        m_splitter->setSizes({m_splitter->width(), 0});
+        m_view->setFocus();
+    });
+    connect(m_side, &SessionSide::windowWanted, this,
+            [this](const QString &session) { this->services().windows.open(session); });
+    m_closeSide = new QShortcut(Qt::Key_Escape, this, m_side, &SessionSide::close,
+                                Qt::WidgetWithChildrenShortcut);
+    m_closeSide->setEnabled(false);
+    m_view->viewport()->installEventFilter(this);
+    m_besideSoon.setSingleShot(true);
+    connect(&m_besideSoon, &QTimer::timeout, this, [this] { showBeside(m_clicked); });
+    connect(m_view, &RowListView::currentMoved, this, [this](const QModelIndex &index) {
+        if (const SessionRow *row = m_model->at(index); row && row->session && m_side->isOpen())
+            m_side->show(row->session->session.id);
+    });
 
     connect(m_view, &QListView::clicked, this, [this](const QModelIndex &index) {
         // Not while several are being chosen.
         if (QGuiApplication::keyboardModifiers() == Qt::NoModifier)
-            toggle(index);
+            click(index);
     });
     connect(m_view, &RowListView::rowOpened, this, &SessionListPanel::open);
     connect(m_view, &RowListView::middleClicked, this,
@@ -73,6 +116,7 @@ SessionListPanel::SessionListPanel(const PanelServices &services, QWidget *paren
     connect(&services.data, &CollectorData::symbolLookChanged, this, repaint);
     connect(&services.data, &CollectorData::titlesBelowChanged, m_view, &RowListView::placeAgain);
     connect(&services.data, &CollectorData::looksChanged, this, repaint);
+    connect(&services.data, &CollectorData::groupColoursChanged, this, repaint);
     // One row can make the columns of all wider.
     connect(m_model, &RowModel::updated, this, repaint);
 }
@@ -83,6 +127,10 @@ void SessionListPanel::setSettings(const QJsonObject &settings)
     m_model->setSettings(SessionListSettings::fromJson(settings));
     if (m_model->settings().titlesBelow != hadTitlesBelow)
         m_view->placeAgain();
+    m_view->viewport()->update(); // the colours are in no row
+    if (!m_model->settings().detailsBeside)
+        m_side->close();
+    placeSide();
     applyFilter(); // it may do without the dashboard's now
     updateState();
 }
@@ -137,8 +185,87 @@ void SessionListPanel::toggle(const QModelIndex &index)
     collapse(path, !row->isCollapsed);
 }
 
+void SessionListPanel::click(const QModelIndex &index)
+{
+    toggle(index);
+    const SessionRow *row = m_model->at(index);
+    if (!row || !row->session || !m_model->settings().detailsBeside || m_view->isOnLink())
+        return;
+    // Over the list they would take the second click of a double click.
+    m_clicked = row->session->session.id;
+    if (isNarrow())
+        m_besideSoon.start(QGuiApplication::styleHints()->mouseDoubleClickInterval());
+    else {
+        m_hasClickOpenedSide = !m_side->isOpen();
+        showBeside(m_clicked);
+    }
+}
+
+// The details make the list narrower, and its rows higher. So the second click of a double click
+// can be on another row than the first one, which is the one that was meant.
+bool SessionListPanel::eventFilter(QObject *watched, QEvent *event)
+{
+    if (watched == m_view->viewport() && (event->type() == QEvent::MouseButtonPress ||
+                                          event->type() == QEvent::MouseButtonDblClick)) {
+        const bool hasOpened = std::exchange(m_hasClickOpenedSide, false);
+        if (hasOpened && event->type() == QEvent::MouseButtonDblClick && m_side->isOpen()) {
+            m_side->close();
+            services().windows.open(m_clicked);
+            return true;
+        }
+    }
+    return DataPanel::eventFilter(watched, event);
+}
+
+bool SessionListPanel::isNarrow() const
+{
+    return width() < kBothFit;
+}
+
+void SessionListPanel::showBeside(const QString &session)
+{
+    m_side->show(session);
+    m_closeSide->setEnabled(true);
+    placeSide();
+}
+
+void SessionListPanel::placeSide()
+{
+    if (!m_side->isOpen())
+        return;
+    const bool isOver = isNarrow();
+    const bool hadFocus = m_view->hasFocus();
+    m_view->setVisible(!isOver);
+    if (isOver && hadFocus)
+        m_side->setFocus(); // so that Esc still closes them
+    const int share = isOver ? 100 : m_model->settings().detailsShare;
+    const int all = std::max(m_splitter->width() - m_splitter->handleWidth(), 2);
+    m_splitter->setSizes({all - all * share / 100, all * share / 100});
+}
+
+void SessionListPanel::resizeEvent(QResizeEvent *event)
+{
+    DataPanel::resizeEvent(event);
+    placeSide();
+}
+
+void SessionListPanel::showSession(const QString &session)
+{
+    if (m_model->expandTo(session))
+        emit settingsChanged();
+    const QModelIndex index = m_model->index(m_model->rowOf(session), 0);
+    if (!index.isValid())
+        return;
+    m_view->selectionModel()->setCurrentIndex(index, QItemSelectionModel::ClearAndSelect);
+    m_view->scrollTo(index);
+    m_view->setFocus();
+    if (m_model->settings().detailsBeside)
+        showBeside(session);
+}
+
 void SessionListPanel::open(const QModelIndex &index)
 {
+    m_besideSoon.stop();
     if (const SessionRow *row = m_model->at(index); row && row->session)
         services().windows.open(row->session->session.id);
 }
@@ -175,6 +302,7 @@ void SessionListPanel::fillMenu(QMenu *menu, const QModelIndex &index)
             (row->level == GroupLevel::Project || row->level == GroupLevel::Machine ||
              row->level == GroupLevel::Account || row->level == GroupLevel::Agent))
             SessionCommands::addLooks(menu, collector(), {{row->level, row->value}});
+        SessionCommands::addGroupColour(menu, collector(), row->level, row->value);
         menu->addSeparator();
     } else if (row) {
         const QList<SessionPointer> sessions = selected();

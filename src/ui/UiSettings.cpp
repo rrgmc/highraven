@@ -23,6 +23,8 @@ const QString StatusAsSquareKey = QStringLiteral("statusAsSquare");
 const QString TitlesBelowKey = QStringLiteral("titlesBelow");
 const QString DockKey = QStringLiteral("dock");
 const QString CheckForUpdatesKey = QStringLiteral("checkForUpdates");
+const QString ConfirmCloseTabKey = QStringLiteral("confirmCloseTab");
+const QString GroupColoursKey = QStringLiteral("groupColours");
 
 QJsonObject read(const QString &file)
 {
@@ -48,6 +50,8 @@ UiSettings UiSettings::load(const QString &file)
     settings.titlesBelow = json.value(TitlesBelowKey).toBool();
     settings.dock = DockCounts::fromJson(json.value(DockKey).toObject());
     settings.checkForUpdates = json.value(CheckForUpdatesKey).toBool(settings.checkForUpdates);
+    settings.confirmCloseTab = json.value(ConfirmCloseTabKey).toBool(settings.confirmCloseTab);
+    settings.groupColours = GroupColours::fromJson(json.value(GroupColoursKey).toObject());
     return settings;
 }
 
@@ -65,6 +69,8 @@ bool UiSettings::save(const QString &file, QString *error) const
     json.insert(TitlesBelowKey, titlesBelow);
     json.insert(DockKey, dock.toJson(json.value(DockKey).toObject()));
     json.insert(CheckForUpdatesKey, checkForUpdates);
+    json.insert(ConfirmCloseTabKey, confirmCloseTab);
+    json.insert(GroupColoursKey, groupColours.toJson());
     const QByteArray data = QJsonDocument(json).toJson();
     QSaveFile output(file);
     if (output.open(QIODevice::WriteOnly) && output.write(data) == data.size() && output.commit())

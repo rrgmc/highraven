@@ -4,6 +4,7 @@
 #include "support/Wait.h"
 #include "ui/Banner.h"
 #include "ui/MainWindow.h"
+#include "ui/UiSettings.h"
 #include "ui/dashboard/DashboardFiles.h"
 #include "ui/dashboard/DashboardPage.h"
 #include "ui/dashboard/DashboardStore.h"
@@ -16,11 +17,13 @@
 #include "ui/layout/LockState.h"
 
 #include <QAction>
+#include <QCheckBox>
 #include <QContextMenuEvent>
 #include <QDir>
 #include <QDragEnterEvent>
 #include <QListWidget>
 #include <QMenu>
+#include <QMessageBox>
 #include <QMimeData>
 #include <QPointer>
 #include <QPushButton>
@@ -96,6 +99,7 @@ private slots:
         QVERIFY(!tabBar()->tabIcon(1).isNull());
 
         // Closing keeps the dashboard, and opening puts it back in its place.
+        answerClosing(true);
         emit tabBar() -> tabCloseRequested(1);
         QCOMPARE(window->openTabs(), (QStringList{third, second}));
         QCOMPARE(window->store().dashboards().size(), std::size_t(3));
@@ -116,6 +120,42 @@ private slots:
         start();
         QVERIFY(window->openTabs().isEmpty());
         QVERIFY(window->findChild<QWidget *>("nothingOpen")->isVisible());
+    }
+
+    // Its button is easily hit by accident.
+    void asksBeforeClosing()
+    {
+        start();
+        const QString first = window->current();
+        window->newDashboard();
+        const QString second = window->current();
+        const QStringList both = window->openTabs();
+        const auto config = [this] { return UiSettings::load(folder->filePath("ui/config.json")); };
+
+        answerClosing(false, true);
+        emit tabBar() -> tabCloseRequested(1);
+        QVERIFY(asked);
+        QCOMPARE(window->openTabs(), both);
+        QVERIFY(config().confirmCloseTab); // a "no" turns nothing off
+
+        // The menu asks as well.
+        answerClosing(true);
+        window->findChild<QAction *>("closeTab")->trigger();
+        QVERIFY(asked);
+        QCOMPARE(window->openTabs(), QStringList{first});
+
+        window->openDashboard(second);
+        answerClosing(true, true);
+        emit tabBar() -> tabCloseRequested(1);
+        QVERIFY(asked);
+        QCOMPARE(window->openTabs(), QStringList{first});
+        QVERIFY(!config().confirmCloseTab);
+
+        // Not again, also after a restart.
+        start();
+        window->openDashboard(second);
+        emit tabBar() -> tabCloseRequested(1);
+        QCOMPARE(window->openTabs(), QStringList{first});
     }
 
     void newStandardDashboard()
@@ -486,6 +526,24 @@ private slots:
     }
 
 private:
+    // The question whether to close a tab, which exec() waits for.
+    void answerClosing(bool yes, bool never = false)
+    {
+        asked = false;
+        QTimer::singleShot(0, this, [this, yes, never] {
+            auto *box = qobject_cast<QMessageBox *>(QApplication::activeModalWidget());
+            QVERIFY(box && box->objectName() == "confirmCloseTab");
+            asked = true;
+            box->checkBox()->setChecked(never);
+            for (QAbstractButton *button : box->buttons()) {
+                if ((box->buttonRole(button) == QMessageBox::AcceptRole) == yes) {
+                    button->click();
+                    return;
+                }
+            }
+        });
+    }
+
     // Ends the window that is there, as quitting does, and starts it again.
     void start()
     {
@@ -525,6 +583,7 @@ private:
         return nullptr;
     }
 
+    bool asked = false;
     std::unique_ptr<QTemporaryDir> folder;
     std::unique_ptr<testing::RealPanels> panels;
     PanelRegistry *registry = nullptr;
