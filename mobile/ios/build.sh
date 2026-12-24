@@ -39,7 +39,9 @@ fi
 # With -quiet xcodebuild names the tests that failed, but not why.
 results=build/AppTests.xcresult
 rm -rf "$results"
-if ! build test-without-building -destination "id=$simulator" -parallel-testing-enabled NO \
+# The variable lets SwiftUI compare rows by their content from the start, where a new simulator can take minutes
+# to begin (docs/platforms.md, "iOS").
+if ! TEST_RUNNER_AG_ASYNC_LAYOUTS=0 build test-without-building -destination "id=$simulator" -parallel-testing-enabled NO \
     -resultBundlePath "$results"; then
     xcrun xcresulttool get test-results summary --path "$results" | grep -E '"(testName|failureText)"' >&2 || true
     exit 1

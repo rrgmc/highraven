@@ -57,12 +57,35 @@ extension WindowTests {
             }
         }
 
-        /// Changes the title of the first session of "All", as it is the newest, and says what that drew.
+        /// Changes the title of the first session of "All", as it is the newest, and says what that drew, once
+        /// nothing more is drawn: a slow machine takes its time.
         private func change(_ number: Int) async throws -> [String: Int] {
             _ = Drawn.take()
             board.state.data.sessions[0].title = "Changed \(number)"
-            try await Task.sleep(for: .milliseconds(200))
-            return Drawn.take()
+            var all: [String: Int] = [:]
+            var still = 0
+            for _ in 0..<200 where still < 3 {
+                try await Task.sleep(for: .milliseconds(50))
+                let more = Drawn.take()
+                still = more.isEmpty && !all.isEmpty ? still + 1 : 0
+                all.merge(more, uniquingKeysWith: +)
+            }
+            return all
+        }
+
+        /// In a new process SwiftUI does not ask `==` yet, and draws equal rows too: for seconds, or for minutes in
+        /// a new simulator on a slow machine. Goes on once it did not for some changes in a row, and says how many
+        /// changes there were.
+        private func changeUntilQuiet(_ isQuiet: ([String: Int]) -> Bool) async throws -> Int {
+            var (number, quiet) = (0, 0)
+            let start = ContinuousClock.now
+            while quiet < 5 && start.duration(to: .now) < .seconds(300) {
+                number += 1
+                quiet = isQuiet(try await change(number)) ? quiet + 1 : 0
+                // It gets ready beside the app, so leave it some time.
+                if quiet == 0 { try await Task.sleep(for: .milliseconds(300)) }
+            }
+            return number
         }
 
         private func rows(_ drawn: [String: Int]) -> Int {
@@ -72,9 +95,7 @@ extension WindowTests {
         /// The columns look at each change, and leave their rows alone.
         @Test func aChangeOfOneSessionDrawsNoOtherOne() async throws {
             try await show(parts(), width: 1024) {
-                // In the first seconds of a process SwiftUI does not ask `==` yet, and draws equal rows too.
-                var number = 1
-                while rows(try await change(number)) > 3 && number < 150 { number += 1 }
+                let number = try await changeUntilQuiet { rows($0) <= 3 }
                 for more in 1...10 {
                     let all = try await change(number + more)
                     #expect((1...3).contains(rows(all)), "at most once in each column: \(all)")
@@ -94,11 +115,15 @@ extension WindowTests {
                 parts.changeBoard { $0.show(.view(type.rawValue), at: place, of: parts.views.views) }
             }
             try await show(parts, width: 1024) {
-                let first = Drawn.take()
+                // What they show is asked for first.
+                var first: [String: Int] = [:]
+                for _ in 0..<1500 where first["feed line"] == nil || first["hour line"] == nil {
+                    first.merge(Drawn.take(), uniquingKeysWith: +)
+                    try await Task.sleep(for: .milliseconds(20))
+                }
                 #expect(first["feed line", default: 0] > 0 && first["hour line", default: 0] > 0, "\(first)")
                 // Their lines do not come from the board, so a change there draws none of them.
-                var number = 1
-                while lines(try await change(number)) > 0 && number < 150 { number += 1 }
+                let number = try await changeUntilQuiet { lines($0) == 0 }
                 for more in 1...10 {
                     let all = try await change(number + more)
                     #expect(lines(all) == 0, "\(all)")
