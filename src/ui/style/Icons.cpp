@@ -156,6 +156,10 @@ void draw(QPainter *p, Icon which)
     case Icon::Forward:
         p->drawPolyline(line({{6.2, 3.6}, {10.6, 8}, {6.2, 12.4}}));
         break;
+    case Icon::Reload: // an open circle with an arrow at its end
+        p->drawArc(QRectF(3, 3, 10, 10), 60 * 16, 290 * 16);
+        p->drawPolyline(line({{10.6, 1.4}, {10.4, 3.8}, {7.9, 4.0}}));
+        break;
     case Icon::Search: // a lens
         p->drawEllipse(QPointF(6.8, 6.8), 4.4, 4.4);
         p->drawLine(QPointF(10, 10), QPointF(13.8, 13.8));

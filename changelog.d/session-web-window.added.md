@@ -1,0 +1,1 @@
+- **Open in High Raven** shows a session's web page in a window of its own (Windows and macOS). Each account keeps its own sign-in there. It makes the installed app much larger, as it brings a browser engine.

@@ -19,6 +19,7 @@ $QtDir = Join-Path $QtRoot "$QtVersion\$QtArchDir"
 $Parts = @(
     'lib\cmake\Qt6HttpServer',
     'lib\cmake\Qt6WebSockets',
+    'lib\cmake\Qt6WebEngineWidgets',
     'plugins\imageformats\qsvg.dll',
     'plugins\imageformats\qwebp.dll'
 )
@@ -33,7 +34,8 @@ if (-not (Get-Command uv -ErrorAction SilentlyContinue)) {
 }
 
 & uv run --locked --script (Join-Path $PSScriptRoot 'setup.qt.py') install-qt windows desktop $QtVersion $QtArch -O $QtRoot `
-    --archives qtbase qtsvg -m qthttpserver qtwebsockets qtimageformats
+    --archives qtbase qtsvg qtdeclarative -m qthttpserver qtwebsockets qtimageformats `
+    qtwebengine qtwebchannel qtpositioning # for the pages of sessions
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
 Write-Host "Qt $QtVersion installed at $QtDir"

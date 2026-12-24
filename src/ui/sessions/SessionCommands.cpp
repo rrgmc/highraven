@@ -224,6 +224,16 @@ QString SessionCommands::openPageText()
     return tr("Open in the Browser");
 }
 
+QString SessionCommands::openHereText()
+{
+    return tr("Open in High Raven");
+}
+
+bool SessionCommands::canOpenHere(const CollectorData &data, const Session &session)
+{
+    return data.showsPages() && !session.open.web.isEmpty();
+}
+
 QString SessionCommands::terminalText()
 {
     return tr("Show the Terminal");
@@ -245,6 +255,11 @@ void SessionCommands::addOpen(QMenu *menu, CollectorData &data, const Session &s
     };
     if (plan.hasLink())
         add(openText(data, session), u"openInApp"_s, plan.link);
+    if (canOpenHere(data, session)) {
+        QAction *action =
+            menu->addAction(openHereText(), &data, [&data, session] { emit data.pageWanted(session); });
+        action->setObjectName(u"openHere"_s);
+    }
     if (!plan.page.isEmpty())
         add(openPageText(), u"openPage"_s, plan.page);
     if (plan.terminal) {

@@ -344,11 +344,16 @@ QWidget *SessionView::makeHeader()
         if (plan.hasLink())
             SessionCommands::openLink(m_data, plan.link);
     });
-    QAction *page = m_openMenu->addAction(SessionCommands::openPageText(), this, [this] {
+    m_openHere = m_openMenu->addAction(SessionCommands::openHereText(), this, [this] {
+        if (m_known)
+            emit m_data.pageWanted(m_known->session);
+    });
+    m_openHere->setObjectName(u"openHere"_s);
+    m_openPage = m_openMenu->addAction(SessionCommands::openPageText(), this, [this] {
         if (m_known)
             SessionCommands::openLink(m_data, m_known->session.open.web);
     });
-    page->setObjectName(u"openPage"_s);
+    m_openPage->setObjectName(u"openPage"_s);
     commands->addWidget(m_openButton);
     m_terminalButton = new CommandButton(CommandButton::Kind::Plain, header);
     m_terminalButton->setObjectName(u"terminalButton"_s);
@@ -860,9 +865,12 @@ void SessionView::showOpen()
     const OpenPlan plan = SessionCommands::openPlan(m_data, session);
     m_openButton->setText(SessionCommands::openText(m_data, session).replace(u'&', u"&&"_s));
     // Only with something in it, or the arrow would open an empty menu.
-    m_openButton->setMenu(plan.page.isEmpty() ? nullptr : m_openMenu);
-    m_openButton->setPopupMode(plan.page.isEmpty() ? QToolButton::DelayedPopup
-                                                   : QToolButton::MenuButtonPopup);
+    const bool canOpenHere = SessionCommands::canOpenHere(m_data, session);
+    m_openHere->setVisible(canOpenHere);
+    m_openPage->setVisible(!plan.page.isEmpty());
+    const bool hasMore = canOpenHere || !plan.page.isEmpty();
+    m_openButton->setMenu(hasMore ? m_openMenu : nullptr);
+    m_openButton->setPopupMode(hasMore ? QToolButton::MenuButtonPopup : QToolButton::DelayedPopup);
     m_openButton->setVisible(plan.hasLink());
     m_terminalButton->setVisible(plan.terminal);
     if (!plan.terminal)

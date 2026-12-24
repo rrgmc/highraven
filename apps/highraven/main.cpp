@@ -28,6 +28,9 @@
 #include "ui/sessions/NextSession.h"
 #include "ui/sessions/SessionCommands.h"
 #include "ui/sessions/SessionWindows.h"
+#ifdef HIGHRAVEN_WEB
+#include "web/SessionPages.h"
+#endif
 
 #include <QApplication>
 #include <QDeadlineTimer>
@@ -120,6 +123,9 @@ int main(int argc, char *argv[])
         return 1;
     }
 
+#ifdef HIGHRAVEN_WEB
+    QCoreApplication::setAttribute(Qt::AA_ShareOpenGLContexts); // Qt WebEngine asks for it
+#endif
     const QApplication application(argc, argv);
     const AppPaths paths(options.dataFolder);
     setUpGuiApplication(paths, App::Ui);
@@ -175,6 +181,10 @@ int main(int argc, char *argv[])
     addDataPanels(registry, {data, sessions});
     MainWindow window(paths, registry, &data);
     sessions.setAppActions(window.appActions());
+#ifdef HIGHRAVEN_WEB
+    SessionPages pages(paths, data);
+    pages.setAppActions(window.appActions());
+#endif
 
     const auto quit = [&window] {
         window.save();
