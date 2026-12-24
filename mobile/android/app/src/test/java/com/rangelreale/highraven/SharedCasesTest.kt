@@ -1,13 +1,17 @@
 package com.rangelreale.highraven
 
+import com.rangelreale.highraven.meaning.BranchCasesTest
 import com.rangelreale.highraven.meaning.CheckLinkCasesTest
 import com.rangelreale.highraven.meaning.FailureCasesTest
 import com.rangelreale.highraven.meaning.FeedCasesTest
 import com.rangelreale.highraven.meaning.HoursCasesTest
 import com.rangelreale.highraven.meaning.HoursSettingsCasesTest
+import com.rangelreale.highraven.meaning.LayoutCasesTest
 import com.rangelreale.highraven.meaning.LinkCasesTest
+import com.rangelreale.highraven.meaning.LookCasesTest
 import com.rangelreale.highraven.meaning.PairingCasesTest
 import com.rangelreale.highraven.meaning.PairingLinkCasesTest
+import com.rangelreale.highraven.meaning.PillCasesTest
 import com.rangelreale.highraven.meaning.ProgressCasesTest
 import com.rangelreale.highraven.meaning.SearchCasesTest
 import com.rangelreale.highraven.meaning.SessionCasesTest
@@ -31,14 +35,18 @@ class SharedCasesTest {
     @Test
     fun everyFileHasItsTest() {
         val tests = mapOf(
+            "branches.json" to BranchCasesTest.cases(),
             "feed.json" to FeedCasesTest.cases(),
             "hours.json" to HoursCasesTest.cases(),
             "hours_settings.json" to HoursSettingsCasesTest.cases(),
             "link.json" to LinkCasesTest.cases(),
+            "look.json" to LookCasesTest.cases(),
             "mobile/check_link.json" to CheckLinkCasesTest.cases(),
             "mobile/failure.json" to FailureCasesTest.cases(),
+            "mobile/layouts.json" to LayoutCasesTest.cases(),
             "pairing.json" to PairingCasesTest.cases(),
             "pairing_link.json" to PairingLinkCasesTest.cases(),
+            "pills.json" to PillCasesTest.cases(),
             "search.json" to SearchCasesTest.cases(),
             "session.json" to SessionCasesTest.cases(),
             "status.json" to StatusCasesTest.cases(),

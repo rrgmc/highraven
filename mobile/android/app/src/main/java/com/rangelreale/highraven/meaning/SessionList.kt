@@ -9,6 +9,8 @@ data class SessionList(
     /** How many sessions there are, also in the collapsed groups. */
     val count: Int,
     val needsInput: Int,
+    /** The [PILL_LEVELS] in which these sessions, also those in the collapsed groups, are not all alike. */
+    val differing: Set<GroupLevel>,
 ) {
     sealed interface Row {
         /** The same for as long as the row stands for the same thing, and no other row has it. */
@@ -70,7 +72,7 @@ fun sessionListOf(
                 listOf(row) + if (row.isCollapsed) emptyList() else rowsOf(members, depth + 1, row.path)
             }
     }
-    return SessionList(rowsOf(shown, 0, ""), shown.size, shown.count { it.state == SessionState.NeedsInput })
+    return SessionList(rowsOf(shown, 0, ""), shown.size, shown.count { it.state == SessionState.NeedsInput }, differingIn(shown))
 }
 
 private fun SessionListSettings.letsIn(session: Session, now: Instant): Boolean {
@@ -108,7 +110,7 @@ private fun needsInputRank(session: Session): Int = when {
     else -> 3
 }
 
-private fun valueOf(level: GroupLevel, session: Session): String = when (level) {
+internal fun valueOf(level: GroupLevel, session: Session): String = when (level) {
     GroupLevel.Category -> session.category.name
     GroupLevel.Project -> session.project
     GroupLevel.Machine -> session.machine

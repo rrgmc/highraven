@@ -111,6 +111,20 @@ class SettingsTest {
     }
 
     @Test
+    fun aViewNamesItsLayoutOnlyWhenItHasOne() {
+        fun read(stored: String) = SessionListSettings.fromJson(json(stored))
+        assertEquals("" to false, read("{}").let { it.layout to ("layout" in it.toJson()) })
+        val calm = read("""{"layout": "calm"}""")
+        assertEquals("calm" to JsonPrimitive("calm"), calm.layout to calm.copy(tasks = false).toJson()["layout"])
+        assertEquals(JsonPrimitive("full"), calm.copy(layout = "full").toJson()["layout"])
+        assertFalse("layout" in calm.copy(layout = "").toJson())
+        // Of a newer version, until another one is chosen.
+        val newer = read("""{"layout": {"of": 2}}""")
+        assertEquals("" to json("""{"of": 2}"""), newer.layout to newer.toJson()["layout"])
+        assertEquals(JsonPrimitive("calm"), newer.copy(layout = "calm").toJson()["layout"])
+    }
+
+    @Test
     fun theSwitchForTheEndedOnesIsInTheFilterNow() {
         fun left(stored: String) = SessionListSettings.fromJson(json(stored))
         assertEquals(emptyList<String>(), left("""{"ended": true}""").filter.state.exclude)

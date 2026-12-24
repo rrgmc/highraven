@@ -56,6 +56,9 @@ public struct SessionListSettings: ViewSettings {
     public var times = true
     /// How the state and the status show. Written only when it was chosen for this view.
     public var symbols = SymbolChoice()
+    /// The ID of its `SessionLayout`; empty to follow the default. No list goes by it yet (docs/milestones.md,
+    /// M24).
+    public var layout = ""
     public var archived = false
     /// Only the archived ones, and those in the other states that the filter asks for. Counts only with
     /// `archived`.
@@ -66,6 +69,8 @@ public struct SessionListSettings: ViewSettings {
     public private(set) var pinned: [String] = []
     /// As it was read. What only a newer version knows of it is written back.
     public private(set) var stored: JSONObject = [:]
+
+    static let layoutKey = "layout"
 
     public init() {}
 
@@ -91,6 +96,7 @@ public struct SessionListSettings: ViewSettings {
         context = json.flagOrNil("context") ?? context
         times = json.flagOrNil("times") ?? times
         symbols = SymbolChoice(json: json)
+        layout = json.text(Self.layoutKey)
         archived = json.flagOrNil("archived") ?? archived
         onlyArchived = archived && json.flagOrNil("archived_only") == true
         collapsed = json.texts("collapsed")
@@ -135,6 +141,7 @@ public struct SessionListSettings: ViewSettings {
         json["context"] = .bool(context)
         json["times"] = .bool(times)
         symbols.write(to: &json)
+        if layout != before.layout { json[Self.layoutKey] = layout.isEmpty ? nil : .text(layout) }
         json["archived"] = .bool(archived)
         // Apart, so that an older version shows them with the others.
         json["archived_only"] = archived && onlyArchived ? .bool(true) : nil
@@ -151,6 +158,18 @@ extension [String] {
     fileprivate mutating func set(_ path: String, isIn: Bool) {
         self = (filter { $0 != path } + (isIn ? [path] : [])).suffix(maxPaths)
     }
+}
+
+/// The name, or with the first number that is not in use: "Sessions 2".
+func freeName(_ name: String, used: Set<String>) -> String {
+    guard used.contains(name) else { return name }
+    var base = name[...]
+    let number = name.utf8.reversed().prefix(while: isDigit).count
+    if (1...3).contains(number), name.utf8.dropLast(number).last == UInt8(ascii: " ") {
+        base = name.dropLast(number + 1)
+    }
+    // Of so many names, one is not in use.
+    return (2...(used.count + 2)).lazy.map { "\(base) \($0)" }.first { !used.contains($0) } ?? name
 }
 
 /// A tab with one panel (docs/mobile.md, "Views"). A type that is not known here, and all that it has,
@@ -273,17 +292,7 @@ public struct SavedViews: Hashable, Sendable {
     }
 
     /// The name, or with the first number that no view has: "Sessions 2".
-    public func freeName(_ name: String) -> String {
-        let used = Set(views.map(\.name))
-        guard used.contains(name) else { return name }
-        var base = name[...]
-        let number = name.utf8.reversed().prefix(while: isDigit).count
-        if (1...3).contains(number), name.utf8.dropLast(number).last == UInt8(ascii: " ") {
-            base = name.dropLast(number + 1)
-        }
-        // Of so many names, one is not in use.
-        return (2...(used.count + 2)).lazy.map { "\(base) \($0)" }.first { !used.contains($0) } ?? name
-    }
+    public func freeName(_ name: String) -> String { Meaning.freeName(name, used: Set(views.map(\.name))) }
 
     public var json: JSONObject {
         var json = stored

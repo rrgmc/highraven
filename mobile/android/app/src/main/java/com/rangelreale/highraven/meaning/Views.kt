@@ -57,6 +57,8 @@ data class SessionListSettings(
     val times: Boolean = true,
     /** How the state and the status show. Written only when it was chosen for this view. */
     val symbols: SymbolChoice = SymbolChoice(),
+    /** The ID of its [SessionLayout]; empty to follow the default. No list goes by it yet (docs/milestones.md, M24). */
+    val layout: String = "",
     val archived: Boolean = false,
     /** Only the archived ones, and those in the other states that the filter asks for. Counts only with [archived]. */
     val onlyArchived: Boolean = false,
@@ -93,6 +95,7 @@ data class SessionListSettings(
             put("context", JsonPrimitive(context))
             put("times", JsonPrimitive(times))
             symbols.writeTo(this)
+            if (layout == before.layout) stored[LAYOUT]?.let { put(LAYOUT, it) } else say(LAYOUT, layout)
             put("archived", JsonPrimitive(archived))
             // Apart, so that an older version shows them with the others.
             say("archived_only", archived && onlyArchived)
@@ -100,10 +103,12 @@ data class SessionListSettings(
             say("pinned", jsonTexts(pinned))
         }
         // Those that are left out when they say nothing, and the one that the filter says now.
-        return JsonObject(stored - setOf("filter", "reversed", "archived_only", "collapsed", "pinned", "ended") - SymbolChoice.KEYS + written)
+        return JsonObject(stored - setOf("filter", "reversed", "archived_only", "collapsed", "pinned", "ended", LAYOUT) - SymbolChoice.KEYS + written)
     }
 
     companion object {
+        internal const val LAYOUT = "layout"
+
         fun fromJson(json: JsonObject): SessionListSettings {
             val default = SessionListSettings()
             val order = named<SessionOrder>(json.text("order"))
@@ -126,6 +131,7 @@ data class SessionListSettings(
                 context = json.flagOrNull("context") ?: default.context,
                 times = json.flagOrNull("times") ?: default.times,
                 symbols = SymbolChoice.fromJson(json),
+                layout = json.text(LAYOUT),
                 archived = json.flagOrNull("archived") ?: default.archived,
                 onlyArchived = json.flagOrNull("archived") == true && json.flagOrNull("archived_only") == true,
                 collapsed = json.texts("collapsed"),
@@ -152,6 +158,13 @@ private const val MAX_PATHS = 200
 
 private fun List<String>.with(path: String, isIn: Boolean): List<String> =
     (this - path + listOfNotNull(path.takeIf { isIn })).takeLast(MAX_PATHS)
+
+/** [name], or with the first number that is not in [used]: "Sessions 2". */
+internal fun freeName(name: String, used: Set<String>): String {
+    if (name !in used) return name
+    val base = name.replace(Regex(" \\d{1,3}$"), "")
+    return generateSequence(2) { it + 1 }.map { "$base $it" }.first { it !in used }
+}
 
 /**
  * A tab with one panel (docs/mobile.md, "Views"). A type that is not known here, and all that it
@@ -221,12 +234,7 @@ data class Views(
     fun without(id: String): Views = if (views.size > 1) copy(views = views.filter { it.id != id }) else this
 
     /** [name], or with the first number that no view has: "Sessions 2". */
-    fun freeName(name: String): String {
-        val used = views.map { it.name }.toSet()
-        if (name !in used) return name
-        val base = name.replace(Regex(" \\d{1,3}$"), "")
-        return generateSequence(2) { it + 1 }.map { "$base $it" }.first { it !in used }
-    }
+    fun freeName(name: String): String = freeName(name, views.map { it.name }.toSet())
 
     fun toJson(): JsonObject = JsonObject(
         mapOf("version" to JsonPrimitive(1)) + stored + mapOf("views" to JsonArray(views.map { it.toJson() })),
