@@ -208,7 +208,7 @@ From the top: the state and its question in full, with the names of [its answers
   - **The session's ID finds the notification,** which has [a hash of it](claude-code.md#remote-control). When there is none, the link opens as before.
   - iOS lets no app see the notifications of another.
 
-The menu has **Archive**, **Set Aside** for a session that needs me, **Category** and **Customize Pills**, the four [changes a viewer may make](#what-a-viewer-may-do). A long press on a row has them too, and so has TalkBack's list of actions. As on the desktop, the row changes when the collector says so, not before.
+The menu has **Archive**, **Set Aside** for a session that needs me, [**Attention** and the switches](#attention-on-android) on Android, **Category** and **Customize Pills**, the [changes a viewer may make](#what-a-viewer-may-do). A long press on a row has them too, and so has TalkBack's list of actions. As on the desktop, the row changes when the collector says so, not before.
 
 - **On its way,** the row and the details say "Archiving…", and the session takes no second change until that one ends.
 - **Set Aside** takes the session [out of what needs me](design.md#setting-a-session-aside) until it asks something new. **Take Back** then takes its place. If the session waits for something else by now, nothing is changed and a message says so.
@@ -217,6 +217,19 @@ The menu has **Archive**, **Set Aside** for a session that needs me, **Category*
 - **While the data is old** they are off, and the menu says why.
 - **The category is of this session alone,** and the choice says so. A project's default is only named, as what the session has without a category of its own: a viewer [may not change it](#what-a-viewer-may-do).
 - **The details of an archived session** have **Unarchive** at the top too. The desktop calls it "Bring Back".
+
+#### Attention on Android
+
+The [levels and the switches](design.md#setting-a-session-aside) of a session work as on the desktop, and all of them are [the collector's list](protocol.md#attention): the app names none of them. A collector that has no list offers none of this.
+
+- **In the menu,** **Attention…** says the level that the session has, and leads to the levels, with the current one chosen and what each does below its name. **Note…** is under them, and is off for the default level. Each switch is a line with a tick, in the menu and below the note. A choice counts at once and closes the menu. The current level again changes nothing.
+- **The note** has a dialog of its own, with a count up to 200 characters. An empty note is removed. If the level ends while one writes, the dialog says so and saves nothing.
+- **There is no Undo** in the message after a change of the level, as the former level would begin anew: it would leave out what the session asks now.
+- **A row** has the icon of the level, but for the default one, and of each switch that is on, after the badges. The note has the place of the summary, with the age of the level, also below a question or a progress, where the [layout](#session-layouts) shows summaries. A row that the level dims is grey, and what the level leaves out has no edge and no strong colour. An icon that the app does not have shows as a flag.
+- **The details** say it in words below the title: "On Hold for 12 days: waits for the design team", with what the level does, and the same for the switches. **Attention…** is there too.
+- **TalkBack** says "Attention: On Hold for 12 days", "Note: waits for the design team" and "Marked as Ongoing" for a row. Without a line for the note, it is in the first of these.
+- **In the form of a view,** "Attention" and "Marked as" are under **Agent and work**, and "Attention" is among the groups.
+- **What a level leaves out** counts nowhere: not in the heading of a group, and not in a view of only what needs me. A notification for it goes as if the session was set aside.
 
 **A question cannot be answered here.** The apps only watch, like [the rest](design.md#not-in-the-first-version). **Open in Claude**, next to the question, opens the session where it can be, when it has [an address](design.md#opening-a-session-in-its-own-app).
 
