@@ -1,0 +1,3 @@
+- linux: not built. Look at `tst_collectordata`: `saysOneThingAtATimeOfFollowing`, `saysAgainThatItFollows` and `followsTheOneItShows`.
+- windows: not built with MSVC, and `task clang-check` did not run. Look at the same tests.
+- sanitizers: did not run. `CollectorClient::tellNext` goes on after the end of a request, also one that ends because its `PinnedClient` goes.
