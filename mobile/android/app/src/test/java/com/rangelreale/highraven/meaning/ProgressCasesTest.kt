@@ -17,7 +17,7 @@ class ProgressCasesTest(private val case: SharedCase) {
 
     @Test
     fun showsTheProgress() {
-        val shown = Session.fromJson(case.input.obj("session")).shownProgress
+        val shown = Session.fromJson(case.input.obj("session")).shownProgress(checkNotNull(case.input.time("now")))
         case.expect(
             if (shown == null) JsonNull else buildJsonObject {
                 put("source", JsonPrimitive(if (shown.isReport) "report" else "tasks"))
@@ -27,6 +27,7 @@ class ProgressCasesTest(private val case: SharedCase) {
                 put("total", JsonPrimitive(shown.total))
                 put("step", JsonPrimitive(shown.step))
                 put("old", JsonPrimitive(shown.isOld))
+                put("left_s", JsonPrimitive(shown.secondsLeft))
             },
         )
     }
@@ -34,6 +35,6 @@ class ProgressCasesTest(private val case: SharedCase) {
     companion object {
         @JvmStatic
         @Parameterized.Parameters(name = "{0}")
-        fun cases() = SharedCases.of("progress.json", setOf("session"))
+        fun cases() = SharedCases.of("progress.json", setOf("session", "now"))
     }
 }

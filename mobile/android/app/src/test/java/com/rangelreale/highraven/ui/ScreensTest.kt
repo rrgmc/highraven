@@ -33,6 +33,7 @@ import com.rangelreale.highraven.live.BoardState
 import com.rangelreale.highraven.live.Link
 import com.rangelreale.highraven.live.SampleBoard
 import com.rangelreale.highraven.live.Trouble
+import com.rangelreale.highraven.live.busy
 import com.rangelreale.highraven.meaning.Failure
 import com.rangelreale.highraven.meaning.GroupLevel
 import com.rangelreale.highraven.meaning.ListLook
@@ -342,6 +343,14 @@ class ScreensTest {
         shown = one("""{"goal": "Move the pages"}""")
         scrollTo("Goal: Move the pages")
         text("%").assertDoesNotExist()
+    }
+
+    /** The time left, and when it reports again. */
+    @Test
+    fun theDetailsHaveTheTimesThatWereReported() {
+        val links = SampleBoard.busy.data.sessions.single { it.id == "claude:links" }
+        show { SessionScreen(board, OpenSession(SessionTarget(links.id), Found.Here, links, SampleBoard.now, null), "Office", SessionActions()) }
+        for (part in listOf("Progress: ~65%, 13 of 20 done, ~30 min left", "The next report is due in ~5 min.")) scrollTo(part)
     }
 
     /** TalkBack says what the label would have said. */

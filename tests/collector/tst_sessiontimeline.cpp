@@ -506,14 +506,14 @@ void SessionTimelineTest::keepsTheLastProgress()
     QVERIFY(timeline.session().progressAt == kNoon + 7min);
     // A turn that is only for another report does not make this one old.
     QVERIFY(timeline.session().lastPromptAt == kNoon);
-    QVERIFY(!timeline.session().isProgressOutdated());
+    QVERIFY(!timeline.session().wasAskedSinceReport());
     for (const SessionTimeline::Entry &entry : timeline.entries())
         QVERIFY(entry.kind == ActivityKind::State || entry.kind == ActivityKind::Start);
     // Nor is it lost when the log forgets its events.
     timeline = SessionTimeline::fromBase(timeline.toBase());
     QCOMPARE(timeline.session().progress->percent.value_or(-1), 55);
     timeline.apply(s.turn(kNoon + 11min), {});
-    QVERIFY(timeline.session().isProgressOutdated());
+    QVERIFY(timeline.session().wasAskedSinceReport());
 }
 
 // M25: 'm' is a prompt of mine, 'o' one of the agent's own and 'r' one for a report, a minute

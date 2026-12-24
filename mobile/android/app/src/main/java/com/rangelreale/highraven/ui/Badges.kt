@@ -37,16 +37,16 @@ import com.rangelreale.highraven.meaning.Checks
 import com.rangelreale.highraven.meaning.Session
 import com.rangelreale.highraven.meaning.SessionLook
 import com.rangelreale.highraven.meaning.SessionLook.Mark
+import com.rangelreale.highraven.meaning.SessionState
 import com.rangelreale.highraven.meaning.SessionStatus
 import com.rangelreale.highraven.meaning.StatusReason
-import com.rangelreale.highraven.meaning.TaskStatus
 import com.rangelreale.highraven.meaning.Texts
 import com.rangelreale.highraven.meaning.completed
 import com.rangelreale.highraven.meaning.hasFailingChecks
+import com.rangelreale.highraven.meaning.hasUnfinishedTasks
 import com.rangelreale.highraven.meaning.isSetAside
-import com.rangelreale.highraven.meaning.orOldest
 import com.rangelreale.highraven.meaning.shownProgress
-import com.rangelreale.highraven.meaning.SessionState
+import java.time.Instant
 
 /** How a badge is drawn. */
 internal enum class BadgeForm {
@@ -165,24 +165,22 @@ internal fun AttentionBadges(session: Session) {
  * of one at work, or "~60%".
  */
 @Composable
-internal fun CountBadge(session: Session, progress: SessionLook.Progress) {
+internal fun CountBadge(session: Session, progress: SessionLook.Progress, now: Instant) {
     if (progress == SessionLook.Progress.Hidden) return
     if (session.hasUnfinishedTasks) {
         val done = session.tasks.completed
         return Badge("$done/${session.tasks.size}", Tone.Neutral, spoken = stringResource(R.string.tasks_title, done, session.tasks.size))
     }
-    val shown = session.shownProgress?.takeIf { progress == SessionLook.Progress.Count } ?: return
+    val shown = session.shownProgress(now)?.takeIf { progress == SessionLook.Progress.Count } ?: return
     val percent = shown.percent?.let { percentText(it, shown.isGuess) }
     val count = if (shown.total > 0) "${shown.done}/${shown.total}" else percent ?: return
-    val known = listOfNotNull(percent, if (shown.total > 0) stringResource(R.string.progress_count, shown.done, shown.total) else null)
+    val known = listOfNotNull(
+        percent,
+        if (shown.total > 0) stringResource(R.string.progress_count, shown.done, shown.total) else null,
+        leftText(shown.secondsLeft),
+    )
     Badge(count, Tone.Neutral, spoken = stringResource(R.string.progress_title, known.joinToString(", ")))
 }
-
-/** It stopped before its list was done, and what it reported since does not say more, on a line of its own. */
-private val Session.hasUnfinishedTasks: Boolean
-    get() = state != SessionState.Working && state != SessionState.Ended &&
-        tasks.any { it.status != TaskStatus.Completed } &&
-        (progressAt.orOldest() < tasksAt.orOldest() || shownProgress == null)
 
 /** Badges beside each other, on as many lines as they need. */
 @OptIn(ExperimentalLayoutApi::class)
