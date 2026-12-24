@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>High Raven</title>
+<meta name="description" content="See every AI coding session on all your computers in one window: which wait for you, which are working, and which are done.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="High Raven">
+<meta property="og:description" content="See every AI coding session on all your computers in one window.">
+<meta property="og:url" content="https://rrgmc.github.io/highraven/">
+<meta property="og:image" content="https://rrgmc.github.io/highraven/images/dashboard.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="canonical" href="https://rrgmc.github.io/highraven/">
+<link rel="icon" href="raven.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header class="hero">
+  <nav class="wrap" aria-label="Main">
+    <a class="brand" href="#top"><img src="raven.svg" alt="" width="36" height="36">High Raven</a>
+    <a href="#install">Install</a>
+    <a href="https://github.com/rrgmc/highraven/tree/master/docs">Documents</a>
+    <a href="https://github.com/rrgmc/highraven">GitHub</a>
+  </nav>
+  <div class="wrap intro" id="top">
+    <div class="words">
+      <h1>See which coding session needs you</h1>
+      <p>High Raven shows every AI coding session on all your computers in one window: which wait for you, which are working, and which are done.</p>
+      <p class="actions">
+        <a class="button" href="https://github.com/rrgmc/highraven/releases/latest">Download</a>
+        <a class="quiet" href="#start">How to get started</a>
+      </p>
+      <p class="small">Free and open source. For Claude Code, OpenAI Codex and Google Antigravity.</p>
+    </div>
+  </div>
+  <!-- The app icon's moon, raven and summit, whose slopes run on to the edges of the page. -->
+  <svg class="raven" viewBox="0 0 512 460" aria-hidden="true">
+    <circle cx="290" cy="214" r="150" fill="#FFD27A"/>
+    <path fill="#12162B" d="M-3000,470L-1500,440L-900,450L-420,430L-240,440L-90,448L66,436L128,428L168,434L240,391L280,393L312,422L352,416L430,438L560,428L760,450L1200,434L3000,470z"/>
+    <path fill="#12162B" d="M52,384L190,246C200,182 240,138 294,138C322,138 342,148 355,166C392,168 424,184 442,216C444,222 439,225 434,222C410,209 384,209 358,218C362,232 358,240 360,250C356,300 322,342 272,356L277,396L260,396L251,361L236,362L243,399L226,403L214,360C200,358 188,354 178,348L82,410L86,388L62,400L68,378z"/>
+    <path fill="none" stroke="#3A4A94" stroke-width="9" stroke-linecap="round" d="M204,262C218,298 206,330 150,358"/>
+    <circle cx="316" cy="180" r="11" fill="#FFD27A"/>
+  </svg>
+</header>
+
+<main>
+<section class="night">
+  <figure class="wrap">
+    <a class="shot" href="images/dashboard-dark.png"><img src="images/dashboard-dark.png" width="3000" height="1800" alt="The High Raven window: sessions grouped by project, three of them marked as needing input, with the activity feed beside them"></a>
+    <figcaption>Sessions by project, with the activity feed beside them. The sessions in these pictures are invented.</figcaption>
+  </figure>
+</section>
+
+<section class="wrap">
+  <h2>What depends on you stands out</h2>
+  <p class="lead">If you run several sessions at once, you no longer go from terminal to terminal to find the one that has stopped.</p>
+  <dl class="states">
+    <div><dt><span class="state input">Needs input</span></dt><dd>It asks a question or waits for an approval. After 15 seconds you get a notification on the computer that you are using, or on your phone through ntfy.</dd></div>
+    <div><dt><span class="state error">Error</span></dt><dd>It failed, so it will not go on without you.</dd></div>
+    <div><dt><span class="state work">Working</span></dt><dd>It is busy. You see how far it is through its task list, and for how long it has worked.</dd></div>
+    <div><dt><span class="state merged">Merged</span></dt><dd>Its pull request is in. Until then you see the reviews, the conflicts and the checks.</dd></div>
+  </dl>
+</section>
+
+<section class="tint">
+  <div class="wrap split">
+    <div>
+      <h2>Each session keeps its story</h2>
+      <p>Open a session to read what it asks, what it has done and what is left, without reading its transcript.</p>
+      <ul>
+        <li><b>Tasks and summaries</b> say where the work stands.</li>
+        <li><b>The timeline</b> shows when it worked, waited and stopped.</li>
+        <li><b>Pull requests and checks</b> come from GitHub or GitLab, with a read-only token.</li>
+        <li><b>Tokens and hours</b> show what it used.</li>
+      </ul>
+      <p>Dashboards are made of panels that you arrange, with filters, groups and categories of your own.</p>
+    </div>
+    <a class="shot" href="images/details.png"><img src="images/details.png" width="1960" height="1400" loading="lazy" alt="The details of one session: its question, its tasks, its summary, its repositories and its timeline"></a>
+  </div>
+</section>
+
+<section class="wrap">
+  <h2>Your work stays on your computers</h2>
+  <p class="lead">There is no account and no cloud service. Your computers send to a collector of your own, which keeps the board.</p>
+  <div class="privacy">
+    <div>
+      <h3>Never leaves the computer where the session runs</h3>
+      <ul><li>Prompts</li><li>Replies</li><li>Transcripts</li><li>Tool output</li></ul>
+    </div>
+    <div>
+      <h3>Goes to your own collector</h3>
+      <ul><li>Titles and states</li><li>One-line summaries</li><li>The questions that sessions ask</li><li>Projects, branches and token counts</li></ul>
+    </div>
+  </div>
+  <p>High Raven asks GitHub for newer versions, and GitHub or GitLab about your pull requests when you give it a token. <a href="https://github.com/rrgmc/highraven/blob/master/docs/design.md#security-and-privacy">The full list of what goes where</a>.</p>
+</section>
+
+<section class="tint" id="install">
+  <div class="wrap">
+    <h2>Install</h2>
+    <p class="lead">Every file is in the <a href="https://github.com/rrgmc/highraven/releases/latest">latest release</a>.</p>
+    <table>
+      <thead><tr><th scope="col">System</th><th scope="col">File to download</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">Windows <span>10 (1809) or newer, 64 bits</span></th><td><code>windows-x64.exe</code> <span>Not signed yet: in the SmartScreen warning, choose More info, then Run anyway.</span></td></tr>
+        <tr><th scope="row">macOS <span>13 or newer, Apple silicon or Intel</span></th><td><code>macos.pkg</code></td></tr>
+        <tr><th scope="row">Linux desktop <span>x86-64</span></th><td><code>linux-x86_64.tar.gz</code></td></tr>
+        <tr><th scope="row">Linux server or WSL <span>x86-64</span></th><td><code>highraven-collector</code> archive, or the <a href="https://github.com/rrgmc/highraven/blob/master/docs/install.md#the-collector-in-a-container">container</a></td></tr>
+        <tr><th scope="row">Android <span>14 or newer</span></th><td><code>android.apk</code></td></tr>
+        <tr><th scope="row">iPhone and iPad <span>iOS 17 or newer</span></th><td><code>ios-unsigned.ipa</code> <span>You <a href="https://github.com/rrgmc/highraven/blob/master/docs/install.md#iphone-and-ipad">sign it yourself</a>.</span></td></tr>
+      </tbody>
+    </table>
+    <p>The <a href="https://github.com/rrgmc/highraven/blob/master/docs/install.md">installation guide</a> has every step, and says how to upgrade and remove it.</p>
+  </div>
+</section>
+
+<section class="wrap" id="start">
+  <h2>Get started</h2>
+  <p class="lead">There are two apps. High Raven is the window. High Raven Collector sits beside the clock or in the menu bar, and follows the sessions.</p>
+  <ol>
+    <li><b>Choose where the sessions are kept.</b> On the computer that is always on, or your only one, open <b>Settings…</b> from the collector's icon and choose <b>Primary</b> on the page <b>Role</b>.</li>
+    <li><b>Connect your agents.</b> On the page <b>Coding Agents</b>, pick the folder of each agent and press <b>Install Hooks</b>. Codex then asks you to <a href="https://github.com/rrgmc/highraven/blob/master/docs/install.md#the-hooks">trust them once</a>.</li>
+    <li><b>Open High Raven.</b> Sessions show as they start. Those that already run take part from their next start.</li>
+    <li><b>Add your other computers.</b> Install it there and leave the role at <b>Sends only</b>. Choose <b>Pair a Machine…</b> on the first computer and <b>Connect to a Collector…</b> on the other, and confirm on both that they show the same number.</li>
+  </ol>
+</section>
+
+<section class="tint">
+  <div class="wrap">
+    <h2>What works today</h2>
+    <p class="lead">High Raven is young, and still changes from release to release.</p>
+    <table>
+      <tbody>
+        <tr><th scope="row">Claude Code</th><td>Works on Windows and macOS</td></tr>
+        <tr><th scope="row">OpenAI Codex, Google Antigravity</th><td>New, tried on Windows only</td></tr>
+        <tr><th scope="row">Linux desktop</th><td>New, not yet tried on a real one</td></tr>
+        <tr><th scope="row">Gemini CLI, Cursor</th><td>Planned</td></tr>
+      </tbody>
+    </table>
+    <p>The <a href="https://github.com/rrgmc/highraven/blob/master/CHANGELOG.md">changelog</a> says what each release brought. If you find a problem, <a href="https://github.com/rrgmc/highraven/issues">open an issue</a>.</p>
+  </div>
+</section>
+</main>
+
+<footer class="night">
+  <div class="wrap">
+    <p>High Raven is by Rangel Reale, under the <a href="https://github.com/rrgmc/highraven/blob/master/LICENSE">GPLv3</a>.</p>
+    <p><a href="https://github.com/rrgmc/highraven">Source</a> <a href="https://github.com/rrgmc/highraven/blob/master/docs/building.md">Build it</a> <a href="https://github.com/rrgmc/highraven/blob/master/SECURITY.md">Report a vulnerability</a></p>
+  </div>
+</footer>
+</body>
+</html>
