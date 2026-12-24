@@ -1,0 +1,6 @@
+- windows: nothing was compiled there, and `task clang-check` did not run. Look at `tst_aside`, `tst_sessionpanel` and `tst_sessionwindows`.
+- linux: the Linux tests did not run. Look at `tst_aside`, `tst_api` and `tst_livestream`.
+- sanitizers: neither ran. `Board::setAside()` tells of notices and of the session in one call; look at `tst_aside`, `tst_livestream` and `tst_dockcounts`.
+- manual: set a session with a question aside, from its row and from its details: the tray, the number on the Dock icon and the key to the next session leave it out, on every computer. Answer it in its agent, and let it ask again: it counts again.
+- manual: the same on a phone with Android and on an iPhone or iPad, with **Undo** and **Take Back**, also with TalkBack and VoiceOver. The number on the icon of an Android phone goes down with the app closed.
+- manual: an app of this version with a collector of 1.3.1 or before: the menu has no **Set Aside**.

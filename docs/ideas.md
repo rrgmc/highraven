@@ -25,20 +25,6 @@ Seen in the same program, as its collapsed window.
 - **To check:** a window that stays on top on every Space of macOS, and on every virtual desktop of Windows.
 - **Why it waits:** the notifications, the tray icon and the numbers on the Dock icon tell most of it. It would be worth most on Windows, which has no such numbers.
 
-## Set aside a session that needs me
-
-A command that takes a session out of what [depends on me](milestones.md#depends-on-me-or-not), for a question that I have read and will answer later. The session stays in its list, marked as set aside, but no longer counts in the tray, on the Dock icon and for [the key to the next session](design.md#the-next-session-that-needs-you). When it asks something new, it counts again.
-
-It also leaves a panel that lists only what needs input. Nothing goes to the agent: the question stays open in the session, with its buttons, however long that takes.
-
-Seen in [Coral](https://github.com/subgentic/coral/blob/main/coral-go/agent_docs/using-the-dashboard.md), which removes a request from its list "Needs you" and sends nothing to the agent.
-
-- **What is there already:** the archive also takes a session out of the counts, and [its next event brings it back](collector.md#clocks). But it hides the session, which is wrong for one that I still have to answer.
-- **Closing its notification does not do it:** that [handles the notice](collector.md#handled-on-one-device) alone, and the session still needs me.
-- **To decide:** whether it can also end at a time, such as in an hour or tomorrow morning. [M11](milestones.md#m11-custom-notifications) has a button to snooze a notification, and the two should be one thing.
-- **To decide:** whether a phone may do it. A viewer's token changes [three things](protocol.md#a-viewers-token) today.
-- **To keep in mind:** it belongs to the wait and not to the session, so the collector keeps it with the event that began the wait. Then every computer shows the same.
-
 ## A notice when a limit is over
 
 A session that stopped at a usage limit says when it can go on: "5-hour limit, resets at 07:00". Nothing tells me when that time has come. One notice for the account could say it, with the sessions that wait for it: "The 5-hour limit is over. 3 sessions can go on."
