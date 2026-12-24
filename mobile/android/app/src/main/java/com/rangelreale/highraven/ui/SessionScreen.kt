@@ -240,7 +240,7 @@ private fun Question(session: Session, others: Collection<Session>, now: Instant
     if (ask == null) {
         // It can be opened at any time, not only for a question.
         if (page.isNotEmpty()) {
-            Column(Modifier.padding(horizontal = 16.dp)) { OpenButton(openText(session, others)) { links?.open(LinkKind.Web, page) } }
+            Column(Modifier.padding(horizontal = 16.dp)) { OpenButton(openText(session, others)) { links?.openSession(session) } }
         }
         return
     }
@@ -258,7 +258,7 @@ private fun Question(session: Session, others: Collection<Session>, now: Instant
         if (session.isSetAside) SmallText(stringResource(R.string.ask_aside_text), maxLines = Int.MAX_VALUE)
         if (session.asksMeanwhile) SmallText(stringResource(R.string.ask_can_wait), maxLines = Int.MAX_VALUE)
         when {
-            page.isNotEmpty() -> OpenButton(openText(session, others)) { links?.open(LinkKind.Web, page) }
+            page.isNotEmpty() -> OpenButton(openText(session, others)) { links?.openSession(session) }
             else -> {
                 SmallText(stringResource(R.string.ask_answer_there), maxLines = Int.MAX_VALUE)
                 if (session.agent == "claude") SmallText(stringResource(R.string.open_how_claude), maxLines = Int.MAX_VALUE)

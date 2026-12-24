@@ -159,6 +159,10 @@ From the top: the state and its question in full, with the names of [its answers
 - **It follows the session** while it is open. One that ended or was archived stays, and says so. One that the collector does not know any more stays as it was last, with a line that says it.
 - **The address of a failing check** comes from GitHub or GitLab, and whoever sends a status to a commit can choose it. So it opens only when it is `https`, has a host, and has no user name or password in it: the same strict rule as for every web page here (`LinkKind.Check`, with its cases in `tests/cases/mobile/check_link.json`). Otherwise the check is a name without a link. The host can be any, since CI runs anywhere, and the desktop, which links to no check, is as it was.
 - **Open in Claude** uses only [`open.web`](design.md#opening-a-session-in-its-own-app), as the other two addresses are for computers. It names the account when the agent has several.
+- **On Android it can open Claude's own notification** in place of the link (`AgentNotices`), when that is turned on under **Collectors > Claude's accounts**. The Claude app offers to change the account for its notifications, and [for no link](claude-code.md#remote-control).
+  - **It needs Android's notification access,** which covers the notifications of all apps. The app reads Claude's alone, when the button is pressed, and keeps and sends nothing of them. The switch shows that access and leads to the system's settings, so there is no setting of the app's own that could differ from it. The system connects the app to the notifications only while it is open.
+  - **The session's ID finds the notification,** which has [a hash of it](claude-code.md#remote-control). When there is none, the link opens as before.
+  - iOS lets no app see the notifications of another.
 
 The menu has **Archive**, **Set Aside** for a session that needs me, **Category** and **Customize Pills**, the four [changes a viewer may make](#what-a-viewer-may-do). A long press on a row has them too, and so has TalkBack's list of actions. As on the desktop, the row changes when the collector says so, not before.
 
@@ -257,11 +261,12 @@ On a computer High Raven stays in the tray and keeps a connection to the collect
 
 A setting in the app, off at first. A foreground service keeps [a stream of the notices alone](protocol.md#the-live-stream), so no session is sent while nobody looks. With the app open, a notice comes over both streams and shows once.
 
-- Android shows a lasting notification while it runs, such as "Connected to Home". When the collector has not answered for some minutes, it says so there, and makes no sound.
+- **Android wants a lasting notification while it runs,** such as "Connected to Home". It says nothing of the sessions, which have notifications of their own, and has a button to the page **Notifications**. An app cannot run such a service without one, but the user can hide it: wiped away, it stays away until the service starts again (`NoticeService.isWiped`), and the page leads to its category in the system's settings, which turns it off for good. [The service goes on](platforms.md#android) without it.
+- **A lost connection is told once,** after 15 minutes without an answer. The page offers 5, 15, 30 and 60 minutes, and never. The notification makes no sound, has a category of its own, so that it still shows when the lasting one is hidden, and goes when the collector answers. The device wakes for that moment (`NoticeWatch.untilTheWarning`).
 - It connects again when the network changes, and starts again with the phone, once that was unlocked, and after an update of the app. Without a change it tries after 2 s, then after twice as long each time, up to 15 minutes. It tries at once when the screen turns on and when the app opens.
 - **It keeps the phone awake for 20 s at most,** to connect and to show a notice. In between the collector's word wakes it. Every 15 minutes an alarm, which Android may delay, looks whether the connection still lives, since no time limit runs out while a phone sleeps.
 - **It does not ask for the battery exemption.** The page of the setting says that some devices end the service, how one sees it, and has a button to the system's settings.
-- **It ends** when it is turned off (also in its notification), when no collector is left, and when notifications are not allowed. When Android does not let it start, or the shown collector needs pairing again, a silent notification says that none come. Opening the app starts it again.
+- **It ends** when it is turned off, when no collector is left, and when notifications are not allowed. When Android does not let it start, or the shown collector needs pairing again, a silent notification in the category of the lost connection says that none come. Opening the app starts it again.
 - The service's type cannot be `dataSync`, which Android 15 and later stops after 6 hours a day. `specialUse` [kept its connection](platforms.md#android) for 6 minutes with the screen off and without the battery exemption. A whole night in deep sleep is still to be checked, in [V0](#steps), and the page of the setting says so.
 - Away from home it needs the private network, as the rest of the app does.
 
@@ -269,11 +274,9 @@ A setting in the app, off at first. A foreground service keeps [a stream of the 
 
 On Android, with the background service on. No app can draw on its own icon there: the launcher makes its badge from the app's notifications. Samsung's shows a number when the user chose that in the system's settings, and Android's own shows a dot.
 
-- **It counts the sessions that need input** and are not [set aside](design.md#setting-a-session-aside), as [the number on the Dock icon](design.md#the-numbers-on-the-dock-icon) does at first, and beside them an error or a session that may be stuck, for as long as its notification shows.
-- **A launcher adds up the notifications,** and takes each for one at least. So a session's own notification counts for it, and the lasting one has the number of those without one (`setNumber`): wiped away, tapped, or older than the hour that the collector sends again. With none of those, it moves to a channel that is not counted (`SystemNotices.lasting`).
-- **What a pull request needs does not count.** Whether a channel counts is fixed when it is made, so the one of the pull requests has a new ID after 1.3.1, and takes over what the user had set.
-- **The lasting notification says the number too:** "2 sessions need input".
-- **It stays as it is while the collector does not answer,** and with one of 1.3.1 or before, which does not send `waiting`, each notification counts as one.
+- **It counts the notifications of the sessions:** one for each that needs input, has an error or may be stuck. One that was wiped away or tapped counts no more, also when its session still waits. Nor does one whose session was [set aside](design.md#setting-a-session-aside), since that closes it.
+- **Neither a pull request, nor the lasting notification, nor a lost connection counts.** Whether a category counts is fixed when it is made, so the one of the pull requests has a new ID after 1.3.1, and takes over what the user had set.
+- **Up to 1.4.0 the lasting notification had the number of the sessions without one of their own,** and said "2 sessions need input". For that it moved between two categories. It looked like a second notification of the same question, and with its usual category turned off Android refused the way back and left it on the screen.
 - **Samsung's launcher counts like this,** [seen on a phone](platforms.md#android). A question of a collector that the app showed before stays in the number until its notification goes.
 
 ### ntfy
