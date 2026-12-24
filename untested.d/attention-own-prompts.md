@@ -1,0 +1,1 @@
+- manual: whether Claude Code's `UserPromptSubmit` hook runs for a message of another session, an agent's message and the desktop app's `<ci-monitor-event>`, with the same text as in the transcript. The session must keep its title and its `my_prompt_at`.

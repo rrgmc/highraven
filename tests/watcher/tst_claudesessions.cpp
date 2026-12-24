@@ -190,6 +190,7 @@ void ClaudeSessionsTest::whatIsNoBreak_data()
     QTest::newRow("a prompt") << line(said("user", 6, "Do that first"_L1));
     QTest::newRow("its own prompt")
         << line(said("user", 6, "<task-notification>done</task-notification>"_L1));
+    QTest::newRow("the app's word of CI") << line(said("user", 6, "<ci-monitor-event>done"_L1));
     const QJsonArray result{QJsonObject{{"type"_L1, "tool_result"_L1}, {"content"_L1, "ok"_L1}}};
     QTest::newRow("a tool's result") << line(said("user", 6, result));
 }

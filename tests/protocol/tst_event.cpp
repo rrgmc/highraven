@@ -114,6 +114,10 @@ void EventTest::keepsEveryField()
         R"({"v":1,"id":"e6","type":"summary","agent":"claude","machine":"laptop",
             "session_id":"s1","summary":"Adding a cart","summary_source":"manual",
             "time":"2026-12-18T10:30:00.000Z"})",
+        R"({"v":1,"id":"e9","type":"turn.start","agent":"claude","machine":"laptop",
+            "session_id":"s1","own":true,"time":"2026-12-18T10:30:00.000Z"})",
+        R"({"v":1,"id":"e10","type":"turn.start","agent":"claude","machine":"laptop",
+            "session_id":"s1","for_report":true,"time":"2026-12-18T10:30:00.000Z"})",
         R"({"v":1,"id":"e7","type":"tool.start","agent":"other","machine":"laptop",
             "session_id":"s1","native_event":"Before","origin":"hook","confidence":"announced",
             "tool":"run","worry_after_ms":8000,"capabilities":{
@@ -193,6 +197,11 @@ void EventTest::dropsWhatTheTypeDoesNotHave()
     const auto event = Event::fromJson(json);
     QVERIFY(event);
     QCOMPARE(event->toJson(), minimal(u"turn.start"_s));
+
+    json = minimal(u"turn.end"_s);
+    json.insert("own"_L1, true);
+    json.insert("for_report"_L1, true);
+    QCOMPARE(Event::fromJson(json)->toJson(), minimal(u"turn.end"_s));
 }
 
 // M20: how many subagents still run at a turn's end, within reason.

@@ -150,7 +150,7 @@ The app's box wins when both are there.
 - **`session_crons`:** what is scheduled, also as a wakeup. Not used: it can be hours away.
 - A server that was left running is a `shell` like any other, so an entry does not say that it will ever end.
 - **What the documentation says, not seen** (read 2026-12; not checked, won't do as a check, 2026-12-21): an entry can also have `agent_type` (a subagent's only), `server`, `tool` and `name`. Both arrays are there when the task registry can be reached, and empty when nothing is in flight. `SubagentStop` has `background_tasks` too, of what its parent runs. The watcher (M20) counts the `subagent` entries that are not over (`completed`, `failed`, `killed`, `cancelled` or `stopped`) as `running_subagents`, and sends `background` for any other that is `running`, with a question or without one.
-- **When the work ends,** the harness wakes the session with a prompt of its own, which begins with `<task-notification>`: seen in a session of the Desktop app in 12/2026, for commands and subagents run in the background (version not noted), not with the probe, which was not run. The watcher takes such a prompt for the agent's own (no title, its CI waits go on).
+- **When the work ends,** the harness wakes the session with a prompt of its own, which begins with `<task-notification>` ([prompts that nobody typed](#prompts-that-nobody-typed)): seen in a session of the Desktop app in 12/2026, for commands and subagents run in the background, not with the probe, which was not run. The watcher takes such a prompt for the agent's own (no title, its CI waits go on).
 - **Not checked: M20 step 1,** with [`probes/m20`](../probes/m20/README.md), in the Desktop app and in a terminal: not checked, won't do as a check (2026-12-21): the user tests in daily use instead. Whether `Stop` lists running subagents as `subagent`, and whether their `id` is the `agent_id` of their hooks; whether both `SubagentStart` come before that `Stop`; what wakes the session when a subagent or a monitor ends, how long after, and with what tag; whether a subagent in a worktree of its own reports under its parent's `session_id`; and what a turn broken off while a subagent runs sends. So the watcher follows the documentation: `kStopCountsSubagents` and `kOwnPromptTags` in `src/watcher/ClaudeAdapter.cpp` say what to change.
 
 ## The list of tasks
@@ -221,6 +221,26 @@ Seen in 22 breaks in the transcripts of one Mac, 17 of the Desktop app and 5 of 
 - **The transcript** has a line of the type `assistant` in place of the reply, with `isApiErrorMessage` `true`, the same `error`, and `apiErrorStatus`. Its model is `<synthetic>` and its tokens are 0, so it does not count as a reply. Seen 16 times on one Mac, up to 2.1.355: `server_error` (12, 8 of them with the status 529), `rate_limit` (3) and `authentication_failed` (1).
 - **A limit of the plan** is a `rate_limit` with `quotaLimits` in that line: `rateLimitType` and `resetsAt`, in seconds since 1970. Seen: `five_hour`. The names `seven_day` and `seven_day_…`, for one model, are from another program that reads them.
 
+## Prompts that nobody typed
+
+Claude Code writes them into the transcript as lines of the type `user`, like mine. `origin.kind` and `promptSource` tell most of them apart. Seen on one Mac in December 2026, in the main thread of transcripts from 2.1.197 to 2.1.356, looking only at these fields, the versions and how a prompt begins:
+
+| `origin.kind` | `promptSource` | How the prompt begins | Versions | Whose |
+|---|---|---|---|---|
+| `task-notification` | `system`, seldom `sdk` | `<task-notification>`, all but one | 2.1.197 to 2.1.355 | the agent's own |
+| `peer` | `system` | the line `Another Claude session sent a message:`, then `<agent-message …>` | 2.1.272 to 2.1.355 | the agent's own |
+| `peer` | `system` | the same line, then `<cross-session-message …>` | 2.1.321 to 2.1.355 | the agent's own |
+| none | `sdk` | `<ci-monitor-event>`: the Desktop app tells of CI by itself | 2.1.321 to 2.1.347 | the agent's own |
+| `auto-continuation` | `system` | no tag | 2.1.345 to 2.1.355 | not recognised, counts as mine |
+| none | `system` | no tag, with `isMeta`: perhaps scheduled prompts | 2.1.317 to 2.1.355 | not recognised, counts as mine |
+| none | `sdk` or none | anything, often `<system-reminder>` | 2.1.202 to 2.1.356 | not known whose, counts as mine |
+| `human` | `typed`, `sdk`, `queued`, `suggestion_accepted` or none | anything, also `<system-reminder>`, `<command-message>`, `<command-name>`, `<bash-input>` or `<pasted_content>` | 2.1.197 to 2.1.356 | mine |
+
+- **The watcher goes by how the prompt begins** (`isClaudesOwnPrompt()` in `src/watcher/ClaudeAdapter.cpp`). In these transcripts that took no prompt of the kind `human` for the agent's own, and missed none of the kind `peer`. A tag further on in a prompt says nothing: I can quote one. For the same reason a peer's tag counts only right behind its line.
+- **The hook's input is not known to have `origin`,** and the watcher does not look for it in the transcript: nobody checked whether the line is written when the hook runs, and an event must not wait for it. It would tell only the few of `auto-continuation` more.
+- **When it is not sure, a prompt counts as mine.** Then a level such as On Hold ends too early, which hides nothing.
+- **Not checked:** whether `UserPromptSubmit` runs for each of these kinds (it does [when the app's monitor wakes a session](#tool-output-that-names-pull-requests)), and whether its `prompt` is the same text as in the transcript. If it does not run, nothing is sent, and the session's next event makes it `working`.
+
 ## Scheduled prompts
 
 From the documentation of 2.1.356, [Run prompts on a schedule](https://code.claude.com/docs/en/scheduled-tasks):
@@ -228,7 +248,7 @@ From the documentation of 2.1.356, [Run prompts on a schedule](https://code.clau
 - Claude sets them with the tools `CronCreate`, `CronList` and `CronDelete`: a cron line of five fields and a prompt, which can be a skill's name. The shortest interval is a minute.
 - They belong to the session, and run only while it is open and between turns. One that is late runs once, not once for each time it missed.
 - They come later than the line says, by up to half the interval and at most 30 minutes, and end by themselves after 30 days.
-- The prompt fires `UserPromptSubmit` as a typed one does, so [our skills](watcher.md#on-demand) need nothing of their own for it. Tried on 2026-12-23 with 2.1.356 in a session of `claude -p` that stayed open: `/highraven-progress every 1 minute` sent one report at once, and then `/highraven-progress` alone came as the prompt about every minute until `stop`. The same with `/highraven-summary`.
+- The prompt fires `UserPromptSubmit` as a typed one does, so [our skills](watcher.md#on-demand) need nothing of their own for it. Tried on 2026-12-23 with 2.1.356 in a session of `claude -p` that stayed open: `/highraven-progress every 1 minute` sent one report at once, and then `/highraven-progress` alone came as the prompt about every minute until `stop`. The same with `/highraven-summary`. Nothing in the prompt says that it was scheduled, so any other scheduled prompt counts as mine.
 
 ## Running `claude -p` for a summary
 
