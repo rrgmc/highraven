@@ -44,20 +44,18 @@ public struct SessionLayout: Hashable, Sendable, Identifiable {
 
 private let longestName = 80
 
-/// With the IDs, names and purposes of the desktop's. The values suit a small screen: those of all but Full
-/// are to be decided on pictures (docs/milestones.md, M24, step 4).
+/// With the IDs, names and purposes of the desktop's, and values for a small screen (docs/mobile.md, "What the
+/// built-in layouts show").
 private let builtIn = [
     SessionLayout(builtIn: SessionLayouts.full, "Full"),
-    // Much in few lines.
+    // As many sessions as fit: two lines for most of them.
     SessionLayout(builtIn: "compact", "Compact") {
         ($0.state, $0.status) = (.symbol, .symbol)
-        ($0.project, $0.account, $0.agent, $0.machine) = (
-            .whenDifferent, .whenDifferent, .whenDifferent, .whenDifferent
-        )
+        ($0.project, $0.account, $0.machine) = (.whenDifferent, .hidden, .whenDifferent)
         $0.progress = .count
         $0.summary = false
-        ($0.repositories, $0.mostRepositories) = (.atMost, 2)
-        $0.checks = .unlessPassed
+        ($0.repositories, $0.pulls, $0.checks) = (.hidden, .problems, .unlessPassed)
+        $0.context = .from80
     },
     // What matters now. A pull request with a problem is told by the status, which stays in words.
     SessionLayout(builtIn: "calm", "Calm") {

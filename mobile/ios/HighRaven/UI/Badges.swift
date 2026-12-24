@@ -49,18 +49,37 @@ extension Session {
     var isStatusItsOwn: Bool { Texts.badge(self) != Texts.state(self) }
 }
 
-/// What a session's status is, as a label, or as a symbol where `look` has them.
+/// What a session's status is, as a label or a symbol, as `look` has them. Where the status is hidden, it is
+/// the state. A status that says the same as the state shows as that, or in its place where the state is hidden.
 struct StatusBadge: View {
     let session: Session
-    var look = SymbolLook()
+    var look = SessionLook()
 
     var body: some View {
-        let form = session.mayNeedInput && !session.isSetAside ? Badge.Form.broken : .filled
-        let isSquare = session.isStatusItsOwn
-        if isSquare ? look.status : look.state {
-            SymbolAlone(spoken: Texts.badge(session), tone: Tone(session), isSquare: isSquare, form: form)
+        if session.isStatusItsOwn {
+            if look.status != .hidden {
+                mark(look.status, Texts.badge(session), Tone(session), isSquare: true)
+            } else {
+                mark(look.state, Texts.state(session), stateTone)
+            }
         } else {
-            Badge(Texts.badge(session), Tone(session), form: form)
+            mark(look.state == .hidden ? look.status : look.state, Texts.badge(session), Tone(session))
+        }
+    }
+
+    /// What it asked does not stand out once it is set aside.
+    private var stateTone: Tone {
+        let isBusy = session.state == .working || session.state == .background
+        return session.isSetAside && !isBusy ? .neutral : Tone(session.state)
+    }
+
+    @ViewBuilder
+    private func mark(_ mark: SessionLook.Mark, _ word: String, _ tone: Tone, isSquare: Bool = false) -> some View {
+        let form = session.mayNeedInput && !session.isSetAside ? Badge.Form.broken : .filled
+        switch mark {
+        case .label: Badge(word, tone, form: form)
+        case .symbol: SymbolAlone(spoken: word, tone: tone, isSquare: isSquare, form: form)
+        case .hidden: EmptyView()
         }
     }
 }
@@ -68,15 +87,15 @@ struct StatusBadge: View {
 /// What waits beside the status.
 struct AfterWorkBadge: View {
     let status: SessionStatus
-    var look = SymbolLook()
+    var look = SessionLook()
 
     var body: some View {
         let word = Texts.status(status)
         let spoken = "Beside that: \(word)"
-        if look.status {
-            SymbolAlone(spoken: spoken, tone: Tone(status.kind), isSquare: true, form: .outlined)
-        } else {
-            Badge(word, Tone(status.kind), form: .outlined, spoken: spoken)
+        switch look.status {
+        case .label: Badge(word, Tone(status.kind), form: .outlined, spoken: spoken)
+        case .symbol: SymbolAlone(spoken: spoken, tone: Tone(status.kind), isSquare: true, form: .outlined)
+        case .hidden: EmptyView()
         }
     }
 }
@@ -112,14 +131,21 @@ struct AttentionBadges: View {
     }
 }
 
-/// "2/4", of a session that stopped before its list was done.
-struct UnfinishedBadge: View {
+/// "2/4", of a session that stopped before its list was done. With only the count of the progress also that of
+/// one at work, or "~60%".
+struct CountBadge: View {
     let session: Session
+    let progress: SessionLook.Progress
+    let moment: Moment
 
     var body: some View {
-        if session.hasUnfinishedTasks {
+        if progress == .hidden {
+            EmptyView()
+        } else if session.hasUnfinishedTasks {
             let (done, all) = (session.tasks.completed, session.tasks.count)
             Badge("\(done)/\(all)", .neutral, spoken: "Tasks: \(done) of \(all) done")
+        } else if progress == .count, let shown = session.shownProgress, let count = shown.count {
+            Badge(count, .neutral, spoken: shown.spoken(moment))
         }
     }
 }

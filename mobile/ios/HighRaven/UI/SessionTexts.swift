@@ -96,6 +96,11 @@ extension Session {
 }
 
 extension ShownProgress {
+    /// "2/4", else "~60%". Nil when neither is known.
+    var count: String? {
+        total > 0 ? "\(done)/\(total)" : percent.map { percentText($0, isGuess: isGuess) }
+    }
+
     /// "50% 2/4 Share the database · 3 min", without what is not known.
     func text(_ moment: Moment) -> String {
         let count = total > 0 ? "\(done)/\(total)" : nil
@@ -171,6 +176,16 @@ extension PullStatus {
         if status == "no_access" { return "no access" }
         if isOpen { return isDraft ? "draft" : "open" }
         return state == "merged" || state == "closed" ? state : "not read yet"
+    }
+}
+
+extension PullStatus.Problem {
+    var text: String {
+        switch self {
+        case .conflict: "conflict"
+        case .changesRequested: "changes requested"
+        case .checksFailed: "checks failing"
+        }
     }
 }
 

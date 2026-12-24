@@ -15,6 +15,8 @@ struct SessionsView: View {
     /// Opens the form.
     let edit: () -> Void
     @Environment(\.parts) private var parts
+    @Environment(\.symbolLook) private var symbolLook
+    @Environment(\.fixedLook) private var fixedLook
     @State private var touch = Touch()
     @State private var newest = Memo<Key, SessionList>()
     @State private var held = Held<SessionList>()
@@ -36,13 +38,16 @@ struct SessionsView: View {
                     sessions, categories: state.data.categories, settings: settings, now: moment.now, search: search)
             }
             let shown = held.take(newest, isHeld: touch.isOn)
+            // Views name no layout yet, so it comes from their switches (docs/milestones.md, M24).
+            let rowLook = fixedLook ?? SessionLook(switches: settings, inAll: symbolLook)
             KeptScroll(name: name, look: look, touch: touch) {
                 if shown.rows.isEmpty {
                     nothing.id("h:none")
                 } else {
                     if isWithoutArchived { ArchivedMissing().id("h:archived") }
                     SessionRows(
-                        rows: shown.rows, settings: settings, moment: moment, selected: selected, change: change,
+                        rows: shown.rows, look: ListLook(rowLook, group: settings.group, differing: shown.differing),
+                        order: settings.order, moment: moment, selected: selected, change: change,
                         foldAll: { foldAll($0, now: moment.now) })
                 }
             }
@@ -98,7 +103,8 @@ private struct SessionRows: View, Equatable {
     private static var indent: Double { 6 }
 
     let rows: [SessionList.Row]
-    let settings: SessionListSettings
+    let look: ListLook
+    let order: SessionOrder
     let moment: Moment
     let selected: String?
     // These do the same whenever they were made.
@@ -106,12 +112,13 @@ private struct SessionRows: View, Equatable {
     let foldAll: (Bool) -> Void
 
     nonisolated static func == (one: Self, other: Self) -> Bool {
-        one.rows == other.rows && one.settings == other.settings && one.moment == other.moment
+        one.rows == other.rows && one.look == other.look && one.order == other.order && one.moment == other.moment
             && one.selected == other.selected
     }
 
     var body: some View {
         let _ = drawn("list")
+        let grounds = rows.grounds(look.look, order: order)
         ForEach(rows, id: \.key) { row in
             VStack(spacing: 0) {
                 switch row {
@@ -125,7 +132,8 @@ private struct SessionRows: View, Equatable {
                     }
                 case .session(let session, _):
                     SessionLine(
-                        session: session, settings: settings, moment: moment, isSelected: session.id == selected)
+                        session: session, look: look, moment: moment, isSelected: session.id == selected,
+                        ground: grounds[session.id])
                 }
                 Divider()
             }
@@ -136,13 +144,14 @@ private struct SessionRows: View, Equatable {
 
 private struct SessionLine: View, Equatable {
     let session: Session
-    let settings: SessionListSettings
+    let look: ListLook
     let moment: Moment
     let isSelected: Bool
+    let ground: RowGround?
 
     var body: some View {
-        SessionButton(session: session, isSelected: isSelected) {
-            SessionRow(session: session, settings: settings, moment: moment)
+        SessionButton(session: session, isSelected: isSelected, ground: ground) {
+            SessionRow(session: session, list: look, moment: moment)
         }
     }
 }

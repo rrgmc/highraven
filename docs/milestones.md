@@ -753,7 +753,7 @@ The keys and values are [the desktop's](design.md#the-file), with one value more
 
 ### Layouts and views
 
-- **Built-in layouts** are the desktop's four, with the same IDs, names and purposes: **Full**, **Compact**, **Calm** and **Pull requests**. Their values suit a small screen. Full looks as the row did before this milestone, so it differs from the desktop's. The values of the other three are decided on pictures, in step 4.
+- **Built-in layouts** are the desktop's four, with the same IDs, names and purposes: **Full**, **Compact**, **Calm** and **Pull requests**. Their values suit a small screen. Full looks as the row did before this milestone, so it differs from the desktop's. The values of the other three [were decided on pictures](mobile.md#what-the-built-in-layouts-show), in step 4.
 - **One layout is the default,** at first Full. A view that has chosen none follows it, and so does one whose layout is gone.
 - **A view chooses its layout** in its form, where one row **Layout** takes the place of the switches, and in the menu of its tab.
 - **The page Session layouts** takes the place of **Agent state and work status** in the settings. It adds, duplicates, renames and deletes layouts, and sets the default. Deleting asks first.
@@ -776,7 +776,7 @@ Each step is a pull request. Steps 2 to 6 wait until the desktop has its changes
 1. [x] **Why a session failed,** in the row and in the details, in both apps: the [`failure`](protocol.md#why-a-turn-failed) of a session. Tests: new cases in `tests/cases/session.json`, and the row.
 2. [x] **The desktop's names and archived sessions,** in both apps: "Agent state" and "Work status" in place of "State" and "Status", and **Archived** among the states of the filter in place of its switch, with "only the archived ones" (`archived_only`). Tests: new cases in `tests/cases/view.json`, and the form.
 3. [x] **The rules, without any screen,** in both apps: reading and writing a layout, the conversion of the old switches, when the sessions differ in a field, and which branches show. Tests: `look.json`, `pills.json` and `branches.json` in `tests/cases` for what the desktop does in the same way, which the C++ tests run too, and `mobile/layouts.json` for the rest.
-4. [ ] **The row from a layout,** in both apps, worked out from the old switches, so that every list looks as before. The agent's pill comes here too. Then the values of Compact, Calm and Pull requests, on pictures. Tests: the row for each choice, pictures from before and after, and how smoothly a long list scrolls.
+4. [x] **The row from a layout,** in both apps, worked out from the old switches, so that every list looks as before. The agent's pill comes here too. Then the values of Compact, Calm and Pull requests, on pictures. Tests: the row for each choice, pictures from before and after, and how smoothly a long list scrolls.
 5. [ ] **Android:** the file, the conversion, the choice in a view, the page of the layouts and that of one, with the preview. Tests: the conversion of every old choice, a file that is damaged or newer, a round trip with keys of a newer version, the pages, and TalkBack by hand.
 6. [ ] **iOS:** the same, with the wide form on the iPad. Tests: the same, on a phone and an iPad in the simulator, and VoiceOver by hand.
 

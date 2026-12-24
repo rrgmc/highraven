@@ -35,6 +35,7 @@ import com.rangelreale.highraven.live.SampleBoard
 import com.rangelreale.highraven.live.Trouble
 import com.rangelreale.highraven.meaning.Failure
 import com.rangelreale.highraven.meaning.GroupLevel
+import com.rangelreale.highraven.meaning.ListLook
 import com.rangelreale.highraven.meaning.Session
 import com.rangelreale.highraven.meaning.SessionHistory
 import com.rangelreale.highraven.meaning.SessionListSettings
@@ -45,6 +46,7 @@ import com.rangelreale.highraven.meaning.Timeline
 import com.rangelreale.highraven.meaning.View
 import com.rangelreale.highraven.meaning.Views
 import com.rangelreale.highraven.meaning.jsonObjectOf
+import com.rangelreale.highraven.meaning.lookOfSwitches
 import com.rangelreale.highraven.store.BoardData
 import com.rangelreale.highraven.store.ViewList
 import java.time.Instant
@@ -143,6 +145,11 @@ class ScreensTest {
 
     /** It has no zone, so that the text is the same on every computer. */
     private val ofTheServer = failed(""", "failure": {"reason": "server"}""")
+
+    /** As in a list with these settings. */
+    @Composable
+    private fun SessionRow(session: Session, settings: SessionListSettings, now: Instant, onOpen: () -> Unit) =
+        SessionRow(session, ListLook(lookOfSwitches(settings, LocalSymbolLook.current), settings.group), now, onOpen)
 
     @Test
     fun aRowSaysWhyItFailedWhateverItsViewLeavesOut() {

@@ -86,9 +86,19 @@ extension Array {
 
 extension PullStatus {
     /// What hinders an open one.
-    fileprivate var isProblem: Bool {
-        isOpen && (review == "changes_requested" || mergeable == "conflicting" || checks.hasFailed)
+    public enum Problem: Hashable, Sendable {
+        case conflict, changesRequested, checksFailed
     }
+
+    /// The first of them. A failed check comes last, as the checks beside it say it too.
+    public var problem: Problem? {
+        if !isOpen { return nil }
+        if mergeable == "conflicting" { return .conflict }
+        if review == "changes_requested" { return .changesRequested }
+        return checks.hasFailed ? .checksFailed : nil
+    }
+
+    fileprivate var isProblem: Bool { problem != nil }
 }
 
 extension CommitStatus {

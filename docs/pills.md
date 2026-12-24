@@ -34,7 +34,7 @@ The agent, project, machine and account of a session are [pills](design.md#a-ses
 - **On a secondary** the window only shows the looks, and says where they are changed.
 - **The pills of a notification** (`NoticeStrip`, on Windows) have the looks of the collector that the windows show, also when another collector sent it.
 
-**On Android,** the project, machine and account have their looks too. The agent has no pill there.
+**On Android,** the project, machine and account have their looks too. The agent can have a pill there too, in a [session layout](mobile.md#a-sessions-row), and it goes by the look that the desktop gave it. The app does not offer to change that one yet, as no list shows the pill.
 
 - **Customize pills** is in the menu of a session (`ui/PillPage.kt`), and a phone changes a look for everybody, as a computer does. It is not offered with a collector that has no looks.
 - **A secondary's refusal** is said when I save, as the app does not know before that a collector is one.

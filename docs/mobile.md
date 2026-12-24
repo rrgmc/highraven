@@ -68,7 +68,7 @@ A **view** is a tab with one panel: a name, a [panel type](design.md#panel-types
 - The filter, grouping and order mean exactly what they do on the [desktop](design.md#panel-settings), with the same form: a tap goes from "any" to "only this" to "not this".
 - **A new view** has the desktop's default settings and its type's name, unless one writes another, and its form opens. Now and "By project" do not come back by themselves after they were deleted.
 - **A change counts at once and is kept.** The form says how many sessions it lets through, as the list is behind it.
-- **[Session layouts](milestones.md#m24-session-layouts-on-phones-and-tablets) are planned** to take the place of the switches below, for each part of a session's line and for the symbols. The apps have their rules already, but no screen uses them. A view keeps the `layout` that it names, and its list still goes by the switches.
+- **[Session layouts](milestones.md#m24-session-layouts-on-phones-and-tablets) are planned** to take the place of the switches below, for each part of a session's line and for the symbols. The apps draw each [row](#a-sessions-row) by one already, which they work out from the switches of its view, so the lists look as they did. A view keeps the `layout` that it names, and nothing uses that yet.
 - **The form has every setting of the desktop's,** in the same tabs, with a switch for each part of a session's line in place of the [session layouts](design.md#session-layouts), but "Ignore the dashboard's filter": there are no dashboards here, and no [quick filters](design.md#quick-filters) either.
 - **The title is always on a line of its own,** under the status, so there is no switch for it. A stored `title_below`, from the desktop before it had [session layouts](design.md#session-layouts), is kept.
 - **The agent state and the work status can be symbols alone** in the lists, as on the [desktop](design.md#a-sessions-line): a coloured circle and a coloured square, each with a switch, off at first, in **Agent state and work status** below the collectors. A view can have its own choice for each, under **View** in its form: as in the whole app, a label, or the symbol. It is stored under `state_as_circle` and `status_as_square`, and only when it was chosen for the view. A phone has no tooltips, so TalkBack says the label, and a session's details have it in words.
@@ -148,11 +148,32 @@ Built on iOS:
 What the [desktop's row](design.md#a-sessions-line) has, in the order of its narrow form. The third of these is at the end of the first line, before the age, where all of it fits there, which is most often with [symbols](#views) in place of labels or pills without a text:
 
 1. the status and the age, with [the second one](design.md#a-sessions-line) as a badge with an outline beside it, and below them the title, which so has the whole width. A guessed wait has a broken outline;
-2. [why it failed](design.md#a-sessions-line), when its agent says so, or the question, when the session waits on one, else [how far it is](protocol.md#progress) with a bar, the count and the step, else the summary, at most two lines, but up to four for a question that waits for me. The summary stays under what the session reported. This line and the last one start with [the desktop's icon](design.md#a-sessions-line) for what they are about, but those of a question and of a failure are rings, not filled. A failure is red. No switch of a view hides a failure or a question;
-3. the project, account and machine that the groups don't name, in this order, as pills in the desktop's colours and with its icons, the category, and the context size. The context size and the age have a switch each;
-4. the most recent repository's pull request and checks, with "+2" for the others. The repository's name and the pull requests with their checks have a switch each, and either stands alone. [Old pull requests](design.md#a-sessions-line) are left out as they are there.
+2. [why it failed](design.md#a-sessions-line), when its agent says so, or the question, when the session waits on one, else [how far it is](protocol.md#progress) with a bar, the count and the step, else the summary, at most two lines, but up to four for a question that waits for me. The summary stays under what the session reported. This line and the last ones start with [the desktop's icon](design.md#a-sessions-line) for what they are about, but those of a question and of a failure are rings, not filled. A failure is red. No layout hides a failure or a question;
+3. the project, account and machine that the groups don't name, in this order, as pills in the desktop's colours and with its icons, the category, and the context size. A [layout](#what-the-built-in-layouts-show) can add the agent, whose pill says its short name, such as "claude";
+4. the most recent repository's pull request and checks, with "+2" for the others, or a line for each branch, up to a number of them. Then those with a problem come first, each with what is wrong ("#21 conflict"), and the last line ends with "+5 more", or in red "+5 more, 2 with a problem". [Old pull requests](design.md#a-sessions-line) are left out as they are there.
+
+- **What a row has comes from a [session layout](milestones.md#what-a-layout-says-there),** which its list works out once (`ListLook`), and not each row. Today it is the one that the switches of the view amount to.
+- **Without its status,** a session shows its state in that place. With neither, what is left of the first line stays there, and the pills begin it. The line goes when nothing is left.
+- **The stripes and the highlight** of the last active session go by [the desktop's rules](design.md#a-sessions-line): the stripes start again in each group, and the highlight goes before them.
+- **To look at a layout** without a collector: on iOS start the app with `-sample now -layout compact`, or with a layout's choices in place of its ID (`-layout '{"stripes": true}'`). Android Studio shows `LayoutPreview`.
 
 Possibly stuck, stale and failing checks show as they do there. There are no tooltips, so what the desktop has in them is in the details.
+
+### What the built-in layouts show
+
+No view can choose one [yet](milestones.md#m24-session-layouts-on-phones-and-tablets). Their values were chosen on pictures of a busy day on a phone and a tablet, and `tests/cases/mobile/layouts.json` has them. What a list leaves out is in the details of the session.
+
+| Layout | For | What it shows |
+|---|---|---|
+| **Full** | everything | the row as it always was |
+| **Compact** | as many sessions as fit | The state and the status are symbols, and the progress is a count. There is no summary and no branch, but for a pull request with a problem. Of the pills, the project and the machine show when they differ. The context size shows from 80%. |
+| **Calm** | what matters now | The status is in words, but a state alone is a symbol. The summary stays. There are no branches, pull requests or progress, and the context size shows from 80%. The only pill is the project, when it differs. The rows have more space. |
+| **Pull requests** | how the branches stand | At most five branches have a line each, those with a problem first, with all their checks. There is no summary, progress or context size. The only pill is the project, when it differs. |
+
+- **Compact has fewer pills than the desktop's.** With all four, most rows needed a line for the pills alone, and Compact was hardly shorter than Full. With two, they fit beside the symbols, so most sessions have two lines.
+- **Calm leaves the pull requests out,** as the status says in words when one is blocked.
+- **Pull requests keeps five lines,** as a session with so many branches is what it is for. Most have one.
+- **None has stripes or the highlight.** A line between the rows parts them already, and the shade is close to that of the groups' headings, which are never far from it on a phone.
 
 ### A session
 

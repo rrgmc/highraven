@@ -42,7 +42,7 @@ data class PillLook(
 
 /** The look of one pill, as `PUT /looks` takes it and `GET /looks` gives it (docs/protocol.md, "Looks"). */
 data class ChosenLook(
-    /** "project", "machine" or "account", and "agent", which has no pill here. */
+    /** "project", "machine", "account" or "agent". */
     val field: String,
     /** "laptop" */
     val value: String,

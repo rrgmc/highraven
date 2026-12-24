@@ -49,8 +49,9 @@ struct Flow: Layout {
 }
 
 /// The lines of a session's row. `place` is at the end of the first one, before the `age`, where all of it
-/// fits there beside the `badges`, and else has a line of its own below the `text`. VoiceOver reads them in
-/// the same order either way.
+/// fits there beside the `badges`, and else has a line of its own below the `text`. Without badges it is at
+/// the beginning of the first line, and without an age too there is no such line. VoiceOver reads them in the
+/// same order either way.
 struct RowLines: Layout {
     enum Part: LayoutValueKey {
         case badges
@@ -93,9 +94,9 @@ struct RowLines: Layout {
         let age = size(view(.age), in: nil)
         let forAge = age.width > 0 ? age.width + Self.gap : 0
         let place = size(view(.place), in: nil)
-        let isBeside =
-            place.width > 0
-            && size(view(.badges), in: nil).width + Self.gap + place.width + forAge <= width
+        let wanted = size(view(.badges), in: nil).width
+        let forBadges = wanted > 0 ? wanted + Self.gap : 0
+        let isBeside = place.width > 0 && forBadges + forAge > 0 && forBadges + place.width + forAge <= width
         let badges = size(view(.badges), in: max(0, width - forAge - (isBeside ? place.width + Self.gap : 0)))
         let first = max(badges.height, age.height, isBeside ? place.height : 0)
 
@@ -106,13 +107,14 @@ struct RowLines: Layout {
         func putFirst(_ part: Part, x: Double, _ size: CGSize) { put(part, x: x, y: (first - size.height) / 2, size) }
         putFirst(.badges, x: 0, badges)
         putFirst(.age, x: width - age.width, age)
-        if isBeside { putFirst(.place, x: width - forAge - place.width, place) }
+        if isBeside { putFirst(.place, x: forBadges > 0 ? width - forAge - place.width : 0, place) }
         var y = first
         // One that says nothing has no height, and leaves no gap.
         for part in [Part.text, .place, .rest] where part != .place || !isBeside {
             let size = size(view(part), in: width)
-            put(part, x: 0, y: size.height > 0 ? y + Self.between : y, size)
-            if size.height > 0 { y += Self.between + size.height }
+            let gap = size.height > 0 && y > 0 ? Self.between : 0
+            put(part, x: 0, y: y + gap, size)
+            y += gap + size.height
         }
         return (parts, y)
     }

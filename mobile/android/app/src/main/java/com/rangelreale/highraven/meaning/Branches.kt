@@ -71,8 +71,19 @@ private val RepoLine.hasProblem: Boolean
     get() = pulls.any { it.isProblem } || status?.commit?.isProblem == true || status?.tags.orEmpty().any { it.isProblem }
 
 /** What hinders an open one. */
-private val PullStatus.isProblem: Boolean
-    get() = isOpen && (review == "changes_requested" || mergeable == "conflicting" || checks.hasFailed)
+enum class PullProblem { Conflict, ChangesRequested, ChecksFailed }
+
+/** The first of them. A failed check comes last, as the checks beside it say it too. */
+val PullStatus.problem: PullProblem?
+    get() = when {
+        !isOpen -> null
+        mergeable == "conflicting" -> PullProblem.Conflict
+        review == "changes_requested" -> PullProblem.ChangesRequested
+        checks.hasFailed -> PullProblem.ChecksFailed
+        else -> null
+    }
+
+private val PullStatus.isProblem: Boolean get() = problem != null
 
 /** Not on the default branch, whose failure is no session's. */
 private val CommitStatus.isProblem: Boolean get() = !isOnDefaultBranch && checks.hasFailed

@@ -35,9 +35,10 @@ import androidx.compose.ui.unit.dp
 import com.rangelreale.highraven.R
 import com.rangelreale.highraven.meaning.Checks
 import com.rangelreale.highraven.meaning.Session
+import com.rangelreale.highraven.meaning.SessionLook
+import com.rangelreale.highraven.meaning.SessionLook.Mark
 import com.rangelreale.highraven.meaning.SessionStatus
 import com.rangelreale.highraven.meaning.StatusReason
-import com.rangelreale.highraven.meaning.SymbolLook
 import com.rangelreale.highraven.meaning.TaskStatus
 import com.rangelreale.highraven.meaning.Texts
 import com.rangelreale.highraven.meaning.completed
@@ -96,26 +97,44 @@ internal fun Badge(text: String, tone: Tone, modifier: Modifier = Modifier, form
 /** Whether its badge says more than the state, which is a circle where the status is a square. */
 internal val Session.isStatusItsOwn: Boolean get() = Texts.badge(this) != Texts.state(this)
 
-/** What a session's status is, and what waits beside it: as labels, or as symbols where [look] has them. */
+/**
+ * What a session's status is, as a label or a symbol, as [look] has them. Where the status is hidden, it is
+ * the state. A status that says the same as the state shows as that, or in its place where the state is
+ * hidden.
+ */
 @Composable
-internal fun StatusBadge(session: Session, look: SymbolLook = SymbolLook()) {
+internal fun StatusBadge(session: Session, look: SessionLook = SessionLook()) {
     val form = if (session.mayNeedInput && !session.isSetAside) BadgeForm.Broken else BadgeForm.Filled
-    val isSquare = session.isStatusItsOwn
-    if (if (isSquare) look.status else look.state) {
-        SymbolAlone(Texts.badge(session), toneOf(session), isSquare, form)
-    } else {
-        Badge(Texts.badge(session), toneOf(session), form = form)
+
+    @Composable
+    fun Shown(mark: Mark, word: String, tone: Tone, isSquare: Boolean = false) = when (mark) {
+        Mark.Label -> Badge(word, tone, form = form)
+        Mark.Symbol -> SymbolAlone(word, tone, isSquare, form)
+        Mark.Hidden -> Unit
+    }
+    when {
+        !session.isStatusItsOwn ->
+            Shown(if (look.state == Mark.Hidden) look.status else look.state, Texts.badge(session), toneOf(session))
+        look.status != Mark.Hidden -> Shown(look.status, Texts.badge(session), toneOf(session), isSquare = true)
+        else -> Shown(look.state, Texts.state(session), toneOfState(session))
     }
 }
 
+/** What it asked does not stand out once it is set aside. */
+private fun toneOfState(session: Session): Tone {
+    val isBusy = session.state == SessionState.Working || session.state == SessionState.Background
+    return if (session.isSetAside && !isBusy) Tone.Neutral else toneOf(session.state)
+}
+
+/** What waits beside the status. */
 @Composable
-internal fun AfterWorkBadge(status: SessionStatus, look: SymbolLook = SymbolLook()) {
+internal fun AfterWorkBadge(status: SessionStatus, look: SessionLook = SessionLook()) {
     val word = Texts.status(status)
     val spoken = stringResource(R.string.after_work_spoken, word)
-    if (look.status) {
-        SymbolAlone(spoken, toneOf(status), isSquare = true, BadgeForm.Outlined)
-    } else {
-        Badge(word, toneOf(status), form = BadgeForm.Outlined, spoken = spoken)
+    when (look.status) {
+        Mark.Label -> Badge(word, toneOf(status), form = BadgeForm.Outlined, spoken = spoken)
+        Mark.Symbol -> SymbolAlone(spoken, toneOf(status), isSquare = true, BadgeForm.Outlined)
+        Mark.Hidden -> Unit
     }
 }
 
@@ -141,16 +160,29 @@ internal fun AttentionBadges(session: Session) {
     if (session.isArchived) Badge(stringResource(R.string.tag_archived), Tone.Neutral)
 }
 
-/** "2/4", of a session that stopped before its list was done. */
+/**
+ * "2/4", of a session that stopped before its list was done. With only the count of the progress also that
+ * of one at work, or "~60%".
+ */
 @Composable
-internal fun UnfinishedBadge(session: Session) {
-    val isOver = session.tasks.all { it.status == TaskStatus.Completed }
-    if (session.state == SessionState.Working || session.state == SessionState.Ended || isOver) return
-    // What it reported since says more, on a line of its own.
-    if (session.progressAt.orOldest() >= session.tasksAt.orOldest() && session.shownProgress != null) return
-    val done = session.tasks.completed
-    Badge("$done/${session.tasks.size}", Tone.Neutral, spoken = stringResource(R.string.tasks_title, done, session.tasks.size))
+internal fun CountBadge(session: Session, progress: SessionLook.Progress) {
+    if (progress == SessionLook.Progress.Hidden) return
+    if (session.hasUnfinishedTasks) {
+        val done = session.tasks.completed
+        return Badge("$done/${session.tasks.size}", Tone.Neutral, spoken = stringResource(R.string.tasks_title, done, session.tasks.size))
+    }
+    val shown = session.shownProgress?.takeIf { progress == SessionLook.Progress.Count } ?: return
+    val percent = shown.percent?.let { percentText(it, shown.isGuess) }
+    val count = if (shown.total > 0) "${shown.done}/${shown.total}" else percent ?: return
+    val known = listOfNotNull(percent, if (shown.total > 0) stringResource(R.string.progress_count, shown.done, shown.total) else null)
+    Badge(count, Tone.Neutral, spoken = stringResource(R.string.progress_title, known.joinToString(", ")))
 }
+
+/** It stopped before its list was done, and what it reported since does not say more, on a line of its own. */
+private val Session.hasUnfinishedTasks: Boolean
+    get() = state != SessionState.Working && state != SessionState.Ended &&
+        tasks.any { it.status != TaskStatus.Completed } &&
+        (progressAt.orOldest() < tasksAt.orOldest() || shownProgress == null)
 
 /** Badges beside each other, on as many lines as they need. */
 @OptIn(ExperimentalLayoutApi::class)

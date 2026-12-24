@@ -95,6 +95,8 @@ extension Tone {
         }
     }
 
+    init(_ problem: PullStatus.Problem) { self = problem == .changesRequested ? .attention : .bad }
+
     init(_ pull: PullStatus) {
         if pull.isOpen {
             self = pull.isDraft ? .neutral : .good
@@ -131,14 +133,32 @@ extension Tone {
     }
 }
 
+extension RowGround {
+    /// Faint enough for the text and the badges on it, and see-through. The last active one has the
+    /// desktop's cyan (`kLatest` in src/ui/rows/SessionDelegate.cpp).
+    var colour: Color {
+        switch self {
+        case .stripe: Self.stripeColour
+        case .latest: Self.latestColour
+        }
+    }
+
+    private static let stripeColour = Color(light: 0x000000, 0.04, dark: 0xFFFFFF, 0.06)
+    private static let latestColour = Color(light: 0x06B6D4, 0.1, dark: 0x06B6D4, 0.15)
+}
+
 extension Color {
     init(_ rgb: RGB) {
         self.init(.sRGB, red: rgb.red, green: rgb.green, blue: rgb.blue)
     }
 
     /// 0xRRGGBB, for each look of the system.
-    init(light: Int, dark: Int) {
-        let (light, dark) = (UIColor(Color(RGB(light))), UIColor(Color(RGB(dark))))
+    init(light: Int, dark: Int) { self.init(light: light, 1, dark: dark, 1) }
+
+    /// Each with how much of it covers what is behind.
+    init(light: Int, _ lightShare: Double, dark: Int, _ darkShare: Double) {
+        let light = UIColor(Color(RGB(light)).opacity(lightShare))
+        let dark = UIColor(Color(RGB(dark)).opacity(darkShare))
         self.init(uiColor: UIColor { $0.userInterfaceStyle == .dark ? dark : light })
     }
 }

@@ -101,12 +101,12 @@ data class SessionLayouts(
         private const val CONVERTED = "converted"
 
         /**
-         * With the IDs, names and purposes of the desktop's. The values suit a small screen: those of
-         * all but Full are to be decided on pictures (docs/milestones.md, M24, step 4).
+         * With the IDs, names and purposes of the desktop's, and values for a small screen
+         * (docs/mobile.md, "What the built-in layouts show").
          */
         private val BUILT_IN: List<SessionLayout> = listOf(
             SessionLayout(FULL, "Full", SessionLook(), isBuiltIn = true),
-            // Much in few lines.
+            // As many sessions as fit: two lines for most of them.
             SessionLayout(
                 "compact",
                 "Compact",
@@ -114,14 +114,14 @@ data class SessionLayouts(
                     state = SessionLook.Mark.Symbol,
                     status = SessionLook.Mark.Symbol,
                     project = SessionLook.Field.WhenDifferent,
-                    account = SessionLook.Field.WhenDifferent,
-                    agent = SessionLook.Field.WhenDifferent,
+                    account = SessionLook.Field.Hidden,
                     machine = SessionLook.Field.WhenDifferent,
                     progress = SessionLook.Progress.Count,
                     summary = false,
-                    repositories = SessionLook.Repositories.AtMost,
-                    mostRepositories = 2,
+                    repositories = SessionLook.Repositories.Hidden,
+                    pulls = SessionLook.Pulls.Problems,
                     checks = SessionLook.ChecksShown.UnlessPassed,
+                    context = SessionLook.Context.From80,
                 ),
                 isBuiltIn = true,
             ),
