@@ -66,7 +66,7 @@ private:
     RowDelegate *m_delegate;
     std::function<void(const QUrl &)> m_openLink;
     QUrl m_pressedLink;
-    BusyRings m_rings{viewport(), this};
+    BusyDots m_dots{viewport(), this};
     bool m_middlePressed = false; // the middle button, or Option/Alt and the left one, is down
     QString m_middleKey;          // of the row that it went down on
 
