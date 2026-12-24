@@ -13,6 +13,7 @@ highraven_add_library(highraven_ui_data
     PanelSettings.cpp PanelSettings.h
     Refresher.cpp Refresher.h
     RowModel.h
+    SessionContext.h
     SessionLayouts.cpp SessionLayouts.h
     SessionListModel.cpp SessionListModel.h
     SessionLook.cpp SessionLook.h

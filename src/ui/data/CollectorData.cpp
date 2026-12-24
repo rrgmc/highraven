@@ -30,7 +30,7 @@ Time currentTime()
 
 CollectorData::CollectorData(CollectorChoice &choice, const CollectorClient::Timing &timing,
                              QObject *parent)
-    : QObject(parent), m_choice(choice), m_client(choice, timing), m_forges(m_client)
+    : SessionContext(parent), m_choice(choice), m_client(choice, timing), m_forges(m_client)
 {
     if (const auto current = choice.current())
         m_collector = current->id;

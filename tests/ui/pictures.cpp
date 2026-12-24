@@ -90,6 +90,8 @@
 #include <QPainter>
 #include <QPushButton>
 #include <QRadioButton>
+#include <QScrollArea>
+#include <QScrollBar>
 #include <QStyleHints>
 #include <QTabWidget>
 #include <QTemporaryDir>
@@ -702,19 +704,6 @@ struct Pictures {
         form.resize(380, 620);
         take(form, "filter-form-narrow");
         form.hide();
-        {
-            SessionLayoutSet layouts;
-            const QString quiet = layouts.add("Quiet", {.summary = false});
-            layouts.setDefault(quiet);
-            SessionLayoutsDialog all(layouts, quiet, &window);
-            all.show();
-            take(all, "session-layouts");
-            all.hide();
-            SessionLayoutsDialog full(layouts, "full", &window);
-            full.show();
-            take(full, "session-layouts-built-in");
-            full.hide();
-        }
         PanelSettingsDialog lines(panels.data, FilterSettings(),
                                   {GroupLevel::Machine, GroupLevel::Account}, &window);
         lines.show();
@@ -1122,6 +1111,33 @@ struct Pictures {
                   QJsonObject{{"project", QJsonObject{{"include", QJsonArray{"example/shop"}}}}}}});
             panel->resize(1100, 420);
             take(*panel, "layout-" + id + "-shop");
+        }
+    }
+
+    // The window for them, with a built-in one and with one of the user's own.
+    void layoutsWindow() const
+    {
+        SessionLayoutSet layouts;
+        const QString own = layouts.add("Quiet", {.account = SessionLook::Field::WhenDifferent,
+                                                  .agent = SessionLook::Field::Icon,
+                                                  .repositories = SessionLook::Repositories::AtMost,
+                                                  .checks = SessionLook::Checks::UnlessPassed,
+                                                  .spacing = SessionLook::Spacing::Medium});
+        const QStringList lists{{}, own, own, SessionLayoutSet::kCalm};
+        for (const auto &[id, name] :
+             {std::pair{QString(SessionLayoutSet::kFull), "full"},
+              std::pair{QString(SessionLayoutSet::kCalm), "calm"}, std::pair{own, "own"}}) {
+            SessionLayoutsDialog window(layouts, id, {}, lists, nullptr);
+            window.show();
+            take(window, QStringLiteral("session-layouts-") + name);
+            window.findChild<QRadioButton *>("previewNarrow")->click();
+            take(window, QStringLiteral("session-layouts-%1-narrow").arg(name));
+            window.findChild<QRadioButton *>("previewWide")->click();
+            QScrollBar *bar =
+                window.findChild<QScrollArea *>("layoutChoicesArea")->verticalScrollBar();
+            bar->setValue(bar->maximum());
+            window.resize(1216, 620); // of a small laptop
+            take(window, QStringLiteral("session-layouts-%1-small").arg(name));
         }
     }
 
@@ -1617,17 +1633,18 @@ int main(int argc, char *argv[])
     qputenv("QT_MAC_DISABLE_FOREGROUND_APPLICATION_TRANSFORM", "1");
     QApplication application(argc, argv);
     const std::vector<std::pair<QString, void (Pictures::*)() const>> parts{
-        {"windows", &Pictures::all},       {"sessions", &Pictures::sessions},
-        {"layouts", &Pictures::layouts},   {"collectors", &Pictures::collectors},
-        {"usage", &Pictures::usage},
-        {"accounts", &Pictures::accounts}, {"settings", &Pictures::settings}};
+        {"windows", &Pictures::all},           {"sessions", &Pictures::sessions},
+        {"layouts", &Pictures::layouts},       {"layouts-window", &Pictures::layoutsWindow},
+        {"collectors", &Pictures::collectors}, {"usage", &Pictures::usage},
+        {"accounts", &Pictures::accounts},     {"settings", &Pictures::settings}};
     const QStringList wanted = application.arguments().sliced(1);
     const bool isKnown = std::ranges::all_of(wanted.mid(1), [&parts](const QString &name) {
         return std::ranges::any_of(parts, [&name](const auto &part) { return part.first == name; });
     });
     if (wanted.isEmpty() || !isKnown) {
-        qWarning("usage: highraven_pictures <folder> [windows] [sessions] [layouts] [collectors] "
-                 "[usage] [accounts] [settings]");
+        qWarning(
+            "usage: highraven_pictures <folder> [windows] [sessions] [layouts] [layouts-window] "
+            "[collectors] [usage] [accounts] [settings]");
         return 2;
     }
     if (!useSystemTls())

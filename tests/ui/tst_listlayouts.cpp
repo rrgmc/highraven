@@ -174,6 +174,19 @@ private slots:
         QVERIFY(QFile::exists(folder->filePath("other/layouts.json")));
     }
 
+    // Of every dashboard, and only of its session lists. Nothing is for the default.
+    void whatTheListsHaveChosen()
+    {
+        QVERIFY(listlayouts::chosenIn(*store).isEmpty());
+        store->add(dashboardOf("Main", {listOf({}, {{"layout", "calm"}}), listOf({}, {})}));
+        Panel other = listOf({}, {{"layout", "calm"}});
+        other.type = "activity";
+        store->add(dashboardOf("Other", {other, listOf({}, {{"layout", "gone"}})}));
+        QStringList chosen = listlayouts::chosenIn(*store);
+        chosen.sort();
+        QCOMPARE(chosen, (QStringList{QString(), "calm", "gone"}));
+    }
+
     // The built-in ones are on every computer, whatever they look like in its version.
     void exportOfABuiltInLayout()
     {

@@ -81,11 +81,13 @@ highraven_add_library(highraven_ui
     sessions/FilterForm.cpp sessions/FilterForm.h
     sessions/GroupEditor.cpp sessions/GroupEditor.h
     sessions/IconPicker.cpp sessions/IconPicker.h
+    sessions/LayoutPreview.cpp sessions/LayoutPreview.h
     sessions/NextSession.cpp sessions/NextSession.h
     sessions/OpenPlan.cpp sessions/OpenPlan.h
     sessions/PanelSettingsDialog.cpp sessions/PanelSettingsDialog.h
     sessions/PillLookEditor.cpp sessions/PillLookEditor.h
     sessions/PillsDialog.cpp sessions/PillsDialog.h
+    sessions/PreviewSessions.cpp sessions/PreviewSessions.h
     sessions/SessionCommands.cpp sessions/SessionCommands.h
     sessions/SessionDetails.cpp sessions/SessionDetails.h
     sessions/SessionLayoutsDialog.cpp sessions/SessionLayoutsDialog.h

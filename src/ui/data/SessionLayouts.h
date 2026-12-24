@@ -5,7 +5,10 @@
 #include <QJsonObject>
 #include <QObject>
 #include <QString>
+#include <QStringList>
 
+#include <functional>
+#include <utility>
 #include <vector>
 
 namespace highraven
@@ -99,6 +102,12 @@ public:
     // failed().
     bool change(const SessionLayoutSet &set);
 
+    // Which layout each session list of this computer has chosen, once for each list, and empty for
+    // one that follows the default. The dashboards know it, so there are none without them.
+    using Lists = std::function<QStringList()>;
+    void setLists(Lists lists) { m_lists = std::move(lists); }
+    QStringList chosenByLists() const { return m_lists ? m_lists() : QStringList(); }
+
     // Whether the lists from before there were layouts have got theirs (listlayouts::convert).
     bool isConverted() const { return m_isConverted; }
     void setConverted();
@@ -111,6 +120,7 @@ private:
     bool save();
 
     SessionLayoutSet m_set;
+    Lists m_lists;
     QString m_file;
     QString m_unusable; // why the file is left alone
     bool m_isConverted = false;

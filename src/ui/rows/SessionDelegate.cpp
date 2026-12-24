@@ -20,7 +20,6 @@ namespace
 constexpr int kLeft = 11;
 constexpr int kRight = 10;
 constexpr int kIndent = 14;
-constexpr int kNarrow = 600;
 constexpr int kTiny = 280;        // the state is only a dot
 constexpr int kLeastOptions = 60; // for the answers after a question
 constexpr int kMeterWidth = 34;
@@ -66,9 +65,9 @@ struct NumberColumns {
 
 } // namespace
 
-SessionDelegate::SessionDelegate(const SessionListModel &model, const CollectorData &data,
+SessionDelegate::SessionDelegate(const SessionRowModel &model, const SessionContext &context,
                                  QObject *parent)
-    : RowDelegate(parent), m_model(model), m_data(data)
+    : RowDelegate(parent), m_model(model), m_context(context)
 {
     connect(&model, &RowModel::updated, this, [this] {
         m_widest.reset();
@@ -78,10 +77,10 @@ SessionDelegate::SessionDelegate(const SessionListModel &model, const CollectorD
     // A view can ask for a height while the rows change.
     const auto forgetLines = [this] { m_lines.clear(); };
     connect(&model, &RowModel::aboutToUpdate, this, forgetLines);
-    connect(&model, &SessionListModel::lookChanged, this, forgetLines);
-    connect(&data, &CollectorData::clockTicked, this, forgetLines);
-    connect(&data, &CollectorData::stateChanged, this, forgetLines);
-    connect(&data, &CollectorData::looksChanged, this, [this] { m_widest.reset(); });
+    connect(&model, &SessionRowModel::lookChanged, this, forgetLines);
+    connect(&context, &SessionContext::clockTicked, this, forgetLines);
+    connect(&context, &SessionContext::stateChanged, this, forgetLines);
+    connect(&context, &SessionContext::looksChanged, this, [this] { m_widest.reset(); });
 }
 
 const SessionDelegate::Widest &SessionDelegate::widest(const RowLine &line,
@@ -90,7 +89,7 @@ const SessionDelegate::Widest &SessionDelegate::widest(const RowLine &line,
     const QFont &font = style.font(Look::Small);
     if (!m_widest || m_widest->font != font) {
         const std::vector<SessionRow> &rows = m_model.rows();
-        m_widest = {font, FieldPills::columnsOf(line, rows, m_data.looks()),
+        m_widest = {font, FieldPills::columnsOf(line, rows, m_context.looks()),
                     std::ranges::any_of(rows, [](const SessionRow &row) {
                         return row.session && SessionParts::isContextHigh(row.session->session);
                     })};
@@ -100,7 +99,7 @@ const SessionDelegate::Widest &SessionDelegate::widest(const RowLine &line,
 
 QColor SessionDelegate::tintOf(const SessionRow &row) const
 {
-    const GroupColours &colours = m_data.groupColours();
+    const GroupColours &colours = m_context.groupColours();
     if (const QString chosen = colours.chosen(row.level, row.value); !chosen.isEmpty())
         return QColor(chosen);
     const SessionListSettings &settings = m_model.settings();
@@ -145,7 +144,7 @@ int SessionDelegate::heightOf(const QModelIndex &index, int viewWidth, const Row
         return 0;
     if (row->isGroup)
         return style.lineHeight() + 2 * kPadding;
-    return sessionlines::heightOf(linesOf(*row, viewWidth < kNarrow), m_model.look(), style);
+    return sessionlines::heightOf(linesOf(*row, viewWidth < kWideFrom), m_model.look(), style);
 }
 
 const std::vector<SessionLine> &SessionDelegate::linesOf(const SessionRow &row, bool isNarrow) const
@@ -153,7 +152,7 @@ const std::vector<SessionLine> &SessionDelegate::linesOf(const SessionRow &row, 
     Lines &known = m_lines[row.key];
     if (known.session != row.session || known.isNarrow != isNarrow) {
         known = {row.session, isNarrow,
-                 sessionlines::linesOf(row, m_model.look(), isNarrow, m_data.asOf())};
+                 sessionlines::linesOf(row, m_model.look(), isNarrow, m_context.asOf())};
     }
     return known.lines;
 }
@@ -175,7 +174,7 @@ RowDrawing SessionDelegate::arrange(const QModelIndex &index, int width, int vie
         }
         return drawing;
     }
-    arrangeSession(drawing, *row, width, viewWidth < kNarrow, style);
+    arrangeSession(drawing, *row, width, viewWidth < kWideFrom, style);
     if (isHighlighted(*row))
         drawing.fill = colours::mix(base, kLatest, isDark ? 0.15 : 0.1);
     else if (m_model.look().stripes && isStriped(index.row()))
@@ -253,8 +252,8 @@ void SessionDelegate::arrangeHead(RowLine line, std::optional<RowLine> second,
 {
     const KnownSession &known = *row.session;
     const Session &session = known.session;
-    const Time now = m_data.asOf();
-    const bool isBusy = m_data.isLive() && SessionParts::isBusy(session);
+    const Time now = m_context.asOf();
+    const bool isBusy = m_context.isLive() && SessionParts::isBusy(session);
     const SessionLook &look = m_model.look();
     const SessionParts::RepoLook repos(look);
     const bool isBelow = first == SessionLine::Kind::Status;
@@ -335,7 +334,7 @@ void SessionDelegate::arrangeHead(RowLine line, std::optional<RowLine> second,
         const int forFields = std::max(line.room() / 3, forRight - columns.width() - RowLine::kGap);
         numbers(line);
         FieldPills::addInColumns(line, row.fields, FieldPills::fitted(line, all.fields, forFields),
-                                 m_data.looks());
+                                 m_context.looks());
     } else if (!hasDetails) {
         columns.fitInto(line.room() / 2, isHigh);
         numbers(line);
@@ -393,7 +392,7 @@ void SessionDelegate::arrangeHead(RowLine line, std::optional<RowLine> second,
             columns.count = 0;
         if (!hasWindow)
             columns.meter = 0;
-        int others = FieldPills::width(details, row.fields, m_data.looks());
+        int others = FieldPills::width(details, row.fields, m_context.looks());
         if (showsCategory)
             others += details.badgeWidth(session.category.name) + RowLine::kGap;
         if (sessionlines::hasPullsBeside(look))
@@ -404,7 +403,7 @@ void SessionDelegate::arrangeHead(RowLine line, std::optional<RowLine> second,
             SessionParts::addTag(details, SessionParts::categoryTag(session.category));
         if (sessionlines::hasPullsBeside(look))
             SessionParts::addPulls(details, session, repos, now);
-        FieldPills::add(details, row.fields, m_data.looks());
+        FieldPills::add(details, row.fields, m_context.looks());
     }
 }
 
@@ -414,7 +413,7 @@ void SessionDelegate::arrangeLine(RowLine line, const SessionLine &what, const S
                                   const RowStyle &style) const
 {
     const Session &session = row.session->session;
-    const Time now = m_data.asOf();
+    const Time now = m_context.asOf();
     switch (what.kind) {
     case SessionLine::Kind::Question: {
         const int side = style.metrics(Look::Small).height();
@@ -452,7 +451,7 @@ void SessionDelegate::arrangeLine(RowLine line, const SessionLine &what, const S
     case SessionLine::Kind::Progress:
         if (const auto progress = sessionlines::progressOf(session, m_model.look()))
             SessionParts::addProgress(line, session, *progress, now,
-                                      m_data.isLive() && SessionParts::isBusy(session));
+                                      m_context.isLive() && SessionParts::isBusy(session));
         break;
     case SessionLine::Kind::Summary: {
         const bool isOld = session.isSummaryOutdated();

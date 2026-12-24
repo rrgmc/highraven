@@ -31,6 +31,7 @@
 #include "ui/data/CollectorData.h"
 #include "ui/layout/LockState.h"
 #include "ui/panels/PanelRegistry.h"
+#include "ui/sessions/SessionLayoutsDialog.h"
 #include "ui/sessions/TerminalShower.h"
 #include "ui/style/Icons.h"
 #include "ui/style/MessageView.h"
@@ -470,6 +471,10 @@ void MainWindow::Private::buildMenus()
             pause->setText(CollectorCommands::pauseText(known->isPaused()));
         });
         view->addAction(pause);
+        QAction *looks =
+            action(MainWindow::tr("Session Layouts..."), {}, [this] { q->showSessionLayouts(); });
+        looks->setObjectName(QStringLiteral("sessionLayouts"));
+        view->addAction(looks);
         view->addSeparator();
     }
     if (appBar) {
@@ -737,14 +742,13 @@ MainWindow::MainWindow(const AppPaths &paths, const PanelRegistry &registry, Col
 
     connect(&d->store, &DashboardStore::failed, this,
             [this](const QString &message) { d->banner->say(message); });
-    if (data)
+    if (data) {
         connect(&data->layouts(), &SessionLayouts::failed, this,
                 [this](const QString &message) { d->banner->say(message); });
-    if (data)
+        data->layouts().setLists([this] { return listlayouts::chosenIn(d->store); });
         connect(data, &CollectorData::commandFailed, this, [this](const QString &message) {
             d->banner->say(tr("The collector did not do that: %1").arg(message));
         });
-    if (data) {
         new TerminalShower(paths, *data, this);
         connect(data, &CollectorData::terminalAnswered, this,
                 [this](const QString & /*session*/, const QString &message) {
@@ -782,6 +786,8 @@ MainWindow::MainWindow(const AppPaths &paths, const PanelRegistry &registry, Col
 MainWindow::~MainWindow()
 {
     qApp->removeEventFilter(this); // the windows below hide as they go
+    if (SessionLayouts *layouts = d->layouts())
+        layouts->setLists({});
     // The pages use the store and the editor, and the children of this window outlive both.
     for (const auto &[id, detached] : d->windows)
         delete detached.window;
@@ -1095,6 +1101,13 @@ void MainWindow::showDashboards()
     });
     dialog.exec();
     d->list = nullptr;
+}
+
+void MainWindow::showSessionLayouts()
+{
+    if (SessionLayouts *layouts = d->layouts())
+        SessionLayoutsDialog::edit(*layouts, d->services.data->looks(),
+                                   layouts->set().standard().id, this);
 }
 
 void MainWindow::showSettings()

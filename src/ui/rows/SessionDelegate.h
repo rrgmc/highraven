@@ -1,5 +1,6 @@
 #pragma once
 
+#include "ui/data/SessionContext.h"
 #include "ui/data/SessionListModel.h"
 #include "ui/rows/FieldPills.h"
 #include "ui/rows/RowDelegate.h"
@@ -22,7 +23,10 @@ class SessionDelegate : public RowDelegate
     Q_OBJECT
 
 public:
-    SessionDelegate(const SessionListModel &model, const CollectorData &data,
+    // The narrow form is for lists that are not so wide.
+    static constexpr int kWideFrom = 600;
+
+    SessionDelegate(const SessionRowModel &model, const SessionContext &context,
                     QObject *parent = nullptr);
 
     RowDrawing arrange(const QModelIndex &index, int width, int viewWidth,
@@ -56,8 +60,8 @@ private:
     };
     const Widest &widest(const RowLine &line, const RowStyle &style) const;
 
-    const SessionListModel &m_model;
-    const CollectorData &m_data;
+    const SessionRowModel &m_model;
+    const SessionContext &m_context;
     mutable std::optional<Widest> m_widest; // until the rows change
     mutable std::vector<bool> m_stripes;    // as long
 

@@ -460,9 +460,21 @@ A **session layout** says how [a session's line](#a-sessions-line) looks in a li
 - **No layout hides** the title, a question, why a session failed, the badges such as "possibly stuck", or the edge of a row. What a layout hides is still in the [details window](#session-details).
 - **Four layouts are built in,** and cannot be changed, renamed or deleted, only duplicated. [What they choose](#the-built-in-layouts) is below.
 - **One layout is the default,** at first Full. A list that has chosen none follows it, as a new one does, and so does a list whose layout is gone.
-- **Edit…** beside the choice, and **Edit Layouts…** in the menu, open the window **Session Layouts**, where layouts are added, duplicated, changed, renamed and deleted, and the default is set. **Cancel** drops every change.
 - **[Fold Branches](#the-toolbar)** stays on top of any layout. The filter, groups, order, group colours, archived sessions and the details beside the list are the panel's own.
 - **One list of lines** (`SessionLines`) says which lines a row has, for the layout and the width. Both the height of the row and its drawing come from it. The delegate keeps it until the session, the layout or the time changes.
+
+#### The window Session Layouts
+
+It opens from **Edit…** beside the choice in a panel's settings and from **Edit Layouts…** in the panel's menu, with the layout of that panel selected, and from **View > Session Layouts…**, with the default selected. It opens only once.
+
+- **At the left** are the layouts, with the commands to add, duplicate, delete and make one the default, and below them the choices of the selected one, in groups. The choices scroll, and the preview stays in view.
+- **It works on a copy.** **OK** applies all changes to every list, and **Cancel** drops them.
+- **It says how many panels use the selected layout:** those of all dashboards of this computer, open, closed or in windows of their own. Panels that follow the default count for the default, as do those whose layout is gone.
+- **A built-in layout** says that it cannot be changed, with a button to duplicate it and go on with the copy. Its choices show, but are disabled.
+- **A choice without effect** is disabled: the number of branches unless there are "at most" so many, and the checks when the pull requests are hidden.
+- **The preview** has the rows of the real list, drawn by the same code, and follows each choice at once, before **OK**. A switch shows its wide or its narrow form. Where the window has no room for the wide form (600 pixels), the preview scrolls sideways.
+- **The sessions of the preview are invented** and are part of the program (`PreviewSessions.cpp`), so that every part shows: one asks something, one works through a list of tasks, one has seven branches, four of them with a problem, and one failed. They differ in project and machine, and agree in account and agent. The pills have the looks that you chose for the agent. Nothing in the preview can be clicked, and its times stand still.
+- **It needs no collector.** The delegate takes the time, whether it is live, the looks of the pills and the colours of the groups from a `SessionContext`. `CollectorData` is one for the real lists, and the preview has its own.
 
 #### The choices
 

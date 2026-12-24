@@ -7,6 +7,11 @@ foreach(test tst_dashboardpage tst_dashboardstore tst_dropoverlay tst_layoutedit
     highraven_add_test(${test} SOURCES ${test}.cpp FakePanels.h LIBRARIES highraven_ui)
 endforeach()
 
+# The window of the session layouts, whose preview has no collector.
+highraven_add_test(tst_sessionlayoutsdialog
+    SOURCES tst_sessionlayoutsdialog.cpp
+    LIBRARIES highraven_ui)
+
 # The registry, and the real panels of the hours over the real collector library.
 highraven_add_test(tst_panels
     SOURCES tst_panels.cpp FakePanels.h LivePanels.h RealPanels.h UrlSink.h

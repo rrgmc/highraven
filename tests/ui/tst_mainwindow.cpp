@@ -24,6 +24,7 @@
 #include <QDialog>
 #include <QDir>
 #include <QDragEnterEvent>
+#include <QLabel>
 #include <QListWidget>
 #include <QMenu>
 #include <QMessageBox>
@@ -544,6 +545,42 @@ private slots:
         QCOMPARE(window->openTabs(), QStringList{closed});
         QVERIFY(!window->store().find(first));
         QTRY_VERIFY(!detachedWindow());
+    }
+
+    // From the menu, with the default selected. It counts the panels of every dashboard: in a tab,
+    // closed, and in a window of its own, but not those of another kind.
+    void sessionLayouts()
+    {
+        start();
+        QVERIFY(!window->findChild<QAction *>("sessionLayouts")); // needs data
+        window->close();
+        window = std::make_unique<MainWindow>(AppPaths(folder->path()), *registry, &panels->data);
+        window->start(); // with a list
+        const auto listWith = [](const QString &id, const QString &layout) {
+            LayoutNode cell = panelCell(id, "sessions");
+            cell.panel->settings.insert("layout", layout);
+            return cell;
+        };
+        window->store().add(
+            named("Closed", splitOf({listWith("a", "calm"), listWith("b", "gone")})));
+        window->detach(
+            window->store().add(named("Beside", splitOf({listWith("c", "calm"), panelCell("d")}))));
+        QStringList seen;
+        QTimer::singleShot(0, this, [&] {
+            QWidget *dialog = QApplication::activeModalWidget();
+            QVERIFY(dialog && dialog->objectName() == "sessionLayoutsDialog");
+            auto *layouts = dialog->findChild<QListWidget *>("layoutList");
+            const auto *use = dialog->findChild<QLabel *>("layoutUse");
+            seen << layouts->currentItem()->text() << use->text();
+            layouts->setCurrentItem(layouts->findItems("Calm", Qt::MatchExactly).first());
+            seen << use->text();
+            dialog->close();
+        });
+        window->findChild<QAction *>("sessionLayouts")->trigger();
+        QCOMPARE(seen.size(), 3);
+        QCOMPARE(seen[0], "Full (default)");
+        QVERIFY2(seen[1].startsWith("2 panels") && seen[2].startsWith("2 panels"),
+                 qPrintable(seen.join('\n')));
     }
 
     void exportAndImport()

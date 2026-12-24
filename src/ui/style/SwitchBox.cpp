@@ -53,7 +53,10 @@ void SwitchBox::paintEvent(QPaintEvent * /*event*/)
     const QRectF track = QRectF(width() - kWidth, (height() - kHeight) / 2.0, kWidth, kHeight)
                              .adjusted(1, 1, -1, -1);
     const qreal radius = track.height() / 2;
-    const QColor accent = palette().color(group, QPalette::Accent);
+    // The macOS style has the same accent for what is disabled, which would look as if it could be
+    // changed (Qt 6.10).
+    const QColor accent =
+        isEnabled() ? palette().color(group, QPalette::Accent) : colours::mix(surface, ink, 0.25);
     const bool isOver = isEnabled() && underMouse();
     if (isChecked()) {
         painter.setPen(Qt::NoPen);
@@ -64,7 +67,10 @@ void SwitchBox::paintEvent(QPaintEvent * /*event*/)
     }
     painter.drawRoundedRect(track, radius, radius);
     painter.setPen(Qt::NoPen);
-    painter.setBrush(isChecked() ? colours::inkOn(accent) : colours::mix(surface, ink, 0.6));
+    if (isChecked())
+        painter.setBrush(isEnabled() ? colours::inkOn(accent) : surface);
+    else
+        painter.setBrush(colours::mix(surface, ink, 0.6));
     const qreal x = isChecked() ? track.right() - radius : track.left() + radius;
     painter.drawEllipse(QPointF(x, track.center().y()), radius - 3.5, radius - 3.5);
 

@@ -71,6 +71,7 @@ public:
     void putBack(const QString &id);
     void showDashboards(); // the list of all of them
     void showSettings();
+    void showSessionLayouts(); // the window for them; nothing without a collector's data
 
     // Whether the user wants to hear of newer versions. After useTray().
     bool checksForUpdates() const;
