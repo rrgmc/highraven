@@ -857,7 +857,7 @@ More levels and more switches like Ongoing will come. So the collector has **one
 - **A session** has `"attention": {"level", "note", "since", "counts", "dimmed"}`, left out for Normal, and `"switches": ["ongoing"]`, left out when there is none. `counts` says whether what it waits for now depends on me.
 - **`turn.start` has `own`,** `true` when the prompt is the agent's own, such as the one with which Claude Code goes on after work in the background. Without the field, as from an older watcher, the prompt counts as mine: a level then ends too early, which hides nothing.
 - **A pull request has `merged_at`,** the forge's time of the merge, so that a merge from before my last prompt can be told from a new one.
-- **An older collector** answers 404 to `GET /attention`, and then the apps offer none of this. An older app ignores the new fields: it still shows and counts the session as before, but for what On Hold sets aside, which has the status that it knows, but gets no notification that the collector silences. It shows a `turn_finished` notification with the session's title alone.
+- **An older collector** answers 404 to `GET /attention`, and then the apps offer none of this. An older app ignores the new fields: it still shows and counts the session as before, but gets no notification that the collector silences. What On Hold sets aside it does not count, as it knows that status. It shows a `turn_finished` notification with the session's title alone.
 
 ### In the collector
 
