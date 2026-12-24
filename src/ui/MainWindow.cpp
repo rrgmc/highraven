@@ -171,6 +171,7 @@ struct MainWindow::Private {
     Banner *banner = nullptr;
     AppToolBar *appBar = nullptr;     // with a collector
     QAction *toolbarAction = nullptr; // View > Toolbar
+    QAction *onTopAction = nullptr;   // the main window's; null where no program can do it
     DashboardsDialog *list = nullptr; // while it is open
     QAction *closeTabAction = nullptr;
     QAction *detachAction = nullptr;
@@ -208,6 +209,10 @@ struct MainWindow::Private {
     void saveState();
     // The toolbar of every window.
     void showToolbar(bool visible);
+    // "Stay on Top" of the main window or a detached one, by its name in UiState.
+    QAction *stayOnTopAction(QWidget *window, const QString &name);
+    bool belongsOnTop(const QWidget *window) const;
+    void applyOnTop();
     QString settingsFile() const
     {
         return paths.dataFolder(App::Ui) + QStringLiteral("/config.json");
@@ -236,6 +241,8 @@ void MainWindow::Private::load()
         appBar->setVisible(state.toolbar);
         toolbarAction->setChecked(state.toolbar);
     }
+    if (onTopAction)
+        onTopAction->setChecked(state.onTop.contains(mainWindow));
     settings = UiSettings::load(settingsFile());
     if (services.data) {
         services.data->setGroupColours(settings.groupColours);
@@ -291,6 +298,8 @@ void MainWindow::Private::buildWindow()
         settingsAction->setIcon(icons::icon(icons::Icon::Settings));
         settingsAction->setIconVisibleInMenu(false);
         appBar->addCommand(settingsAction); // shown with the tray, as in the menu
+        if (onTopAction)
+            appBar->addCommand(onTopAction);
     }
     button(q->findChild<QAction *>(QStringLiteral("allDashboards")),
            QStringLiteral("dashboardsButton"), icons::Icon::Dashboards);
@@ -433,6 +442,10 @@ void MainWindow::Private::buildMenus()
         view->addAction(appBar->searchAction());
         view->addSeparator();
     }
+    if (desktop::canStayOnTop()) {
+        onTopAction = stayOnTopAction(q, mainWindow);
+        view->addAction(onTopAction);
+    }
     view->addAction(action(MainWindow::tr("Full Screen"), QKeySequence::FullScreen,
                            [this] { q->setWindowState(q->windowState() ^ Qt::WindowFullScreen); }));
     addMacWindowMenu(q);
@@ -487,6 +500,53 @@ void MainWindow::Private::showToolbar(bool visible)
             bar->setVisible(visible);
     }
     saveSoon.start();
+}
+
+QAction *MainWindow::Private::stayOnTopAction(QWidget *window, const QString &name)
+{
+    auto *action =
+        new QAction(icons::icon(icons::Icon::Pin), MainWindow::tr("Stay on Top"), window);
+    action->setObjectName(QStringLiteral("stayOnTop"));
+    action->setIconVisibleInMenu(false);
+    action->setToolTip(MainWindow::tr("Keep this window above those of the other programs"));
+    action->setCheckable(true);
+    action->setChecked(state.onTop.contains(name));
+    connect(action, &QAction::triggered, q, [this, name](bool isOn) {
+        state.onTop.removeAll(name);
+        if (isOn)
+            state.onTop << name;
+        applyOnTop();
+        saveSoon.start();
+    });
+    return action;
+}
+
+// A dialog goes with its window. A window without one, such as the details of a session, goes with
+// any that stays on top: it would open under that one.
+bool MainWindow::Private::belongsOnTop(const QWidget *window) const
+{
+    if (window == q)
+        return state.onTop.contains(mainWindow);
+    for (const auto &[id, detached] : windows) {
+        if (window == detached.window)
+            return state.onTop.contains(windowOf(id));
+    }
+    if (const QWidget *parent = window->parentWidget())
+        return belongsOnTop(parent->window());
+    return (q->isVisible() && state.onTop.contains(mainWindow)) ||
+           std::ranges::any_of(windows, [this](const auto &each) {
+               return each.second.window->isVisible() && state.onTop.contains(windowOf(each.first));
+           });
+}
+
+void MainWindow::Private::applyOnTop()
+{
+    const QWidgetList all = QApplication::topLevelWidgets();
+    for (QWidget *window : all) {
+        const Qt::WindowType type = window->windowType();
+        if (window->isVisible() && (type == Qt::Window || type == Qt::Dialog))
+            desktop::setStaysOnTop(window, belongsOnTop(window));
+    }
 }
 
 // Makes the page of a tab when it is first shown.
@@ -675,6 +735,7 @@ MainWindow::MainWindow(const AppPaths &paths, const PanelRegistry &registry, Col
 
 MainWindow::~MainWindow()
 {
+    qApp->removeEventFilter(this); // the windows below hide as they go
     // The pages use the store and the editor, and the children of this window outlive both.
     for (const auto &[id, detached] : d->windows)
         delete detached.window;
@@ -936,6 +997,8 @@ void MainWindow::detach(const QString &id)
         bar->setVisible(d->state.toolbar);
         connect(bar, &AppToolBar::showRequested, this, [this] { d->showToolbar(true); });
     }
+    if (desktop::canStayOnTop())
+        window->addStayOnTop(d->stayOnTopAction(window, windowOf(id)));
     Private::Detached &detached = d->windows[id];
     detached = {window, d->keep(window, windowOf(id))};
     connect(window, &DetachedWindow::duplicateRequested, this, [this](const QString &original) {
@@ -1100,6 +1163,11 @@ bool MainWindow::eventFilter(QObject *watched, QEvent *event)
         save();
         d->ending = true;
     }
+    // Any window that comes or goes: it, or the ones without a window of their own, may change.
+    if ((event->type() == QEvent::Show || event->type() == QEvent::Hide) && !event->spontaneous() &&
+        !d->state.onTop.isEmpty() && watched->isWidgetType() &&
+        static_cast<QWidget *>(watched)->isWindow())
+        d->applyOnTop();
     return QMainWindow::eventFilter(watched, event);
 }
 

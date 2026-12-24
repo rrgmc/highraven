@@ -215,6 +215,21 @@ void bringToCurrentDesktop(QWidget *window)
 
 void followToCurrentSpace(QWidget * /*window*/) {}
 
+void changeStaysOnTop(QWidget *window, bool isOnTop)
+{
+    // The offscreen platform of the tests has no real window behind winId().
+    if (QGuiApplication::platformName() != QLatin1String("windows"))
+        return;
+    // The dialogs that the window owns go with it.
+    SetWindowPos(reinterpret_cast<HWND>(window->winId()), isOnTop ? HWND_TOPMOST : HWND_NOTOPMOST,
+                 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+}
+
+bool canStayOnTop()
+{
+    return true;
+}
+
 bool isInFront()
 {
     if (QGuiApplication::platformName() != QLatin1String("windows"))

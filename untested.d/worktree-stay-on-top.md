@@ -1,0 +1,2 @@
+- windows: `changeStaysOnTop()` in `Desktop_windows.cpp` was never compiled. Look at `tst_mainwindow` and `tst_sessionwindows`.
+- manual: on Windows, pin the main window: it stays above other programs without a flicker, and its dialogs and the details of a session open over it.

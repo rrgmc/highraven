@@ -2,12 +2,33 @@
 // Copyright (c) 2026 Rangel Reale, MIT license: licenses/rrapps.txt
 #include "platform/gui/Desktop.h"
 
+#include <QVariant>
 #include <QWidget>
 
 #include <algorithm>
 
 namespace highraven::desktop
 {
+
+namespace
+{
+
+constexpr char onTopProperty[] = "highraven_staysOnTop";
+
+} // namespace
+
+void setStaysOnTop(QWidget *window, bool isOnTop)
+{
+    if (staysOnTop(window) == isOnTop)
+        return;
+    window->setProperty(onTopProperty, isOnTop);
+    changeStaysOnTop(window, isOnTop);
+}
+
+bool staysOnTop(const QWidget *window)
+{
+    return window->property(onTopProperty).toBool();
+}
 
 void showInFront(QWidget *window)
 {

@@ -1,6 +1,8 @@
 #include "platform/gui/Desktop.h"
 
 #include <QApplication>
+#include <QTimer>
+#include <QWidget>
 
 namespace highraven::desktop
 {
@@ -10,6 +12,24 @@ void install() {}
 void bringToCurrentDesktop(QWidget * /*window*/) {}
 
 void followToCurrentSpace(QWidget * /*window*/) {}
+
+void changeStaysOnTop(QWidget *window, bool isOnTop)
+{
+    if (!canStayOnTop())
+        return;
+    // Later: this hides the window, which may be showing right now.
+    QTimer::singleShot(0, window, [window, isOnTop] {
+        const bool wasVisible = window->isVisible();
+        window->setWindowFlag(Qt::WindowStaysOnTopHint, isOnTop);
+        if (wasVisible)
+            window->show();
+    });
+}
+
+bool canStayOnTop()
+{
+    return !QGuiApplication::platformName().startsWith(QLatin1String("wayland"));
+}
 
 bool isInFront()
 {

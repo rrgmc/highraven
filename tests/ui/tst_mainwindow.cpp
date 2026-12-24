@@ -1,6 +1,7 @@
 #include "FakePanels.h"
 #include "RealPanels.h"
 #include "dialogs/TabList.h"
+#include "platform/gui/Desktop.h"
 #include "support/Wait.h"
 #include "ui/Banner.h"
 #include "ui/MainWindow.h"
@@ -19,6 +20,7 @@
 #include <QAction>
 #include <QCheckBox>
 #include <QContextMenuEvent>
+#include <QDialog>
 #include <QDir>
 #include <QDragEnterEvent>
 #include <QListWidget>
@@ -394,6 +396,57 @@ private slots:
         QTRY_VERIFY(!guard);
     }
 
+    // Each window has its own, which it keeps. What has no window of its own goes with any of them.
+    void stayingOnTop()
+    {
+        if (!desktop::canStayOnTop())
+            QSKIP("This desktop does not let a program do that");
+        start();
+        const QString id = window->store().add(named("Beside", panelCell("a")));
+        window->detach(id);
+        DetachedWindow *other = detachedWindow();
+        const auto pin = [](const QWidget *of) {
+            return of->findChild<QAction *>("stayOnTop", Qt::FindDirectChildrenOnly);
+        };
+        QVERIFY(pin(window.get()) && pin(other));
+        QVERIFY(!desktop::staysOnTop(window.get()) && !desktop::staysOnTop(other));
+
+        QWidget details;
+        details.show();
+        auto dialog = std::make_unique<QDialog>(window.get());
+        dialog->show();
+        pin(other)->trigger();
+        QVERIFY(desktop::staysOnTop(other) && !desktop::staysOnTop(window.get()));
+        QVERIFY(desktop::staysOnTop(&details));      // it would be under the other one
+        QVERIFY(!desktop::staysOnTop(dialog.get())); // it is over its own window anyway
+        pin(window.get())->trigger();
+        QVERIFY(desktop::staysOnTop(dialog.get()));
+        QWidget later;
+        later.show();
+        QVERIFY(desktop::staysOnTop(&later));
+
+        // With the next start, and with the next time that it is detached.
+        dialog.reset();
+        start();
+        other = detachedWindow();
+        QVERIFY(pin(window.get())->isChecked() && desktop::staysOnTop(window.get()));
+        QVERIFY(pin(other)->isChecked() && desktop::staysOnTop(other));
+        window->putBack(id);
+        window->detach(id);
+        other = detachedWindow();
+        QVERIFY(pin(other)->isChecked() && desktop::staysOnTop(other));
+
+        pin(window.get())->trigger();
+        QVERIFY(!desktop::staysOnTop(window.get()) && desktop::staysOnTop(&details));
+        // While the one on top is hidden, nothing has to be over it.
+        other->hide();
+        QVERIFY(!desktop::staysOnTop(&details));
+        other->show();
+        QVERIFY(desktop::staysOnTop(&details));
+        pin(other)->trigger();
+        QVERIFY(!desktop::staysOnTop(other) && !desktop::staysOnTop(&details));
+    }
+
     void deleting()
     {
         start();
@@ -577,7 +630,7 @@ private:
     static DetachedWindow *detachedWindow()
     {
         for (QWidget *widget : QApplication::topLevelWidgets()) {
-            if (auto *window = qobject_cast<DetachedWindow *>(widget))
+            if (auto *window = qobject_cast<DetachedWindow *>(widget); window && window->page())
                 return window;
         }
         return nullptr;

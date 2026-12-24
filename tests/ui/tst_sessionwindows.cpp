@@ -946,6 +946,9 @@ private slots:
             auto *row = top->window()->findChild<QToolBar *>("toolRow");
             QVERIFY(row && row->isVisible());
             QTRY_VERIFY(top->geometry().bottom() < row->geometry().top());
+            auto *onTop = top->window()->findChild<QAction *>("stayOnTop");
+            QCOMPARE(onTop != nullptr, desktop::canStayOnTop());
+            QVERIFY(!onTop || top->actions().contains(onTop));
         }
 
         other->searchField()->setText("quetzal");

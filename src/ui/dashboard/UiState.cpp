@@ -22,6 +22,7 @@ const QString DetachedKey = QStringLiteral("detached");
 const QString CurrentKey = QStringLiteral("current");
 const QString ToolbarKey = QStringLiteral("toolbar");
 const QString FoldsBranchesKey = QStringLiteral("foldsBranches");
+const QString OnTopKey = QStringLiteral("onTop");
 const QString WindowsKey = QStringLiteral("windows");
 const QString LastKey = QStringLiteral("last"); // the setup a window was saved for last
 const QString SetupsKey = QStringLiteral("setups");
@@ -57,6 +58,7 @@ bool UiState::load()
     current = json.take(CurrentKey).toString();
     toolbar = json.take(ToolbarKey).toBool(true);
     foldsBranches = json.take(FoldsBranchesKey).toBool();
+    onTop = strings(json.take(OnTopKey));
     m_windows = json.take(WindowsKey).toObject();
     json.remove(VersionKey);
     m_extra = json;
@@ -74,6 +76,7 @@ bool UiState::save(QString *error) const
     json.insert(CurrentKey, current);
     json.insert(ToolbarKey, toolbar);
     json.insert(FoldsBranchesKey, foldsBranches);
+    json.insert(OnTopKey, QJsonArray::fromStringList(onTop));
     json.insert(WindowsKey, m_windows);
     const QByteArray data = QJsonDocument(json).toJson();
     QSaveFile file(m_file);
@@ -115,6 +118,7 @@ void UiState::setPlace(const QString &window, const QString &setup, const Window
 void UiState::forget(const QString &window)
 {
     m_windows.remove(window);
+    onTop.removeAll(window);
 }
 
 } // namespace highraven
