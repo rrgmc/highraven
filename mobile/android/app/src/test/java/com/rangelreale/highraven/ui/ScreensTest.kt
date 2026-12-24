@@ -39,6 +39,7 @@ import com.rangelreale.highraven.meaning.ListLook
 import com.rangelreale.highraven.meaning.Session
 import com.rangelreale.highraven.meaning.SessionHistory
 import com.rangelreale.highraven.meaning.SessionListSettings
+import com.rangelreale.highraven.meaning.SessionLook
 import com.rangelreale.highraven.meaning.SessionState
 import com.rangelreale.highraven.meaning.SymbolChoice
 import com.rangelreale.highraven.meaning.SymbolLook
@@ -149,7 +150,7 @@ class ScreensTest {
     /** As in a list with these settings. */
     @Composable
     private fun SessionRow(session: Session, settings: SessionListSettings, now: Instant, onOpen: () -> Unit) =
-        SessionRow(session, ListLook(lookOfSwitches(settings, LocalSymbolLook.current), settings.group), now, onOpen)
+        SessionRow(session, ListLook(lookOfSwitches(settings, SymbolLook()), settings.group), now, onOpen)
 
     @Test
     fun aRowSaysWhyItFailedWhateverItsViewLeavesOut() {
@@ -278,21 +279,19 @@ class ScreensTest {
     @Test
     fun thePillsAreOnTheFirstLineOnlyWhereTheyFit() {
         var machine by mutableStateOf("laptop")
-        var look by mutableStateOf(SymbolLook(state = true))
+        var look by mutableStateOf(SessionLook(state = SessionLook.Mark.Symbol))
         show {
-            CompositionLocalProvider(LocalSymbolLook provides look) {
-                SessionRow(
-                    session("""{"id": "claude:1", "title": "One", "state": "working", "machine": "$machine", "account": "work"}"""),
-                    SessionListSettings(), Instant.EPOCH, {},
-                )
-            }
+            SessionRow(
+                session("""{"id": "claude:1", "title": "One", "state": "working", "machine": "$machine", "account": "work"}"""),
+                ListLook(look), Instant.EPOCH, {},
+            )
         }
         fun isAboveTheTitle(): Boolean {
             val pill = compose.onNodeWithContentDescription("Machine: $machine", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
             return pill.bottom <= text("One").fetchSemanticsNode().boundsInRoot.top
         }
         assertTrue(isAboveTheTitle())
-        look = SymbolLook()
+        look = SessionLook()
         assertTrue("beside a label too", isAboveTheTitle())
         machine = "a machine with quite a long name in the office"
         assertFalse(isAboveTheTitle())
@@ -355,13 +354,8 @@ class ScreensTest {
              "status_after_work": {"kind": "pr_blocked", "reason": "conflict"}}
             """,
         )
-        var inAll by mutableStateOf(SymbolLook())
-        var own by mutableStateOf(SymbolChoice())
-        show {
-            CompositionLocalProvider(LocalSymbolLook provides inAll) {
-                Column { for (one in listOf(merged, working)) SessionRow(one, SessionListSettings(symbols = own), Instant.EPOCH, {}) }
-            }
-        }
+        var look by mutableStateOf(SessionLook())
+        show { Column { for (one in listOf(merged, working)) SessionRow(one, ListLook(look), Instant.EPOCH, {}) } }
         fun check(vararg labels: String) {
             val symbols = mapOf("Merged" to "Merged", "Working" to "Working", "PR blocked" to "Beside that: PR blocked")
             for ((label, spoken) in symbols) {
@@ -370,22 +364,10 @@ class ScreensTest {
             }
         }
         check("Merged", "Working", "PR blocked")
-        inAll = SymbolLook(state = true)
+        look = SessionLook(state = SessionLook.Mark.Symbol)
         check("Merged", "PR blocked")
-        own = SymbolChoice(status = true)
+        look = look.copy(status = SessionLook.Mark.Symbol)
         check()
-        own = SymbolChoice(state = false)
-        check("Merged", "Working", "PR blocked")
-    }
-
-    @Test
-    fun theSymbolsOfTheWholeAppHaveASwitchEach() {
-        var look by mutableStateOf(SymbolLook())
-        show { SymbolsPage(look, { how -> look = how(look) }, {}) }
-        text("state as a coloured circle").performClick()
-        assertEquals(SymbolLook(state = true), look)
-        text("status as a coloured square").performClick()
-        assertEquals(SymbolLook(state = true, status = true), look)
     }
 
     @Test

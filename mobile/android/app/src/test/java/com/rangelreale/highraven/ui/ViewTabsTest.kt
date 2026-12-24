@@ -18,11 +18,13 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
-import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
@@ -40,18 +42,21 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToIndex
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
 import com.rangelreale.highraven.R
 import com.rangelreale.highraven.live.BoardState
 import com.rangelreale.highraven.live.SampleBoard
+import com.rangelreale.highraven.live.busy
 import com.rangelreale.highraven.meaning.GroupLevel
 import com.rangelreale.highraven.meaning.Session
 import com.rangelreale.highraven.meaning.SessionFilter
 import com.rangelreale.highraven.meaning.SessionListSettings
+import com.rangelreale.highraven.meaning.SessionLayouts
+import com.rangelreale.highraven.meaning.SessionLook
 import com.rangelreale.highraven.meaning.SessionOrder
-import com.rangelreale.highraven.meaning.SymbolChoice
 import com.rangelreale.highraven.meaning.View
 import com.rangelreale.highraven.meaning.Views
 import com.rangelreale.highraven.meaning.jsonObjectOf
@@ -61,6 +66,7 @@ import kotlinx.coroutines.delay
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -81,10 +87,12 @@ class ViewTabsTest {
     private val restoration = StateRestorationTester(compose)
     private lateinit var look: Look
 
-    private fun show(types: ViewTypes = viewTypesOf(sample), vararg more: View) {
+    private var timesLayoutsOpened = 0
+
+    private fun show(types: ViewTypes = viewTypesOf(sample), layouts: SessionLayouts = SessionLayouts(), vararg more: View) {
         views = views.copy(views = views.views + more)
         restoration.setContent {
-            CompositionLocalProvider(LocalClock provides { SampleBoard.now }) {
+            CompositionLocalProvider(LocalClock provides { SampleBoard.now }, LocalLayouts provides ShownLayouts(layouts) { timesLayoutsOpened++ }) {
                 HighRavenTheme {
                     // The app has read none of its files yet as it starts, also when it comes back.
                     var hasRead by remember { mutableStateOf(false) }
@@ -200,7 +208,7 @@ class ViewTabsTest {
     fun aTabSaysWhatCanBeDoneWithIt() {
         show(more = arrayOf(flat("b", "Flat"), flat("c", "Third")))
         assertEquals(
-            setOf("Rename…", "Move right", "Duplicate", "Delete…", "Filter and groups"),
+            setOf("Rename…", "Move right", "Duplicate", "Delete…", "Session layout…", "Filter and groups"),
             tab("By project").can().keys,
         )
         assertEquals("Rename, move, duplicate or delete", tab("Flat").fetchSemanticsNode().config[SemanticsActions.OnLongClick].label)
@@ -343,7 +351,7 @@ class ViewTabsTest {
     }
 
     @Test
-    fun theGroupsTheOrderAndTheSwitchesAreThoseOfTheDesktop() {
+    fun theGroupsAndTheOrderAreThoseOfTheDesktop() {
         show()
         openForm()
         formTab("View").performClick()
@@ -368,26 +376,71 @@ class ViewTabsTest {
         compose.onAllNodesWithText("Direction").assertCountEquals(0)
         row("Needs input first").assertIsOn().performClick()
         assertEquals(false to SessionOrder.Finish, settings(0).needsInputFirst to settings(0).order)
+    }
 
-        choose("Agent state as", "Coloured circle")
-        choose("Work status as", "Label")
-        assertEquals(SymbolChoice(state = true, status = false), settings(0).symbols)
-        choose("Agent state as", "As in the whole app (Label)")
-        assertEquals(SymbolChoice(status = false), settings(0).symbols)
+    private val layouts = SessionLayouts().added("mine", "Mine", SessionLook(summary = false))
 
-        val switches = listOf<Pair<String, (SessionListSettings) -> Boolean>>(
-            "Show the progress of sessions" to { it.tasks },
-            "Show summaries" to { it.summaries },
-            "Show repositories and branches" to { it.repositories },
-            "Show pull requests and checks" to { it.pulls },
-            "Show the context size" to { it.context },
-            "Show the last activity" to { it.times },
-        )
-        for ((name, of) in switches) {
-            val was = of(settings(0))
-            row(name).run { if (was) assertIsOn() else assertIsOff() }.performClick()
-            assertEquals(name, !was, of(settings(0)))
-        }
+    /** It has one row in place of the switches of before, whose values stay for an older version. */
+    @Test
+    fun aViewChoosesItsLayoutInItsForm() {
+        views = Views(listOf(flat("a", "All", SessionListSettings(summaries = false))))
+        show(layouts = layouts)
+        openForm()
+        formTab("View").performClick()
+        compose.onAllNodesWithText("Show summaries").assertCountEquals(0)
+        fun hasSample(text: String, isThere: Boolean = true) =
+            compose.onAllNodes(hasText(text, substring = true)).assertCountEquals(if (isThere) 1 else 0)
+        compose.onNodeWithText("Preview, with invented sessions").performScrollTo().assertIsDisplayed()
+        hasSample("All seven repositories have the new rates now.")
+        // Nothing in the preview can be tapped.
+        compose.onNode(hasText("Read the new tax rates")).assertHasNoClickAction()
+
+        row("Layout").assert(hasText("Default (Full)"))
+        choose("Layout", "Mine")
+        assertEquals("mine", settings(0).layout)
+        assertEquals(false, settings(0).summaries)
+        row("Layout").assert(hasText("Mine"))
+        hasSample("All seven repositories have the new rates now.", isThere = false)
+        choose("Layout", "Default (Full)")
+        assertEquals("", settings(0).layout)
+        assertFalse("layout" in views.views[0].settings)
+        row("Edit layouts…").performClick()
+        assertEquals(1, timesLayoutsOpened)
+    }
+
+    @Test
+    fun theMenuOfATabHasTheLayoutToo() {
+        val gone = SessionListSettings(group = emptyList(), layout = "gone")
+        views = Views(listOf(flat("a", "All", gone), View("f", "Activity", View.ACTIVITY)))
+        show(layouts = layouts.withDefault("calm"))
+        menu("All", "Session layout…")
+        // One whose layout is gone follows the default.
+        inDialog("Default (Calm)").assertIsSelected()
+        inDialog("Pull requests").assertIsNotSelected().performClick()
+        assertEquals("pull_requests", settings(0).layout)
+        compose.onAllNodes(isDialog()).assertCountEquals(0)
+        val choose = tab("All").can().getValue("Session layout…")
+        compose.runOnIdle { choose() }
+        inDialog("Pull requests").assertIsSelected()
+        inDialog("Cancel").performClick()
+        assertEquals("pull_requests", settings(0).layout)
+        assertFalse("Session layout…" in tab("Activity").can())
+    }
+
+    /** From the layout of the view down to the row. */
+    @Test
+    fun aListLooksAsItsLayoutSays() {
+        board = SampleBoard.busy
+        views = Views(listOf(flat("a", "All", SessionListSettings(group = emptyList(), summaries = false)), flat("b", "Mine", SessionListSettings(group = emptyList(), layout = "mine"))))
+        show(layouts = layouts)
+        val summary = "Each order has its invoice as a PDF"
+        fun scroll() = compose.onNode(hasScrollToNodeAction() and hasAnyAncestor(hasScrollToNodeAction())).performScrollToNode(hasText("Send invoices as PDF", substring = true))
+        scroll()
+        compose.onNodeWithText(summary, substring = true, useUnmergedTree = true).assertExists()
+        tab("Mine").performClick()
+        compose.waitForIdle()
+        scroll()
+        compose.onNodeWithText(summary, substring = true, useUnmergedTree = true).assertDoesNotExist()
     }
 
     @Test

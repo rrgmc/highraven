@@ -11,12 +11,13 @@ import com.rangelreale.highraven.connection.removeThisDevice
 import com.rangelreale.highraven.live.LiveBoard
 import com.rangelreale.highraven.meaning.Fingerprint
 import com.rangelreale.highraven.notices.Notices
-import com.rangelreale.highraven.store.AppSettings
 import com.rangelreale.highraven.store.CollectorList
 import com.rangelreale.highraven.store.KeystoreKeys
 import com.rangelreale.highraven.store.LastCopies
+import com.rangelreale.highraven.store.LayoutList
 import com.rangelreale.highraven.store.TokenSeal
 import com.rangelreale.highraven.store.ViewList
+import com.rangelreale.highraven.store.loadViews
 import com.rangelreale.highraven.system.AgentNotices
 import com.rangelreale.highraven.system.LocalNetwork
 import com.rangelreale.highraven.system.hasNetwork
@@ -62,7 +63,7 @@ class HighRaven : Application() {
         private set
     lateinit var views: ViewList
         private set
-    lateinit var settings: AppSettings
+    lateinit var layouts: LayoutList
         private set
     lateinit var updates: Updates
         private set
@@ -94,15 +95,14 @@ class HighRaven : Application() {
             // Who has paired before has an app of their own by now, so a new tab would be in their way.
             if (folder.resolve("collectors.json").exists()) null else ViewList.activityView(getString(R.string.type_activity))
         }
-        settings = AppSettings(folder.resolve("settings.json"))
+        // Of an older version, which had the symbols of every list there.
+        val settings = folder.resolve("settings.json")
+        layouts = LayoutList(folder.resolve("layouts.json")) { !folder.resolve("views.json").exists() && !settings.exists() }
         val version = packageManager.getPackageInfo(packageName, 0).versionName ?: Updates.UNVERSIONED
         updates = Updates(scope, folder.resolve("updates.json"), version, fetch = ManifestSource(version)::fetch)
         session = SessionDesk(scope, board)
         marks = SessionMarks(scope, board, session::tryAgain)
-        scope.launch {
-            settings.load() // first, so that no view shows without them
-            views.load()
-        }
+        scope.launch { loadViews(settings, layouts, views) }
         scope.launch {
             collectors.load()
             withContext(Dispatchers.IO) { copies.sweep() }

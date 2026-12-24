@@ -43,7 +43,7 @@ internal fun UpdatesPage(
 ) = Page(stringResource(R.string.updates), onBack, messages) { modifier ->
     Reading(modifier) {
         Explanation(stringResource(R.string.updates_have, state.current))
-        SwitchRow(stringResource(R.string.updates_check), state.isOn, onChange)
+        SwitchRow(stringResource(R.string.updates_check), state.isOn, onChange = onChange)
         Explanation(stringResource(R.string.updates_text))
         OutlinedButton(onClick = onCheck, enabled = state.answer != Answer.Asking) { Text(stringResource(R.string.updates_now)) }
         val answer = when (state.answer) {
