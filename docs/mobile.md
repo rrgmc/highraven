@@ -487,6 +487,11 @@ Done when every shared case passes; when Now and "By project" show on the iPad w
    - **What an entry opens** needs only the session's ID. The details say when the collector does not know the session any more.
 10. **Board,** with its setting that keeps the screen on. Then an hour each with the board open and still, with the board open and sessions changing, and with the screen on without the app, for the charge that each costs. When the app costs much more than the screen alone, that is fixed before V4 is done. At the end, the release gets the app: what pull request 207 added comes back, with a changelog entry for all that the app can do. `update-assets` in `release.yml` then also needs the line `ios highraven-[0-9]*-ios-unsigned.ipa`, or no installed app tells of a [newer version](#updates).
 
+    **The layout is built** (December 2026): [as described above](#tablet-board), in `UI/BoardLayout.swift`, with its columns in `BoardChoice` in `Core`. Left are the three hours of measuring and the return to the release.
+    - **How much it draws** was counted in the simulator, with three columns and 600 sessions. In a minute without a change nothing was drawn, but for the times once a minute. With two changes a second, each one drew the row of its session in the columns that show it, and none when it was off the screen. `BoardLayoutTests` keeps it so.
+    - **A row compares what it shows** (`Equatable`), or each change would draw every row of every column. [The first seconds of a process are different](platforms.md#ios).
+    - **Not tried on a real iPad yet,** and so not with iPadOS 17.
+
 Done when every setting of a desktop panel, of each type, gives the same list on the iPad, and when what the board costs is written in [platforms.md](platforms.md#ios).
 
 #### On the iPad
