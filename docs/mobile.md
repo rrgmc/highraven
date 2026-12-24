@@ -276,7 +276,7 @@ On Android, with the background service on. No app can draw on its own icon ther
 - **What a pull request needs does not count.** Whether a channel counts is fixed when it is made, so the one of the pull requests has a new ID after 1.3.1, and takes over what the user had set.
 - **The lasting notification says the number too:** "2 sessions need input".
 - **It stays as it is while the collector does not answer,** and with one of 1.3.1 or before, which does not send `waiting`, each notification counts as one.
-- That Samsung's launcher counts like this is still to be checked on a phone.
+- **Samsung's launcher counts like this,** [seen on a phone](platforms.md#android). A question of a collector that the app showed before stays in the number until its notification goes.
 
 ### ntfy
 
