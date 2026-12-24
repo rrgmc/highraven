@@ -18,6 +18,7 @@ import com.rangelreale.highraven.meaning.SessionState
 import com.rangelreale.highraven.meaning.SessionStatus
 import com.rangelreale.highraven.meaning.StatusKind
 import com.rangelreale.highraven.meaning.TagStatus
+import com.rangelreale.highraven.meaning.isLeftOut
 import com.rangelreale.highraven.meaning.isRunning
 
 /**
@@ -76,7 +77,9 @@ internal fun toneOf(kind: StatusKind): Tone = when (kind) {
 
 /** Of its status, or of its state where the status has several. */
 internal fun toneOf(session: Session): Tone = when (session.status.kind) {
-    StatusKind.NeedsYou, StatusKind.Working -> toneOf(session.state)
+    // One whose level leaves out what it waits for is not to stand out.
+    StatusKind.NeedsYou -> if (session.isLeftOut) Tone.Neutral else toneOf(session.state)
+    StatusKind.Working -> toneOf(session.state)
     else -> toneOf(session.status.kind)
 }
 

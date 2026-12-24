@@ -53,6 +53,12 @@ class TextCasesTest(private val case: SharedCase) {
             "asked" to Text("reason", "question") { Texts.asked(it.text("reason"), it.text("question")) },
             "agent" to Text("agent") { Texts.agent(it.text("agent")) },
             "app" to Text("agent") { Texts.app(it.text("agent")) },
+            "lasting" to Text("since", "now") { Texts.lasting(it.time("since"), it.now()) },
+            // A collector says nothing of its list before it is loaded.
+            "level" to Text("attention", "session", "now") {
+                val session = Session.fromJson(it.obj("session"))
+                Texts.attention(AttentionChoices.fromJson(it.obj("attention")), checkNotNull(session.attention), it.now())
+            },
             "counted" to Text("count") { Texts.counted(HoursCount.fromJson(it.obj("count"))) },
         )
 
@@ -63,6 +69,8 @@ class TextCasesTest(private val case: SharedCase) {
         /** A text that is not in the list above fails, by its name. */
         @JvmStatic
         @Parameterized.Parameters(name = "{0}")
-        fun cases() = SharedCases.of("text.json", "text", Written.mapValues { it.value.keys })
+        fun cases() = listOf("text.json", "attention/text.json").flatMap { file ->
+            SharedCases.of(file, "text", Written.mapValues { it.value.keys }, optional = setOf("attention"))
+        }
     }
 }

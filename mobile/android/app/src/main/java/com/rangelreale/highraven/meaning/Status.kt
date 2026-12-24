@@ -92,7 +92,7 @@ data class SessionStatus(
  * How its pull requests or branch stand never counts.
  */
 val Session.dependsOnMe: Boolean
-    get() = !isSetAside && (isStuck && state != SessionState.Ended || status.kind == StatusKind.NeedsYou)
+    get() = !isLeftOut && (isStuck && state != SessionState.Ended || status.kind == StatusKind.NeedsYou)
 
 /** It still waits, and does not count as one that needs me until it asks something new. */
 val Session.isSetAside: Boolean get() = status.kind == StatusKind.SetAside

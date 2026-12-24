@@ -69,7 +69,7 @@ internal fun SessionsView(
     val now = momentOf(state)
     // The minute that goes by moves a session too: a filter can have an age, and an order the time left.
     val newest = remember(state.data, settings, search, now) {
-        sessionListOf(state.sessionsFor(settings), state.data.categories, settings, now, search)
+        sessionListOf(state.sessionsFor(settings), state.data.categories, settings, now, search, state.data.attention)
     }
     val list = rememberLazyListState()
     val isTouched = remember { mutableStateOf(false) }
@@ -78,7 +78,7 @@ internal fun SessionsView(
     val grounds = remember(shown.rows, look, settings.order) { shown.rows.grounds(look, settings.order) }
 
     fun foldAll(isFolded: Boolean) {
-        val all = sessionListOf(state.sessionsFor(settings), state.data.categories, settings.copy(collapsed = emptyList()), now)
+        val all = sessionListOf(state.sessionsFor(settings), state.data.categories, settings.copy(collapsed = emptyList()), now, attention = state.data.attention)
         val paths = all.rows.filterIsInstance<SessionList.GroupRow>().map { it.path }
         onChange { it.withAllCollapsed(if (isFolded) paths else emptyList()) }
     }

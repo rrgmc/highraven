@@ -60,6 +60,24 @@ class SettingsTest {
         assertEquals(Choice.Not, SessionListSettings().archivedChoice)
     }
 
+    /** A view that was saved before the update shows as it did, and one with the new fields keeps them. */
+    @Test
+    fun attentionInAFilterAndInTheGroups() {
+        val old = SessionListSettings.fromJson(json("""{"filter": {"state": {"exclude": ["ended"]}}, "group": ["status"]}"""))
+        val none = SessionFilter.Field()
+        assertEquals(none to none, old.filter.attention to old.filter.switches)
+        assertEquals(setOf("state"), old.toJson().obj("filter").keys)
+
+        val stored = json("""{"filter": {"attention": {"include": ["", "held"]}, "switches": {"exclude": ["endless"]}}, "group": ["attention", "project"]}""")
+        val settings = SessionListSettings.fromJson(stored)
+        assertEquals(listOf("", "held") to listOf("endless"), settings.filter.attention.include to settings.filter.switches.exclude)
+        assertEquals(listOf(GroupLevel.Attention, GroupLevel.Project), settings.group)
+        val written = settings.withCollapsed("attention=held", true).toJson()
+        assertEquals(stored["filter"] to stored["group"], written["filter"] to written["group"])
+        // What the Android and the desktop app send to the collector for the activity is the same text.
+        assertEquals(stored["filter"].toString(), FeedQuery(settings.filter).parameters["filter"])
+    }
+
     /** Folding a group must not take from the view what a newer version put there. */
     @Test
     fun groupsAndOrdersOfANewerVersionAreKeptUntilTheyAreChanged() {

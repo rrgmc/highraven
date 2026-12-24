@@ -1,0 +1,2 @@
+- **Attention on Android:** the app can now set how much a session may disturb you, such as **Priority**, **On Hold** or **Muted**, with **Attention…** in the menu of a session or on its page. **Note…** keeps one line on why, which shows in the session's row. A session can be marked as **Ongoing** there too. Each view can filter by both and group by attention, and the search finds the note. The collector needs this version.
+- On Android, the notification that a session with the level Priority has finished its turn says "Turn finished".

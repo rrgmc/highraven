@@ -107,6 +107,7 @@ object Texts {
             "stuck" -> "Notified: possibly stuck"
             "ci_failed" -> "Notified: CI failed"
             "pr_merged" -> "Notified: merged"
+            "turn_finished" -> "Notified: turn finished"
             else -> "Notified"
         }
         ActivityKind.State -> activityReason(entry).ifEmpty { entry.from?.let { "was ${lowerCase(state(it))}" }.orEmpty() }
@@ -267,6 +268,35 @@ object Texts {
         return if (day.year == today.year) name else "$name ${day.year}"
     }
 
+    /** The name of a level by its ID, where "" is the default one. One that is not in the list goes by its ID. */
+    fun level(choices: AttentionChoices, id: String): String {
+        val known = choices.levels.find { if (id.isEmpty()) it.isDefault else it.id == id }
+        return known?.name.orEmpty().ifEmpty { if (id.isEmpty()) "(no level)" else asWords(id) }
+    }
+
+    fun switchName(choices: AttentionChoices, id: String): String =
+        choices.switchOf(id)?.name.orEmpty().ifEmpty { asWords(id) }
+
+    /** "On Hold for 12 days: waits for the design team" */
+    fun attention(choices: AttentionChoices, attention: SessionAttention, now: Instant): String {
+        val level = listOf(level(choices, attention.level), lasting(attention.since, now)).filter { it.isNotEmpty() }
+        return listOf(level.joinToString(" "), attention.note).filter { it.isNotEmpty() }.joinToString(": ")
+    }
+
+    /** "since just now", "for 1 hour", "for 12 days". Empty when [since] is not known. */
+    fun lasting(since: Instant?, now: Instant): String {
+        if (since == null) return ""
+        // A little in the future is another computer's clock.
+        val seconds = Duration.between(since, now).seconds
+        fun of(count: Long, unit: String) = "for $count $unit${if (count == 1L) "" else "s"}"
+        return when {
+            seconds < MINUTE -> "since just now"
+            seconds < HOUR -> of(seconds / MINUTE, "minute")
+            seconds < DAY -> of(seconds / HOUR, "hour")
+            else -> of(seconds / DAY, "day")
+        }
+    }
+
     /** What a view of the hours counts, as the beginning of "Working, of all sessions together". */
     fun counted(count: HoursCount): String = buildList {
         add(if (count.waiting) "Working and waiting for my answer" else "Working")
@@ -288,6 +318,9 @@ object Texts {
 
     // Kotlin's own does not ask the system for its language.
     private fun lowerCase(text: String) = text.lowercase()
+
+    /** "later_on" as "Later on" */
+    private fun asWords(id: String) = id.replace('_', ' ').let { it.take(1).uppercase() + it.drop(1) }
 
     private fun twoDigits(number: Int) = number.toString().padStart(2, '0')
 

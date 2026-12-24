@@ -63,6 +63,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.rangelreale.highraven.R
 import com.rangelreale.highraven.live.BoardState
+import com.rangelreale.highraven.meaning.AttentionChoices
 import com.rangelreale.highraven.meaning.Categories
 import com.rangelreale.highraven.meaning.Choice
 import com.rangelreale.highraven.meaning.FilterField
@@ -76,6 +77,7 @@ import com.rangelreale.highraven.meaning.choiceOf
 import com.rangelreale.highraven.meaning.filterAges
 import com.rangelreale.highraven.meaning.named
 import com.rangelreale.highraven.meaning.with
+import com.rangelreale.highraven.store.BoardData
 
 // The parts of the forms of every type of view.
 
@@ -108,10 +110,12 @@ internal fun FormTabs(tabs: List<FormTab>, modifier: Modifier = Modifier) = Colu
     key(current) { Reading(Modifier.weight(1f), tabs[current].content) }
 }
 
+private val HOW = listOf(FilterField.State, FilterField.Status, FilterField.Attention, FilterField.Switches)
+
 /** The fields of the filter in two tabs: how things go, and where. */
 private enum class FilterPart(@param:StringRes val title: Int, val fields: List<FilterField>) {
-    State(R.string.form_state, listOf(FilterField.State, FilterField.Status)),
-    Place(R.string.form_place, FilterField.entries - listOf(FilterField.State, FilterField.Status)),
+    State(R.string.form_state, HOW),
+    Place(R.string.form_place, FilterField.entries - HOW),
     ;
 
     fun isSetIn(filter: SessionFilter): Boolean =
@@ -134,7 +138,7 @@ internal fun filterTabs(
 ): List<FormTab> {
     // As they were when it opened, or when they were loaded: no button moves under the finger.
     val values = remember(state.isLive, state.data.archived != null) {
-        FilterValues.from(state.data.sessions + state.data.archived.orEmpty(), state.data.categories)
+        FilterValues.from(state.data.sessions + state.data.archived.orEmpty(), state.data.categories, state.data.attention)
     }
     // One that only the filter had does not go with the tap that lets go of it.
     val seen = remember { FilterField.entries.associateWith { mutableSetOf<String>() } }
@@ -146,7 +150,7 @@ internal fun filterTabs(
                 SmallText(stringResource(R.string.form_filter_hint), maxLines = Int.MAX_VALUE)
                 for (field in part.fields) {
                     if (values.offers(field, filter)) {
-                        Values(field, values.of(field, filter, seen.getValue(field)), filter, state.data.categories, { value ->
+                        Values(field, values.of(field, filter, seen.getValue(field)), filter, state.data, { value ->
                             onChange { it.with(field, value, it.choiceOf(field, value).next) }
                         }) {
                             if (field == FilterField.State && archived != null) {
@@ -178,7 +182,7 @@ private fun Values(
     field: FilterField,
     values: List<FilterValue>,
     filter: SessionFilter,
-    categories: Categories,
+    data: BoardData,
     onTap: (String) -> Unit,
     more: @Composable () -> Unit,
 ) {
@@ -191,7 +195,7 @@ private fun Values(
     // With large text a chip is higher than what a finger needs, and leaves no room by itself.
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         values.forEach {
-            ValueChip(textOf(field, it.value), dotOf(field, it.value, categories), field == FilterField.Status, filter.choiceOf(field, it.value), it.isGone) { onTap(it.value) }
+            ValueChip(textOf(field, it.value, data.attention), dotOf(field, it.value, data.categories), field == FilterField.Status, filter.choiceOf(field, it.value), it.isGone) { onTap(it.value) }
         }
         more()
     }
@@ -273,6 +277,8 @@ private fun ValueChip(text: String, dot: Color?, isSquare: Boolean, choice: Choi
 private fun nameOf(field: FilterField): Int = when (field) {
     FilterField.State -> R.string.field_state
     FilterField.Status -> R.string.field_status
+    FilterField.Attention -> R.string.field_attention
+    FilterField.Switches -> R.string.field_switches
     FilterField.Category -> R.string.field_category
     FilterField.Project -> R.string.field_project
     FilterField.Machine -> R.string.field_machine
@@ -282,9 +288,11 @@ private fun nameOf(field: FilterField): Int = when (field) {
 
 /** One that only a newer version knows, or that nothing has any more, is written as it is. */
 @Composable
-private fun textOf(field: FilterField, value: String): String = when (field) {
+private fun textOf(field: FilterField, value: String, attention: AttentionChoices): String = when (field) {
     FilterField.State -> named<SessionState>(value)?.let { Texts.state(it) } ?: value
     FilterField.Status -> named<StatusKind>(value)?.let { Texts.status(it) } ?: value
+    FilterField.Attention -> Texts.level(attention, value)
+    FilterField.Switches -> Texts.switchName(attention, value)
     FilterField.Agent -> Texts.agent(value)
     else -> value
 }.ifEmpty {
