@@ -28,6 +28,7 @@ The order of work for the first version of [the design](design.md). Tick a miles
 | [ ] | [M21 Sessions elsewhere](#m21-sessions-elsewhere) | M3, M6; optional, not planned |
 | [ ] | [M22 Keeping the screen on](#m22-keeping-the-screen-on) | M5 |
 | [x] | [M23 Session layouts](#m23-session-layouts) | M6 |
+| [ ] | [M24 Session layouts on phones and tablets](#m24-session-layouts-on-phones-and-tablets) | M12 (V3, V4), M23 |
 
 No milestone is tested on a Linux desktop ([decision](design.md#decisions)): there, code only has to build. The headless collector is tested on Linux, in a container.
 
@@ -714,3 +715,68 @@ Each step brings [the design](design.md#a-sessions-line) up to date, and its tes
 Done when the lists look the same after the update as before it, one change of a layout shows in every list that uses it, and a session with nine branches can take three lines without hiding a question or a conflict.
 
 Decided: the preview shows only invented sessions, with no switch for my own.
+
+## M24 Session layouts on phones and tablets
+
+The Android and iOS apps get [session layouts](design.md#session-layouts) too: named ones, in the desktop's format, which the views of the sessions share. They replace the switches in each view's form and the page **State and status**.
+
+Today a view can only switch parts on or off: the progress, the summary, the repository, the pull requests with their checks, the context size and the last activity. The state and the status can be symbols. The pills have no choice at all, and each view has to be set by itself.
+
+### What a layout says there
+
+The keys and values are [the desktop's](design.md#the-file), with one value more, `one_line`. Some choices do not fit a small screen. A layout keeps them in its file as they were, and its page does not offer them.
+
+| Part | Choices | In **Full** |
+|---|---|---|
+| Agent state, and work status | a label, a symbol, or hidden, for each | labels |
+| Project, account, machine | for each: always, only when the sessions differ in it, as an icon, or hidden | always |
+| Agent | the same; its pill is new in the apps | hidden |
+| Progress | bar and step, only the count, or hidden | bar and step |
+| Summary | shown or hidden | shown |
+| Branches | one line, at most a number of them (1 to 5), or hidden | one line |
+| Pull requests | all, only those with a problem, or hidden | all |
+| Checks | always, unless all passed, or hidden | always |
+| Context size | number, only from 80%, or hidden | number |
+| Last activity | shown or hidden | shown |
+| Rows | the space between them, shading of every other row, and the highlight of the last active session | small, no shading, no highlight |
+
+- **One line** is the line of today: one repository with one pull request, and "+2" for the others. It is saved as `"repositories": "one_line"`, which the desktop does not know and shows as in its Full.
+- **With "at most",** those with a problem come first, and the last line says how many more there are, as on the desktop.
+- **Not offered:** the place of the title, which always has a line of its own; the working time, which is in the details; the bar of the context size; and all branches, as one session could then fill the screen.
+- **Always there,** as on the desktop: the title, a question that waits for me, why a session failed, the badges such as "possibly stuck", and the coloured edge of a row. The apps do not read yet why a session failed, so that comes first.
+- **A symbol, an icon and what is hidden** have no tooltip here. TalkBack and VoiceOver say the full name of a symbol or an icon, and the details have everything.
+- **Without the state and the status,** what is left of the first line stays there. When nothing is left, the line goes.
+- **A tablet** has the same choices, as its columns are about as wide as a phone.
+
+### Layouts and views
+
+- **Built-in layouts** are the desktop's four, with the same IDs, names and purposes: **Full**, **Compact**, **Calm** and **Pull requests**. Their values suit a small screen. Full looks as the row did before this milestone, so it differs from the desktop's. The values of the other three are decided on pictures, in step 4.
+- **One layout is the default,** at first Full. A view that has chosen none follows it, and so does one whose layout is gone.
+- **A view chooses its layout** in its form, where one row **Layout** takes the place of the switches, and in the menu of its tab.
+- **The page Session layouts** takes the place of **State and status** in the settings. It adds, duplicates, renames and deletes layouts, and sets the default. Deleting asks first.
+- **A layout has a page of its own,** with its name, a preview and every choice. The preview stays at the top, in about a third of the height, and the choices scroll below it. In a wide window of the iPad they are side by side. With large text, or on a phone held sideways, the preview scrolls with the choices.
+- **The preview** has the rows of the real list, drawn by the same code, with invented sessions alone: one that asks something, one at work with a list of tasks, one with many branches and a conflict, and one that failed.
+- **A change counts at once,** as everywhere in the apps. The page says how many views use the layout. A built-in one cannot be changed, and offers to be duplicated.
+
+### Where they are kept
+
+- **On each device,** in `layouts.json` beside `views.json`, with no sync. A view names its layout under `layout`, as the desktop's lists do.
+- **What was chosen before is converted once.** Each view of the sessions gets a layout that looks the same: Full, or one named after the first view that has it. Equal choices share a layout. The choices of the page **State and status** become the default layout.
+- **The old keys stay** in the views and in the app's settings, unused. An older version still finds them, and keeps `layout`, which it does not know. What is changed there does not come back into the layouts.
+- **A value or a key of a newer version** shows as in Full and is written back. A file that cannot be read, or that a newer version made, is not written over, and the lists then look as in Full.
+- **Not from the desktop.** A layout made for a wide window seldom suits a phone. The collector does not know the layouts, so sending them would need a new request, and a new right for [viewers](mobile.md#what-a-viewer-may-do). If it is wanted later, the first way to try is the file of an exported dashboard, from which the app takes only the layouts.
+
+### Steps
+
+Each step is a pull request. Steps 2 to 6 wait until the desktop has its changes after M23 in `next`, which touch the same format and the same tests: "Hidden" for the state and the status, shading that is on at first, and the archived sessions as a choice in the filter of the state.
+
+1. [ ] **Why a session failed,** in the row and in the details, in both apps: the [`failure`](protocol.md#why-a-turn-failed) of a session. Tests: new cases in `tests/cases/session.json`, and the row.
+2. [ ] **The desktop's names and archived sessions,** in both apps: "Agent state" and "Work status" in place of "State" and "Status", and **Archived** among the states of the filter in place of its switch, with "only the archived ones" (`archived_only`). Tests: new cases in `tests/cases/view.json`, and the form.
+3. [ ] **The rules, without any screen,** in both apps: reading and writing a layout, the conversion of the old switches, when the sessions differ in a field, and which branches show. Tests: a new file in `tests/cases` for what the desktop does in the same way, which the C++ tests run too, and one in `tests/cases/mobile` for the rest.
+4. [ ] **The row from a layout,** in both apps, worked out from the old switches, so that every list looks as before. The agent's pill comes here too. Then the values of Compact, Calm and Pull requests, on pictures. Tests: the row for each choice, pictures from before and after, and how smoothly a long list scrolls.
+5. [ ] **Android:** the file, the conversion, the choice in a view, the page of the layouts and that of one, with the preview. Tests: the conversion of every old choice, a file that is damaged or newer, a round trip with keys of a newer version, the pages, and TalkBack by hand.
+6. [ ] **iOS:** the same, with the wide form on the iPad. Tests: the same, on a phone and an iPad in the simulator, and VoiceOver by hand.
+
+Each step brings [mobile.md](mobile.md#views) up to date.
+
+Done when every view looks the same after the update as before it, one change of a layout shows in every view that uses it, and no layout can hide a question, a failure or its reason.
