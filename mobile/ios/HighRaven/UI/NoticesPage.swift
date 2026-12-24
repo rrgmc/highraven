@@ -51,7 +51,7 @@ struct NoticesPage: View {
             }
             Heading("While High Raven is open")
             Explanation(
-                "Your collector decides what is worth a notification, and when. A question has to wait for a minute "
+                "Your collector decides what is worth a notification, and when. A question has to wait for 15 seconds "
                     + "first, unless its settings say another time. There is one notification for each session, and it "
                     + "goes away once the matter is settled. A tap on it opens the session.")
             Explanation(
