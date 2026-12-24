@@ -135,9 +135,10 @@ Turning the device or resizing the window keeps the view, the selected session a
 
 ### Tablet: browse
 
-Three columns: the views, the list, and the details of the selected session. Where three do not fit, the first one folds away, and a button in the bar shows it. Built on iOS:
+Two columns, the views and the list. The details of a session open over them from the right, as on the [board](#tablet-board). Built on iOS:
 
-- **The width of the window decides,** never the device: three columns from 980 points on, two from 735, and the phone's layout below that. With the largest text sizes it is always the phone's layout, as a column would hold a word or two.
+- **Session details**, under **Collectors**, chooses between **Over the list**, which is the default, and **Beside the list**. Beside it they have a third column that is always there. Where three do not fit, the first one folds away, and a button in the bar shows it. The choice is `details_beside` in `settings.json`, for the whole app on this device. The board and the phone's layout do not change with it.
+- **The width of the window decides,** never the device: browse from 735 points on, and the phone's layout below that. With the details beside the list there are three columns from 980 points on, and two below. With the largest text sizes it is always the phone's layout, as a column would hold a word or two.
 - **Both layouts show the same state,** so the view, the selected session and the row at the top of the list stay when the device is turned or its window changes. A session that is selected in browse is the one whose details are open in the phone's layout, and Back there selects none.
 - **What is folded by hand stays so** until the window gets or loses the room for three columns.
 - **The views are in the first column,** with **Add a view…** below them. A long press on one has its menu, where it moves up and down in place of left and right. It can be dragged to another place too. The filter's button is in the bar of the list.

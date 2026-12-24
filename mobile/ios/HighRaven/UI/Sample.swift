@@ -14,7 +14,7 @@
         case manyViews, form, formPlace, formView, viewLayout, addView, renameView, deleteView, nothingInView
         case activity, activityEmpty, activityOffline, notifications, activityForm
         case hours, hoursUnfolded, hoursYesterday, hoursOffline, hoursForm
-        case details, tests, progress, turnFailed, merged, archived, gone, elsewhere, notThere, bright
+        case details, detailsBeside, tests, progress, turnFailed, merged, archived, gone, elsewhere, notThere, bright
         case archiving, undo, refusedChange, categories, pills, pill, icons
         case notPaired, noAnswer, notAllowed, removed, moved
         case collectors, pair, cameraRefused, offer, connecting, compare, confirmed, localNetwork, failed, paired
@@ -174,6 +174,7 @@
             case .many: shell(SampleBoard.many(600)) { $0.look.view = "by-project" }
             case .live: shell(SampleBoard.many(600)) { Self.keepChanging($0) }
             case .details: details("claude:search")
+            case .detailsBeside: details("claude:search") { $0.setDetailsBeside(true) }
             case .tests: details("claude:tests")
             case .progress: details("claude:links")
             case .turnFailed: details("claude:export")

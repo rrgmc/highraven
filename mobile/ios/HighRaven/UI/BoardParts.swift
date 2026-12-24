@@ -88,9 +88,15 @@ final class BoardParts {
     func changeBoard(_ how: (inout BoardChoice) -> Void) {
         var board = settings.board
         how(&board)
-        if board != settings.board && !settings.change(board: board) {
-            say("The change could not be stored on this device. It lasts until the app ends.")
-        }
+        if board != settings.board && !settings.change(board: board) { sayNotStored() }
+    }
+
+    func setDetailsBeside(_ isBeside: Bool) {
+        if !settings.change(hasDetailsBeside: isBeside) { sayNotStored() }
+    }
+
+    private func sayNotStored() {
+        say("The change could not be stored on this device. It lasts until the app ends.")
     }
 }
 

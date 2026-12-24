@@ -40,8 +40,10 @@ extension WindowTests {
         }
 
         /// Of turning an iPad, or giving it half of the screen.
-        @Test func theOtherLayoutShowsTheSameView() async throws {
+        @Test(arguments: [false, true])
+        func theOtherLayoutShowsTheSameView(_ hasDetailsBeside: Bool) async throws {
             let parts = Sample.now.parts(SampleBoard.busy)
+            parts.setDetailsBeside(hasDetailsBeside)
             parts.look.view = "by-project"
             let target = SessionTarget("claude:search", of: SampleBoard.home.fingerprint)
             parts.open(target)
