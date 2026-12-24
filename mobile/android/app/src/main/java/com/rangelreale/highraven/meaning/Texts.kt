@@ -149,6 +149,37 @@ object Texts {
     fun asked(reason: String, question: String): String =
         if (question.isEmpty() && reason == Needs.PLAN) "Plan to approve" else question
 
+    /** Why the last turn of a session failed. Empty when it did not, and when nothing is known of it. */
+    fun failure(session: Session, now: Instant, zone: ZoneId): String =
+        if (session.state == SessionState.Error) session.failure?.let { failure(it, now, zone) }.orEmpty() else ""
+
+    /** "5-hour limit, resets at 07:00", and "5-hour limit, over since 07:00" afterwards. */
+    private fun failure(failure: Failure, now: Instant, zone: ZoneId): String = when (failure.reason) {
+        Failure.LIMIT -> limit(failure, now, zone)
+        "too_many" -> "Too many requests at once"
+        "sign_in" -> "Its sign-in does not work"
+        "billing" -> "Trouble with the payment"
+        "server" -> "The model's server failed"
+        "model" -> "The model is not available"
+        "too_long" -> "The reply was too long"
+        "refused" -> "The request was refused"
+        else -> ""
+    }
+
+    private fun limit(failure: Failure, now: Instant, zone: ZoneId): String {
+        val name = when (failure.limit) {
+            "five_hours" -> "5-hour limit"
+            "week" -> "Weekly limit"
+            "model_week" -> "Weekly limit of the model"
+            else -> "Usage limit"
+        }
+        val until = failure.until ?: return name
+        if (until <= now) return "$name, over since ${moment(until, now, zone)}"
+        val day = until.atZone(zone).toLocalDate()
+        val on = if (day == now.atZone(zone).toLocalDate()) "" else "on ${shortDay(day)} "
+        return "$name, resets ${on}at ${clock(until, zone)}"
+    }
+
     /** "Claude Code" */
     fun agent(agent: String): String = when (agent) {
         "claude" -> "Claude Code"

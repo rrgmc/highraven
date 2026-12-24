@@ -745,7 +745,7 @@ The keys and values are [the desktop's](design.md#the-file), with one value more
 - **One line** is the line of today: one repository with one pull request, and "+2" for the others. It is saved as `"repositories": "one_line"`, which the desktop does not know and shows as in its Full.
 - **With "at most",** those with a problem come first, and the last line says how many more there are, as on the desktop.
 - **Not offered:** the place of the title, which always has a line of its own; the working time, which is in the details; the bar of the context size; and all branches, as one session could then fill the screen.
-- **Always there,** as on the desktop: the title, a question that waits for me, why a session failed, the badges such as "possibly stuck", and the coloured edge of a row. The apps do not read yet why a session failed, so that comes first.
+- **Always there,** as on the desktop: the title, a question that waits for me, why a session failed, the badges such as "possibly stuck", and the coloured edge of a row.
 - **A symbol, an icon and what is hidden** have no tooltip here. TalkBack and VoiceOver say the full name of a symbol or an icon, and the details have everything.
 - **Without the state and the status,** what is left of the first line stays there. When nothing is left, the line goes.
 - **A tablet** has the same choices, as its columns are about as wide as a phone.
@@ -772,7 +772,7 @@ The keys and values are [the desktop's](design.md#the-file), with one value more
 
 Each step is a pull request. Steps 2 to 6 wait until the desktop has its changes after M23 in `next`, which touch the same format and the same tests: "Hidden" for the state and the status, shading that is on at first, and the archived sessions as a choice in the filter of the state.
 
-1. [ ] **Why a session failed,** in the row and in the details, in both apps: the [`failure`](protocol.md#why-a-turn-failed) of a session. Tests: new cases in `tests/cases/session.json`, and the row.
+1. [x] **Why a session failed,** in the row and in the details, in both apps: the [`failure`](protocol.md#why-a-turn-failed) of a session. Tests: new cases in `tests/cases/session.json`, and the row.
 2. [ ] **The desktop's names and archived sessions,** in both apps: "Agent state" and "Work status" in place of "State" and "Status", and **Archived** among the states of the filter in place of its switch, with "only the archived ones" (`archived_only`). Tests: new cases in `tests/cases/view.json`, and the form.
 3. [ ] **The rules, without any screen,** in both apps: reading and writing a layout, the conversion of the old switches, when the sessions differ in a field, and which branches show. Tests: a new file in `tests/cases` for what the desktop does in the same way, which the C++ tests run too, and one in `tests/cases/mobile` for the rest.
 4. [ ] **The row from a layout,** in both apps, worked out from the old switches, so that every list looks as before. The agent's pill comes here too. Then the values of Compact, Calm and Pull requests, on pictures. Tests: the row for each choice, pictures from before and after, and how smoothly a long list scrolls.

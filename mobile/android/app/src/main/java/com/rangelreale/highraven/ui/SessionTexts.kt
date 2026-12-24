@@ -50,12 +50,15 @@ internal fun categoryText(session: Session): String {
     }
 }
 
-/** What it asks of me. Null when it asks nothing. */
+/** Why its last turn failed: "5-hour limit, resets at 07:00". Empty when it did not, or when that is not known. */
+internal fun failureText(session: Session, now: Instant): String = Texts.failure(session, now, ZoneId.systemDefault())
+
+/** What it asks of me, or why it stopped. Null when it asks nothing. */
 @Composable
-internal fun askText(session: Session): String? {
+internal fun askText(session: Session, now: Instant): String? {
     val needs = session.needs
     return when {
-        session.state == SessionState.Error -> stringResource(R.string.turn_failed)
+        session.state == SessionState.Error -> failureText(session, now).ifEmpty { stringResource(R.string.turn_failed) }
         session.state != SessionState.NeedsInput && !session.asksMeanwhile -> null
         needs == null -> stringResource(R.string.wants_something)
         needs.message.isNotEmpty() && needs.questions > 1 ->

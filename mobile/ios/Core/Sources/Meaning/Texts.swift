@@ -158,6 +158,38 @@ public enum Texts {
         question.isEmpty && reason == Needs.planReason ? "Plan to approve" : question
     }
 
+    /// Why the last turn of a session failed. Empty when it did not, and when nothing is known of it.
+    public static func failure(_ session: Session, now: Instant, in zone: TimeZone) -> String {
+        guard session.state == .error, let failure = session.failure else { return "" }
+        switch failure.reason {
+        case Failure.limitReason: return limit(failure, now: now, in: zone)
+        case "too_many": return "Too many requests at once"
+        case "sign_in": return "Its sign-in does not work"
+        case "billing": return "Trouble with the payment"
+        case "server": return "The model's server failed"
+        case "model": return "The model is not available"
+        case "too_long": return "The reply was too long"
+        case "refused": return "The request was refused"
+        default: return ""
+        }
+    }
+
+    /// "5-hour limit, resets at 07:00", and "5-hour limit, over since 07:00" afterwards.
+    private static func limit(_ failure: Failure, now: Instant, in zone: TimeZone) -> String {
+        let name =
+            switch failure.limit {
+            case "five_hours": "5-hour limit"
+            case "week": "Weekly limit"
+            case "model_week": "Weekly limit of the model"
+            default: "Usage limit"
+            }
+        guard let until = failure.until else { return name }
+        if until <= now { return "\(name), over since \(moment(until, now: now, in: zone))" }
+        let day = LocalDate(until, in: zone)
+        let on = day == LocalDate(now, in: zone) ? "" : "on \(shortDay(day)) "
+        return "\(name), resets \(on)at \(clock(until, in: zone))"
+    }
+
     /// "Claude Code"
     public static func agent(_ agent: String) -> String {
         switch agent {
