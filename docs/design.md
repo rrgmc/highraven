@@ -381,7 +381,7 @@ The lock protects only the layout: a panel's filter, grouping and order can be c
 | **Activity** | the [activity feed](collector.md#activity): starts, turns, summaries, notices and ends | yes | none | newest first |
 | **Notifications** | the last [notices](collector.md#notifications), with their question: what the collector sent, whichever computer showed it, and not what the watcher says by itself | yes | none | newest first |
 | **Hours** | the [hourly digests](collector.md#hours-and-the-digest) with each session's time, and a day picker. Its tab **Time** says what it counts and which sessions an hour lists ([M19](milestones.md#hours-settings)) | yes | by hour | newest first |
-| **Account usage**, planned ([M13](#account-usage)) | how much of each account's plan is used, and when each limit starts again | agent, account | by account | fullest limit first, or by name |
+| [**Account usage**](#account-usage) | how much of each account's plan is used, and when each limit starts again | agent, account | by account | fullest limit first, or by name |
 
 - The session list has a [session layout](#session-layouts), which says how its sessions look and which parts they have. It also has its own switch for archived sessions, and remembers which groups are collapsed.
 - It changes things too: archive, set a category, drag a session to another category group, set a project's default category.
@@ -399,7 +399,7 @@ The lock protects only the layout: a panel's filter, grouping and order can be c
 
 ### Account usage
 
-Planned for [M13](milestones.md#m13-account-usage), not built yet. A panel of its own, to stand beside a session list:
+A panel of its own (`UsagePanel`), to stand beside a session list. The phone apps do not have it yet ([M13](milestones.md#m13-account-usage)).
 
 ```text
 work   Claude Code                  2 sessions · read 4 min ago
@@ -409,13 +409,14 @@ work   Claude Code                  2 sessions · read 4 min ago
 ```
 
 - **An entry for each account:** its name, or its folder and machine while it has none, the agent, how many of its sessions are neither ended nor archived, and the age of the reading.
-- **A line for each limit:** how long it lasts and what it is for, a bar, the percentage, and when it starts again in this computer's zone. A narrow panel leaves out the time first, which is then in the tooltip.
+- **A line for each limit:** how long it lasts and what it is for, a bar, the percentage, and when it starts again in this computer's zone. A narrow panel has only the time ("14:00"), then none, and a shorter bar. The tooltip always has all of it.
 - **From 80% the bar is amber, and from 95% red,** and the percentage is bold then, so that the colour alone says nothing.
 - **What is not known is said in words, without a bar:** "unknown", or "started again at 14:00, not read since".
-- **An old reading** is dimmed, with "read 45 min ago" in place of the usual age.
+- **An old reading,** of more than 30 minutes ago, has its limits dimmed. The heading says how old it is, as always.
 - **An account with a trouble** says it in one line: "No plan with limits", "Claude Code's answer cannot be read" or "No answer".
-- **Its settings:** the filter by agent and account, the order, and a switch for the limits of single models, on at first. The filters of the dashboard and of the toolbar count for the agent and the account alone.
+- **Its settings:** the filter by agent and account, the order, and a switch for the limits of single models, on at first. An account that has only such limits, as with Antigravity, shows them either way. The filters of the dashboard and of the toolbar count for the agent and the account alone.
 - **Nothing to show** says why: the collector is too old, or no reading came yet.
+- **The bar is blue** below 80%. The colours are those that the session lists use for what is at work, what needs attention and what is wrong.
 
 ### A session's line
 

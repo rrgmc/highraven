@@ -96,7 +96,7 @@ Much of what the watcher reads is not documented by the agent: its own tools, it
 
 - **Nothing is guessed and nothing is held up.** The event goes out without it. A list of tasks that cannot be followed any more is taken away, and token counts stay as they were.
 - **A field that may be missing is no change.** Only what is always there, or is there in another form, counts.
-- **It is told, once for each thing and agent:** as a warning in the log, which names the missing field and never what was there instead, in `status`, and in the tray's menu. The session says it too, in `unreadable`, for its [details window](design.md#session-details). The tray's icon stays as it is, since all else works.
+- **It is told, once for each thing and agent:** as a warning in the log, which names the missing field and never what was there instead, in `status`, and in the tray's menu. The session says it too, in `unreadable`, for its [details window](design.md#session-details). An answer about an [account's usage](#account-usage) belongs to no session: the panel says that it cannot be read. The tray's icon stays as it is, since all else works.
 - **It goes away by itself** with the next one that can be read.
 
 A whole transcript with no reply in it, after a turn that ended, counts as one whose lines have changed. A hook without its event's name or its session's ID makes no event, and is told as well.

@@ -501,7 +501,7 @@ How the pill of one agent, project, machine or account looks ([pills.md](pills.m
 
 ### Account usage
 
-The watchers send these to the collector. No panel shows them yet ([M13](milestones.md#m13-account-usage)). A **reading** is what an agent said once of one account's plan. It belongs to an account and not to a session, so it is no event: it is not in the log, and it changes no state.
+The watchers send these to the collector, and the [Account usage panel](design.md#account-usage) shows them. A **reading** is what an agent said once of one account's plan. It belongs to an account and not to a session, so it is no event: it is not in the log, and it changes no state.
 
 ```jsonc
 {
