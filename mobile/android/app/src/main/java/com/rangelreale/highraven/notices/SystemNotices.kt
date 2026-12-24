@@ -17,10 +17,6 @@ import com.rangelreale.highraven.meaning.Notice
 import com.rangelreale.highraven.meaning.Texts
 import java.time.Instant
 import java.time.ZoneId
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.update
 
 /** Whether this app may show notifications. */
 enum class NoticePermission { Allowed, CanAsk, Refused }
@@ -35,13 +31,6 @@ fun noticePermission(isAllowed: Boolean, wasRefused: Boolean, mayExplain: Boolea
 /** The notifications as Android has them. From any thread. */
 class SystemNotices(private val context: Context) {
     private val manager = context.getSystemService(NotificationManager::class.java)
-
-    private val change = MutableStateFlow(0)
-
-    /** Another value each time that other notifications may show than before. */
-    val changes: StateFlow<Int> = change.asStateFlow()
-
-    fun lookAgain() = change.update { it + 1 }
 
     /** Also after a change of the language, which gives them their new names. */
     fun makeChannels() {
@@ -67,12 +56,14 @@ class SystemNotices(private val context: Context) {
             listOf(
                 channel(WAITS, R.string.channel_waits, R.string.channel_waits_about, NotificationManager.IMPORTANCE_HIGH),
                 pulls(),
-                channel(COUNT, R.string.channel_count, R.string.channel_count_about, NotificationManager.IMPORTANCE_LOW),
+                channel(LOST, R.string.channel_lost, R.string.channel_lost_about, NotificationManager.IMPORTANCE_LOW)
+                    .apply { setShowBadge(false) },
                 channel(SERVICE, R.string.channel_service, R.string.channel_service_about, NotificationManager.IMPORTANCE_LOW)
                     .apply { setShowBadge(false) },
             ),
         )
         manager.deleteNotificationChannel(OLD_PULLS)
+        manager.deleteNotificationChannel(OLD_COUNT)
     }
 
     fun mayShow(): Boolean = manager.areNotificationsEnabled()
@@ -94,7 +85,6 @@ class SystemNotices(private val context: Context) {
             .setShowWhen(true)
             .setAutoCancel(true)
             .setContentIntent(activity(open))
-            .setDeleteIntent(gone())
             // What a lock screen shows that hides what is sensitive: neither the title nor the question.
             .setVisibility(Notification.VISIBILITY_PRIVATE)
             .setPublicVersion(
@@ -113,7 +103,6 @@ class SystemNotices(private val context: Context) {
             )
             .build()
         manager.notify("${collector.text}/${notice.sessionId}", NOTICE, notification)
-        lookAgain()
     }
 
     /** Takes back those that show, and of which this says that they are over. */
@@ -122,49 +111,32 @@ class SystemNotices(private val context: Context) {
             val about = it.notification.extras
             if (isOver(about.getString(COLLECTOR).orEmpty(), about.getString(SESSION).orEmpty(), about.getString(KIND).orEmpty())) {
                 manager.cancel(it.tag, NOTICE)
-                lookAgain()
             }
         }
     }
 
-    /** The sessions with a notification that says that they need input. */
-    private fun asked(collector: Fingerprint): Set<String> = manager.activeNotifications
-        .filter { it.id == NOTICE }.map { it.notification.extras }
-        .filter { it.getString(COLLECTOR) == collector.text && isQuestion(it.getString(KIND).orEmpty()) }
-        .mapNotNull { it.getString(SESSION) }.toSet()
-
     /**
-     * What shows for as long as the service runs. It also completes the number on the app's icon, which
-     * the launcher adds up from the notifications: each session's own counts as one, and this one for the
-     * sessions that need input without one (docs/mobile.md, "The number on the icon").
+     * What Android wants to show for as long as the service runs. It says nothing of the sessions, which
+     * have notifications of their own, so that nobody misses anything who hides it.
      */
-    fun lasting(state: WatchState, heard: NoticeWatch.Heard? = null): Notification {
-        val needInput = heard?.waiting?.needInput.orEmpty()
-        val others = if (heard == null) 0 else (needInput - asked(heard.collector)).size
-        val turnOff = PendingIntent.getService(context, 0, NoticeService.turnOff(context), PendingIntent.FLAG_IMMUTABLE)
-        // One that is in the number counts as one at least.
-        return basic(if (others > 0) COUNT else SERVICE)
-            .setNumber(others)
-            .setContentTitle(textOf(state))
-            .setContentText(
-                if (needInput.isEmpty()) null else context.resources.getQuantityString(R.plurals.service_need_input, needInput.size, needInput.size),
-            )
-            .setContentIntent(activity(toApp()))
-            .setCategory(Notification.CATEGORY_SERVICE)
-            .setVisibility(Notification.VISIBILITY_SECRET)
-            .setOngoing(true)
-            .setOnlyAlertOnce(true)
-            .setShowWhen(false)
-            .addAction(Notification.Action.Builder(null as Icon?, context.getString(R.string.service_turn_off), turnOff).build())
-            .build()
-    }
+    fun lasting(state: WatchState): Notification = basic(SERVICE)
+        .setContentTitle(textOf(state))
+        .setContentIntent(activity(toApp()))
+        .setDeleteIntent(wiped())
+        .setCategory(Notification.CATEGORY_SERVICE)
+        .setVisibility(Notification.VISIBILITY_SECRET)
+        .setOngoing(true)
+        .setOnlyAlertOnce(true)
+        .setShowWhen(false)
+        .addAction(toSettings())
+        .build()
 
-    fun changeLasting(state: WatchState, heard: NoticeWatch.Heard?) = manager.notify(LASTING, lasting(state, heard))
+    fun changeLasting(state: WatchState) = manager.notify(LASTING, lasting(state))
 
     /** Says why the service does not run though it should. A tap opens the app, which starts it again. */
     fun tellStopped(why: String) = manager.notify(
         STOPPED,
-        basic(SERVICE)
+        basic(LOST)
             .setContentTitle(context.getString(R.string.service_stopped_title))
             .setContentText(why)
             .setStyle(Notification.BigTextStyle().bigText(why))
@@ -174,6 +146,25 @@ class SystemNotices(private val context: Context) {
     )
 
     fun takeBackStopped() = manager.cancel(STOPPED)
+
+    /** Says that nobody has answered for as long as the user chose. */
+    fun tellSilence(silence: NoticeWatch.Silence) {
+        val since = Texts.moment(silence.since, Instant.now(), ZoneId.systemDefault())
+        val text = context.getString(R.string.silence_text, since)
+        manager.notify(
+            SILENCE,
+            basic(LOST)
+                .setContentTitle(context.getString(R.string.silence_title, silence.name))
+                .setContentText(text)
+                .setStyle(Notification.BigTextStyle().bigText(text))
+                .setContentIntent(activity(toApp()))
+                .setAutoCancel(true)
+                .addAction(toSettings())
+                .build(),
+        )
+    }
+
+    fun takeBackSilence() = manager.cancel(SILENCE)
 
     fun textOf(state: WatchState): String = when (state) {
         WatchState.Starting, WatchState.NoCollector -> context.getString(R.string.service_starting)
@@ -190,9 +181,14 @@ class SystemNotices(private val context: Context) {
     private fun activity(intent: Intent): PendingIntent =
         PendingIntent.getActivity(context, 0, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
 
-    /** Tells the service, while it runs, that the user wiped a notification away. */
-    private fun gone(): PendingIntent =
-        PendingIntent.getBroadcast(context, 0, Intent(GONE).setPackage(context.packageName), PendingIntent.FLAG_IMMUTABLE)
+    /** Tells the service, while it runs, that the user wiped its lasting notification away. */
+    private fun wiped(): PendingIntent =
+        PendingIntent.getBroadcast(context, 0, Intent(WIPED).setPackage(context.packageName), PendingIntent.FLAG_IMMUTABLE)
+
+    /** To where one chooses what shows. A button that turned all of it off was pressed by mistake. */
+    private fun toSettings(): Notification.Action = Notification.Action.Builder(
+        null as Icon?, context.getString(R.string.service_settings), activity(MainActivity.openNotices(context)),
+    ).build()
 
     /** As the launcher opens it, so that it comes back as it was. */
     private fun toApp(): Intent = Intent(context, MainActivity::class.java)
@@ -201,21 +197,27 @@ class SystemNotices(private val context: Context) {
     companion object {
         const val PERMISSION = Manifest.permission.POST_NOTIFICATIONS
 
-        const val GONE = "com.rangelreale.highraven.NOTICE_GONE"
+        const val WIPED = "com.rangelreale.highraven.LASTING_WIPED"
 
         /** The ID of the lasting notification. */
         const val LASTING = 1
         private const val STOPPED = 2
         private const val NOTICE = 3
+        private const val SILENCE = 4
 
         // Never to be renamed: the system keeps what the user set for each.
         private const val WAITS = "waits"
         private const val PULLS = "pull_requests"
-        private const val COUNT = "count"
-        private const val SERVICE = "service"
+        private const val LOST = "lost"
+
+        /** Of the lasting notification alone, so that who turns it off misses nothing else. */
+        const val SERVICE = "service"
 
         /** Up to 1.3.1. */
         private const val OLD_PULLS = "pulls"
+
+        /** Up to 1.4.0. */
+        private const val OLD_COUNT = "count"
 
         private const val COLLECTOR = "highraven.collector"
         private const val SESSION = "highraven.session"

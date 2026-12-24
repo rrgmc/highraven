@@ -12,6 +12,7 @@ import com.rangelreale.highraven.SessionTarget
 import com.rangelreale.highraven.meaning.Fingerprint
 import com.rangelreale.highraven.meaning.Notice
 import com.rangelreale.highraven.meaning.Waiting
+import java.time.Instant
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -81,24 +82,39 @@ class SystemNoticesTest {
         .filter { manager.getNotificationChannel(it.channelId).canShowBadge() }.sumOf { maxOf(1, it.number) }
 
     @Test
-    fun theIconCountsEachSessionThatNeedsInputOnce() {
-        val connected = WatchState.Connected("Home")
-        fun number(vararg sessions: String): Int {
-            notices.changeLasting(connected, NoticeWatch.Heard(home, Waiting(sessions.toSet())))
-            return numberOnTheIcon()
-        }
-        notices.changeLasting(connected, null)
+    fun theIconCountsTheNotificationsOfTheSessionsAlone() {
+        notices.changeLasting(WatchState.Connected("Home"))
+        notices.tellSilence(NoticeWatch.Silence("Home", Instant.now()))
         assertEquals(0, numberOnTheIcon())
-        assertEquals(0, number())
-        assertEquals(3, number("claude:1", "claude:2", "claude:3")) // none has a notification
         notices.show(home, notice("claude:1"))
-        assertEquals(3, number("claude:1", "claude:2", "claude:3"))
-        assertEquals(1, number("claude:1"))
-        // Neither a pull request, nor the same session of another collector.
-        notices.show(home, notice("claude:2").copy(kind = "ci_failed"))
-        assertEquals(2, number("claude:1", "claude:2"))
-        manager.cancelAll() // as the user wipes them away
-        assertEquals(2, number("claude:1", "claude:2"))
+        notices.show(home, notice("claude:2").copy(kind = "ci_failed")) // of a pull request
+        assertEquals(1, numberOnTheIcon())
+    }
+
+    @Test
+    fun theLastingOneSaysNothingOfTheSessionsAndTurnsNothingOff() {
+        val lasting = notices.lasting(WatchState.Connected("Home"))
+        assertEquals("Connected to Home", lasting.extras.getString(Notification.EXTRA_TITLE))
+        assertNull(lasting.extras.getString(Notification.EXTRA_TEXT))
+        assertEquals(0, lasting.number)
+        val button = shadowOf(lasting.actions.single().actionIntent)
+        assertTrue(button.isActivity && button.isImmutable)
+        assertTrue(MainActivity.isForNotices(button.savedIntent))
+        val tap = shadowOf(lasting.contentIntent).savedIntent
+        assertFalse(MainActivity.isForNotices(tap))
+        assertFalse(tap.filterEquals(button.savedIntent)) // else the system takes one for the other
+    }
+
+    @Test
+    fun aLostConnectionHasAChannelOfItsOwnAndGoesOnceItIsBack() {
+        notices.changeLasting(WatchState.Connected("Home"))
+        notices.tellSilence(NoticeWatch.Silence("Home", Instant.now()))
+        val (lasting, lost) = manager.activeNotifications.sortedBy { it.id }.map { it.notification }
+        assertEquals("Not connected to Home", lost.extras.getString(Notification.EXTRA_TITLE))
+        assertTrue(lost.channelId != lasting.channelId)
+        assertEquals(NotificationManager.IMPORTANCE_LOW, manager.getNotificationChannel(lost.channelId).importance)
+        notices.takeBackSilence()
+        assertEquals(listOf(lasting.channelId), manager.activeNotifications.map { it.notification.channelId })
     }
 
     @Test
@@ -123,12 +139,19 @@ class SystemNoticesTest {
     }
 }
 
-/** The first start of a version whose pull requests have a new channel. */
+/** The first start of a version with other channels than the one before. */
 @RunWith(RobolectricTestRunner::class)
 @Config(application = Application::class)
-class PullsChannelTest {
+class OldChannelsTest {
     private val manager get() = RuntimeEnvironment.getApplication().getSystemService(NotificationManager::class.java)
     private val notices by lazy { SystemNotices(RuntimeEnvironment.getApplication()) }
+
+    @Test
+    fun theChannelOfTheNumberIsGone() {
+        manager.createNotificationChannel(NotificationChannel("count", "Old", NotificationManager.IMPORTANCE_LOW))
+        notices.makeChannels()
+        assertEquals(setOf("waits", "pull_requests", "lost", "service"), manager.notificationChannels.map { it.id }.toSet())
+    }
 
     @Test
     fun theOldChannelOfThePullsLeavesWhatTheUserSet() {

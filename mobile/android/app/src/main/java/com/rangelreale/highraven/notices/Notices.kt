@@ -7,6 +7,7 @@ import com.rangelreale.highraven.connection.Address
 import com.rangelreale.highraven.live.Board
 import com.rangelreale.highraven.store.CollectorList
 import java.io.File
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
@@ -77,7 +78,6 @@ class Notices(
     /** Whether the app shows. Only then does Android always let the service start. */
     fun setOpen(isOpen: Boolean) {
         this.isOpen = isOpen
-        system.lookAgain() // a tap on a notification took it away
         if (!isOpen) return
         scope.launch { startIfWanted() }
         running?.tryNow()
@@ -90,6 +90,17 @@ class Notices(
                 memory.setInBackground(on)
             }
             if (on) startIfWanted() else system.takeBackStopped() // and the service ends itself
+        }
+    }
+
+    /** How long the service gets no answer before the user is told. Null: never. */
+    fun setWarnAfter(wait: Duration?) {
+        scope.launch {
+            withContext(Dispatchers.IO) {
+                load()
+                memory.setWarnAfter(wait)
+            }
+            running?.tryNow() // the pause that goes on ends when the old time does
         }
     }
 

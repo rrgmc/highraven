@@ -1,0 +1,3 @@
+- On Android, a question of a session gives one notification. The lasting "Connected" one no longer repeats it as "1 session needs input", and the number on the app's icon counts only the notifications of the sessions.
+- On Android, the "Connected" notification stays away once you swipe it away, until High Raven starts again. **Collectors > Notifications > Hide "Connected"…** leads to where you turn it off for good. High Raven goes on listening.
+- On Android, the "Connected" notification has a button **Notification settings** in place of **Turn off**, which stopped all notifications while High Raven was closed.
