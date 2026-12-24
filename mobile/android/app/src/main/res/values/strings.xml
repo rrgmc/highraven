@@ -637,6 +637,8 @@
     <string name="layout_large">Large</string>
     <string name="layout_highlight">Highlight the last active one</string>
     <string name="layout_highlight_hint">The last active session of each group. A list sorted by last activity never shows it.</string>
+    <string name="layout_highlight_fades">Fade the highlight after 15 seconds</string>
+    <string name="layout_highlight_fades_hint">It comes back with the next activity.</string>
     <string name="layout_stripes">Shade every other row</string>
     <string name="layout_pills">Pills and numbers</string>
     <string name="layout_always_shown">Always</string>

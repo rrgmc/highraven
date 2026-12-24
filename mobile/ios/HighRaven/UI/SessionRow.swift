@@ -11,6 +11,8 @@ struct SessionButton<Content: View>: View {
     var isSelected = false
     /// Behind it, while it is neither touched nor selected.
     var ground: RowGround?
+    /// When its highlight fades. Nil for one that stays.
+    var fading: Fading?
     @ViewBuilder var content: Content
     @Environment(\.parts) private var parts
 
@@ -27,7 +29,7 @@ struct SessionButton<Content: View>: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .contentShape(.rect)
         }
-        .buttonStyle(Tappable(isSelected: isSelected, ground: ground))
+        .buttonStyle(Tappable(isSelected: isSelected, ground: ground, fading: fading))
         .accessibilityAddTraits(isSelected ? .isSelected : [])
         .accessibilityHint("Opens the details")
         .modifier(WithSessionMenu(session: session))
@@ -38,6 +40,7 @@ struct SessionButton<Content: View>: View {
 struct Tappable: ButtonStyle {
     var isSelected = false
     var ground: RowGround?
+    var fading: Fading?
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label.background {
@@ -45,10 +48,59 @@ struct Tappable: ButtonStyle {
                 Color(.systemFill)
             } else if isSelected {
                 Color.accentColor.opacity(0.18)
-            } else {
-                ground?.colour
+            } else if let ground {
+                if ground.isLatest, let fading { FadingGround(ground: ground, fading: fading) } else { ground.fill() }
             }
         }
+    }
+}
+
+/// What the highlight of a last active session goes by.
+struct Fading: Hashable {
+    /// The last activity.
+    var since: Instant?
+    /// The moment at which the time stands still, as without a connection.
+    var still: Instant?
+
+    func strength(at now: Instant) -> Double { Highlight.strength(at: age(at: now)) }
+
+    /// In seconds.
+    fileprivate func age(at now: Instant) -> Double {
+        guard let since else { return .infinity }
+        return Double((still ?? now).milliseconds - since.milliseconds) / 1000
+    }
+}
+
+/// Fades by itself, as the rows are drawn again only every few seconds.
+private struct FadingGround: View {
+    let ground: RowGround
+    let fading: Fading
+    @Environment(\.fixedNow) private var fixedNow
+    @Environment(\.scenePhase) private var phase
+    @Environment(\.accessibilityReduceMotion) private var hasLessMotion
+    @State private var strength: Double?
+
+    private struct Key: Hashable {
+        var fading: Fading
+        var phase: ScenePhase
+    }
+
+    private var now: Instant { fixedNow ?? Instant(.now) }
+
+    var body: some View {
+        ground.fill(strength ?? fading.strength(at: now))
+            // Again when the app comes back, as nothing goes on without it.
+            .task(id: Key(fading: fading, phase: phase)) { await fade() }
+    }
+
+    private func fade() async {
+        strength = fading.strength(at: now)
+        if strength == 0 || fading.still != nil || fixedNow != nil { return }
+        let wait = Highlight.stays - fading.age(at: now)
+        if wait > 0 { try? await Task.sleep(for: .seconds(wait)) }
+        if Task.isCancelled { return }
+        let left = Highlight.stays + Highlight.fades - fading.age(at: now)
+        withAnimation(hasLessMotion || left <= 0 ? nil : .linear(duration: left)) { strength = 0 }
     }
 }
 

@@ -1,5 +1,8 @@
 package com.rangelreale.highraven.meaning
 
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
+
 /** How the rows of one list look: worked out once for the list, and not for each row. */
 data class ListLook(
     val look: SessionLook = SessionLook(),
@@ -12,12 +15,21 @@ data class ListLook(
 }
 
 /** What is behind a row, besides the plain ones. */
-enum class RowGround {
+data class RowGround(
     /** One of every two. */
-    Stripe,
+    val isStriped: Boolean = false,
+    /** The session of its group that was active last. Its highlight goes before the stripe. */
+    val isLatest: Boolean = false,
+)
 
-    /** The session of its group that was active last. */
-    Latest,
+/** How the highlight of the last active session goes, as on the desktop (docs/design.md, "The colours of the rows"). */
+object Highlight {
+    /** After the last activity. */
+    val STAYS = 15.seconds
+    val FADES = 2.seconds
+
+    /** From 1, all of it, to 0, so long after the last activity. */
+    fun strengthAt(age: Duration): Float = (1 - (age - STAYS) / FADES).coerceIn(0.0, 1.0).toFloat()
 }
 
 /**
@@ -31,8 +43,11 @@ fun List<SessionList.Row>.grounds(look: SessionLook, order: SessionOrder): Map<S
     val members = mutableListOf<Session>()
     return buildMap {
         fun endGroup() {
-            if (look.stripes) members.forEachIndexed { at, one -> if (at % 2 == 1) put(one.id, RowGround.Stripe) }
-            if (marksLatest && members.size > 1) put(members.maxBy { it.lastEventAt.orOldest() }.id, RowGround.Latest)
+            val latest = if (marksLatest && members.size > 1) members.maxBy { it.lastEventAt.orOldest() } else null
+            members.forEachIndexed { at, one ->
+                val ground = RowGround(isStriped = look.stripes && at % 2 == 1, isLatest = one === latest)
+                if (ground != RowGround()) put(one.id, ground)
+            }
             members.clear()
         }
         for (row in this@grounds) {

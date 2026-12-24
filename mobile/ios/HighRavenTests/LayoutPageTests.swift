@@ -39,7 +39,8 @@ extension WindowTests {
             for part in [
                 "Mine", "No view uses this layout.", "Preview", "Fix the login button on phones",
                 "Dark theme for the blog",
-                "Agent state", "Work status", "Space", "Highlight the last active one", "Shade every other row",
+                "Agent state", "Work status", "Space", "Highlight the last active one",
+                "Fade the highlight after 15 seconds", "Shade every other row",
                 "Project",
                 "Account", "Agent", "Machine", "Context size", "Show the last activity", "Progress", "Show the summary",
                 "Branches", "Pull requests", "Checks", "Make it the default", "Duplicate", "Delete…",

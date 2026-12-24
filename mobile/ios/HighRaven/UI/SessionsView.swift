@@ -44,7 +44,7 @@ struct SessionsView: View {
                     if isWithoutArchived { ArchivedMissing().id("h:archived") }
                     SessionRows(
                         rows: shown.rows, look: ListLook(rowLook, group: settings.group, differing: shown.differing),
-                        order: settings.order, moment: moment, selected: selected, change: change,
+                        order: settings.order, moment: moment, isLive: state.isLive, selected: selected, change: change,
                         foldAll: { foldAll($0, now: moment.now) })
                 }
             }
@@ -103,6 +103,7 @@ private struct SessionRows: View, Equatable {
     let look: ListLook
     let order: SessionOrder
     let moment: Moment
+    let isLive: Bool
     let selected: String?
     // These do the same whenever they were made.
     let change: ((inout SessionListSettings) -> Void) -> Void
@@ -110,7 +111,7 @@ private struct SessionRows: View, Equatable {
 
     nonisolated static func == (one: Self, other: Self) -> Bool {
         one.rows == other.rows && one.look == other.look && one.order == other.order && one.moment == other.moment
-            && one.selected == other.selected
+            && one.isLive == other.isLive && one.selected == other.selected
     }
 
     var body: some View {
@@ -130,7 +131,9 @@ private struct SessionRows: View, Equatable {
                 case .session(let session, _):
                     SessionLine(
                         session: session, look: look, moment: moment, isSelected: session.id == selected,
-                        ground: grounds[session.id])
+                        ground: grounds[session.id],
+                        fading: look.look.highlightFades
+                            ? Fading(since: session.lastEventAt, still: isLive ? nil : moment.now) : nil)
                 }
                 Divider()
             }
@@ -145,9 +148,10 @@ private struct SessionLine: View, Equatable {
     let moment: Moment
     let isSelected: Bool
     let ground: RowGround?
+    let fading: Fading?
 
     var body: some View {
-        SessionButton(session: session, isSelected: isSelected, ground: ground) {
+        SessionButton(session: session, isSelected: isSelected, ground: ground, fading: fading) {
             SessionRow(session: session, list: look, moment: moment)
         }
     }
