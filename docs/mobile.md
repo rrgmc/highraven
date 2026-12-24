@@ -133,6 +133,18 @@ Up to three columns side by side, each with Now or one view. It is for a tablet 
 - A tap on a session opens its details over the board.
 - A setting keeps the screen on while the board shows, off at first. An old iPad [lost charge](platforms.md#not-tried-yet) that way even on its charger, so its energy use is measured in V4.
 
+Built on iOS:
+
+- **A button in browse shows the board,** and one on the board leads back. The choice stays, also after a start, until one makes the other. With the largest text sizes, which have the phone's layout in place of browse, the button is in the bar of that one.
+- **A window without room for browse** has the phone's layout here too. The columns, the open session and the place in each list are still there when it is wide again.
+- **At first the columns are Now and the first two views.** A header can also add a column, up to three, and remove one. What a header chooses that another column shows changes places with it, so no two columns show the same. A column goes when its view is deleted.
+- **A column is at least 300 points wide,** and more with a larger text: then fewer of them fit, and each still holds whole words. The other columns are reached by a swipe or with two buttons in the bar. One that is not seen does no work.
+- **The details** are on the right, over the board. A tap beside them closes them. A tap on a notification opens them there too.
+- **From afar:** without a connection the words that say why are large, on a coloured ground, and the columns lose their colours. The first try of a connection says so in small words only.
+- **The search is not on the board,** and what was typed in browse does not count there: a session that it leaves out would be missed.
+- **Keep the screen on** is behind the gear on the board, with what it costs. It holds only while the board shows and the app is in front.
+- **Nothing moves or ticks without a reason:** the times change once a minute, so an age can be a minute late, and a change draws only the session that it is about.
+
 ### A session's row
 
 What the [desktop's row](design.md#a-sessions-line) has, in the order of its narrow form. The third of these is at the end of the first line, before the age, where all of it fits there, which is most often with [symbols](#views) in place of labels or pills without a text:
