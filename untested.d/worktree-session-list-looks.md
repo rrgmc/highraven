@@ -1,0 +1,4 @@
+- windows: `wantsLessMotion()` in `Desktop_windows.cpp` was never compiled. Look also at `tst_detailsbeside` and `tst_listcolours`, whose clicks and widths depend on the style.
+- linux: nothing was run there. Look at `tst_selectsession` and `tst_detailsbeside`, which show windows and wait for clicks.
+- sanitizers: the timers of the turning rings (`BusyMotion`) and the details that are deleted while a button in them is clicked (`SessionSide::close`).
+- manual: a click on a real notification, with the window open, hidden, and with the program not running, on macOS and Windows. The rings with the system's setting for less motion on.

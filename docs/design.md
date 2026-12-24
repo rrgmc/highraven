@@ -238,10 +238,10 @@ Both may decide that the same session needs me.
 ### Dashboards
 
 - The window is a **row of tabs**, one per dashboard, right over the current dashboard and under the [toolbar](#the-toolbar). There is no tree on the left.
-- The tab row works as Mirante's does: `+` makes an empty dashboard with editing on; tabs are dragged to reorder; a dashboard can have a colour, shown as a dot on its tab. Closing a tab does not delete the dashboard: the dashboard list at the end of the row opens it again, and is the only place that deletes one.
+- The tab row works as Mirante's does: `+` makes an empty dashboard with editing on; tabs are dragged to reorder; a dashboard can have a colour, shown as a dot on its tab. Closing a tab asks first, since its button is easily hit by accident. The question has a box **Do not ask again**, and **File > Settings…** turns it on again. Closing a tab does not delete the dashboard: the dashboard list at the end of the row opens it again, and is the only place that deletes one.
 - **Tabs that do not all fit** have arrows, and beside them a button that lists all of them, with the current one ticked. The mouse wheel and a touchpad scroll them, a tab for each notch, and never change the current one: left to itself Qt changes it, or on macOS does nothing. The tabs inside a dashboard and those of the settings windows do the same (`TabWheel` and `TabList` in `src/dialogs`).
 - "Detach into Window" moves a dashboard to a window of its own, and closing that window puts it back. Closing the main window ends the program, unless it [hides to the tray](#hiding-to-the-tray); the dashboards that were detached then are detached again at the next start.
-- **The bell,** at the end of the row beside the collector's button, opens the last notifications in a list under it: the [Notifications panel](#panel-types) with no filter, for a look without giving it a place. One click on a line opens the session and closes the list. It asks the collector for nothing while it is closed.
+- **The bell,** at the end of the row beside the collector's button, opens the last notifications in a list under it: the [Notifications panel](#panel-types) with no filter, for a look without giving it a place. One click on a line goes to the session, [as a click on a notification does](#a-click-on-a-notification), and closes the list. It asks the collector for nothing while it is closed.
 - The first start makes one dashboard: sessions on the left, and Activity and Hours as tabs on the right. Notifications are a click away under the bell, so it gives them no panel. "New Standard Dashboard", in the Dashboard menu and in the menu of the tab row, makes another one like it, locked as that one is.
 - **"Duplicate Dashboard",** in the same two menus and in the dashboard list, makes a copy and opens it in the tab beside the original, locked: "Work 2" after "Work". It has the layout, the filter, the colour and the panels' settings, so that it looks the same. Its panels are its own: what changes in one dashboard does not change in the other.
 
@@ -276,7 +276,7 @@ Over the tabs, every window has a row for the whole program: **Pause Updates** (
 
 ### One UI
 
-One UI runs per user and data folder. A second start asks the first one to show its window, over a local socket that only the user can open, and ends. A message is one line of JSON, such as `{"do":"show"}`. `{"do":"openSession","id":"..."}` opens a session's [details window](#session-details), also while the UI is still connecting: a clicked notification sends it. On Windows the click starts the UI with the session's address, `highraven:session/<id>`, which it hands to the one that runs. On Windows the caller must let the UI's process take the keyboard before it asks, and has its process ID from Windows. The UI speaks first and says its process ID too, for programs of 1.0.0 and before.
+One UI runs per user and data folder. A second start asks the first one to show its window, over a local socket that only the user can open, and ends. A message is one line of JSON, such as `{"do":"show"}`. `{"do":"openSession","id":"..."}` goes to a session, [as a click on a notification does](#a-click-on-a-notification), also while the UI is still connecting: a clicked notification sends it. On Windows the click starts the UI with the session's address, `highraven:session/<id>`, which it hands to the one that runs. On Windows the caller must let the UI's process take the keyboard before it asks, and has its process ID from Windows. The UI speaks first and says its process ID too, for programs of 1.0.0 and before.
 
 ### Hiding to the tray
 
@@ -360,6 +360,7 @@ The lock protects only the layout: a panel's filter, grouping and order can be c
   - **State:** state, status and age, the switch for archived sessions, and "Follow the dashboard's filter too".
   - **Project and machine:** category, project, machine, account and agent.
   - **View:** the groups, the order and what a line shows. The other panels have their columns there.
+  - **Colours and details:** the [colours of the rows](#the-colours-of-the-rows), and the switch for [the details beside the list](#the-details-beside-the-list). Only the session list has it.
   - **Time:** what the hours count, in their panel alone.
 - **The row of tabs is a tinted track** as wide as the cards, shared by all tabs (`AppStyle::setFormTabs`). Without it the tabs that are not in front read as plain text. The Settings windows of both apps have the same, and so do the tab groups in a dashboard, whose tabs keep their own width: the empty part of the bar drags the group. The dashboards' own tabs have none.
 - **A tab of the filter is marked** with a funnel while something is chosen in it. **Clear Filter** clears both. The window is as high as its highest tab needs, so it keeps its size from one to the other.
@@ -431,15 +432,39 @@ These lists have a line for everything that happened, so each line is quiet: pil
 - **The project** is a dim text in a column, without its owner. The machine and the account are in the title's tooltip, and have a column when the panel's settings say so (**Show the machine**, **Show the account**; the digest behind Hours has no account).
 - **One line high at every width**, and one more for a summary, or for the question or the reason of a notice. A narrow panel leaves out the last column first and the project last, then how long the turn took, and then cuts the title.
 
+- **What is at work turns.** While a session works, the dot of its state is a small ring that turns, and so is the icon of the step it works on, in the list and in its details. A turn takes 1.6 s, and all rings turn together, so that several are as calm as one. A session that may be stuck, or that nothing was heard of for long, has the dot, and so has every session while the collector does not answer. Where the system is set to less motion, the rings stand still. Only the rows whose rings are in sight are drawn again: with two such rows that takes about 2 ms, 12 times a second.
+
+### The colours of the rows
+
+All of these are backgrounds, faint enough for the text and the badges on them:
+
+- **The last active session of each group** has a pale cyan background, on at first. It shows only in a list that is not sorted by last activity, where it would always be the first, and in groups of two or more. The tooltip of its age says what the colour means.
+- **Stripes** shade every other session, off at first. They start again in each group. The highlight goes before them.
+- **Group rows** have no colour at first. A list can give all of them one, or another one to each. A category, a status and a state then have their own colour. The other groups get the one of twelve that the fewest have, and keep it.
+- **A group's own colour** is in its menu, under **Group Colour**. It goes before what the list says, and shows in every list of this computer. Both kinds are in `ui/config.json`, not in the dashboard and not on the collector, so an exported dashboard has none of them.
+
+### The details beside the list
+
+With **One click shows the details beside the list**, off at first, a click on a session shows [its details](#session-details) at the right of the list, inside of the panel. The next click, or the arrow keys, show those of another session.
+
+- **To close them:** the cross over them, or Esc. The button beside it moves them to a window.
+- **A double click opens the window,** as without the setting.
+- **In a panel narrower than 720 pixels** they cover the list until they are closed. They come a moment after the click there, once it cannot become a double click.
+- **Their width** is saved with the panel, as a share of it.
+
+### A click on a notification
+
+It selects the session in a session list, and brings that list to the front. It looks in the dashboard in front first, then in the dashboards in windows of their own, then in the other tabs. There it goes before the others to a list that is in sight, opens the tab that the list is in, and opens the session's group when it is closed. A list with the details beside it shows them. When no list lets the session in, its details window opens. A click that starts the program waits up to 5 s for the sessions first.
+
 ### Session details
 
-A double click on a session, or a click on a notification, opens its **details window**: the timeline, the list of tasks, the summary, repositories, pull requests and checks, tokens, and working time. There is one window per session; opening it again brings it to the front. No dashboard changes.
+A double click on a session opens its **details window**: the timeline, the list of tasks, the summary, repositories, pull requests and checks, tokens, and working time. There is one window per session; opening it again brings it to the front. No dashboard changes.
 
 - **The header** has the title, the status with its reason, the state and since when, the category, the project, machine and account as pills, and the commands: open it, set its category, archive it.
 - **Under it** are cards on the left, and the timeline on the right. A section with nothing to say is left out. In a narrow window the timeline goes below.
 - **The timeline** is newest first, with a dot in the state's colour for each change and how long that state lasted. An outlined dot is a guess, or something that changed no state, such as a notice. It leaves out what the state was before, which the line below says; that stays in the tooltip.
 - **The progress** is all that the session [reported last](protocol.md#progress): a bar, the count, the goal, what it works on, what comes next and its checklist, with how old it is, and whether it was asked something else since.
-- **The tasks** are those that the agent lists itself, as they stand: a tick for each that is done, a dot in the colour of "working" for the step in progress, with how long it goes on, a red cross for one that failed, and a ring for what is still to do. Under them is how long ago the agent last changed the list, "Updated 3 h ago", with the moment in the tooltip. A list that [may be out of date](protocol.md#how-old-a-list-of-tasks-is) is greyed, ticks and dots too, and the line under it says why: "Out of date? It was not updated after the context was compacted at 14:02. Updated 3 h ago." It stays so for a session that ended.
+- **The tasks** are those that the agent lists itself, as they stand: a tick for each that is done, a [turning ring](#a-sessions-line) in the colour of "working" for the step in progress, a dot while the session does not work, with how long it goes on, a red cross for one that failed, and a ring for what is still to do. Under them is how long ago the agent last changed the list, "Updated 3 h ago", with the moment in the tooltip. A list that [may be out of date](protocol.md#how-old-a-list-of-tasks-is) is greyed, ticks and dots too, and the line under it says why: "Out of date? It was not updated after the context was compacted at 14:02. Updated 3 h ago." It stays so for a session that ended.
 - **Cannot be read** names what the agent writes in another way than the watcher knows ([watcher.md](watcher.md#when-a-format-changes)), such as "the task list". What is missing then is explained, and not just gone.
 
 For a guessed wait it says what the guess is made from: "PreToolUse run_command at 14:02, and nothing after it for 20 s". The names are the agent's own, and only shown. **Not reported** lists what the agent's [capabilities](protocol.md#capabilities) lack. Neither is there for an agent that never said them, which counts as reporting everything.
@@ -450,7 +475,7 @@ When the current collector does not know the session, as with a notification fro
 
 **Only the UI shows notifications,** while it runs, with or without its window, as the desktop apps of the agents do. The watcher and the collector show none, so a machine that runs all three never shows one twice, and a computer without the watcher has them too. Closing the window keeps the program in the tray, and it can start there [at sign-in](#hiding-to-the-tray). The code is in `src/notices`.
 
-It follows the live stream of one collector ([which one](#the-main-collector)) and shows its notices natively ([platforms.md](platforms.md#notifications)). A click opens the [details](#session-details) of the session.
+It follows the live stream of one collector ([which one](#the-main-collector)) and shows its notices natively ([platforms.md](platforms.md#notifications)). A click [goes to the session](#a-click-on-a-notification).
 
 - It shows what it receives and decides nothing, except to skip a wait it has already shown, and a notice that is over 10 minutes old: after a sleep the collector tells of the last hour, and by then most waits are over.
 - **Only the computer in use shows it.** When a notice says so, the UI asks the collector first, and says how long ago this computer was used ([how it is decided](collector.md#the-computer-in-use)). That takes about 1.5 s. Without an answer within 5 s, or with an error, it shows the notice: better twice than never. With `"computers": "all"` in the collector's `notify`, every computer shows it at once.
@@ -528,6 +553,9 @@ Each dashboard is a JSON file in the app's own folder, `ui/dashboards/<id>.json`
             "dashboard_filter": false, // only in a panel that does without the dashboard's
             "state_as_circle": true, "status_as_square": false, // only when chosen for this list
             "title_below": true, // so too
+            "highlight_latest": false, "stripes": true, // only when not as at first, as all below
+            "group_colouring": "one", "group_colour": "#3b82f6", // or "each", without a colour
+            "details_beside": true, "details_share": 40, // percent of the panel's width
             "group": ["project"], "order": "needs_input", "summaries": true } } },
       { "type": "tabs", "current": 0, "tabs": [
           { "title": "Activity", "node": { "type": "cell", "panel": { "id": "…", "type": "activity", "settings": {} } } },
