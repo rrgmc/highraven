@@ -52,7 +52,9 @@ public:
     static bool openAtMiddleClick(CollectorData &data, const QString &session,
                                   Qt::KeyboardModifiers modifiers);
     static OpenPlan openPlan(CollectorData &data, const Session &session);
-    // "Open in Claude", with the account when there are several.
+    // "Open in Claude", for where there is little room.
+    static QString openShortText(const Session &session);
+    // The same, with the account when there are several.
     static QString openText(CollectorData &data, const Session &session);
     // For the custom link, where the default one is beside it (OpenPlan::defaultLink) and has
     // openText().

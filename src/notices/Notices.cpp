@@ -41,6 +41,7 @@ Notices::Notices(const AppPaths &paths, CollectorWatch &collectors,
     if (notifier) {
         m_presenter = std::make_unique<NoticePresenter>(std::move(notifier));
         connect(m_presenter.get(), &NoticePresenter::clicked, this, &Notices::clicked);
+        connect(m_presenter.get(), &NoticePresenter::acted, this, &Notices::acted);
         connect(m_presenter.get(), &NoticePresenter::dismissed, this, &Notices::dismissed);
         connect(m_presenter.get(), &NoticePresenter::shown, this, [this] { m_lastError.clear(); });
         connect(m_presenter.get(), &NoticePresenter::failed, this, [this](const QString &error) {
@@ -237,7 +238,8 @@ void Notices::present(const QString &collector, const Notice &notice, const QStr
     showing.append(shown);
     m_state.setShowing(showing);
     m_presenter->withdraw(over);
-    m_presenter->show(notice, wait);
+    const bool hasAction = m_action && !notice.sessionId.isEmpty();
+    m_presenter->show(notice, hasAction ? m_action(notice.sessionId) : NoticeAction(), wait);
     emit presented();
 }
 
@@ -426,7 +428,7 @@ void Notices::tellOfOffer()
     notice.question = tr("Notifications wait for it. To use \"%1\" meanwhile, open High Raven.")
                           .arg(offered->name());
     m_isTellingOffer = true;
-    m_presenter->show(notice, kAway);
+    m_presenter->show(notice, {}, kAway);
 }
 
 // The main one is back, or the user has agreed to the other one.

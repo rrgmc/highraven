@@ -25,7 +25,7 @@ public:
     ~NoticePresenter() override;
 
     // `name` as in Notifier::show().
-    void show(const Notice &notice, const QString &name);
+    void show(const Notice &notice, const NoticeAction &action, const QString &name);
     // After those that wait to be shown.
     void withdraw(const QStringList &names);
     // What the user told the system, as of the last look. look() asks again.
@@ -37,6 +37,8 @@ signals:
     void failed(const QString &error);
     // A notification was clicked.
     void clicked(const QString &sessionId);
+    // The action of one was chosen.
+    void acted(const QString &sessionId, const QString &link);
     // The user closed one, by the name that show() gave it.
     void dismissed(const QString &name);
 
