@@ -2,7 +2,7 @@ import Board
 import Meaning
 import SwiftUI
 
-/// The details of the session that is open: over the list on a phone, beside it in browse.
+/// The details of the session that is open: over the list, or beside it in browse when that is chosen.
 ///
 /// Its toolbar has the menu of the session (docs/mobile.md, "A session").
 struct SessionPage: View {

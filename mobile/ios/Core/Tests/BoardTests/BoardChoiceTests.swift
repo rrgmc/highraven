@@ -93,6 +93,23 @@ import Testing
         #expect(loaded().board.columns(of: all) == ["b", "a"])
     }
 
+    /// Beside each other in one file, and neither change loses the other.
+    @Test func thePlaceOfTheDetailsIsThereAtTheNextStart() {
+        func loaded() -> AppSettings {
+            let settings = AppSettings(file: file)
+            settings.load()
+            return settings
+        }
+        #expect(!loaded().hasDetailsBeside, "over the list at first")
+        #expect(loaded().change(hasDetailsBeside: true))
+        var choice = BoardChoice()
+        choice.isOn = true
+        #expect(loaded().change(board: choice))
+        #expect(loaded().hasDetailsBeside && loaded().board.isOn)
+        #expect(loaded().change(hasDetailsBeside: false))
+        #expect(!loaded().hasDetailsBeside && loaded().board.isOn)
+    }
+
     @Test func whatIsNotKnownIsKept() throws {
         try FileManager.default.createDirectory(at: folder.url, withIntermediateDirectories: true)
         try Data(#"{"version": 2, "board": {"on": true, "columns": ["view:a", "clock"], "later": 1}}"#.utf8)

@@ -76,7 +76,9 @@ struct PairingSheet: View {
         let updates = model.updates.state
         return CollectorsPage(
             collectors: model.collectors.state, show: { model.collectors.show($0.fingerprint) }, remove: model.remove,
-            pair: { path = [.pair] }, layouts: { path = [.layouts] }, permission: model.notices.permission,
+            pair: { path = [.pair] }, layouts: { path = [.layouts] },
+            hasDetailsBeside: model.parts.settings.hasDetailsBeside,
+            setDetailsBeside: model.parts.setDetailsBeside, permission: model.notices.permission,
             notices: { path = [.notices] }, updates: updates.release?.words ?? updates.versionWords,
             openUpdates: { path = [.updates] }, licenses: { path = [.licenses] })
     }

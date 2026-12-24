@@ -11,6 +11,8 @@ public final class AppSettings {
     /// and they stay in the file for an older version.
     public private(set) var symbols = SymbolLook()
     public private(set) var board = BoardChoice()
+    /// A wide window has the details of a session beside its list, not over it.
+    public private(set) var hasDetailsBeside = false
 
     @ObservationIgnored private let file: URL
     /// As it was read. What only a newer version knows of it is written back.
@@ -25,6 +27,7 @@ public final class AppSettings {
         if case .text(let text) = StoredText(file) { stored = jsonObject(of: text) ?? [:] }
         symbols = SymbolChoice(json: stored).over(SymbolLook())
         board = BoardChoice(json: stored.object("board"))
+        hasDetailsBeside = stored.flag("details_beside")
     }
 
     var isStored: Bool { FileManager.default.fileExists(atPath: file.path) }
@@ -36,6 +39,14 @@ public final class AppSettings {
         var json = stored.object("board")
         choice.write(to: &json)
         stored["board"] = .object(json)
+        return write()
+    }
+
+    /// The same.
+    @discardableResult
+    public func change(hasDetailsBeside isBeside: Bool) -> Bool {
+        hasDetailsBeside = isBeside
+        stored["details_beside"] = .bool(isBeside)
         return write()
     }
 

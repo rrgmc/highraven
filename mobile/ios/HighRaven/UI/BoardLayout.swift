@@ -13,7 +13,6 @@ struct BoardLayout: View {
     let width: Double
     /// Of a column. It grows with the text, so a large one leaves fewer columns, not fewer words.
     @ScaledMetric(relativeTo: .body) private var least = 300.0
-    @ScaledMetric(relativeTo: .body) private var detailsWidth = 560.0
 
     var body: some View {
         let choice = parts.settings.board
@@ -22,7 +21,7 @@ struct BoardLayout: View {
         let most = columns.count - count
         let first = min(parts.look.column, most)
         let isOpen = parts.desk.open != nil
-        ZStack(alignment: .trailing) {
+        DetailsDrawer(parts: parts, actions: actions, width: width) {
             VStack(spacing: 0) {
                 BoardBar(parts: parts, actions: actions, first: first, most: most) { turn(to: $0, most) }
                 BoardNotice(parts: parts, actions: actions)
@@ -42,44 +41,13 @@ struct BoardLayout: View {
                     if most > 0 && !isOpen { SwipeWatch { turn(to: first + $0, most) } }
                 }
             }
-            .saysChanges(isOpen ? nil : parts)
-            .accessibilityHidden(isOpen)
-            details(isOpen)
         }
-        .animation(.easeOut(duration: 0.25), value: isOpen)
         .keepsScreenOn(choice.keepsScreenOn)
         .onDisappear { parts.look.showsBoardSettings = false }
     }
 
     private func turn(to column: Int, _ most: Int) {
         withAnimation { parts.look.column = min(max(0, column), most) }
-    }
-
-    /// No sheet of the system: the pages of a session's menu, pairing and what a link asks could not open
-    /// over one.
-    @ViewBuilder
-    private func details(_ isOpen: Bool) -> some View {
-        if isOpen {
-            Color.black.opacity(0.35)
-                .ignoresSafeArea()
-                .onTapGesture(perform: parts.desk.close)
-                .accessibilityHidden(true)
-                .transition(.opacity)
-            NavigationStack {
-                SessionPage(parts: parts, actions: actions, hasBanner: true)
-                    .saysChanges(parts)
-                    .navigationTitle("Session")
-                    .navigationBarTitleDisplayMode(.inline)
-                    .toolbar {
-                        ToolbarItem(placement: .cancellationAction) {
-                            Button("Close", action: parts.desk.close).keyboardShortcut(.cancelAction)
-                        }
-                    }
-            }
-            .frame(width: min(detailsWidth, width))
-            .accessibilityAction(.escape, parts.desk.close)
-            .transition(.move(edge: .trailing))
-        }
     }
 }
 

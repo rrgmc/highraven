@@ -1,0 +1,1 @@
+- iPad: **Session details**, under **Collectors**, chooses where a session opens in a wide window: over the list, or in a column beside it as before.
