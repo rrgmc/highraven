@@ -232,7 +232,7 @@ QString SessionCommands::openPageText()
 
 QString SessionCommands::openHereText()
 {
-    return tr("Open in High Raven");
+    return tr("Open in the Built-in Browser");
 }
 
 bool SessionCommands::canOpenHere(const CollectorData &data, const Session &session)

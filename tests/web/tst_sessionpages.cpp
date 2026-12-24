@@ -285,6 +285,24 @@ private slots:
         QCOMPARE(sink.opened, QUrl(u"https://example.com/last"_s));
     }
 
+    // Qt WebEngine would take Google Chrome's module for copy-protected video, and macOS tells the
+    // user that the program looked into another app's folder. It says something only where Chrome
+    // is installed.
+    void chromesVideoModuleIsNotUsed()
+    {
+#ifndef Q_OS_MACOS
+        QSKIP("only macOS guards the folders of other apps");
+#endif
+        SessionPage *page = pages->open(sessionAt(u"claude:1"_s, site->address(), {}));
+        QTRY_COMPARE(page->windowTitle(), u"hello stranger"_s);
+        run(page, uR"(navigator.requestMediaKeySystemAccess('com.widevine.alpha',
+                          [{videoCapabilities: [{contentType: 'video/webm; codecs="vp8"'}]}])
+                          .then(() => document.title = 'module',
+                                error => document.title = error.name); 0)"_s);
+        QTRY_VERIFY(page->windowTitle() != u"hello stranger"_s);
+        QCOMPARE(page->windowTitle(), u"NotSupportedError"_s);
+    }
+
     void aPageThatDoesNotCome()
     {
         const QString address = site->address();
