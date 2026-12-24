@@ -63,6 +63,8 @@ public final class NoticeDesk {
     private let rest: Duration
     private let news = Signal()
     private var arrived: [Arrived] = []
+    /// How many wait for the board. For the tests.
+    var waitingCount: Int { arrived.count }
     /// Of what this run has shown, by its ID. The system may not say yet that a newer one took the place.
     private var kinds: [String: String] = [:]
     /// The IDs of failed checks that no status told of when they came: of a tag, or of a check that is not
