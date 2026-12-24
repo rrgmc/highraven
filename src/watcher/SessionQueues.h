@@ -80,6 +80,8 @@ public:
 
     // What could not be read of what the agents write.
     const FormatWatch &formats() const { return m_formats; }
+    // The same of what was asked beside the events.
+    void noteFormats(const QString &agent, const FormatCheck &check);
 
     // Whether nothing waits and nothing is being handled.
     bool isIdle() const;
@@ -92,6 +94,8 @@ signals:
     void processesChanged();
     // An event of a session was handled, or could not be.
     void turnMoved(const QString &key);
+    // An event of a session that is known went out.
+    void sent(const highraven::Event &event);
 
 private:
     struct Waiting {

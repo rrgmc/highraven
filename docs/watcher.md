@@ -252,15 +252,16 @@ A release is set off by pushing a tag, and it holds no pull request. So the tags
 
 ## Account usage
 
-Planned for [M13](milestones.md#m13-account-usage), not built yet. The watcher asks each agent how much of an account's plan is used, and sends [the reading](protocol.md#account-usage).
+The watcher asks each agent how much of an account's plan is used, and sends [the reading](protocol.md#account-usage).
 
 | Agent | Asked with | Limit of the wait |
 |---|---|---|
-| Claude Code | [`claude -p "/usage"`](claude-code.md#the-plans-limits), with `TZ=UTC` | 30 s |
+| Claude Code | [`claude -p "/usage"`](claude-code.md#the-plans-limits), with `TZ=UTC` | 2 min |
 | Codex | [`account/rateLimits/read`](codex.md#the-app-server) of `codex app-server` | 10 s |
 | Antigravity | [`agy usage --json`](antigravity.md#the-plans-limits) | 20 s |
 
 - **Each agent answers through its adapter** (`Agent`): the call for a config folder, and what its output means as a neutral reading. An agent without a source has neither, and shows nothing.
+- **Claude Code's limit is long** because it answers in 2 to 9 s, but took 86 to 100 s on a computer with a load above 150 (macOS 27.3). Nothing waits for the answer.
 - **Only for folders that are noted,** or the usual one, as [for accounts](#accounts). The usual folder is not named in the call: Claude Code then looks for another sign-in.
 - **Only while the account is in use:** one of its sessions on this computer had an event in the last 30 minutes. A computer where nobody works asks nothing.
 - **Every 10 minutes** (a setting, from 5 to 60). Also a minute after a limit started again, and when a turn failed because of a limit, but never within a minute of the last call.
@@ -268,7 +269,7 @@ Planned for [M13](milestones.md#m13-account-usage), not built yet. The watcher a
 - **Whose reading it is:** Claude Code is asked for the account right before its usage, so that a new sign-in never gets the numbers of the one before. When it cannot say, there is no reading. A session of the Desktop app under [another account](#accounts) than its folder's has none either, unless a folder here is signed in to that account.
 - **What cannot be read** is `unreadable`, or a limit without `used`, and is told as [any other format that changed](#when-a-format-changes). The time without a year is the next one that fits the limit's length; one that does not fit is left out.
 - **From Claude's text** only the lines that start with `Current ` and stand before the first empty line after them are read. The rest is dropped at once: it is not logged, not kept and not sent.
-- **After a call that failed** the pause doubles, up to an hour, until one works.
+- **After a call that failed** the pause doubles, up to an hour, until one works. The failure is sent only when this computer's last good reading is more than 30 minutes old: the collector keeps one reading of each account from each machine, and a fresh one is worth more.
 - **Sending:** the newest reading of each account is kept in memory and sent to every paired collector, over the connection that is there. It does not go through the queue on disk: an old reading is worth nothing. After a connection comes back, the newest one is sent again.
 - **`status`** says for each account when it was read last, or why not, and never the numbers.
 - **The setting** is `usage` in `config.json`: `read` (`true`) and `interval_minutes` (10), both in the window. A [test copy](design.md#files-and-the-test-mode) runs no agent's program that its config does not name.
@@ -355,6 +356,7 @@ The exit code is 0 when the command did its work, 1 when it could not, and 2 whe
 | `machine` | this machine's name, which a collector learns when they pair | the system's | no |
 | `heartbeat_seconds` | the throttle; 0 sends every tool's end | 30 | yes |
 | `summaries` | `automatic`, `interval_minutes`, `model`, `claude` (the program), `prompts` (how many are kept) | off, 15, `haiku`, found, 5 | yes |
+| `usage` | `read`, `interval_minutes` (from 5 to 60) | on, 10 | yes |
 | `ecapplog` | send logs to [ECAppLog](https://github.com/RangelReale/ecapplog): `true`, `"host:port"`, or `{"enabled": true, "address": "127.0.0.1", "port": 13991, "app": "highraven-collector"}` | off (`false`) | no |
 
 The window writes only what was changed in it, and leaves the rest of the file as it is, unknown keys too. It writes nothing into a file that is wrong, and says what is wrong with it. The hook has [a file of its own](#pausing).

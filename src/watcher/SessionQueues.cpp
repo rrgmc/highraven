@@ -911,6 +911,11 @@ void SessionQueues::noteFormats(CachedSession &session, const FormatCheck &check
 
 // With what the collector was not told yet. That is said only once, so it is kept until the event
 // is safe, and what is no event of the session's own does not take it.
+void SessionQueues::noteFormats(const QString &agent, const FormatCheck &check)
+{
+    m_formats.note(agent, check, QDateTime::currentDateTimeUtc());
+}
+
 bool SessionQueues::send(Event &event, CachedSession *session)
 {
     addCapabilities(event, session);
@@ -926,6 +931,7 @@ bool SessionQueues::send(Event &event, CachedSession *session)
             session->capabilities.reset(); // it comes again from the spool
         return false;
     }
+    emit sent(event);
     if (!isOwn || (!event.tasks && !event.unreadable))
         return true;
     if (event.tasks)

@@ -382,6 +382,9 @@ void ProgramTraysTest::watcherSettings()
     part<QCheckBox>(dialog, "automatic")->setChecked(true);
     part<QSpinBox>(dialog, "interval")->setValue(0);
     part<QSpinBox>(dialog, "heartbeat")->setValue(5);
+    QVERIFY(part<QCheckBox>(dialog, "readUsage")->isChecked());
+    QCOMPARE(part<QSpinBox>(dialog, "usageInterval")->minimum(), 5);
+    part<QSpinBox>(dialog, "usageInterval")->setValue(20);
     auto *claude = part<QLineEdit>(dialog, "claude");
     claude->setText(u"nowhere/claude"_s);
     part<QPushButton>(dialog, "ok")->click();
@@ -394,6 +397,8 @@ void ProgramTraysTest::watcherSettings()
     QVERIFY(!dialog->isVisible());
 
     QCOMPARE(watcher.config().heartbeat, std::chrono::seconds(5));
+    QCOMPARE(watcher.config().usage.interval, std::chrono::minutes(20));
+    QCOMPARE(watcher.status()["usage"_L1]["on"_L1], QJsonValue(true));
     QCOMPARE(watcher.status()["summaries"_L1]["automatic"_L1], QJsonValue(true));
     QString error;
     const auto written = WatcherConfig::load(*m_paths, error);

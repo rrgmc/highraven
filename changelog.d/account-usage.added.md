@@ -1,0 +1,1 @@
+- The collector asks Claude Code, Codex and Antigravity how much of each account's plan is used, for the accounts that are at work on that computer. It uses none of the allowance. **Collector Settings > Account Usage** turns it off or sets how often.

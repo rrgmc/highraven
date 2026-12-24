@@ -72,4 +72,14 @@ QStringList antigravityWords(const QString &command)
     return words;
 }
 
+QStringList antigravityNames()
+{
+    return {u"agy.exe"_s, u"agy.cmd"_s};
+}
+
+QStringList antigravityPlaces(const QProcessEnvironment &)
+{
+    return {}; // only the PATH: where its installer puts it was not seen
+}
+
 } // namespace highraven

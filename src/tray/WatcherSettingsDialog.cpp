@@ -67,6 +67,7 @@ WatcherSettingsDialog::WatcherSettingsDialog(Watcher &watcher, const AppPaths &p
     addGeneral();
     addDialog(new AgentsDialog(paths, home, this));
     addSummaries();
+    addUsage();
     if (m_collector)
         addCollector(paths);
     say(error);
@@ -580,6 +581,29 @@ void WatcherSettingsDialog::addSummaries()
     program->setFocusProxy(m_claude);
 }
 
+void WatcherSettingsDialog::addUsage()
+{
+    const WatcherConfig::Usage &usage = m_before.usage;
+    QFormLayout *form = addForm(
+        u"usage"_s, tr("Account Usage"),
+        tr("The collector can ask Claude Code, Codex and Antigravity how much of each account's "
+           "plan is used. It starts their own programs for a moment, and only for the accounts "
+           "that are at work on this computer. It uses none of their allowance."));
+    QWidget *page = form->parentWidget();
+    m_readUsage = new QCheckBox(tr("Read the usage of the &accounts"), page);
+    m_readUsage->setObjectName(u"readUsage"_s);
+    m_readUsage->setChecked(usage.read);
+    form->addRow(m_readUsage);
+
+    m_usageInterval = makeNumber(u"usageInterval"_s, int(usage.interval.count()),
+                                 WatcherConfig::Usage::kMostMinutes, page);
+    m_usageInterval->setMinimum(WatcherConfig::Usage::kLeastMinutes);
+    m_usageInterval->setSuffix(tr(" minutes"));
+    m_usageInterval->setEnabled(usage.read);
+    connect(m_readUsage, &QCheckBox::toggled, m_usageInterval, &QWidget::setEnabled);
+    form->addRow(tr("Read each account &every:"), m_usageInterval);
+}
+
 void WatcherSettingsDialog::chooseClaude()
 {
     const QString file =
@@ -597,6 +621,8 @@ WatcherConfig WatcherSettingsDialog::wanted() const
     const QString model = m_model->text().trimmed();
     config.summaries.model = model.isEmpty() ? WatcherConfig::Summaries().model : model;
     config.summaries.prompts = m_prompts->value();
+    config.usage.read = m_readUsage->isChecked();
+    config.usage.interval = std::chrono::minutes(m_usageInterval->value());
     const QString claude = m_claude->text().trimmed();
     config.summaries.claude =
         claude.isEmpty() ? QString() : QDir::cleanPath(QDir::fromNativeSeparators(claude));

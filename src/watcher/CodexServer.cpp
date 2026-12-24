@@ -31,9 +31,9 @@ QByteArray message(const QJsonObject &json)
 
 } // namespace
 
-std::optional<QJsonObject> askCodex(const QString &folder, const QString &method,
-                                    const QJsonObject &params,
-                                    const QProcessEnvironment &environment, QString *error)
+std::optional<ChildCommand> codexQuestion(const QString &folder, const QString &method,
+                                          const QJsonObject &params,
+                                          const QProcessEnvironment &environment, QString *error)
 {
     const QString program = findProgram(codexNames(), codexPlaces(environment), environment);
     if (program.isEmpty()) {
@@ -61,8 +61,12 @@ std::optional<QJsonObject> askCodex(const QString &folder, const QString &method
     command->inputUntil = R"("id":2)";
     command->folder = folder;
     command->limit = kAskTime;
-    const ChildResult result = runChild(*command);
-    const QList<QByteArray> lines = result.output.split('\n');
+    return command;
+}
+
+std::optional<QJsonObject> codexAnswer(const QByteArray &output, QString *error)
+{
+    const QList<QByteArray> lines = output.split('\n');
     for (const QByteArray &line : lines) {
         const QJsonObject answer = QJsonDocument::fromJson(line).object();
         if (answer.value("id"_L1).toInteger() != 2)
@@ -73,9 +77,22 @@ std::optional<QJsonObject> askCodex(const QString &folder, const QString &method
         *error = why.isEmpty() ? u"codex gave no answer that is known"_s : why.left(300);
         return std::nullopt;
     }
-    *error = result.end == ChildResult::End::TimedOut ? u"codex took too long to answer"_s
-                                                      : u"codex did not answer"_s;
+    *error = u"codex did not answer"_s;
     return std::nullopt;
+}
+
+std::optional<QJsonObject> askCodex(const QString &folder, const QString &method,
+                                    const QJsonObject &params,
+                                    const QProcessEnvironment &environment, QString *error)
+{
+    const auto command = codexQuestion(folder, method, params, environment, error);
+    if (!command)
+        return std::nullopt;
+    const ChildResult result = runChild(*command);
+    auto answer = codexAnswer(result.output, error);
+    if (!answer && result.end == ChildResult::End::TimedOut)
+        *error = u"codex took too long to answer"_s;
+    return answer;
 }
 
 std::optional<bool> codexKeepsTasks(const QString &folder, const QProcessEnvironment &environment,

@@ -1,0 +1,5 @@
+- windows: `AntigravityHooks_windows.cpp`, `UsageWatch.cpp`, `UsageSender.cpp`, the three `*Usage.cpp` of `src/watcher` and their tests were never compiled with MSVC, and `task clang-check` did not run. Look at `tst_usageanswers` (a time zone by its name), `tst_usagewatch` and `tst_usagesender`.
+- windows: Codex and Antigravity were never asked there. `agy` is found only through the PATH, as the folder of its installer was not seen. A Windows in another language was not looked at either.
+- linux: not built. Look at `tst_usagewatch`, which starts programs while the test moves the time.
+- sanitizers: not run. `UsageWatch` ends programs that still run, and `UsageSender` requests that wait.
+- manual: an account with an API key, a paid Codex plan with two limits, and Claude Code's 5-hour limit when some of it is used.

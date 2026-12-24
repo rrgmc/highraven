@@ -1,7 +1,9 @@
 #pragma once
 
+#include "platform/core/ChildProcess.h"
 #include "watcher/AgentEvent.h"
 #include "watcher/AgentHooks.h"
+#include "watcher/AgentUsage.h"
 #include "watcher/SessionProcess.h"
 #include "watcher/Transcript.h"
 
@@ -79,6 +81,14 @@ public:
     // Nothing, with a reason, when it cannot say.
     virtual std::optional<bool> keepsTasks(const QString &, QString *) const { return true; }
     virtual bool setKeepsTasks(const QString &, bool, QString *) const { return true; }
+    // Whether its program says how much of an account's plan is used (docs/watcher.md, "Account
+    // usage"). Then the other two are the question, or why there is none, and what the output means.
+    virtual bool saysUsage() const { return false; }
+    virtual std::optional<ChildCommand> usageCommand(const UsageCall &, QString *) const
+    {
+        return std::nullopt;
+    }
+    virtual UsageAnswer usageIn(const QByteArray &, Time) const { return {}; }
     // The session that a command runs in, as the agent's shells say it, or empty.
     virtual QString sessionOfShell() const = 0;
     // Whether our skill, which has a session write its own summary, works in it.

@@ -9,10 +9,12 @@
 #include <QProcessEnvironment>
 
 #include <chrono>
+#include <functional>
 #include <memory>
 #include <optional>
 #include <string>
 #include <unordered_map>
+#include <vector>
 
 namespace highraven
 {
@@ -61,25 +63,42 @@ public:
     // Never waits: an event that comes before the answer goes without, and the next one has it.
     Known of(const AgentEvent &event);
 
+    // A config folder that an agent's program may be run for: one that was chosen here, or the
+    // usual one.
+    struct Place {
+        QString agent;
+        QString given; // as the sessions name it; empty for the usual one
+        QString id;    // of the account that it had last
+    };
+    QList<Place> places() const;
+    // Which account that one has now. Asked anew where the agent can say, and then `done` gets an
+    // empty ID when it does not. Else it is called at once.
+    using Done = std::function<void(const Known &)>;
+    void renew(const QString &agent, const QString &given, Done done);
+
 signals:
     // The answer for a folder came, or why there is none.
     void answered();
 
 private:
     struct Folder {
+        QString agent;
         QString path;         // clean
         QString given;        // the same as the session names it; empty for the usual one
-        bool isAsked = false; // Claude Code can say, and it has our hooks
+        bool isOurs = false;  // chosen here, or the usual one
+        bool isAsked = false; // the same, and Claude Code can say
         QString place;
         QString id;
         FormatCheck check;
         std::unique_ptr<ChildProcess> call;
-        QElapsedTimer since; // the last call; not valid before the first
+        QElapsedTimer since;       // the last call; not valid before the first
+        std::vector<Done> waiting; // for the call that runs
     };
 
     Folder &folderOf(const QString &agent, const QString &configFolder);
     void ask(Folder &folder);
     void take(Folder &folder, const ChildResult &result);
+    static void tell(Folder &folder, const QString &id);
 
     AppPaths m_paths;
     const WatcherConfig &m_config;
