@@ -19,6 +19,7 @@
 #include <QVBoxLayout>
 
 #include <algorithm>
+#include <cstddef>
 #include <functional>
 #include <map>
 #include <set>
@@ -713,6 +714,15 @@ std::vector<QWidget *> LayoutView::visibleCells() const
     };
     visit(d->tree);
     return result;
+}
+
+void LayoutView::bringToFront(const NodePath &path)
+{
+    for (std::size_t depth = 0; depth < path.size(); ++depth) {
+        const NodePath above(path.begin(), path.begin() + std::ptrdiff_t(depth));
+        if (auto *tabWidget = qobject_cast<QTabWidget *>(widgetAt(above)))
+            tabWidget->setCurrentIndex(path[depth]); // tells of the edit
+    }
 }
 
 QWidget *LayoutView::detachCell(const NodePath &path)

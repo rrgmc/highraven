@@ -133,6 +133,11 @@ void SettingsDialog::addGeneral(const UiSettings &settings, std::optional<bool> 
                                  "in the same place. The rows get higher."));
     form->addRow(m_titlesBelow);
 
+    m_confirmCloseTab = new QCheckBox(tr("Ask &before a dashboard's tab closes"), page);
+    m_confirmCloseTab->setObjectName(u"confirmCloseTab"_s);
+    m_confirmCloseTab->setChecked(settings.confirmCloseTab);
+    form->addRow(m_confirmCloseTab);
+
     m_checkForUpdates = new QCheckBox(tr("Check for &updates once a day"), page);
     m_checkForUpdates->setObjectName(u"checkForUpdates"_s);
     m_checkForUpdates->setChecked(settings.checkForUpdates);
@@ -243,7 +248,8 @@ QString SettingsDialog::apply()
                                                  .status = m_statusAsSquare->isChecked()},
                                      .titlesBelow = m_titlesBelow->isChecked(),
                                      .dock = m_dock,
-                                     .checkForUpdates = m_checkForUpdates->isChecked()},
+                                     .checkForUpdates = m_checkForUpdates->isChecked(),
+                                     .confirmCloseTab = m_confirmCloseTab->isChecked()},
                                     m_startAtSignIn->isChecked());
     if (!problem.isEmpty()) {
         showPage(u"general"_s);
