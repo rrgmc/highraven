@@ -35,6 +35,8 @@ simulator=${SIMULATOR:-}
 if [ -z "$simulator" ]; then
     simulator=$(xcrun simctl create "High Raven tests" com.apple.CoreSimulator.SimDeviceType.iPhone-17)
     trap 'xcrun simctl shutdown "$simulator" 2> /dev/null || true; xcrun simctl delete "$simulator"' EXIT
+    # xcodebuild can launch the app before a new one is ready: "did not return a process handle nor launch error".
+    xcrun simctl bootstatus "$simulator" -b > /dev/null
 fi
 # With -quiet xcodebuild names the tests that failed, but not why.
 results=build/AppTests.xcresult
