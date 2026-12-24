@@ -347,7 +347,7 @@ class ScreensTest {
     /** The time left, and when it reports again. */
     @Test
     fun theDetailsHaveTheTimesThatWereReported() {
-        val links = SampleBoard.sessions.first { it.id == "claude:links" }
+        val links = SampleBoard.busy.data.sessions.single { it.id == "claude:links" }
         show { SessionScreen(board, OpenSession(SessionTarget(links.id), Found.Here, links, SampleBoard.now, null), "Office", SessionActions()) }
         for (part in listOf("Progress: ~65%, 13 of 20 done, ~30 min left", "The next report is due in ~5 min.")) scrollTo(part)
     }

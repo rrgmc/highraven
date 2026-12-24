@@ -151,6 +151,8 @@ class SessionRowTest {
         fun alone(progress: SessionLook.Progress) = height(sample("claude:tests"), hidesAll.copy(state = Mark.Label, progress = progress))
         assertTrue(alone(SessionLook.Progress.Count) < alone(SessionLook.Progress.Bar))
         has(said("claude:colours", count), "Tasks: 1 of 2 done")
+        has(said("claude:links", SessionLook()), "13/20 · ~30 min left · The pages about maps · 10 min")
+        has(said("claude:links", count), "13 of 20 done, ~30 min left")
         for (id in listOf("claude:tests", "claude:colours", "claude:links")) {
             hasNot(said(id, SessionLook(progress = SessionLook.Progress.Hidden)), " done")
         }
