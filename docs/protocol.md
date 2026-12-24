@@ -345,6 +345,7 @@ HTTPS with JSON bodies, checked against the collector's [fingerprint](design.md#
 | `GET /accounts` | the accounts of all sessions, the last active first: `{"accounts": [{"id", "agent", "name", "places": [{"machine", "place"}]}]}` |
 | `PUT /accounts/{id}/name` | [its name](collector.md#accounts), `{"name": "work"}`, at most 64 characters; an empty one takes it away |
 | `GET`, `PUT /looks` | [how pills look](#looks): all of them, `{"looks": […]}`, and one of them to change |
+| `POST /usage`, `GET /usage` | planned (M13): [how much of each account's plan is used](#account-usage) |
 | `GET /activity?before=…&limit=…&filter=…&kind=…` | the feed, newest first, in pages of 100 (at most 1000), filtered by the collector. `kind` asks for one kind of entry only, such as `notice` |
 | `GET /hours?day=…&filter=…&count=…` | a day's digests with each hour's working times, [counted as the panel asks](#what-an-hour-counts) |
 | `GET /notices?since=…` | the notices of the last hour after that ID, oldest first, and the newest ID: `{"notices", "newest"}` |
@@ -497,6 +498,43 @@ How the pill of one agent, project, machine or account looks ([pills.md](pills.m
 - **What is left out** has its default: no `icon` is the field's own, and `shows` is `name`. With both, the look goes away.
 - **Refused with 400:** another field or `shows`, an `icon` over 64 characters, a `text` over 24, and a new look when there are 1000. The collector does not know the icon set, so it takes any ID.
 - **An older collector** answers 404. Then the UI offers no **Customize Pills…**.
+
+### Account usage
+
+Planned for [M13](milestones.md#m13-account-usage), not built yet. A **reading** is what an agent said once of one account's plan. It belongs to an account and not to a session, so it is no event: it is not in the log, and it changes no state.
+
+```jsonc
+{
+  "agent": "claude",
+  "account_id": "…", "account_place": "~/.claude-work", // as in an event
+  "taken_at": "2026-12-24T10:30:00.000Z",
+  "limits": [
+    { "minutes": 300, "used": 12, "resets_at": "2026-12-24T14:00:00.000Z" },
+    { "minutes": 10080, "used": 40, "resets_at": "2027-01-02T15:00:00.000Z" },
+    { "minutes": 10080, "scope": "Fable", "used": 3, "resets_at": "2027-01-02T15:00:00.000Z" }
+  ]
+}
+```
+
+| Field of a limit | What |
+|---|---|
+| `minutes` | how long the limit lasts, from 1 to 527,040 (366 days). The UI makes "5 hours", "Week" or "30 days" of it, so no limit is built in |
+| `name` | the agent's own name of the limit, only when `minutes` is not known |
+| `scope` | the model or the group of models that it is for. Left out for one that counts everything |
+| `used` | the percentage used, a whole number from 0 to 100. Left out when it could not be read: that is unknown, not 0 |
+| `resets_at` | when it starts again. Left out when the agent does not say, or when nothing is used and the time means nothing |
+
+- **`trouble`** stands in place of `limits` when there are none: `no_plan` (the account has no such limits, as with an API key), `unreadable` (an answer in another form than is known) or `no_answer`. A trouble that is not known is shown as `no_answer`.
+- **`POST /usage`** is `{"readings": […]}`, from a watcher, at most 20 with at most 20 limits each. `name` and `scope` are one line of at most 64 characters. The machine is that of the token. It answers 204, or 400 for a malformed request, and then nothing changes. A reading that is not newer than the one there from the same machine changes nothing.
+- **A `taken_at` more than 10 minutes ahead** of the collector's clock counts as the time it arrived, as [for events](#the-event).
+- **`GET /usage`** is `{"usage": […]}`: one reading for each account, [chosen by the collector](collector.md#account-usage), with `machine`, the name of the one that took it. The UI's, the owner's and a viewer's token may read it.
+- **The stream** says `usage` with the same data when one changes, to whoever sees the board.
+- **An older collector** answers 404. The watcher then sends it no more readings until it connects again, and the UI says that the collector is too old. An older UI or phone app ignores the stream's `usage`.
+
+How a reading is shown is the same for every program, with shared cases in `tests/cases/usage.json`:
+
+- **Once `resets_at` has passed,** `used` belongs to the time before. It is left out, and the limit says that it started again since.
+- **A reading older than 30 minutes** is marked as old, with its age.
 
 ### Settings
 
@@ -699,6 +737,7 @@ Server-sent events:
 | `session` | one session, as `GET /sessions` gives it |
 | `categories` | all of them, as `GET /categories` gives them |
 | `looks` | all of them, as `GET /looks` gives them |
+| `usage` | planned (M13): as `GET /usage` gives it |
 | `activity` | empty: the feed has something new |
 | `forges` | the tokens that do not work now, as `GET /forges` gives them. Only when that changes |
 | `settings` | empty: [the shared settings](#settings) have changed. Not to a viewer |

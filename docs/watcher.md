@@ -250,6 +250,29 @@ A release is set off by pushing a tag, and it holds no pull request. So the tags
 - The same read finds whether a session in Claude's desktop app has [Remote Control](claude-code.md#remote-control) on, for its [links](protocol.md#links): its hooks do not say. For this it is also read when such a session asks something, without waiting for a reply.
 - Counts, the model's name and that ID leave the machine, and nothing else of the transcript. There is no cost in money: subscriptions do not bill by token.
 
+## Account usage
+
+Planned for [M13](milestones.md#m13-account-usage), not built yet. The watcher asks each agent how much of an account's plan is used, and sends [the reading](protocol.md#account-usage).
+
+| Agent | Asked with | Limit of the wait |
+|---|---|---|
+| Claude Code | [`claude -p "/usage"`](claude-code.md#the-plans-limits), with `TZ=UTC` | 30 s |
+| Codex | [`account/rateLimits/read`](codex.md#the-app-server) of `codex app-server` | 10 s |
+| Antigravity | [`agy usage --json`](antigravity.md#the-plans-limits) | 20 s |
+
+- **Each agent answers through its adapter** (`Agent`): the call for a config folder, and what its output means as a neutral reading. An agent without a source has neither, and shows nothing.
+- **Only for folders that are noted,** or the usual one, as [for accounts](#accounts). The usual folder is not named in the call: Claude Code then looks for another sign-in.
+- **Only while the account is in use:** one of its sessions on this computer had an event in the last 30 minutes. A computer where nobody works asks nothing.
+- **Every 10 minutes** (a setting, from 5 to 60). Also a minute after a limit started again, and when a turn failed because of a limit, but never within a minute of the last call.
+- **One call at a time** on a computer, in the background. No event and no hook waits for it. It runs in the watcher's own folder, where no project's settings are.
+- **Whose reading it is:** Claude Code is asked for the account right before its usage, so that a new sign-in never gets the numbers of the one before. When it cannot say, there is no reading. A session of the Desktop app under [another account](#accounts) than its folder's has none either, unless a folder here is signed in to that account.
+- **What cannot be read** is `unreadable`, or a limit without `used`, and is told as [any other format that changed](#when-a-format-changes). The time without a year is the next one that fits the limit's length; one that does not fit is left out.
+- **From Claude's text** only the lines that start with `Current ` and stand before the first empty line after them are read. The rest is dropped at once: it is not logged, not kept and not sent.
+- **After a call that failed** the pause doubles, up to an hour, until one works.
+- **Sending:** the newest reading of each account is kept in memory and sent to every paired collector, over the connection that is there. It does not go through the queue on disk: an old reading is worth nothing. After a connection comes back, the newest one is sent again.
+- **`status`** says for each account when it was read last, or why not, and never the numbers.
+- **The setting** is `usage` in `config.json`: `read` (`true`) and `interval_minutes` (10), both in the window. A [test copy](design.md#files-and-the-test-mode) runs no agent's program that its config does not name.
+
 ## Summaries
 
 One line per session, written on its own machine, saying what is being worked on and where it stands.
