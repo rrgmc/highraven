@@ -54,6 +54,8 @@ QString noticeHeading(const QString &kind)
         return words("All merged");
     if (kind == "not_landed"_L1)
         return words("Not landed");
+    if (kind == "turn_finished"_L1)
+        return words("Turn finished");
     if (kind == "main_away"_L1)
         return words("Collector away");
     return {};

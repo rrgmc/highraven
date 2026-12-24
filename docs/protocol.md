@@ -692,7 +692,7 @@ A collector refuses a whole request with a kind of mark that it does not know. S
 #### A level as a mark
 
 - **`at`** is the last change by hand, also of the note alone, and also when I [take back](#setting-a-session-aside) what On Hold set aside. The whole level goes with it, so the later change counts, whatever it changed.
-- **`since`** is what the level ends by, as the collector where I set it worked it out. The other one takes it as it is, so both end the level at the same prompt. That it ended is no mark.
+- **`since`** is what the level ends by, as the collector where I set it worked it out. The other one takes it as it is, so both end the level at the same prompt. Priority ends by `known_until` in the same way, at [the first finished turn](collector.md#a-finished-turn) after it. That a level ended is no mark.
 - **It does what setting it there would have done:** the notifications that it silences go away on every device of that collector too, and it counts from then on. A level that has ended already does nothing.
 - **`wait`** is [what the session waited for](#setting-a-session-aside) when I set the level, and is left out for nothing. **`known_until`** is how far the session had come then, as that collector knew it, by the clock of the session's computer. With both, each collector tells an open question from a new one in the same way:
   - The one that it waited for is left out where the level says so, also when its event reaches the other collector only after the level.
@@ -730,6 +730,8 @@ How much a session may disturb me ([collector.md](collector.md#attention)). It h
 
 ```json
 {"levels": [
+  {"id": "priority", "name": "Priority", "about": "Always notifies of questions, errors and a stuck session, until it has told you that the turn finished.",
+   "icon": "lucide:bell-ring"},
   {"id": "normal", "name": "Normal", "about": "Notifies and counts as your settings say.",
    "icon": "lucide:bell", "default": true},
   {"id": "on_hold", "name": "On Hold", "about": "Waits for something outside: only new questions, errors and good news come through, until your next prompt.",
@@ -764,7 +766,8 @@ How much a session may disturb me ([collector.md](collector.md#attention)). It h
 - **What a switch changes of the status** is in [`status`](#status) already.
 - **Out of my way** is a session with `dimmed: true` and `counts: false`. The apps put it after the others, and in a group of its level where they group by status. No field says it, as it follows from the two: a level that dims a session but lets a question count gives it back to the group of its status for as long as it asks.
 - **In a filter,** `attention` has the IDs of levels, with an empty text for the default one, and `switches` those of switches, of which one that is on is enough. A filter that asks only for what needs me leaves out a session with `counts: false`, as it does [one that is set aside](#setting-a-session-aside). An older collector ignores both fields.
-- **A change goes to every follower** as [`session`](#the-live-stream).
+- **A change goes to every follower** as [`session`](#the-live-stream). So does the end of a level.
+- **A [finished turn](collector.md#a-finished-turn)** of a session with the level Priority is a notice of the kind `turn_finished`. An app that does not know the kind shows it with the session's title alone.
 - **An older collector** answers `GET /attention` with 404, and then the apps offer none of this. An older app counts what On Hold sets aside rightly, by its status, but still counts a muted session that needs me.
 
 ### A viewer's token

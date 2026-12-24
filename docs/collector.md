@@ -88,22 +88,23 @@ A session that needs me can be [set aside](protocol.md#setting-a-session-aside),
 
 I can say [how much a session may disturb me](protocol.md#attention): it has a level, and switches beside it. **One table says what each of them does** (`AttentionTable`, in `src/collector/AttentionTable.cpp`). No other code asks for a level by its ID, so a new one with these effects is a row there:
 
-| | Normal | On Hold | Muted |
-|---|---|---|---|
-| Notices of a question (`needs_input`, `may_need_input`) | as set | as set | silent |
-| of a failed turn (`error`) | as set | as set | silent |
-| of a silence (`stuck`) | as set | silent | silent |
-| of trouble (`pr_blocked`, `ci_failed`, `not_landed`) | as set | silent | silent |
-| of good news (`ready_to_merge`, `pr_merged`, `all_merged`) | as set | as set | silent |
-| What counts | all | only a new question or error | nothing |
-| What it waits for already | counts | is set aside | does not count |
-| Dimmed | no | no | yes |
-| Kept on the board | no | yes | yes |
-| Ends | never | at my next prompt | at my next prompt |
+| | Priority | Normal | On Hold | Muted |
+|---|---|---|---|---|
+| Notices of a question (`needs_input`, `may_need_input`) | always | as set | as set | silent |
+| of a failed turn (`error`) | always | as set | as set | silent |
+| of a silence (`stuck`) | always | as set | silent | silent |
+| of trouble (`pr_blocked`, `ci_failed`, `not_landed`) | as set | as set | silent | silent |
+| of good news (`ready_to_merge`, `pr_merged`, `all_merged`) | as set | as set | as set | silent |
+| of [a finished turn](#a-finished-turn) (`turn_finished`) | always | never | silent | silent |
+| What counts | all | all | only a new question or error | nothing |
+| What it waits for already | counts | counts | is set aside | does not count |
+| Dimmed | no | no | no | yes |
+| Kept on the board | no | no | yes | yes |
+| Ends | once it told of a finished turn | never | at my next prompt | at my next prompt |
 
-- **"As set"** is what [the settings](#notifications) say. A row can also say "always", which tells of a kind that is off there. A kind in no group goes as set.
+- **"As set"** is what [the settings](#notifications) say. "Always" also tells of a kind that is off there. It changes neither [which computer shows it](#the-computer-in-use) nor [when phones get it](#phones-only-when-away). A kind in no group goes as set. `turn_finished` has no setting, so as set it is never told.
 - **A switch** is a row of what it adds: keeping the session on the board, and making "Merged" news. There is one, [Ongoing](#ongoing).
-- **A level ends at my next prompt:** `my_prompt_at` of the session is after the time when I set the level. This is worked out and not stored, so a prompt that comes late ends it too, and one from before that comes late does not. [The agent's own prompt](protocol.md#fields-by-type), an answer to a question and a permission do not end it.
+- **On Hold and Muted end at my next prompt:** `my_prompt_at` of the session is after the time when I set the level. This is worked out and not stored, so a prompt that comes late ends it too, and one from before that comes late does not. [The agent's own prompt](protocol.md#fields-by-type), an answer to a question and a permission do not end it.
 - **The computers' clocks can differ.** When the session's computer is ahead, its last prompt can seem to come after the moment when I set the level. The level then counts from that prompt on, and `since` says that time. When it is behind, a prompt from the first minutes can seem to come before the level, which then ends at the next one.
 - **When I set a level,** what it silences is [handled on every device](#handled-on-one-device). So are the notices of what the session waits for already, when the level leaves that out. A change of the note alone handles nothing.
 - **When a level ends or changes,** nothing from before notifies. What is still open counts again at once.
@@ -112,6 +113,33 @@ I can say [how much a session may disturb me](protocol.md#attention): it has a l
 - **A level that this version does not have,** such as one from [a newer collector](protocol.md#which-kinds-of-marks-a-collector-takes), is kept in the database, and counts as Normal.
 - **The [hours](#hours-and-the-digest) and the [working time](#working-time) do not know of it.**
 - **A primary and its secondary have the same:** the level, its note and the switches are [marks](protocol.md#a-level-as-a-mark), and the later change by hand counts. That a level ended is no mark, as each collector works it out.
+
+### A finished turn
+
+The level **Priority** (`priority`) is for a session that I wait for. It tells once that the session's turn finished, with a notice of the kind `turn_finished`, and then the session is Normal again.
+
+**A turn has finished** when nothing goes on after it: the session is `ready`, or it ended. It counts when I did not know of it yet as I set the level, and when it stays so for the same 15 seconds as [a wait](#notifications).
+
+| What happens | Does the turn count as finished? |
+|---|---|
+| It was running when I set the level | yes, once it finishes. This is the usual case |
+| The session was `ready` when I set the level | no: its next turn counts. Its end alone does not, as nothing was left to finish |
+| It leaves work in the background, or waits on CI | once that is over. That includes work that [went quiet](protocol.md#background), and a wait on CI that reached its limit |
+| It asks me something | no: that is a question, with a notice of its own. The turn counts that finishes after my answer |
+| It fails | no: that is an error, with a notice of its own. The turn counts that finishes after that |
+| The session ends while it works, asks or has failed | yes |
+| I break it off | no, nor does what it left in the background: I was there. The level stays for my next prompt |
+| It only gave a summary or the progress (`for_report`) | no. A turn that finished just before is still told, once the report is over |
+| The agent goes on by itself (`own`) within the 15 seconds | not yet: the turn that it goes on with counts. A later one comes after the notice |
+| A new process takes the session over, as after a crash | no |
+
+- **Whether I knew of it** goes by `known_until` of [the level](protocol.md#a-level-as-a-mark): how far the session had come when I set it, by the clock of the session's computer. So a clock that is ahead or behind changes nothing. A turn whose end reached the collector only after I set the level is told, as the board still showed the session at work.
+- **That the level ended is stored** with the notice, as [what was told](#storage) of any wait: the time when that turn finished. The level is over when that time is after `known_until`. So a restart within the 15 seconds loses nothing and repeats nothing, and a late event does not bring the level back.
+- **My own prompt ends it too** when it comes after a turn that finished, held for the 15 seconds and was not told. That is the case when the events of a computer that was offline come all at once. I have seen that turn, so nobody tells of it.
+- **So does bringing the session back from the archive** after its turn finished, as I have seen it then.
+- **A session that is archived or stale** is not told of, as for any wait. Its level stays.
+- **A primary and its secondary** each tell by themselves, and the notice has the same ID of the wait on both. So a computer that follows the one and then the other shows it once. [The end is no mark](protocol.md#a-level-as-a-mark). When the level reaches the other collector only after the turn finished, that one still tells while the session rests, as of an open question. When the session has gone on, is stale or archived by then, it tells nothing. The level is over on both.
+- **It changes no order and no count.** A finished turn asks nothing of me.
 
 ### Ongoing
 
@@ -189,7 +217,7 @@ It comes from the same replay as the feed, so late events correct it, and nothin
 
 **The collector alone decides,** and everything else shows what it is given, so nothing notifies twice for one wait.
 
-- **What notifies:** needs input, and what became of the session's pull requests: `pr_blocked`, `ready_to_merge` and `all_merged`. Errors, possibly stuck, `ci_failed`, `pr_merged` and `not_landed` can be turned on. A session that finishes its turn never does by that alone.
+- **What notifies:** needs input, and what became of the session's pull requests: `pr_blocked`, `ready_to_merge` and `all_merged`. Errors, possibly stuck, `ci_failed`, `pr_merged` and `not_landed` can be turned on. A session that finishes its turn does so only with the level [Priority](#a-finished-turn), as `turn_finished`, for which there is no setting.
 - **When:** a wait starts with the event that put the session in its state, by that event's time, and ends with the first newer event that moves it out. It notifies once, when it is older than 15 seconds (a setting) and still there, so a prompt answered at once never does. Coming back starts a new wait.
 - **A guess** ([a wait that the agent did not announce](protocol.md#guessed-waits)) is a kind of its own, `may_need_input`, and notifies only once it is older than 3 minutes. It is on as long as needs input is, and can be turned off alone. When the agent then does say that it waits, that is a new wait, and notifies as one.
 - Possibly stuck notifies once per spell.

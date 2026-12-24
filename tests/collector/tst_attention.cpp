@@ -12,6 +12,7 @@ using Kind = SessionStatus::Kind;
 namespace
 {
 
+const QString kPriority = u"priority"_s;
 const QString kNormal = u"normal"_s;
 const QString kOnHold = u"on_hold"_s;
 const QString kMuted = u"muted"_s;
@@ -126,7 +127,7 @@ class AttentionTest : public QObject
     Q_OBJECT
 
 private slots:
-    void offersThreeLevels();
+    void offersTheLevels();
     void isSaidOfTheSession();
     void keepsAndChangesTheNote();
     void refusesWhatItDoesNotKnow();
@@ -165,7 +166,7 @@ private slots:
     void aSwitchBringsUpNothingOld();
 };
 
-void AttentionTest::offersThreeLevels()
+void AttentionTest::offersTheLevels()
 {
     const AttentionTable table = AttentionTable::builtIn();
     const AttentionChoices choices = table.choices();
@@ -174,7 +175,7 @@ void AttentionTest::offersThreeLevels()
         names.append(one.name);
         QVERIFY(!one.id.isEmpty() && one.about.endsWith(u'.') && one.icon.startsWith("lucide:"_L1));
     }
-    QCOMPARE(names, (QStringList{u"Normal"_s, u"On Hold"_s, u"Muted"_s}));
+    QCOMPARE(names, (QStringList{u"Priority"_s, u"Normal"_s, u"On Hold"_s, u"Muted"_s}));
     QCOMPARE(choices.switches.size(), 1); // tst_ongoing
     QCOMPARE(table.defaultLevel().choice.id, kNormal);
     QCOMPARE(
@@ -273,12 +274,14 @@ void AttentionTest::notifies_data()
     const QStringList good{u"ready_to_merge"_s, u"pr_merged"_s, u"all_merged"_s};
     const QStringList trouble{u"pr_blocked"_s, u"ci_failed"_s, u"not_landed"_s};
     const QStringList wait{u"error"_s, u"stuck"_s};
-    const QHash<QString, QStringList> told{{kNormal, kKinds},
+    const QHash<QString, QStringList> told{{kPriority, kKinds},
+                                           {kNormal, kKinds},
                                            {kOnHold, questions + good + QStringList{u"error"_s}},
                                            {kMuted, {}},
                                            {u"trouble_only"_s, trouble + wait}};
-    const QHash<QString, QStringList> always{{u"trouble_only"_s, trouble + wait}};
-    for (const QString &level : {kNormal, kOnHold, kMuted, u"trouble_only"_s}) {
+    const QHash<QString, QStringList> always{{kPriority, questions + wait},
+                                             {u"trouble_only"_s, trouble + wait}};
+    for (const QString &level : {kPriority, kNormal, kOnHold, kMuted, u"trouble_only"_s}) {
         for (const QString &kind : kKinds) {
             QTest::addRow("%s, %s", qPrintable(level), qPrintable(kind))
                 << level << kind << true << told.value(level).contains(kind);
@@ -346,6 +349,7 @@ void AttentionTest::notifies()
         // Its last turn was my prompt, so the level is set anew for the work that it did.
         rig.pass(1s);
         board->apply({s.turnEnd(board.time())});
+        board->setAttention(s.key(), kNormal, {});
         board->setAttention(s.key(), level, {});
     }
     pass(kind == "not_landed"_L1 ? 35min : kind == "stuck"_L1 ? 22min : 6min);
@@ -363,6 +367,7 @@ void AttentionTest::endsAtMyNextPrompt_data()
     QTest::addColumn<bool>("ends");
     QTest::newRow("On Hold") << kOnHold << true;
     QTest::newRow("Muted") << kMuted << true;
+    QTest::newRow("Priority") << kPriority << false;
     QTest::newRow("the test's own") << u"trouble_only"_s << false;
 }
 
@@ -383,7 +388,7 @@ void AttentionTest::endsAtMyNextPrompt()
     board->apply({s.ask(kNoon + 4min, u"May I?"_s)});
     tickAt(board, kNoon + 5min);
     QCOMPARE(dependsOnMe(sessionOf(board, s)), true);
-    QCOMPARE(kindsIn(board).size(), ends ? 1 : 0);
+    QCOMPARE(kindsIn(board).size(), ends || level == kPriority ? 1 : 0);
     if (ends) {
         set(board, s, level);
         QCOMPARE(sessionOf(board, s).attention->note, QString());

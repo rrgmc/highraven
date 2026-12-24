@@ -832,7 +832,7 @@ A level other than Normal can have a **note**, one line of at most 200 character
 - **When I set a level,** the notifications that it silences go away on every device, as when a session is [set aside](collector.md#handled-on-one-device).
 - **When On Hold or Muted ends,** nothing from before notifies. A question that is still open counts again at once.
 - **My next prompt** is a prompt of mine from after I set the level. The agent's own prompt is none, nor is one that only asks for a summary or for the progress. An answer to a question or to a permission prompt does not end a level.
-- **A finished turn** is one after which nothing goes on (`ready`), or the session's end, from after I set the level. It notifies when it has held for the usual 15 seconds. A turn that only gave a summary or the progress does not count.
+- **A finished turn** is one after which nothing goes on (`ready`), or the session's end, that I did not know of yet when I set the level. It notifies when it has held for the usual 15 seconds. A turn that only gave a summary or the progress does not count, nor does one that I broke off, as I was there ([each case](collector.md#a-finished-turn)).
 
 ### What Ongoing does
 
@@ -883,7 +883,7 @@ Each step is a pull request with its tests, and brings the documents that it cha
 3. [x] **On Hold and Muted on the desktop:** the submenu, the note, the line, the filter, the groups and the search. Tests: new cases in `tests/cases` for the filter, the order and the count, a level that the app does not know, an older collector, and pictures in both themes.
 4. [x] **Between a primary and its secondary.** Tests: the later of two counts, a primary that does not know the marks, and a level that only one of them has.
 5. [x] **Ongoing,** in the collector and on the desktop, with `merged_at` from GitHub and GitLab. Tests: a merge before and after my prompt, the agent's own prompt after a merge, and a week without an event.
-6. [ ] **Priority,** in the collector and on the desktop, with `turn_finished`. Tests: a turn that ends with work in the background, one that asks something, one that only gives a summary, a kind that is turned off in the settings, and its own end.
+6. [x] **Priority,** in the collector and on the desktop, with `turn_finished`. Tests: a turn that ends with work in the background, one that asks something, one that only gives a summary, a kind that is turned off in the settings, and its own end.
 7. [ ] **Android:** all of it, from the same cases, which are in `tests/cases/attention`: `SharedCasesTest` skips that folder until then. Tests: the menu and the page, and TalkBack by hand.
 8. [ ] **iOS:** the same, and `SharedCasesTests` skips the folder too. Tests: the same, and VoiceOver by hand.
 

@@ -17,6 +17,7 @@ namespace
 {
 
 const QString kLaptop = u"laptop"_s;
+const QString kPriority = u"priority"_s;
 const QString kNormal = u"normal"_s;
 const QString kOnHold = u"on_hold"_s;
 const QString kMuted = u"muted"_s;
@@ -152,6 +153,14 @@ private slots:
     void silencesOnTheOtherToo();
     void endsAtTheSamePrompt_data() { directions(); }
     void endsAtTheSamePrompt();
+    void finishesOnBoth_data() { directions(); }
+    void finishesOnBoth();
+    void aNoteDoesNotBringItBack_data() { directions(); }
+    void aNoteDoesNotBringItBack();
+    void hadFinishedBeforeItArrived_data();
+    void hadFinishedBeforeItArrived();
+    void finishedBeforeItWasSet_data() { directions(); }
+    void finishedBeforeItWasSet();
     void hadEndedBeforeItArrived_data() { directions(); }
     void hadEndedBeforeItArrived();
     void theQuestionComesAfterTheLevel_data() { directions(); }
@@ -460,6 +469,144 @@ void AttentionMarksTest::endsAtTheSamePrompt()
     QCOMPARE(levelOf(from, s), QString());
     QCOMPARE(levelOf(to, s), QString());
     QVERIFY(both.isSettled()); // that it ended is no mark
+}
+
+// Each tells of the turn, with the same wait, so that a computer shows it once. The end is no mark.
+void AttentionMarksTest::finishesOnBoth()
+{
+    QFETCH(const bool, isFromPrimary);
+    Script s(u"s1"_s);
+    Pair both;
+    both.apply({s.turn(kNoon)});
+    both.setTime(kNoon + 1min);
+    auto [from, to] = both.boards(isFromPrimary);
+    from->setAttention(s.key(), kPriority, u"The release"_s);
+    both.trade();
+    QCOMPARE(saidOf(from, s), saidOf(to, s));
+    QCOMPARE(levelOf(to, s), kPriority);
+    QVERIFY(both.isSettled());
+
+    const QSignalSpy madeHere(&*from, &Board::markMade), madeThere(&*to, &Board::markMade);
+    both.apply({s.turnEnd(kNoon + 2min)});
+    both.tickAt(kNoon + 3min);
+    QStringList waits;
+    for (TestBoard *board : {&from, &to}) {
+        QCOMPARE(kindsIn(*board), QStringList{u"turn_finished"_s});
+        QCOMPARE(levelOf(*board, s), QString());
+        waits.append((*board)->noticesAfter(0).first().waitEventId);
+    }
+    QCOMPARE(waits.first(), waits.last());
+    QCOMPARE(madeHere.count() + madeThere.count(), 0);
+    QVERIFY(both.isSettled());
+    both.reopen();
+    both.apply({s.turn(kNoon + 4min), s.turnEnd(kNoon + 5min)});
+    both.tickAt(kNoon + 6min);
+    QCOMPARE(kindsIn(from).size() + kindsIn(to).size(), 2);
+}
+
+// It was written before the turn finished, and comes only after that.
+void AttentionMarksTest::aNoteDoesNotBringItBack()
+{
+    QFETCH(const bool, isFromPrimary);
+    Script s(u"s1"_s);
+    Pair both;
+    both.apply({s.turn(kNoon)});
+    both.setTime(kNoon + 1min);
+    auto [from, to] = both.boards(isFromPrimary);
+    from->setAttention(s.key(), kPriority, {});
+    both.trade();
+    from.setTime(kNoon + 2min);
+    from->setAttention(s.key(), kPriority, u"The release"_s);
+    both.apply({s.turnEnd(kNoon + 3min)});
+    both.tickAt(kNoon + 4min);
+    QCOMPARE(levelOf(to, s), QString());
+    both.trade();
+    both.tickAt(kNoon + 5min);
+    for (TestBoard *board : {&from, &to}) {
+        QCOMPARE(levelOf(*board, s), QString());
+        QCOMPARE(kindsIn(*board).size(), 1);
+    }
+    QVERIFY(both.isSettled());
+}
+
+void AttentionMarksTest::hadFinishedBeforeItArrived_data()
+{
+    QTest::addColumn<bool>("isFromPrimary");
+    QTest::addColumn<QString>("since"); // what came after the turn
+    QTest::addColumn<std::chrono::minutes>("later");
+    QTest::addColumn<bool>("isTold"); // by the collector that the level comes to
+    for (const bool isFromPrimary : {true, false}) {
+        const char *from = isFromPrimary ? "the primary" : "the secondary";
+        QTest::addRow("just now, from %s", from) << isFromPrimary << QString() << 5min << true;
+        QTest::addRow("it goes on by my prompt, from %s", from)
+            << isFromPrimary << u"mine"_s << 5min << false;
+        QTest::addRow("it goes on by itself, from %s", from)
+            << isFromPrimary << u"own"_s << 5min << false;
+        QTest::addRow("stale, from %s", from) << isFromPrimary << QString() << 13 * 60min << false;
+        QTest::addRow("archived, from %s", from) << isFromPrimary << u"end"_s << 120min << false;
+    }
+}
+
+// It was told where I set the level. The other collector tells it when it is still news, as it
+// does of a question, and the level is over on both.
+void AttentionMarksTest::hadFinishedBeforeItArrived()
+{
+    QFETCH(const bool, isFromPrimary);
+    QFETCH(const QString, since);
+    QFETCH(const std::chrono::minutes, later);
+    QFETCH(const bool, isTold);
+    Script s(u"s1"_s);
+    Pair both;
+    both.apply({s.turn(kNoon)});
+    both.setTime(kNoon + 1min);
+    auto [from, to] = both.boards(isFromPrimary);
+    from->setAttention(s.key(), kPriority, {});
+    both.apply({s.turnEnd(kNoon + 2min)});
+    both.tickAt(kNoon + 3min);
+    QCOMPARE(kindsIn(from), QStringList{u"turn_finished"_s});
+    if (since == "end"_L1) {
+        both.apply({s.end(kNoon + 4min)});
+    } else if (!since.isEmpty()) {
+        Event next = s.turn(kNoon + 4min);
+        next.isOwnPrompt = since == "own"_L1;
+        both.apply({next});
+    }
+    both.tickAt(kNoon + later);
+    both.trade();
+    both.tickAt(kNoon + later + 1min);
+    QCOMPARE(kindsIn(to).size(), isTold ? 1 : 0);
+    QCOMPARE(levelOf(from, s), QString());
+    QCOMPARE(levelOf(to, s), QString());
+    QVERIFY(both.isSettled());
+    both.reopen();
+    QCOMPARE(levelOf(to, s), QString());
+}
+
+// Its end reaches the other collector only after the level.
+void AttentionMarksTest::finishedBeforeItWasSet()
+{
+    QFETCH(const bool, isFromPrimary);
+    Script s(u"s1"_s);
+    Pair both;
+    both.apply({s.turn(kNoon)});
+    const Event finish = s.turnEnd(kNoon + 1min);
+    auto [from, to] = both.boards(isFromPrimary);
+    from->apply({finish});
+    both.setTime(kNoon + 2min);
+    from->setAttention(s.key(), kPriority, {});
+    both.trade();
+    to->apply({finish});
+    both.tickAt(kNoon + 3min);
+    for (TestBoard *board : {&from, &to}) {
+        QCOMPARE(kindsIn(*board), QStringList());
+        QCOMPARE(levelOf(*board, s), kPriority);
+    }
+    both.apply({s.turn(kNoon + 4min), s.turnEnd(kNoon + 5min)});
+    both.tickAt(kNoon + 6min);
+    for (TestBoard *board : {&from, &to}) {
+        QCOMPARE(kindsIn(*board), QStringList{u"turn_finished"_s});
+        QCOMPARE(levelOf(*board, s), QString());
+    }
 }
 
 void AttentionMarksTest::hadEndedBeforeItArrived()
