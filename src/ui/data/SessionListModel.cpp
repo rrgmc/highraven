@@ -133,8 +133,11 @@ public:
              std::optional<qint64> category)
     {
         if (level == m_settings.group.size()) {
-            for (const SessionPointer &session : sessions)
+            const SessionPointer latest = m_settings.showsLatest() ? latestOf(sessions) : nullptr;
+            for (const SessionPointer &session : sessions) {
                 rows.push_back(rowFor(session, int(level), category));
+                rows.back().isLatest = session == latest;
+            }
             return;
         }
         for (Group &group : groupsOf(sessions, m_settings.group.at(level), path)) {
@@ -148,6 +151,15 @@ public:
     }
 
 private:
+    // Null for a single one, which needs no mark to be found.
+    static SessionPointer latestOf(const std::vector<SessionPointer> &sessions)
+    {
+        if (sessions.size() < 2)
+            return nullptr;
+        return *std::ranges::max_element(
+            sessions, {}, [](const SessionPointer &known) { return known->session.lastEventAt; });
+    }
+
     SessionRow rowFor(const SessionPointer &known, int depth, std::optional<qint64> category) const
     {
         const Session &session = known->session;
@@ -301,6 +313,11 @@ QStringList sessionsIn(const QMimeData *mime)
     return ids;
 }
 
+bool isPillLevel(GroupLevel level)
+{
+    return std::ranges::find(kPillLevels, level) != kPillLevels.end();
+}
+
 } // namespace
 
 SessionField fieldOf(const Session &session, GroupLevel level)
@@ -419,13 +436,54 @@ void SessionListModel::refresh()
     emit countsChanged();
 }
 
-std::vector<SessionRow> SessionListModel::build()
+bool SessionListModel::letsIn(const QString &session) const
+{
+    const SessionPointer known = m_data.find(session);
+    return known && rowsOf({{session, known}}, m_data.categories(), settingsNow(), m_data.search(),
+                           m_data.asOf())
+                            .sessionCount > 0;
+}
+
+bool SessionListModel::expandTo(const QString &session)
+{
+    const SessionPointer known = m_data.find(session);
+    if (!known)
+        return false;
+    // Alone in a list with nothing closed, all the groups there are its own.
+    SessionListSettings settings = settingsNow();
+    settings.collapsed.clear();
+    const SessionRows alone =
+        rowsOf({{session, known}}, m_data.categories(), settings, m_data.search(), m_data.asOf());
+    bool hasChanged = false;
+    for (const SessionRow &row : alone.rows) {
+        if (row.isGroup && m_settings.collapsed.contains(row.path)) {
+            m_settings.setCollapsed(row.path, false);
+            hasChanged = true;
+        }
+    }
+    refresh(); // also when nothing changed: the session can be newer than the rows
+    return hasChanged;
+}
+
+SessionListSettings SessionListModel::settingsNow() const
 {
     SessionListSettings settings = m_settings;
     settings.filter = settings.filter.narrowedBy(m_outerFilter);
     settings.repositories = settings.repositories && !m_data.foldsBranches();
-    SessionRows built =
-        rowsOf(m_data.sessions(), m_data.categories(), settings, m_data.search(), m_data.asOf());
+    return settings;
+}
+
+std::vector<SessionRow> SessionListModel::build()
+{
+    SessionRows built = rowsOf(m_data.sessions(), m_data.categories(), settingsNow(),
+                               m_data.search(), m_data.asOf());
+    if (m_settings.groupColouring == GroupColouring::Each) {
+        for (const SessionRow &row : built.rows) {
+            // The others have a colour of their own already.
+            if (row.isGroup && !row.value.isEmpty() && isPillLevel(row.level))
+                m_data.giveGroupColour(row.level, row.value);
+        }
+    }
     m_sessionCount = built.sessionCount;
     m_needsInputCount = built.needsInputCount;
     return std::move(built.rows);

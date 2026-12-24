@@ -9,6 +9,7 @@
 namespace highraven
 {
 
+class CellFrame;
 class CollectorData;
 class DashboardStore;
 class LayoutEditor;
@@ -45,6 +46,11 @@ public:
     // empty one, or else beside the largest one.
     void addPanel(const QString &type);
 
+    // Whether a panel has a row for the session, also one in a tab that is not in front.
+    bool hasSession(const QString &session) const { return cellWith(session); }
+    // Brings that panel to the front, one in sight before the others, and goes to the row.
+    void showSession(const QString &session);
+
     // Shows a cell over the whole dashboard, or puts it back. With null, the focused cell, or the
     // only one.
     void toggleMaximised(QWidget *cell = nullptr);
@@ -59,6 +65,7 @@ private:
     void showFocus();
     void restore();
     QWidget *cellToMaximise() const;
+    CellFrame *cellWith(const QString &session) const;
 
     DashboardServices m_services;
     QString m_dashboard;

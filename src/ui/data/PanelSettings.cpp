@@ -4,6 +4,7 @@
 
 #include <QCoreApplication>
 
+#include <algorithm>
 #include <optional>
 
 namespace highraven
@@ -79,6 +80,16 @@ QJsonArray toJson(const QList<GroupLevel> &levels)
     for (const GroupLevel level : levels)
         names.append(toText(level));
     return names;
+}
+
+// Written only when it is not the usual one, so that settings of older versions stay as they were.
+void putUnless(QJsonObject &json, QLatin1StringView key, const QJsonValue &value,
+               const QJsonValue &usual)
+{
+    if (value == usual)
+        json.remove(key);
+    else
+        json.insert(key, value);
 }
 
 } // namespace
@@ -228,6 +239,19 @@ QString directionName(SessionOrder order, bool reversed)
     return reversed ? tr("Oldest first") : tr("Newest first");
 }
 
+QString toText(GroupColouring colouring)
+{
+    switch (colouring) {
+    case GroupColouring::One:
+        return u"one"_s;
+    case GroupColouring::Each:
+        return u"each"_s;
+    case GroupColouring::None:
+        break;
+    }
+    return u"none"_s;
+}
+
 void SessionListSettings::setCollapsed(const QString &path, bool isCollapsed)
 {
     collapsed.removeAll(path);
@@ -272,6 +296,15 @@ SessionListSettings SessionListSettings::fromJson(const QJsonObject &json)
     settings.symbols = {choiceAt(json, "state_as_circle"_L1),
                         choiceAt(json, "status_as_square"_L1)};
     settings.titlesBelow = choiceAt(json, "title_below"_L1);
+    settings.highlightsLatest = json.value("highlight_latest"_L1).toBool(settings.highlightsLatest);
+    settings.stripes = json.value("stripes"_L1).toBool(settings.stripes);
+    settings.groupColouring =
+        fromText(kGroupColourings, json.value("group_colouring"_L1).toString())
+            .value_or(settings.groupColouring);
+    settings.groupColour = json.value("group_colour"_L1).toString();
+    settings.detailsBeside = json.value("details_beside"_L1).toBool(settings.detailsBeside);
+    settings.detailsShare =
+        std::clamp(json.value("details_share"_L1).toInt(settings.detailsShare), 10, 90);
     // Once a switch hid the ended ones. Now the filter alone says it, and lets in the same.
     if (const QString ended = highraven::toText(SessionState::Ended);
         !json.value("ended"_L1).toBool(true) && !settings.filter.state.exclude.contains(ended))
@@ -302,6 +335,13 @@ QJsonObject SessionListSettings::toJson() const
     putChoice(json, "state_as_circle"_L1, symbols.state);
     putChoice(json, "status_as_square"_L1, symbols.status);
     putChoice(json, "title_below"_L1, titlesBelow);
+    const SessionListSettings usual;
+    putUnless(json, "highlight_latest"_L1, highlightsLatest, usual.highlightsLatest);
+    putUnless(json, "stripes"_L1, stripes, usual.stripes);
+    putUnless(json, "group_colouring"_L1, toText(groupColouring), toText(usual.groupColouring));
+    putUnless(json, "group_colour"_L1, groupColour, QString());
+    putUnless(json, "details_beside"_L1, detailsBeside, usual.detailsBeside);
+    putUnless(json, "details_share"_L1, detailsShare, usual.detailsShare);
     json.remove("ended"_L1); // see fromJson()
     json.insert("archived"_L1, archived);
     if (collapsed.isEmpty())

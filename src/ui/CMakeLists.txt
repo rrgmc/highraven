@@ -56,6 +56,7 @@ highraven_add_library(highraven_ui
     panels/SessionListPanel.cpp panels/SessionListPanel.h
     panels/UnknownPanel.cpp panels/UnknownPanel.h
     rows/ActivityDelegate.cpp rows/ActivityDelegate.h
+    rows/BusyMotion.cpp rows/BusyMotion.h
     rows/FieldColumns.cpp rows/FieldColumns.h
     rows/FieldPills.cpp rows/FieldPills.h
     rows/HoursDelegate.cpp rows/HoursDelegate.h
@@ -79,6 +80,8 @@ highraven_add_library(highraven_ui
     sessions/PillsDialog.cpp sessions/PillsDialog.h
     sessions/SessionCommands.cpp sessions/SessionCommands.h
     sessions/SessionDetails.cpp sessions/SessionDetails.h
+    sessions/SessionSide.cpp sessions/SessionSide.h
+    sessions/SessionView.cpp sessions/SessionView.h
     sessions/SessionWindows.cpp sessions/SessionWindows.h
     sessions/TerminalShower.cpp sessions/TerminalShower.h
     sessions/ValueChip.cpp sessions/ValueChip.h

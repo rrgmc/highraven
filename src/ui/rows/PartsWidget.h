@@ -1,5 +1,6 @@
 #pragma once
 
+#include "ui/rows/BusyMotion.h"
 #include "ui/rows/RowDrawing.h"
 
 #include <QWidget>
@@ -35,6 +36,7 @@ protected:
     void paintEvent(QPaintEvent *event) override;
     void mouseMoveEvent(QMouseEvent *event) override;
     void mouseReleaseEvent(QMouseEvent *event) override;
+    void timerEvent(QTimerEvent *event) override;
 
 private:
     RowDrawing drawing(int width) const;
@@ -42,6 +44,7 @@ private:
 
     Arrange m_arrange;
     std::function<void(const QUrl &)> m_openLink;
+    BusyRings m_rings{this, this};
 };
 
 } // namespace highraven

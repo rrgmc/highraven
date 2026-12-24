@@ -70,6 +70,12 @@ public:
     void setLook(const PanelLook &look) { m_look = look; }
     const std::optional<PanelLook> &look() const { return m_look; }
 
+    // Whether the panel has a row for the session, also one in a closed group or while the panel is
+    // hidden. For a click on a notification, which goes to that row.
+    virtual bool hasSession(const QString & /*session*/) const { return false; }
+    // Goes to that row, once the panel is in sight.
+    virtual void showSession(const QString & /*session*/) {}
+
     // Opens the dialog with all that can be set: "Edit Panel..." in the cell's menu. Offered while
     // the dashboard is locked too: the lock protects only the layout. A panel with settings puts
     // them in it, beside the title and the colour. By itself it has only those two.

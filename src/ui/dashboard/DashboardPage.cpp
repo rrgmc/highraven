@@ -6,11 +6,13 @@
 #include "ui/layout/CellFrame.h"
 #include "ui/layout/LayoutView.h"
 #include "ui/layout/LockState.h"
+#include "ui/panels/PanelType.h"
 
 #include <QApplication>
 #include <QVBoxLayout>
 
 #include <algorithm>
+#include <vector>
 
 namespace highraven
 {
@@ -147,6 +149,34 @@ void DashboardPage::addPanel(const QString &type)
     const std::optional<NodePath> path = target ? m_view->pathOf(target) : std::nullopt;
     if (path)
         m_services.editor.drop(m_dashboard, {*path, zone}, {type, std::nullopt});
+}
+
+CellFrame *DashboardPage::cellWith(const QString &session) const
+{
+    std::vector<QWidget *> cells = m_view->visibleCells();
+    if (m_maximised)
+        cells.insert(cells.begin(), m_maximised);
+    for (const NodePath &path : layout::cellPaths(m_view->tree()))
+        cells.push_back(m_view->cellAt(path));
+    for (QWidget *cell : cells) {
+        auto *frame = qobject_cast<CellFrame *>(cell);
+        const auto *panel = frame ? qobject_cast<PanelWidget *>(frame->body()) : nullptr;
+        if (panel && panel->hasSession(session))
+            return frame;
+    }
+    return nullptr;
+}
+
+void DashboardPage::showSession(const QString &session)
+{
+    CellFrame *cell = cellWith(session);
+    if (!cell)
+        return;
+    if (cell != m_maximised)
+        restore();
+    if (const auto path = m_view->pathOf(cell))
+        m_view->bringToFront(*path);
+    qobject_cast<PanelWidget *>(cell->body())->showSession(session);
 }
 
 QWidget *DashboardPage::cellToMaximise() const

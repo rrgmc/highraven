@@ -241,8 +241,9 @@ private slots:
         }));
         // Even where the status is only a dot.
         drawing = arranged(200);
-        QCOMPARE(partsOf(drawing, RowPart::Kind::Dot).size(), size_t(2));
-        QVERIFY(partsOf(drawing, RowPart::Kind::Dot).at(1).isOutline);
+        QCOMPARE(partsOf(drawing, RowPart::Kind::Busy).size(), size_t(1)); // it is at work
+        QCOMPARE(partsOf(drawing, RowPart::Kind::Dot).size(), size_t(1));
+        QVERIFY(partsOf(drawing, RowPart::Kind::Dot).at(0).isOutline);
 
         // Beside a question, both show.
         session.state = SessionState::NeedsInput;
@@ -1008,7 +1009,8 @@ private slots:
                  delegate
                      ->arrange(indexOf(list(), "Second"), width, width, delegate->styleOf(*list()))
                      .parts) {
-                if (part.kind == RowPart::Kind::Icon)
+                if (part.kind == RowPart::Kind::Icon ||
+                    (part.kind == RowPart::Kind::Busy && part.toolTip.contains("Build")))
                     icons.push_back(part);
             }
             return icons;
@@ -1017,10 +1019,9 @@ private slots:
             session.state = SessionState::Working;
             const std::vector<RowPart> atWork = iconsAt(width);
             QCOMPARE(atWork.size(), size_t(2));
-            QCOMPARE(atWork[0].icon, icons::Icon::Tasks);
-            QVERIFY(atWork[0].toolTip.contains("Build")); // the whole list
+            QCOMPARE(atWork[0].kind, RowPart::Kind::Busy); // turns in the place of the icon
             QCOMPARE(atWork[1].icon, icons::Icon::Branch);
-            QCOMPARE(atWork[1].rect.left(), atWork[0].rect.left());
+            QVERIFY(qAbs(atWork[1].rect.center().x() - atWork[0].rect.center().x()) <= 1);
 
             session.state = SessionState::Ready;
             const std::vector<RowPart> after = iconsAt(width);

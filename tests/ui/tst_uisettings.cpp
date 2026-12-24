@@ -22,6 +22,7 @@ private slots:
         QVERIFY(settings.closeToTray);
         QVERIFY(settings.needsTray());
         QVERIFY(settings.checkForUpdates);
+        QVERIFY(settings.confirmCloseTab);
     }
 
     void comesBack()
@@ -32,6 +33,9 @@ private slots:
             true, true, QKeySequence("Ctrl+Alt+H"), QKeySequence("Ctrl+Alt+N"), {.state = true}};
         settings.titlesBelow = true;
         settings.checkForUpdates = false;
+        settings.confirmCloseTab = false;
+        settings.groupColours.choose(GroupLevel::Project, "example/shop", "#112233");
+        settings.groupColours.give(GroupLevel::Machine, "laptop");
         settings.dock.left.isOn = true;
         settings.dock.right.filter.machine.include = {"laptop"};
         QString error;

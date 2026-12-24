@@ -43,16 +43,20 @@ void RowDelegate::paint(QPainter *painter, const QStyleOptionViewItem &option,
     const QColor text = palette.color(QPalette::Text);
     const QRect rect = option.rect;
 
-    // A pale fill, so that the colours in the row stay readable on it.
-    if (drawing.isHeading)
-        painter->fillRect(rect, colours::mix(base, text, 0.045));
+    // Pale fills, so that the colours in the row stay readable on them.
+    QColor fill = drawing.fill.isValid() ? drawing.fill
+                  : drawing.isHeading    ? colours::mix(base, text, 0.045)
+                                         : base;
     if (option.state & QStyle::State_Selected) {
-        painter->fillRect(rect,
-                          colours::mix(base, palette.color(QPalette::Active, QPalette::Highlight),
-                                       option.state & QStyle::State_Active ? 0.24 : 0.14));
+        // Over what is there, so that a coloured group is still told by its colour.
+        fill = colours::mix(drawing.fill.isValid() ? fill : base,
+                            palette.color(QPalette::Active, QPalette::Highlight),
+                            option.state & QStyle::State_Active ? 0.24 : 0.14);
     } else if (option.state & QStyle::State_MouseOver) {
-        painter->fillRect(rect, colours::mix(base, text, drawing.isHeading ? 0.08 : 0.03));
+        fill = colours::mix(fill, text, drawing.isHeading ? 0.037 : 0.03);
     }
+    if (fill != base)
+        painter->fillRect(rect, fill);
     if (drawing.edge.isValid())
         painter->fillRect(QRect(rect.topLeft(), QSize(kEdge, rect.height())), drawing.edge);
     if (drawing.hasLine) {
@@ -60,6 +64,8 @@ void RowDelegate::paint(QPainter *painter, const QStyleOptionViewItem &option,
                           colours::mix(base, text, 0.09));
     }
     paintRow(*painter, drawing, rect.topLeft(), style);
+    if (m_painted)
+        m_painted(drawing, rect.topLeft());
 
     if ((option.state & QStyle::State_HasFocus) &&
         (option.state & QStyle::State_KeyboardFocusChange)) {

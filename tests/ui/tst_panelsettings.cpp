@@ -210,7 +210,7 @@ private slots:
         PanelSettingsDialog dialog(live->data(), settings, nullptr);
         // High enough for each tab.
         dialog.show();
-        for (const char *page : {"statePage", "placePage", "viewPage"}) {
+        for (const char *page : {"statePage", "placePage", "viewPage", "coloursPage"}) {
             auto *scroll = dialog.findChild<QScrollArea *>(page);
             QVERIFY(scroll);
             dialog.findChild<QTabWidget *>("pages")->setCurrentWidget(scroll);
@@ -323,19 +323,20 @@ private slots:
                 marked << !pages->tabIcon(i).isNull();
             return marked;
         };
-        QCOMPARE(names(pages), (QStringList{"State", "Project and machine", "View"}));
+        QCOMPARE(names(pages),
+                 (QStringList{"State", "Project and machine", "View", "Colours and details"}));
         QCOMPARE(pages->currentIndex(), 0);
-        QCOMPARE(marks(), (QList<bool>{false, true, false}));
+        QCOMPARE(marks(), (QList<bool>{false, true, false, false}));
         chipOf(dialog, "filterState", "ended")->click();
         chipOf(dialog, "filterState", "ended")->click();
-        QCOMPARE(marks(), (QList<bool>{true, true, false}));
+        QCOMPARE(marks(), (QList<bool>{true, true, false, false}));
         QCOMPARE(dialog.filter().state.exclude, QStringList{"ended"});
         QCOMPARE(dialog.filter().project.include, QStringList{"example/shop"});
 
         // The button clears both.
         dialog.findChild<QPushButton *>("clearFilter")->click();
         QVERIFY(dialog.filter().isEmpty());
-        QCOMPARE(marks(), (QList<bool>{false, false, false}));
+        QCOMPARE(marks(), (QList<bool>{false, false, false, false}));
 
         // The others have the tabs of what they have.
         FilterSettings counted;
