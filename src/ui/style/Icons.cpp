@@ -230,6 +230,13 @@ void draw(QPainter *p, Icon which)
         p->drawEllipse(QPointF(8, 8), 5.8, 5.8);
         p->drawPolyline(line({{8, 4.6}, {8, 8}, {10.4, 9.6}}));
         break;
+    case Icon::Usage: // three bars, each filled in part
+        for (const auto &[y, filled] : {std::pair(4.0, 9.0), std::pair(8.0, 5.0),
+                                        std::pair(12.0, 11.4)}) {
+            p->drawLine(QPointF(2.2, y), QPointF(2.2 + filled, y));
+            dot(p, QPointF(13.8, y), 0.8);
+        }
+        break;
     case Icon::Unknown: {
         QPainterPath mark;
         mark.moveTo(5.4, 5.8);

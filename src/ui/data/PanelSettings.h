@@ -104,4 +104,22 @@ struct SessionListSettings {
     QJsonObject toJson() const;
 };
 
+// Fullest: the account with the fullest limit first, and those of which nothing is known last.
+enum class UsageOrder { Fullest, Name };
+
+// The settings of a panel with the usage of the accounts.
+struct UsageSettings {
+    SessionFilter filter;            // of the account and the agent alone
+    bool usesDashboardFilter = true; // as in FilterSettings
+    // Written only when they are not as here: {"order": "name", "model_limits": false}.
+    UsageOrder order = UsageOrder::Fullest;
+    bool modelLimits = true; // also the limits that are for one model or some
+    QJsonObject stored;
+
+    // What counts here of a filter over sessions.
+    static SessionFilter ofAccounts(const SessionFilter &filter);
+    static UsageSettings fromJson(const QJsonObject &json);
+    QJsonObject toJson() const;
+};
+
 } // namespace highraven

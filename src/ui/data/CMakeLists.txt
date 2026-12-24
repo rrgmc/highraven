@@ -18,7 +18,8 @@ highraven_add_library(highraven_ui_data
     SessionLook.cpp SessionLook.h
     SessionSearch.cpp SessionSearch.h
     SymbolLook.h
-    Texts.cpp Texts.h)
+    Texts.cpp Texts.h
+    UsageModel.cpp UsageModel.h)
 target_link_libraries(highraven_ui_data PUBLIC
     highraven_forge highraven_paired highraven_platform_core highraven_protocol highraven_secure
     Qt6::Core Qt6::Network)

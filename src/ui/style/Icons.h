@@ -42,6 +42,7 @@ enum class Icon {
     Activity,
     Notifications,
     Hours,
+    Usage, // of an account's plan
     Unknown,
     // What a session belongs to
     Project,
