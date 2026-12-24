@@ -208,6 +208,7 @@ class LayoutsScreenTest {
         layouts = layouts.withLook("mine", full)
         val switches = listOf<Pair<String, (SessionLook) -> Boolean>>(
             "Highlight the last active one" to { it.highlightsLatest },
+            "Fade the highlight after 15 seconds" to { it.highlightFades }, // which has an effect now
             "Shade every other row" to { it.stripes },
             "Show the last activity" to { it.lastActivity },
             "Show the summary" to { it.summary },

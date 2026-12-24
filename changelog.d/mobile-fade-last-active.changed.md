@@ -1,0 +1,1 @@
+- On Android and iOS, the highlight of the last active session in a list is fainter and fades after 15 seconds too, with the same switch in the session layout.

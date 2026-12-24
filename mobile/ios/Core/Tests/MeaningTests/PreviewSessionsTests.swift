@@ -32,6 +32,9 @@ import Testing
         let look = changed(SessionLook()) { ($0.stripes, $0.highlightsLatest) = (true, true) }
         #expect(
             list.rows.grounds(look, order: PreviewSessions.settings.order)
-                == ["preview:tasks": .latest, "preview:failure": .stripe])
+                == [
+                    "preview:tasks": RowGround(isStriped: true, isLatest: true),
+                    "preview:failure": RowGround(isStriped: true),
+                ])
     }
 }

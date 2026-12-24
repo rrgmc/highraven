@@ -87,6 +87,8 @@ public struct SessionLook: Hashable, Sendable {
     public var spacing = Spacing.tight
     /// The session of each group that was active last.
     public var highlightsLatest = false
+    /// Some seconds after its last activity: see `Highlight`.
+    public var highlightFades = true
     /// Every other row a little darker.
     public var stripes = false
 
@@ -111,6 +113,7 @@ public struct SessionLook: Hashable, Sendable {
         lastActivity = json.flagOrNil("last_activity") ?? lastActivity
         spacing = json.named("spacing") ?? spacing
         highlightsLatest = json.flagOrNil("highlight_latest") ?? highlightsLatest
+        highlightFades = json.flagOrNil("highlight_fades") ?? highlightFades
         stripes = json.flagOrNil("stripes") ?? stripes
     }
 
@@ -123,7 +126,8 @@ public struct SessionLook: Hashable, Sendable {
             "repositories": .text(repositories.rawValue), "most_repositories": .integer(mostRepositories),
             "pulls": .text(pulls.rawValue), "checks": .text(checks.rawValue), "context": .text(context.rawValue),
             "last_activity": .bool(lastActivity), "spacing": .text(spacing.rawValue),
-            "highlight_latest": .bool(highlightsLatest), "stripes": .bool(stripes),
+            "highlight_latest": .bool(highlightsLatest), "highlight_fades": .bool(highlightFades),
+            "stripes": .bool(stripes),
         ]
     }
 

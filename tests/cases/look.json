@@ -143,18 +143,18 @@
     },
     {
       "name": "medium rows",
-      "input": {"choices": {"spacing": "medium", "stripes": true, "highlight_latest": false}},
+      "input": {"choices": {"spacing": "medium", "stripes": true, "highlight_latest": false, "highlight_fades": true}},
       "expected": {
-        "shown": {"spacing": "medium", "stripes": true, "highlight_latest": false},
-        "written": {"spacing": "medium", "stripes": true, "highlight_latest": false}
+        "shown": {"spacing": "medium", "stripes": true, "highlight_latest": false, "highlight_fades": true},
+        "written": {"spacing": "medium", "stripes": true, "highlight_latest": false, "highlight_fades": true}
       }
     },
     {
       "name": "wide rows",
-      "input": {"choices": {"spacing": "wide", "stripes": false, "highlight_latest": true}},
+      "input": {"choices": {"spacing": "wide", "stripes": false, "highlight_latest": true, "highlight_fades": false}},
       "expected": {
-        "shown": {"spacing": "wide", "stripes": false, "highlight_latest": true},
-        "written": {"spacing": "wide", "stripes": false, "highlight_latest": true}
+        "shown": {"spacing": "wide", "stripes": false, "highlight_latest": true, "highlight_fades": false},
+        "written": {"spacing": "wide", "stripes": false, "highlight_latest": true, "highlight_fades": false}
       }
     },
     {

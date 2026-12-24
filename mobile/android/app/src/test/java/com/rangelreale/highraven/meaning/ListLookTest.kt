@@ -3,6 +3,8 @@ package com.rangelreale.highraven.meaning
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import java.time.Instant
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
 
 /** What is behind the rows of a list. */
 class ListLookTest {
@@ -22,7 +24,7 @@ class ListLookTest {
         val settings = SessionListSettings(group = if ("|" in hours) listOf(GroupLevel.Project) else emptyList(), order = order)
         val list = sessionListOf(sessions, Categories(), settings, Instant.parse("2026-12-01T12:00:00Z"))
         // "a=" is striped, and "a*" the last active one.
-        return list.rows.grounds(look, order).toSortedMap().map { (id, ground) -> id + if (ground == RowGround.Stripe) "=" else "*" }.joinToString("")
+        return list.rows.grounds(look, order).toSortedMap().map { (id, ground) -> id + if (ground.isLatest) "*" else "=" }.joinToString("")
     }
 
     @Test
@@ -55,5 +57,12 @@ class ListLookTest {
         val both = striped.copy(highlightsLatest = true)
         assertEquals("b=d*", grounds("1324", both))
         assertEquals("a=b=", grounds("1324", both, SessionOrder.LastActivity))
+    }
+
+    @Test
+    fun theHighlightStaysAndThenFades() {
+        val strengths = listOf(-5, 0, 15, 16, 17, 300).map { Highlight.strengthAt(it.seconds) }
+        assertEquals(listOf(1f, 1f, 1f, 0.5f, 0f, 0f), strengths)
+        assertEquals(0f, Highlight.strengthAt(Duration.INFINITE))
     }
 }
