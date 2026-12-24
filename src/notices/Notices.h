@@ -95,6 +95,10 @@ public:
     // go, here and on the user's other devices, of which `collector` tells: the fingerprint of the
     // one that the windows show, or nothing.
     void opened(const QString &collector, const QString &session);
+    // What the notifications of a session offer beside their click, asked as each is shown. Set
+    // before start(), as the sessions are elsewhere; a null one offers nothing.
+    using Action = std::function<NoticeAction(const QString &sessionId)>;
+    void setAction(Action action) { m_action = std::move(action); }
     // Whether settle() has anything to look at.
     bool mayShowAny() const { return !m_state.showing().isEmpty(); }
 
@@ -110,7 +114,8 @@ public:
 
 signals:
     void clicked(const QString &sessionId);
-    void presented(); // one more for settle()
+    void acted(const QString &sessionId, const QString &link); // the link is still to be opened
+    void presented();                                          // one more for settle()
 
 private:
     struct Source {
@@ -155,6 +160,7 @@ private:
     std::vector<Source> m_sources;
     std::vector<std::unique_ptr<NoticeClaim>> m_claims; // that wait for the verdict
     std::unique_ptr<NoticePresenter> m_presenter;
+    Action m_action;
     QTimer m_offer;
     bool m_hasToldOffer = false; // since the main collector went away
     QString m_lastError;
