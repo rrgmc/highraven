@@ -7,5 +7,6 @@ out=${1:-$root/build/site}
 mkdir -p "$out/images"
 cp "$root"/site/* "$out/"
 cp "$root/docs/images/dashboard.png" "$root/docs/images/dashboard-dark.png" \
-    "$root/docs/images/details.png" "$out/images/"
+    "$root/docs/images/details.png" "$root/docs/images/layout-calm.png" \
+    "$root/docs/images/layout-settings.png" "$out/images/"
 echo "$out"
