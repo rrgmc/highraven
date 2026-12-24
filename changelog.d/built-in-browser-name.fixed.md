@@ -1,0 +1,1 @@
+- macOS no longer says that High Raven was blocked from other apps' data when a session's page is opened in the built-in browser. It looked for Google Chrome's module for copy-protected video.

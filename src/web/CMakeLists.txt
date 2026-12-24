@@ -2,6 +2,7 @@
 # in a tab"). Only the UI links it, and only where HIGHRAVEN_WEB is on.
 highraven_add_library(highraven_web
     AccessibilityGuard.h
+    ChromeFolders.h
     PageDialog.cpp PageDialog.h
     SessionPage.cpp SessionPage.h
     SessionPages.cpp SessionPages.h
@@ -13,9 +14,12 @@ target_link_libraries(highraven_web PUBLIC
     Qt6::WebEngineWidgets)
 
 if(WIN32)
-    target_sources(highraven_web PRIVATE AccessibilityGuard.cpp WorkingFolder_windows.cpp)
+    target_sources(highraven_web PRIVATE
+        AccessibilityGuard.cpp ChromeFolders.cpp WorkingFolder_windows.cpp)
 elseif(APPLE)
-    target_sources(highraven_web PRIVATE AccessibilityGuard_mac.mm WorkingFolder.cpp)
+    target_sources(highraven_web PRIVATE
+        AccessibilityGuard_mac.mm ChromeFolders_mac.cpp WorkingFolder.cpp)
 else()
-    target_sources(highraven_web PRIVATE AccessibilityGuard.cpp WorkingFolder.cpp)
+    target_sources(highraven_web PRIVATE
+        AccessibilityGuard.cpp ChromeFolders.cpp WorkingFolder.cpp)
 endif()

@@ -47,7 +47,12 @@
         private var screen: some View {
             switch self {
             case .now: shell(SampleBoard.busy)
-            case .nowIdle: shell(SampleBoard.busy) { $0.look.showsIdle = true }
+            case .nowIdle:
+                shell(SampleBoard.busy) {
+                    $0.viewDesk.change {
+                        $0.change("now") { (one: inout SessionListSettings) in one.collapse(all: []) }
+                    }
+                }
             case .nothing:
                 shell(BoardState(collector: SampleBoard.home, link: .connected, dataAt: .now, isLoaded: true))
             case .old: shell(Self.oldBoard)
@@ -56,15 +61,14 @@
                     $0.look.search = "map"
                     $0.look.isSearching = true
                 }
-            case .views: shell(SampleBoard.busy) { $0.look.place = .views }
+            case .views: shell(SampleBoard.busy) { $0.look.view = "by-project" }
             case .symbols:
                 shell(SampleBoard.busy) {
-                    $0.look.place = .views
+                    $0.look.view = "by-project"
                     $0.settings.change(symbols: SymbolLook(state: true, status: true))
                 }
             case .unknownView:
                 shell(SampleBoard.busy) {
-                    $0.look.place = .views
                     $0.viewDesk.change { $0.add(SavedView(id: "x", name: "Later", type: "later")) }
                     $0.look.view = "x"
                 }
@@ -117,7 +121,7 @@
             case .hoursOffline: view(.hours, SampleBoard.with(.trying(since: SampleBoard.now, .noAnswer)))
             case .hoursForm:
                 form(.hours) { HoursForm(state: $0, settings: .constant(HoursSettings()), start: .own) }
-            case .many: shell(SampleBoard.many(600)) { $0.look.place = .views }
+            case .many: shell(SampleBoard.many(600)) { $0.look.view = "by-project" }
             case .live: shell(SampleBoard.many(600)) { Self.keepChanging($0) }
             case .details: details("claude:search")
             case .tests: details("claude:tests")
@@ -205,7 +209,9 @@
             board.histories = { _, before in SampleBoard.history(before: before) }
             board.feeds = { query, before, limit in SampleBoard.feed(query, before: before, limit: limit) }
             return BoardParts(
-                board: board, views: ViewList(file: folder.appending(path: "views.json"), firstName: "By project"),
+                board: board,
+                views: ViewList(
+                    file: folder.appending(path: "views.json"), nowName: "Now", byProjectName: "By project"),
                 settings: AppSettings(file: folder.appending(path: "settings.json")))
         }
 
@@ -222,7 +228,6 @@
         ) -> some View {
             shell(SampleBoard.busy) {
                 change($0)
-                $0.look.place = .views
                 $0.open(SessionTarget(id, of: collector ?? SampleBoard.home.fingerprint))
             }
         }
@@ -241,7 +246,6 @@
                     ("2", "What waits", SessionListSettings()), ("3", "Sessions of the last week", .init()),
                     ("4", "On the laptop", mine), ("5", "Someday", none),
                 ]
-                parts.look.place = .views
                 parts.viewDesk.change { views in
                     for (id, name, settings) in all {
                         views.add(SavedView(id: id, name: name, type: SavedView.sessions, settings: settings.json))
@@ -276,7 +280,6 @@
             _ type: ViewType, _ state: BoardState = SampleBoard.busy, _ change: (BoardParts) -> Void = { _ in }
         ) -> some View {
             shell(state) { parts in
-                parts.look.place = .views
                 parts.viewDesk.change {
                     $0.add(
                         SavedView(id: type.rawValue, name: type.label, type: type.rawValue, settings: type.newSettings))

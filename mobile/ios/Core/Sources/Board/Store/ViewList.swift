@@ -20,15 +20,18 @@ public final class ViewList {
     public private(set) var views: SavedViews
 
     @ObservationIgnored private let file: URL
+    @ObservationIgnored private let now: SavedView
     @ObservationIgnored private var stored = Stored.good
 
-    /// With the one that the first start makes, called `firstName`, until `load` finds others.
-    public init(file: URL, firstName: String) {
+    /// With the two that the first start makes, called so, until `load` finds others.
+    public init(file: URL, nowName: String, byProjectName: String) {
         self.file = file
-        views = SavedViews([Self.firstView(firstName)])
+        now = Self.nowView(nowName)
+        views = SavedViews([now, Self.byProjectView(byProjectName)])
+        views.hadNow = true
     }
 
-    /// Once, before anything shows. `also` is a second view, for a new installation: one that already had an
+    /// Once, before anything shows. `also` is a third view, for a new installation: one that already had an
     /// earlier version has no file either until a view was changed, so the caller has to know.
     public func load(also: SavedView? = nil) {
         let text = StoredText(file)
@@ -44,7 +47,16 @@ public final class ViewList {
         }
         let json = jsonObject(of: data)
         if let json, Self.isWhole(json) {
-            views = SavedViews(json: json).withOwnIds
+            var found = SavedViews(json: json)
+            // One that had views before gets Now too, once: later it is a view as any other.
+            let getsNow = !found.hadNow
+            if getsNow {
+                found.add(now)
+                found.move(now.id, by: -found.views.count)
+                found.hadNow = true
+            }
+            views = found.withOwnIds
+            if getsNow { _ = write() }
         } else {
             stored = (json?.integer("version") ?? 0) > Self.version ? .notForUs : .broken
         }
@@ -81,8 +93,16 @@ public final class ViewList {
         return views.allSatisfy { if case .object = $0 { true } else { false } }
     }
 
-    /// The one that the first start makes (docs/mobile.md, "Views").
-    public nonisolated static func firstView(_ name: String) -> SavedView {
+    /// What needs me first, by status, without what is over (docs/mobile.md, "Views").
+    public nonisolated static func nowView(_ name: String) -> SavedView {
+        var settings = SessionListSettings()
+        settings.filter.status.exclude = [StatusKind.merged.rawValue, StatusKind.ended.rawValue]
+        settings.group = [.status]
+        settings.setCollapsed("\(GroupLevel.status.rawValue)=\(StatusKind.idle.rawValue)", true)
+        return SavedView(id: "now", name: name, type: SavedView.sessions, settings: settings.json)
+    }
+
+    public nonisolated static func byProjectView(_ name: String) -> SavedView {
         var settings = SessionListSettings()
         settings.filter.state.exclude = [SessionState.ended.rawValue]
         settings.group = [.project]

@@ -219,7 +219,8 @@ private fun Doing(session: Session, settings: SessionListSettings, now: Instant)
             Modifier.weight(1f),
             color = if (waits) MaterialTheme.colorScheme.onSurface else quiet,
             style = style,
-            maxLines = 2,
+            // Most questions can be read whole without opening the session.
+            maxLines = if (waits) 4 else 2,
             overflow = TextOverflow.Ellipsis,
         )
     }

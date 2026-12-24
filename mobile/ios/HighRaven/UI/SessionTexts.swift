@@ -39,29 +39,9 @@ extension Session {
     /// The names of the answers that its question offers.
     var answers: [String] { state == .needsInput || asksMeanwhile ? needs?.options ?? [] : [] }
 
-    /// Why it depends on me: the question, or the reason.
-    func cardText(_ moment: Moment) -> String {
-        if status.kind == .needsYou, let askText { return askText }
-        return isStuck ? stuckText(moment) : status.troubleText ?? ""
-    }
-
     func stuckText(_ moment: Moment) -> String {
         lastEventAt.map { "Nothing has come from it since \(moment.text($0))." }
             ?? "Nothing has come from it for a while."
-    }
-
-    /// How far a session is that works now. A report from before the last prompt says less than that it works.
-    var progressAtWork: ShownProgress? {
-        guard state == .working, status.kind != .waiting, let shown = shownProgress else { return nil }
-        return shown.isReport && shown.isOld ? nil : shown
-    }
-
-    /// What a session at work does, else how long it has, and what one that waits is waiting for.
-    func workingText(_ moment: Moment) -> String {
-        let age = moment.age(stateSince)
-        if status.kind == .waiting { return joined(Texts.reason(status).nonEmpty ?? Texts.status(.waiting), age) }
-        if let progressAtWork { return progressAtWork.text(moment) }
-        return joined(backgroundText ?? Texts.state(self), age)
     }
 
     /// What goes on without it. Nil in another state.
@@ -76,14 +56,6 @@ extension Session {
             progressAt.map { moment.isJustNow($0) ? "Reported just now." : "Reported \(moment.age($0)) ago." },
             progress?.isGuess == true ? "The percentage is its own guess." : nil,
             isProgressOutdated ? "It was asked something else since." : nil, by: " ")
-    }
-
-    /// What is left to do, and for how long.
-    func finishText(_ moment: Moment) -> String { joined(status.troubleText, moment.age(stateSince)) }
-
-    /// How long, after how its pull request stands when that is a draft or has no checks.
-    func idleText(_ moment: Moment) -> String {
-        joined(status.kind == .yourTurn && !status.pull.isEmpty ? Texts.status(status) : nil, moment.age(stateSince))
     }
 
     /// Why it is only taken to wait for me.

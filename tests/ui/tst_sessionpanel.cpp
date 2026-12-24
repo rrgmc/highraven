@@ -159,7 +159,7 @@ private slots:
         const auto menu = menuOf("First");
         auto *item = menu->findChild<QAction *>("openHere");
         QVERIFY(item);
-        QCOMPARE(item->text(), QStringLiteral("Open in High Raven"));
+        QCOMPARE(item->text(), QStringLiteral("Open in the Built-in Browser"));
         UrlSink sink;
         item->trigger();
         QCOMPARE(wanted.size(), 1);
