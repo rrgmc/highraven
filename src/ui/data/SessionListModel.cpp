@@ -368,15 +368,25 @@ SessionField fieldOf(const Session &session, GroupLevel level)
 }
 
 SessionRows rowsOf(const QHash<QString, SessionPointer> &sessions, const Categories &categories,
-                   const SessionListSettings &settings, const SessionSearch &search, Time now)
+                   const SessionListSettings &settings, const SessionSearch &search, Time now,
+                   const SessionFilter &outer)
 {
+    // Asked for alone, "archived" is one of the states that the filter wants.
+    SessionFilter ofArchived = settings.filter;
+    if (settings.onlyArchived)
+        ofArchived.state.include.clear();
+    const bool isArchivedOnly = settings.onlyArchived && settings.filter.state.include.isEmpty();
+    const auto letsIn = [&](const Session &session) {
+        if (session.archived)
+            return settings.archived && ofArchived.matches(session, now);
+        return !isArchivedOnly && settings.filter.matches(session, now);
+    };
     std::vector<SessionPointer> shown;
     shown.reserve(size_t(sessions.size()));
     int needsInputCount = 0;
     for (const SessionPointer &known : sessions) {
         const Session &session = known->session;
-        if ((session.archived && !settings.archived) || !settings.filter.matches(session, now) ||
-            !search.matches(session))
+        if (!letsIn(session) || !outer.matches(session, now) || !search.matches(session))
             continue;
         shown.push_back(known);
         needsInputCount += session.state == SessionState::NeedsInput ? 1 : 0;
@@ -507,8 +517,8 @@ void SessionListModel::refresh()
 bool SessionListModel::letsIn(const QString &session) const
 {
     const SessionPointer known = m_data.find(session);
-    return known && rowsOf({{session, known}}, m_data.categories(), settingsNow(), m_data.search(),
-                           m_data.asOf())
+    return known && rowsOf({{session, known}}, m_data.categories(), m_settings, m_data.search(),
+                           m_data.asOf(), m_outerFilter)
                             .sessionCount > 0;
 }
 
@@ -518,10 +528,10 @@ bool SessionListModel::expandTo(const QString &session)
     if (!known)
         return false;
     // Alone in a list with nothing closed, all the groups there are its own.
-    SessionListSettings settings = settingsNow();
+    SessionListSettings settings = m_settings;
     settings.collapsed.clear();
-    const SessionRows alone =
-        rowsOf({{session, known}}, m_data.categories(), settings, m_data.search(), m_data.asOf());
+    const SessionRows alone = rowsOf({{session, known}}, m_data.categories(), settings,
+                                     m_data.search(), m_data.asOf(), m_outerFilter);
     bool hasChanged = false;
     for (const SessionRow &row : alone.rows) {
         if (row.isGroup && m_settings.collapsed.contains(row.path)) {
@@ -533,17 +543,10 @@ bool SessionListModel::expandTo(const QString &session)
     return hasChanged;
 }
 
-SessionListSettings SessionListModel::settingsNow() const
-{
-    SessionListSettings settings = m_settings;
-    settings.filter = settings.filter.narrowedBy(m_outerFilter);
-    return settings;
-}
-
 std::vector<SessionRow> SessionListModel::build()
 {
-    SessionRows built = rowsOf(m_data.sessions(), m_data.categories(), settingsNow(),
-                               m_data.search(), m_data.asOf());
+    SessionRows built = rowsOf(m_data.sessions(), m_data.categories(), m_settings, m_data.search(),
+                               m_data.asOf(), m_outerFilter);
     takeFields(built, m_look);
     if (m_settings.groupColouring == GroupColouring::Each) {
         for (const SessionRow &row : built.rows) {

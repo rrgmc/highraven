@@ -4,6 +4,7 @@
 #include "ui/CollectorCommands.h"
 #include "ui/data/CollectorData.h"
 #include "ui/sessions/SessionCommands.h"
+#include "ui/sessions/SessionLayoutsDialog.h"
 #include "ui/style/Icons.h"
 
 #include <QAction>
@@ -104,6 +105,14 @@ AppToolBar::AppToolBar(CollectorData &data, QMainWindow *window, ToolBarLook loo
     showFold();
     connect(fold, &QAction::triggered, this, [this](bool on) { m_data.setFoldsBranches(on); });
     connect(&data, &CollectorData::foldsBranchesChanged, fold, showFold);
+
+    QAction *layouts =
+        command(tr("Session Layouts"), u"toolbarSessionLayouts"_s, icons::Icon::SessionLayout);
+    layouts->setToolTip(tr("Choose what the lines of the sessions show"));
+    connect(layouts, &QAction::triggered, this, [this] {
+        SessionLayoutsDialog::edit(m_data.layouts(), m_data.looks(),
+                                   m_data.layouts().set().standard().id, this->window());
+    });
 
     m_end = addSeparator();
     m_filters = new QuickFilters(data, look, this);

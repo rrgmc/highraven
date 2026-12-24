@@ -981,6 +981,15 @@ private slots:
         QVERIFY(live->data().search().isEmpty());
         QTRY_VERIFY(list->model()->rowCount() > 10);
         window.putBack(dashboard);
+        // The button for the session layouts.
+        QString chosen;
+        inDialog("sessionLayoutsDialog", [&chosen](QWidget *dialog) {
+            chosen = dialog->findChild<QListWidget *>("layoutList")->currentItem()->text();
+            dialog->close();
+        });
+        window.findChild<QAction *>("toolbarSessionLayouts")->trigger();
+        QVERIFY(waitUntil([&] { return !chosen.isEmpty(); }));
+        QCOMPARE(chosen, live->data().layouts().set().standard().name + " (default)");
         window.close();
     }
 

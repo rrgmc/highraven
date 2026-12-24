@@ -81,6 +81,9 @@ public:
     // The entry of before 0.6.0, under the old name, becomes the one of today.
     void takeOldSignIn();
 
+    // Where other programs of this user ask it things. Only while it runs.
+    ProgramChannel &channel() const { return *m_channel; }
+
     // Shows the UI, and starts it when it does not run.
     void openUi();
 

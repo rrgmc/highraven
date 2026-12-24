@@ -1287,7 +1287,7 @@ private slots:
                                  .lastActivity = false,
                                  .spacing = SessionLook::Spacing::Wide,
                                  .highlightsLatest = false,
-                                 .stripes = true};
+                                 .stripes = false};
         std::vector<SessionLook> looks{{}, hidden};
         // Each choice apart, on both.
         const auto change = [&looks, &hidden](auto choice, auto... others) {
@@ -1298,8 +1298,11 @@ private slots:
                 }
             }
         };
-        change(&SessionLook::state);
-        change(&SessionLook::status);
+        change(&SessionLook::state, Mark::Hidden);
+        change(&SessionLook::status, Mark::Hidden);
+        looks.push_back({.state = Mark::Hidden, .status = Mark::Hidden});
+        looks.push_back(
+            {.state = Mark::Hidden, .status = Mark::Hidden, .title = SessionLook::Title::Below});
         change(&SessionLook::title);
         for (const auto field : {&SessionLook::project, &SessionLook::account, &SessionLook::agent,
                                  &SessionLook::machine})

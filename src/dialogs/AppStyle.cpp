@@ -12,6 +12,7 @@
 #include <QFormLayout>
 #include <QIcon>
 #include <QLinearGradient>
+#include <QMainWindow>
 #include <QPainter>
 #include <QPainterPath>
 #include <QPixmap>
@@ -337,6 +338,9 @@ void AppStyle::drawControl(ControlElement element, const QStyleOption *option, Q
         QProxyStyle::drawControl(element, &label, painter, widget);
         return;
     }
+    // In a dialog macOS gives a toolbar the grey gradient of a window's.
+    if (element == CE_ToolBar && widget && !qobject_cast<const QMainWindow *>(widget->parent()))
+        return;
     QProxyStyle::drawControl(element, option, painter, widget);
 }
 

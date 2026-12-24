@@ -716,6 +716,8 @@ Done when the lists look the same after the update as before it, one change of a
 
 Decided: the preview shows only invented sessions, with no switch for my own.
 
+Changed after trying it: one layout is edited in a dialog of its own, the state and the status can be hidden, new and built-in layouts have stripes, and a panel's settings show the preview. [The design](design.md#session-layouts) has how it is now.
+
 ## M24 Session layouts on phones and tablets
 
 The Android and iOS apps get [session layouts](design.md#session-layouts) too: named ones, in the desktop's format, which the views of the sessions share. They replace the switches in each view's form and the page **State and status**.

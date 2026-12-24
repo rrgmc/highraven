@@ -377,6 +377,7 @@ The app, `highraven-collector-tray`, has one icon for the watcher and for [this 
   - The watcher's (`src/tray/WatcherSettingsDialog`): General, Coding Agents, Summaries.
   - **Collector**: the role, Primary, Secondary or Off, the collector's state, and its name, address and port; on a secondary also the primary it copies from, how the copying goes, the switch for [other computers](one-app.md#a-secondary-for-other-computers) and [**Make This the Primary…**](one-app.md#when-the-primary-is-gone-for-good). While it is not Off, also [the collector's](collector.md#configuration-and-commands) Paired Machines, Categories, GitHub and GitLab, Notifications and Time Limits (`src/tray/CollectorPages`). They go through the collector's API with the owner's token. Changing the role starts or stops the collector at **OK**.
 - In a test copy, starting at logon is grey.
+- **While High Raven runs on this computer, its menu is in this icon too** ([one icon for both](design.md#one-icon-for-both)).
 - A click on the icon opens High Raven on Windows and Linux. On macOS it opens the menu.
 - With no place for an icon, it looks again every 2 s for a minute, then goes on without one.
 

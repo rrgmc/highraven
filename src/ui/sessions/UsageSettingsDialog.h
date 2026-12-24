@@ -37,7 +37,7 @@ private:
     FilterForm *m_agents = nullptr;
     QComboBox *m_order = nullptr;
     QCheckBox *m_modelLimits = nullptr;
-    QCheckBox *m_dashboardFilter = nullptr;
+    QCheckBox *m_ignoresDashboard = nullptr;
 };
 
 } // namespace highraven

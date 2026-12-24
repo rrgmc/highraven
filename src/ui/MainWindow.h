@@ -3,6 +3,7 @@
 #include "platform/core/AppPaths.h"
 
 #include "platform/gui/TrayIcon.h"
+#include "tray/Tray.h"
 
 #include <QMainWindow>
 
@@ -38,7 +39,7 @@ public:
     // outlive the window. Before start(). Without it there is nothing to set.
     void useTray(TrayPlace place, std::unique_ptr<GlobalHotkey> key,
                  std::unique_ptr<GlobalHotkey> nextKey, std::unique_ptr<Autostart> autostart = {},
-                 Notices *notices = nullptr);
+                 Notices *notices = nullptr, const Tray::Timing &timing = {});
     // Shows the window where it was, and the detached ones. At the start of the program. With
     // `hidden`, stays in the tray until called when the tray is in use.
     void start(bool hidden = false);

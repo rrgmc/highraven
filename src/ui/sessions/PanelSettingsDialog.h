@@ -23,6 +23,7 @@ class CardForm;
 class CollectorData;
 class ColourChooser;
 class GroupEditor;
+class LayoutPreview;
 class PanelLookForm;
 class SessionLayouts;
 
@@ -60,6 +61,7 @@ private:
     void addLayout(CardForm *form);
     // The choice of a layout, with this one chosen.
     void showLayouts(const QString &chosen);
+    void showPreview(); // of the chosen one
     QCheckBox *addSwitch(CardForm *form, const QString &text, const QString &name, bool isOn);
     void addTime(const HoursCount &count);
     QSpinBox *addMinutes(int at, int most, const QString &name);
@@ -79,13 +81,13 @@ private:
     QPushButton *m_clear = nullptr;
     FilterForm *m_stateFilter = nullptr;
     FilterForm *m_placeFilter = nullptr;
-    QCheckBox *m_dashboardFilter = nullptr;
+    QCheckBox *m_ignoresDashboard = nullptr;
     GroupEditor *m_group = nullptr;
     QComboBox *m_order = nullptr;
     QCheckBox *m_needsInputFirst = nullptr;
     QComboBox *m_direction = nullptr; // of an order that can go both ways
     QComboBox *m_layout = nullptr;
-    QCheckBox *m_archived = nullptr;
+    LayoutPreview *m_preview = nullptr;
     QCheckBox *m_detailsBeside = nullptr;
     QComboBox *m_groupColouring = nullptr;
     ColourChooser *m_groupColour = nullptr;
