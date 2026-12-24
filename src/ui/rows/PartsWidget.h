@@ -44,7 +44,7 @@ private:
 
     Arrange m_arrange;
     std::function<void(const QUrl &)> m_openLink;
-    BusyRings m_rings{this, this};
+    BusyDots m_dots{this, this};
 };
 
 } // namespace highraven

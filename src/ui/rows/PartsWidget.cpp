@@ -69,12 +69,12 @@ void PartsWidget::paintEvent(QPaintEvent * /*event*/)
     QPainter painter(this);
     const RowDrawing shown = drawing(width());
     paintRow(painter, shown, {}, RowStyle(font(), palette()));
-    m_rings.painted(shown, {});
+    m_dots.painted(shown, {});
 }
 
 void PartsWidget::timerEvent(QTimerEvent *event)
 {
-    if (!m_rings.tick(event))
+    if (!m_dots.tick(event))
         QWidget::timerEvent(event);
 }
 

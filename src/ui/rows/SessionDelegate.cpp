@@ -350,8 +350,8 @@ void SessionDelegate::arrangeHead(RowLine line, std::optional<RowLine> second,
     else {
         const QColor colour = SessionParts::statusColour(session);
         const Symbol symbol = SessionParts::statusSymbol(session);
-        if (RowPart *dot = isBusy && symbol == Symbol::Circle ? line.busy(colour, RowLine::kDot + 2)
-                                                              : line.dot(colour, symbol))
+        if (RowPart *dot =
+                isBusy && symbol == Symbol::Circle ? line.busy(colour) : line.dot(colour, symbol))
             dot->toolTip = SessionParts::statusToolTip(session, now);
         SessionParts::addAfterWork(line, session, now, SessionParts::AgentState::Dot);
     }
