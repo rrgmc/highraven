@@ -194,6 +194,7 @@ QJsonObject FakeGitHub::pullJson(const QString &path, int number) const
         {"url"_L1, u"https://github.com/%1/pull/%2"_s.arg(path).arg(number)},
         {"title"_L1, pull.title},
         {"state"_L1, pull.state},
+        {"mergedAt"_L1, textOrNull(timeToText(pull.mergedAt))},
         {"isDraft"_L1, pull.draft},
         {"headRefName"_L1, pull.headBranch},
         {"headRefOid"_L1, pull.headSha},

@@ -249,6 +249,7 @@ Each session's repositories show their pull request and its checks. Sessions rep
 - **When a session stops,** its open pull requests are asked about at the next tick, so that a push that mended a trouble is seen within [the minute after work](protocol.md#at-work-and-a-second-status) (M20).
 - A branch without an open pull request is looked up again every 5 min, so one made later, or after the last was merged, is found.
 - A merged or closed one is polled again when a session begins to wait on it.
+- **When it was merged** comes with the other fields, so it costs no request. A merged one that was stored without it gets no poll for that alone. Most were already polled once more and left, and [stay without a time](protocol.md#when-it-was-merged).
 - The default branch is read once a day. A pull request found on it is ignored: it is a fork's. On any other branch a fork's counts only when its head is the very commit of the session.
 - **A [secondary](one-app.md#when-it-works-and-when-it-is-quiet) asks only while somebody follows it** ([`PUT /following`](protocol.md#following)), or every token would be used twice at home. Quiet, it asks nothing, not even whether a token works, and shows what it knew. When the first one follows, it asks at once. A primary always asks.
 - The poller ticks every 15 s on its own, off the main tick, with at most one query per token. Each query runs on a thread of its own, for at most 60 s, and stopping the collector drops it.
@@ -305,7 +306,7 @@ What was known before stays on the screen meanwhile. Token trouble is in [`GET /
 
 ### GitHub
 
-One GraphQL query per token per tick, with up to 20 items as aliases and the values as variables: per pull request `state`, `isDraft`, `title`, `headRefName`, `headRefOid`, `reviewDecision`, `mergeable`, `mergeQueueEntry { position }` and the head commit's `statusCheckRollup` with its `contexts`. Of more than 100 checks it reads the first 100, and counts and judges the rest by the `state` and `totalCount` that GitHub gives for all. A `NOT_FOUND` or `FORBIDDEN` on an alias is "no access" for that item alone. Enterprise servers answer at `https://<host>/api/graphql`.
+One GraphQL query per token per tick, with up to 20 items as aliases and the values as variables: per pull request `state`, `mergedAt`, `isDraft`, `title`, `headRefName`, `headRefOid`, `reviewDecision`, `mergeable`, `mergeQueueEntry { position }` and the head commit's `statusCheckRollup` with its `contexts`. Of more than 100 checks it reads the first 100, and counts and judges the rest by the `state` and `totalCount` that GitHub gives for all. A `NOT_FOUND` or `FORBIDDEN` on an alias is "no access" for that item alone. Enterprise servers answer at `https://<host>/api/graphql`.
 
 ### GitLab
 
@@ -313,6 +314,7 @@ REST, at most 5 items and 40 requests per call, with the project's path as one e
 
 - `merge_requests/:iid`, then its pipeline's jobs. A fork's pipeline is under its own project.
 - `merge_requests?source_branch=…` for the lookup by branch, `pipelines?sha=…` for a commit without one. A 404 from `repository/commits/:sha` is "not pushed".
+- When it was merged is its `merged_at`.
 - Review and mergeability come from `detailed_merge_status` and `has_conflicts`.
 - A failed job with `allow_failure` counts as passed. Manual jobs count as skipped.
 

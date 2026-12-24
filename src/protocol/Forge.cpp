@@ -105,6 +105,7 @@ QJsonObject PullStatus::toJson() const
     put(json, "number"_L1, qint64(number));
     put(json, "title"_L1, title);
     put(json, "state"_L1, state);
+    put(json, "merged_at"_L1, mergedAt);
     put(json, "draft"_L1, draft);
     put(json, "head_branch"_L1, headBranch);
     put(json, "head_sha"_L1, headSha);
@@ -125,6 +126,7 @@ PullStatus PullStatus::fromJson(const QJsonObject &json)
     pull.number = json.value("number"_L1).toInt();
     pull.title = json.value("title"_L1).toString();
     pull.state = json.value("state"_L1).toString();
+    pull.mergedAt = timeAt(json, "merged_at"_L1);
     pull.draft = json.value("draft"_L1).toBool();
     pull.headBranch = json.value("head_branch"_L1).toString();
     pull.headSha = json.value("head_sha"_L1).toString();

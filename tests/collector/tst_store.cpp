@@ -422,6 +422,7 @@ void StoreTest::keepsWhatTheForgesSaid()
     PullStatus pull;
     pull.number = 12;
     pull.title = u"Fix the login"_s;
+    pull.mergedAt = kNoon - 5min;
     pull.polledAt = kNoon;
     pull.checks = Checks();
     pull.checks->state = u"running"_s;
