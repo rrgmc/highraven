@@ -23,7 +23,7 @@ using namespace std::chrono_literals;
 namespace
 {
 
-const QString own = QString::fromLatin1(kVersion);
+const QString ownVersion = QString::fromLatin1(kVersion);
 const QString newer = QStringLiteral("999.1.0");
 const QString page = QStringLiteral("https://example.com/releases/v999.1.0");
 const QString setup = QStringLiteral("https://example.com/highraven.exe");
@@ -59,7 +59,7 @@ private slots:
         QTRY_VERIFY(box("updateNotice"));
         const QMessageBox *notice = box("updateNotice");
         QVERIFY(notice->text().contains(newer));
-        QVERIFY(notice->text().contains(own));
+        QVERIFY(notice->text().contains(ownVersion));
         QCOMPARE(notice->detailedText(), QStringLiteral("Added\n\n• A new pill."));
         QVERIFY(!notice->isModal());
         QVERIFY(stored("lastCheck").isValid());
@@ -80,7 +80,7 @@ private slots:
 
     void asksOnlyOnceADay()
     {
-        publish(own);
+        publish(ownVersion);
         make().start();
         QTRY_VERIFY(stored("lastCheck").isValid());
         QVERIFY(!box("updateAnswer"));
@@ -125,11 +125,11 @@ private slots:
 
     void answersWhenAsked()
     {
-        publish(own);
+        publish(ownVersion);
         make().checkNow();
         QTRY_VERIFY(box("updateAnswer"));
         QCOMPARE(box("updateAnswer")->icon(), QMessageBox::Information);
-        QVERIFY(box("updateAnswer")->text().contains(own));
+        QVERIFY(box("updateAnswer")->text().contains(ownVersion));
     }
 
     // Asked while an automatic check runs, which finds that it is not due.

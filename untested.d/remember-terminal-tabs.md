@@ -1,2 +1,1 @@
-- windows: `Terminal_windows.cpp` was only checked for its syntax, with MinGW and the Qt headers of the Mac. It was never built or run.
-- windows: by hand, in Windows Terminal: **Show the Terminal** for two sessions with titles of their own, then rename one of the tabs, and show each again. Then with the tab in front already: typing must reach the terminal. That a tab keeps its `GetRuntimeId` from one program to the next is taken from the documentation.
+- manual: in Windows Terminal: **Show the Terminal** for two sessions with titles of their own, then rename one of the tabs, and show each again. Then with the tab in front already: typing must reach the terminal. That a tab keeps its `GetRuntimeId` from one program to the next is taken from the documentation.

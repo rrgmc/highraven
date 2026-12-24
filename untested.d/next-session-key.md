@@ -1,3 +1,2 @@
-- windows: `GlobalHotkey_windows.cpp` was changed for a second key and not compiled. Also that both keys work beside each other, and that the agent's app or the terminal comes to the front when the key is pressed in another program.
-- linux: the new test `tst_nextsession` ran on macOS only.
+- manual: on Windows, that both keys work beside each other, and that the agent's app or the terminal comes to the front when the key is pressed in another program.
 - manual: on a Mac, both keys at once in a real program. The tests use invented keys, not those of the system.
