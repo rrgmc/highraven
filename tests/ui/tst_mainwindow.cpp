@@ -402,7 +402,7 @@ private slots:
         const QString closed = window->store().add(named("Closed", panelCell("b")));
         window->detach(beside);
 
-        bool asked = false;
+        bool hasAskedToDelete = false;
         QTimer::singleShot(0, this, [&] {
             auto *list = window->findChild<DashboardsDialog *>();
             QVERIFY(list);
@@ -412,13 +412,13 @@ private slots:
             QCOMPARE(items->item(2)->text(), QStringLiteral("Closed (closed)"));
             bool answer = false;
             list->setConfirm([&](const QString &) {
-                asked = true;
+                hasAskedToDelete = true;
                 return answer;
             });
             auto *remove = list->findChild<QPushButton *>("deleteButton");
             items->setCurrentRow(1);
             remove->click();
-            QVERIFY(asked);
+            QVERIFY(hasAskedToDelete);
             QCOMPARE(items->count(), 3);
             answer = true;
             remove->click(); // closes its window
@@ -430,7 +430,7 @@ private slots:
             list->findChild<QPushButton *>("openButton")->click();
         });
         window->showDashboards();
-        QVERIFY(asked);
+        QVERIFY(hasAskedToDelete);
         QVERIFY(window->detached().isEmpty());
         QCOMPARE(window->openTabs(), QStringList{closed});
         QVERIFY(!window->store().find(first));
