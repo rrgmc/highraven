@@ -21,10 +21,13 @@ import os
         collector = try await FakeCollector()
     }
 
-    private func board(wait: Duration = .milliseconds(20), silence: Duration = .seconds(40)) -> LiveBoard {
+    private func board(
+        wait: Duration = .milliseconds(20), silence: Duration = .seconds(40), followAgain: Duration = .seconds(15)
+    ) -> LiveBoard {
         LiveBoard(
             collectors: list, copies: copies,
-            timing: LiveBoard.Timing(firstWait: wait, lastWait: wait, goodbye: .seconds(20), silence: silence))
+            timing: LiveBoard.Timing(
+                firstWait: wait, lastWait: wait, goodbye: .seconds(20), followAgain: followAgain, silence: silence))
     }
 
     private func pair(_ with: FakeCollector? = nil, addresses: [Address]? = nil) throws {
@@ -364,6 +367,53 @@ import os
         next.setLookedAt(false)
         await next.settle()
         try await connected(board)
+        await end(board)
+    }
+
+    @Test func saysAgainThatItFollowsUntilThereIsAnAnswer() async throws {
+        try pair()
+        collector.followingAnswers = [.broken, refusal(503, "stopping")]
+        let board = board(followAgain: .milliseconds(20))
+        board.setLookedAt(true)
+        try await connected(board)
+        try await waitUntil("it is told a third time") { collector.following.count == 3 }
+        #expect(await staysFalse { collector.following.count > 3 })
+        await end(board)
+        #expect(collector.following == [true, true, true, false])
+    }
+
+    @Test(arguments: [400, 403, 404, 409])
+    func aRefusalToBeFollowedIsNotAskedAgain(_ status: Int) async throws {
+        try pair()
+        collector.followingAnswers = [refusal(status, "no")]
+        let board = board(followAgain: .milliseconds(20))
+        board.setLookedAt(true)
+        try await connected(board)
+        try await waitUntil("it follows") { collector.following == [true] }
+        #expect(await staysFalse { collector.following.count > 1 })
+        await end(board)
+    }
+
+    @Test func saysItNoMoreOnceTheStreamOrTheLookIsOver() async throws {
+        try pair()
+        collector.followingAnswers = Array(repeating: refusal(503, "stopping"), count: 100)
+        let board = board(followAgain: .milliseconds(500))
+        board.setLookedAt(true)
+        let first = try await connected(board)
+        try await waitUntil("it follows") { !collector.following.isEmpty }
+        first.end()
+        let second = try await collector.nextStream()
+        let before = collector.following.count
+        #expect(await staysFalse(for: .milliseconds(800)) { collector.following.count > before })
+
+        second.event("reset")
+        try await waitUntil("it is connected again") { board.state.isLive }
+        try await waitUntil("it follows again") { collector.following.count > before }
+        board.setLookedAt(false)
+        await board.settle()
+        #expect(collector.following.last == false)
+        let after = collector.following.count
+        #expect(await staysFalse(for: .milliseconds(800)) { collector.following.count > after })
         await end(board)
     }
 
