@@ -1,0 +1,1 @@
+- linux: `outlastsATermination` of `tst_hookprocess` waits for the hook in another way, tried only on macOS. It counts on a pipe that holds less than 1 MB.

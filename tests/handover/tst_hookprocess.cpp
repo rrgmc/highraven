@@ -348,12 +348,13 @@ void HookProcessTest::outlastsATermination()
     QProcess hook;
     hook.start(copy.hook(), copy.arguments());
     QVERIFY(hook.waitForStarted());
-    // Ready once it has begun to read: what it has read is gone from the pipe.
-    hook.write("{");
-    QVERIFY(hook.waitForBytesWritten());
-    QTest::qWait(500); // there is nothing to see from here of the moment it starts to ignore it
+    // It ignores the signal before it reads. This is far more than a pipe holds, so once all of it
+    // is written, the hook has begun to read. A new copy can take a while to start on macOS.
+    const QByteArray input = hookInput(1, 1024 * 1024);
+    hook.write(input.chopped(1));
+    QTRY_COMPARE(hook.bytesToWrite(), 0);
     hook.terminate();
-    hook.write(hookInput(1).sliced(1));
+    hook.write(input.last(1));
     hook.closeWriteChannel();
     QVERIFY(hook.waitForFinished(30000));
     QCOMPARE(hook.exitStatus(), QProcess::NormalExit);
