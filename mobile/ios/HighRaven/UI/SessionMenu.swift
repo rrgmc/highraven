@@ -25,7 +25,7 @@ struct SessionMenuItems: View {
                 } label: {
                     Label(session.archiveText, systemImage: session.isArchived ? "tray.and.arrow.up" : "archivebox")
                     if !session.isArchived {
-                        Text("It leaves Now and the views. Something new in the session brings it back.")
+                        Text("It leaves the views. Something new in the session brings it back.")
                     }
                 }
                 Button {

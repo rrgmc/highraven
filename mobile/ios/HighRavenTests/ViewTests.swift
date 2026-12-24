@@ -14,13 +14,13 @@ import Testing
     private func parts(_ said: Said = Said()) -> BoardParts {
         BoardParts(
             board: SampleBoard(SampleBoard.busy),
-            views: ViewList(file: folder.appending(path: "views.json"), firstName: "By project"),
+            views: ViewList(file: folder.appending(path: "views.json"), nowName: "Now", byProjectName: "By project"),
             settings: AppSettings(file: folder.appending(path: "settings.json"))
         ) { said.messages.append($0) }
     }
 
     private func shown(_ parts: BoardParts) throws -> ShownView {
-        ShownView(state: parts.board.state, view: try #require(parts.views.views.views.first), parts: parts)
+        ShownView(state: parts.board.state, view: try #require(parts.views.views["by-project"]), parts: parts)
     }
 
     @Test func aTypeIsStoredByTheNameOfTheDesktop() {
@@ -54,13 +54,13 @@ import Testing
         settings.symbols.state.wrappedValue = true
         settings.group.wrappedValue = [.machine]
 
-        let again = ViewList(file: folder.appending(path: "views.json"), firstName: "none")
+        let again = ViewList(file: folder.appending(path: "views.json"), nowName: "none", byProjectName: "none")
         again.load()
-        let read = SessionListSettings(json: try #require(again.views.views.first).settings)
+        let read = SessionListSettings(json: try #require(again.views["by-project"]).settings)
         #expect(!read.tasks && read.filter.project.include == ["example/shop"])
         #expect(read.filter.state.exclude == ["ended"], "what it had")
         #expect(read.collapsed == ["project=a"] && read.symbols.state == true && read.group == [.machine])
-        #expect(settings.wrappedValue == SessionListSettings(json: parts.views.views.views[0].settings))
+        #expect(settings.wrappedValue == SessionListSettings(json: parts.views.views["by-project"]?.settings ?? [:]))
     }
 
     @Test func whatIsChosenHasTheNamesOfTheDesktop() {

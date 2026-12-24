@@ -63,7 +63,7 @@ class MainActivity : ComponentActivity() {
         }
 
         /**
-         * Opens a session's details, from where Back leads to Now. When another collector than
+         * Opens a session's details, from where Back leads to the first view. When another collector than
          * [collector] shows by then, the details offer to change to it.
          */
         fun openSession(context: Context, collector: Fingerprint, sessionId: String): Intent =

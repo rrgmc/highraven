@@ -31,7 +31,6 @@ extension WindowTests {
                 log.days += 1
                 return .here(SampleBoard.someHours)
             }
-            parts.look.place = .views
             parts.viewDesk.change {
                 $0.add(SavedView(id: "one", name: "One", type: type.rawValue, settings: type.newSettings))
             }
@@ -85,7 +84,7 @@ extension WindowTests {
             try await show(parts, width: width) {
                 try await waitUntil("it is asked for") { log.feeds.count == 1 }
                 #expect(log.feeds[0].onlyNotices)
-                parts.look.place = .now
+                parts.look.view = "now"
                 // The page goes, and the pause after the last request ends.
                 _ = try await staysFalse(for: 60) { false }
                 let count = log.feeds.count
@@ -93,7 +92,7 @@ extension WindowTests {
                 board.state.dataAt = SampleBoard.now.adding(seconds: 9)
                 let isStill = try await staysFalse { log.feeds.count != count }
                 #expect(isStill)
-                parts.look.place = .views
+                parts.look.view = "one"
                 try await waitUntil("it is asked for again") { log.feeds.count > count }
             }
         }
@@ -102,13 +101,13 @@ extension WindowTests {
             let (parts, board) = try parts(.hours)
             try await show(parts, width: width) {
                 try await waitUntil("they are asked for") { log.days == 1 }
-                parts.look.place = .now
+                parts.look.view = "now"
                 _ = try await staysFalse(for: 60) { false }
                 let count = log.days
                 board.tellOfActivity()
                 let areStill = try await staysFalse { log.days != count }
                 #expect(areStill)
-                parts.look.place = .views
+                parts.look.view = "one"
                 try await waitUntil("they are asked for again") { log.days > count }
             }
         }

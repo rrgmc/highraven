@@ -16,7 +16,9 @@ extension WindowTests {
         private func parts() -> BoardParts {
             let folder = URL.temporaryDirectory.appending(path: UUID().uuidString)
             let parts = BoardParts(
-                board: board, views: ViewList(file: folder.appending(path: "views.json"), firstName: "By project"),
+                board: board,
+                views: ViewList(
+                    file: folder.appending(path: "views.json"), nowName: "Now", byProjectName: "By project"),
                 settings: AppSettings(file: folder.appending(path: "settings.json")))
             parts.viewDesk.change { $0.add(SavedView(id: "2", name: "All", type: SavedView.sessions)) }
             parts.changeBoard { $0.isOn = true }
@@ -89,7 +91,7 @@ extension WindowTests {
         }
 
         private func rows(_ drawn: [String: Int]) -> Int {
-            ["card", "short row", "row"].compactMap { drawn[$0] }.reduce(0, +)
+            drawn["row", default: 0]
         }
 
         /// The columns look at each change, and leave their rows alone.
@@ -112,7 +114,7 @@ extension WindowTests {
                     $0.add(
                         SavedView(id: type.rawValue, name: type.label, type: type.rawValue, settings: type.newSettings))
                 }
-                parts.changeBoard { $0.show(.view(type.rawValue), at: place, of: parts.views.views) }
+                parts.changeBoard { $0.show(type.rawValue, at: place, of: parts.views.views) }
             }
             try await show(parts, width: 1024) {
                 // What they show is asked for first.
@@ -156,7 +158,7 @@ extension WindowTests {
 
         @Test func aNarrowWindowKeepsWhatWasOpen() async throws {
             let parts = parts()
-            parts.changeBoard { $0.show(.view("2"), at: 0, of: parts.views.views) }
+            parts.changeBoard { $0.show("2", at: 0, of: parts.views.views) }
             let columns = parts.settings.board.columns(of: parts.views.views)
             let target = SessionTarget("claude:search", of: SampleBoard.home.fingerprint)
             parts.open(target)

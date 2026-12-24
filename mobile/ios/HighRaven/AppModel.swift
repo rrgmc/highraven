@@ -65,7 +65,7 @@ final class AppModel {
     }
 
     private func makeParts() -> BoardParts {
-        let views = ViewList(file: folder.appending(path: "views.json"), firstName: "By project")
+        let views = ViewList(file: folder.appending(path: "views.json"), nowName: "Now", byProjectName: "By project")
         // An app that was paired before keeps the views that it has, also when it never wrote them down.
         let isNew = collectors.state.isLoaded && collectors.state.all.isEmpty
         views.load(also: isNew ? ViewList.activityView(ViewType.activity.label) : nil)
@@ -78,15 +78,13 @@ final class AppModel {
 
     /// To where one was, when the system ended the app meanwhile.
     private func comeBack() {
-        guard let last = LastLook(file: lastLook) else { return }
+        guard let last = LastLook(file: lastLook), last.isRecent(.now) else { return }
         parts.look.view = last.view
-        guard last.isRecent(.now) else { return }
-        parts.look.place = last.place
         if let session = last.session { parts.open(session) }
     }
 
     /// Opens a session's details, as a tap on a notice does. It can be one of another collector, which the
-    /// details then offer to show. The way back from them leads to Now.
+    /// details then offer to show. The way back from them leads to the first view.
     func open(_ session: SessionTarget) {
         // It can come just before the app is in front, which then must not begin anew.
         leftAt = nil
@@ -125,8 +123,7 @@ final class AppModel {
     private func leave() {
         let now = Instant.now
         leftAt = now
-        LastLook(at: now, place: parts.look.place, view: parts.look.view, session: parts.desk.open?.target)
-            .write(to: lastLook)
+        LastLook(at: now, view: parts.look.view, session: parts.desk.open?.target).write(to: lastLook)
         let application = UIApplication.shared
         var id = UIBackgroundTaskIdentifier.invalid
         func end() {

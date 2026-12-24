@@ -7,9 +7,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.semantics.SemanticsActions
-import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
-import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -24,7 +22,6 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
-import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import com.rangelreale.highraven.OpenSession
 import com.rangelreale.highraven.OpenSession.Found
@@ -96,7 +93,7 @@ class SessionMenuTest {
         board.state.value = board.state.value.let { it.copy(data = it.data.copy(sessions = how(it.data.sessions))) }
     }
 
-    private fun show(place: Place = Place.Now, details: Session? = null, view: View = ViewList.firstView("By project")) = compose.setContent {
+    private fun show(details: Session? = null, view: View = ViewList.byProjectView("By project")) = compose.setContent {
         val scope = rememberCoroutineScope()
         val marks = remember { SessionMarks(scope, board) }
         val messages = remember { SnackbarHostState() }
@@ -106,7 +103,7 @@ class SessionMenuTest {
                 ChangeMessages(state, marks, messages)
                 WithSessionMenu(state, marks, details) {
                     if (details == null) {
-                        Shell(state, ShellActions(), messages, Views(listOf(view)), remember { Look(place) })
+                        Shell(state, ShellActions(), messages, Views(listOf(view)), remember { Look() })
                     } else {
                         val open = OpenSession(SessionTarget(details.id), Found.Here, details, SampleBoard.now)
                         SessionScreen(state, open, null, SessionActions(), messages = messages)
@@ -138,7 +135,7 @@ class SessionMenuTest {
     }
 
     @Test
-    fun cardsAndTheRowsOfViewsHaveItToo() {
+    fun theMenuLeadsToTheCategory() {
         show()
         press("Add a search field")
         inMenu("Archive").assertIsDisplayed()
@@ -147,20 +144,13 @@ class SessionMenuTest {
     }
 
     @Test
-    fun aRowOfAViewHasIt() {
-        show(Place.Views)
-        press("Write the install steps")
-        inMenu("Archive").assertIsDisplayed()
-    }
-
-    @Test
     fun anArchivedRowOfAViewHasItToo() {
         board.state.value = board.state.value.let { state ->
             val (archived, others) = state.data.sessions.partition { it.title == "Write the install steps" }
             state.copy(data = state.data.copy(sessions = others, archived = archived.map { it.copy(isArchived = true) }))
         }
-        val first = ViewList.firstView("By project")
-        show(Place.Views, view = first.copy(settings = SessionListSettings(archived = true).toJson()))
+        val first = ViewList.byProjectView("By project")
+        show(view = first.copy(settings = SessionListSettings(archived = true).toJson()))
         press("Write the install steps")
         inMenu("Unarchive").assertIsDisplayed()
     }

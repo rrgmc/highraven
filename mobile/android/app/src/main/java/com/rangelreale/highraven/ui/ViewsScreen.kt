@@ -104,7 +104,7 @@ private fun keyOf(row: SessionList.Row) = when (row) {
 @Composable
 private fun GroupHeader(row: SessionList.GroupRow, onFold: () -> Unit, onPin: () -> Unit, onFoldAll: (Boolean) -> Unit) = Box {
     var isOpen by remember { mutableStateOf(false) }
-    FoldRow(!row.isCollapsed, canFold = true, onFold, Modifier.headingBand(), onMore = { isOpen = true }) { GroupTitle(row) }
+    FoldRow(!row.isCollapsed, onFold, Modifier.headingBand(), onMore = { isOpen = true }) { GroupTitle(row) }
     DropdownMenu(isOpen, { isOpen = false }) {
         @Composable
         fun Item(text: Int, act: () -> Unit) = DropdownMenuItem(

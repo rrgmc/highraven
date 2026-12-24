@@ -1,33 +1,6 @@
 import Foundation
 import Meaning
 
-/// What one column of the board shows.
-public enum ColumnContent: Hashable, Sendable {
-    case now
-    /// The ID of the view.
-    case view(String)
-
-    private static let nowName = "now"
-    private static let viewStart = "view:"
-
-    init?(name: String) {
-        if name == Self.nowName {
-            self = .now
-        } else if name.hasPrefix(Self.viewStart) {
-            self = .view(String(name.dropFirst(Self.viewStart.count)))
-        } else {
-            return nil
-        }
-    }
-
-    var name: String {
-        switch self {
-        case .now: Self.nowName
-        case .view(let id): Self.viewStart + id
-        }
-    }
-}
-
 /// The board as it was chosen on this device (docs/mobile.md, "Tablet: board").
 public struct BoardChoice: Hashable, Sendable {
     public static let mostColumns = 3
@@ -36,46 +9,56 @@ public struct BoardChoice: Hashable, Sendable {
     public var isOn = false
     /// While the board shows.
     public var keepsScreenOn = false
-    /// Nil until one is chosen. It can name views that are gone.
-    private var chosen: [ColumnContent]?
+    /// The IDs of the views. Nil until one is chosen. It can name views that are gone.
+    private var chosen: [String]?
+
+    /// Before each stored ID, from when a column could show something that was no view.
+    private static let start = "view:"
+    /// That one is a view now, with this ID.
+    private static let oldNow = "now"
 
     public init() {}
 
     init(json: JSONObject) {
         isOn = json.flag("on")
         keepsScreenOn = json.flag("keep_screen_on")
-        if case .list = json["columns"] { chosen = json.texts("columns").compactMap(ColumnContent.init(name:)) }
+        if case .list = json["columns"] { chosen = json.texts("columns").compactMap(Self.view(of:)) }
+    }
+
+    private static func view(of column: String) -> String? {
+        if column == oldNow { return column }
+        return column.hasPrefix(start) ? String(column.dropFirst(start.count)) : nil
     }
 
     /// What only a newer version knows of it stays.
     func write(to json: inout JSONObject) {
         json["on"] = .bool(isOn)
         json["keep_screen_on"] = .bool(keepsScreenOn)
-        if let chosen { json["columns"] = .list(chosen.map { .text($0.name) }) }
+        if let chosen { json["columns"] = .list(chosen.map { .text(Self.start + $0) }) }
     }
 
-    /// From the left. There is always one, and no two show the same: a list keeps its place by its name. At
-    /// first they are Now and the first views. A column goes with its view.
-    public func columns(of views: SavedViews) -> [ColumnContent] {
-        let all = Self.all(views)
-        var columns: [ColumnContent] = []
+    /// The IDs of their views, from the left. There is always one, and no two show the same: a list keeps its
+    /// place by its name. At first they are the first views. A column goes with its view.
+    public func columns(of views: SavedViews) -> [String] {
+        let all = views.views.map(\.id)
+        var columns: [String] = []
         for one in chosen ?? all where all.contains(one) && !columns.contains(one) { columns.append(one) }
-        return columns.isEmpty ? [.now] : Array(columns.prefix(Self.mostColumns))
+        return Array((columns.isEmpty ? Array(all.prefix(1)) : columns).prefix(Self.mostColumns))
     }
 
     /// The column that showed it gets what this one had.
-    public mutating func show(_ content: ColumnContent, at place: Int, of views: SavedViews) {
+    public mutating func show(_ view: String, at place: Int, of views: SavedViews) {
         var columns = columns(of: views)
         guard columns.indices.contains(place) else { return }
-        if let other = columns.firstIndex(of: content) { columns[other] = columns[place] }
-        columns[place] = content
+        if let other = columns.firstIndex(of: view) { columns[other] = columns[place] }
+        columns[place] = view
         chosen = columns
     }
 
     /// What one more column would show. Nil when there is no room or nothing left for it.
-    public func next(of views: SavedViews) -> ColumnContent? {
+    public func next(of views: SavedViews) -> String? {
         let columns = columns(of: views)
-        return columns.count < Self.mostColumns ? Self.all(views).first { !columns.contains($0) } : nil
+        return columns.count < Self.mostColumns ? views.views.map(\.id).first { !columns.contains($0) } : nil
     }
 
     /// At the end.
@@ -90,6 +73,4 @@ public struct BoardChoice: Hashable, Sendable {
         columns.remove(at: place)
         chosen = columns
     }
-
-    private static func all(_ views: SavedViews) -> [ColumnContent] { [.now] + views.views.map { .view($0.id) } }
 }
