@@ -101,6 +101,7 @@ private slots:
              {std::pair{"summaries", &SessionLook::summary},
               std::pair{"workingTime", &SessionLook::workingTime},
               std::pair{"lastActivity", &SessionLook::lastActivity},
+              std::pair{"highlightFades", &SessionLook::highlightFades}, // before what it needs
               std::pair{"highlightsLatest", &SessionLook::highlightsLatest},
               std::pair{"stripes", &SessionLook::stripes}}) {
             find<QCheckBox>(name)->click();
@@ -246,11 +247,13 @@ private slots:
             box->setCurrentIndex(0);
         }
         const auto switches = choices()->findChildren<QCheckBox *>();
-        QCOMPARE(switches.size(), 5);
+        QCOMPARE(switches.size(), 6);
         for (QCheckBox *box : switches) {
             const QString before = drawn();
             box->click();
-            QVERIFY2(drawn() != before, qPrintable(box->objectName()));
+            // The preview keeps the highlight, so that it can be seen.
+            const bool isShown = box->objectName() != "highlightFades";
+            QVERIFY2((drawn() != before) == isShown, qPrintable(box->objectName()));
             box->click();
             QCOMPARE(drawn(), before);
         }

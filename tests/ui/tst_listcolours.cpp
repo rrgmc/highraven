@@ -7,6 +7,9 @@
 #include <QJsonArray>
 #include <QScopeGuard>
 
+#include <functional>
+#include <utility>
+
 using namespace highraven;
 using namespace highraven::testing;
 
@@ -19,7 +22,7 @@ private slots:
     {
         // "First" asked 5 minutes ago, after all that "Second" did.
         start({{"order", "title"}});
-        useLook(live->data(), {.stripes = false}); // they have a fill too
+        useLook(live->data(), {.highlightFades = false, .stripes = false}); // they have a fill too
         QVERIFY(drawn("First").fill.isValid());
         QVERIFY(!drawn("Second").fill.isValid());
         QVERIFY(!drawn("Third").fill.isValid()); // alone in its group
@@ -36,11 +39,34 @@ private slots:
         panel->setSettings({{"order", "title"}});
         useLook(live->data(), {.highlightsLatest = false, .stripes = false});
         QVERIFY(!drawn("Second").fill.isValid());
-        useLook(live->data(), {.stripes = false});
+        useLook(live->data(), {.highlightFades = false, .stripes = false});
         QVERIFY(drawn("Second").fill.isValid());
         // Where it is the first one anyway.
         panel->setSettings({{"order", toText(SessionOrder::LastActivity)}});
         QVERIFY(!drawn("Second").fill.isValid());
+    }
+
+    // It goes by the time of the last event, so none of this waits for the whole delay.
+    void theHighlightFades()
+    {
+        const auto again = qScopeGuard([] { busymotion::setOn(true); });
+        busymotion::setOn(true);
+        start({{"order", "title"}});
+        useLook(live->data(), {.stripes = false});
+        QVERIFY(!drawn("First").fill.isValid()); // the last active one, 5 minutes ago
+
+        // What the last painting of the list by itself showed.
+        bool wasShown = true;
+        OnPaint onPaint([&] { wasShown = drawn("Second").fill.isValid(); });
+        list()->viewport()->installEventFilter(&onPaint);
+        live->board().apply({two->turnEnd(currentTime() - std::chrono::seconds(14))});
+        QTRY_COMPARE(session(*two).state, SessionState::Ready); // so no dot has it painted
+        QTRY_VERIFY(!drawn("Second").fill.isValid());
+        QTRY_VERIFY(!wasShown);
+
+        live->board().apply({two->turn(currentTime())});
+        QTRY_VERIFY(drawn("Second").fill.isValid());
+        QVERIFY(!drawn("First").fill.isValid());
     }
 
     void stripes()
@@ -151,6 +177,21 @@ private slots:
     }
 
 private:
+    class OnPaint : public QObject
+    {
+    public:
+        explicit OnPaint(std::function<void()> then) : m_then(std::move(then)) {}
+        bool eventFilter(QObject *, QEvent *event) override
+        {
+            if (event->type() == QEvent::Paint)
+                m_then();
+            return false;
+        }
+
+    private:
+        std::function<void()> m_then;
+    };
+
     class PaintCounter : public QObject
     {
     public:
