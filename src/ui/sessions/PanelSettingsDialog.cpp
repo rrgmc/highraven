@@ -84,8 +84,8 @@ void PanelSettingsDialog::addLayout(CardForm *form)
     edit->setToolTip(tr("Change the layouts, or add one"));
     connect(edit, &QPushButton::clicked, this, [this] {
         const QString chosen = m_layout->currentData().toString();
-        const QString made =
-            SessionLayoutsDialog::edit(*m_layouts, m_layouts->set().used(chosen).id, this);
+        const QString made = SessionLayoutsDialog::edit(*m_layouts, m_collector.looks(),
+                                                        m_layouts->set().used(chosen).id, this);
         showLayouts(made.isEmpty() ? chosen : made);
     });
     auto *row = new QHBoxLayout(choice);

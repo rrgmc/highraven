@@ -1,0 +1,1 @@
+- The window **Session Layouts** shows a preview of the selected layout, wide or narrow, which follows each choice before you press **OK**. It also says how many panels use the layout. It opens from **View > Session Layouts…** too.

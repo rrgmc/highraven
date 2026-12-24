@@ -176,7 +176,8 @@ void SessionListPanel::fillCellMenu(QMenu *menu)
         [this] {
             SessionLayouts &layouts = collector().layouts();
             const QString used = layouts.set().used(m_model->settings().layout).id;
-            if (const QString made = SessionLayoutsDialog::edit(layouts, used, window());
+            if (const QString made =
+                    SessionLayoutsDialog::edit(layouts, collector().looks(), used, window());
                 !made.isEmpty())
                 chooseLayout(made);
         },
