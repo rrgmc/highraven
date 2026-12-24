@@ -25,7 +25,7 @@ RowListView::RowListView(RowModel *model, RowDelegate *delegate, QWidget *parent
     setModel(model);
     setItemDelegate(delegate);
     delegate->setPainted(
-        [this](const RowDrawing &drawing, const QPoint &at) { m_rings.painted(drawing, at); });
+        [this](const RowDrawing &drawing, const QPoint &at) { m_dots.painted(drawing, at); });
     setFrameShape(QFrame::NoFrame);
     setEditTriggers(QAbstractItemView::NoEditTriggers);
     setVerticalScrollMode(QAbstractItemView::ScrollPerPixel);
@@ -188,10 +188,10 @@ void RowListView::keyPressEvent(QKeyEvent *event)
 void RowListView::scrollContentsBy(int dx, int dy)
 {
     QListView::scrollContentsBy(dx, dy);
-    m_rings.moved(); // what stays in sight is not painted again by this
+    m_dots.moved(); // what stays in sight is not painted again by this
 }
 
-// QListView paints every row between the first and the last place that changed. The rings of a few
+// QListView paints every row between the first and the last place that changed. The dots of a few
 // rows are such places, many times a second, and most rows between them have none.
 void RowListView::paintEvent(QPaintEvent *event)
 {
@@ -219,7 +219,7 @@ void RowListView::paintEvent(QPaintEvent *event)
 
 void RowListView::timerEvent(QTimerEvent *event)
 {
-    if (!m_rings.tick(event))
+    if (!m_dots.tick(event))
         QListView::timerEvent(event);
 }
 

@@ -116,14 +116,14 @@ private slots:
 
         const QModelIndex top = view->indexAt(QPoint(5, 5));
         const QModelIndex low = view->indexAt(QPoint(5, view->viewport()->height() - 5));
-        const auto ringOf = [view](const QModelIndex &index) {
+        const auto dotOf = [view](const QModelIndex &index) {
             return QRect(view->visualRect(index).center(), QSize(4, 4));
         };
-        const qint64 rings = time([&] {
+        const qint64 fades = time([&] {
             for (int i = 0; i < steps; ++i)
-                view->viewport()->repaint(QRegion(ringOf(top)) + ringOf(low));
+                view->viewport()->repaint(QRegion(dotOf(top)) + dotOf(low));
         });
-        qInfo("one step of the rings of two sessions: %.1f ms", double(rings) / steps);
+        qInfo("one step of the fading dots of two sessions: %.1f ms", double(fades) / steps);
 
         const qint64 resize = time([&] {
             for (int i = 0; i < steps; ++i) {

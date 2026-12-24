@@ -1,4 +1,4 @@
-// The backgrounds of the rows of the session list, and the rings of what is at work.
+// The backgrounds of the rows of the session list, and the dots of what is at work.
 #include "SessionPanelFixture.h"
 #include "ui/rows/BusyMotion.h"
 #include "ui/rows/RowDelegate.h"
@@ -90,29 +90,29 @@ private slots:
         QCOMPARE(drawn("example/shop").edge, shop); // as before
     }
 
-    // A session has a ring only while it works.
-    void rings()
+    // A session has a fading dot only while it works.
+    void fadingDots()
     {
         start();
-        QVERIFY(hasRing(drawn("Second")));
-        QVERIFY(!hasRing(drawn("First"))); // asks
-        QVERIFY(!hasRing(drawn("Second"), "Build"));
+        QVERIFY(hasFading(drawn("Second")));
+        QVERIFY(!hasFading(drawn("First"))); // asks
+        QVERIFY(!hasFading(drawn("Second"), "Build"));
         Session works = session(*two);
         works.tasks = {{"Build", Task::Status::InProgress, live->now()}};
         works.tasksAt = live->now();
         live->data().put(works);
-        QTRY_VERIFY(hasRing(drawn("Second"), "Build"));
+        QTRY_VERIFY(hasFading(drawn("Second"), "Build"));
 
         live->board().apply({two->turnEnd(live->now())});
-        QTRY_VERIFY(!hasRing(drawn("Second")));
+        QTRY_VERIFY(!hasFading(drawn("Second")));
     }
 
-    // The timer runs only while a ring is painted, and never for who wants less motion.
-    void turnsOnlyWhereItShows()
+    // The timer runs only while such a dot is painted, and never for who wants less motion.
+    void fadesOnlyWhereItShows()
     {
         const auto again = qScopeGuard([] { busymotion::setOn(true); });
         busymotion::setOn(false);
-        QCOMPARE(busymotion::turn(), 0.0);
+        QCOMPARE(busymotion::strength(), 1.0);
         busymotion::setOn(true);
         start();
         int paintings = 0;
@@ -120,6 +120,8 @@ private slots:
         list()->viewport()->installEventFilter(&counter);
         paintings = 0;
         QTRY_VERIFY(paintings >= 3); // nothing else changes
+        QTRY_VERIFY(busymotion::strength() < 0.5);
+        QTRY_VERIFY(busymotion::strength() > 0.9);
         busymotion::setOn(false);
         handleEventsFor(std::chrono::milliseconds(200)); // what was under way
         paintings = 0;
@@ -127,7 +129,7 @@ private slots:
     }
 
     // Two places far apart are painted without the rows between them.
-    void paintsOnlyWhatTurns()
+    void paintsOnlyWhatFades()
     {
         start();
         QCOMPARE(list()->model()->rowCount(), 5);
@@ -168,7 +170,7 @@ private:
         return delegate->arrange(indexOf(list(), title), 900, 900, delegate->styleOf(*list()));
     }
     // One whose tool tip has the text.
-    static bool hasRing(const RowDrawing &drawing, const QString &text = {})
+    static bool hasFading(const RowDrawing &drawing, const QString &text = {})
     {
         return std::ranges::any_of(drawing.parts, [&text](const RowPart &part) {
             return (part.kind == RowPart::Kind::Busy || part.isBusy) && part.toolTip.contains(text);

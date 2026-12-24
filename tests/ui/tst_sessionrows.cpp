@@ -1022,7 +1022,7 @@ private slots:
             session.state = SessionState::Working;
             const std::vector<RowPart> atWork = iconsAt(width);
             QCOMPARE(atWork.size(), size_t(2));
-            QCOMPARE(atWork[0].kind, RowPart::Kind::Busy); // turns in the place of the icon
+            QCOMPARE(atWork[0].kind, RowPart::Kind::Busy); // fades in the place of the icon
             QCOMPARE(atWork[1].icon, icons::Icon::Branch);
             QVERIFY(qAbs(atWork[1].rect.center().x() - atWork[0].rect.center().x()) <= 1);
 
