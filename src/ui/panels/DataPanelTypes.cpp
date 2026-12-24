@@ -5,6 +5,7 @@
 #include "ui/panels/NotificationsPanel.h"
 #include "ui/panels/PanelRegistry.h"
 #include "ui/panels/SessionListPanel.h"
+#include "ui/panels/UsagePanel.h"
 #include "ui/style/Icons.h"
 
 #include <QCoreApplication>
@@ -68,6 +69,10 @@ void addDataPanels(PanelRegistry &registry, const PanelServices &services)
     registry.add(std::make_unique<DataPanelType<HoursPanel>>(
         services, u"hours"_s, tr("Hours"), tr("Each hour, with the working time of its sessions"),
         icons::Icon::Hours));
+    registry.add(std::make_unique<DataPanelType<UsagePanel>>(
+        services, u"usage"_s, tr("Account usage"),
+        tr("How much of each account's plan is used, and when it starts again"),
+        icons::Icon::Usage));
 }
 
 } // namespace highraven

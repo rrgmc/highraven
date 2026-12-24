@@ -26,6 +26,8 @@ QString toText(Reading reading)
         return u"tokens"_s;
     case Reading::Steps:
         return u"steps"_s;
+    case Reading::Usage:
+        return u"usage"_s;
     case Reading::Account:
         break;
     }
@@ -53,6 +55,8 @@ QString nameOf(Reading reading)
         return u"the use of tokens"_s;
     case Reading::Steps:
         return u"broken off turns"_s;
+    case Reading::Usage:
+        return u"the plan's limits"_s;
     case Reading::Account:
         break;
     }

@@ -114,6 +114,33 @@ private slots:
     }
 
     // Archived sessions are asked for only while someone shows them.
+    void followsTheUsage()
+    {
+        using UsageState = CollectorData::UsageState;
+        UsageReading reading;
+        reading.agent = "claude";
+        reading.accountId = "0a1b";
+        reading.takenAt = kNoon;
+        reading.limits = {{.minutes = 300, .used = 24}};
+        server->board->usage().take({reading}, 1, "laptop");
+        QCOMPARE(data->usageState(), UsageState::Loading);
+        data->start();
+        QTRY_COMPARE(data->usageState(), UsageState::Loaded);
+        QCOMPARE(data->usage().size(), 1);
+        QCOMPARE(data->usage().first().machine, QStringLiteral("laptop"));
+        QCOMPARE(data->usage().first().limits, reading.limits);
+
+        reading.takenAt = kNoon + 1min;
+        reading.limits.first().used = 30;
+        server->board->usage().take({reading}, 1, "laptop");
+        QTRY_COMPARE(data->usage().first().limits.first().used, std::optional(30));
+
+        // Another collector has its own.
+        choice->known[0].id = "another";
+        emit choice->currentChanged();
+        QVERIFY(data->usage().isEmpty());
+    }
+
     void archived()
     {
         Script one("s1");

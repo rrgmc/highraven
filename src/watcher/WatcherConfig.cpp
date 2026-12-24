@@ -62,6 +62,7 @@ std::optional<QJsonObject> readFile(const AppPaths &paths, QString &error)
 // What `json` says, over the defaults in `config`.
 std::optional<WatcherConfig> parsed(const QJsonObject &json, WatcherConfig config, QString &error)
 {
+    using Usage = WatcherConfig::Usage;
     const auto fail = [&error](const QString &why) {
         error = why;
         return std::nullopt;
@@ -81,6 +82,18 @@ std::optional<WatcherConfig> parsed(const QJsonObject &json, WatcherConfig confi
     if (const QString model = summaries.value("model"_L1).toString(); !model.isEmpty())
         config.summaries.model = model;
     config.summaries.claude = cleanPath(summaries.value("claude"_L1).toString());
+
+    const QJsonObject usage = json.value("usage"_L1).toObject();
+    if (const QJsonValue read = usage.value("read"_L1); read.isBool())
+        config.usage.read = read.toBool();
+    else if (!read.isUndefined())
+        return fail(u"\"read\" of \"usage\" is neither true nor false"_s);
+    if (!readNumber(usage, "interval_minutes"_L1, Usage::kLeastMinutes, config.usage.interval) ||
+        config.usage.interval.count() > Usage::kMostMinutes) {
+        return fail(u"\"interval_minutes\" of \"usage\" is not from %1 to %2"_s.arg(
+                            Usage::kLeastMinutes)
+                        .arg(Usage::kMostMinutes));
+    }
 
     QString ecAppLogError;
     const auto ecapplog = EcAppLogSettings::fromJson(json.value("ecapplog"_L1), ecAppLogError);
@@ -131,6 +144,14 @@ bool WatcherConfig::change(const AppPaths &paths, const WatcherConfig &before,
         if (now.prompts != old.prompts)
             summaries.insert("prompts"_L1, now.prompts);
         json->insert("summaries"_L1, summaries);
+    }
+    if (const Usage &now = after.usage, &old = before.usage; now != old) {
+        QJsonObject usage = json->value("usage"_L1).toObject();
+        if (now.read != old.read)
+            usage.insert("read"_L1, now.read);
+        if (now.interval != old.interval)
+            usage.insert("interval_minutes"_L1, qint64(now.interval.count()));
+        json->insert("usage"_L1, usage);
     }
     // Watcher does not start with a wrong one, so none is written.
     if (!parsed(*json, {}, error)) {

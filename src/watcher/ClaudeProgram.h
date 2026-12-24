@@ -12,6 +12,7 @@ namespace highraven
 {
 
 struct CachedSession;
+struct UsageCall;
 
 // Running `claude -p` for a summary (docs/claude-code.md, "Running claude -p for a summary").
 
@@ -32,6 +33,10 @@ std::optional<ChildCommand> summaryCommand(const QString &program, const QString
 QByteArray summaryInput(const CachedSession &session);
 // The summary in its output: the first line with something in it, without local paths.
 QString summaryIn(const QByteArray &output);
+
+// The question how much of the plan is used, which costs no tokens (docs/claude-code.md, "The plan's
+// limits"). ClaudeUsage.h reads the answer.
+std::optional<ChildCommand> claudeUsageCommand(const UsageCall &call, QString *error);
 
 // The question which account a config folder is signed in to; an empty one is the usual folder
 // (docs/claude-code.md, "Accounts").

@@ -4,6 +4,7 @@
 #include "watcher/CodexServer.h"
 #include "watcher/CodexTools.h"
 #include "watcher/CodexTranscript.h"
+#include "watcher/CodexUsage.h"
 #include "watcher/HandOver.h"
 #include "watcher/Text.h"
 
@@ -148,6 +149,22 @@ public:
     QString trust(const AgentHooks &hooks) const override
     {
         return codexTrust(hooks, QProcessEnvironment::systemEnvironment());
+    }
+    bool saysUsage() const override { return true; }
+    std::optional<ChildCommand> usageCommand(const UsageCall &call, QString *error) const override
+    {
+        const QString folder =
+            call.configFolder.isEmpty() ? QDir::homePath() + u"/.codex"_s : call.configFolder;
+        return codexQuestion(folder, u"account/rateLimits/read"_s, {}, call.environment, error);
+    }
+    UsageAnswer usageIn(const QByteArray &output, Time) const override
+    {
+        QString error;
+        const auto result = codexAnswer(output, &error);
+        // Its own words stay here: nobody knows what they can name.
+        return result ? codexUsageIn(*result)
+                      : UsageAnswer::none(UsageReading::Trouble::NoAnswer,
+                                          u"codex does not say"_s);
     }
     bool hasTaskSetting() const override { return true; }
     std::optional<bool> keepsTasks(const QString &folder, QString *error) const override

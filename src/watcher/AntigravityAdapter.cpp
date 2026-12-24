@@ -3,6 +3,7 @@
 #include "watcher/AntigravityHooks.h"
 #include "watcher/AntigravityTools.h"
 #include "watcher/AntigravityTranscript.h"
+#include "watcher/AntigravityUsage.h"
 #include "watcher/HandOver.h"
 #include "watcher/Text.h"
 
@@ -116,6 +117,15 @@ public:
         return u"Restart Antigravity if it is open: it may read its hooks only when it starts."_s;
     }
     QString trust(const AgentHooks &hooks) const override { return antigravityTrust(hooks); }
+    bool saysUsage() const override { return true; }
+    std::optional<ChildCommand> usageCommand(const UsageCall &call, QString *error) const override
+    {
+        return antigravityUsageCommand(call, error);
+    }
+    UsageAnswer usageIn(const QByteArray &output, Time) const override
+    {
+        return antigravityUsageIn(output);
+    }
     QString sessionOfShell() const override
     {
         const QString root = qEnvironmentVariable("ANTIGRAVITY_ROOT_CONVERSATION_ID").trimmed();

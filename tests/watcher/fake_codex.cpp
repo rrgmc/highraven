@@ -11,7 +11,8 @@ using namespace Qt::StringLiterals;
 
 // Stands in for `codex app-server`: a JSON message on each line. FAKE_CODEX_FOLDER is where it
 // finds what hooks/list gives, in "hooks", and "hang" when it is not to answer. "tasks" there has
-// its setting for the list of tasks, "true" or "false", and with "refuse" it takes no other. It
+// its setting for the list of tasks, "true" or "false", and with "refuse" it takes no other. "limits"
+// has the limits of the plan, and without it there is an error. It
 // leaves at the end of its input, and like the real one drops what it has not answered by then.
 int main(int argc, char *argv[])
 {
@@ -57,6 +58,17 @@ int main(int argc, char *argv[])
             std::fputs((R"({"id":2,"result":{"config":{"tools":{}},"layers":[{"config":{"tools":)" +
                         tools + R"(}},{"config":null}]}})" + '\n')
                            .constData(),
+                       stdout);
+        } else if (message["method"_L1] == "account/rateLimits/read"_L1 && isReady) {
+            QThread::msleep(100);
+            QFile record(folder + u"home"_s);
+            if (record.open(QIODevice::WriteOnly))
+                record.write(qgetenv("CODEX_HOME"));
+            QFile limits(folder + u"limits"_s);
+            std::fputs(limits.open(QIODevice::ReadOnly)
+                           ? (R"({"id":2,"result":)" + limits.readAll() + "}\n").constData()
+                           : "{\"error\":{\"message\":\"someone@example.com is not signed in\"},"
+                             "\"id\":2}\n",
                        stdout);
         } else if (message["method"_L1] == "config/value/write"_L1 && isReady) {
             QThread::msleep(100);

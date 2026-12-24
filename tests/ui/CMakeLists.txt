@@ -49,7 +49,8 @@ highraven_add_test(tst_mainwindow
     LIBRARIES highraven_ui)
 
 # The real panels, over the real collector library.
-foreach(test tst_manysessions tst_nextsession tst_outerfilters tst_selectsession tst_sessionwindows)
+foreach(test tst_manysessions tst_nextsession tst_outerfilters tst_selectsession tst_sessionwindows
+        tst_usagepanel)
     highraven_add_test(${test}
         SOURCES ${test}.cpp LivePanels.h RealPanels.h UrlSink.h
         LIBRARIES highraven_ui highraven_collector_core highraven_secure_test_support

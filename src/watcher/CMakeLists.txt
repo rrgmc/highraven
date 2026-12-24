@@ -7,10 +7,12 @@ highraven_add_library(highraven_watcher_core
     AgentHooks.cpp AgentHooks.h
     AgentProgram.cpp AgentProgram.h
     AgentSetup.cpp AgentSetup.h
+    AgentUsage.h
     AntigravityAdapter.cpp AntigravityAdapter.h
     AntigravityHooks.cpp AntigravityHooks.h
     AntigravityTools.cpp AntigravityTools.h
     AntigravityTranscript.cpp AntigravityTranscript.h
+    AntigravityUsage.cpp AntigravityUsage.h
     Aside.cpp Aside.h
     BrokenTurns.cpp BrokenTurns.h
     CiWaits.cpp CiWaits.h
@@ -19,11 +21,13 @@ highraven_add_library(highraven_watcher_core
     ClaudeProgram.cpp ClaudeProgram.h
     ClaudeTools.cpp ClaudeTools.h
     ClaudeTranscript.cpp ClaudeTranscript.h
+    ClaudeUsage.cpp ClaudeUsage.h
     CodexAdapter.cpp CodexAdapter.h
     CodexHooks.cpp CodexHooks.h
     CodexServer.cpp CodexServer.h
     CodexTools.cpp CodexTools.h
     CodexTranscript.cpp CodexTranscript.h
+    CodexUsage.cpp CodexUsage.h
     CollectorCommands.cpp CollectorCommands.h
     CollectorSender.cpp CollectorSender.h
     Commands.cpp Commands.h
@@ -64,7 +68,9 @@ highraven_add_library(highraven_watcher_core
     ToolCall.cpp ToolCall.h
     ToolPaths.cpp ToolPaths.h
     TrackingPause.cpp TrackingPause.h
-    Transcript.cpp Transcript.h)
+    Transcript.cpp Transcript.h
+    UsageSender.cpp UsageSender.h
+    UsageWatch.cpp UsageWatch.h)
 if(WIN32)
     target_sources(highraven_watcher_core PRIVATE
         AgentProgram_windows.cpp AntigravityHooks_windows.cpp ClaudeProgram_windows.cpp
