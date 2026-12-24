@@ -146,7 +146,7 @@ Built on iOS:
 What the [desktop's row](design.md#a-sessions-line) has, in the order of its narrow form. The third of these is at the end of the first line, before the age, where all of it fits there, which is most often with [symbols](#views) in place of labels or pills without a text:
 
 1. the status and the age, with [the second one](design.md#a-sessions-line) as a badge with an outline beside it, and below them the title, which so has the whole width. A guessed wait has a broken outline;
-2. the question, when the session waits on one, else [how far it is](protocol.md#progress) with a bar, the count and the step, else the summary, at most two lines, but up to four for a question that waits for me. The summary stays under what the session reported. This line and the last one start with [the desktop's icon](design.md#a-sessions-line) for what they are about, but the question's is a ring, not filled;
+2. [why it failed](design.md#a-sessions-line), when its agent says so, or the question, when the session waits on one, else [how far it is](protocol.md#progress) with a bar, the count and the step, else the summary, at most two lines, but up to four for a question that waits for me. The summary stays under what the session reported. This line and the last one start with [the desktop's icon](design.md#a-sessions-line) for what they are about, but those of a question and of a failure are rings, not filled. A failure is red. No switch of a view hides a failure or a question;
 3. the project, account and machine that the groups don't name, in this order, as pills in the desktop's colours and with its icons, the category, and the context size. The context size and the age have a switch each;
 4. the most recent repository's pull request and checks, with "+2" for the others. The repository's name and the pull requests with their checks have a switch each, and either stands alone. [Old pull requests](design.md#a-sessions-line) are left out as they are there.
 
@@ -154,7 +154,7 @@ Possibly stuck, stale and failing checks show as they do there. There are no too
 
 ### A session
 
-From the top: the state and its question in full, with the names of [its answers](protocol.md#questions), the summary, the progress that it reported, the repositories with their pull requests and checks, working time, tokens, and the timeline. A pull request or a failing check opens in the browser.
+From the top: the state and its question in full, with the names of [its answers](protocol.md#questions), or [why its turn failed](protocol.md#why-a-turn-failed), as far as it is known, the summary, the progress that it reported, the repositories with their pull requests and checks, working time, tokens, and the timeline. A pull request or a failing check opens in the browser.
 
 - **It follows the session** while it is open. One that ended or was archived stays, and says so. One that the collector does not know any more stays as it was last, with a line that says it.
 - **The address of a failing check** comes from GitHub or GitLab, and whoever sends a status to a commit can choose it. So it opens only when it is `https`, has a host, and has no user name or password in it: the same strict rule as for every web page here (`LinkKind.Check`, with its cases in `tests/cases/mobile/check_link.json`). Otherwise the check is a name without a link. The host can be any, since CI runs anywhere, and the desktop, which links to no check, is as it was.
@@ -316,7 +316,7 @@ On iOS the rules are in `Release.swift` of `Meaning`, and the check is `Updates`
 
 - **Shared cases** in `tests/cases`: JSON files, each with an input and the expected result, such as a list of sessions, a view's settings and the groups that come out.
 - The C++ tests, the Android unit tests and the iOS tests all run the same files. A rule changes there first.
-- What only the phones do, such as which links of a check open, has its cases in `tests/cases/mobile`. The C++ does not run those, so a change there starts no C++ build.
+- What only the phones do, such as which links of a check open, has its cases in `tests/cases/mobile`. So has why a turn failed, whose words are the desktop's, but which the C++ tests check by themselves. The C++ does not run those, so a change there starts no C++ build.
 - Like every fixture, they are invented.
 
 Sharing the code itself was considered. A C++ library without Qt, or one in Kotlin for both phones, would add a second build to each app for about 2,000 lines that seldom change.
