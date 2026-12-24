@@ -192,10 +192,10 @@ struct NeverCame: Error, CustomStringConvertible {
 /// Looks again and again. The limit is long enough for a busy computer: a test that passes never
 /// waits for it.
 @MainActor
-func waitUntil(_ what: String, _ isIt: () -> Bool) async throws {
+func waitUntil(_ what: @autoclosure () -> String, _ isIt: () -> Bool) async throws {
     let end = ContinuousClock.now + .seconds(30)
     while !isIt() {
-        guard ContinuousClock.now < end else { throw NeverCame(description: "it never came to this: \(what)") }
+        guard ContinuousClock.now < end else { throw NeverCame(description: "it never came to this: \(what())") }
         try await Task.sleep(for: .milliseconds(5))
     }
 }

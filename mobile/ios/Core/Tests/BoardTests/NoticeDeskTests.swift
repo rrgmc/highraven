@@ -200,6 +200,8 @@ import Testing
         tell(2)  // of the same session, so that one alone shows
         tell(3, "claude:2")  // it works again
         tell(4, "claude:9")  // archived meanwhile
+        // One that is taken only once the board is there again is none that was missed.
+        try await waitUntil("all have come") { desk.waitingCount == 4 }
         #expect(await staysFalse { !system.told.isEmpty })
         board.state = connected
         try await told("claude:1 needs_input")

@@ -346,7 +346,7 @@ import os
         let at = try #require(board.state.dataAt)
         #expect(collector.following == [true, false])
         #expect(await copies.read(collector.fingerprint)?.at == at)
-        try await waitUntil("the connections are closed") {
+        try await waitUntil("the connections are closed: \(collector.server.seen)") {
             collector.server.seen.ended == collector.server.seen.opened
         }
 
