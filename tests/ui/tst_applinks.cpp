@@ -7,6 +7,7 @@
 #include "ui/sessions/SessionCommands.h"
 #include "ui/sessions/SessionView.h"
 
+#include <QCheckBox>
 #include <QLabel>
 #include <QLineEdit>
 #include <QPushButton>
@@ -74,17 +75,22 @@ private slots:
         QVERIFY(dialog.findChild<QLabel *>("problem")->text().contains("Home"));
 
         type("");
+        auto *middleClick = dialog.findChild<QCheckBox *>("middleClickCustom");
+        QVERIFY(middleClick && middleClick->isChecked());
+        middleClick->click();
         dialog.okButton()->click();
         QCOMPARE(calls, 1);
         LinkTemplates wanted = before.linkTemplates;
         wanted.set("0a1b", "switcher://open/work/{link}");
         QCOMPARE(applied.linkTemplates, wanted);
+        QVERIFY(!applied.middleClickCustom);
     }
 
     // A window without that page takes nothing away.
     void staysWithoutItsPage()
     {
         UiSettings before;
+        before.middleClickCustom = false;
         before.linkTemplates.set("0a1b", "switcher://open/work/{link}");
         UiSettings applied;
         SettingsDialog dialog(
@@ -96,6 +102,7 @@ private slots:
             nullptr);
         dialog.okButton()->click();
         QCOMPARE(applied.linkTemplates, before.linkTemplates);
+        QVERIFY(!applied.middleClickCustom);
     }
 
     void bothLinksCanBeOpened()
@@ -128,10 +135,24 @@ private slots:
         QCOMPARE(item->text(), hasApp ? QStringLiteral("Open in Claude (Work) with the Custom Link")
                                       : QStringLiteral("Open in Claude (Work)"));
         if (plain) {
-            QCOMPARE(plain->text(), QStringLiteral("Open in Claude (Work) with the Default Link"));
+            QCOMPARE(plain->text(), QStringLiteral("Open in Claude (Work)"));
             plain->trigger();
             QCOMPARE(sink.opened, QUrl(open.open->app));
         }
+
+        // A middle click takes the one that the settings say, and the custom one at first.
+        const auto middleClick = [&](Qt::KeyboardModifiers modifiers = Qt::NoModifier) {
+            sink.opened.clear();
+            return SessionCommands::openAtMiddleClick(live->data(), one->key(), modifiers);
+        };
+        QVERIFY(middleClick());
+        QCOMPARE(sink.opened.host(), QStringLiteral("example.com"));
+        live->data().setMiddleClickCustom(false);
+        QVERIFY(middleClick());
+        // Without the app there is only the custom one.
+        QCOMPARE(sink.opened.host(),
+                 hasApp ? QStringLiteral("claude.ai") : QStringLiteral("example.com"));
+        QVERIFY(!middleClick(Qt::ShiftModifier)); // it has no page
 
         // So has the arrow of the button in the details, which follows the settings.
         SessionView view(live->data(), one->key());
@@ -139,6 +160,7 @@ private slots:
         auto *ofView = view.findChild<QAction *>("openDefault");
         QVERIFY(button && ofView);
         QCOMPARE(ofView->isVisible(), hasApp);
+        QCOMPARE(button->text(), item->text()); // each text has one meaning
         sink.opened.clear();
         button->click();
         QCOMPARE(sink.opened.host(), QStringLiteral("example.com"));
@@ -148,6 +170,7 @@ private slots:
         }
         live->data().setLinkTemplates({});
         QVERIFY(!ofView->isVisible());
+        QCOMPARE(button->text().contains("Custom"), false);
         QMenu without;
         SessionCommands::addOpen(&without, live->data(), session(*one));
         QVERIFY(!without.findChild<QAction *>("openDefault"));

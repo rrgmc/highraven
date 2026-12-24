@@ -58,7 +58,9 @@ private:
     DockCounts m_dock;
     PageLimits m_pages;
     LinkTemplates m_linkTemplates;
+    bool m_isMiddleClickCustom;
     AppLinksPage *m_appLinks = nullptr; // null without its page
+    QCheckBox *m_middleClick = nullptr;
     QCheckBox *m_close = nullptr;
     QCheckBox *m_minimise = nullptr;
     QCheckBox *m_startAtSignIn = nullptr;

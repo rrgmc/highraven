@@ -808,6 +808,7 @@ void MainWindow::useTray(TrayPlace place, std::unique_ptr<GlobalHotkey> key,
         d->services.data->setSymbolLook(d->settings.symbols);
         d->services.data->setTitlesBelow(d->settings.titlesBelow);
         d->services.data->setLinkTemplates(d->settings.linkTemplates);
+        d->services.data->setMiddleClickCustom(d->settings.middleClickCustom);
     }
     d->pageTabs->setLimits(d->settings.pages);
     if (d->services.data && desktop::macLook()) {
@@ -1102,6 +1103,7 @@ void MainWindow::showSettings()
                 d->services.data->setSymbolLook(settings.symbols);
                 d->services.data->setTitlesBelow(settings.titlesBelow);
                 d->services.data->setLinkTemplates(settings.linkTemplates);
+                d->services.data->setMiddleClickCustom(settings.middleClickCustom);
             }
             if (d->dock)
                 d->dock->setCounts(settings.dock);

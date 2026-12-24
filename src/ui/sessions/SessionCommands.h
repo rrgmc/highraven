@@ -37,7 +37,8 @@ public:
     // browser, and "Show the Terminal". Adds nothing for a session that cannot be opened from this
     // computer.
     static void addOpen(QMenu *menu, CollectorData &data, const Session &session);
-    // For a middle click on a row: opens the agent's app, else shows the session's terminal, and
+    // For a middle click on a row: opens the agent's app, with the custom or the default link as
+    // the settings say, else shows the session's terminal, and
     // never the browser in place of them. With Shift it opens the page in the browser. False when
     // there was nothing to open.
     static bool openAtMiddleClick(CollectorData &data, const QString &session,
@@ -45,9 +46,9 @@ public:
     static OpenPlan openPlan(CollectorData &data, const Session &session);
     // "Open in Claude", with the account when there are several.
     static QString openText(CollectorData &data, const Session &session);
-    // For the two links of an account with a template (OpenPlan::defaultLink).
+    // For the custom link, where the default one is beside it (OpenPlan::defaultLink) and has
+    // openText().
     static QString openCustomText(CollectorData &data, const Session &session);
-    static QString openDefaultText(CollectorData &data, const Session &session);
     static QString openPageText();
     // For the page in a tab of the main window, where the program has that
     // (CollectorData::showsPages()).

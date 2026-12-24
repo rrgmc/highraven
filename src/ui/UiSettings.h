@@ -27,6 +27,7 @@ struct UiSettings {
     bool confirmCloseTab = true;      // of a dashboard in the main window
     PageLimits pages = {};            // of sessions, in tabs of the main window
     LinkTemplates linkTemplates = {}; // of the links to agents' apps, by account
+    bool middleClickCustom = true;    // opens such a custom link, not the default one beside it
     GroupColours groupColours = {};   // in every session list. The lists set them, not the dialog
 
     // The icon is there only while something hides to it.

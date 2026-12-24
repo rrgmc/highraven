@@ -52,7 +52,8 @@ SettingsDialog::SettingsDialog(const UiSettings &settings, std::optional<bool> s
       m_apply(std::move(apply)),
       m_dock(settings.dock),
       m_pages(settings.pages),
-      m_linkTemplates(settings.linkTemplates)
+      m_linkTemplates(settings.linkTemplates),
+      m_isMiddleClickCustom(settings.middleClickCustom)
 {
     setObjectName(u"settingsDialog"_s);
     setWindowTitle(tr("Settings"));
@@ -236,6 +237,12 @@ void SettingsDialog::addAppLinks(CollectorData &collector)
            "without that program, the app gets the link itself."));
     m_appLinks = new AppLinksPage(collector, m_linkTemplates, form->parentWidget());
     form->addRow(m_appLinks);
+    m_middleClick = new QCheckBox(tr("A &middle click opens the custom link"), m_appLinks);
+    m_middleClick->setObjectName(u"middleClickCustom"_s);
+    m_middleClick->setChecked(m_isMiddleClickCustom);
+    m_middleClick->setToolTip(tr("Otherwise it opens the default one. The key for the next session "
+                                 "does the same. The menu of a session has both."));
+    form->addRow(m_middleClick);
 }
 
 void SettingsDialog::addDock(const CollectorData &board)
@@ -298,6 +305,7 @@ QString SettingsDialog::apply()
             return problem;
         }
         m_linkTemplates = m_appLinks->templates();
+        m_isMiddleClickCustom = m_middleClick->isChecked();
     }
     const QString problem = m_apply({.closeToTray = m_close->isChecked(),
                                      .minimiseToTray = m_minimise->isChecked(),
@@ -310,7 +318,8 @@ QString SettingsDialog::apply()
                                      .checkForUpdates = m_checkForUpdates->isChecked(),
                                      .confirmCloseTab = m_confirmCloseTab->isChecked(),
                                      .pages = m_pages,
-                                     .linkTemplates = m_linkTemplates},
+                                     .linkTemplates = m_linkTemplates,
+                                     .middleClickCustom = m_isMiddleClickCustom},
                                     m_startAtSignIn->isChecked());
     if (!problem.isEmpty()) {
         showPage(u"general"_s);
