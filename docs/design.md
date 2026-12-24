@@ -398,6 +398,8 @@ The lock protects only the layout: a panel's filter, grouping and order can be c
 
 ### A session's line
 
+This is the line with the [layout](#session-layouts) Full, which has every part.
+
 - **Always:** the badge of [its status](protocol.md#status), the title, the category's badge in its colour (italic when it comes from the project's default), the project, account, agent and machine that its groups don't already name, and the age.
 - **The status** is what I look for: "PR blocked", "Ready to merge", "Merged", "Draft PR", "PR has no checks". Its names say how things stand: none but "Needs you" may sound as if I had to do something now. Its tooltip gives the reason, and the state. A finished turn reads "Idle", as a session with no prompt yet ([M19](milestones.md#idle)). Its tooltip says for how long and since when: "Idle for 25 min, since its last reply at 14:02 (worked 40 min)", or "Opened 5 min ago, no prompt yet". The state that the agent reported follows in a badge of its own where it says something else. In a narrow panel it is a dot before the status. "Needs you" and "Working" are not used there, as the state says more.
 - **As symbols alone,** for shorter lines: a [layout](#session-layouts) has a choice for the state and one for the status. A state is a circle and a status a square, here and in the filter, so that the two are told apart where both show. The text is in the tooltip. Symbols go before labels, and the state's circle before all, so that the circles are in one column. Where both say the same, such as "Idle", it is the state's circle. A guess is a broken ring, and a trouble beside the work an outlined square. Several share a colour, such as "Draft PR" and "Ready to merge", so only the tooltip tells those apart.
@@ -433,30 +435,75 @@ Default grouping: by project alone. Groups holding a session that needs input co
 A **session layout** says how [a session's line](#a-sessions-line) looks in a list: which parts it has, and how each one shows ([M23](milestones.md#m23-session-layouts)). Layouts have names and belong to the program, not to a panel.
 
 - **Each session list chooses one,** in the tab **View** of its settings, or under **Session Layout** in the panel's menu. A change of a layout shows at once in every list that uses it.
-- **The choices:** the state and the status as labels or symbols, the title beside them or on a line of its own, and whether these show: the progress, the summary, the repositories and branches, the pull requests and checks, the context size, the times (how long it worked, and its last activity), the highlight of the last active session, and stripes.
-- **No layout hides** the title, a question, why a session failed, the badges such as "possibly stuck", or the edge of a row.
-- **Full is built in,** with every part, and cannot be changed, renamed or deleted, only duplicated.
+- **No layout hides** the title, a question, why a session failed, the badges such as "possibly stuck", or the edge of a row. What a layout hides is still in the [details window](#session-details).
+- **Four layouts are built in,** and cannot be changed, renamed or deleted, only duplicated. [What they choose](#the-built-in-layouts) is below.
 - **One layout is the default,** at first Full. A list that has chosen none follows it, as a new one does, and so does a list whose layout is gone.
 - **Edit…** beside the choice, and **Edit Layouts…** in the menu, open the window **Session Layouts**, where layouts are added, duplicated, changed, renamed and deleted, and the default is set. **Cancel** drops every change.
 - **[Fold Branches](#the-toolbar)** stays on top of any layout. The filter, groups, order, group colours, archived sessions and the details beside the list are the panel's own.
-- **One list of lines** (`SessionLines`) says which lines a row has, for the layout and the width. Both the height of the row and its drawing come from it.
+- **One list of lines** (`SessionLines`) says which lines a row has, for the layout and the width. Both the height of the row and its drawing come from it. The delegate keeps it until the session, the layout or the time changes.
+
+#### The choices
+
+| Part | Choices |
+|---|---|
+| State, and status | a label or a symbol, for each |
+| Title | beside the status, or on a line of its own |
+| Project, account, agent, machine | for each: always, only when the sessions differ in it, as an icon, or hidden |
+| Progress | bar and step, only the count beside the title, or hidden |
+| Summary | shown or hidden |
+| Repositories and branches | all, at most a number of them (1 to 20), or hidden |
+| Pull requests | all, only those with a problem, or hidden |
+| Checks | always, unless all passed, or hidden |
+| Context size | number and bar, number, only from 80%, or hidden |
+| Working time, and last activity | shown or hidden, for each |
+| Rows | the space between them (three sizes), stripes, and the highlight of the last active session |
+
+- **With a limit on the branches,** those with a problem come first, then the usual order. In a line with several pull requests, too. The last line ends with "+5 more", with their names in the tooltip. When some of those have a problem it is red and says "+7 more, 1 with a problem", and the tooltip says which. Where room is short, only "+7 more" or "+7" is left, still in red.
+- **A problem** is an open pull request with a conflict, a request for changes or a failed check, or a failed check of a tag or of a branch with no pull request. The default branch does not count, as for the badge "checks failing".
+- **Only with a problem:** the other pull requests and tags have no chip. The repositories that the session works in keep their lines.
+- **Hidden checks** leave out the bars. A failed check is then in the tooltip of its pull request's chip. "Unless all passed" shows those that run or failed.
+- **"Only when the sessions differ"** looks at all sessions that the list lets in, also those in closed groups, so that a pill does not come and go with a click. `rowsOf()` works it out once for the list. A session with no account differs from one with an account. A field that the groups name stays hidden.
+- **As an icon,** a pill has no name. Its tooltip has it.
+- **Only the count** is the "4/6" beside the title that a session with an unfinished list has anyway, or "~60%". The summary then shows, unless it is hidden too.
+- **A hidden column takes no room.** With "only from 80%" the context has a column only while a session of the list is that full.
+- **A narrow panel** has the line of the pills and the numbers only when it has something to show there. Otherwise the category, and a context that is nearly full, stand beside the title.
+
+#### The built-in layouts
+
+- **Full** has every part, as before there were layouts.
+- **Compact** has the most in the fewest lines. The state and the status are symbols. The progress is a count beside the title, and the context a number. The pills show when the sessions differ in them. There is no summary. At most two branches show, and no checks that all passed, so a session with nine branches takes three lines.
+- **Calm** is a dot and the title, the last activity at the right, and one dim line with the summary. A status that says more than the state stays in words, such as "PR blocked", as the branches and pull requests are hidden. The context shows from 80%. There is more space between the rows.
+- **Pull requests** is for following branches and checks: at most five branches, those with a problem first, with all their pull requests and checks. There are no pills but the project, no progress, summary, context or working time.
+
+#### The file
 
 The layouts are in `ui/layouts.json`, one file for the program. Choices are saved as texts, so that they can get more values. A value or a key that a version does not know shows as in Full, and is written back. A file that cannot be read, or that a newer version made in a way this one could damage, is left alone, and every list then looks as in Full.
 
 ```jsonc
 {
-  "version": 1, "default": "…", // the ID of a layout; "full" is the built-in one
+  "version": 1, "default": "…", // the ID of a layout; built in are "full", "compact", "calm" and "pull_requests"
   "converted": true, // the lists of an older version have their layouts
   "layouts": [ // without the built-in ones
-    { "id": "…", "name": "Calm", "choices": {
+    { "id": "…", "name": "Mine", "choices": {
         "state": "symbol", "status": "label", // or the other
         "title": "beside", // or "below"
-        "progress": "bar", "repositories": "all", "pulls": "all", "context": "bar", // or "hidden"
-        "summary": false, "times": true, "highlight_latest": true, "stripes": false } }
+        "project": "when_different", "account": "always", "agent": "icon", "machine": "hidden", // each: one of these
+        "progress": "bar", // or "count", "hidden"
+        "summary": false,
+        "repositories": "at_most", // or "all", "hidden"
+        "most_repositories": 3, // for "at_most"
+        "pulls": "all", // or "problems", "hidden"
+        "checks": "always", // or "unless_passed", "hidden"
+        "context": "bar", // or "number", "from_80", "hidden"
+        "working_time": true, "last_activity": true,
+        "spacing": "tight", // or "medium", "wide"
+        "highlight_latest": true, "stripes": false } }
   ]
 }
 ```
 
+- **An older `times`** stood for the working time and the last activity together. It is read as both, and goes when the layout is changed.
+- **Names are unique.** A layout of mine that is named like a built-in one, as "Calm" from before there was one, becomes "Calm 2" when it is read or imported. Its ID stays, so the lists keep it. An imported layout that has the name and the choices of a built-in one is that one.
 - **An exported dashboard** has the layouts that its lists use, under `layouts`. A list that follows the default names it there, so that it looks the same on the other computer. An import adds the layouts that are missing, and uses the one that is there when it has the same choices, and the same ID or name. When only the ID is the same, both stay.
 - **Before there were layouts,** each list had switches of its own, and File > Settings had three choices for all. The first start of a version with layouts gives each list a layout that looks the same: Full, or one named after the first panel that has it, or after the dashboard when the panel has no title. Equal choices share a layout. Those of File > Settings become the default. A dashboard exported by such a version is converted when it is imported. What it does not say then comes from the default layout here.
 - **The old keys stay** in the settings of the panels and in `ui/config.json`, for an older version.

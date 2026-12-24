@@ -648,7 +648,7 @@ ClaudeSessionMonitor shows how little can be enough: a dot and the title, the st
 
 ### Layouts and panels
 
-- **Built-in layouts** cannot be changed or deleted, only duplicated: **Full**, which looks as the list does before this milestone, **Compact**, **Calm** and **Pull requests**. What the last three choose is decided on pictures of real boards, in step 2.
+- **Built-in layouts** cannot be changed or deleted, only duplicated: **Full**, which looks as the list does before this milestone, **Compact**, **Calm** and **Pull requests**. What the last three choose was decided on pictures, in step 2: [the built-in layouts](design.md#the-built-in-layouts).
 - **One layout is the default.** New lists follow it, and so does a list whose layout is gone. At first it is **Full**.
 - **A list keeps** its filter, groups, order, group colours, archived sessions, and the details beside the list. In its settings, one choice **Layout** with a button **Edit…** takes the place of the switches. Its menu has the layouts too, to change them without a dialog.
 - **Fold Branches** stays, on top of every layout.
@@ -672,7 +672,7 @@ ClaudeSessionMonitor shows how little can be enough: a dot and the title, the st
 ### Steps
 
 1. [x] **Layouts, with today's look:** the one list of lines, the layouts and their file, the conversion, export and import, and the choice in the panel's settings and menu. The switches that exist today are the only choices, in a plain form.
-2. [ ] **The new choices:** the limit on branches, problems first, checks unless all passed, pull requests with a problem, pills when the sessions differ or as icons, the parts of the times and the context, and the space between rows. Then the built-in layouts, decided on pictures (`highraven_pictures`).
+2. [x] **The new choices:** the limit on branches, problems first, checks unless all passed, pull requests with a problem, pills when the sessions differ or as icons, the parts of the times and the context, and the space between rows. Then the built-in layouts, decided on pictures (`highraven_pictures`).
 3. [ ] **The window with the preview.**
 
 Each step brings [the design](design.md#a-sessions-line) up to date, and its tests: the conversion of every old choice, a round trip of the file with keys of a newer version, export and import, and that the height of a row is that of its lines for each choice, wide and narrow.
