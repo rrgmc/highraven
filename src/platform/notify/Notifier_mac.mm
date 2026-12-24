@@ -125,8 +125,7 @@ public:
         NSString *identifier = [@"notice.open." stringByAppendingString:text];
         const QMutexLocker lock(&m_mutex);
         if (!m_known[identifier]) {
-            // Without an option: macOS then brings the other app to the front, and not us before
-            // it.
+            // Without an option, as macOS would else bring us to the front before the other app.
             m_known[identifier] =
                 category(identifier, @[ [UNNotificationAction
                                          actionWithIdentifier:kOpen
