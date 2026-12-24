@@ -6,8 +6,7 @@ struct CollectorsPage: View {
     var show: (PairedCollector) -> Void = { _ in }
     var remove: (PairedCollector) -> Void = { _ in }
     var pair: () -> Void = {}
-    /// How the lists show the state and the status.
-    var symbols: () -> Void = {}
+    var layouts: () -> Void = {}
     /// What the system says of the notifications. Nil until it has.
     var permission: NoticePermission?
     var notices: () -> Void = {}
@@ -31,7 +30,7 @@ struct CollectorsPage: View {
             }
             Section {
                 MoreLine("Notifications", about: permission?.words ?? "", action: notices)
-                MoreLine("Agent state and work status", about: "As labels or as coloured symbols in the lists", action: symbols)
+                MoreLine("Session layouts", about: "How the sessions look in your views", action: layouts)
             }
             Section {
                 MoreLine("Updates", about: updates, action: openUpdates)

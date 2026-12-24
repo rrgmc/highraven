@@ -109,11 +109,12 @@ extension ViewType {
 
     /// Its settings. Each change counts at once.
     @MainActor @ViewBuilder
-    func form(_ shown: ShownView) -> some View {
+    func form(_ shown: ShownView, start: FormTab) -> some View {
         switch self {
-        case .sessions: SessionsForm(state: shown.state, settings: shown.settings())
-        case .activity, .notifications: FeedForm(state: shown.state, settings: shown.settings())
-        case .hours: HoursForm(state: shown.state, settings: shown.settings())
+        case .sessions:
+            SessionsForm(state: shown.state, settings: shown.settings(), layouts: shown.parts.layouts, start: start)
+        case .activity, .notifications: FeedForm(state: shown.state, settings: shown.settings(), start: start)
+        case .hours: HoursForm(state: shown.state, settings: shown.settings(), start: start)
         }
     }
 }
