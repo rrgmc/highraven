@@ -80,3 +80,9 @@ Then copy these from that folder to `docs/images`:
 | `light-sessions-wide.png` | `dashboard.png` |
 | `dark-sessions-wide.png` | `dashboard-dark.png` |
 | `light-details-checkout.png` | `details.png` |
+
+The website shows them too.
+
+## The website
+
+<https://rrgmc.github.io/highraven/> is `site/`, one page written by hand, with the pictures of the README. `task site` puts it together in `build/site`: open `index.html` there. `.github/workflows/pages.yml` publishes it when a change to it reaches `master`. When the README changes what it says about systems, agents or the first steps, change the page too.
