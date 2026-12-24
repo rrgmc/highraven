@@ -231,6 +231,7 @@ void drawNoticeStrips(const QString &file)
         notice("ready_to_merge", Kind::ReadyToMerge, "example/web"),
         notice("pr_merged", Kind::Merged, "example/a-project-with-a-long-name"),
         notice("not_landed", Kind::NotLanded, "example/shop"),
+        notice("turn_finished", Kind::Unknown, "example/shop"),
         notice("main_away", Kind::Unknown, ""),
     };
     NoticeStrip::Look look;
