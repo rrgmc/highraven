@@ -1,2 +1,2 @@
 - manual: the notice on a real desktop, also after the window was hidden in the tray, and on a real phone.
-- manual: after the first release with `update.json`, that Help > Check for Updates… and Collectors > Updates read it.
+- manual: now that 1.4.0 has an `update.json`, that Help > Check for Updates… and Collectors > Updates read it.
