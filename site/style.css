@@ -1,0 +1,117 @@
+/* The colours are the app icon's: a night sky, the moon and the summit. The states have the app's own. */
+:root {
+  color-scheme: light dark;
+  --bg: light-dark(#ffffff, #171b33);
+  --tint: light-dark(#e6ebff, #202a5c);
+  --ink: light-dark(#12162b, #f1f3ff);
+  --soft: light-dark(#464d70, #bcc4ea);
+  --line: light-dark(#c3ccf2, #3a4a94);
+  --link: light-dark(#2b46b8, #ffd27a);
+  --night: #12162b;
+  --moon: #ffd27a;
+}
+* { box-sizing: border-box; min-width: 0; }
+html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0; overflow-x: clip; background: var(--bg); color: var(--ink);
+  font: 17px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", sans-serif;
+}
+.wrap { width: min(1180px, 100% - max(10vw, 36px)); margin-inline: auto; }
+section { padding-block: clamp(48px, 7vw, 96px); }
+section.wrap { padding-inline: 0; }
+.tint { background: var(--tint); }
+.night { background: var(--night); color: #f1f3ff; --link: var(--moon); }
+
+h1, h2, h3 { line-height: 1.1; text-wrap: balance; margin: 0; }
+h1 { font-size: clamp(36px, 5.2vw, 60px); font-weight: 800; letter-spacing: -0.025em; }
+h2 { font-size: clamp(28px, 3.4vw, 40px); font-weight: 750; letter-spacing: -0.02em; }
+h3 { font-size: 20px; line-height: 1.3; }
+p { max-width: 68ch; }
+.lead { font-size: 19px; color: var(--soft); margin: 14px 0 32px; }
+a { color: var(--link); text-underline-offset: 3px; }
+:focus-visible { outline: 3px solid var(--moon); outline-offset: 3px; border-radius: 4px; }
+code { font: 0.92em ui-monospace, "SF Mono", Consolas, monospace; overflow-wrap: anywhere; }
+img { max-width: 100%; height: auto; display: block; }
+
+/* Hero */
+.hero {
+  position: relative; overflow: hidden; color: #fff; --link: #fff;
+  min-height: min(760px, 92vh); display: flex; flex-direction: column;
+  background: linear-gradient(#202a5c 10%, #3d53ad 65%, #5b7cfa);
+}
+nav { display: flex; align-items: center; gap: 4px 26px; padding-block: 16px; position: relative; z-index: 1; }
+nav a { text-decoration: none; padding-block: 10px; }
+nav a:hover { text-decoration: underline; }
+.brand { display: flex; align-items: center; gap: 10px; font-weight: 750; font-size: 19px; margin-right: auto; }
+.intro { flex: 1; display: flex; align-items: center; padding-block: 24px 130px; position: relative; z-index: 1; }
+.words { width: 51%; }
+.words p { font-size: 20px; margin: 20px 0; }
+.words .small { font-size: 15px; margin-bottom: 0; }
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 26px; }
+.button {
+  background: var(--moon); color: var(--night); font-weight: 700; text-decoration: none;
+  padding: 13px 30px; border-radius: 10px;
+}
+.button:hover { background: #ffe0a3; }
+.quiet { padding-block: 10px; }
+.raven { position: absolute; bottom: -4px; right: max(1vw, 50vw - 640px); width: min(47vw, 640px); overflow: visible; }
+
+/* The heights are not whole pixels: hide the last row of the sky. */
+main { position: relative; margin-top: -1px; }
+
+/* Pictures */
+figure { margin-block: 0; }
+.shot { display: block; border-radius: 10px; overflow: hidden; border: 1px solid #3a4a94; }
+figcaption { color: #bcc4ea; font-size: 15px; margin-top: 14px; }
+section.night { padding-top: 24px; }
+
+/* States */
+.states { margin: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 32px 56px; }
+.states dd { margin: 10px 0 0; }
+.state { display: inline-block; font-weight: 650; font-size: 19px; padding: 3px 12px; border-radius: 7px; }
+.input { background: light-dark(#fce8d2, #5e3a0c); color: light-dark(#8f4700, #ffc27a); }
+.error { background: light-dark(#fbdada, #641d1d); color: light-dark(#a31313, #ffb3b3); }
+.work { background: light-dark(#dbe6ff, #1d3a80); color: light-dark(#1a45b0, #b5ccff); }
+.merged { background: light-dark(#ecdffb, #4a2470); color: light-dark(#6420a8, #dfc2ff); }
+
+.split { display: grid; grid-template-columns: 5fr 7fr; gap: clamp(28px, 5vw, 72px); align-items: center; }
+.split ul { padding-left: 20px; }
+.split li { margin-block: 8px; }
+
+.privacy { display: grid; grid-template-columns: 1fr 1fr; border-radius: 14px; overflow: hidden; margin-bottom: 28px; }
+.privacy > div { padding: clamp(22px, 3vw, 40px); background: var(--tint); }
+.privacy > div:first-child { background: #202a5c; color: #fff; }
+@media (prefers-color-scheme: dark) { .privacy > div:first-child { background: var(--moon); color: var(--night); } }
+.privacy ul { list-style: none; margin: 16px 0 0; padding: 0; font-size: 19px; }
+.privacy li { padding-block: 5px; }
+
+table { width: 100%; border-collapse: collapse; margin-bottom: 28px; }
+th, td { text-align: left; vertical-align: top; padding: 14px 24px 14px 0; border-bottom: 1px solid var(--line); }
+tbody th { width: 40%; }
+thead th { color: var(--soft); font-weight: 500; font-size: 15px; }
+th span, td span { display: block; font-weight: 400; font-size: 15px; color: var(--soft); }
+
+ol { margin: 0; padding: 0; list-style: none; counter-reset: step; display: grid; grid-template-columns: 1fr 1fr; gap: 32px 56px; }
+ol li { counter-increment: step; padding-left: 58px; position: relative; }
+ol li::before {
+  content: counter(step); position: absolute; left: 0; top: 0; width: 40px; height: 40px; border-radius: 50%;
+  display: grid; place-items: center; background: var(--moon); color: var(--night); font-weight: 750;
+}
+
+footer { padding-block: 36px; font-size: 15px; }
+footer .wrap { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 32px; }
+footer p + p { display: flex; flex-wrap: wrap; gap: 6px 24px; }
+
+@media (max-width: 760px) {
+  nav { gap: 0 16px; font-size: 15px; }
+  .brand { font-size: 17px; gap: 8px; }
+  .intro { align-items: start; padding-block: 20px 0; }
+  .words { width: auto; }
+  .words p { font-size: 18px; }
+  .raven { position: static; width: min(80%, 380px); margin: 0 auto -4px; }
+  .states, .split, .privacy, ol { grid-template-columns: minmax(0, 1fr); }
+  /* The whole window would be too small to read: show its corner with the sessions. */
+  figure .shot img { width: 860px; max-width: none; }
+}
+@media (max-width: 420px) { .brand { font-size: 0; gap: 0; } }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }

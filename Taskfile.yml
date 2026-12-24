@@ -58,6 +58,11 @@ tasks:
     cmds:
       - '"{{.BIN_DIR}}/hook_bench" {{.CLI_ARGS}}'
 
+  site:
+    desc: Put the website together in build/site, to look at it
+    cmds:
+      - sh scripts/site.sh
+
   package:
     desc: 'Make the installer in the build folder: the Windows setup (needs NSIS), the macOS package, unsigned, or on Linux the same as linux-package'
     cmds:
