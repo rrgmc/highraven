@@ -112,6 +112,7 @@ private:
                       TokenHash::of(kToken.toUtf8()), false});
         machines.setOwner(TokenHash::of(kOwnerToken.toUtf8()));
         QObject::connect(&machines, &Machines::removed, &stream, &LiveStream::dismiss);
+        QObject::connect(&machines, &Machines::removed, &board->usage(), &AccountUsage::forget);
         QObject::connect(&machines, &Machines::secondaryRevoked, &stream, &LiveStream::revoke);
         QObject::connect(&machines, &Machines::successorsChanged, &stream,
                          &LiveStream::tellSuccessors);

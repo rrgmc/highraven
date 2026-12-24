@@ -537,3 +537,4 @@ Still open:
 - Push of our own, widgets, Live Activities, and watch apps.
 - Syncing views, or taking them from a desktop dashboard. The shared format keeps both possible.
 - Managing categories, machines or the collector.
+- [Account usage](protocol.md#account-usage): a viewer may read it, so a view of that type can come after the desktop's panel ([M13](milestones.md#later)). Until then a view of the type shows as unknown.

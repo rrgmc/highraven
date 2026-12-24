@@ -170,6 +170,7 @@ So the watcher has to keep the list itself. A list that it never saw whole stays
 
 - Each account has a config folder of its own, with its own `settings.json`, so the hook is installed once per folder. The folder's name says nothing: `.claude` can be one account on one computer and another on the next.
 - **`claude auth status --json` says whose a folder is** (2.1.353, Windows 11): `loggedIn`, `authMethod`, `email`, `orgId` and more, for the folder in `CLAUDE_CONFIG_DIR`, or the usual one without it. It takes 0.2 to 0.5 s and no tokens, and follows the folder whatever account variables it is given. A folder that nobody is signed in to has `"loggedIn": false` and no `email`; asking about an empty one creates `.claude.json` and `backups` in it.
+- **The usual folder must not be named.** On macOS (2.1.358), `CLAUDE_CONFIG_DIR` set to `~/.claude` gave `"loggedIn": false`, and without the variable the same folder was signed in. A second folder, named by the variable, had its own account.
 - Do not read the account from Claude Code's own files. They are internal.
 
 **The Desktop app signs its sessions in itself,** with an account that can differ from the folder's. What tells (2.1.352 in the app, Windows 11):
@@ -247,13 +248,32 @@ claude -p --model haiku --settings '{"disableAllHooks": true}' --setting-sources
 
 ## The plan's limits
 
-How much of a subscription is used, for [M13](milestones.md#m13-account-usage). Tried on Windows 11 with Claude Code 2.1.353 and one account:
+How much of a subscription is used, for [M13](milestones.md#m13-account-usage). Seen on Windows 11 with Claude Code 2.1.353 and one account, and on macOS 27.3 with 2.1.358 and two accounts, each with a config folder of its own. The numbers here are invented.
 
-- **`claude -p "/usage" --output-format json` answers without a model:** `num_turns` and `total_cost_usd` are 0, and `local_command` is `usage`. It took 12 s, and 5 s with `--model haiku --setting-sources "" --strict-mcp-config --tools ""`, one run each.
-- **The limits are text, in `result`,** one line each: `Current week (all models): 40% used · day 3 of 7 · resets Jan 2, 3pm (Europe/Lisbon)`, and another for one model. No year, and the time in the zone that it names. That account had no line for a 5-hour limit.
-- The same text goes on with what used the most, by the names of skills, subagents, plugins and MCP servers.
-- **Git Bash makes a path of `/usage`,** and then the call is an ordinary prompt that costs tokens. Set `MSYS_NO_PATHCONV=1` to try it there. A program that starts `claude` itself is not affected. An answer without `local_command` was not this command.
-- Not tried: `--disable-slash-commands`, which the summaries use, so leave it out here.
+```sh
+claude -p "/usage" --output-format json --model haiku --settings '{"disableAllHooks": true}' \
+  --setting-sources "" --strict-mcp-config --tools "" --no-session-persistence
+```
+
+- **It answers without a model:** `num_turns` and `total_cost_usd` are 0, and `local_command` is `usage`. An answer without `local_command` was not this command. It took 2 to 3 s for one account on macOS and 9 s for the other, and 5 s on Windows. Without the flags it took 12 s there.
+- **The limits are text, in `result`,** one line each, before an empty line and "What's contributing to your usage?":
+
+  ```text
+  Current session: 0% used
+  Current week (all models): 40% used · day 3 of 7 · resets Jan 2 at 3pm (Europe/Lisbon)
+  Current week (Fable): 12% used · resets Jan 2 at 3pm (Europe/Lisbon)
+  ```
+
+- **`Current session` is the 5-hour limit.** One account had this line and the other had none, so a limit that is missing is no error. With nothing used it had no time. How the line reads once something is used was not seen.
+- **The wording changes between versions:** 2.1.353 wrote `resets Jan 2, 3pm`, and 2.1.358 writes `resets Jan 2 at 3pm`. Minutes show only when there are some: `11:30pm`. There is no year.
+- **The time is in the zone of the process,** which `TZ` sets: with `TZ=UTC` it ends in `(UTC)`. The zone can have an older name than the one asked for: `Asia/Kolkata` came back as `Asia/Calcutta`. Seen on macOS only.
+- **The language changes nothing.** With `LC_ALL` and `LANG` set to `pt_BR.UTF-8` and the setting `language` to Portuguese, the text was the same English. A Windows in another language was not tried.
+- **What follows the empty line stays on the machine:** what used the most, by the names of skills, subagents, plugins and MCP servers.
+- **A folder that nobody is signed in to** gets an answer with `local_command`, but its text is the cost of the session ("Estimated cost: …"), with no line of a limit. An API key was not tried.
+- **It leaves no session behind** with these flags: no transcript, no line in `history.jsonl`, and no project in `.claude.json`. Without `--no-session-persistence` it leaves a transcript.
+- **Hooks:** with hooks allowed, `SessionStart` and `SessionEnd` ran, and `UserPromptSubmit` and `Stop` did not. `disableAllHooks` keeps ours from running. Without it the board would get a session without a prompt, which counts as [archived at once](collector.md#clocks).
+- **Not `--disable-slash-commands`,** which the summaries use: then the answer is "/usage isn't available in this environment."
+- **Git Bash makes a path of `/usage`,** and then the call is an ordinary prompt that costs tokens. Set `MSYS_NO_PATHCONV=1` to try it there. A program that starts `claude` itself is not affected.
 - **The status line's command gets them as JSON,** `rate_limits` with `five_hour` and `seven_day`, each with `used_percentage` and `resets_at` ([documentation](https://code.claude.com/docs/en/statusline)). It is for Pro, Max and Ultra, after the first reply, and each can be missing. It is the user's own command, so using it would mean wrapping theirs, and the documentation does not say whether it runs in `claude -p` or in the Desktop app.
 - **Hooks do not get them,** by the [documentation](https://code.claude.com/docs/en/hooks).
 
@@ -315,5 +335,6 @@ Asked on 2026-12-22, for sessions that no hook of ours reports: could a computer
 - A session over Remote Control: whether every event arrives as from a local one. Whether the hooks of VS Code get the variable.
 - `/list-agents` with a cloud session, with a session elsewhere that waits for an answer, and from a session that stays connected for hours. Whether the one that asks shows in Claude's apps meanwhile.
 - The GitHub MCP server from the command line, and `gh pr merge`'s output when it puts a pull request in a merge queue.
-- The desktop app signed in to another account than the config folder: where this was tried, both were the same. The folder of the app when its own installer put it there and not the Store, taken to be `AnthropicClaude`. The processes above its sessions on macOS, where the watcher looks for `Claude.app` in the path. `claude auth status --json` on macOS and Linux, and with a key in place of an account.
+- The desktop app signed in to another account than the config folder: where this was tried, both were the same. The folder of the app when its own installer put it there and not the Store, taken to be `AnthropicClaude`. The processes above its sessions on macOS, where the watcher looks for `Claude.app` in the path. `claude auth status --json` on Linux, and with a key in place of an account.
+- [`/usage`](#the-plans-limits) with an API key, with a 5-hour limit that is partly used, and on a Windows in another language.
 - The desktop app's links with a session of another account than the app's, and whether they raise its window when it is hidden or closed.
