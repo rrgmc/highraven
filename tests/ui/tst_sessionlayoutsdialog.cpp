@@ -21,6 +21,7 @@
 #include <QPushButton>
 #include <QRadioButton>
 #include <QSpinBox>
+#include <QTabWidget>
 #include <QTimer>
 #include <QWindow>
 
@@ -382,6 +383,12 @@ private slots:
         find<QLineEdit>("layoutName")->setFocus();
         for (const char *name : {"stateLook", "context"}) {
             auto *field = find<QWidget>(name);
+            auto *pages = find<QTabWidget>("layoutChoices");
+            for (int page = 0; page < pages->count(); ++page) {
+                if (pages->widget(page)->isAncestorOf(field))
+                    pages->setCurrentIndex(page);
+            }
+            QVERIFY(field->isVisible());
             QTest::wheelEvent(dialog->windowHandle(),
                               field->mapTo(dialog.get(), QPointF(field->rect().center())),
                               {0, -120});
@@ -399,15 +406,21 @@ private slots:
         QVERIFY2(fits(1000, 600), qPrintable(leastSize()));
         dialog->resize(1000, 600);
         QCoreApplication::processEvents();
-        const auto fields = choices()->findChildren<QWidget *>();
-        for (const QWidget *field : fields) {
-            if (!field->isVisible() || field->objectName().isEmpty() ||
-                !field->objectName().front().isLower() || field->window() != dialog.get())
-                continue;
-            const QRect place(field->mapTo(dialog.get(), QPoint()), field->size());
-            QVERIFY2(dialog->rect().contains(place) &&
-                         field->visibleRegion().boundingRect() == field->rect(),
-                     qPrintable(field->objectName()));
+        auto *pages = find<QTabWidget>("layoutChoices");
+        QCOMPARE(pages->count(), 3);
+        for (int page = 0; page < pages->count(); ++page) {
+            pages->setCurrentIndex(page);
+            QCoreApplication::processEvents();
+            const auto fields = pages->findChildren<QWidget *>();
+            for (const QWidget *field : fields) {
+                if (!field->isVisible() || field->objectName().isEmpty() ||
+                    !field->objectName().front().isLower() || field->window() != dialog.get())
+                    continue;
+                const QRect place(field->mapTo(dialog.get(), QPoint()), field->size());
+                QVERIFY2(dialog->rect().contains(place) &&
+                             field->visibleRegion().boundingRect() == field->rect(),
+                         qPrintable(field->objectName()));
+            }
         }
         QVERIFY(preview()->height() >= 120);
     }

@@ -11,7 +11,7 @@
 class QComboBox;
 class QFormLayout;
 class QLineEdit;
-class QVBoxLayout;
+class QTabWidget;
 
 namespace highraven
 {
@@ -20,8 +20,9 @@ class LayoutPreview;
 class PillLooks;
 struct SessionLayout;
 
-// Changes one layout, new or not: its name and every choice, all in sight at once, over a preview
-// that follows each of them. What it says counts only when the caller takes it, after OK.
+// Changes one layout, new or not: its name and every choice, in a few tabs over a preview that is
+// always in sight and follows each of them. What it says counts only when the caller takes it,
+// after OK.
 class SessionLayoutDialog : public QDialog
 {
     Q_OBJECT
@@ -38,9 +39,9 @@ protected:
     bool eventFilter(QObject *watched, QEvent *event) override;
 
 private:
-    QWidget *makeChoices(); // in three columns of two groups
+    QTabWidget *makeChoices(); // with two groups side by side in each tab
     // A card under its heading, for the next choices.
-    void addGroup(QVBoxLayout *column, const QString &heading);
+    void addGroup(const QString &heading);
     // A choice: a switch, or a box that names its values.
     void addSwitch(const QString &text, const QString &name, const QString &toolTip,
                    bool SessionLook::*choice);
@@ -58,7 +59,7 @@ private:
 
     SessionLook m_look;
     QLineEdit *m_name = nullptr;
-    QWidget *m_choices = nullptr;
+    QWidget *m_page = nullptr;     // the tab that is being filled
     QFormLayout *m_form = nullptr; // of the group that is being filled
     LayoutPreview *m_preview = nullptr;
     std::vector<std::function<void()>> m_effects; // each enables a choice or not

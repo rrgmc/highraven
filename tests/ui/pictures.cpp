@@ -1136,7 +1136,12 @@ struct Pictures {
         }
         SessionLayoutDialog dialog(*set.find(own), {}, 2, nullptr);
         dialog.show();
-        take(dialog, "session-layout");
+        auto *pages = dialog.findChild<QTabWidget *>("layoutChoices");
+        for (int page = pages->count() - 1; page >= 0; --page) {
+            pages->setCurrentIndex(page);
+            take(dialog, page == 0 ? QStringLiteral("session-layout")
+                                   : QStringLiteral("session-layout-%1").arg(page + 1));
+        }
         dialog.findChild<QRadioButton *>("previewNarrow")->click();
         take(dialog, "session-layout-narrow");
         dialog.findChild<QRadioButton *>("previewWide")->click();

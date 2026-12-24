@@ -1,6 +1,8 @@
 #include "ui/sessions/SessionLayoutDialog.h"
 
+#include "dialogs/AppStyle.h"
 #include "dialogs/DialogParts.h"
+#include "dialogs/TabList.h"
 #include "ui/data/SessionLayouts.h"
 #include "ui/sessions/LayoutPreview.h"
 #include "ui/style/Card.h"
@@ -16,6 +18,7 @@
 #include <QPushButton>
 #include <QScreen>
 #include <QSpinBox>
+#include <QTabWidget>
 #include <QVBoxLayout>
 
 namespace highraven
@@ -27,7 +30,7 @@ namespace
 {
 
 constexpr int kNameWidth = 280;
-constexpr QSize kSize{1100, 740}; // where the screen has the room
+constexpr QSize kSize{860, 700}; // where the screen has the room
 
 } // namespace
 
@@ -86,23 +89,22 @@ QString SessionLayoutDialog::layoutName() const
     return m_name->text().simplified();
 }
 
-QWidget *SessionLayoutDialog::makeChoices()
+QTabWidget *SessionLayoutDialog::makeChoices()
 {
-    m_choices = new QWidget(this);
-    m_choices->setObjectName(u"layoutChoices"_s);
-    auto *row = new QHBoxLayout(m_choices);
-    row->setContentsMargins(0, 0, 0, 0);
-    row->setSpacing(12);
-    const auto addColumn = [row] {
-        auto *column = new QVBoxLayout;
-        column->setSpacing(4);
-        row->addLayout(column, 1);
-        return column;
+    auto *pages = new QTabWidget(this);
+    pages->setObjectName(u"layoutChoices"_s);
+    AppStyle::setFormTabs(pages, 0);
+    TabList::addTo(pages);
+    const auto addPage = [this, pages](const QString &text) {
+        m_page = new QWidget(pages);
+        auto *groups = new QHBoxLayout(m_page);
+        groups->setContentsMargins(0, 8, 0, 0);
+        groups->setSpacing(12);
+        pages->addTab(m_page, text);
     };
 
-    // Each column has six rows, so that they end together.
-    QVBoxLayout *column = addColumn();
-    addGroup(column, tr("State and title"));
+    addPage(tr("Title and rows"));
+    addGroup(tr("State and title"));
     addBox<SessionLook::Mark>(tr("Agent state"), u"stateLook"_s, &SessionLook::state,
                               {{tr("Label"), SessionLook::Mark::Label},
                                {tr("Coloured circle"), SessionLook::Mark::Symbol},
@@ -118,7 +120,7 @@ QWidget *SessionLayoutDialog::makeChoices()
     const auto hasMarks = [](const SessionLook &look) { return look.hasMarks(); };
     onlyWhen(place, hasMarks);
     onlyWhen(m_form->labelForField(place), hasMarks);
-    addGroup(column, tr("Rows"));
+    addGroup(tr("Rows"));
     addBox<SessionLook::Spacing>(tr("Space"), u"spacing"_s, &SessionLook::spacing,
                                  {{tr("Small"), SessionLook::Spacing::Tight},
                                   {tr("Medium"), SessionLook::Spacing::Medium},
@@ -129,8 +131,8 @@ QWidget *SessionLayoutDialog::makeChoices()
               &SessionLook::highlightsLatest);
     addSwitch(tr("Shade every other row"), u"stripes"_s, {}, &SessionLook::stripes);
 
-    column = addColumn();
-    addGroup(column, tr("Pills"));
+    addPage(tr("Pills and numbers"));
+    addGroup(tr("Pills"));
     const std::vector<std::pair<QString, SessionLook::Field>> fields{
         {tr("Always"), SessionLook::Field::Always},
         {tr("When the sessions differ"), SessionLook::Field::WhenDifferent},
@@ -140,19 +142,7 @@ QWidget *SessionLayoutDialog::makeChoices()
     addBox(tr("Account"), u"accountField"_s, &SessionLook::account, fields);
     addBox(tr("Agent"), u"agentField"_s, &SessionLook::agent, fields);
     addBox(tr("Machine"), u"machineField"_s, &SessionLook::machine, fields);
-    addGroup(column, tr("Work"));
-    addBox<SessionLook::Progress>(tr("Progress"), u"progress"_s, &SessionLook::progress,
-                                  {{tr("Bar and step"), SessionLook::Progress::Bar},
-                                   {tr("Count beside the title"), SessionLook::Progress::Count},
-                                   {tr("Hidden"), SessionLook::Progress::Hidden}})
-        ->setToolTip(tr("How far a session is and the step it works on, from its list of tasks or "
-                        "from /highraven-progress."));
-    addSwitch(tr("Show the summary"), u"summaries"_s, {}, &SessionLook::summary);
-
-    column = addColumn();
-    addGroup(column, tr("Branches and pull requests"));
-    addBranches();
-    addGroup(column, tr("Numbers"));
+    addGroup(tr("Numbers"));
     addBox<SessionLook::Context>(tr("Context size"), u"context"_s, &SessionLook::context,
                                  {{tr("Number and bar"), SessionLook::Context::Bar},
                                   {tr("Number"), SessionLook::Context::Number},
@@ -160,15 +150,27 @@ QWidget *SessionLayoutDialog::makeChoices()
                                   {tr("Hidden"), SessionLook::Context::Hidden}});
     addSwitch(tr("Show the working time"), u"workingTime"_s, {}, &SessionLook::workingTime);
     addSwitch(tr("Show the last activity"), u"lastActivity"_s, {}, &SessionLook::lastActivity);
-    return m_choices;
+
+    addPage(tr("Work and branches"));
+    addGroup(tr("Work"));
+    addBox<SessionLook::Progress>(tr("Progress"), u"progress"_s, &SessionLook::progress,
+                                  {{tr("Bar and step"), SessionLook::Progress::Bar},
+                                   {tr("Count beside the title"), SessionLook::Progress::Count},
+                                   {tr("Hidden"), SessionLook::Progress::Hidden}})
+        ->setToolTip(tr("How far a session is and the step it works on, from its list of tasks or "
+                        "from /highraven-progress."));
+    addSwitch(tr("Show the summary"), u"summaries"_s, {}, &SessionLook::summary);
+    addGroup(tr("Branches and pull requests"));
+    addBranches();
+    return pages;
 }
 
-void SessionLayoutDialog::addGroup(QVBoxLayout *column, const QString &heading)
+void SessionLayoutDialog::addGroup(const QString &heading)
 {
-    if (column->count() > 0)
-        column->addSpacing(6);
-    column->addWidget(Card::makeHeading(heading, m_choices));
-    auto *card = new Card(m_choices);
+    auto *column = new QVBoxLayout;
+    column->setSpacing(4);
+    column->addWidget(Card::makeHeading(heading, m_page));
+    auto *card = new Card(m_page);
     card->setAccessibleName(heading);
     m_form = new QFormLayout(card);
     m_form->setContentsMargins(12, 8, 12, 8);
@@ -180,12 +182,13 @@ void SessionLayoutDialog::addGroup(QVBoxLayout *column, const QString &heading)
     m_form->setFieldGrowthPolicy(QFormLayout::AllNonFixedFieldsGrow);
     m_form->setRowWrapPolicy(QFormLayout::DontWrapRows);
     column->addWidget(card, 1);
+    qobject_cast<QHBoxLayout *>(m_page->layout())->addLayout(column, 1);
 }
 
 void SessionLayoutDialog::addSwitch(const QString &text, const QString &name,
                                     const QString &toolTip, bool SessionLook::*choice)
 {
-    auto *box = new SwitchBox(text, m_choices);
+    auto *box = new SwitchBox(text, m_page);
     box->setObjectName(name);
     box->setAttribute(Qt::WA_LayoutUsesWidgetRect); // in line with the names
     box->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
@@ -202,7 +205,7 @@ template <typename Choice>
 QComboBox *SessionLayoutDialog::makeBox(const QString &name, Choice SessionLook::*choice,
                                         const std::vector<std::pair<QString, Choice>> &values)
 {
-    auto *box = new QComboBox(m_choices);
+    auto *box = new QComboBox(m_page);
     box->setObjectName(name);
     box->setAttribute(Qt::WA_LayoutUsesWidgetRect);
     box->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
@@ -237,7 +240,7 @@ void SessionLayoutDialog::addBranches()
                                                     {{tr("All"), Repositories::All},
                                                      {tr("At most"), Repositories::AtMost},
                                                      {tr("Hidden"), Repositories::Hidden}});
-    auto *both = new QWidget(m_choices);
+    auto *both = new QWidget(m_page);
     auto *most = new QSpinBox(both);
     most->setObjectName(u"mostRepositories"_s);
     most->setAccessibleName(tr("The most branches"));
