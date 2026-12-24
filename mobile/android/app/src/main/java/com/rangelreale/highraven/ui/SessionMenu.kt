@@ -312,7 +312,7 @@ private fun SessionSheet(session: Session, board: BoardState, menu: SessionMenu,
                     if (chosen == session.category.chosen) leave() else change(chosen)
                 }
                 SheetPart.Pills -> pills.forEach { owner ->
-                    MenuItem(stringResource(owner.field.spoken, owner.name), null, board.isLive) { leave { onPill?.invoke(owner) } }
+                    MenuItem(owner.field.spoken(owner.name), null, board.isLive) { leave { onPill?.invoke(owner) } }
                 }
                 SheetPart.Menu -> {
                     MenuItem(
@@ -332,7 +332,7 @@ private fun SessionSheet(session: Session, board: BoardState, menu: SessionMenu,
 
 private enum class SheetPart { Menu, Categories, Pills }
 
-/** Those that a session's row can have. */
+/** Those whose looks can be changed here. */
 private fun pillsOf(session: Session): List<PillOwner> = listOf(
     PillOwner(Field.Project, session.project),
     PillOwner(Field.Account, session.account),

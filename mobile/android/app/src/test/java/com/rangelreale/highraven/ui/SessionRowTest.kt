@@ -1,0 +1,270 @@
+package com.rangelreale.highraven.ui
+
+import android.graphics.Bitmap
+import androidx.compose.foundation.layout.Column
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onRoot
+import com.rangelreale.highraven.live.SampleBoard
+import com.rangelreale.highraven.live.busy
+import com.rangelreale.highraven.meaning.GroupLevel
+import com.rangelreale.highraven.meaning.ListLook
+import com.rangelreale.highraven.meaning.RowGround
+import com.rangelreale.highraven.meaning.Session
+import com.rangelreale.highraven.meaning.SessionListSettings
+import com.rangelreale.highraven.meaning.SessionLook
+import com.rangelreale.highraven.meaning.SessionLook.Field
+import com.rangelreale.highraven.meaning.SessionLook.Mark
+import com.rangelreale.highraven.meaning.SessionOrder
+import com.rangelreale.highraven.meaning.SessionSearch
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+/** What a row has with each choice of a session layout, as TalkBack says it, and how high it is. */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(qualifiers = "w411dp-h891dp")
+class SessionRowTest {
+    @get:Rule
+    val compose = createComposeRule()
+
+    private var session by mutableStateOf(sample("claude:search"))
+    private var list by mutableStateOf(ListLook())
+    private var ground by mutableStateOf<RowGround?>(null)
+    private var isShown = false
+
+    private val hidesAll = SessionLook(
+        state = Mark.Hidden,
+        status = Mark.Hidden,
+        project = Field.Hidden,
+        account = Field.Hidden,
+        machine = Field.Hidden,
+        progress = SessionLook.Progress.Hidden,
+        summary = false,
+        repositories = SessionLook.Repositories.Hidden,
+        pulls = SessionLook.Pulls.Hidden,
+        checks = SessionLook.ChecksShown.Hidden,
+        context = SessionLook.Context.Hidden,
+        lastActivity = false,
+    )
+
+    private fun sample(id: String): Session = SampleBoard.busy.data.sessions.single { it.id == id }
+
+    /** The busy sample is alike in none of these. */
+    private fun differing(look: SessionLook) =
+        ListLook(look, differing = setOf(GroupLevel.Project, GroupLevel.Account, GroupLevel.Agent, GroupLevel.Machine))
+
+    private fun show(one: Session, how: ListLook) {
+        session = one
+        list = how
+        if (!isShown) {
+            compose.setContent {
+                CompositionLocalProvider(LocalClock provides { SampleBoard.now }) {
+                    HighRavenTheme { Column { SessionRow(session, list, SampleBoard.now, {}, ground = ground) } }
+                }
+            }
+        }
+        isShown = true
+        compose.waitForIdle()
+    }
+
+    private fun said(one: Session, how: ListLook): String {
+        show(one, how)
+        return compose.onAllNodes(SemanticsMatcher("any") { true }, useUnmergedTree = true)
+            .fetchSemanticsNodes()
+            .flatMap { node ->
+                node.config.getOrNull(SemanticsProperties.ContentDescription)
+                    ?: node.config.getOrNull(SemanticsProperties.Text)?.map { it.text }.orEmpty()
+            }
+            .joinToString("; ")
+    }
+
+    private fun said(id: String, look: SessionLook) = said(sample(id), differing(look))
+
+    private fun height(one: Session, look: SessionLook): Float {
+        show(one, differing(look))
+        return compose.onNode(hasClickAction()).fetchSemanticsNode().boundsInRoot.height
+    }
+
+    private fun has(text: String, vararg parts: String) = parts.forEach { assertTrue("$it: $text", it in text) }
+
+    private fun hasNot(text: String, vararg parts: String) = parts.forEach { assertFalse("$it: $text", it in text) }
+
+    @Test
+    fun theStateAndTheStatusAreAWordASymbolOrNothing() {
+        for (look in listOf(Mark.Label, Mark.Symbol)) has(said("claude:keys", SessionLook(state = look, status = look)), "PR blocked")
+        // Then it is the state that shows.
+        val stateOnly = said("claude:keys", SessionLook(status = Mark.Hidden))
+        has(stateOnly, "Idle")
+        hasNot(stateOnly, "PR blocked")
+        val none = said("claude:keys", SessionLook(state = Mark.Hidden, status = Mark.Hidden))
+        hasNot(none, "Idle", "PR blocked")
+        has(none, sample("claude:keys").title)
+        // One that says the same as the state goes only with both.
+        has(said("claude:tests", SessionLook(state = Mark.Hidden)), "Working")
+        has(said("claude:tests", SessionLook(status = Mark.Hidden)), "Working")
+        hasNot(said("claude:search", SessionLook(status = Mark.Hidden)), "Beside that")
+    }
+
+    @Test
+    fun aPillIsThereAlwaysWhenItDiffersAsAnIconOrNever() {
+        for (look in listOf(Field.Always, Field.WhenDifferent, Field.Icon)) {
+            has(
+                said("codex:docs", SessionLook(project = look, agent = look, machine = look)),
+                "Project: example/docs", "Agent: Codex", "Machine: desk",
+            )
+        }
+        val alike = ListLook(SessionLook(project = Field.WhenDifferent, agent = Field.Hidden))
+        val text = said(sample("codex:docs"), alike)
+        hasNot(text, "Project:", "Agent:")
+        has(text, "Machine: desk")
+        // The groups name it already.
+        hasNot(said(sample("codex:docs"), alike.copy(group = listOf(GroupLevel.Machine))), "Machine:")
+    }
+
+    @Test
+    fun theProgressIsABarACountOrNothing() {
+        has(said("claude:tests", SessionLook()), "Share the database")
+        val count = SessionLook(progress = SessionLook.Progress.Count)
+        val text = said("claude:tests", count)
+        has(text, "1 of 3 done")
+        hasNot(text, "Share the database")
+        fun alone(progress: SessionLook.Progress) = height(sample("claude:tests"), hidesAll.copy(state = Mark.Label, progress = progress))
+        assertTrue(alone(SessionLook.Progress.Count) < alone(SessionLook.Progress.Bar))
+        has(said("claude:colours", count), "Tasks: 1 of 2 done")
+        for (id in listOf("claude:tests", "claude:colours", "claude:links")) {
+            hasNot(said(id, SessionLook(progress = SessionLook.Progress.Hidden)), " done")
+        }
+    }
+
+    @Test
+    fun theSummaryTheContextAndTheAgeCanGo() {
+        val parts = arrayOf("Seven apps use", "118k", "48 min")
+        has(said("claude:keys", SessionLook()), *parts)
+        hasNot(said("claude:keys", SessionLook(summary = false, context = SessionLook.Context.Hidden, lastActivity = false)), *parts)
+        val from80 = SessionLook(context = SessionLook.Context.From80)
+        hasNot(said("claude:keys", from80), "118k")
+        has(said("claude:login", from80), "171k")
+    }
+
+    @Test
+    fun eachBranchHasALineUpToANumber() {
+        val five = SessionLook(repositories = SessionLook.Repositories.AtMost, mostRepositories = 5)
+        val text = said("claude:keys", five)
+        // Those with a problem come first, and say which.
+        has(text, "#21 conflict", "#12 changes requested", "2 failed", "and 2 more")
+        hasNot(text, "with a problem")
+        val two = five.copy(mostRepositories = 2)
+        has(said("claude:keys", two), "and 5 more, 2 with a problem")
+        val one = said("claude:keys", SessionLook())
+        has(one, "#21 open")
+        hasNot(one, "conflict", "#64")
+        assertTrue(height(sample("claude:keys"), five) > height(sample("claude:keys"), two) + 40)
+    }
+
+    @Test
+    fun pullRequestsAndChecksCanBeOnlyWhatNeedsALook() {
+        val problems = SessionLook(pulls = SessionLook.Pulls.Problems)
+        val text = said("claude:search", problems)
+        has(text, "#42 changes requested")
+        hasNot(text, "#40")
+        hasNot(said("claude:invoice", problems), "#38")
+        has(said("claude:invoice", SessionLook()), "9 passed")
+        val unlessPassed = SessionLook(checks = SessionLook.ChecksShown.UnlessPassed)
+        hasNot(said("claude:invoice", unlessPassed), "9 passed")
+        has(said("claude:style", unlessPassed), "2 running")
+        val unchecked = said("claude:style", SessionLook(checks = SessionLook.ChecksShown.Hidden))
+        has(unchecked, "#7 open")
+        hasNot(unchecked, "running")
+        val places = said("claude:style", SessionLook(pulls = SessionLook.Pulls.Hidden))
+        has(places, "same-words")
+        hasNot(places, "#7")
+    }
+
+    @Test
+    fun aRowHasOneOfThreeSpacings() {
+        val heights = SessionLook.Spacing.entries.map { height(sample("claude:map"), SessionLook(spacing = it)) }
+        assertEquals(listOf(8f, 8f), heights.zipWithNext { one, next -> next - one })
+    }
+
+    /** The first line goes when nothing is left of it, and what is left of it stays. */
+    @Test
+    fun theFirstLineGoesWhenItIsEmpty() {
+        val plain = Session(id = "claude:1", title = "One", machine = "laptop", lastEventAt = SampleBoard.now)
+        val full = height(plain, SessionLook())
+        val withAge = height(plain, hidesAll.copy(lastActivity = true))
+        val bare = height(plain, hidesAll)
+        assertTrue("$bare $withAge $full", bare < withAge && withAge <= full)
+        // The pill has the first line for itself where an age is there, and else its own below the title.
+        assertTrue(height(plain, hidesAll.copy(lastActivity = true, machine = Field.Always)) <= full)
+        assertTrue(height(plain, hidesAll.copy(machine = Field.Always)) > bare)
+    }
+
+    @Test
+    fun aRowThatHidesAllStillSaysWhatNeedsALook() {
+        val asking = said("claude:search", hidesAll)
+        has(asking, "Add a search field", "Should the search also look")
+        hasNot(asking, "#42")
+        has(said("claude:export", hidesAll), "5-hour limit, resets")
+        assertTrue(said("claude:map", hidesAll).contains("possibly stuck", ignoreCase = true))
+    }
+
+    private fun picture(): Bitmap = compose.onRoot().captureToImage().asAndroidBitmap().copy(Bitmap.Config.ARGB_8888, false)
+
+    @Test
+    fun theEdgeStaysAndTheGroundIsBehindTheRow() {
+        show(sample("claude:search"), ListLook(hidesAll))
+        /** Of the edge, and of what is beside it. */
+        fun colours(): Pair<Int, Int> = compose.runOnIdle {}.let { picture() }.let { it.getPixel(1, 30) to it.getPixel(10, 30) }
+        val plain = colours()
+        assertNotEquals(plain.first, plain.second)
+        val grounds = RowGround.entries.map {
+            ground = it
+            colours().second
+        }
+        assertEquals(3, (grounds + plain.second).distinct().size)
+    }
+
+    /** From the look down to the rows: the sessions of a group have the ground that their places give them. */
+    @Test
+    fun aListHasStripesAndItsLastActiveOne() {
+        fun one(id: String, minutesAgo: Long) =
+            Session(id = id, title = id, lastEventAt = SampleBoard.now.minusSeconds(60 * minutesAgo))
+        val board = SampleBoard.busy.copy(data = SampleBoard.busy.data.copy(sessions = listOf(one("a", 9), one("b", 8), one("c", 5))))
+        var look by mutableStateOf(SessionLook())
+        val settings = SessionListSettings(group = emptyList(), order = SessionOrder.Title)
+        compose.setContent {
+            CompositionLocalProvider(LocalClock provides { SampleBoard.now }) {
+                HighRavenTheme { SessionsView(board, settings, SessionSearch(), {}, {}, {}, look) }
+            }
+        }
+        fun grounds(): List<Int> {
+            compose.waitForIdle()
+            val rows = compose.onAllNodes(hasClickAction()).fetchSemanticsNodes().map { it.boundsInRoot }
+            return picture().let { picture -> rows.map { picture.getPixel(10, it.center.y.toInt()) } }
+        }
+        val plain = grounds()
+        assertEquals(1, plain.distinct().size)
+        look = SessionLook(stripes = true, highlightsLatest = true)
+        val (first, second, third) = grounds()
+        assertEquals(plain[0], first)
+        assertEquals(3, setOf(first, second, third).size)
+    }
+}

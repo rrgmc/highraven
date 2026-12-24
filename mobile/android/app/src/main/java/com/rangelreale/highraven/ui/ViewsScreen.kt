@@ -20,8 +20,10 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -34,13 +36,23 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.tooling.preview.PreviewParameter
+import androidx.compose.ui.tooling.preview.PreviewParameterProvider
 import androidx.compose.ui.unit.dp
 import com.rangelreale.highraven.R
 import com.rangelreale.highraven.live.BoardState
+import com.rangelreale.highraven.live.SampleBoard
+import com.rangelreale.highraven.live.busy
+import com.rangelreale.highraven.meaning.ListLook
 import com.rangelreale.highraven.meaning.Session
+import com.rangelreale.highraven.meaning.SessionLayouts
 import com.rangelreale.highraven.meaning.SessionList
 import com.rangelreale.highraven.meaning.SessionListSettings
+import com.rangelreale.highraven.meaning.SessionLook
 import com.rangelreale.highraven.meaning.SessionSearch
+import com.rangelreale.highraven.meaning.grounds
+import com.rangelreale.highraven.meaning.lookOfSwitches
 import com.rangelreale.highraven.meaning.missingFrom
 import com.rangelreale.highraven.meaning.sessionListOf
 
@@ -53,6 +65,8 @@ internal fun SessionsView(
     onOpen: (Session) -> Unit,
     onChange: ((SessionListSettings) -> SessionListSettings) -> Unit,
     onEdit: () -> Unit,
+    /** Views name no layout yet, so it comes from their switches (docs/milestones.md, M24). */
+    look: SessionLook = lookOfSwitches(settings, LocalSymbolLook.current),
 ) {
     val now = momentOf(state)
     // The minute that goes by moves a session too: a filter can have an age, and an order the time left.
@@ -62,6 +76,8 @@ internal fun SessionsView(
     val list = rememberLazyListState()
     val isTouched = remember { mutableStateOf(false) }
     val shown = heldWhile(isTouched.value || list.isScrollInProgress, newest)
+    val rowLook = remember(look, settings.group, shown.differing) { ListLook(look, settings.group, shown.differing) }
+    val grounds = remember(shown.rows, look, settings.order) { shown.rows.grounds(look, settings.order) }
 
     fun foldAll(isFolded: Boolean) {
         val all = sessionListOf(state.sessionsFor(settings), state.data.categories, settings.copy(collapsed = emptyList()), now)
@@ -83,7 +99,8 @@ internal fun SessionsView(
                         onPin = { onChange { it.withPinned(row.path, !row.isPinned) } },
                         onFoldAll = ::foldAll,
                     )
-                    is SessionList.SessionRow -> SessionRow(row.session, settings, now, { onOpen(row.session) })
+                    is SessionList.SessionRow ->
+                        SessionRow(row.session, rowLook, now, { onOpen(row.session) }, ground = grounds[row.session.id])
                 }
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             }
@@ -183,5 +200,29 @@ private fun NothingInView(state: BoardState, settings: SessionListSettings, sear
         }
         if (isWithoutArchived(state, settings)) Text(stringResource(R.string.view_no_archived), color = quiet, style = MaterialTheme.typography.bodyMedium)
         if (hasAny && search.isEmpty) QuietButton(stringResource(R.string.view_change_filter), onEdit)
+    }
+}
+
+/** The built-in session layouts on a busy day, and one with the choices that they leave alone. */
+internal class SampleLayouts : PreviewParameterProvider<SessionLook> {
+    override val values = SessionLayouts().all.map { it.look }.asSequence() + SessionLook(
+        project = SessionLook.Field.Icon,
+        account = SessionLook.Field.Icon,
+        agent = SessionLook.Field.Always,
+        machine = SessionLook.Field.Icon,
+        pulls = SessionLook.Pulls.Problems,
+        spacing = SessionLook.Spacing.Wide,
+        highlightsLatest = true,
+        stripes = true,
+    )
+}
+
+@Preview(heightDp = 1600)
+@Composable
+internal fun LayoutPreview(@PreviewParameter(SampleLayouts::class) look: SessionLook) {
+    CompositionLocalProvider(LocalClock provides { SampleBoard.now }) {
+        HighRavenTheme {
+            Surface { SessionsView(SampleBoard.busy, SessionListSettings(), SessionSearch(), {}, {}, {}, look) }
+        }
     }
 }

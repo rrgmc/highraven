@@ -71,12 +71,17 @@
     <string name="project_spoken">Project: %s</string>
     <string name="machine_spoken">Machine: %s</string>
     <string name="account_spoken">Account: %s</string>
+    <string name="agent_spoken">Agent: %s</string>
     <string name="context_spoken">%s tokens in the context</string>
     <string name="pull_others">+%d</string>
     <plurals name="pull_others_spoken">
         <item quantity="one">and %d more pull request</item>
         <item quantity="other">and %d more pull requests</item>
     </plurals>
+    <string name="branches_more">+%d more</string>
+    <string name="branches_more_spoken">and %d more</string>
+    <string name="branches_more_problems">+%1$d more, %2$d with a problem</string>
+    <string name="branches_more_problems_spoken">and %1$d more, %2$d with a problem</string>
 
     <!-- What can be changed of a session -->
     <string name="session_menu">Archive or set the category…</string>
@@ -396,6 +401,7 @@
     <string name="review_changes">changes requested</string>
     <string name="review_required">review required</string>
     <string name="pull_conflict">conflict</string>
+    <string name="pull_checks_failing">checks failing</string>
     <string name="pull_queue">queue %d</string>
     <string name="tag_name">Tag %s</string>
     <string name="tag_no_checks">no checks yet</string>

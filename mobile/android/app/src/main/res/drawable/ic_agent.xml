@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- As the desktop draws it: src/ui/style/Icons.cpp. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="16dp"
+    android:height="16dp"
+    android:viewportWidth="16"
+    android:viewportHeight="16">
+    <path
+        android:pathData="M4.4,5.4H11.6A1.6,1.6 0 0 1 13.2,7V11.6A1.6,1.6 0 0 1 11.6,13.2H4.4A1.6,1.6 0 0 1 2.8,11.6V7A1.6,1.6 0 0 1 4.4,5.4ZM8,5.4V2.6M5.6,9.2a0.3,0.3 0,1 0,0.6 0a0.3,0.3 0,1 0,-0.6 0M9.8,9.2a0.3,0.3 0,1 0,0.6 0a0.3,0.3 0,1 0,-0.6 0"
+        android:strokeWidth="1.4"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeColor="#FFFFFF" />
+</vector>
