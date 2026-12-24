@@ -875,12 +875,13 @@ void SessionView::showOpen()
 {
     const Session &session = m_known->session;
     const OpenPlan plan = SessionCommands::openPlan(m_data, session);
-    m_openButton->setText(SessionCommands::openText(m_data, session).replace(u'&', u"&&"_s));
+    const bool hasDefault = !plan.defaultLink.isEmpty();
+    const QString text = hasDefault ? SessionCommands::openCustomText(m_data, session)
+                                    : SessionCommands::openText(m_data, session);
+    m_openButton->setText(QString(text).replace(u'&', u"&&"_s));
     // Only with something in it, or the arrow would open an empty menu.
     const bool canOpenHere = SessionCommands::canOpenHere(m_data, session);
-    const bool hasDefault = !plan.defaultLink.isEmpty();
-    m_openDefault->setText(
-        SessionCommands::openDefaultText(m_data, session).replace(u'&', u"&&"_s));
+    m_openDefault->setText(SessionCommands::openText(m_data, session).replace(u'&', u"&&"_s));
     m_openDefault->setVisible(hasDefault);
     m_openHere->setVisible(canOpenHere);
     m_openPage->setVisible(!plan.page.isEmpty());

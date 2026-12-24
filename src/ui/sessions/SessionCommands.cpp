@@ -225,11 +225,6 @@ QString SessionCommands::openCustomText(CollectorData &data, const Session &sess
     return tr("%1 with the Custom Link", "Open in Claude").arg(openText(data, session));
 }
 
-QString SessionCommands::openDefaultText(CollectorData &data, const Session &session)
-{
-    return tr("%1 with the Default Link", "Open in Claude").arg(openText(data, session));
-}
-
 QString SessionCommands::openPageText()
 {
     return tr("Open in the Browser");
@@ -270,7 +265,7 @@ void SessionCommands::addOpen(QMenu *menu, CollectorData &data, const Session &s
             plan.link);
     }
     if (hasBoth)
-        add(openDefaultText(data, session), u"openDefault"_s, plan.defaultLink);
+        add(openText(data, session), u"openDefault"_s, plan.defaultLink);
     if (canOpenHere(data, session)) {
         QAction *action = menu->addAction(openHereText(), &data,
                                           [&data, session] { emit data.pageWanted(session); });
@@ -301,6 +296,8 @@ bool SessionCommands::openAtMiddleClick(CollectorData &data, const QString &sess
                 emit data.terminalWanted(session);
             return plan.terminal;
         }
+        if (!data.isMiddleClickCustom() && !plan.defaultLink.isEmpty())
+            link = plan.defaultLink;
     }
     if (link.isEmpty())
         return false;
