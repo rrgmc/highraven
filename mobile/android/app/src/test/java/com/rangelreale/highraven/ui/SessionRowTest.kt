@@ -231,7 +231,7 @@ class SessionRowTest {
     /** Whatever hides its status: then it is the state that must not look as if it needs me. */
     @Test
     fun oneThatIsSetAsideDoesNotStandOut() {
-        val aside = sample("claude:search").copy(status = SessionStatus(StatusKind.SetAside), statusAfterWork = null)
+        val aside = sample("claude:search").copy(status = SessionStatus(StatusKind.SetAside))
         has(said(aside, ListLook()), "Set aside")
         has(said(aside, ListLook(SessionLook(status = Mark.Hidden))), "Needs input", "Should the search also look")
         val amber = 0xFFD97706.toInt()

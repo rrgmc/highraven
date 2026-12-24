@@ -181,7 +181,7 @@ extension WindowTests {
         /// Also with its status hidden, when it is the state that shows.
         @Test func oneThatIsSetAsideSaysSo() async throws {
             var aside = try session("claude:search")
-            (aside.status, aside.statusAfterWork) = (SessionStatus(.setAside), nil)
+            aside.status = SessionStatus(.setAside)
             #expect(try await said(aside, ListLook()).contains("Set aside"))
             let hidden = try await said(aside, listLook { $0.status = .hidden })
             #expect(hidden.contains("Needs input") && hidden.contains("Should the search also look"), "\(hidden)")
