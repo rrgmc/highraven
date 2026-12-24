@@ -37,6 +37,60 @@
 
 @end
 
+// Keeps the level of the windows that stay on top. Qt sets the usual one again whenever it sets a
+// window's flags, which it also does after a layout of the toolbars (docs/platforms.md, "macOS: a
+// window that stays on top"). So this follows the level itself, whatever changes it.
+@interface HighravenLevelKeeper : NSObject
+- (void)keep:(NSWindow *)window;
+- (void)letGo:(NSWindow *)window;
+@end
+
+@implementation HighravenLevelKeeper {
+    NSHashTable<NSWindow *> *_windows; // weak, so closed ones drop out
+}
+
+- (instancetype)init
+{
+    if ((self = [super init]))
+        _windows = [NSHashTable weakObjectsHashTable];
+    return self;
+}
+
+- (void)keep:(NSWindow *)window
+{
+    if (![_windows containsObject:window]) {
+        [_windows addObject:window];
+        [window addObserver:self forKeyPath:@"level" options:0 context:nil];
+    }
+    window.level = NSFloatingWindowLevel;
+}
+
+- (void)letGo:(NSWindow *)window
+{
+    if ([_windows containsObject:window]) {
+        [window removeObserver:self forKeyPath:@"level"];
+        [_windows removeObject:window];
+    }
+    window.level = NSNormalWindowLevel;
+}
+
+- (void)observeValueForKeyPath:(NSString *)path
+                      ofObject:(id)object
+                        change:(NSDictionary<NSKeyValueChangeKey, id> *)change
+                       context:(void *)context
+{
+    Q_UNUSED(path);
+    Q_UNUSED(change);
+    Q_UNUSED(context);
+    NSWindow *window = object;
+    // A higher level is that of a modal dialog, which lower() sees to. In full screen the level is
+    // the system's, and keepOnTop() sets it afterwards.
+    if (window.level < NSFloatingWindowLevel && !(window.styleMask & NSWindowStyleMaskFullScreen))
+        window.level = NSFloatingWindowLevel;
+}
+
+@end
+
 namespace
 {
 
@@ -185,9 +239,14 @@ void detach(QDialog *dialog)
     [dialogWindows() removeObject:window];
 }
 
+HighravenLevelKeeper *levelKeeper()
+{
+    static HighravenLevelKeeper *keeper = [[HighravenLevelKeeper alloc] init];
+    return keeper;
+}
+
 // Sets the level of each window that belongs on top again, once the system is done with what it
-// does. A window has the usual level each time that it shows, set after the Show event (Qt 6.10.3),
-// and after full screen.
+// does: after full screen, and when a window shows, which can have a new native one then.
 void keepOnTop()
 {
     dispatch_async(dispatch_get_main_queue(), ^{
@@ -277,8 +336,13 @@ void changeStaysOnTop(QWidget *window, bool isOnTop)
 {
     // Not with Qt::WindowStaysOnTopHint: Qt puts such a window at the level of modal panels, above
     // the Screenshot controls too.
-    if (NSWindow *native = nativeWindow(window))
-        native.level = isOnTop ? NSFloatingWindowLevel : NSNormalWindowLevel;
+    NSWindow *native = nativeWindow(window);
+    if (!native)
+        return;
+    if (isOnTop)
+        [levelKeeper() keep:native];
+    else
+        [levelKeeper() letGo:native];
 }
 
 bool canStayOnTop()
