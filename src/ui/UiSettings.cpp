@@ -8,6 +8,9 @@
 #include <QJsonObject>
 #include <QSaveFile>
 
+#include <algorithm>
+#include <chrono>
+
 namespace highraven
 {
 
@@ -24,6 +27,10 @@ const QString TitlesBelowKey = QStringLiteral("titlesBelow");
 const QString DockKey = QStringLiteral("dock");
 const QString CheckForUpdatesKey = QStringLiteral("checkForUpdates");
 const QString ConfirmCloseTabKey = QStringLiteral("confirmCloseTab");
+const QString PagesLoadedKey = QStringLiteral("pagesLoaded");
+const QString UnloadPagesAfterKey = QStringLiteral("unloadPagesAfter"); // in minutes
+const QString LinkTemplatesKey = QStringLiteral("linkTemplates");
+const QString MiddleClickCustomKey = QStringLiteral("middleClickCustomLink");
 const QString GroupColoursKey = QStringLiteral("groupColours");
 
 QJsonObject read(const QString &file)
@@ -51,6 +58,14 @@ UiSettings UiSettings::load(const QString &file)
     settings.dock = DockCounts::fromJson(json.value(DockKey).toObject());
     settings.checkForUpdates = json.value(CheckForUpdatesKey).toBool(settings.checkForUpdates);
     settings.confirmCloseTab = json.value(ConfirmCloseTabKey).toBool(settings.confirmCloseTab);
+    settings.pages.loaded = std::max(1, json.value(PagesLoadedKey).toInt(settings.pages.loaded));
+    settings.pages.unloadAfter = std::chrono::minutes(std::max(
+        0,
+        json.value(UnloadPagesAfterKey)
+            .toInt(int(duration_cast<std::chrono::minutes>(settings.pages.unloadAfter).count()))));
+    settings.linkTemplates = LinkTemplates::fromJson(json.value(LinkTemplatesKey).toObject());
+    settings.middleClickCustom =
+        json.value(MiddleClickCustomKey).toBool(settings.middleClickCustom);
     settings.groupColours = GroupColours::fromJson(json.value(GroupColoursKey).toObject());
     return settings;
 }
@@ -70,6 +85,11 @@ bool UiSettings::save(const QString &file, QString *error) const
     json.insert(DockKey, dock.toJson(json.value(DockKey).toObject()));
     json.insert(CheckForUpdatesKey, checkForUpdates);
     json.insert(ConfirmCloseTabKey, confirmCloseTab);
+    json.insert(PagesLoadedKey, pages.loaded);
+    json.insert(UnloadPagesAfterKey,
+                int(duration_cast<std::chrono::minutes>(pages.unloadAfter).count()));
+    json.insert(LinkTemplatesKey, linkTemplates.toJson());
+    json.insert(MiddleClickCustomKey, middleClickCustom);
     json.insert(GroupColoursKey, groupColours.toJson());
     const QByteArray data = QJsonDocument(json).toJson();
     QSaveFile output(file);

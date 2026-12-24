@@ -1,0 +1,1 @@
+- On Android, with notifications also while the app is closed, the number on the app's icon is that of the sessions that need input, where the launcher shows a number. The lasting notification says it too. It needs a collector of this version.

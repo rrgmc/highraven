@@ -14,7 +14,10 @@ Darwin)
     QT_HOST=mac
     QT_ARCH=clang_64
     QT_ARCH_DIR=macos
-    QT_ARCHIVES='qtbase qtsvg'
+    # For the pages of sessions (HIGHRAVEN_WEB in cmake/HighRavenQt.cmake): Qt WebEngine, and what
+    # it needs.
+    QT_ARCHIVES='qtbase qtsvg qtdeclarative'
+    QT_WEB_MODULES='qtwebengine qtwebchannel qtpositioning'
     QT_LIB_SUFFIX=.dylib
     ;;
 Linux)
@@ -31,6 +34,7 @@ Linux)
         ;;
     esac
     QT_ARCHIVES='qtbase qtsvg icu'
+    QT_WEB_MODULES=
     QT_LIB_SUFFIX=.so
     ;;
 *)
@@ -47,6 +51,7 @@ QT_DIR="$QT_INSTALL_ROOT/$QT_VERSION/$QT_ARCH_DIR"
 # modules, gets the missing ones.
 if [ -d "$QT_DIR/lib/cmake/Qt6HttpServer" ] &&
     [ -d "$QT_DIR/lib/cmake/Qt6WebSockets" ] &&
+    { [ -z "$QT_WEB_MODULES" ] || [ -d "$QT_DIR/lib/cmake/Qt6WebEngineWidgets" ]; } &&
     [ -f "$QT_DIR/plugins/imageformats/libqsvg$QT_LIB_SUFFIX" ] &&
     [ -f "$QT_DIR/plugins/imageformats/libqwebp$QT_LIB_SUFFIX" ]; then
     echo "Qt $QT_VERSION already installed at $QT_DIR"
@@ -58,8 +63,8 @@ if ! command -v uv >/dev/null 2>&1; then
     exit 1
 fi
 
-# shellcheck disable=SC2086 # the archives are separate words
+# shellcheck disable=SC2086 # the archives and the modules are separate words
 uv run --locked --script "$(dirname "$0")/setup.qt.py" install-qt "$QT_HOST" desktop "$QT_VERSION" "$QT_ARCH" \
-    -O "$QT_INSTALL_ROOT" --archives $QT_ARCHIVES -m qthttpserver qtwebsockets qtimageformats
+    -O "$QT_INSTALL_ROOT" --archives $QT_ARCHIVES -m qthttpserver qtwebsockets qtimageformats $QT_WEB_MODULES
 
 echo "Qt $QT_VERSION installed at $QT_DIR"

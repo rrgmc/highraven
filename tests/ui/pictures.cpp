@@ -36,6 +36,7 @@
 #include "tray/Tray.h"
 #include "tray/TrayPicture.h"
 #include "tray/WatcherSettingsDialog.h"
+#include "ui/AppLinksPage.h"
 #include "ui/CollectorButton.h"
 #include "ui/MainWindow.h"
 #include "ui/NotificationsButton.h"
@@ -63,6 +64,7 @@
 #include "ui/sessions/IconPicker.h"
 #include "ui/sessions/PanelSettingsDialog.h"
 #include "ui/sessions/PillsDialog.h"
+#include "ui/sessions/SessionCommands.h"
 #include "ui/sessions/SessionDetails.h"
 #include "watcher/ClaudeHooks.h"
 #include "watcher/Watcher.h"
@@ -83,6 +85,7 @@
 #include <QMessageBox>
 #include <QMimeData>
 #include <QPainter>
+#include <QPushButton>
 #include <QRadioButton>
 #include <QStyleHints>
 #include <QTabWidget>
@@ -348,14 +351,31 @@ struct Pictures {
                             std::make_unique<testing::FakeNotifier>(shown), {}, Notices::Options());
             SettingsDialog settings(
                 {.closeToTray = true, .globalKey = QKeySequence("Alt+Shift+H")}, true, true,
-                &notices, &panels.data, [](const UiSettings &, bool) { return QString(); },
+                &notices, &panels.data, true, [](const UiSettings &, bool) { return QString(); },
                 &window);
+            settings.addAppLinks(panels.data);
             settings.show();
             take(settings, "settings");
             settings.showPage("notifications");
             take(settings, "settings-notifications");
             settings.showPage("dock");
             take(settings, "settings-dock");
+            settings.showPage("pages");
+            take(settings, "settings-pages");
+            settings.showPage("appLinks");
+            auto *links = settings.findChild<AppLinksPage *>();
+            links->showAccounts(
+                {{"0a1b", "claude", "Work", {{"laptop", "~/.claude-work"}, {"desk", "~/.claude"}}},
+                 {"2c3d", "claude", "Personal", {{"laptop", "Claude Desktop"}}},
+                 {"4e5f", "codex", "", {{"laptop", "~/.codex"}}}});
+            auto *address = links->findChild<QLineEdit *>("linkTemplate");
+            address->selectAll();
+            address->insert("switcher://open/work/{link}");
+            take(settings, "settings-app-links");
+            address->selectAll();
+            address->insert("switcher://open/work");
+            settings.okButton()->click();
+            take(settings, "settings-app-links-problem");
         }
         {
             const QString manifest = data.filePath("update.json");
@@ -621,6 +641,21 @@ struct Pictures {
         panel->fillMenu(&menu, session);
         menu.adjustSize();
         take(menu, "session-menu");
+        {
+            Session two;
+            two.agent = "claude";
+            two.accountId = "0a1b";
+            two.open = {
+                "https://claude.ai/code/session_01AB", "claude://claude.ai/code/session_01AB", {}};
+            LinkTemplates templates;
+            templates.set(two.accountId, "https://example.com/{link}");
+            panels.data.setLinkTemplates(templates);
+            QMenu links;
+            SessionCommands::addOpen(&links, panels.data, two);
+            panels.data.setLinkTemplates({});
+            links.adjustSize();
+            take(links, "session-menu-both-links");
+        }
 
         for (const auto &[agent, id] :
              {std::pair{"claude", "checkout"}, std::pair{"claude", "release"},

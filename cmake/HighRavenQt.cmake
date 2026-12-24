@@ -42,6 +42,21 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux") # for the notifications
         PATHS "${HIGHRAVEN_QT_DIR}" NO_DEFAULT_PATH)
 endif()
 
+# A session's page in a tab of High Raven (src/web), with Qt WebEngine. Off on Linux, whose
+# archives would need more than Qt's libraries for it (docs/design.md, "The page in a tab
+# Raven"), and with sanitizers, as Chromium's processes are not built for them.
+if(WIN32 OR (APPLE AND NOT HIGHRAVEN_SANITIZE))
+    set(highraven_web_default ON)
+else()
+    set(highraven_web_default OFF)
+endif()
+option(HIGHRAVEN_WEB "Show sessions' web pages in windows of High Raven" ${highraven_web_default})
+if(HIGHRAVEN_WEB)
+    find_package(Qt6 ${highraven_qt_version} EXACT REQUIRED
+        COMPONENTS WebEngineWidgets
+        PATHS "${HIGHRAVEN_QT_DIR}" NO_DEFAULT_PATH)
+endif()
+
 # CMake keeps the Qt it found first, whatever QT_ROOT says later.
 file(REAL_PATH "${Qt6_DIR}" highraven_qt_found)
 file(REAL_PATH "${HIGHRAVEN_QT_DIR}/lib/cmake/Qt6" highraven_qt_wanted)

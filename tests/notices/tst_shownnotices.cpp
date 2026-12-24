@@ -459,7 +459,7 @@ void ShownNoticesTest::goesOnWhenItIsPairedAgain()
 }
 
 // The whole way: both collectors have the events of a session, and each decides by its own clock
-// that the question was left alone for a minute.
+// that the question was left alone for long enough.
 void ShownNoticesTest::oneNotificationForAQuestion()
 {
     addCollector(u"home"_s);
@@ -493,11 +493,11 @@ void ShownNoticesTest::oneNotificationForAQuestion()
     Script s(u"s1"_s);
     happens({s.turn(kNoon), s.question(kNoon + 10s, u"First?"_s)});
     for (const auto &collector : m_collectors)
-        tick(*collector, kNoon + 69s);
+        tick(*collector, kNoon + 24s);
     settle(0, u"not yet"_s);
     QCOMPARE(questions(), QStringList());
     for (const auto &collector : m_collectors)
-        tick(*collector, kNoon + 70s);
+        tick(*collector, kNoon + 25s);
     settle(0, u"after the first"_s);
     QCOMPARE(questions(), QStringList{u"First?"_s});
 
@@ -505,14 +505,14 @@ void ShownNoticesTest::oneNotificationForAQuestion()
     happens({s.turn(kNoon + 2min), s.question(kNoon + 2min, u"Second?"_s)});
     tick(*m_collectors[0], kNoon + 3min);
     QTRY_COMPARE(questions().size(), 2);
-    // And this one is only asked: the minute ends after the move.
+    // And this one is only asked: the wait gets old enough after the move.
     Script other(u"s2"_s);
     happens({other.turn(kNoon + 3min), other.question(kNoon + 3min, u"Third?"_s)});
     goToTheSpare();
-    tick(*m_collectors[1], kNoon + 3min + 59s);
+    tick(*m_collectors[1], kNoon + 3min + 14s);
     settle(1, u"after the move"_s);
     QCOMPARE(questions(), (QStringList{u"First?"_s, u"Second?"_s}));
-    tick(*m_collectors[1], kNoon + 4min);
+    tick(*m_collectors[1], kNoon + 3min + 15s);
     tick(*m_collectors[1], kNoon + 10min);
     settle(1, u"at the end"_s);
     QCOMPARE(questions(), (QStringList{u"First?"_s, u"Second?"_s, u"Third?"_s}));

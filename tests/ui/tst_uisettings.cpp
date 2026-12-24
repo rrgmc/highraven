@@ -23,6 +23,9 @@ private slots:
         QVERIFY(settings.needsTray());
         QVERIFY(settings.checkForUpdates);
         QVERIFY(settings.confirmCloseTab);
+        QVERIFY(settings.middleClickCustom);
+        QCOMPARE(settings.pages.loaded, 5);
+        QCOMPARE(settings.pages.unloadAfter, std::chrono::minutes(5));
     }
 
     void comesBack()
@@ -34,8 +37,11 @@ private slots:
         settings.titlesBelow = true;
         settings.checkForUpdates = false;
         settings.confirmCloseTab = false;
+        settings.middleClickCustom = false;
         settings.groupColours.choose(GroupLevel::Project, "example/shop", "#112233");
         settings.groupColours.give(GroupLevel::Machine, "laptop");
+        settings.linkTemplates.set("0a1b", "switcher://open/work/{link}");
+        settings.pages = {.loaded = 3, .unloadAfter = std::chrono::minutes(20)};
         settings.dock.left.isOn = true;
         settings.dock.right.filter.machine.include = {"laptop"};
         QString error;

@@ -8,6 +8,7 @@
 #include "ui/data/CollectorClient.h"
 #include "ui/data/ForgeDesk.h"
 #include "ui/data/GroupColours.h"
+#include "ui/data/LinkTemplates.h"
 #include "ui/data/SessionSearch.h"
 #include "ui/data/SymbolLook.h"
 
@@ -74,6 +75,16 @@ public:
     // Whether they have the titles on a line of their own, under the statuses. From there too.
     void setTitlesBelow(bool areBelow);
     bool areTitlesBelow() const { return m_titlesBelow; }
+    // Whether this program can show a session's page in a tab of the main window, when
+    // pageWanted() asks.
+    void setShowsPages(bool shows) { m_showsPages = shows; }
+    bool showsPages() const { return m_showsPages; }
+    // What this computer opens in place of the links to agents' apps. From there too.
+    void setLinkTemplates(const LinkTemplates &templates);
+    const LinkTemplates &linkTemplates() const { return m_linkTemplates; }
+    // Whether a middle click takes the account's custom link, where it has both. From there too.
+    void setMiddleClickCustom(bool isCustom) { m_middleClickCustom = isCustom; }
+    bool isMiddleClickCustom() const { return m_middleClickCustom; }
     // The colours of the groups, in every session list. From there too, and the lists change them.
     void setGroupColours(const GroupColours &colours);
     const GroupColours &groupColours() const { return m_groupColours; }
@@ -143,9 +154,12 @@ signals:
     void quickFilterChanged();
     void symbolLookChanged();
     void titlesBelowChanged();
+    void linkTemplatesChanged();
     void groupColoursChanged();
     void foldsBranchesChanged();
     void commandFailed(const QString &message);
+    // The user wants the page of a session in a tab of this program (web/SessionPages.h).
+    void pageWanted(const Session &session);
     // The user wants the terminal of a session in front (ui/sessions/TerminalShower.h).
     void terminalWanted(const QString &session);
     // That went wrong, or only in part.
@@ -176,6 +190,9 @@ private:
     SessionFilter m_quickFilter;
     SymbolLook m_symbolLook;
     bool m_titlesBelow = false;
+    bool m_showsPages = false;
+    LinkTemplates m_linkTemplates;
+    bool m_middleClickCustom = true;
     GroupColours m_groupColours;
     bool m_foldsBranches = false;
     Categories m_categories;

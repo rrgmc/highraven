@@ -24,6 +24,7 @@
 #include "ui/dashboard/DashboardsDialog.h"
 #include "ui/dashboard/DetachedWindow.h"
 #include "ui/dashboard/LayoutEditor.h"
+#include "ui/dashboard/PageTabs.h"
 #include "ui/dashboard/ToolRow.h"
 #include "ui/dashboard/UiState.h"
 #include "ui/data/CollectorData.h"
@@ -48,6 +49,7 @@
 #include <QPushButton>
 #include <QStackedWidget>
 #include <QTimer>
+#include <QToolBar>
 #include <QToolButton>
 #include <QVBoxLayout>
 
@@ -160,6 +162,8 @@ struct MainWindow::Private {
     };
     QList<Hidden> hidden;                // the other windows that hid with this one
     std::optional<HiddenPlace> hidPlace; // where this one hid to the tray
+    WId systemWindow = 0;                // the last one that Qt made for this
+    bool appHidden = false;              // with Cmd+H, on macOS
     bool pendingStart = false;           // started hidden, and not shown yet
     bool detachedPending = false;        // state.detached has not been opened yet
     bool ending = false;                 // closing a detached window does not put it back any more
@@ -167,10 +171,12 @@ struct MainWindow::Private {
     DashboardActions *actions = nullptr;
     DashboardTabBar *tabs = nullptr;
     QStackedWidget *stack = nullptr;
+    PageTabs *pageTabs = nullptr;
     QWidget *nothingOpen = nullptr;
     Banner *banner = nullptr;
     AppToolBar *appBar = nullptr;     // with a collector
     QAction *toolbarAction = nullptr; // View > Toolbar
+    QAction *onTopAction = nullptr;   // the main window's; null where no program can do it
     DashboardsDialog *list = nullptr; // while it is open
     QAction *closeTabAction = nullptr;
     QAction *detachAction = nullptr;
@@ -208,6 +214,12 @@ struct MainWindow::Private {
     void saveState();
     // The toolbar of every window.
     void showToolbar(bool visible);
+    // "Stay on Top" of the main window or a detached one, by its name in UiState.
+    QAction *stayOnTopAction(QWidget *window, const QString &name);
+    bool belongsOnTop(const QWidget *window) const;
+    void applyOnTop();
+    void lookIfInSight();
+    void renewWindow();
     QString settingsFile() const
     {
         return paths.dataFolder(App::Ui) + QStringLiteral("/config.json");
@@ -236,6 +248,8 @@ void MainWindow::Private::load()
         appBar->setVisible(state.toolbar);
         toolbarAction->setChecked(state.toolbar);
     }
+    if (onTopAction)
+        onTopAction->setChecked(state.onTop.contains(mainWindow));
     settings = UiSettings::load(settingsFile());
     if (services.data) {
         services.data->setGroupColours(settings.groupColours);
@@ -291,6 +305,8 @@ void MainWindow::Private::buildWindow()
         settingsAction->setIcon(icons::icon(icons::Icon::Settings));
         settingsAction->setIconVisibleInMenu(false);
         appBar->addCommand(settingsAction); // shown with the tray, as in the menu
+        if (onTopAction)
+            appBar->addCommand(onTopAction);
     }
     button(q->findChild<QAction *>(QStringLiteral("allDashboards")),
            QStringLiteral("dashboardsButton"), icons::Icon::Dashboards);
@@ -321,13 +337,24 @@ void MainWindow::Private::buildWindow()
     stack->addWidget(nothingOpen);
     q->setCentralWidget(central);
 
+    pageTabs = new PageTabs(tabs, stack, q);
+    connect(pageTabs, &PageTabs::frontWanted, q, &MainWindow::showInFront);
+    desktop::whenAppHides(q, [this](bool isHidden) {
+        appHidden = isHidden;
+        lookIfInSight();
+    });
+
     connect(tabs, &QTabBar::currentChanged, q, [this] { showCurrent(); });
     connect(tabs, &QTabBar::tabMoved, q, [this] {
         store.reorder(tabs->dashboards());
         saveSoon.start();
     });
-    connect(tabs, &QTabBar::tabCloseRequested, q,
-            [this](int index) { askToCloseTab(tabs->dashboardAt(index)); });
+    connect(tabs, &QTabBar::tabCloseRequested, q, [this](int index) {
+        if (const QString page = tabs->pageAt(index); !page.isEmpty())
+            pageTabs->close(page);
+        else
+            askToCloseTab(tabs->dashboardAt(index));
+    });
     connect(tabs, &DashboardTabBar::newRequested, q, &MainWindow::newDashboard);
     connect(tabs, &DashboardTabBar::newStandardRequested, q, &MainWindow::newStandardDashboard);
     connect(tabs, &DashboardTabBar::listRequested, q, &MainWindow::showDashboards);
@@ -367,7 +394,7 @@ void MainWindow::Private::buildMenus()
     file->addAction(actions->exportFile());
     file->addSeparator();
     closeTabAction = action(MainWindow::tr("Close Tab"), QKeySequence::Close,
-                            [this] { askToCloseTab(q->current()); });
+                            [this] { emit tabs->tabCloseRequested(tabs->currentIndex()); });
     closeTabAction->setObjectName(QStringLiteral("closeTab"));
     file->addAction(closeTabAction);
     // Shown by useTray().
@@ -402,9 +429,9 @@ void MainWindow::Private::buildMenus()
             tabs->setCurrentIndex((tabs->currentIndex() + by + tabs->count()) % tabs->count());
     };
     nextAction =
-        action(MainWindow::tr("Next Dashboard"), Qt::CTRL | Qt::Key_PageDown, [step] { step(1); });
-    previousAction = action(MainWindow::tr("Previous Dashboard"), Qt::CTRL | Qt::Key_PageUp,
-                            [step] { step(-1); });
+        action(MainWindow::tr("Next Tab"), Qt::CTRL | Qt::Key_PageDown, [step] { step(1); });
+    previousAction =
+        action(MainWindow::tr("Previous Tab"), Qt::CTRL | Qt::Key_PageUp, [step] { step(-1); });
     dashboard->addAction(nextAction);
     dashboard->addAction(previousAction);
     QAction *all = action(MainWindow::tr("All Dashboards..."), Qt::CTRL | Qt::Key_D,
@@ -432,6 +459,10 @@ void MainWindow::Private::buildMenus()
         view->addAction(toolbarAction);
         view->addAction(appBar->searchAction());
         view->addSeparator();
+    }
+    if (desktop::canStayOnTop()) {
+        onTopAction = stayOnTopAction(q, mainWindow);
+        view->addAction(onTopAction);
     }
     view->addAction(action(MainWindow::tr("Full Screen"), QKeySequence::FullScreen,
                            [this] { q->setWindowState(q->windowState() ^ Qt::WindowFullScreen); }));
@@ -466,7 +497,7 @@ int MainWindow::Private::addTab(const QString &id)
     if (const int index = tabs->indexOf(id); index >= 0)
         return index;
     int index = 0;
-    while (index < tabs->count()) {
+    while (index < tabs->count() && tabs->pageAt(index).isEmpty()) {
         const Dashboard *other = store.find(tabs->dashboardAt(index));
         if (other && other->order > dashboard->order)
             break;
@@ -489,6 +520,53 @@ void MainWindow::Private::showToolbar(bool visible)
     saveSoon.start();
 }
 
+QAction *MainWindow::Private::stayOnTopAction(QWidget *window, const QString &name)
+{
+    auto *action =
+        new QAction(icons::icon(icons::Icon::Pin), MainWindow::tr("Stay on Top"), window);
+    action->setObjectName(QStringLiteral("stayOnTop"));
+    action->setIconVisibleInMenu(false);
+    action->setToolTip(MainWindow::tr("Keep this window above those of the other programs"));
+    action->setCheckable(true);
+    action->setChecked(state.onTop.contains(name));
+    connect(action, &QAction::triggered, q, [this, name](bool isOn) {
+        state.onTop.removeAll(name);
+        if (isOn)
+            state.onTop << name;
+        applyOnTop();
+        saveSoon.start();
+    });
+    return action;
+}
+
+// A dialog goes with its window. A window without one, such as the details of a session, goes with
+// any that stays on top: it would open under that one.
+bool MainWindow::Private::belongsOnTop(const QWidget *window) const
+{
+    if (window == q)
+        return state.onTop.contains(mainWindow);
+    for (const auto &[id, detached] : windows) {
+        if (window == detached.window)
+            return state.onTop.contains(windowOf(id));
+    }
+    if (const QWidget *parent = window->parentWidget())
+        return belongsOnTop(parent->window());
+    return (q->isVisible() && state.onTop.contains(mainWindow)) ||
+           std::ranges::any_of(windows, [this](const auto &each) {
+               return each.second.window->isVisible() && state.onTop.contains(windowOf(each.first));
+           });
+}
+
+void MainWindow::Private::applyOnTop()
+{
+    const QWidgetList all = QApplication::topLevelWidgets();
+    for (QWidget *window : all) {
+        const Qt::WindowType type = window->windowType();
+        if (window->isVisible() && (type == Qt::Window || type == Qt::Dialog))
+            desktop::setStaysOnTop(window, belongsOnTop(window));
+    }
+}
+
 // Makes the page of a tab when it is first shown.
 void MainWindow::Private::showCurrent()
 {
@@ -500,9 +578,11 @@ void MainWindow::Private::showCurrent()
     if (!id.isEmpty()) {
         page = pageOf(id);
     }
-    stack->setCurrentWidget(page ? static_cast<QWidget *>(page) : nothingOpen);
+    QWidget *shownPage = page ? page : pageTabs->page(pageTabs->current());
+    stack->setCurrentWidget(shownPage ? shownPage : nothingOpen);
     actions->setPage(page);
-    closeTabAction->setEnabled(page);
+    pageTabs->look();
+    closeTabAction->setEnabled(shownPage);
     detachAction->setEnabled(page);
     nextAction->setEnabled(tabs->count() > 1);
     previousAction->setEnabled(tabs->count() > 1);
@@ -583,7 +663,8 @@ void MainWindow::Private::saveState()
 {
     saveSoon.stop();
     state.open = tabs->dashboards();
-    state.current = q->current();
+    // The pages do not come back at the next start, so a dashboard is what it starts with.
+    state.current = tabs->currentIndex() < 0 ? QString() : pageTabs->lastDashboard();
     if (!detachedPending)
         state.detached = q->detached();
     QString error;
@@ -675,6 +756,7 @@ MainWindow::MainWindow(const AppPaths &paths, const PanelRegistry &registry, Col
 
 MainWindow::~MainWindow()
 {
+    qApp->removeEventFilter(this); // the windows below hide as they go
     // The pages use the store and the editor, and the children of this window outlive both.
     for (const auto &[id, detached] : d->windows)
         delete detached.window;
@@ -725,7 +807,10 @@ void MainWindow::useTray(TrayPlace place, std::unique_ptr<GlobalHotkey> key,
     if (d->services.data) {
         d->services.data->setSymbolLook(d->settings.symbols);
         d->services.data->setTitlesBelow(d->settings.titlesBelow);
+        d->services.data->setLinkTemplates(d->settings.linkTemplates);
+        d->services.data->setMiddleClickCustom(d->settings.middleClickCustom);
     }
+    d->pageTabs->setLimits(d->settings.pages);
     if (d->services.data && desktop::macLook()) {
         d->dock = new DockCounter(*d->services.data, this);
         connect(d->dock, &DockCounter::changed, this, &desktop::setDockCounts);
@@ -936,6 +1021,8 @@ void MainWindow::detach(const QString &id)
         bar->setVisible(d->state.toolbar);
         connect(bar, &AppToolBar::showRequested, this, [this] { d->showToolbar(true); });
     }
+    if (desktop::canStayOnTop())
+        window->addStayOnTop(d->stayOnTopAction(window, windowOf(id)));
     Private::Detached &detached = d->windows[id];
     detached = {window, d->keep(window, windowOf(id))};
     connect(window, &DetachedWindow::duplicateRequested, this, [this](const QString &original) {
@@ -996,7 +1083,7 @@ void MainWindow::showSettings()
                      : std::nullopt;
     SettingsDialog dialog(
         d->settings, wasAtSignIn, d->tray->isPossible(), d->notices,
-        d->dock ? d->services.data : nullptr,
+        d->dock ? d->services.data : nullptr, d->services.data && d->services.data->showsPages(),
         [this, wasAtSignIn](const UiSettings &settings, bool startAtSignIn) {
             if (const QString problem = d->tray->apply(settings); !problem.isEmpty())
                 return problem;
@@ -1009,11 +1096,14 @@ void MainWindow::showSettings()
                 }
             }
             d->settings = settings;
+            d->pageTabs->setLimits(settings.pages);
             if (d->services.data) // the lists set them
                 d->settings.groupColours = d->services.data->groupColours();
             if (d->services.data) {
                 d->services.data->setSymbolLook(settings.symbols);
                 d->services.data->setTitlesBelow(settings.titlesBelow);
+                d->services.data->setLinkTemplates(settings.linkTemplates);
+                d->services.data->setMiddleClickCustom(settings.middleClickCustom);
             }
             if (d->dock)
                 d->dock->setCounts(settings.dock);
@@ -1023,7 +1113,14 @@ void MainWindow::showSettings()
                        : tr("The settings could not be saved: %1").arg(error);
         },
         this);
+    if (d->services.data)
+        dialog.addAppLinks(*d->services.data);
     dialog.exec();
+}
+
+PageTabs &MainWindow::pageTabs() const
+{
+    return *d->pageTabs;
 }
 
 bool MainWindow::checksForUpdates() const
@@ -1049,9 +1146,58 @@ QStringList MainWindow::detached() const
     return ids;
 }
 
+void MainWindow::Private::lookIfInSight()
+{
+    pageTabs->setInSight(q->isVisible() && !q->isMinimized() && !appHidden);
+}
+
+void MainWindow::showEvent(QShowEvent *event)
+{
+    QMainWindow::showEvent(event);
+    d->lookIfInSight();
+}
+
+void MainWindow::hideEvent(QHideEvent *event)
+{
+    QMainWindow::hideEvent(event);
+    d->lookIfInSight();
+}
+
+// Qt makes the system's window anew for the first web page (docs/platforms.md, "Qt WebEngine"),
+// without what was set on the old one.
+void MainWindow::Private::renewWindow()
+{
+    desktop::renew(q);
+    if (!desktop::macLook())
+        return;
+    // Qt tells the system that the toolbars are one area with the title bar when that changes, and
+    // which part of it a toolbar has when it shows.
+    q->setUnifiedTitleAndToolBarOnMac(false);
+    q->setUnifiedTitleAndToolBarOnMac(true);
+    const auto bars = q->findChildren<QToolBar *>(Qt::FindDirectChildrenOnly);
+    for (QToolBar *bar : bars) {
+        if (!bar->isHidden()) {
+            bar->hide();
+            bar->show();
+        }
+    }
+}
+
+bool MainWindow::event(QEvent *event)
+{
+    if (event->type() == QEvent::WinIdChange && internalWinId()) {
+        const WId before = std::exchange(d->systemWindow, internalWinId());
+        if (before && before != d->systemWindow) // later, once it is shown
+            QTimer::singleShot(0, this, [this] { d->renewWindow(); });
+    }
+    return QMainWindow::event(event);
+}
+
 void MainWindow::changeEvent(QEvent *event)
 {
     QMainWindow::changeEvent(event);
+    if (event->type() == QEvent::WindowStateChange)
+        d->lookIfInSight();
     if (event->type() != QEvent::WindowStateChange || !isMinimized() ||
         !d->settings.minimiseToTray || desktop::tellsBeforeMinimising())
         return;
@@ -1100,6 +1246,11 @@ bool MainWindow::eventFilter(QObject *watched, QEvent *event)
         save();
         d->ending = true;
     }
+    // Any window that comes or goes: it, or the ones without a window of their own, may change.
+    if ((event->type() == QEvent::Show || event->type() == QEvent::Hide) && !event->spontaneous() &&
+        !d->state.onTop.isEmpty() && watched->isWidgetType() &&
+        static_cast<QWidget *>(watched)->isWindow())
+        d->applyOnTop();
     return QMainWindow::eventFilter(watched, event);
 }
 

@@ -6,6 +6,7 @@ import com.rangelreale.highraven.FakeStream
 import com.rangelreale.highraven.LIMIT
 import com.rangelreale.highraven.connection.NewlyPaired
 import com.rangelreale.highraven.connection.Token
+import com.rangelreale.highraven.meaning.Waiting
 import com.rangelreale.highraven.store.CollectorList
 import com.rangelreale.highraven.store.Ended
 import com.rangelreale.highraven.store.MemoryKeys
@@ -53,6 +54,7 @@ class NoticeWatchTest {
     private val list by lazy { CollectorList(File(folder.root, "collectors.json"), TokenSeal(MemoryKeys())) }
     private val memory by lazy { NoticeMemory(File(folder.root, "notices.json")) }
     private val shown = CopyOnWriteArrayList<Long>()
+    private val settled = CopyOnWriteArrayList<String>()
     private val network = MutableSharedFlow<Unit>(extraBufferCapacity = 8)
     private val power = FakePower()
 
@@ -98,7 +100,8 @@ class NoticeWatchTest {
     private fun watch(firstWait: Duration = 10.milliseconds, lastWait: Duration = 40.milliseconds, grace: Duration = 50.milliseconds): NoticeWatch {
         val begin = System.nanoTime()
         val watch = NoticeWatch(
-            list, memory, NoticeDesk(memory) { _, notice -> shown += notice.id }, network, { hasNetwork }, { mayReach }, power,
+            list, memory, NoticeDesk(memory) { _, notice -> shown += notice.id },
+            { from, waiting -> settled += "${from.text.take(4)}: ${waiting.needInput}" }, network, { hasNetwork }, { mayReach }, power,
             NoticeWatch.Timing(firstWait = firstWait, lastWait = lastWait, grace = grace),
             clock = { Instant.now() + slept.get().toJavaDuration() },
             elapsed = { (System.nanoTime() - begin).milliseconds / 1_000_000 + slept.get() },
@@ -136,6 +139,28 @@ class NoticeWatchTest {
         assertEquals(listOf("only=notices"), collector.streamQueries.toList())
         assertEquals(listOf(null), collector.lastEventIds.toList()) // nothing old at the first connection
         assertEquals(listOf("GET /stream"), collector.asked.toList()) // no sessions, and it does not count as following
+    }
+
+    @Test
+    fun knowsWhoWaitsUntilAnotherCollectorIsShown() = test {
+        pair()
+        val watch = watch()
+        val stream = connected(watch)
+        assertEquals(null, watch.waiting.value) // an older collector never says it
+        stream.event("waiting", """{"sessions": ["claude:1", "claude:2"], "meanwhile": ["claude:3"]}""")
+        val heard = NoticeWatch.Heard(collector.fingerprint, Waiting(setOf("claude:1", "claude:2"), setOf("claude:3")))
+        watch.waiting.waitFor { it == heard }
+        assertEquals(listOf("${collector.fingerprint.text.take(4)}: [claude:1, claude:2]"), settled.toList())
+        waitUntil("the device may sleep again") { !power.isAwake }
+
+        // It stays while nobody answers, as nothing says that it is over.
+        stream.end()
+        connected(watch)
+        assertEquals(heard, watch.waiting.value)
+        val office = FakeCollector().also { closing += it }
+        pair(office)
+        list.show(office.fingerprint)
+        watch.waiting.waitFor { it == null }
     }
 
     @Test

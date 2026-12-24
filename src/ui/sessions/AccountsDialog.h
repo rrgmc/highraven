@@ -26,6 +26,9 @@ class AccountsDialog : public QDialog
 public:
     explicit AccountsDialog(CollectorData &collector, QWidget *parent = nullptr);
 
+    // Where it is signed in: "laptop: ~/.claude-work", and the next.
+    static QString placesOf(const Account &account, const QString &between);
+
     // Also for pictures.
     void showAccounts(const QList<Account> &accounts);
 

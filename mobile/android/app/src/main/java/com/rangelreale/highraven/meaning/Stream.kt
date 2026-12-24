@@ -18,11 +18,24 @@ sealed interface StreamEvent {
     data object ForgeAccessChanged : StreamEvent
     data class Noticed(val notice: Notice) : StreamEvent
 
+    /**
+     * The sessions that wait for me now, by their IDs. Only on a stream of the notices alone, which
+     * shows no sessions.
+     */
+    data class WaitingChanged(val waiting: Waiting) : StreamEvent
+
     /** This device has to be paired again: never try again with this token. */
     data object Removed : StreamEvent
 
     /** Another collector took this one's place: pair with it, and never try again with this token. */
     data class Moved(val primary: NamedCollector?) : StreamEvent
+}
+
+/** [needInput] are those that need input. Those [meanwhile] asked something, and go on without the answer for now. */
+data class Waiting(val needInput: Set<String>, val meanwhile: Set<String> = emptySet()) {
+    companion object {
+        fun fromJson(json: JsonObject) = Waiting(json.texts("sessions").toSet(), json.texts("meanwhile").toSet())
+    }
 }
 
 /** Null for an event that is not for a viewer, that only a newer version knows, or that makes no sense. */
@@ -37,6 +50,7 @@ fun streamEventOf(event: String, data: String): StreamEvent? {
         "forges" -> read(::forgeTroublesFrom)?.let(StreamEvent::ForgeTroublesChanged)
         "forge_access" -> StreamEvent.ForgeAccessChanged
         "notice" -> read(Notice::fromJson)?.let(StreamEvent::Noticed)
+        "waiting" -> read(Waiting::fromJson)?.let(StreamEvent::WaitingChanged)
         "removed" -> StreamEvent.Removed
         "moved" -> StreamEvent.Moved(read { NamedCollector.fromJson(it.obj("primary")) })
         else -> null

@@ -518,6 +518,17 @@ private slots:
         UrlSink sink;
         open->click();
         QCOMPARE(sink.opened, QUrl(turn.open->web));
+        // Without another way to open it, there is no menu beside the button.
+        QVERIFY(!open->menu());
+        live->data().setShowsPages(true);
+        emit live->data().looksChanged(); // so that it is shown again
+        QVERIFY(open->menu());
+        auto *here = details->findChild<QAction *>("openHere");
+        QVERIFY(here && here->isVisible());
+        QVERIFY(!details->findChild<QAction *>("openPage")->isVisible());
+        QSignalSpy pageWanted(&live->data(), &CollectorData::pageWanted);
+        here->trigger();
+        QCOMPARE(pageWanted.size(), 1);
 
         // The terminal of a session that has one, and what went wrong with it.
         auto *terminal = details->findChild<QToolButton *>("terminalButton");
@@ -946,6 +957,9 @@ private slots:
             auto *row = top->window()->findChild<QToolBar *>("toolRow");
             QVERIFY(row && row->isVisible());
             QTRY_VERIFY(top->geometry().bottom() < row->geometry().top());
+            auto *onTop = top->window()->findChild<QAction *>("stayOnTop");
+            QCOMPARE(onTop != nullptr, desktop::canStayOnTop());
+            QVERIFY(!onTop || top->actions().contains(onTop));
         }
 
         other->searchField()->setText("quetzal");

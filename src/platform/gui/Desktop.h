@@ -39,6 +39,17 @@ void bringToCurrentDesktop(QWidget *window);
 // same before and after. Elsewhere nothing.
 void followToCurrentSpace(QWidget *window);
 
+// Keeps a window above those of the other programs, or lets it go under them again. It is not
+// hidden for that, as it would be by a change of its Qt::WindowFlags on Windows and macOS. For a
+// window that has its native one: from its Show event on.
+void setStaysOnTop(QWidget *window, bool isOnTop);
+// Its part for each system, which only it calls.
+void changeStaysOnTop(QWidget *window, bool isOnTop);
+// What setStaysOnTop() was asked for last.
+bool staysOnTop(const QWidget *window);
+// Whether this desktop lets a program do that. Wayland does not.
+bool canStayOnTop();
+
 // Whether the user works in a window of this program. Windows is asked itself: Qt can be late to
 // notice that another program took over.
 bool isInFront();
@@ -60,6 +71,14 @@ void setInDock(bool isThere);
 // macOS: a number at each upper corner of the app's icon in the Dock, blue at the left and red at
 // the right; none for 0. Elsewhere nothing.
 void setDockCounts(int left, int right);
+
+// After Qt made the system's window of `window` anew (QEvent::WinIdChange): sets again what the
+// functions here had set on the old one.
+void renew(QWidget *window);
+
+// macOS: calls `changed` when the user hides the app, as with Cmd+H, and when it comes back, until
+// `context` is gone. Qt does not tell it (docs/platforms.md). Elsewhere there is no such thing.
+void whenAppHides(QObject *context, std::function<void(bool isHidden)> changed);
 
 // macOS: calls `show` when the app is opened again while it runs, from the Finder or the Dock. No
 // second process starts there that could ask for the window. Once, before the event loop starts.

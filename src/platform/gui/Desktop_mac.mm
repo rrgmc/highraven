@@ -37,6 +37,60 @@
 
 @end
 
+// Keeps the level of the windows that stay on top. Qt sets the usual one again whenever it sets a
+// window's flags, which it also does after a layout of the toolbars (docs/platforms.md, "macOS: a
+// window that stays on top"). So this follows the level itself, whatever changes it.
+@interface HighravenLevelKeeper : NSObject
+- (void)keep:(NSWindow *)window;
+- (void)letGo:(NSWindow *)window;
+@end
+
+@implementation HighravenLevelKeeper {
+    NSHashTable<NSWindow *> *_windows; // weak, so closed ones drop out
+}
+
+- (instancetype)init
+{
+    if ((self = [super init]))
+        _windows = [NSHashTable weakObjectsHashTable];
+    return self;
+}
+
+- (void)keep:(NSWindow *)window
+{
+    if (![_windows containsObject:window]) {
+        [_windows addObject:window];
+        [window addObserver:self forKeyPath:@"level" options:0 context:nil];
+    }
+    window.level = NSFloatingWindowLevel;
+}
+
+- (void)letGo:(NSWindow *)window
+{
+    if ([_windows containsObject:window]) {
+        [window removeObserver:self forKeyPath:@"level"];
+        [_windows removeObject:window];
+    }
+    window.level = NSNormalWindowLevel;
+}
+
+- (void)observeValueForKeyPath:(NSString *)path
+                      ofObject:(id)object
+                        change:(NSDictionary<NSKeyValueChangeKey, id> *)change
+                       context:(void *)context
+{
+    Q_UNUSED(path);
+    Q_UNUSED(change);
+    Q_UNUSED(context);
+    NSWindow *window = object;
+    // A higher level is that of a modal dialog, which lower() sees to. In full screen the level is
+    // the system's, and keepOnTop() sets it afterwards.
+    if (window.level < NSFloatingWindowLevel && !(window.styleMask & NSWindowStyleMaskFullScreen))
+        window.level = NSFloatingWindowLevel;
+}
+
+@end
+
 namespace
 {
 
@@ -152,11 +206,12 @@ NSWindow *nativeWindow(QWidget *widget)
 }
 
 // AppKit puts the window of a modal session at the modal panel level, above every other app's
-// windows, including the Screenshot controls.
+// windows, including the Screenshot controls. It belongs at the level of its owner, which is a
+// higher one while that stays on top (setStaysOnTop()).
 void lower(NSWindow *window)
 {
     if (window.visible && window.level == NSModalPanelWindowLevel)
-        window.level = NSNormalWindowLevel;
+        window.level = window.parentWindow ? window.parentWindow.level : NSNormalWindowLevel;
 }
 
 void attach(QDialog *dialog)
@@ -165,13 +220,13 @@ void attach(QDialog *dialog)
     if (!window)
         return;
     [dialogWindows() addObject:window];
-    lower(window);
     // As a child window it stays directly above its owner and comes forward with it, without
     // the raised level. A dialog of a dialog attaches to that dialog.
     QWidget *owner = dialog->parentWidget() ? dialog->parentWidget()->window() : nullptr;
     NSWindow *ownerWindow = owner && owner->isVisible() ? nativeWindow(owner) : nil;
     if (ownerWindow && ownerWindow != window && window.parentWindow != ownerWindow)
         [ownerWindow addChildWindow:window ordered:NSWindowAbove];
+    lower(window);
 }
 
 void detach(QDialog *dialog)
@@ -183,6 +238,43 @@ void detach(QDialog *dialog)
         [window.parentWindow removeChildWindow:window];
     [dialogWindows() removeObject:window];
 }
+
+HighravenLevelKeeper *levelKeeper()
+{
+    static HighravenLevelKeeper *keeper = [[HighravenLevelKeeper alloc] init];
+    return keeper;
+}
+
+// Sets the level of each window that belongs on top again, once the system is done with what it
+// does: after full screen, and when a window shows, which can have a new native one then.
+void keepOnTop()
+{
+    dispatch_async(dispatch_get_main_queue(), ^{
+        const QWidgetList all = QApplication::topLevelWidgets();
+        for (QWidget *window : all) {
+            if (window->isVisible() && !window->isFullScreen() &&
+                highraven::desktop::staysOnTop(window))
+                highraven::desktop::changeStaysOnTop(window, true);
+        }
+    });
+}
+
+class ShowFilter : public QObject
+{
+public:
+    using QObject::QObject;
+
+protected:
+    bool eventFilter(QObject *watched, QEvent *event) override
+    {
+        if (event->type() == QEvent::Show) {
+            auto *window = qobject_cast<QWidget *>(watched);
+            if (window && window->isWindow() && highraven::desktop::staysOnTop(window))
+                keepOnTop();
+        }
+        return false;
+    }
+};
 
 // Attaches each modal dialog once its native window is on screen, and detaches it when it
 // hides. Qt makes the native window while showing, so the attachment waits for the event loop.
@@ -240,6 +332,24 @@ void bringToCurrentDesktop(QWidget *window)
     [native makeKeyAndOrderFront:nil];
 }
 
+void changeStaysOnTop(QWidget *window, bool isOnTop)
+{
+    // Not with Qt::WindowStaysOnTopHint: Qt puts such a window at the level of modal panels, above
+    // the Screenshot controls too.
+    NSWindow *native = nativeWindow(window);
+    if (!native)
+        return;
+    if (isOnTop)
+        [levelKeeper() keep:native];
+    else
+        [levelKeeper() letGo:native];
+}
+
+bool canStayOnTop()
+{
+    return true;
+}
+
 bool isInFront()
 {
     return QApplication::activeWindow() != nullptr;
@@ -270,6 +380,26 @@ void setDockCounts(int left, int right)
     leftCount = left;
     rightCount = right;
     applyDockCounts();
+}
+
+void whenAppHides(QObject *context, std::function<void(bool isHidden)> changed)
+{
+    NSNotificationCenter *center = NSNotificationCenter.defaultCenter;
+    const auto follow = [&](NSNotificationName name, bool isHidden) {
+        // Its own copy: a block keeps what is captured here by reference as a reference.
+        const std::function<void(bool)> tell = changed;
+        const id observer = [center addObserverForName:name
+                                                object:nil
+                                                 queue:nil
+                                            usingBlock:^(NSNotification *) {
+                                                tell(isHidden);
+                                            }];
+        QObject::connect(context, &QObject::destroyed, [observer] {
+            [NSNotificationCenter.defaultCenter removeObserver:observer];
+        });
+    };
+    follow(NSApplicationDidHideNotification, true);
+    follow(NSApplicationDidUnhideNotification, false);
 }
 
 void whenReopened(std::function<void()> show)
@@ -343,6 +473,13 @@ bool hasProgramFor(const QString &scheme)
 void install()
 {
     qApp->installEventFilter(new DialogFilter(qApp));
+    qApp->installEventFilter(new ShowFilter(qApp));
+    [NSNotificationCenter.defaultCenter addObserverForName:NSWindowDidExitFullScreenNotification
+                                                    object:nil
+                                                     queue:nil
+                                                usingBlock:^(NSNotification *) {
+                                                    keepOnTop();
+                                                }];
     // AppKit raises the window of a modal session again when the session starts and when the
     // app activates or deactivates, so lower the dialogs after each of those.
     for (NSNotificationName name in @[

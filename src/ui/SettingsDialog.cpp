@@ -4,6 +4,7 @@
 #include "notices/Notices.h"
 #include "platform/gui/Desktop.h"
 #include "secure/ShownName.h"
+#include "ui/AppLinksPage.h"
 #include "ui/data/Texts.h"
 #include "ui/sessions/FilterDialog.h"
 
@@ -13,6 +14,9 @@
 #include <QLabel>
 #include <QLineEdit>
 #include <QPushButton>
+#include <QSpinBox>
+
+#include <chrono>
 
 namespace highraven
 {
@@ -42,8 +46,14 @@ QStringList separated(const QString &text)
 
 SettingsDialog::SettingsDialog(const UiSettings &settings, std::optional<bool> startAtSignIn,
                                bool hasTray, Notices *notices, const CollectorData *inDock,
-                               Apply apply, QWidget *parent)
-    : PagedDialog(parent), m_notices(notices), m_apply(std::move(apply)), m_dock(settings.dock)
+                               bool hasPages, Apply apply, QWidget *parent)
+    : PagedDialog(parent),
+      m_notices(notices),
+      m_apply(std::move(apply)),
+      m_dock(settings.dock),
+      m_pages(settings.pages),
+      m_linkTemplates(settings.linkTemplates),
+      m_isMiddleClickCustom(settings.middleClickCustom)
 {
     setObjectName(u"settingsDialog"_s);
     setWindowTitle(tr("Settings"));
@@ -52,6 +62,8 @@ SettingsDialog::SettingsDialog(const UiSettings &settings, std::optional<bool> s
         addNotifications();
     if (inDock)
         addDock(*inDock);
+    if (hasPages)
+        addPages();
     resize(560, 340);
 }
 
@@ -189,6 +201,50 @@ void SettingsDialog::addNotifications()
     update();
 }
 
+void SettingsDialog::addPages()
+{
+    QFormLayout *form = addForm(
+        u"pages"_s, tr("Session Pages"),
+        tr("A loaded page can hold a few hundred MB of memory. One that is not loaded keeps its "
+           "tab, and loads again when you go to it. Text that you typed there and did not send is "
+           "lost."));
+    QWidget *page = form->parentWidget();
+    m_pagesLoaded = new QSpinBox(page);
+    m_pagesLoaded->setObjectName(u"pagesLoaded"_s);
+    m_pagesLoaded->setRange(1, 50);
+    m_pagesLoaded->setValue(m_pages.loaded);
+    m_pagesLoaded->setToolTip(tr("With more, the one that you have not looked at for longest is "
+                                 "unloaded."));
+    form->addRow(tr("Pages to keep &loaded:"), m_pagesLoaded);
+    m_unloadPagesAfter = new QSpinBox(page);
+    m_unloadPagesAfter->setObjectName(u"unloadPagesAfter"_s);
+    m_unloadPagesAfter->setRange(0, 240);
+    m_unloadPagesAfter->setSuffix(tr(" min"));
+    m_unloadPagesAfter->setSpecialValueText(tr("Never"));
+    m_unloadPagesAfter->setValue(
+        int(std::chrono::duration_cast<std::chrono::minutes>(m_pages.unloadAfter).count()));
+    m_unloadPagesAfter->setToolTip(tr("While the window is minimised or hidden."));
+    form->addRow(tr("&Unload them all when hidden for:"), m_unloadPagesAfter);
+}
+
+void SettingsDialog::addAppLinks(CollectorData &collector)
+{
+    QFormLayout *form = addForm(
+        u"appLinks"_s, tr("App Links"),
+        tr("A session can be opened in its agent's app, such as Claude. When a program on this "
+           "computer keeps several accounts of that app, High Raven can give it the link. Say for "
+           "each account what to open, with {link} where the link goes. Without an address, or "
+           "without that program, the app gets the link itself."));
+    m_appLinks = new AppLinksPage(collector, m_linkTemplates, form->parentWidget());
+    form->addRow(m_appLinks);
+    m_middleClick = new QCheckBox(tr("A &middle click opens the custom link"), m_appLinks);
+    m_middleClick->setObjectName(u"middleClickCustom"_s);
+    m_middleClick->setChecked(m_isMiddleClickCustom);
+    m_middleClick->setToolTip(tr("Otherwise it opens the default one. The key for the next session "
+                                 "does the same. The menu of a session has both."));
+    form->addRow(m_middleClick);
+}
+
 void SettingsDialog::addDock(const CollectorData &board)
 {
     QFormLayout *form =
@@ -240,6 +296,17 @@ void SettingsDialog::addDockCount(QFormLayout *form, const CollectorData &board,
 
 QString SettingsDialog::apply()
 {
+    if (m_pagesLoaded) {
+        m_pages = {m_pagesLoaded->value(), std::chrono::minutes(m_unloadPagesAfter->value())};
+    }
+    if (m_appLinks) {
+        if (const QString problem = m_appLinks->problem(); !problem.isEmpty()) {
+            showPage(u"appLinks"_s);
+            return problem;
+        }
+        m_linkTemplates = m_appLinks->templates();
+        m_isMiddleClickCustom = m_middleClick->isChecked();
+    }
     const QString problem = m_apply({.closeToTray = m_close->isChecked(),
                                      .minimiseToTray = m_minimise->isChecked(),
                                      .globalKey = m_key->keySequence(),
@@ -249,7 +316,10 @@ QString SettingsDialog::apply()
                                      .titlesBelow = m_titlesBelow->isChecked(),
                                      .dock = m_dock,
                                      .checkForUpdates = m_checkForUpdates->isChecked(),
-                                     .confirmCloseTab = m_confirmCloseTab->isChecked()},
+                                     .confirmCloseTab = m_confirmCloseTab->isChecked(),
+                                     .pages = m_pages,
+                                     .linkTemplates = m_linkTemplates,
+                                     .middleClickCustom = m_isMiddleClickCustom},
                                     m_startAtSignIn->isChecked());
     if (!problem.isEmpty()) {
         showPage(u"general"_s);

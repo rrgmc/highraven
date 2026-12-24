@@ -1,6 +1,7 @@
 #include "FakePanels.h"
 #include "RealPanels.h"
 #include "dialogs/TabList.h"
+#include "platform/gui/Desktop.h"
 #include "support/Wait.h"
 #include "ui/Banner.h"
 #include "ui/MainWindow.h"
@@ -11,6 +12,7 @@
 #include "ui/dashboard/DashboardTabBar.h"
 #include "ui/dashboard/DashboardsDialog.h"
 #include "ui/dashboard/DetachedWindow.h"
+#include "ui/dashboard/PageTabs.h"
 #include "ui/layout/CellFrame.h"
 #include "ui/layout/DragMime.h"
 #include "ui/layout/LayoutView.h"
@@ -19,6 +21,7 @@
 #include <QAction>
 #include <QCheckBox>
 #include <QContextMenuEvent>
+#include <QDialog>
 #include <QDir>
 #include <QDragEnterEvent>
 #include <QListWidget>
@@ -75,6 +78,59 @@ private slots:
         start();
         QCOMPARE(window->openTabs(), ids);
         QCOMPARE(window->store().dashboards().size(), std::size_t(1));
+    }
+
+    void pagesComeAfterTheDashboards()
+    {
+        start();
+        window->newDashboard();
+        const QStringList dashboards = window->openTabs();
+        window->openDashboard(dashboards.first());
+        PageTabs &pages = window->pageTabs();
+
+        QWidget *page = openPage("a", "Fix R&D");
+        QCOMPARE(tabBar()->count(), 3);
+        QCOMPARE(tabBar()->currentIndex(), 2);
+        QCOMPARE(tabBar()->tabText(2), QStringLiteral("Fix R&&D"));
+        QVERIFY(page->isVisible());
+        QCOMPARE(window->current(), QString());
+        QCOMPARE(window->openTabs(), dashboards);
+        QVERIFY(!window->findChild<QToolButton *>("editButton")->isEnabled());
+        page->setWindowTitle("Done");
+        QCOMPARE(tabBar()->tabText(2), QStringLiteral("Done"));
+        openPage("b", "Other");
+
+        // A new dashboard goes left of them, and one that is dragged past them comes back.
+        window->newDashboard();
+        const QString third = window->current();
+        QCOMPARE(tabBar()->indexOf(third), 2);
+        tabBar()->moveTab(2, 4);
+        QTest::mouseClick(tabBar(), Qt::LeftButton, {}, tabBar()->tabRect(0).center());
+        QCOMPARE(tabBar()->indexOf(third), 2);
+        QCOMPARE(pages.ids(), (QStringList{"a", "b"}));
+        QCOMPARE(window->store().dashboards().size(), std::size_t(3));
+
+        // The command closes the page without a question: the next is shown, then the one before.
+        openPage("c", "Last");
+        QVERIFY(pages.show("b"));
+        window->findChild<QAction *>("closeTab")->trigger();
+        QCOMPARE(pages.current(), QStringLiteral("c"));
+        window->findChild<QAction *>("closeTab")->trigger();
+        QCOMPARE(pages.current(), QStringLiteral("a"));
+        // After the last one, the dashboard that was shown before.
+        window->openDashboard(dashboards.first());
+        QVERIFY(pages.show("a"));
+        const QPointer<QWidget> gone = page;
+        window->findChild<QAction *>("closeTab")->trigger();
+        QCOMPARE(window->current(), dashboards.first());
+        QTRY_VERIFY(!gone);
+        QVERIFY(!pages.show("a"));
+
+        // The next start has the dashboard, and no page.
+        openPage("d", "Again");
+        start();
+        QCOMPARE(window->current(), dashboards.first());
+        QVERIFY(window->pageTabs().ids().isEmpty());
     }
 
     void tabs()
@@ -394,6 +450,57 @@ private slots:
         QTRY_VERIFY(!guard);
     }
 
+    // Each window has its own, which it keeps. What has no window of its own goes with any of them.
+    void stayingOnTop()
+    {
+        if (!desktop::canStayOnTop())
+            QSKIP("This desktop does not let a program do that");
+        start();
+        const QString id = window->store().add(named("Beside", panelCell("a")));
+        window->detach(id);
+        DetachedWindow *other = detachedWindow();
+        const auto pin = [](const QWidget *of) {
+            return of->findChild<QAction *>("stayOnTop", Qt::FindDirectChildrenOnly);
+        };
+        QVERIFY(pin(window.get()) && pin(other));
+        QVERIFY(!desktop::staysOnTop(window.get()) && !desktop::staysOnTop(other));
+
+        QWidget details;
+        details.show();
+        auto dialog = std::make_unique<QDialog>(window.get());
+        dialog->show();
+        pin(other)->trigger();
+        QVERIFY(desktop::staysOnTop(other) && !desktop::staysOnTop(window.get()));
+        QVERIFY(desktop::staysOnTop(&details));      // it would be under the other one
+        QVERIFY(!desktop::staysOnTop(dialog.get())); // it is over its own window anyway
+        pin(window.get())->trigger();
+        QVERIFY(desktop::staysOnTop(dialog.get()));
+        QWidget later;
+        later.show();
+        QVERIFY(desktop::staysOnTop(&later));
+
+        // With the next start, and with the next time that it is detached.
+        dialog.reset();
+        start();
+        other = detachedWindow();
+        QVERIFY(pin(window.get())->isChecked() && desktop::staysOnTop(window.get()));
+        QVERIFY(pin(other)->isChecked() && desktop::staysOnTop(other));
+        window->putBack(id);
+        window->detach(id);
+        other = detachedWindow();
+        QVERIFY(pin(other)->isChecked() && desktop::staysOnTop(other));
+
+        pin(window.get())->trigger();
+        QVERIFY(!desktop::staysOnTop(window.get()) && desktop::staysOnTop(&details));
+        // While the one on top is hidden, nothing has to be over it.
+        other->hide();
+        QVERIFY(!desktop::staysOnTop(&details));
+        other->show();
+        QVERIFY(desktop::staysOnTop(&details));
+        pin(other)->trigger();
+        QVERIFY(!desktop::staysOnTop(other) && !desktop::staysOnTop(&details));
+    }
+
     void deleting()
     {
         start();
@@ -544,6 +651,15 @@ private:
         });
     }
 
+    // The tabs of pages, as those of sessions are (docs/design.md, "The page in a tab").
+    QWidget *openPage(const QString &id, const QString &title) const
+    {
+        auto *page = new QWidget;
+        page->setWindowTitle(title);
+        window->pageTabs().open(id, page);
+        return page;
+    }
+
     // Ends the window that is there, as quitting does, and starts it again.
     void start()
     {
@@ -577,7 +693,7 @@ private:
     static DetachedWindow *detachedWindow()
     {
         for (QWidget *widget : QApplication::topLevelWidgets()) {
-            if (auto *window = qobject_cast<DetachedWindow *>(widget))
+            if (auto *window = qobject_cast<DetachedWindow *>(widget); window && window->page())
                 return window;
         }
         return nullptr;

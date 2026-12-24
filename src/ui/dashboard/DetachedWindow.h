@@ -6,6 +6,8 @@
 
 #include <QMainWindow>
 
+class QMenu;
+
 namespace highraven
 {
 
@@ -27,6 +29,8 @@ public:
     DashboardPage *page() const { return m_page; }
     DashboardPage *takePage();                        // before the window goes
     AppToolBar *toolBar() const { return m_toolBar; } // null without a collector
+    // "Stay on Top" of this window, for its menu and its toolbar.
+    void addStayOnTop(QAction *action);
 
 signals:
     void duplicateRequested(const QString &dashboard);
@@ -40,6 +44,8 @@ private:
     QString m_dashboard;
     DashboardActions *m_actions = nullptr;
     AppToolBar *m_toolBar = nullptr;
+    QAction *m_putBack = nullptr;
+    QMenu *m_file = nullptr;
     QPointer<DashboardPage> m_page;
 };
 

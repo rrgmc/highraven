@@ -203,7 +203,8 @@ void SessionCommands::addLooks(QMenu *menu, CollectorData &data,
 
 OpenPlan SessionCommands::openPlan(CollectorData &data, const Session &session)
 {
-    return OpenPlan::of(session, data.choice().machine(), desktop::hasProgramFor);
+    return OpenPlan::of(session, data.choice().machine(), data.linkTemplates(),
+                        desktop::hasProgramFor);
 }
 
 QString SessionCommands::openText(CollectorData &data, const Session &session)
@@ -219,9 +220,24 @@ QString SessionCommands::openText(CollectorData &data, const Session &session)
                                                    : tr("Open in %1").arg(app);
 }
 
+QString SessionCommands::openCustomText(CollectorData &data, const Session &session)
+{
+    return tr("%1 with the Custom Link", "Open in Claude").arg(openText(data, session));
+}
+
 QString SessionCommands::openPageText()
 {
     return tr("Open in the Browser");
+}
+
+QString SessionCommands::openHereText()
+{
+    return tr("Open in High Raven");
+}
+
+bool SessionCommands::canOpenHere(const CollectorData &data, const Session &session)
+{
+    return data.showsPages() && !session.open.web.isEmpty();
 }
 
 QString SessionCommands::terminalText()
@@ -243,8 +259,18 @@ void SessionCommands::addOpen(QMenu *menu, CollectorData &data, const Session &s
             menu->addAction(asItem(text), &data, [&data, link] { openLink(data, link); });
         action->setObjectName(name);
     };
-    if (plan.hasLink())
-        add(openText(data, session), u"openInApp"_s, plan.link);
+    const bool hasBoth = !plan.defaultLink.isEmpty();
+    if (plan.hasLink()) {
+        add(hasBoth ? openCustomText(data, session) : openText(data, session), u"openInApp"_s,
+            plan.link);
+    }
+    if (hasBoth)
+        add(openText(data, session), u"openDefault"_s, plan.defaultLink);
+    if (canOpenHere(data, session)) {
+        QAction *action = menu->addAction(openHereText(), &data,
+                                          [&data, session] { emit data.pageWanted(session); });
+        action->setObjectName(u"openHere"_s);
+    }
     if (!plan.page.isEmpty())
         add(openPageText(), u"openPage"_s, plan.page);
     if (plan.terminal) {
@@ -270,6 +296,8 @@ bool SessionCommands::openAtMiddleClick(CollectorData &data, const QString &sess
                 emit data.terminalWanted(session);
             return plan.terminal;
         }
+        if (!data.isMiddleClickCustom() && !plan.defaultLink.isEmpty())
+            link = plan.defaultLink;
     }
     if (link.isEmpty())
         return false;

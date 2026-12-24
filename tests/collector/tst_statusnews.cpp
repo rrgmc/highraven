@@ -15,7 +15,7 @@ private slots:
     void tellsThatAllIsMergedOnce();
     void waitsForTheTurnToEnd();
     void waitsForAllOfThem();
-    void holdsForAMinute();
+    void holdsForAWhile();
     void tellsOfAConflict();
     void tellsNothingOfATroubleMendedAtWork();
     void tellsOfATroubleLeftOnce();
@@ -157,7 +157,7 @@ void StatusNewsTest::waitsForAllOfThem()
     QCOMPARE(kinds(), QStringList{u"all_merged"_s});
 }
 
-void StatusNewsTest::holdsForAMinute()
+void StatusNewsTest::holdsForAWhile()
 {
     Script s(u"s1"_s);
     makeAPull(s);
@@ -166,7 +166,7 @@ void StatusNewsTest::holdsForAMinute()
     m_rig->board->tick();
     QCOMPARE(m_rig->board->session(s.key()).status.kind, SessionStatus::Kind::Merged);
     QCOMPARE(kinds(), QStringList());
-    m_rig->pass(59s);
+    m_rig->pass(14s);
     m_rig->board->tick();
     QCOMPARE(kinds(), QStringList());
     m_rig->pass(1s);
@@ -216,7 +216,7 @@ void StatusNewsTest::tellsNothingOfATroubleMendedAtWork()
     QCOMPARE(kinds(), QStringList());
 }
 
-// Told once, a minute after it became the status, and not again after a restart.
+// Told once, 15 s after it became the status, and not again after a restart.
 void StatusNewsTest::tellsOfATroubleLeftOnce()
 {
     Script s(u"s1"_s);
@@ -234,9 +234,9 @@ void StatusNewsTest::tellsOfATroubleLeftOnce()
     };
     QCOMPARE(at(59s), SessionStatus::Kind::Idle);
     QCOMPARE(at(60s), SessionStatus::Kind::PullBlocked);
-    QCOMPARE(at(119s), SessionStatus::Kind::PullBlocked);
+    QCOMPARE(at(74s), SessionStatus::Kind::PullBlocked);
     QCOMPARE(kinds(), QStringList());
-    at(120s);
+    at(75s);
     QCOMPARE(kinds(), QStringList{u"pr_blocked"_s});
     QCOMPARE(m_rig->board->noticesAfter(0).first().status.reason, SessionStatus::Reason::Conflict);
     m_rig->reopen();

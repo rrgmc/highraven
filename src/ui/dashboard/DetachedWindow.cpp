@@ -33,8 +33,10 @@ DetachedWindow::DetachedWindow(const DashboardServices &services, DashboardPage 
     putBack->setToolTip(tr("Put this dashboard back in the main window"));
     putBack->setShortcut(QKeySequence::Close);
     connect(putBack, &QAction::triggered, this, &QWidget::close);
+    m_putBack = putBack;
 
     QMenu *file = menuBar()->addMenu(tr("&File"));
+    m_file = file;
     file->addAction(m_actions->exportFile());
     file->addSeparator();
     file->addAction(putBack);
@@ -77,6 +79,13 @@ DetachedWindow::DetachedWindow(const DashboardServices &services, DashboardPage 
     setCentralWidget(central);
     page->show();
     m_actions->setPage(page);
+}
+
+void DetachedWindow::addStayOnTop(QAction *action)
+{
+    m_file->insertAction(m_putBack, action);
+    if (m_toolBar)
+        m_toolBar->addCommand(action);
 }
 
 DashboardPage *DetachedWindow::takePage()
