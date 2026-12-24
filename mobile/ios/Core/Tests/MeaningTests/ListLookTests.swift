@@ -29,7 +29,7 @@ import Testing
             now: time("2026-12-01T12:00:00Z"))
         // "a=" is striped, and "a*" the last active one.
         return list.rows.grounds(look, order: order).sorted { $0.key < $1.key }
-            .map { $0.key + ($0.value == .stripe ? "=" : "*") }.joined()
+            .map { $0.key + ($0.value.isLatest ? "*" : "=") }.joined()
     }
 
     @Test func aPlainLookHasNone() { #expect(grounds("123|45", SessionLook()) == "") }
@@ -56,5 +56,10 @@ import Testing
         let both = changed(striped) { $0.highlightsLatest = true }
         #expect(grounds("1324", both) == "b=d*")
         #expect(grounds("1324", both, by: .lastActivity) == "a=b=")
+    }
+
+    @Test func theHighlightStaysAndThenFades() {
+        #expect([-5, 0, 15, 16, 17, 300].map { Highlight.strength(at: $0) } == [1, 1, 1, 0.5, 0, 0])
+        #expect(Highlight.strength(at: .infinity) == 0)
     }
 }

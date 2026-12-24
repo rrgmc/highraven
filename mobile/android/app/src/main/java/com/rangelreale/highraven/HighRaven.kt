@@ -15,6 +15,7 @@ import com.rangelreale.highraven.store.CollectorList
 import com.rangelreale.highraven.store.KeystoreKeys
 import com.rangelreale.highraven.store.LastCopies
 import com.rangelreale.highraven.store.LayoutList
+import com.rangelreale.highraven.store.Pause
 import com.rangelreale.highraven.store.TokenSeal
 import com.rangelreale.highraven.store.ViewList
 import com.rangelreale.highraven.store.loadViews
@@ -31,6 +32,7 @@ import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -71,6 +73,8 @@ class HighRaven : Application() {
         private set
     lateinit var marks: SessionMarks
         private set
+    lateinit var pause: Pause
+        private set
     private lateinit var copies: LastCopies
 
     override fun onCreate() {
@@ -80,10 +84,12 @@ class HighRaven : Application() {
         localNetwork = LocalNetwork(this)
         collectors = CollectorList(folder.resolve("collectors.json"), TokenSeal(KeystoreKeys()))
         copies = LastCopies(folder.resolve("copies")) { collectors.state.value[it] != null }
-        board = LiveBoard(scope, collectors, copies, networkChanges(this), localNetwork::mayReach)
+        pause = Pause(folder.resolve("pause.json"))
+        board = LiveBoard(scope, collectors, copies, networkChanges(this), localNetwork::mayReach, pausedSince = pause.since)
         pairing = PairingDesk(scope, collectors, localNetwork::mayReach, ::deviceName)
         notices = Notices(
             this, scope, folder.resolve("notices.json"), collectors, board, networkChanges(this), { hasNetwork(this) }, localNetwork::mayReach,
+            pause.since,
         )
         notices.follow()
         agentNotices = AgentNotices(this)
@@ -104,6 +110,7 @@ class HighRaven : Application() {
         marks = SessionMarks(scope, board, session::tryAgain)
         scope.launch { loadViews(settings, layouts, views) }
         scope.launch {
+            withContext(Dispatchers.IO) { pause.load() }
             collectors.load()
             withContext(Dispatchers.IO) { copies.sweep() }
         }
@@ -111,7 +118,10 @@ class HighRaven : Application() {
             object : DefaultLifecycleObserver {
                 override fun onStart(owner: LifecycleOwner) {
                     show(true)
-                    updates.appOpened()
+                    scope.launch {
+                        collectors.state.first { it.isLoaded } // and with it the pause
+                        if (pause.since.value == null) updates.appOpened()
+                    }
                 }
 
                 // The system ends the connections of an app some seconds after one leaves it.

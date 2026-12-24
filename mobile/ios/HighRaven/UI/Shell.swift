@@ -11,6 +11,8 @@ struct ShellActions {
     var show: (Fingerprint) -> Void = { _ in }
     /// Nil for one that this device is not paired with.
     var collectorName: (Fingerprint) -> String? = { _ in nil }
+    /// Pauses everything that the app does by itself, or goes on with it.
+    var pause: (Bool) -> Void = { _ in }
 }
 
 /// The board, in the layout that fits the width of its window.
@@ -137,12 +139,34 @@ struct BoardPage: View {
                 BarTitle(title: title, below: collector.name)
             }
         }
+        if let isPaused = parts.board.state.link.isPaused {
+            ToolbarItem(placement: .topBarLeading) {
+                Button(PauseWords.of(isPaused), systemImage: PauseWords.symbol(isPaused)) { actions.pause(!isPaused) }
+            }
+        }
         ToolbarItem(placement: .primaryAction) { ViewFormButton(view: view, parts: parts) }
         if hasBoard { ToolbarItem(placement: .primaryAction) { ShowBoardButton(parts: parts) } }
         ToolbarItem(placement: .primaryAction) {
             Button("Collectors", systemImage: "desktopcomputer", action: actions.collectors)
         }
     }
+}
+
+extension LinkState {
+    /// Nil where a pause changes nothing, as this device has to be paired again.
+    var isPaused: Bool? {
+        switch self {
+        case .paused: true
+        case .closed, .connected, .trying: false
+        case .removed, .moved, .tokenLost: nil
+        }
+    }
+}
+
+/// Of the button that pauses with one tap, and resumes with another.
+enum PauseWords {
+    static func of(_ isPaused: Bool) -> String { isPaused ? "Resume" : "Pause updates and notifications" }
+    static func symbol(_ isPaused: Bool) -> String { isPaused ? "play.fill" : "pause" }
 }
 
 /// One view, once there is something to show of the collector.
@@ -247,6 +271,7 @@ struct LinkBanner: View {
     private var help: some View {
         switch state.link {
         case .removed, .moved, .tokenLost: Button("Pair…", action: actions.pair).buttonStyle(.bordered)
+        case .paused: Button("Resume") { actions.pause(false) }.buttonStyle(.bordered)
         case .trying(_, .wrongKey): Button("Scan…", action: actions.scan).buttonStyle(.bordered)
         default: EmptyView()
         }

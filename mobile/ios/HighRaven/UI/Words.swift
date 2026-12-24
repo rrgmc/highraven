@@ -15,6 +15,9 @@ extension LinkState {
     func words(for name: String, now: Instant, in zone: TimeZone) -> String? {
         switch self {
         case .connected, .closed: nil
+        case .paused(let since):
+            "Paused since \(Texts.moment(since, now: now, in: zone)). "
+                + "No updates and no notifications come until you resume."
         case .trying(_, nil): "Connecting to \(name)…"
         case .trying(let since, .noAnswer): "\(name) has not answered since \(Texts.moment(since, now: now, in: zone))."
         case .trying(_, .wrongKey):

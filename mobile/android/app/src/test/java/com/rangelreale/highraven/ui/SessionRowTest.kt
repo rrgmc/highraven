@@ -6,6 +6,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
@@ -14,6 +15,7 @@ import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onRoot
+import com.rangelreale.highraven.live.BoardState
 import com.rangelreale.highraven.live.SampleBoard
 import com.rangelreale.highraven.live.busy
 import com.rangelreale.highraven.meaning.GroupLevel
@@ -38,6 +40,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import java.time.Instant
 
 /** What a row has with each choice of a session layout, as TalkBack says it, and how high it is. */
 @RunWith(RobolectricTestRunner::class)
@@ -256,7 +259,7 @@ class SessionRowTest {
         fun colours(): Pair<Int, Int> = compose.runOnIdle {}.let { picture() }.let { it.getPixel(1, 30) to it.getPixel(10, 30) }
         val plain = colours()
         assertNotEquals(plain.first, plain.second)
-        val grounds = RowGround.entries.map {
+        val grounds = listOf(RowGround(isStriped = true), RowGround(isStriped = true, isLatest = true)).map {
             ground = it
             colours().second
         }
@@ -283,9 +286,50 @@ class SessionRowTest {
         }
         val plain = grounds()
         assertEquals(1, plain.distinct().size)
-        look = SessionLook(stripes = true, highlightsLatest = true)
+        look = SessionLook(stripes = true, highlightsLatest = true, highlightFades = false)
         val (first, second, third) = grounds()
         assertEquals(plain[0], first)
         assertEquals(3, setOf(first, second, third).size)
+    }
+
+    /** By itself, and it comes back with the next activity. What was active minutes ago has none. */
+    @Test
+    fun theHighlightOfTheLastActiveOneFades() {
+        var now = SampleBoard.now
+        fun boardWith(last: Instant): BoardState {
+            val sessions = listOf("a" to last, "b" to SampleBoard.now.minusSeconds(600)).map { (id, at) -> Session(id = id, title = id, lastEventAt = at) }
+            return SampleBoard.busy.copy(data = SampleBoard.busy.data.copy(sessions = sessions))
+        }
+        var board by mutableStateOf(boardWith(now.minusSeconds(300)))
+        val settings = SessionListSettings(group = emptyList(), order = SessionOrder.Title)
+        val clock = { now }
+        compose.setContent {
+            CompositionLocalProvider(LocalClock provides clock) {
+                HighRavenTheme { SessionsView(board, settings, SessionSearch(), {}, {}, {}, SessionLook(highlightsLatest = true)) }
+            }
+        }
+        compose.mainClock.autoAdvance = false
+        fun isHighlighted(): Boolean {
+            compose.mainClock.advanceTimeByFrame()
+            val rows = compose.onAllNodes(hasClickAction()).fetchSemanticsNodes().map { it.boundsInRoot }
+            val (first, second) = picture().let { picture -> rows.map { picture.getPixel(10, it.center.y.toInt()) } }
+            return first != second
+        }
+        fun pass(seconds: Long) {
+            Snapshot.sendApplyNotifications() // of another board, which else waits for the main thread
+            now = now.plusSeconds(seconds)
+            compose.mainClock.advanceTimeBy(1000 * seconds)
+        }
+        assertEquals(false, isHighlighted())
+        board = boardWith(now)
+        pass(1)
+        assertEquals(true, isHighlighted())
+        pass(12)
+        assertEquals(true, isHighlighted())
+        pass(6)
+        assertEquals(false, isHighlighted())
+        board = boardWith(now)
+        pass(1)
+        assertEquals(true, isHighlighted())
     }
 }

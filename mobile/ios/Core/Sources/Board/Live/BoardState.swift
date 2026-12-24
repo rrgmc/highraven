@@ -44,6 +44,8 @@ public struct ShownCollector: Hashable, Sendable {
 public enum LinkState: Hashable, Sendable {
     /// Nobody looks, so there is no connection.
     case closed
+    /// The user has paused the app, so there is no connection until they resume it.
+    case paused(since: Instant)
     /// With everything loaded.
     case connected
     /// Goes on by itself. The trouble is why the last try failed, and nil while the first one runs.

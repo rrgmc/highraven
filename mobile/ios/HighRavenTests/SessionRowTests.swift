@@ -326,8 +326,8 @@ extension WindowTests {
             let white: [UInt8] = [255, 255, 255]
             let plain = try colours(row(asking, bare), [1, 10])
             #expect(plain[0] != white && plain[1] == white)
-            let striped = try colours(row(asking, bare, ground: .stripe), [1, 10])
-            let latest = try colours(row(asking, bare, ground: .latest), [1, 10])
+            let striped = try colours(row(asking, bare, ground: RowGround(isStriped: true)), [1, 10])
+            let latest = try colours(row(asking, bare, ground: RowGround(isStriped: true, isLatest: true)), [1, 10])
             #expect(striped[1] != white && latest[1] != white && striped[1] != latest[1])
         }
     }

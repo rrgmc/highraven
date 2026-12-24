@@ -81,6 +81,9 @@ private struct BoardBar: View {
                 button("Earlier columns", "chevron.backward") { turn(first - 1) }.disabled(first == 0)
                 button("More columns", "chevron.forward") { turn(first + 1) }.disabled(first == most)
             }
+            if let isPaused = parts.board.state.link.isPaused {
+                button(PauseWords.of(isPaused), PauseWords.symbol(isPaused)) { actions.pause(!isPaused) }
+            }
             button("Board settings", "gearshape") { look.showsBoardSettings = true }
                 .popover(isPresented: $look.showsBoardSettings) {
                     BoardSettings(keepsScreenOn: parts.settings.board.keepsScreenOn) { isOn in

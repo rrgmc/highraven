@@ -126,7 +126,7 @@ final class Following {
     private func leave() async {
         let wasLive = board.state.isLive
         async let told = wasLive ? follow(false, limit: timing.goodbye) : nil
-        await pause(.closed)
+        await pause(board.restingLink)
         _ = await told
         client.close()
     }

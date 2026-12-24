@@ -16,7 +16,7 @@ struct LayoutPreview: View {
                 if case .session(let session, _) = row {
                     SessionRow(session: session, list: rowLook, moment: Moment(now: PreviewSessions.now, zone: .gmt))
                         .frame(maxWidth: .infinity, alignment: .leading)
-                        .background(grounds[session.id]?.colour)
+                        .background { grounds[session.id]?.fill() }
                         // As one, like the button that it is in a list.
                         .accessibilityElement(children: .combine)
                     Divider()

@@ -399,6 +399,36 @@ import os
         await end(board)
     }
 
+    @Test func aPauseClosesTheStreamAndAsksNobodyUntilItEnds() async throws {
+        try pair()
+        collector.sessions = list(session(1, "One"))
+        let board = board()
+        let since = Instant(milliseconds: 1_796_126_400_000)
+        board.setLookedAt(true)
+        try await connected(board)
+        try await waitUntil("it follows") { collector.following.count == 1 }
+        board.setPaused(since: since)
+        await board.settle()
+        #expect(board.state.link == .paused(since: since))
+        #expect(board.state.data.sessions.map(\.title) == ["One"] && board.state.dataAt != nil)
+        #expect(collector.following == [true, false])
+
+        // Neither another network nor a look at the app ends it.
+        let before = collector.asked.count
+        board.networkChanged()
+        board.tryNow()
+        board.setLookedAt(false)
+        board.setLookedAt(true)
+        await board.settle()
+        #expect(board.state.link == .paused(since: since))
+        #expect(collector.asked.count == before)
+
+        board.setPaused(since: nil)
+        try await connected(board)
+        try await shows(board, "One")
+        await end(board)
+    }
+
     @Test func leavingSaysSoClosesTheStreamAndKeepsACopy() async throws {
         try pair()
         collector.sessions = list(session(1, "One"))

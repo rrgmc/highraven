@@ -137,16 +137,17 @@ extension Tone {
 
 extension RowGround {
     /// Faint enough for the text and the badges on it, and see-through. The last active one has the
-    /// desktop's cyan (`kLatest` in src/ui/rows/SessionDelegate.cpp).
-    var colour: Color {
-        switch self {
-        case .stripe: Self.stripeColour
-        case .latest: Self.latestColour
+    /// desktop's cyan (`kLatest` in src/ui/rows/SessionDelegate.cpp), as much of it as `strength` says.
+    func fill(_ strength: Double = 1) -> some View {
+        let share = isLatest ? strength : 0
+        return ZStack {
+            if isStriped { Self.stripeColour.opacity(1 - share) }
+            if isLatest { Self.latestColour.opacity(share) }
         }
     }
 
     private static let stripeColour = Color(light: 0x000000, 0.04, dark: 0xFFFFFF, 0.06)
-    private static let latestColour = Color(light: 0x06B6D4, 0.1, dark: 0x06B6D4, 0.15)
+    private static let latestColour = Color(light: 0x06B6D4, 0.06, dark: 0x06B6D4, 0.09)
 }
 
 extension Color {

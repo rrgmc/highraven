@@ -113,8 +113,8 @@ private fun Choices(layout: SessionLayout, onLook: ((SessionLook) -> SessionLook
         ) { value -> onLook { it.with(value) } }
 
     @Composable
-    fun Switch(title: Int, isOn: Boolean, hint: Int? = null, with: SessionLook.(Boolean) -> SessionLook) =
-        SwitchRow(stringResource(title), isOn, hint?.let { stringResource(it) }) { value -> onLook { it.with(value) } }
+    fun Switch(title: Int, isOn: Boolean, hint: Int? = null, isEnabled: Boolean = true, with: SessionLook.(Boolean) -> SessionLook) =
+        SwitchRow(stringResource(title), isOn, hint?.let { stringResource(it) }, isEnabled) { value -> onLook { it.with(value) } }
 
     Column(
         Modifier
@@ -132,6 +132,7 @@ private fun Choices(layout: SessionLayout, onLook: ((SessionLook) -> SessionLook
         Choice(R.string.field_status, marksWith(R.string.layout_square), look.status) { copy(status = it) }
         Choice(R.string.layout_space, SPACINGS, look.spacing) { copy(spacing = it) }
         Switch(R.string.layout_highlight, look.highlightsLatest, R.string.layout_highlight_hint) { copy(highlightsLatest = it) }
+        Switch(R.string.layout_highlight_fades, look.highlightFades, R.string.layout_highlight_fades_hint, look.highlightsLatest) { copy(highlightFades = it) }
         Switch(R.string.layout_stripes, look.stripes) { copy(stripes = it) }
     }
     Section(R.string.layout_pills) {

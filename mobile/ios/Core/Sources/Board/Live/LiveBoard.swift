@@ -44,6 +44,7 @@ public final class LiveBoard: SessionBoard {
     /// How many show the archived sessions now.
     @ObservationIgnored private(set) var archivedNeeds = 0
     @ObservationIgnored private var isLookedAt = false
+    @ObservationIgnored private var pausedSince: Instant?
     @ObservationIgnored private var following: Following?
     @ObservationIgnored private var showing: Task<Void, Never>?
     /// What `showing` is for.
@@ -54,6 +55,7 @@ public final class LiveBoard: SessionBoard {
         var shown: PairedCollector?
         var isLoaded: Bool
         var isLookedAt: Bool
+        var pausedSince: Instant?
     }
 
     public convenience init(collectors: CollectorList, copies: LastCopies) {
@@ -76,6 +78,15 @@ public final class LiveBoard: SessionBoard {
         isLookedAt = looks
         update()
     }
+
+    /// Asks nobody from then on, whoever looks, until it is nil again.
+    public func setPaused(since: Instant?) {
+        pausedSince = since
+        update()
+    }
+
+    /// How it stands while there is no connection by the user's wish.
+    var restingLink: LinkState { pausedSince.map { .paused(since: $0) } ?? .closed }
 
     /// Waits for the end of what an earlier change began. After `setLookedAt(false)` the collector then
     /// knows that nobody looks, and the last copy is on disk.
@@ -108,7 +119,7 @@ public final class LiveBoard: SessionBoard {
 
     private func update() {
         let list = collectors.state
-        let next = Wanted(shown: list.shown, isLoaded: list.isLoaded, isLookedAt: isLookedAt)
+        let next = Wanted(shown: list.shown, isLoaded: list.isLoaded, isLookedAt: isLookedAt, pausedSince: pausedSince)
         if next == wanted { return }
         wanted = next
         let before = showing
@@ -137,8 +148,8 @@ public final class LiveBoard: SessionBoard {
         case (.removed, _): state.link = .removed
         case (nil, nil): state.link = .tokenLost
         case (nil, let token?):
-            guard wanted.isLookedAt, !Task.isCancelled else {
-                state.link = .closed
+            guard wanted.isLookedAt, wanted.pausedSince == nil, !Task.isCancelled else {
+                state.link = restingLink
                 return
             }
             let following = Following(self, shown, token)

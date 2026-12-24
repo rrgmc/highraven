@@ -176,7 +176,7 @@ What the [desktop's row](design.md#a-sessions-line) has, in the order of its nar
 - **What a row has comes from a [session layout](milestones.md#what-a-layout-says-there),** the one of [its view](#session-layouts). Its list works it out once (`ListLook`), and not each row.
 - **Without its status,** a session shows its state in that place. With neither, what is left of the first line stays there, and the pills begin it. The line goes when nothing is left.
 - **Levels and switches on iOS:** the icon of [the level](design.md#a-sessions-line), but not of the default one, and of each switch that is on is after the other badges, at the end of the line. VoiceOver says them in words, with the note. The note takes the place of the summary, with its age, and shows only where the layout shows summaries. It also shows below a question or a failure. A flag stands for an icon that the app does not have. The rows that [do not count](milestones.md#what-each-level-does) are as faded and as quiet as on the desktop.
-- **The stripes and the highlight** of the last active session go by [the desktop's rules](design.md#a-sessions-line): the stripes start again in each group, and the highlight goes before them. Here it does not fade.
+- **The stripes and the highlight** of the last active session go by [the desktop's rules](design.md#a-sessions-line): the stripes start again in each group, and the highlight goes before them.
 - **To look at a layout** without a collector: on iOS start the app with `-sample now -layout compact`, or with a layout's choices in place of its ID (`-layout '{"stripes": true}'`). It is then the default layout. `-sample layouts`, `layout`, `layoutBuiltIn` and `viewLayout` show the pages, `-scrolled YES` their end, and `-turned YES` an iPhone on its side. Android Studio shows `LayoutPreview`.
 
 Possibly stuck, stale and failing checks show as they do there. There are no tooltips, so what the desktop has in them is in the details.
@@ -237,6 +237,16 @@ The menu has **Archive**, **Set Aside** for a session that needs me, **Category*
 - **Answers that are not "off":** `removed` means that the phone has to be paired again. `moved` names the new primary, and the app asks for its code. `others_off` is a secondary that takes no other computers for now: the app says so and goes on trying.
 - **Several collectors** can be paired, and one is shown, chosen by hand. The desktop has [a main one](design.md#the-main-collector) and a stand-in because a laptop has a collector of its own, and a phone does not.
 - **Away from home** the way in is Tailscale or a similar private network, as [everywhere](design.md#the-collector-on-a-server).
+
+### Pause
+
+One button in the bar of the first page, and on the board, pauses the app, and the same button resumes it. While it is paused a banner says since when, with **Resume** in it.
+
+- **The app does nothing by itself:** it closes its connection, tries none, shows no notifications and does not look for updates. Android's [background service](#android-the-background-service) ends, and its lasting notification with it. ntfy goes on, as the collector sends that.
+- **What showed last stays,** marked with its time. What would change something is disabled.
+- **It lasts until the user resumes,** also after a new start of the app or the phone. [On the desktop](design.md#data-in-the-ui) a pause ends with the program, but a phone's system ends an app without asking.
+- **Resume loads everything again.** Notices that came meanwhile do not show.
+- **What the user does goes on:** pairing, removing a collector, and the one request that tells it that a notification was opened or wiped away.
 
 ## Pairing
 
