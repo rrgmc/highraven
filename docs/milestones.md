@@ -880,12 +880,12 @@ Each step is a pull request with its tests, and brings the documents that it cha
 
 1. [x] **My prompts and the agent's own:** `own` on `turn.start`, and the time of my last prompt with the session (`my_prompt_at`), also in its base. Tests: `tst_claudeadapter`, `tst_event`, and a base made after the log was deleted.
 2. [x] **The table, On Hold and Muted, in the collector:** the table of effects, storage, the requests, the count, the notifications, the clocks and the poller. Tests: every row against every kind of notification, each end, an open question when the level is set and when it ends, a late event, a restart, a viewer, and a row that only the test has, which must work with no other change.
-3. [ ] **On Hold and Muted on the desktop:** the submenu, the note, the line, the filter, the groups and the search. Tests: new cases in `tests/cases` for the filter, the order and the count, a level that the app does not know, an older collector, and pictures in both themes.
+3. [x] **On Hold and Muted on the desktop:** the submenu, the note, the line, the filter, the groups and the search. Tests: new cases in `tests/cases` for the filter, the order and the count, a level that the app does not know, an older collector, and pictures in both themes.
 4. [x] **Between a primary and its secondary.** Tests: the later of two counts, a primary that does not know the marks, and a level that only one of them has.
-5. [ ] **Ongoing,** in the collector and on the desktop, with `merged_at` from GitHub and GitLab. Tests: a merge before and after my prompt, the agent's own prompt after a merge, and a week without an event. The collector's part is built, and the desktop's is left.
+5. [x] **Ongoing,** in the collector and on the desktop, with `merged_at` from GitHub and GitLab. Tests: a merge before and after my prompt, the agent's own prompt after a merge, and a week without an event.
 6. [ ] **Priority,** in the collector and on the desktop, with `turn_finished`. Tests: a turn that ends with work in the background, one that asks something, one that only gives a summary, a kind that is turned off in the settings, and its own end.
-7. [ ] **Android:** all of it, from the same cases. Tests: the menu and the page, and TalkBack by hand.
-8. [ ] **iOS:** the same. Tests: the same, and VoiceOver by hand.
+7. [ ] **Android:** all of it, from the same cases, which are in `tests/cases/attention`: `SharedCasesTest` skips that folder until then. Tests: the menu and the page, and TalkBack by hand.
+8. [ ] **iOS:** the same, and `SharedCasesTests` skips the folder too. Tests: the same, and VoiceOver by hand.
 
 **To see on real sessions:** whether every prompt with which an agent goes on by itself is told from mine. Known from Claude Code's transcripts are the end of work in the background, messages of other sessions and agents, and the Desktop app's word of CI ([claude-code.md](claude-code.md#prompts-that-nobody-typed)). It was not checked, also not with [the probe of M20](#what-is-known-of-work-after-a-turn), whether the hook gets each of them with the same text. A prompt that comes at an interval and Claude Code's `auto-continuation` have nothing that tells them, so they count as mine and end a level.
 

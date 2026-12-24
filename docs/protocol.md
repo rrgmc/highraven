@@ -762,6 +762,8 @@ How much a session may disturb me ([collector.md](collector.md#attention)). It h
 - **`attention` is left out** for the default level, and once a level has ended. `note` is left out when it is empty, and `switches` when none is on.
 - **`counts`** says whether what the session waits for now [depends on me](#status). It is `false` too while it waits for nothing. **`dimmed`** says how its line is drawn. So an app counts and draws a session rightly also with a level that it does not know.
 - **What a switch changes of the status** is in [`status`](#status) already.
+- **Out of my way** is a session with `dimmed: true` and `counts: false`. The apps put it after the others, and in a group of its level where they group by status. No field says it, as it follows from the two: a level that dims a session but lets a question count gives it back to the group of its status for as long as it asks.
+- **In a filter,** `attention` has the IDs of levels, with an empty text for the default one, and `switches` those of switches, of which one that is on is enough. A filter that asks only for what needs me leaves out a session with `counts: false`, as it does [one that is set aside](#setting-a-session-aside). An older collector ignores both fields.
 - **A change goes to every follower** as [`session`](#the-live-stream).
 - **An older collector** answers `GET /attention` with 404, and then the apps offer none of this. An older app counts what On Hold sets aside rightly, by its status, but still counts a muted session that needs me.
 
