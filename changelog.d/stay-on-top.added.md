@@ -1,0 +1,1 @@
+- **Stay on Top**, a pin in the toolbar, keeps a window above those of the other programs. The main window and each detached dashboard have their own, and remember it.

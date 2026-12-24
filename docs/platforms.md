@@ -486,6 +486,14 @@ Seen on macOS 27.3, 2026-12-23, with a small AppKit app:
 - **The system's badge does not show for High Raven,** and nothing says so. The same program showed it under a new bundle identifier, and not under High Raven's. The likely reason is that High Raven asked for notifications without `UNAuthorizationOptionBadge`.
 - **What a `contentView` draws shows all the same,** so both numbers are drawn, whatever the user allows for notifications. A badge of 46 points in the tile of 128 looks as large as the system's.
 
+### macOS: a window that stays on top
+
+Seen on macOS 27.3 with Qt 6.10.3, for [Stay on Top](design.md#the-toolbar).
+
+- **`Qt::WindowStaysOnTopHint` puts a window at the level of modal panels,** above the Screenshot controls too. So the level is set on the `NSWindow` itself, to `NSFloatingWindowLevel`.
+- **That level is lost** each time that the window shows, as Qt sets the usual one after the Show event, and after full screen, where AppKit does. Qt's change of the window's state comes before the end of full screen, so `NSWindowDidExitFullScreenNotification` is what to wait for.
+- **A modal dialog** goes to the level of its window, or it would open under it.
+
 ## Qt
 
 - Qt's tray icon on Windows needs a window and a message loop, not a console.

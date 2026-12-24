@@ -39,6 +39,17 @@ void bringToCurrentDesktop(QWidget *window);
 // same before and after. Elsewhere nothing.
 void followToCurrentSpace(QWidget *window);
 
+// Keeps a window above those of the other programs, or lets it go under them again. It is not
+// hidden for that, as it would be by a change of its Qt::WindowFlags on Windows and macOS. For a
+// window that has its native one: from its Show event on.
+void setStaysOnTop(QWidget *window, bool isOnTop);
+// Its part for each system, which only it calls.
+void changeStaysOnTop(QWidget *window, bool isOnTop);
+// What setStaysOnTop() was asked for last.
+bool staysOnTop(const QWidget *window);
+// Whether this desktop lets a program do that. Wayland does not.
+bool canStayOnTop();
+
 // Whether the user works in a window of this program. Windows is asked itself: Qt can be late to
 // notice that another program took over.
 bool isInFront();

@@ -247,7 +247,13 @@ Both may decide that the same session needs me.
 
 ### The toolbar
 
-Over the tabs, every window has a row for the whole program: **Pause Updates** (or Resume), **Accounts**, **Fold Branches** and, while the tray is used, **Settings**, then the [quick filters](#quick-filters), and the search at its end. **View > Toolbar** hides it in every window, and `ui/state.json` keeps the choice. Its buttons have a border and a face, also without the mouse over them, and one with a filter chosen stays down in the highlight colour. On macOS they look as the title bar's do and show only their icons; the names are their tooltips.
+Over the tabs, every window has a row for the whole program: **Pause Updates** (or Resume), **Accounts**, **Fold Branches**, while the tray is used, **Settings**, and **Stay on Top**, then the [quick filters](#quick-filters), and the search at its end. **View > Toolbar** hides it in every window, and `ui/state.json` keeps the choice. Its buttons have a border and a face, also without the mouse over them, and one with a filter chosen stays down in the highlight colour. On macOS they look as the title bar's do and show only their icons; the names are their tooltips.
+
+**Stay on Top**, the pin, keeps its window above those of the other programs. The main window and each detached dashboard have one of their own, also in the menu (**View**, and **File** of a detached one), and `ui/state.json` keeps them.
+
+- **A dialog goes with its window.** A window that belongs to none, such as the [details](#session-details) of a session, stays on top while any other does, as it would open under that one.
+- **It is asked of the system, not of Qt** (`setStaysOnTop()` in `Desktop.h`): a change of Qt's window flags hides the window for a moment. On Linux with X11 that is the only way here. Wayland lets no program do it, so there is no button.
+- **On macOS a program in full screen** has a Space of its own, and the window does not show there.
 
 **Fold Branches** hides the [lines of the repositories and branches](#a-sessions-line) in every session list, and shows them again. The pull requests then go beside the titles. It changes no panel's settings, and `ui/state.json` keeps it.
 

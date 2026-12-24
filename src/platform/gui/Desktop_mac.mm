@@ -152,11 +152,12 @@ NSWindow *nativeWindow(QWidget *widget)
 }
 
 // AppKit puts the window of a modal session at the modal panel level, above every other app's
-// windows, including the Screenshot controls.
+// windows, including the Screenshot controls. It belongs at the level of its owner, which is a
+// higher one while that stays on top (setStaysOnTop()).
 void lower(NSWindow *window)
 {
     if (window.visible && window.level == NSModalPanelWindowLevel)
-        window.level = NSNormalWindowLevel;
+        window.level = window.parentWindow ? window.parentWindow.level : NSNormalWindowLevel;
 }
 
 void attach(QDialog *dialog)
@@ -165,13 +166,13 @@ void attach(QDialog *dialog)
     if (!window)
         return;
     [dialogWindows() addObject:window];
-    lower(window);
     // As a child window it stays directly above its owner and comes forward with it, without
     // the raised level. A dialog of a dialog attaches to that dialog.
     QWidget *owner = dialog->parentWidget() ? dialog->parentWidget()->window() : nullptr;
     NSWindow *ownerWindow = owner && owner->isVisible() ? nativeWindow(owner) : nil;
     if (ownerWindow && ownerWindow != window && window.parentWindow != ownerWindow)
         [ownerWindow addChildWindow:window ordered:NSWindowAbove];
+    lower(window);
 }
 
 void detach(QDialog *dialog)
@@ -183,6 +184,38 @@ void detach(QDialog *dialog)
         [window.parentWindow removeChildWindow:window];
     [dialogWindows() removeObject:window];
 }
+
+// Sets the level of each window that belongs on top again, once the system is done with what it
+// does. A window has the usual level each time that it shows, set after the Show event (Qt 6.10.3),
+// and after full screen.
+void keepOnTop()
+{
+    dispatch_async(dispatch_get_main_queue(), ^{
+        const QWidgetList all = QApplication::topLevelWidgets();
+        for (QWidget *window : all) {
+            if (window->isVisible() && !window->isFullScreen() &&
+                highraven::desktop::staysOnTop(window))
+                highraven::desktop::changeStaysOnTop(window, true);
+        }
+    });
+}
+
+class ShowFilter : public QObject
+{
+public:
+    using QObject::QObject;
+
+protected:
+    bool eventFilter(QObject *watched, QEvent *event) override
+    {
+        if (event->type() == QEvent::Show) {
+            auto *window = qobject_cast<QWidget *>(watched);
+            if (window && window->isWindow() && highraven::desktop::staysOnTop(window))
+                keepOnTop();
+        }
+        return false;
+    }
+};
 
 // Attaches each modal dialog once its native window is on screen, and detaches it when it
 // hides. Qt makes the native window while showing, so the attachment waits for the event loop.
@@ -238,6 +271,19 @@ void bringToCurrentDesktop(QWidget *window)
     // the Dock is not there yet, and would open behind the other apps.
     [NSApp activateIgnoringOtherApps:YES];
     [native makeKeyAndOrderFront:nil];
+}
+
+void changeStaysOnTop(QWidget *window, bool isOnTop)
+{
+    // Not with Qt::WindowStaysOnTopHint: Qt puts such a window at the level of modal panels, above
+    // the Screenshot controls too.
+    if (NSWindow *native = nativeWindow(window))
+        native.level = isOnTop ? NSFloatingWindowLevel : NSNormalWindowLevel;
+}
+
+bool canStayOnTop()
+{
+    return true;
 }
 
 bool isInFront()
@@ -343,6 +389,13 @@ bool hasProgramFor(const QString &scheme)
 void install()
 {
     qApp->installEventFilter(new DialogFilter(qApp));
+    qApp->installEventFilter(new ShowFilter(qApp));
+    [NSNotificationCenter.defaultCenter addObserverForName:NSWindowDidExitFullScreenNotification
+                                                    object:nil
+                                                     queue:nil
+                                                usingBlock:^(NSNotification *) {
+                                                    keepOnTop();
+                                                }];
     // AppKit raises the window of a modal session again when the session starts and when the
     // app activates or deactivates, so lower the dialogs after each of those.
     for (NSNotificationName name in @[
