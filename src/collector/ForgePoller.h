@@ -6,7 +6,6 @@
 #include "forge/ForgeCalls.h"
 #include "platform/core/Pace.h"
 #include "protocol/ForgeToken.h"
-#include "protocol/NoticeRules.h"
 
 #include <QObject>
 #include <QSet>
@@ -32,7 +31,6 @@ class ForgePoller : public QObject, public ForgeView
 public:
     struct Settings {
         ForgeConfig config;
-        NoticeRules notices;
         std::chrono::milliseconds keep{}; // what was not asked about for so long is deleted; 0 for
                                           // never
         std::function<Time()> clock;      // the board's
@@ -69,11 +67,7 @@ public:
     // known before config.json has them. Throws a StoreError.
     void setByOthers(const QSet<QString> &digests);
     const QSet<QString> &byOthers() const { return m_byOthers; }
-    void setRules(const NoticeRules &notices, std::chrono::milliseconds keep)
-    {
-        m_settings.notices = notices;
-        m_settings.keep = keep;
-    }
+    void setKeep(std::chrono::milliseconds keep) { m_settings.keep = keep; }
     // In the order of the config.
     QList<ForgeToken> tokens() const;
 

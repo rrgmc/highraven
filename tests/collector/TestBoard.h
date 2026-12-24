@@ -21,7 +21,8 @@ class TestBoard
 public:
     explicit TestBoard(const Rules &rules = {}, const QTimeZone &timeZone = QTimeZone::UTC,
                        const NoticeRules &notices = {})
-        : m_settings{rules, [time = m_time] { return *time; }, timeZone, notices}
+        : m_settings{rules, [time = m_time] { return *time; }, timeZone, notices,
+                     AttentionTable::builtIn()}
     {
         startOver();
     }
@@ -51,6 +52,15 @@ public:
         m_settings.notices = notices;
         startOver();
     }
+
+    // The same with another table of levels and switches.
+    void startOver(const AttentionTable &table)
+    {
+        m_settings.attention = table;
+        startOver();
+    }
+    // From the next start on.
+    void setAttentionTable(const AttentionTable &table) { m_settings.attention = table; }
 
     // Runs a statement on the database, past the store.
     void run(const QString &statement)

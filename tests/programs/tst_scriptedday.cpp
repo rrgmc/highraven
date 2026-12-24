@@ -79,6 +79,7 @@ private slots:
     void theFirstHookStartsWatcher();
     void sessionsAtWork();
     void aCrowd();
+    void onHoldUntilMyNextPrompt();
     void theTrayTakesOver();
     void theCollectorGoesAway();
     void watcherIsKilled();
@@ -379,6 +380,42 @@ void ScriptedDayTest::aCrowd()
     QTRY_VERIFY_WITH_TIMEOUT(isAllSent(), kArrives);
 }
 
+// Only a prompt of mine ends it, which Watcher tells from those that the agent gives itself.
+void ScriptedDayTest::onHoldUntilMyNextPrompt()
+{
+    const auto level = [this] { return session(u"held"_s)["attention"_L1]["level"_L1].toString(); };
+    const auto isIn = [this](const QString &state) {
+        return session(u"held"_s)["state"_L1].toString() == state;
+    };
+    hook(u"held"_s, u"UserPromptSubmit"_s, {{"prompt"_L1, "Ask the vendor"_L1}});
+    hook(u"held"_s, u"Stop"_s, reply(u"I wrote to them. Shall I wait?"_s));
+    QTRY_VERIFY_WITH_TIMEOUT(isIn(u"needs_input"_s), kArrives);
+    const PinnedAnswer answer =
+        testing::askCollector(*m_paths, "PUT", "/sessions/claude:held/attention",
+                              {{"level"_L1, "on_hold"_L1}, {"note"_L1, "The vendor"_L1}});
+    QCOMPARE(answer.status, 204);
+    QCOMPARE(level(), u"on_hold"_s);
+    QCOMPARE(session(u"held"_s)["status"_L1]["kind"_L1].toString(), u"set_aside"_s);
+
+    // It is stored.
+    stopCollector();
+    startCollector();
+    QCOMPARE(level(), u"on_hold"_s);
+    QCOMPARE(session(u"held"_s)["attention"_L1]["note"_L1].toString(), u"The vendor"_s);
+
+    hook(u"held"_s, u"UserPromptSubmit"_s,
+         {{"prompt"_L1, "<task-notification>\n<task-id>b1</task-id>\n</task-notification>"_L1}});
+    QTRY_VERIFY_WITH_TIMEOUT(isIn(u"working"_s), kArrives);
+    QCOMPARE(level(), u"on_hold"_s);
+    hook(u"held"_s, u"Stop"_s, reply(u"They answered."_s));
+    QTRY_VERIFY_WITH_TIMEOUT(isIn(u"ready"_s), kArrives);
+    hook(u"held"_s, u"UserPromptSubmit"_s, {{"prompt"_L1, "Then go on"_L1}});
+    QTRY_VERIFY_WITH_TIMEOUT(isIn(u"working"_s), kArrives);
+    QCOMPARE(level(), QString());
+    hook(u"held"_s, u"Stop"_s, reply(u"It works."_s));
+    QTRY_VERIFY_WITH_TIMEOUT(isAllSent(), kArrives);
+}
+
 // The version with an icon comes while hooks go on, and a turn's end is in the headless one's
 // hands.
 void ScriptedDayTest::theTrayTakesOver()
@@ -509,6 +546,7 @@ void ScriptedDayTest::everyEventOnce()
                                          {u"helped"_s, u"ready"_s},
                                          {u"cut-off"_s, u"working"_s},
                                          {u"sleeps"_s, u"ready"_s},
+                                         {u"held"_s, u"ready"_s},
                                          {u"crowd-7"_s, u"working"_s}};
     for (auto state = states.begin(); state != states.end(); ++state)
         QVERIFY2(session(state.key())["state"_L1] == state.value(),

@@ -1,0 +1,77 @@
+#pragma once
+
+#include "protocol/Attention.h"
+
+#include <QList>
+#include <QString>
+
+namespace highraven
+{
+
+// What a level does (docs/collector.md, "Attention"). The defaults are those of a session that I
+// said nothing of.
+struct AttentionLevel {
+    // Of a group of notices.
+    enum class Notify {
+        AsSet,  // as the settings say
+        Always, // also a kind that is off there
+        Silent
+    };
+    // Of what the session waits for me for: a question, a failed turn, or that it may be stuck.
+    enum class Counts {
+        All,
+        New, // only a question or a failed turn from after I set the level
+        None
+    };
+    // What becomes of that when it was there before I set the level.
+    enum class Open {
+        Counts,
+        SetAside, // as with Set Aside, for as long as the level lasts
+        LeftOut   // it does not count, and its status stays
+    };
+    enum class Ends {
+        Never,
+        Prompt // at my next prompt
+    };
+
+    AttentionChoice choice; // `isDefault` for one level of the table
+    Notify questions = Notify::AsSet;
+    Notify errors = Notify::AsSet;
+    Notify stuck = Notify::AsSet;
+    Notify trouble = Notify::AsSet;
+    Notify goodNews = Notify::AsSet;
+    Counts counts = Counts::All;
+    Open open = Open::Counts;
+    bool isDimmed = false;
+    bool isKept = false; // on the board, whatever the clocks say
+    Ends ends = Ends::Never;
+
+    // Of Notice::kind. As the settings say for one in no group.
+    Notify notifyOf(QStringView kind) const;
+    // Whether it leaves out what the session waited for already when I set the level.
+    bool leavesOutOpen() const { return open != Open::Counts || counts == Counts::New; }
+};
+
+// What a switch adds to the level.
+struct AttentionSwitch {
+    AttentionChoice choice;
+    bool isKept = false;
+};
+
+// All that I can say of a session, in the order of the menu. The one place that knows a level or a
+// switch by its ID: a new one with the effects above is a row here, and nothing else.
+struct AttentionTable {
+    QList<AttentionLevel> levels;
+    QList<AttentionSwitch> switches;
+
+    static AttentionTable builtIn();
+
+    // That of a session that I said nothing of.
+    const AttentionLevel &defaultLevel() const;
+    // Null for one that is not here, such as one of a newer version.
+    const AttentionLevel *level(const QString &id) const;
+    const AttentionSwitch *switchOf(const QString &id) const;
+    AttentionChoices choices() const;
+};
+
+} // namespace highraven

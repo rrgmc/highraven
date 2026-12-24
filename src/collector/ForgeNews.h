@@ -1,7 +1,6 @@
 #pragma once
 
 #include "collector/ForgeSession.h"
-#include "protocol/NoticeRules.h"
 
 namespace highraven
 {
@@ -17,10 +16,11 @@ struct DueNotice {
     bool operator==(const DueNotice &) const = default;
 };
 
-// The notices for what `changed` makes of `before`. Only a change that was seen to happen gives
-// one: nothing for what is seen for the first time, nor when it was last seen over 30 minutes ago.
+// The notices for what `changed` makes of `before`, whichever kinds are on. Only a change that was
+// seen to happen gives one: nothing for what is seen for the first time, nor when it was last seen
+// over 30 minutes ago.
 QList<DueNotice> dueNotices(const QList<ForgeSession> &sessions, const ForgeTables &before,
-                            const ForgeTables &changed, const NoticeRules &rules, Time now);
+                            const ForgeTables &changed, Time now);
 
 // Why the session's wait on CI is over: "merged", "closed" or "failed". Empty while it is not.
 QString waitEnd(const ForgeSession &session, const ForgeTables &tables);

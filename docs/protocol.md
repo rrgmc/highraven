@@ -205,7 +205,7 @@ A finished turn says little by itself: the work can be merged, stuck on a confli
 
 | Status | When |
 |---|---|
-| `set_aside` | the session needs me, and I [set it aside](#setting-a-session-aside): the state is `needs_input` or `error`, or it is possibly stuck |
+| `set_aside` | the session needs me, and I [set it aside](#setting-a-session-aside), or its [level](#attention) did: the state is `needs_input` or `error`, or it is possibly stuck |
 | `needs_you` | the state is `needs_input` or `error` |
 | `working` | the session is [at work](#at-work-and-a-second-status): the state is `working`, or `background` with a subagent or a task of the agent's own |
 | `pr_blocked` | an open pull request has a failed check (`checks_failed`), a conflict (`conflict`) or requested changes (`changes_requested`) |
@@ -218,7 +218,7 @@ A finished turn says little by itself: the work can be merged, stuck on a confli
 | `unknown` | the state is `unknown` |
 
 - `your_turn` is said only of a pull request. Before M19 it was also the status of a finished turn; an older collector still answers so, and an older UI shows "Idle" of an `idle` status from a newer one.
-- **What depends on me:** `needs_you`, and a session that is possibly stuck and not ended: they wait for a decision of mine. The rest does not, `set_aside`, `pr_blocked`, `ready_to_merge`, `your_turn` and `not_landed` included: they say how a pull request or a branch stands, and can wait. The tray counts what depends on me, as `depend_on_you` in the collector's status (M19).
+- **What depends on me:** `needs_you`, and a session that is possibly stuck and not ended: they wait for a decision of mine. The rest does not, `set_aside`, `pr_blocked`, `ready_to_merge`, `your_turn` and `not_landed` included: they say how a pull request or a branch stands, and can wait. Nor does a session whose [level](#attention) leaves it out: its `attention` has `counts: false`. The tray counts what depends on me, as `depend_on_you` in the collector's status (M19).
 - The words in brackets are its `reason`. A session has `"status": {"kind", "reason", "pull", "branch"}`, with the address of the pull request that it is about, or the branch. It is worked out for each answer and never stored, so its rules can change.
 - With several open pull requests, what is mine to do comes first: blocked, ready, then the rest.
 - While the session itself waits on CI, its status is `waiting` unless a pull request is blocked: it has armed the merge already.
@@ -348,6 +348,8 @@ HTTPS with JSON bodies, checked against the collector's [fingerprint](design.md#
 | `GET /sessions/{id}/history?before=…&limit=…` | its timeline, in pages, and how it spent each day |
 | `PUT /sessions/{id}/archived`, `PUT /sessions/{id}/category` | `{"archived": true}`; `{"category": id}`, with `0` for Uncategorized and `null` for the project's default |
 | `PUT /sessions/{id}/aside` | `{"wait": "<id>"}` [sets it aside](#setting-a-session-aside), and `{"wait": null}` takes it back |
+| `GET /attention` | [the levels and switches](#attention) that the collector has |
+| `PUT /sessions/{id}/attention`, `PUT /sessions/{id}/switches` | [the level](#attention) of a session, `{"level": "on_hold", "note": "…"}`, and its switches |
 | `GET`, `POST /categories`, `PATCH`, `DELETE /categories/{id}`, `PUT /categories/order` | my categories, and the projects' defaults; the order is `{"ids": […]}`, every category once |
 | `PUT /projects/{project}/category` | a project's default category, `{"category": id}` or `null`; project names hold slashes |
 | `GET /accounts` | the accounts of all sessions, the last active first: `{"accounts": [{"id", "agent", "name", "places": [{"machine", "place"}]}]}` |
@@ -689,17 +691,57 @@ A question that I have read and will answer later need not count until then. So 
 
 What the collector does with it is in [collector.md](collector.md#set-aside).
 
+### Attention
+
+How much a session may disturb me ([collector.md](collector.md#attention)). It has one **level**, and any number of **switches** beside it. Nothing is sent to the agent, and the state of the session stays as it is.
+
+**`GET /attention`** says what there is, in the order of the menu. An app makes its menu from it:
+
+```json
+{"levels": [
+  {"id": "normal", "name": "Normal", "about": "Notifies and counts as your settings say.",
+   "icon": "lucide:bell", "default": true},
+  {"id": "on_hold", "name": "On Hold", "about": "Waits for something outside: only new questions, errors and good news come through, until your next prompt.",
+   "icon": "lucide:circle-pause"},
+  {"id": "muted", "name": "Muted", "about": "Notifies nothing and never counts, until your next prompt.",
+   "icon": "lucide:bell-off"}],
+ "switches": []}
+```
+
+- `default` marks the level of a session that has no `attention`. `icon` is a name of [the icon set](pills.md#the-icon-set). An app that does not have it shows a plain one.
+
+**`PUT /sessions/{id}/attention`** takes `{"level": "on_hold", "note": "The vendor"}`, and answers 204.
+
+- **The note** is one line of at most 200 characters. Without `note`, a session that has this level already keeps the one it has, and an empty text removes it. The default level has none.
+- **The same level again** changes only the note. It goes on from when it was set.
+- **400** for a level that the collector does not have, a note that is too long or no text, and a note with the default level. 404 for a session that there is not.
+
+**`PUT /sessions/{id}/switches`** takes `{"<id>": true}` or `false`, for as many as are named, and leaves the others. It answers 204, and 400 for one that the collector does not have. Then none of them changes.
+
+**A session** has what counts now:
+
+```json
+{"attention": {"level": "on_hold", "note": "The vendor", "since": "2026-12-18T12:00:00.000Z",
+               "counts": false, "dimmed": false},
+ "switches": ["…"]}
+```
+
+- **`attention` is left out** for the default level, and once a level has ended. `note` is left out when it is empty, and `switches` when none is on.
+- **`counts`** says whether what the session waits for now [depends on me](#status). It is `false` too while it waits for nothing. **`dimmed`** says how its line is drawn. So an app counts and draws a session rightly also with a level that it does not know.
+- **A change goes to every follower** as [`session`](#the-live-stream).
+- **An older collector** answers `GET /attention` with 404, and then the apps offer none of this. An older app counts what On Hold sets aside rightly, by its status, but still counts a muted session that needs me.
+
 ### A viewer's token
 
 A **viewer** is a phone or tablet ([mobile.md](mobile.md)): it shows the board and reports nothing. It pairs [as a machine does](#pairing), with `"kind": "viewer"`, and gets one token, `hrv_…`. The Android app [does so](mobile.md#v2-android-the-first-apk).
 
 | A viewer may | |
 |---|---|
-| `GET /sessions`, `/sessions/{id}`, `/sessions/{id}/history`, `/categories`, `/accounts`, `/looks`, `/activity`, `/hours`, `/forges` | read the board |
+| `GET /sessions`, `/sessions/{id}`, `/sessions/{id}/history`, `/attention`, `/categories`, `/accounts`, `/looks`, `/activity`, `/hours`, `/forges` | read the board |
 | `GET /stream`, and `GET /stream?only=notices` | [follow it](#the-live-stream), or its notices alone |
 | `PUT /following` | say that it [follows](#following) this collector |
 | `POST /notices/handled` | say that its user [acted on a notice](#handling-a-notice) |
-| `PUT /sessions/{id}/archived`, `PUT /sessions/{id}/aside`, `PUT /sessions/{id}/category`, `PUT /looks` | the four things that it may change |
+| `PUT /sessions/{id}/archived`, `PUT /sessions/{id}/aside`, `PUT /sessions/{id}/attention`, `PUT /sessions/{id}/switches`, `PUT /sessions/{id}/category`, `PUT /looks` | the six things that it may change |
 | `GET /forges/access` | [the tokens for GitHub and GitLab](#the-tokens-for-a-paired-computer), under the rules for a paired computer |
 | `DELETE /machines/this` | remove itself |
 
@@ -788,7 +830,7 @@ Server-sent events:
 | `successors` | empty, and only to [a secondary's token](#a-secondarys-token): the list of [machines](#what-the-old-primary-prepares) has a new revision |
 | `notice` | one notice, with its ID as the event's |
 | `handled` | `{"notices": […]}`, the IDs of notices that the user [acted on](#handling-a-notice) at some device: take their notifications away. After the `reset` and the notices that were missed it has the newest 200, if there are any, then the new ones |
-| `waiting` | only to [a viewer](#a-viewers-token) with `?only=notices`, for [the number on its app's icon](mobile.md#the-number-on-the-icon): `sessions`, the IDs of those that need input, and `meanwhile`, those that asked something and go on without the answer for now. No archived ones, and none that is [set aside](#setting-a-session-aside). Once after the `reset` and the notices that were missed, then when either list changes |
+| `waiting` | only to [a viewer](#a-viewers-token) with `?only=notices`, for [the number on its app's icon](mobile.md#the-number-on-the-icon): `sessions`, the IDs of those that need input, and `meanwhile`, those that asked something and go on without the answer for now. No archived ones, and none that is [set aside](#setting-a-session-aside) or that its [level](#attention) leaves out. Once after the `reset` and the notices that were missed, then when either list changes |
 | `removed` | the machine was removed. The stream ends, and the client must not try again with this token |
 | `revoked` | only to [a secondary's token](#a-secondarys-token): it was taken back. The stream ends, and the client must not try again with this token |
 | `moved` | the collector [stepped down](#stepping-down), with `primary`, as the 401 `moved` has it. Not to a secondary's token. The stream ends, and the client must not try again with this token |

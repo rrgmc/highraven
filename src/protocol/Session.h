@@ -1,5 +1,6 @@
 #pragma once
 
+#include "protocol/Attention.h"
 #include "protocol/Category.h"
 #include "protocol/Event.h"
 #include "protocol/Forge.h"
@@ -117,7 +118,10 @@ struct Session {
     // failed with, or of its silence. PUT /sessions/{id}/aside names it. Empty while it does not
     // need me, and from a collector that is too old to set a session aside.
     QString wait;
-    bool stuck = false; // possibly
+    // The level that I gave it by hand. None for the default one, and once it has ended.
+    std::optional<SessionAttention> attention;
+    QStringList switches; // the IDs of those that I turned on
+    bool stuck = false;   // possibly
     bool stale = false;
     bool archived = false;
     SessionCategory category;

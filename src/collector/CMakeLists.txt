@@ -5,6 +5,7 @@ highraven_add_library(highraven_collector_core
     AccountUsage.cpp AccountUsage.h
     Api.cpp Api.h
     ApiRoutes.cpp ApiRoutes.h
+    AttentionTable.cpp AttentionTable.h
     Board.cpp Board.h
     Collector.cpp Collector.h
     ClaimDesk.cpp ClaimDesk.h

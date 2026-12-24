@@ -275,7 +275,7 @@ SessionStatus statusOf(const Session &session)
 
 bool dependsOnMe(const Session &session)
 {
-    if (session.isSetAside())
+    if (session.isSetAside() || (session.attention && !session.attention->counts))
         return false;
     if (session.stuck && session.state != SessionState::Ended)
         return true;

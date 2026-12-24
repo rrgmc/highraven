@@ -589,6 +589,15 @@ void LiveStreamTest::tellsAViewerWhoWaits()
     server.board->setAside(asks.key(), {});
     QTRY_COMPARE(last("sessions"_L1), (QStringList{asks.key(), other.key()}));
 
+    // By its level, which the others hear of with the session.
+    server.board->setAttention(asks.key(), u"muted"_s, {});
+    QTRY_COMPARE(last("sessions"_L1), QStringList{other.key()});
+    const auto said = [&open] { return open.messages().last().data.value("attention"_L1); };
+    QTRY_COMPARE(said()["level"_L1].toString(), u"muted"_s);
+    server.board->setAttention(asks.key(), u"normal"_s, {});
+    QTRY_COMPARE(last("sessions"_L1), (QStringList{asks.key(), other.key()}));
+    QTRY_VERIFY(said().isUndefined());
+
     // Answered, archived, and one that asks while its subagent works.
     server.board->apply({asks.turn(kNoon + 4s)});
     QTRY_COMPARE(last("sessions"_L1), QStringList{other.key()});

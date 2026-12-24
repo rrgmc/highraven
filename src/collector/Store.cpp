@@ -176,8 +176,20 @@ QList<Store::StoredSession> Store::sessions() const
     while (query.next())
         told[query.value(0).toString()].insert(query.value(1).toString(),
                                                timeFromText(query.value(2).toString()));
-    for (StoredSession &session : all)
+    QHash<QString, QMap<QString, Attention>> attention;
+    query = run(u"SELECT session_id, name, value, note, since, set_at, wait "
+                "FROM session_attention"_s);
+    while (query.next()) {
+        attention[query.value(0).toString()].insert(
+            query.value(1).toString(),
+            {query.value(2).toString(), query.value(3).toString(),
+             timeFromText(query.value(4).toString()), timeFromText(query.value(5).toString()),
+             query.value(6).toString()});
+    }
+    for (StoredSession &session : all) {
         session.told = told.value(session.id);
+        session.attention = attention.value(session.id);
+    }
     return all;
 }
 
@@ -211,6 +223,16 @@ void Store::setAside(const QString &id, const QString &wait)
 {
     // Never null, which the column does not take.
     run(u"UPDATE sessions SET aside_wait = ? WHERE id = ?"_s, {wait.isEmpty() ? u""_s : wait, id});
+}
+
+void Store::setAttention(const QString &id, const QString &name, const Attention &attention)
+{
+    run(u"INSERT INTO session_attention (session_id, name, value, note, since, set_at, wait) "
+        "VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT(session_id, name) DO UPDATE SET "
+        "value = excluded.value, note = excluded.note, since = excluded.since, "
+        "set_at = excluded.set_at, wait = excluded.wait"_s,
+        {id, name, attention.value, attention.note, timeToText(attention.since),
+         timeToText(attention.setAt), attention.wait});
 }
 
 void Store::setOtherComputers(const QString &id)
@@ -510,6 +532,16 @@ QList<qint64> Store::handleNotices(const QList<qint64> &ids)
             changed.append(id);
     }
     return changed;
+}
+
+QList<Notice> Store::openNoticesOf(const QString &sessionId) const
+{
+    if (sessionId.isEmpty())
+        return {};
+    QSqlQuery query =
+        run(u"SELECT id, payload FROM notices WHERE session = ? AND handled = 0 ORDER BY id"_s,
+            {sessionId});
+    return noticesOf(query);
 }
 
 QList<qint64> Store::handleNoticesOf(const QString &sessionId)

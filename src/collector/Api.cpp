@@ -579,6 +579,10 @@ HttpResponse Api::route(const HttpRequest &request, const Access &access)
     }
     if (path.startsWith("/sessions/"_L1))
         return sessionRoute(request);
+    if (path == "/attention"_L1) {
+        return byMethod(
+            request, {{"GET", [&] { return json(m_board.attentionTable().choices().toJson()); }}});
+    }
     if (path == "/categories"_L1 || path.startsWith("/categories/"_L1))
         return categoryRoute(request);
     if (path == "/accounts"_L1 || path.startsWith("/accounts/"_L1))
@@ -832,6 +836,31 @@ HttpResponse Api::sessionRoute(const HttpRequest &request)
                                        m_board.setAside(*id, wait.toString());
                                        return nothing();
                                    }}});
+    }
+    if (const auto id = between(request.path, kSessions, "/attention"_L1)) {
+        return byMethod(request, {{"PUT", [&] {
+                                       const QJsonObject body = bodyOf(request);
+                                       const auto level = textIn(body, "level"_L1);
+                                       if (!level)
+                                           refuse(u"\"level\" is missing"_s);
+                                       m_board.setAttention(*id, *level, textIn(body, "note"_L1));
+                                       return nothing();
+                                   }}});
+    }
+    if (const auto id = between(request.path, kSessions, "/switches"_L1)) {
+        return byMethod(request,
+                        {{"PUT", [&] {
+                              const QJsonObject body = bodyOf(request);
+                              QMap<QString, bool> switches;
+                              for (auto it = body.begin(); it != body.end(); ++it) {
+                                  if (!it.value().isBool()) {
+                                      refuse(u"\"%1\" is not true or false"_s.arg(it.key()));
+                                  }
+                                  switches.insert(it.key(), it.value().toBool());
+                              }
+                              m_board.setSwitches(*id, switches);
+                              return nothing();
+                          }}});
     }
     if (const auto id = between(request.path, kSessions, "/category"_L1)) {
         return byMethod(request, {{"PUT", [&] {

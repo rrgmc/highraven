@@ -17,7 +17,7 @@ What was seen on real devices is in [platforms.md](platforms.md#phones-and-table
 | Dashboards | None. [Saved views](#views) take their place | Decided |
 | Main screen | [Views](#views): tabs of my own with one panel each. The first is [Now](#the-view-now), until I change it. A page Now with cards, which had no filter, was given up in December 2026 | Decided |
 | Where views are kept | On each device, with no sync | Decided |
-| What a viewer may change | Archive a session, set it aside, set its category, and change [the look of a pill](pills.md), nothing else | Decided |
+| What a viewer may change | Archive a session, set it aside, set its [level and switches](protocol.md#attention), set its category, and change [the look of a pill](pills.md), nothing else | Decided |
 | Notifications | The apps show them by themselves: on Android also when closed, with a background service; on iOS only while open, with ntfy as an option for the rest | Decided |
 | Answering a question | In the agent's own app, which [a button](design.md#opening-a-session-in-its-own-app) opens | Decided |
 | While I am at a computer | A setting of the collector: [always, or only when away](#only-when-away) | Decided |
@@ -262,7 +262,7 @@ Built. Decided by its token in `AccessList`, as for the others, with [each reque
 | read sessions, histories, categories, the names of accounts, [the looks of pills](pills.md), the activity, the hours and the forges' troubles | send events |
 | follow the live stream, with its notices, or the notices alone | claim notices, so it never counts as [the computer in use](collector.md#the-computer-in-use) |
 | say that it [follows](protocol.md#following) this collector | read or change the settings |
-| archive a session, set it aside, set its category, change [the look of a pill](pills.md) | change the categories themselves, or a project's default |
+| archive a session, set it aside, set its [level and switches](protocol.md#attention), set its category, change [the look of a pill](pills.md) | change the categories themselves, or a project's default |
 | get the tokens for GitHub and GitLab, to read with, where a paired computer does | add, change or remove one |
 | remove itself | see, pair or remove other machines |
 

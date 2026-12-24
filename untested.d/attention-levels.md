@@ -1,0 +1,4 @@
+- windows: nothing was compiled there, and `task clang-check` did not run. Look at `tst_attention`, `tst_forgepoller`, `tst_store` and `tst_scriptedday`.
+- linux: gcc did not compile it. `Board::changeAttention()` and `AttentionTest` compare optionals, of which gcc 13 has warned wrongly before.
+- sanitizers: neither ran. `Board::changeAttention()` tells of the session and of its notices in one call; look at `tst_attention`, `tst_livestream` and `tst_scriptedday`.
+- manual: the levels with real sessions, from the desktop once it has the menu: a session on hold with a blocked pull request, and a muted one that asks something, with a phone that is paired.

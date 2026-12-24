@@ -422,6 +422,12 @@ void SessionStatusTest::dependsOnMeOrNot()
     session.state = SessionState::Working;
     session.stuck = true; // only I can look
     QVERIFY(depends(session));
+    // Its level says whether that counts, whatever the level is.
+    session.attention = SessionAttention{.level = u"of_a_newer_version"_s};
+    QVERIFY(!depends(session));
+    session.attention->counts = true;
+    QVERIFY(depends(session));
+    session.attention.reset();
 
     PullStatus draft = pull(7);
     draft.draft = true;

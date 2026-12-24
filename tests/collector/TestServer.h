@@ -86,8 +86,7 @@ private:
                  [this] { return claimTime ? *claimTime : std::chrono::steady_clock::now(); }),
           m_hasConfig(write(paths, config)),
           forges(*board, board.store(),
-                 ForgePoller::Settings{
-                     .config = {}, .notices = notices, .clock = [this] { return board.time(); }}),
+                 ForgePoller::Settings{.config = {}, .clock = [this] { return board.time(); }}),
           m_forgeSettings(paths, forges),
           settings(
               paths, *board, board.store(), runningConfig(paths),
