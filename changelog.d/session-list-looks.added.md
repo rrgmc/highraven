@@ -1,6 +1,0 @@
-- Session lists highlight the session that was active last in each group, unless the list is sorted by last activity. **Edit Panel…** turns it off.
-- Groups in a session list can have a colour: one for all, another one for each, or your own from the group's menu.
-- A small ring turns on a session that works, and on the step it works on. It stands still when your system is set to less motion.
-- Session lists can show the details of a session beside the list, on one click. Turn it on in **Edit Panel…**.
-- Session lists can have stripes. Turn them on in **Edit Panel…**.
-- Closing a dashboard's tab asks first. The question can be turned off, and on again in **File > Settings…**.

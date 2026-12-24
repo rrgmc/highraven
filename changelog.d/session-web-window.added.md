@@ -1,1 +1,0 @@
-- **Open in High Raven** shows a session's web page in a tab after the dashboards (Windows and macOS). Each account keeps its own sign-in there. At most 5 pages stay loaded, and none while the window has been hidden for 5 minutes; **Settings > Session Pages** changes both. It makes the installed app much larger, as it brings a browser engine.

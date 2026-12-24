@@ -1,2 +1,0 @@
-- Windows: **Show the Terminal** finds a session's tab again after it was renamed, or when another tab has the same title, once it has found it by its title.
-- Windows: **Show the Terminal** leaves the keyboard in the terminal when the session's tab is the one in front already.

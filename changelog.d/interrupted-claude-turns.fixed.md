@@ -1,1 +1,0 @@
-- A Claude session whose turn was stopped with Esc, in the app, or by declining an approval, no longer looks as if it still worked or waited for an answer.

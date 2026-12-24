@@ -4,6 +4,45 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.4.0] - 2026-12-24
+
+### Added
+
+- An app for iPhone and iPad, with iOS 17 or later. It pairs with a collector by scanning its code.
+  - **Now** shows what waits for you, and **Views** your own views of the sessions, the activity, the notifications and the hours, with the settings of the desktop's panels.
+  - A session's details are beside the list on an iPad. There you can also archive it, set its category and change the look of its pills.
+  - On an iPad, up to three views stand side by side on a board, which can keep the screen on.
+  - It notifies you while it is open. With an ntfy server of your own, notifications also come while it is closed.
+  - It is not in the App Store. The release has it as `highraven-<version>-ios-unsigned.ipa`, which you sign with your own Apple account on a Mac, or you install it from Xcode. With a free account it runs for 7 days at a time, with a paid one for up to a year. The [installation guide](https://github.com/rrgmc/highraven/blob/master/docs/install.md#iphone-and-ipad) has the steps.
+- **Open in Claude** can go through another program for each account, such as one that runs several accounts of Claude's app. Set what to open in **Settings > App Links**. A session's menu then has both the custom link and the default one, and you choose which one a middle click opens (Windows and macOS).
+- A key that goes to the next session that needs you, from any program, the longest wait first (Windows and macOS). Set it in **File > Settings…**.
+- Session lists highlight the session that was active last in each group, unless the list is sorted by last activity. **Edit Panel…** turns it off.
+- Groups in a session list can have a colour: one for all, another one for each, or your own from the group's menu.
+- A small ring turns on a session that works, and on the step it works on. It stands still when your system is set to less motion.
+- Session lists can show the details of a session beside the list, on one click. Turn it on in **Edit Panel…**.
+- Session lists can have stripes. Turn them on in **Edit Panel…**.
+- Closing a dashboard's tab asks first. The question can be turned off, and on again in **File > Settings…**.
+- **Open in High Raven** shows a session's web page in a tab after the dashboards (Windows and macOS). Each account keeps its own sign-in there. At most 5 pages stay loaded, and none while the window has been hidden for 5 minutes; **Settings > Session Pages** changes both. It makes the installed app much larger, as it brings a browser engine.
+- **Stay on Top**, a pin in the toolbar, keeps a window above those of the other programs. The main window and each detached dashboard have their own, and remember it.
+- On Android, with notifications also while the app is closed, the number on the app's icon is that of the sessions that need input, where the launcher shows a number. The lasting notification says it too. It needs a collector of this version.
+- A session that stopped with an error says why, when its agent does: "5-hour limit, resets at 07:00", a sign-in that does not work, or a server that failed. It is in the list, the details window and the notification.
+- High Raven tells you when a newer version is out, with a button that downloads it. It asks GitHub once a day and
+  sends only its own version. Turn it off under **File > Settings…**, or look at once with **Help > Check for Updates…**.
+- The Android app tells you too, when you open it. The switch and **Check now** are under **Collectors > Updates**.
+
+### Changed
+
+- A session that waits for you notifies after 15 seconds instead of a minute. So do the notifications about pull requests, once their state has held for that long. A collector whose `config.json` names a time in `"after"` keeps it. **Tell me when it waits for**, under **Notifications** in the collector's settings, changes it.
+- A click on a notification selects the session in a list that has it, on any dashboard. Its details window opens only when no list has it. The same goes for the list under the bell.
+- On Android, the notification of a question also goes away while the app is closed, once the question was answered.
+- On Android, notifications about pull requests no longer count in the number on the app's icon.
+
+### Fixed
+
+- A Claude session whose turn was stopped with Esc, in the app, or by declining an approval, no longer looks as if it still worked or waited for an answer.
+- Windows: **Show the Terminal** finds a session's tab again after it was renamed, or when another tab has the same title, once it has found it by its title.
+- Windows: **Show the Terminal** leaves the keyboard in the terminal when the session's tab is the one in front already.
+
 ## [1.3.1] - 2026-12-23
 
 ### Added

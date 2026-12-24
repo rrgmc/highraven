@@ -1,1 +1,0 @@
-- A session that waits for you notifies after 15 seconds instead of a minute. So do the notifications about pull requests, once their state has held for that long. A collector whose `config.json` names a time in `"after"` keeps it. **Tell me when it waits for**, under **Notifications** in the collector's settings, changes it.
