@@ -243,6 +243,10 @@ SessionView::SessionView(CollectorData &collector, const QString &session, QWidg
     m_pages->addWidget(m_content);
 
     connect(&collector, &CollectorData::reloaded, this, &SessionView::refresh);
+    connect(&collector, &CollectorData::linkTemplatesChanged, this, [this] {
+        if (m_known)
+            showOpen();
+    });
     connect(&collector, &CollectorData::sessionsChanged, this, [this](const QSet<QString> &ids) {
         if (ids.contains(m_session))
             refresh();
@@ -344,6 +348,14 @@ QWidget *SessionView::makeHeader()
         if (plan.hasLink())
             SessionCommands::openLink(m_data, plan.link);
     });
+    m_openDefault = m_openMenu->addAction(QString(), this, [this] {
+        if (!m_known)
+            return;
+        const OpenPlan plan = SessionCommands::openPlan(m_data, m_known->session);
+        if (!plan.defaultLink.isEmpty())
+            SessionCommands::openLink(m_data, plan.defaultLink);
+    });
+    m_openDefault->setObjectName(u"openDefault"_s);
     m_openHere = m_openMenu->addAction(SessionCommands::openHereText(), this, [this] {
         if (m_known)
             emit m_data.pageWanted(m_known->session);
@@ -866,9 +878,13 @@ void SessionView::showOpen()
     m_openButton->setText(SessionCommands::openText(m_data, session).replace(u'&', u"&&"_s));
     // Only with something in it, or the arrow would open an empty menu.
     const bool canOpenHere = SessionCommands::canOpenHere(m_data, session);
+    const bool hasDefault = !plan.defaultLink.isEmpty();
+    m_openDefault->setText(
+        SessionCommands::openDefaultText(m_data, session).replace(u'&', u"&&"_s));
+    m_openDefault->setVisible(hasDefault);
     m_openHere->setVisible(canOpenHere);
     m_openPage->setVisible(!plan.page.isEmpty());
-    const bool hasMore = canOpenHere || !plan.page.isEmpty();
+    const bool hasMore = hasDefault || canOpenHere || !plan.page.isEmpty();
     m_openButton->setMenu(hasMore ? m_openMenu : nullptr);
     m_openButton->setPopupMode(hasMore ? QToolButton::MenuButtonPopup : QToolButton::DelayedPopup);
     m_openButton->setVisible(plan.hasLink());

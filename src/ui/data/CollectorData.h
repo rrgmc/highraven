@@ -80,7 +80,7 @@ public:
     void setShowsPages(bool shows) { m_showsPages = shows; }
     bool showsPages() const { return m_showsPages; }
     // What this computer opens in place of the links to agents' apps. From there too.
-    void setLinkTemplates(const LinkTemplates &templates) { m_linkTemplates = templates; }
+    void setLinkTemplates(const LinkTemplates &templates);
     const LinkTemplates &linkTemplates() const { return m_linkTemplates; }
     // The colours of the groups, in every session list. From there too, and the lists change them.
     void setGroupColours(const GroupColours &colours);
@@ -151,6 +151,7 @@ signals:
     void quickFilterChanged();
     void symbolLookChanged();
     void titlesBelowChanged();
+    void linkTemplatesChanged();
     void groupColoursChanged();
     void foldsBranchesChanged();
     void commandFailed(const QString &message);

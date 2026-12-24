@@ -320,7 +320,7 @@ Both commands can go on by themselves, in the session where you type them and wh
 
 With more than one account, give each a name in a dashboard: **Name Accounts…** in the menu of its collector. The window lists an account once it has had a session, with the computers and folders where it is signed in. The same Claude account is one entry, whatever its folder is called on each computer, and every dashboard of that collector shows the names.
 
-If a program on your computer keeps several accounts of Claude's desktop app, **Open in Claude** can go through it. Open **Settings…** in the dashboard, then **App Links**, choose an account, and type what to open, with `{link}` where the link goes. For [AI Account Switch](https://github.com/rrgmc/ai-account-switch), an account with the ID `work` has `ai-account-switch://open/work/{link}`. This is set on each computer, on Windows and macOS.
+If a program on your computer keeps several accounts of Claude's desktop app, **Open in Claude** can go through it. Open **Settings…** in the dashboard, then **App Links**, choose an account, and type what to open, with `{link}` where the link goes. For [AI Account Switch](https://github.com/rrgmc/ai-account-switch), an account with the ID `work` has `ai-account-switch://open/work/{link}`. This is set on each computer, on Windows and macOS. The menu of a session then has both: **Open in Claude with the Custom Link** and **Open in Claude with the Default Link**.
 
 On a computer without a display, or in a script, the commands do the same. `skill` in place of `install` adds the two commands for sessions.
 

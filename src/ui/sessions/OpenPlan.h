@@ -16,6 +16,9 @@ struct OpenPlan {
     QString link; // the best one; empty when there is none that opens here
     QString page; // beside a link to the app: the page, for when the app shows another account
     bool terminal = false; // its terminal can be shown here
+    // Beside a link that is in the account's template: the link itself, for the app. Empty when
+    // `link` is that already, or no program opens it.
+    QString defaultLink = {};
 
     bool hasLink() const { return !link.isEmpty(); }
     bool operator==(const OpenPlan &) const = default;

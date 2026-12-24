@@ -528,6 +528,7 @@ An agent's app is signed in to one account. A program such as [AI Account Switch
 | `{link_encoded}` | the link as a part of a query | `program://open?url={link_encoded}` |
 
 - **It counts wherever a link to the app is opened:** the button, the menus, the middle click and the key for the next session. Pages in the browser stay as they are.
+- **The link itself stays within reach.** For an account with an address the menus have two items, **Open in Claude with the Custom Link** and **Open in Claude with the Default Link**. The button, the middle click and the key take the custom one, and the button's arrow has the default one. There is only one item when the computer has a program for only one of them.
 - **It goes by [the account's ID](watcher.md#accounts),** which is the same on every computer for a Claude account. So one address serves the sessions of all computers, and accounts without a name can have one. The config folder would not do: a session of the desktop app can have another account than its folder.
 - **Without an address, or without a program for it,** the link itself is opened, as before. On Linux High Raven does not know which programs there are, so there it opens only the page.
 - **Each computer has its own addresses,** in `ui/config.json` as `linkTemplates`. They are never sent and never come from the collector: which programs there are differs, and an address from elsewhere could start any of them.

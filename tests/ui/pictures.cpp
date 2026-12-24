@@ -64,6 +64,7 @@
 #include "ui/sessions/IconPicker.h"
 #include "ui/sessions/PanelSettingsDialog.h"
 #include "ui/sessions/PillsDialog.h"
+#include "ui/sessions/SessionCommands.h"
 #include "ui/sessions/SessionDetails.h"
 #include "watcher/ClaudeHooks.h"
 #include "watcher/Watcher.h"
@@ -640,6 +641,21 @@ struct Pictures {
         panel->fillMenu(&menu, session);
         menu.adjustSize();
         take(menu, "session-menu");
+        {
+            Session two;
+            two.agent = "claude";
+            two.accountId = "0a1b";
+            two.open = {
+                "https://claude.ai/code/session_01AB", "claude://claude.ai/code/session_01AB", {}};
+            LinkTemplates templates;
+            templates.set(two.accountId, "https://example.com/{link}");
+            panels.data.setLinkTemplates(templates);
+            QMenu links;
+            SessionCommands::addOpen(&links, panels.data, two);
+            panels.data.setLinkTemplates({});
+            links.adjustSize();
+            take(links, "session-menu-both-links");
+        }
 
         for (const auto &[agent, id] :
              {std::pair{"claude", "checkout"}, std::pair{"claude", "release"},

@@ -220,6 +220,16 @@ QString SessionCommands::openText(CollectorData &data, const Session &session)
                                                    : tr("Open in %1").arg(app);
 }
 
+QString SessionCommands::openCustomText(CollectorData &data, const Session &session)
+{
+    return tr("%1 with the Custom Link", "Open in Claude").arg(openText(data, session));
+}
+
+QString SessionCommands::openDefaultText(CollectorData &data, const Session &session)
+{
+    return tr("%1 with the Default Link", "Open in Claude").arg(openText(data, session));
+}
+
 QString SessionCommands::openPageText()
 {
     return tr("Open in the Browser");
@@ -254,8 +264,13 @@ void SessionCommands::addOpen(QMenu *menu, CollectorData &data, const Session &s
             menu->addAction(asItem(text), &data, [&data, link] { openLink(data, link); });
         action->setObjectName(name);
     };
-    if (plan.hasLink())
-        add(openText(data, session), u"openInApp"_s, plan.link);
+    const bool hasBoth = !plan.defaultLink.isEmpty();
+    if (plan.hasLink()) {
+        add(hasBoth ? openCustomText(data, session) : openText(data, session), u"openInApp"_s,
+            plan.link);
+    }
+    if (hasBoth)
+        add(openDefaultText(data, session), u"openDefault"_s, plan.defaultLink);
     if (canOpenHere(data, session)) {
         QAction *action = menu->addAction(openHereText(), &data,
                                           [&data, session] { emit data.pageWanted(session); });
