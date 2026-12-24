@@ -81,6 +81,54 @@ void SessionCommands::addArchive(QMenu *menu, CollectorData &data,
     add(tr("Bring Back from the Archive"), archived, false);
 }
 
+bool SessionCommands::canSetAside(const Session &session)
+{
+    return !session.wait.isEmpty() && dependsOnMe(session);
+}
+
+QString SessionCommands::asideText()
+{
+    return tr("Set Aside");
+}
+
+QString SessionCommands::takeBackText()
+{
+    return tr("Take Back");
+}
+
+QString SessionCommands::asideToolTip(bool isSetAside)
+{
+    return isSetAside
+               ? tr("The session counts again as one that needs you.")
+               : tr("For later: the session no longer counts as one that needs you, until it asks "
+                    "something new. Nothing is sent to its agent, so you can still answer.");
+}
+
+void SessionCommands::addAside(QMenu *menu, CollectorData &data,
+                               const QList<SessionPointer> &sessions)
+{
+    QList<SessionPointer> open;
+    QList<SessionPointer> aside;
+    for (const SessionPointer &known : sessions) {
+        if (known->session.isSetAside())
+            aside << known;
+        else if (canSetAside(known->session))
+            open << known;
+    }
+    const auto add = [&](const QString &text, const QList<SessionPointer> &of, bool isAside) {
+        if (of.isEmpty())
+            return;
+        QAction *action = menu->addAction(text, &data, [&data, of, isAside] {
+            for (const SessionPointer &known : of)
+                data.setAside(known->session.id, isAside ? known->session.wait : QString());
+        });
+        action->setObjectName(isAside ? u"setAside"_s : u"takeBack"_s);
+        action->setEnabled(data.isLive());
+    };
+    add(asideText(), open, true);
+    add(takeBackText(), aside, false);
+}
+
 void SessionCommands::addCategory(QMenu *menu, CollectorData &data,
                                   const QList<SessionPointer> &sessions)
 {

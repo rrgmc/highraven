@@ -388,6 +388,15 @@ QWidget *SessionView::makeHeader()
         SessionCommands::addProjectCategory(menu, m_data, m_known->session.project);
     });
     commands->addWidget(m_categoryButton);
+    m_asideButton = new CommandButton(CommandButton::Kind::Plain, header);
+    m_asideButton->setObjectName(u"asideButton"_s);
+    connect(m_asideButton, &QToolButton::clicked, this, [this] {
+        if (!m_known)
+            return;
+        const Session &session = m_known->session;
+        m_data.setAside(m_session, session.isSetAside() ? QString() : session.wait);
+    });
+    commands->addWidget(m_asideButton);
     m_archiveButton = new CommandButton(CommandButton::Kind::Plain, header);
     m_archiveButton->setObjectName(u"archiveButton"_s);
     connect(m_archiveButton, &QToolButton::clicked, this, [this] {
@@ -657,6 +666,7 @@ void SessionView::showNote()
         m_note->setText(texts::notLive(m_data, currentTime()));
     m_note->setVisible(isOld);
     m_categoryButton->setEnabled(m_data.isLive());
+    m_asideButton->setEnabled(m_data.isLive());
     m_archiveButton->setEnabled(m_data.isLive());
 }
 
@@ -670,6 +680,11 @@ void SessionView::show(const SessionPointer &known)
     setTitle(title);
     m_title->setText(title);
     m_archiveButton->setText(session.archived ? tr("Bring Back") : tr("Archive"));
+    const bool isSetAside = session.isSetAside();
+    m_asideButton->setVisible(isSetAside || SessionCommands::canSetAside(session));
+    m_asideButton->setText(isSetAside ? SessionCommands::takeBackText()
+                                      : SessionCommands::asideText());
+    m_asideButton->setToolTip(SessionCommands::asideToolTip(isSetAside));
 
     m_tags->setArrange([known, now, isBusy = isBusy()](int width, const RowStyle &style) {
         const Session &of = known->session;
@@ -716,7 +731,8 @@ void SessionView::show(const SessionPointer &known)
         if (canWait)
             text += u'\n' + SessionParts::whyItCanWait();
         m_question->setText(text);
-        m_questionSection.heading->setText(canWait                  ? tr("Asks you")
+        m_questionSection.heading->setText(isSetAside               ? tr("Set aside for later")
+                                           : canWait                ? tr("Asks you")
                                            : session.mayNeedInput() ? tr("May wait for you")
                                                                     : tr("Waits for an answer"));
     }

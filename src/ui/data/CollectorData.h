@@ -131,6 +131,9 @@ public:
     // A failure is told to `done`, or with commandFailed() without one.
     using Done = CollectorClient::Done;
     void setArchived(const QString &session, bool archived);
+    // Sets the session aside for as long as it waits for `wait` (Session::wait). Without one it
+    // counts again.
+    void setAside(const QString &session, const QString &wait);
     // 0 is Uncategorized, and nothing follows the project's default.
     void setCategory(const QString &session, std::optional<qint64> category);
     void setProjectCategory(const QString &project, std::optional<qint64> category);

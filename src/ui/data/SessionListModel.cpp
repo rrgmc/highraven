@@ -54,9 +54,18 @@ int rankOf(const SessionStatus &status)
     return int(status.kind); // as they are declared
 }
 
+// Whether it counts among those that need input: not one that I set aside.
+bool countsAsNeedingInput(const Session &session)
+{
+    return session.state == SessionState::NeedsInput && !session.isSetAside();
+}
+
 // The parts of a list with what needs input first.
 int partOf(const Session &session)
 {
+    // As a question that can wait.
+    if (session.state == SessionState::NeedsInput && session.isSetAside())
+        return 2;
     return session.mayNeedInput()                      ? 1 // after what is certain
            : session.state == SessionState::NeedsInput ? 0
            : session.asksMeanwhile()                   ? 2
@@ -190,8 +199,8 @@ private:
                 describe(group, level, value, known->session, path);
             group.sessions.push_back(known);
             ++group.header.count;
-            group.header.needsInput += known->session.state == SessionState::NeedsInput ? 1 : 0;
-            group.header.stuck += known->session.stuck ? 1 : 0;
+            group.header.needsInput += countsAsNeedingInput(known->session) ? 1 : 0;
+            group.header.stuck += known->session.stuck && !known->session.isSetAside() ? 1 : 0;
         }
         std::vector<Group> groups;
         groups.reserve(byValue.size());
@@ -389,7 +398,7 @@ SessionRows rowsOf(const QHash<QString, SessionPointer> &sessions, const Categor
         if (!letsIn(session) || !outer.matches(session, now) || !search.matches(session))
             continue;
         shown.push_back(known);
-        needsInputCount += session.state == SessionState::NeedsInput ? 1 : 0;
+        needsInputCount += countsAsNeedingInput(session) ? 1 : 0;
     }
     std::ranges::sort(shown,
                       Order{settings.needsInputFirst, settings.order, settings.isReversed(), now});

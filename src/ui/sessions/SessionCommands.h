@@ -23,6 +23,14 @@ class SessionCommands
 public:
     // Everything here needs the collector, so without it the commands are disabled.
     static void addArchive(QMenu *menu, CollectorData &data, const QList<SessionPointer> &sessions);
+    // "Set Aside" for those that need me, and "Take Back" for those that I set aside. Adds nothing
+    // for the others.
+    static void addAside(QMenu *menu, CollectorData &data, const QList<SessionPointer> &sessions);
+    static QString asideText();
+    static QString takeBackText();
+    static QString asideToolTip(bool isSetAside);
+    // Whether it can be set aside: it needs me, and its collector knows how.
+    static bool canSetAside(const Session &session);
     static void addCategory(QMenu *menu, CollectorData &data,
                             const QList<SessionPointer> &sessions);
     static void addProjectCategory(QMenu *menu, CollectorData &data, const QString &project);

@@ -222,9 +222,11 @@ void SessionDelegate::arrangeSession(RowDrawing &drawing, const SessionRow &row,
 {
     const Session &session = row.session->session;
     drawing.isFaded = session.stale || session.state == SessionState::Ended;
-    if (session.state == SessionState::Error || SessionParts::isBlocked(session))
+    // One that is set aside has no edge of its own: it is not to stand out.
+    const bool needsMe = !session.isSetAside();
+    if ((session.state == SessionState::Error && needsMe) || SessionParts::isBlocked(session))
         drawing.edge = rowcolours::bad;
-    else if (session.state == SessionState::NeedsInput)
+    else if (session.state == SessionState::NeedsInput && needsMe)
         drawing.edge = session.mayNeedInput() ? rowcolours::guess : rowcolours::attention;
 
     const std::vector<SessionLine> &lines = linesOf(row, isNarrow);
@@ -417,16 +419,17 @@ void SessionDelegate::arrangeLine(RowLine line, const SessionLine &what, const S
     switch (what.kind) {
     case SessionLine::Kind::Question: {
         const int side = style.metrics(Look::Small).height();
-        // One that can wait does not stand out.
+        // One that can wait, or that I set aside, does not stand out.
         const bool canWait = session.asksMeanwhile();
+        const bool isQuiet = canWait || session.isSetAside();
         if (RowPart *mark = line.shape(RowPart::Kind::Question, side, side))
-            mark->colour = canWait ? rowcolours::neutral : rowcolours::attention;
+            mark->colour = isQuiet ? rowcolours::neutral : rowcolours::attention;
         if (RowPart *text = line.text(SessionParts::askedLine(*session.needs),
-                                      canWait ? Look::SmallDim : Look::Small)) {
+                                      isQuiet ? Look::SmallDim : Look::Small)) {
             text->toolTip = SessionParts::askedInFull(*session.needs);
             if (canWait)
                 text->toolTip += "\n\n"_L1 + SessionParts::whyItCanWait();
-            else
+            else if (!isQuiet)
                 text->colour = rowcolours::attention;
         }
         // The question goes first, so they get only the room that it leaves.
@@ -439,12 +442,14 @@ void SessionDelegate::arrangeLine(RowLine line, const SessionLine &what, const S
     }
     case SessionLine::Kind::Failure: {
         const QString why = SessionParts::failureLine(session, now);
+        const bool isQuiet = session.isSetAside();
         const int side = style.metrics(Look::Small).height();
         if (RowPart *mark = line.shape(RowPart::Kind::Failure, side, side))
-            mark->colour = rowcolours::bad;
-        if (RowPart *text = line.text(why, Look::Small)) {
+            mark->colour = isQuiet ? rowcolours::neutral : rowcolours::bad;
+        if (RowPart *text = line.text(why, isQuiet ? Look::SmallDim : Look::Small)) {
             text->toolTip = why;
-            text->colour = rowcolours::bad;
+            if (!isQuiet)
+                text->colour = rowcolours::bad;
         }
         break;
     }
