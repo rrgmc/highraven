@@ -187,6 +187,32 @@ What it cannot see:
 
 It needs `"computers": "in_use"`, the default, as there are no claims without it. With `"all"`, `away` is refused, at the start and by [the API](protocol.md#settings), and the message says why. The settings window offers it only with **the computer I use**.
 
+### Handled on one device
+
+When I act on a notification at one computer or phone, the others take theirs away. The notice is then **handled**, which the collector stores for good and [tells every device](protocol.md#handling-a-notice).
+
+| Handles a notice | Does not |
+|---|---|
+| a click or a tap on it | High Raven is open, or its window is in front |
+| closing it, wiping it away or clearing it | the system takes its banner away after some seconds |
+| opening its session from High Raven: its details, its page or its terminal | the session shows in a list, or is selected there |
+
+*Why only these:* an open window does not say that somebody looks. Who has gone for a glass of water still gets the notice on the phone.
+
+- **It changes nothing of the session.** It still needs me, on the board and in every count. Only the answer changes that, and [closes the notification](design.md#notifications) in any case.
+- **A click, a tap or an opened session handles every notice of that session** until then. Closing a notification handles that one alone.
+- **The next wait of the session notifies again.**
+- **Nobody gets a handled notice any more:** not a device that connects later, not a phone for which it was [not decided yet](#phones-only-when-away), not ntfy, and no computer that still [asks whether to show it](#the-computer-in-use). It stays in the feed and in the session's history.
+- **A device says it once.** When the collector does not answer, the other devices keep their notifications.
+
+What it does not reach:
+
+- **ntfy's own notifications** stay as they are, and closing one tells the collector nothing. A tap that opens the app counts.
+- **An iPhone or iPad whose app is closed** takes its notifications away [once the app is open again](mobile.md#ios-only-while-the-app-is-open).
+- **Devices that follow another collector.** A [secondary](one-app.md#what-is-copied) does not copy it from its primary.
+- **A clear in the notification centre of Windows,** of which [Windows tells nothing](platforms.md#windows). A click there counts.
+- **Notices from before the update** that brought this are not found by their session.
+
 ### ntfy
 
 For the phone. Off until an address is set, and meant for a server of my own on the home network: with a public one, titles and projects leave it.
