@@ -1,6 +1,7 @@
 #include "ui/dashboard/DashboardFiles.h"
 
 #include "ui/dashboard/DashboardStore.h"
+#include "ui/dashboard/ListLayouts.h"
 
 #include <QCoreApplication>
 #include <QDir>
@@ -45,13 +46,16 @@ void warn(QWidget *parent, const QString &title, const QString &text)
 
 } // namespace
 
-bool write(const DashboardStore &store, const QString &dashboard, const QString &file,
-           QString *error)
+bool write(const DashboardStore &store, const SessionLayouts *layouts, const QString &dashboard,
+           const QString &file, QString *error)
 {
     const Dashboard *found = store.find(dashboard);
     if (!found)
         return false;
-    const QByteArray json = QJsonDocument(dashboardToJson(*found)).toJson();
+    const QByteArray json =
+        QJsonDocument(
+            dashboardToJson(layouts ? listlayouts::toExport(*found, layouts->set()) : *found))
+            .toJson();
     QSaveFile target(file);
     if (target.open(QIODevice::WriteOnly) && target.write(json) == json.size() && target.commit())
         return true;
@@ -59,7 +63,7 @@ bool write(const DashboardStore &store, const QString &dashboard, const QString 
     return false;
 }
 
-QString read(DashboardStore &store, const QString &file, QString *error)
+QString read(DashboardStore &store, SessionLayouts *layouts, const QString &file, QString *error)
 {
     QFile source(file);
     if (!source.open(QIODevice::ReadOnly)) {
@@ -72,11 +76,19 @@ QString read(DashboardStore &store, const QString &file, QString *error)
         *error = tr("It is too large to be a dashboard.");
         return {};
     }
-    const std::optional<Dashboard> dashboard = dashboardFromJson(json, error);
-    return dashboard ? store.add(withNewIds(*dashboard)) : QString();
+    std::optional<Dashboard> dashboard = dashboardFromJson(json, error);
+    if (!dashboard)
+        return {};
+    if (layouts) {
+        SessionLayoutSet set = layouts->set();
+        listlayouts::adopt(*dashboard, set, set.standard().look);
+        layouts->change(set);
+    }
+    return store.add(withNewIds(*dashboard));
 }
 
-void exportTo(const DashboardStore &store, const QString &dashboard, QWidget *parent)
+void exportTo(const DashboardStore &store, const SessionLayouts *layouts, const QString &dashboard,
+              QWidget *parent)
 {
     const Dashboard *found = store.find(dashboard);
     if (!found)
@@ -88,19 +100,19 @@ void exportTo(const DashboardStore &store, const QString &dashboard, QWidget *pa
         parent, tr("Export dashboard"), QDir(documents()).filePath(name + QStringLiteral(".json")),
         filter());
     QString error;
-    if (!file.isEmpty() && !write(store, dashboard, file, &error))
+    if (!file.isEmpty() && !write(store, layouts, dashboard, file, &error))
         warn(parent, tr("Export dashboard"),
              tr("The dashboard could not be exported: %1").arg(error));
 }
 
-QString importFrom(DashboardStore &store, QWidget *parent)
+QString importFrom(DashboardStore &store, SessionLayouts *layouts, QWidget *parent)
 {
     const QString file =
         QFileDialog::getOpenFileName(parent, tr("Import dashboard"), documents(), filter());
     if (file.isEmpty())
         return {};
     QString error;
-    const QString id = read(store, file, &error);
+    const QString id = read(store, layouts, file, &error);
     if (id.isEmpty())
         warn(parent, tr("Import dashboard"), tr("The file could not be imported: %1").arg(error));
     return id;

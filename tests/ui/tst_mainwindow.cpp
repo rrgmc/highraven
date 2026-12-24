@@ -552,10 +552,10 @@ private slots:
         const QString id = window->current();
         const QString file = folder->filePath("mine.json");
         QString error;
-        QVERIFY2(dashboardfiles::write(window->store(), id, file, &error),
+        QVERIFY2(dashboardfiles::write(window->store(), &panels->data.layouts(), id, file, &error),
                  qPrintable(error));
         const QString copy =
-            dashboardfiles::read(window->store(), file, &error);
+            dashboardfiles::read(window->store(), &panels->data.layouts(), file, &error);
         QVERIFY2(!copy.isEmpty(), qPrintable(error));
         QVERIFY(copy != id);
         QCOMPARE(window->store().find(copy)->name, window->store().find(id)->name);
@@ -567,7 +567,7 @@ private slots:
         QVERIFY(large.open(QIODevice::WriteOnly) && large.resize(16 * 1024 * 1024 + 1));
         large.close();
         QVERIFY(
-            dashboardfiles::read(window->store(), large.fileName(), &error)
+            dashboardfiles::read(window->store(), &panels->data.layouts(), large.fileName(), &error)
                 .isEmpty());
         QVERIFY2(error.contains("too large"), qPrintable(error));
     }

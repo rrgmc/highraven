@@ -10,6 +10,7 @@
 #include "ui/dashboard/EditBar.h"
 #include "ui/dashboard/LayoutEditor.h"
 #include "ui/dashboard/PanelTypeList.h"
+#include "ui/data/CollectorData.h"
 #include "ui/data/Texts.h"
 #include "ui/layout/LockState.h"
 #include "ui/layout/Presets.h"
@@ -267,7 +268,9 @@ void DashboardActions::editFilter()
 void DashboardActions::exportToFile()
 {
     if (m_page)
-        dashboardfiles::exportTo(m_services.store, m_page->dashboard(), m_window);
+        dashboardfiles::exportTo(m_services.store,
+                                 m_services.data ? &m_services.data->layouts() : nullptr,
+                                 m_page->dashboard(), m_window);
 }
 
 } // namespace highraven

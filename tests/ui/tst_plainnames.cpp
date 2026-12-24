@@ -88,7 +88,7 @@ void PlainNamesTest::questionToDelete()
     Dashboard dashboard;
     dashboard.name = kName;
     store.add(dashboard);
-    DashboardsDialog dialog(store, [](const QString &) { return true; });
+    DashboardsDialog dialog(store, nullptr, [](const QString &) { return true; });
     bool isAsked = false;
     QTimer::singleShot(0, &dialog, [&] {
         auto *box = dialog.findChild<QMessageBox *>(QStringLiteral("confirmDelete"));

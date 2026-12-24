@@ -473,7 +473,7 @@ struct Pictures {
         window.putBack(second);
 
         DashboardsDialog dialog(
-            store, [&](const QString &id) { return id != second; },
+            store, &panels.data.layouts(), [&](const QString &id) { return id != second; },
             &window);
         dialog.show();
         take(dialog, "all-dashboards");

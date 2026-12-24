@@ -389,7 +389,7 @@ void MainWindow::Private::buildWindow()
         DashboardFilterDialog::edit(store, tabs->dashboardAt(index), *services.data, q);
     });
     connect(tabs, &DashboardTabBar::exportRequested, q, [this](int index) {
-        dashboardfiles::exportTo(store, tabs->dashboardAt(index), q);
+        dashboardfiles::exportTo(store, layouts(), tabs->dashboardAt(index), q);
     });
 }
 
@@ -411,7 +411,7 @@ void MainWindow::Private::buildMenus()
     file->addAction(add);
     file->addSeparator();
     file->addAction(action(MainWindow::tr("Import..."), {}, [this] {
-        q->openDashboard(dashboardfiles::importFrom(store, q));
+        q->openDashboard(dashboardfiles::importFrom(store, layouts(), q));
     }));
     file->addAction(actions->exportFile());
     file->addSeparator();
@@ -1085,7 +1085,7 @@ void MainWindow::showDashboards()
     if (d->list)
         return;
     DashboardsDialog dialog(
-        d->store,
+        d->store, d->layouts(),
         [this](const QString &id) { return d->tabs->indexOf(id) >= 0 || d->windows.contains(id); },
         this);
     d->list = &dialog;

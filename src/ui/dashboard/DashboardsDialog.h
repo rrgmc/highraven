@@ -14,6 +14,7 @@ namespace highraven
 {
 
 class DashboardStore;
+class SessionLayouts;
 
 // Every dashboard, also those whose tab is closed: the way to open one again, and the only place
 // that deletes one.
@@ -22,8 +23,8 @@ class DashboardsDialog : public QDialog
     Q_OBJECT
 
 public:
-    DashboardsDialog(DashboardStore &store, std::function<bool(const QString &)> isOpen,
-                     QWidget *parent = nullptr);
+    DashboardsDialog(DashboardStore &store, SessionLayouts *layouts,
+                     std::function<bool(const QString &)> isOpen, QWidget *parent = nullptr);
 
     void refresh(); // when a tab opened or closed
 
@@ -38,6 +39,7 @@ private:
     void deleteSelected();
 
     DashboardStore &m_store;
+    SessionLayouts *m_layouts; // for those that are exported and imported
     std::function<bool(const QString &)> m_isOpen;
     std::function<bool(const QString &)> m_confirm;
     QListWidget *m_list = nullptr;
