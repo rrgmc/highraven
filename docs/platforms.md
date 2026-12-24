@@ -308,6 +308,7 @@ The app is made for API 37, with OkHttp 5.3.2. What names no version was seen on
 - **`USER_PRESENT` never reaches a receiver with `RECEIVER_NOT_EXPORTED`** (Android 16): the system's UI sends it, under a user ID of its own. `SCREEN_ON` comes from the system itself, and does.
 - **A refused start is an exception:** `ForegroundServiceStartNotAllowedException` from `startForegroundService` or from `startForeground`. Uncaught, it ends the app.
 - **After two refusals of `POST_NOTIFICATIONS` Android asks no more** (Android 16), and answers no at once. Only the system's settings help then.
+- **Samsung's launcher adds up the numbers of an app's notifications** (Android 17, the badge set to numbers, 2026-12-24). One without a number counts as one, and the lasting one of a foreground service counts with its `setNumber`, also in a channel of low importance. The summary that the system adds to a group by itself does not count. The notification of a running service moves to another channel with `notify()`, and the number on the icon follows within seconds.
 
 ### iOS
 
