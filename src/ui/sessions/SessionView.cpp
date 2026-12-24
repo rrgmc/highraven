@@ -137,10 +137,10 @@ RowDrawing arrangeSteps(const QList<Task> &tasks, const StepsLook &look, int wid
             line.skip((mark - ring) / 2);
         } else {
             line.skip((mark - dot) / 2);
-            if (RowPart *ring = line.shape(RowPart::Kind::Dot, dot, dot)) {
-                ring->colour =
+            if (RowPart *step = line.shape(RowPart::Kind::Dot, dot, dot)) {
+                step->colour =
                     isCurrent && isWorking && !mayBeOver ? rowcolours::busy : rowcolours::neutral;
-                ring->isGuess = !isCurrent;
+                step->isGuess = !isCurrent;
             }
             line.skip((mark - dot) / 2);
         }
