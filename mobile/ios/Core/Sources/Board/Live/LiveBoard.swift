@@ -14,6 +14,8 @@ public final class LiveBoard: SessionBoard {
         var answer: Duration = .seconds(20)
         /// For the word that nobody follows any more, as the system soon stops the app.
         var goodbye: Duration = .seconds(2)
+        /// Before it says again that it follows, when that got no answer.
+        var followAgain: Duration = .seconds(15)
         /// The collector sends a comment every 25 s, so more silence than this is a dead connection.
         var silence: Duration = .seconds(40)
     }

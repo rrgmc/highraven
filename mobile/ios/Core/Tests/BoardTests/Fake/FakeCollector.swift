@@ -41,6 +41,8 @@ final class FakeCollector {
     var beforeSessions: () async -> Void = {}
     var activity = #"{"entries": [], "more": ""}"#
     var hours: Reply = .text(200, #"{"day": "2026-12-18", "today": "2026-12-18", "hours": []}"#)
+    /// Of the next words that somebody follows, one for each. Without one it takes them.
+    var followingAnswers: [Reply] = []
     /// Of a change.
     var changed: Reply = .text(204, "")
     /// Nil for a collector that is too old for them.
@@ -100,7 +102,7 @@ final class FakeCollector {
             return .stream(stream)
         case ("PUT", "/following"):
             following.append(body.flag("following"))
-            return .text(204, "")
+            return followingAnswers.isEmpty ? .text(204, "") : followingAnswers.removeFirst()
         case ("POST", "/notices/handled"):
             handled.append(body.jsonText)
             return .text(204, "")

@@ -786,7 +786,7 @@ A program that shows a collector's board and its notices says that it follows it
 - **The stream comes first:** without an open one of that token the answer is 409 `no_stream`, and nothing counts. So the UI sends it after the `reset` of each stream it opens, and it does not matter which stream of the token stays open. One with `?only=notices` does not count: it goes on while nobody looks at the board.
 - **One token is one follower,** whatever number of streams it has open. The UI's token of a machine, the owner's and a viewer's may follow; the watcher's token, which reads only notices, gets 403.
 - **The UI follows the collector that it shows** ([the main collector](design.md#the-main-collector), or the one that stands in for it), and sends `false` to the last one when it moves to another, or is paused. A collector that is too old to know the path answers 404, which the UI ignores.
-- **The last request that arrives counts,** and requests on several connections can overtake each other. So the UI waits for the answer to one before it sends that collector the next. When `true` gets no answer, or a 5xx, it sends it again after 15 s, for as long as the stream is open.
+- **The last request that arrives counts,** and requests on several connections can overtake each other. So the UI waits for the answer to one before it sends that collector the next. When `true` gets no answer, or a 5xx, it sends it again after 15 s, for as long as the stream is open. The phone apps send a failed `true` again in the same way.
 - The collector's program channel gives the count in its status, `following`, and `asks_forges`: whether its poller asks GitHub and GitLab now.
 
 ### What a stranger can make it hold

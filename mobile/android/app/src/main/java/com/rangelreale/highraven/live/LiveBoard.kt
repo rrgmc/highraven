@@ -45,6 +45,7 @@ import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -84,6 +85,8 @@ class LiveBoard(
         val answer: Duration = 20.seconds,
         /** For the word that nobody follows any more, as the system soon cuts the network off. */
         val goodbye: Duration = 2.seconds,
+        /** Before it says again that it follows, when that got no answer. */
+        val followAgain: Duration = 15.seconds,
         val silence: Duration = 40.seconds,
     )
 
@@ -262,6 +265,9 @@ class LiveBoard(
         private val meanwhile = mutableListOf<StreamEvent>()
         private var askingForAccounts: Job? = null
 
+        /** Says that this device follows, until the collector has answered. It ends with the stream too. */
+        private var telling: Job? = null
+
         suspend fun run() {
             var since = clock()
             var trouble: Trouble? = null
@@ -357,9 +363,9 @@ class LiveBoard(
                 null -> Unit
                 StreamEvent.Reset -> {
                     startLoading()
-                    // With each stream, as it counts for as long as that is open. An older
-                    // collector does not know it, and the next stream says it again.
-                    launch { follow(true, timing.answer) }
+                    // With each stream, as it counts for as long as that is open.
+                    telling?.cancel()
+                    telling = launch { sayItFollows() }
                 }
                 StreamEvent.Removed -> throw Lost(noMore("removed"))
                 is StreamEvent.Moved -> throw Lost(noMore("moved", change.primary))
@@ -450,9 +456,24 @@ class LiveBoard(
             return client.send("GET", address, listOf(what), query, token = token, limit = timing.answer)
         }
 
-        private suspend fun follow(does: Boolean, limit: Duration) {
+        /** Again after a pause when there was no answer or a failure, until it is cancelled. */
+        private suspend fun sayItFollows() {
+            while (true) {
+                when (val answer = follow(true, timing.answer)) {
+                    is Answer.Ok, Answer.Nonsense -> return
+                    // An older collector answers 404, and one that has lost the stream meanwhile
+                    // 409: then the next stream says it again.
+                    is Answer.Refused -> if (answer.status < 500) return
+                    Answer.Unreachable, Answer.WrongKey -> Unit
+                }
+                delay(timing.followAgain)
+            }
+        }
+
+        private suspend fun follow(does: Boolean, limit: Duration): Answer {
+            val address = place ?: return Answer.Unreachable
             val body = buildJsonObject { put("following", JsonPrimitive(does)) }
-            client.send("PUT", place ?: return, listOf("following"), body = body, token = token, limit = limit)
+            return client.send("PUT", address, listOf("following"), body = body, token = token, limit = limit)
         }
 
         /** The connection is over, or about to be: what shows is from when something was last heard. */

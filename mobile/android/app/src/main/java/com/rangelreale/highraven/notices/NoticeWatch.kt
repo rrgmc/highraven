@@ -16,6 +16,7 @@ import com.rangelreale.highraven.store.Ended
 import com.rangelreale.highraven.store.PairedCollector
 import java.time.Instant
 import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.toJavaDuration
@@ -119,15 +120,12 @@ class NoticeWatch(
     private val told = MutableStateFlow<WatchState>(WatchState.Starting)
     val state: StateFlow<WatchState> = told.asStateFlow()
 
-    private val heard = MutableStateFlow<Heard?>(null)
+    private val silence = MutableStateFlow<Silence?>(null)
 
-    /**
-     * Which sessions wait, as the shown collector said last. Null before it says so, and with one that is
-     * too old to say it. It stays while nobody answers.
-     */
-    val waiting: StateFlow<Heard?> = heard.asStateFlow()
+    /** Set once nobody has answered for as long as the user chose, until somebody does. */
+    val silent: StateFlow<Silence?> = silence.asStateFlow()
 
-    data class Heard(val collector: Fingerprint, val waiting: Waiting)
+    data class Silence(val name: String, val since: Instant)
 
     private val networkChanged = Channel<Unit>(Channel.CONFLATED)
     private val hurry = Channel<Unit>(Channel.CONFLATED)
@@ -149,7 +147,7 @@ class NoticeWatch(
         try {
             launch { networkChanges.collect { networkChanged.trySend(Unit) } }
             collectors.state.filter { it.isLoaded }.map { it.shown }.distinctUntilChanged().collectLatest { collector ->
-                if (heard.value?.collector != collector?.fingerprint) heard.value = null
+                silence.value = null
                 when {
                     collector == null -> told.value = WatchState.NoCollector
                     collector.token == null || collector.ended != null ->
@@ -210,7 +208,7 @@ class NoticeWatch(
                         Lost.NoPermission, Lost.Refused, Lost.NoAnswer -> Unit
                     }
                     tell(lost)
-                    val pause = if (lost == Lost.NoAnswer) wait else timing.lastWait
+                    val pause = untilTheWarning(if (lost == Lost.NoAnswer) wait else timing.lastWait)
                     power.wakeAfter(pause)
                     power.mayRest()
                     val isNewNetwork = waitFor(pause)
@@ -225,7 +223,15 @@ class NoticeWatch(
             }
         }
 
+        /** Not past the moment at which the user wants to know. */
+        private fun untilTheWarning(pause: Duration): Duration {
+            val left = memory.warnAfter.value?.let { it - (clock().toEpochMilli() - since.toEpochMilli()).milliseconds }
+            return if (left == null || !left.isPositive()) pause else minOf(pause, left.coerceAtLeast(timing.firstWait))
+        }
+
         private fun tell(lost: Lost) {
+            val limit = memory.warnAfter.value
+            if (limit != null && since + limit.toJavaDuration() <= clock()) silence.value = Silence(collector.name, since)
             told.value = when {
                 lost == Lost.NoPermission -> WatchState.NoPermission(collector.name)
                 since + timing.patience.toJavaDuration() <= clock() -> WatchState.Away(collector.name, since)
@@ -315,6 +321,7 @@ class NoticeWatch(
                     if (event.id.isNotEmpty()) memory.setReadTo(collector.fingerprint, event.id)
                     if (openedAt == null) openedAt = elapsed()
                     told.value = WatchState.Connected(collector.name)
+                    silence.value = null
                     power.wakeAfter(timing.look)
                     power.mayRest()
                 }
@@ -331,7 +338,6 @@ class NoticeWatch(
                 is StreamEvent.WaitingChanged -> {
                     power.stayAwake()
                     settle(collector.fingerprint, news.waiting)
-                    heard.value = Heard(collector.fingerprint, news.waiting)
                     power.mayRest()
                 }
                 StreamEvent.Removed -> return Lost.Over(Ended.Removed)

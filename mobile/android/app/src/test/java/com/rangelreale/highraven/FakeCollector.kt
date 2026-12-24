@@ -39,6 +39,9 @@ class FakeCollector(val key: HeldCertificate = newKey(), port: Int = 0, tls: Lis
     val following = CopyOnWriteArrayList<String>()
     val sessionQueries = CopyOnWriteArrayList<String>()
 
+    /** What the next words that somebody follows are answered, one for each. Without one it takes them. */
+    val followingAnswers = LinkedBlockingQueue<MockResponse>()
+
     /** What was asked for with each day of hours. */
     val hourQueries = CopyOnWriteArrayList<Map<String, String>>()
     @Volatile var hours: () -> MockResponse = { json(200, """{"day": "2026-12-18", "today": "2026-12-18", "hours": []}""") }
@@ -130,7 +133,7 @@ class FakeCollector(val key: HeldCertificate = newKey(), port: Int = 0, tls: Lis
             }
             "/following" -> {
                 following += body["following"].toString()
-                MockResponse(204)
+                followingAnswers.poll() ?: MockResponse(204)
             }
             "/sessions" -> {
                 sessionQueries += request.url.query.orEmpty()

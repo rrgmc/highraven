@@ -1,0 +1,1 @@
+- manual: tested only against a fake collector. On a phone or tablet that shows a secondary collector, look at whether `asks_forges` in its status becomes true again after a `PUT /following` that failed.
