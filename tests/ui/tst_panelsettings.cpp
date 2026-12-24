@@ -4,12 +4,15 @@
 #include "dialogs/ColourChooser.h"
 #include "ui/data/HoursModel.h"
 #include "ui/data/PanelSettings.h"
+#include "ui/data/SessionListModel.h"
+#include "ui/rows/RowListView.h"
 #include "ui/sessions/FilterForm.h"
 #include "ui/sessions/GroupEditor.h"
 #include "ui/sessions/PanelSettingsDialog.h"
 #include "ui/sessions/SessionLayoutsDialog.h"
 #include "ui/sessions/ValueChip.h"
 
+#include <QAction>
 #include <QCheckBox>
 #include <QComboBox>
 #include <QDialog>
@@ -17,6 +20,7 @@
 #include <QJsonArray>
 #include <QLabel>
 #include <QLineEdit>
+#include <QListWidget>
 #include <QMenu>
 #include <QPushButton>
 #include <QScreen>
@@ -29,6 +33,15 @@
 
 using namespace highraven;
 using namespace highraven::testing;
+
+// Clicks the stripes in the dialog of one layout, once it opens, and answers.
+static void inLayoutDialog(QDialogButtonBox::StandardButton answer)
+{
+    inDialog("sessionLayoutDialog", [answer](QWidget *dialog) {
+        dialog->findChild<QCheckBox *>("stripes")->click();
+        dialog->findChild<QDialogButtonBox *>()->button(answer)->click();
+    });
+}
 
 class PanelSettingsTest : public SessionPanelFixture
 {
@@ -191,12 +204,12 @@ private slots:
             emit box(level)->activated(at);
         };
         QVERIFY(!box(2)->isHidden() && box(3)->isHidden());
-        choose(2, "then State");
+        choose(2, "then Agent state");
         QCOMPARE(editor.group(),
                  (QList{GroupLevel::Project, GroupLevel::Machine, GroupLevel::State}));
         QVERIFY(!box(3)->isHidden());
         QCOMPARE(box(1)->findText("then Project"), -1); // it is outside already
-        choose(0, "State");                             // comes out from the third
+        choose(0, "Agent state");                       // comes out from the third
         QCOMPARE(editor.group(), (QList{GroupLevel::State, GroupLevel::Machine}));
         choose(1, "No subgroups");
         QCOMPARE(editor.group(), QList{GroupLevel::State});
@@ -221,11 +234,31 @@ private slots:
             QCOMPARE(scroll->verticalScrollBar()->maximum(), 0);
         }
         QVERIFY(!dialog.findChild<QWidget *>("ended")); // the filter says it
-        QVERIFY(dialog.findChild<QWidget *>("statePage")->findChild<QCheckBox *>("archived"));
+        // Archived is among the states, and left out at first.
+        ValueChip *archived = nullptr;
+        const auto states = dialog.findChild<QWidget *>("filterState")->findChildren<ValueChip *>();
+        for (ValueChip *chip : states) {
+            if (chip->value() == "archived")
+                archived = chip;
+        }
+        QVERIFY(archived);
+        QCOMPARE(archived->choice(), ValueChip::Choice::Not);
+        QVERIFY(!dialog.settings().archived);
+        auto *clear = dialog.findChild<QPushButton *>("clearFilter");
+        QVERIFY(!clear->isEnabled()); // that is no filter
+        archived->click();
+        QVERIFY(dialog.settings().archived && !dialog.settings().onlyArchived);
+        QVERIFY(!clear->isEnabled());
+        archived->click();
+        QVERIFY(dialog.settings().archived && dialog.settings().onlyArchived);
+        QVERIFY(dialog.settings().filter.isEmpty()); // it is none of the filter's own states
+        clear->click();
+        QVERIFY(!dialog.settings().archived);
+        archived->click();
         // A switch takes a click on its text too.
-        auto *archived = dialog.findChild<QCheckBox *>("archived");
-        QTest::mouseClick(archived, Qt::LeftButton, Qt::NoModifier, QPoint(4, 4));
-        QVERIFY(archived->isChecked());
+        auto *ignores = dialog.findChild<QCheckBox *>("ignoresDashboard");
+        QTest::mouseClick(ignores, Qt::LeftButton, Qt::NoModifier, QPoint(4, 4));
+        QVERIFY(ignores->isChecked());
         auto *order = dialog.findChild<QComboBox *>("order");
         QCOMPARE(order->currentText(), "Last activity");
         QCOMPARE(order->findText("Needs input first"), -1); // a switch, beside any order
@@ -270,15 +303,26 @@ private slots:
         layout->setCurrentIndex(layout->findText("Calm & quiet"));
         QCOMPARE(dialog.settings().toJson().value("layout").toString(), calm);
 
-        // One that was made in the window for them is the list's then, with OK alone.
+        // The preview follows the choice.
+        const auto *preview = dialog.findChild<RowListView *>("previewList");
+        const auto lookOfPreview = [preview] {
+            return qobject_cast<SessionRowModel *>(preview->model())->look();
+        };
+        QCOMPARE(lookOfPreview(), set.find(calm)->look);
+        layout->setCurrentIndex(0);
+        QCOMPARE(lookOfPreview(), set.standard().look);
+        layout->setCurrentIndex(layout->findText("Calm & quiet"));
+
+        // One that was made in the window for them is the list's then.
         auto *edit = dialog.findChild<QPushButton *>("editLayouts");
         const auto duplicate = [&](QDialogButtonBox::StandardButton answer) {
             bool isCalm = false;
             inDialog("sessionLayoutsDialog", [&, answer](QWidget *layouts) {
-                isCalm = layouts->findChild<QLineEdit *>("layoutName")->text() == "Calm & quiet";
-                layouts->findChild<QPushButton *>("duplicateLayout")->click();
-                layouts->findChild<QCheckBox *>("stripes")->click();
-                layouts->findChild<QDialogButtonBox *>()->button(answer)->click();
+                isCalm = layouts->findChild<QListWidget *>("layoutList")->currentItem()->text() ==
+                         "Calm & quiet";
+                inLayoutDialog(answer);
+                layouts->findChild<QAction *>("duplicateLayout")->trigger();
+                layouts->close();
             });
             edit->click();
             return isCalm;
@@ -289,7 +333,17 @@ private slots:
         QVERIFY(duplicate(QDialogButtonBox::Ok));
         QCOMPARE(layout->currentText(), "Calm & quiet 2");
         QCOMPARE(live->data().layouts().set().find(dialog.settings().layout)->look,
-                 (SessionLook{.summary = false, .stripes = true}));
+                 (SessionLook{.summary = false, .stripes = false}));
+        QCOMPARE(lookOfPreview(), (SessionLook{.summary = false, .stripes = false}));
+
+        // A change of the one that is chosen shows too.
+        inDialog("sessionLayoutsDialog", [&](QWidget *layouts) {
+            inLayoutDialog(QDialogButtonBox::Ok);
+            layouts->findChild<QAction *>("editLayout")->trigger();
+            layouts->close();
+        });
+        edit->click();
+        QCOMPARE(lookOfPreview(), (SessionLook{.summary = false}));
     }
 
     // The same choice in the menu of the panel.
@@ -317,8 +371,9 @@ private slots:
         panel->fillCellMenu(&again);
         QVERIFY(again.findChild<QMenu *>("layouts")->actions()[last]->isChecked());
         inDialog("sessionLayoutsDialog", [](QWidget *dialog) {
-            dialog->findChild<QPushButton *>("addLayout")->click();
-            dialog->findChild<QDialogButtonBox *>()->button(QDialogButtonBox::Ok)->click();
+            inLayoutDialog(QDialogButtonBox::Ok);
+            dialog->findChild<QAction *>("addLayout")->trigger();
+            dialog->close();
         });
         again.findChild<QAction *>("editLayouts")->trigger();
         QTRY_COMPARE(changed.count(), 2);
@@ -327,7 +382,7 @@ private slots:
             "New layout");
     }
 
-    // The window for the layouts changes every list that uses one, with OK alone.
+    // Changing a layout changes every list that uses it, with OK alone.
     void aChangeShowsInEveryList()
     {
         start();
@@ -345,8 +400,9 @@ private slots:
             panel->fillCellMenu(&menu);
             bool isDone = false;
             inDialog("sessionLayoutsDialog", [&, answer](QWidget *dialog) {
-                dialog->findChild<QCheckBox *>("stripes")->click();
-                dialog->findChild<QDialogButtonBox *>()->button(answer)->click();
+                inLayoutDialog(answer);
+                dialog->findChild<QAction *>("editLayout")->trigger();
+                dialog->close();
                 isDone = true;
             });
             menu.findChild<QAction *>("editLayouts")->trigger();
@@ -354,11 +410,11 @@ private slots:
         };
         QVERIFY(change(QDialogButtonBox::Cancel));
         QVERIFY(live->data().layouts().set() == set);
-        QVERIFY(!modelOf(*panel)->look().stripes);
+        QVERIFY(modelOf(*panel)->look().stripes);
         QVERIFY(change(QDialogButtonBox::Ok));
-        QVERIFY(modelOf(*panel)->look().stripes); // it follows the default
-        QVERIFY(modelOf(*named)->look().stripes);
-        QVERIFY(!modelOf(*other)->look().stripes);
+        QVERIFY(!modelOf(*panel)->look().stripes); // it follows the default
+        QVERIFY(!modelOf(*named)->look().stripes);
+        QVERIFY(modelOf(*other)->look().stripes);
     }
 
     // The filter is in two tabs, and each one that has something chosen is marked.
@@ -381,8 +437,8 @@ private slots:
                 marked << !pages->tabIcon(i).isNull();
             return marked;
         };
-        QCOMPARE(names(pages),
-                 (QStringList{"State", "Project and machine", "View", "Colours and details"}));
+        QCOMPARE(names(pages), (QStringList{"Agent and work", "Project and machine", "View",
+                                            "Colours and details"}));
         QCOMPARE(pages->currentIndex(), 0);
         QCOMPARE(marks(), (QList<bool>{false, true, false, false}));
         chipOf(dialog, "filterState", "ended")->click();
@@ -401,10 +457,10 @@ private slots:
         counted.count.emplace();
         const PanelSettingsDialog hours(live->data(), counted, {GroupLevel::Machine}, nullptr);
         QCOMPARE(names(hours.findChild<QTabWidget *>("pages")),
-                 (QStringList{"State", "Project and machine", "View", "Time"}));
+                 (QStringList{"Agent and work", "Project and machine", "View", "Time"}));
         const PanelSettingsDialog bare(live->data(), FilterSettings(), {}, nullptr);
         QCOMPARE(names(bare.findChild<QTabWidget *>("pages")),
-                 (QStringList{"State", "Project and machine"}));
+                 (QStringList{"Agent and work", "Project and machine"}));
     }
 
     // An Hours panel of a dashboard saved before M19 has no count: it takes the new default, and

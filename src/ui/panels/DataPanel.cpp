@@ -93,8 +93,8 @@ SessionFilter DataPanel::outerFilter() const
 
 QString DataPanel::filterToolTip() const
 {
-    QStringList lines{filter().isEmpty() ? tr("Filter")
-                                         : tr("Filter: %1").arg(texts::filter(filter()))};
+    const QString own = filterText();
+    QStringList lines{own.isEmpty() ? tr("Filter") : tr("Filter: %1").arg(own)};
     if (!m_dashboardFilter.isEmpty())
         lines << (usesDashboardFilter()
                       ? tr("The dashboard's: %1").arg(texts::filter(m_dashboardFilter))
@@ -107,7 +107,7 @@ QString DataPanel::filterToolTip() const
 DataPanel::Message DataPanel::filteredAway() const
 {
     // A filter that is kept, the panel's or the dashboard's, is often empty and says nothing.
-    if (m_quickFilter.isEmpty() || !filter().isEmpty())
+    if (m_quickFilter.isEmpty() || !filterText().isEmpty())
         return {};
     return {tr("Nothing here matches the quick filters"), texts::filter(m_quickFilter), false};
 }
@@ -146,7 +146,7 @@ QString DataPanel::note() const
 
 void DataPanel::updateState()
 {
-    const bool isFiltered = !wholeFilter().isEmpty();
+    const bool isFiltered = this->isFiltered();
     m_filterButton->setIcon(icons::icon(isFiltered ? icons::Icon::FilterOn : icons::Icon::Filter));
     m_filterButton->setToolTip(dialogs::plainToolTip(filterToolTip()));
     const QString text = note();

@@ -1,0 +1,3 @@
+- What was called "State" is now **Agent state** (what the agent is doing), and "Status" is **Work status** (where its work stands).
+- In a panel's settings, **Ignore the dashboard's filter** takes the place of "Follow the dashboard's filter too". Your panels keep what you chose.
+- New session lists shade every other row. Your lists stay as they were. You can change it in their session layout.

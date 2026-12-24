@@ -60,7 +60,7 @@ FilterForm::FilterForm(const CollectorData &collector, const SessionFilter &filt
     for (const SessionState state :
          {NeedsInput, Error, Working, Background, Idle, Ended, Unknown}) // Idle takes Ready too
         states.append({toText(state), texts::state(state), colourOf(state)});
-    addField(tr("State"), u"filterState"_s, states, &SessionFilter::state);
+    addField(tr("Agent state"), u"filterState"_s, states, &SessionFilter::state);
 
     QList<Value> statuses;
     using Kind = SessionStatus::Kind;
@@ -68,7 +68,7 @@ FilterForm::FilterForm(const CollectorData &collector, const SessionFilter &filt
          {Kind::NeedsYou, Kind::PullBlocked, Kind::ReadyToMerge, Kind::YourTurn, Kind::NotLanded,
           Kind::Merged, Kind::Waiting, Kind::Working, Kind::Idle, Kind::Ended, Kind::Unknown})
         statuses.append({toText(kind), texts::status(kind), colourOf(kind), Symbol::Square});
-    addField(tr("Status"), u"filterStatus"_s, statuses, &SessionFilter::status);
+    addField(tr("Work status"), u"filterStatus"_s, statuses, &SessionFilter::status);
 
     QList<Value> categories;
     for (const Category &category : collector.categories().categories)
@@ -188,8 +188,28 @@ SessionFilter FilterForm::filter() const
     return filter;
 }
 
+void FilterForm::offerArchived(ValueChip::Choice choice)
+{
+    const auto state = std::ranges::find(m_fields, &SessionFilter::state, &Field::member);
+    if (state == m_fields.end())
+        return;
+    QWidget *box = state->chips.front()->parentWidget();
+    m_archived = new ValueChip(u"archived"_s, tr("Archived"), box);
+    m_archived->setDot(colourOf(SessionState::Ended));
+    m_archived->setChoice(choice);
+    connect(m_archived, &ValueChip::choiceChanged, this, &FilterForm::changed);
+    box->layout()->addWidget(m_archived);
+}
+
+ValueChip::Choice FilterForm::archived() const
+{
+    return m_archived ? m_archived->choice() : ValueChip::Choice::Not;
+}
+
 bool FilterForm::isEmpty() const
 {
+    if (archived() == ValueChip::Choice::Only)
+        return false;
     SessionFilter chosen;
     writeTo(chosen);
     return chosen.isEmpty();
@@ -217,6 +237,8 @@ void FilterForm::clear()
         for (ValueChip *chip : field.chips)
             chip->setChoice(ValueChip::Choice::Any);
     }
+    if (archived() == ValueChip::Choice::Only)
+        m_archived->setChoice(ValueChip::Choice::Not);
     if (m_age)
         m_age->setCurrentIndex(0);
     emit changed();

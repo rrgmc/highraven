@@ -6,7 +6,9 @@
 #include "ui/data/CollectorData.h"
 #include "ui/panels/PanelLookForm.h"
 #include "ui/sessions/GroupEditor.h"
+#include "ui/sessions/LayoutPreview.h"
 #include "ui/sessions/SessionLayoutsDialog.h"
+#include "ui/sessions/ValueChip.h"
 #include "ui/style/Card.h"
 #include "ui/style/Icons.h"
 #include "ui/style/SwitchBox.h"
@@ -29,6 +31,13 @@ namespace highraven
 {
 
 using namespace Qt::StringLiterals;
+
+namespace
+{
+
+constexpr int kPreviewHeight = 240;
+
+} // namespace
 
 PanelSettingsDialog::PanelSettingsDialog(const CollectorData &collector,
                                          const FilterSettings &settings,
@@ -77,6 +86,9 @@ void PanelSettingsDialog::addLayout(CardForm *form)
     m_layout->setSizeAdjustPolicy(QComboBox::AdjustToContents);
     m_layout->setToolTip(tr("How the sessions look in this list, and which parts they have. The "
                             "default is for every list that has chosen no other."));
+    m_preview = new LayoutPreview(m_collector.looks(), form->parentWidget());
+    m_preview->setMinimumHeight(kPreviewHeight);
+    connect(m_layout, &QComboBox::currentIndexChanged, this, &PanelSettingsDialog::showPreview);
     showLayouts(m_settings.layout);
     auto *edit = new QPushButton(tr("Edit..."), choice);
     edit->setObjectName(u"editLayouts"_s);
@@ -100,11 +112,18 @@ void PanelSettingsDialog::addLayout(CardForm *form)
 void PanelSettingsDialog::showLayouts(const QString &chosen)
 {
     const SessionLayoutSet &set = m_layouts->set();
+    const QSignalBlocker quiet(m_layout);
     m_layout->clear();
     m_layout->addItem(tr("Default (%1)").arg(set.standard().name), QString());
     for (const SessionLayout &layout : set.layouts())
         m_layout->addItem(layout.name, layout.id);
     m_layout->setCurrentIndex(std::max(0, m_layout->findData(chosen)));
+    showPreview(); // the same one can look another way now
+}
+
+void PanelSettingsDialog::showPreview()
+{
+    m_preview->setLook(m_layouts->set().used(m_layout->currentData().toString()).look);
 }
 
 QVBoxLayout *PanelSettingsDialog::addPage(const QString &name, const QString &title)
@@ -142,17 +161,18 @@ FilterForm *PanelSettingsDialog::addFilter(QVBoxLayout *column, FilterForm::Part
 
 void PanelSettingsDialog::addPages()
 {
-    QVBoxLayout *column = addPage(u"statePage"_s, tr("State"));
+    QVBoxLayout *column = addPage(u"statePage"_s, tr("Agent and work"));
     m_stateFilter = addFilter(column, FilterForm::Part::State);
-    auto *around = new CardForm(column->parentWidget());
     if (m_isList)
-        m_archived =
-            addSwitch(around, tr("Show archived sessions"), u"archived"_s, m_settings.archived);
-    m_dashboardFilter =
-        addSwitch(around, tr("Follow the dashboard's filter too"), u"dashboardFilter"_s,
-                  m_isList ? m_settings.usesDashboardFilter : m_filterSettings.usesDashboardFilter);
-    m_dashboardFilter->setToolTip(tr("Off, this panel also shows sessions that the filter of its "
-                                     "dashboard leaves out."));
+        m_stateFilter->offerArchived(!m_settings.archived      ? ValueChip::Choice::Not
+                                     : m_settings.onlyArchived ? ValueChip::Choice::Only
+                                                               : ValueChip::Choice::Any);
+    auto *around = new CardForm(column->parentWidget());
+    m_ignoresDashboard = addSwitch(
+        around, tr("Ignore the dashboard's filter"), u"ignoresDashboard"_s,
+        !(m_isList ? m_settings.usesDashboardFilter : m_filterSettings.usesDashboardFilter));
+    m_ignoresDashboard->setToolTip(tr("On, this panel also shows sessions that the filter of its "
+                                      "dashboard leaves out."));
     column->addWidget(around);
     column->addStretch(1);
 
@@ -230,7 +250,12 @@ void PanelSettingsDialog::addView()
         }
     }
     column->addWidget(form);
-    column->addStretch(1);
+    if (m_preview) {
+        column->addSpacing(6);
+        column->addWidget(m_preview, 1);
+    } else {
+        column->addStretch(1);
+    }
 }
 
 // The backgrounds of the rows, and where the details show.
@@ -384,7 +409,8 @@ void PanelSettingsDialog::build(const std::optional<PanelLook> &look)
 // Makes the window as high as its highest tab needs, where the screen has the room.
 void PanelSettingsDialog::fit()
 {
-    constexpr int width = 600;
+    // The preview has room for the wide form of a list.
+    const int width = m_preview ? 700 : 600;
     // Without a text that wraps outside of the tabs there is no such height.
     const int all = layout()->hasHeightForWidth() ? layout()->totalHeightForWidth(width)
                                                   : layout()->totalSizeHint().height();
@@ -414,7 +440,8 @@ void PanelSettingsDialog::markFilters()
     };
     mark(0, m_stateFilter);
     mark(1, m_placeFilter);
-    m_clear->setEnabled(!filter().isEmpty());
+    m_clear->setEnabled(!filter().isEmpty() ||
+                        m_stateFilter->archived() == ValueChip::Choice::Only);
 }
 
 std::optional<PanelLook> PanelSettingsDialog::look() const
@@ -433,7 +460,7 @@ FilterSettings PanelSettingsDialog::filterSettings() const
 {
     FilterSettings settings = m_filterSettings;
     settings.filter = filter();
-    settings.usesDashboardFilter = m_dashboardFilter->isChecked();
+    settings.usesDashboardFilter = !m_ignoresDashboard->isChecked();
     settings.columns.clear();
     for (const auto &[level, box] : m_columns) {
         if (box->isChecked())
@@ -455,14 +482,15 @@ SessionListSettings PanelSettingsDialog::settings() const
 {
     SessionListSettings settings = m_settings;
     settings.filter = filter();
-    settings.usesDashboardFilter = m_dashboardFilter->isChecked();
+    settings.usesDashboardFilter = !m_ignoresDashboard->isChecked();
     if (m_group) {
         settings.group = m_group->group();
         settings.needsInputFirst = m_needsInputFirst->isChecked();
         settings.order = SessionOrder(m_order->currentData().toInt());
         settings.reversed = m_direction->currentData().toBool();
         settings.layout = m_layout->currentData().toString();
-        settings.archived = m_archived->isChecked();
+        settings.archived = m_stateFilter->archived() != ValueChip::Choice::Not;
+        settings.onlyArchived = m_stateFilter->archived() == ValueChip::Choice::Only;
         settings.detailsBeside = m_detailsBeside->isChecked();
         settings.groupColouring = GroupColouring(m_groupColouring->currentData().toInt());
         settings.groupColour = settings.groupColouring == GroupColouring::One

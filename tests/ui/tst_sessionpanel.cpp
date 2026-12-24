@@ -306,9 +306,26 @@ private slots:
         menu.findChild<QAction *>("archive")->trigger();
         QTRY_COMPARE(titles(), (QStringList{"example/site", "Third"}));
 
-        // Shown with the switch, with the way back.
+        // Asked for, they show alone, or beside those in the states that are asked for.
+        const QString state = toText(session(*three).state);
+        panel->setSettings({{"archived", true}, {"archived_only", true}});
+        QTRY_VERIFY(rowOf(list(), "First") >= 0);
+        QVERIFY(rowOf(list(), "Second") >= 0 && rowOf(list(), "Third") < 0);
+        QVERIFY(panel->settings().value("archived_only").toBool());
+        panel->setSettings(
+            {{"archived", true},
+             {"archived_only", true},
+             {"filter", QJsonObject{{"state", QJsonObject{{"include", QJsonArray{state}}}}}}});
+        QVERIFY(rowOf(list(), "First") >= 0 && rowOf(list(), "Third") >= 0);
+        // What is around the panel narrows them all the same.
+        panel->setOuterFilters({}, {{"state", QJsonObject{{"exclude", QJsonArray{state}}}}});
+        QVERIFY(rowOf(list(), "Third") < 0);
+        panel->setOuterFilters({}, {});
+
+        // Or with the others, with the way back.
         panel->setSettings({{"archived", true}});
         QTRY_VERIFY(rowOf(list(), "First") >= 0);
+        QVERIFY(rowOf(list(), "Third") >= 0);
         menuOf("First")->findChild<QAction *>("bringBack")->trigger();
         QTRY_VERIFY(!session(*one).archived);
     }

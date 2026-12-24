@@ -34,6 +34,7 @@ public:
 
 protected:
     SessionFilter filter() const override { return m_model->settings().filter; }
+    QString filterText() const override;
     bool usesDashboardFilter() const override { return m_model->settings().usesDashboardFilter; }
     void applyFilter() override { m_model->setOuterFilter(outerFilter()); }
     void setActive(bool active) override { m_model->setActive(active); }

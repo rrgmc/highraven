@@ -90,6 +90,7 @@ highraven_add_library(highraven_ui
     sessions/PreviewSessions.cpp sessions/PreviewSessions.h
     sessions/SessionCommands.cpp sessions/SessionCommands.h
     sessions/SessionDetails.cpp sessions/SessionDetails.h
+    sessions/SessionLayoutDialog.cpp sessions/SessionLayoutDialog.h
     sessions/SessionLayoutsDialog.cpp sessions/SessionLayoutsDialog.h
     sessions/SessionSide.cpp sessions/SessionSide.h
     sessions/SessionView.cpp sessions/SessionView.h

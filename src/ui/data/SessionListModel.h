@@ -74,7 +74,8 @@ struct SessionRows {
 // and in which order. The phone apps have their own version of it, and tests/cases/view.json
 // compares them.
 SessionRows rowsOf(const QHash<QString, SessionPointer> &sessions, const Categories &categories,
-                   const SessionListSettings &settings, const SessionSearch &search, Time now);
+                   const SessionListSettings &settings, const SessionSearch &search, Time now,
+                   const SessionFilter &outer = {}); // what is around the panel
 
 // Leaves the fields that the look shows, once rowsOf() has made the rows.
 void takeFields(SessionRows &built, const SessionLook &look);
@@ -147,8 +148,7 @@ signals:
 private:
     void refresh();
     void refreshLook();
-    bool takeLook();                         // false when it is as before
-    SessionListSettings settingsNow() const; // with what is around the panel
+    bool takeLook(); // false when it is as before
     std::vector<SessionRow> build();
     std::optional<qint64> categoryToDrop(int row, const QModelIndex &parent) const;
 

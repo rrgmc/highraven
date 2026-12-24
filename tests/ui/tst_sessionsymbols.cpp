@@ -78,6 +78,42 @@ private slots:
         QVERIFY(symbols()[0].toolTip.startsWith("Idle"));
     }
 
+    // Either can be hidden. The status is then in the place of a state that says the same.
+    void hidden()
+    {
+        start({{"group", QJsonArray()}});
+        session = live->data().find(two->key())->session;
+        session.state = SessionState::Ready;
+        session.status = {Kind::PullBlocked, Reason::Conflict, {}, {}};
+        useLook(live->data(), {.state = Mark::Hidden});
+        QCOMPARE(order(), QStringList{"PR blocked"});
+        QCOMPARE(order(500), QStringList{"PR blocked"}); // narrow
+        useLook(live->data(), {.status = Mark::Hidden});
+        QCOMPARE(order(), QStringList{"Idle"});
+        useLook(live->data(), {.state = Mark::Hidden, .status = Mark::Symbol});
+        QCOMPARE(order(), QStringList{"square"});
+        useLook(live->data(), {.state = Mark::Hidden, .status = Mark::Hidden});
+        for (const int width : {1000, 500, 90})
+            QCOMPARE(order(width), QStringList());
+
+        // The same as the state, and one that waits beside the work.
+        session.state = SessionState::Working;
+        session.statusAfterWork = session.status;
+        session.status = {Kind::Working, Reason::None, {}, {}};
+        useLook(live->data(), {.state = Mark::Hidden});
+        QCOMPARE(order(), (QStringList{"Working", "PR blocked"}));
+        useLook(live->data(), {.status = Mark::Hidden});
+        QCOMPARE(order(), QStringList{"Working"});
+        useLook(live->data(), {.state = Mark::Hidden, .status = Mark::Hidden});
+        QCOMPARE(order(), QStringList());
+
+        // Then a title has no line over it.
+        useLook(
+            live->data(),
+            {.state = Mark::Hidden, .status = Mark::Hidden, .title = SessionLook::Title::Below});
+        QCOMPARE(order(), QStringList());
+    }
+
     // Symbols go before labels, and the state's before all.
     void symbolsFirst()
     {
@@ -328,9 +364,10 @@ private slots:
         };
         auto window = open();
         const SessionLook inSettings{.state = Mark::Symbol, .title = SessionLook::Title::Below};
+        const SessionLook ofList{.state = Mark::Symbol, .stripes = false}; // it had none
         QCOMPARE(set.standard().look, inSettings);
         const QString own = settings(*window).value("layout").toString();
-        QCOMPARE(set.find(own)->look, (SessionLook{.state = Mark::Symbol}));
+        QCOMPARE(set.find(own)->look, ofList);
         QCOMPARE(set.find(own)->name, "Main");
 
         // The next start leaves what was changed since.

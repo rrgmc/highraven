@@ -88,7 +88,10 @@ struct SessionListSettings {
     QString groupColour;        // with One
     bool detailsBeside = false; // a click on a session shows its details at the right of the list
     int detailsShare = 50;      // how much of the width they have there, in percent
-    bool archived = false;
+    bool archived = false;      // whether they show
+    // Then only they do, beside those in the states that the filter asks for. An older version
+    // shows them with the others: {"archived": true, "archived_only": true}.
+    bool onlyArchived = false;
     QStringList collapsed; // the paths of groups; the newest last
     QStringList pinned;    // the paths of groups that go before the others at their level
     QJsonObject stored;
