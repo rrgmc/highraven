@@ -180,7 +180,9 @@ struct SwipeWatch: UIViewRepresentable {
         private func endOtherTouches(than recognizer: UIGestureRecognizer) {
             guard let page = recognizer.view else { return }
             for other in touch?.gestureRecognizers ?? [] {
-                guard other !== recognizer, other.isEnabled, other.view?.isDescendant(of: page) == true else { continue }
+                // The one of a list only follows the finger, and has to see it go.
+                if other === recognizer || other is TouchWatch.Recognizer { continue }
+                guard other.isEnabled, other.view?.isDescendant(of: page) == true else { continue }
                 other.isEnabled = false
                 other.isEnabled = true
             }

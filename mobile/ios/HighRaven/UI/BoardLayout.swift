@@ -167,10 +167,11 @@ struct BoardSettings: View {
             Toggle("Keep the screen on", isOn: Binding(get: { keepsScreenOn }, set: { change($0) }))
             Text(
                 "Only while the board shows and High Raven is in front. This costs charge: an old iPad can lose it "
-                    + "even on its charger. A darker screen helps.")
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
+                    + "even on its charger. A darker screen helps."
+            )
+            .font(.subheadline)
+            .foregroundStyle(.secondary)
+            .fixedSize(horizontal: false, vertical: true)
         }
         .padding(20)
     }
