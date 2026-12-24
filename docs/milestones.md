@@ -27,7 +27,7 @@ The order of work for the first version of [the design](design.md). Tick a miles
 | [x] | [M20 A second status, and work after a turn](#m20-a-second-status-and-work-after-a-turn) | M19 |
 | [ ] | [M21 Sessions elsewhere](#m21-sessions-elsewhere) | M3, M6; optional, not planned |
 | [ ] | [M22 Keeping the screen on](#m22-keeping-the-screen-on) | M5 |
-| [ ] | [M23 Session layouts](#m23-session-layouts) | M6 |
+| [x] | [M23 Session layouts](#m23-session-layouts) | M6 |
 
 No milestone is tested on a Linux desktop ([decision](design.md#decisions)): there, code only has to build. The headless collector is tested on Linux, in a container.
 
@@ -673,10 +673,10 @@ ClaudeSessionMonitor shows how little can be enough: a dot and the title, the st
 
 1. [x] **Layouts, with today's look:** the one list of lines, the layouts and their file, the conversion, export and import, and the choice in the panel's settings and menu. The switches that exist today are the only choices, in a plain form.
 2. [x] **The new choices:** the limit on branches, problems first, checks unless all passed, pull requests with a problem, pills when the sessions differ or as icons, the parts of the times and the context, and the space between rows. Then the built-in layouts, decided on pictures (`highraven_pictures`).
-3. [ ] **The window with the preview.**
+3. [x] **The window with the preview:** [the window Session Layouts](design.md#the-window-session-layouts).
 
 Each step brings [the design](design.md#a-sessions-line) up to date, and its tests: the conversion of every old choice, a round trip of the file with keys of a newer version, export and import, and that the height of a row is that of its lines for each choice, wide and narrow.
 
 Done when the lists look the same after the update as before it, one change of a layout shows in every list that uses it, and a session with nine branches can take three lines without hiding a question or a conflict.
 
-To decide when its turn comes: whether the preview can also show my own sessions.
+Decided: the preview shows only invented sessions, with no switch for my own.

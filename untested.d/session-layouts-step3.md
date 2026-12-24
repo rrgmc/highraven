@@ -1,0 +1,3 @@
+- windows: `tst_sessionlayoutsdialog`, `tst_panelsettings`, `tst_mainwindow` and `tst_listlayouts`, and the new sources in `src/ui/sessions`, were never compiled with MSVC. `task clang-check` did not run. `tst_sessionlayoutsdialog` checks that the window fits 1000 by 600, which depends on the font and the style.
+- linux: not built. Look at the same test, for the same reason.
+- manual: the window **Session Layouts** on Windows and on a small screen: whether the choices line up, the names fit, and the mouse wheel over a choice scrolls and changes nothing. On macOS, the menu item and the keyboard: Tab through the window with full keyboard access on. With a screen reader, the names of the choices.
