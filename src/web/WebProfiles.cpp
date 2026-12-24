@@ -2,6 +2,7 @@
 
 #include "platform/core/PrivateFiles.h"
 #include "web/AccessibilityGuard.h"
+#include "web/ChromeFolders.h"
 #include "web/WorkingFolder.h"
 
 #include <QCryptographicHash>
@@ -86,6 +87,7 @@ QWebEngineProfile *WebProfiles::profile(const QString &agent, const QString &acc
         return nullptr;
     if (m_profiles.isEmpty()) {
         leaveSystemFolder();
+        leaveChromeFoldersAlone();
         installAccessibilityGuard();
     }
     // With the builder, as a profile that gets its folder only afterwards first makes one in the

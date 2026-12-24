@@ -19,7 +19,9 @@ extension WindowTests {
         private func parts() -> BoardParts {
             let folder = URL.temporaryDirectory.appending(path: UUID().uuidString)
             return BoardParts(
-                board: board, views: ViewList(file: folder.appending(path: "views.json"), firstName: "By project"),
+                board: board,
+                views: ViewList(
+                    file: folder.appending(path: "views.json"), nowName: "Now", byProjectName: "By project"),
                 settings: AppSettings(file: folder.appending(path: "settings.json")))
         }
 

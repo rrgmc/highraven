@@ -103,7 +103,6 @@ class FeedViewsTest {
                 }
             }
         }
-        compose.onNodeWithText("Views").performClick()
         compose.waitForIdle()
     }
 
@@ -230,7 +229,7 @@ class FeedViewsTest {
         compose.waitForIdle()
         compose.onNodeWithText("Session 2").assertIsDisplayed()
         val count = asked.size
-        compose.onNodeWithText("Now").performClick()
+        compose.onNodeWithText("Sessions of mine").performClick()
         compose.waitForIdle()
         happen(entry(3))
         assertEquals(count, asked.size)

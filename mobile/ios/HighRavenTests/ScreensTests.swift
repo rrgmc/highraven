@@ -40,14 +40,14 @@ extension WindowTests {
         }
 
         /// Of turning an iPad, or giving it half of the screen.
-        @Test func theOtherLayoutShowsTheSamePlace() async throws {
+        @Test func theOtherLayoutShowsTheSameView() async throws {
             let parts = Sample.now.parts(SampleBoard.busy)
-            parts.look.place = .views
+            parts.look.view = "by-project"
             let target = SessionTarget("claude:search", of: SampleBoard.home.fingerprint)
             parts.open(target)
             for width in [1024.0, 380, 1024] {
                 try await show(Shell(parts: parts), width: width) { _ in }
-                #expect(parts.look.place == .views)
+                #expect(parts.look.view == "by-project")
                 #expect(parts.desk.open?.target == target)
             }
         }

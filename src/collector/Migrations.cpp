@@ -266,6 +266,18 @@ const QList<QStringList> &migrations()
         {
             u"ALTER TABLE sessions ADD COLUMN owner INTEGER NOT NULL DEFAULT 0"_s,
         },
+        // 15 (M13). How much of each account's plan is used: the newest reading of each account
+        // from each machine, as POST /usage had it, with the machine's name.
+        {
+            u"CREATE TABLE usage_readings ("
+            "    agent      TEXT NOT NULL,"
+            "    account_id TEXT NOT NULL,"
+            "    machine    INTEGER NOT NULL," // its ID in `machines`, or 0 for the owner
+            "    taken_at   TEXT NOT NULL,"
+            "    payload    TEXT NOT NULL,"
+            "    PRIMARY KEY (agent, account_id, machine)"
+            ")"_s,
+        },
     };
     return steps;
 }

@@ -15,7 +15,7 @@ What was seen on real devices is in [platforms.md](platforms.md#phones-and-table
 | Apps | Two native ones: Kotlin on Android, Swift on iOS | Decided |
 | Devices | Phones and tablets, with the same app | Decided |
 | Dashboards | None. [Saved views](#views) take their place | Decided |
-| Main screen | Two places: [Now](#now), what depends on me, and [Views](#views), tabs of my own with one panel each | Decided |
+| Main screen | [Views](#views): tabs of my own with one panel each. The first is [Now](#the-view-now), until I change it. A page Now with cards, which had no filter, was given up in December 2026 | Decided |
 | Where views are kept | On each device, with no sync | Decided |
 | What a viewer may change | Archive a session, set its category, and change [the look of a pill](pills.md), nothing else | Decided |
 | Notifications | The apps show them by themselves: on Android also when closed, with a background service; on iOS only while open, with ntfy as an option for the rest | Decided |
@@ -63,22 +63,30 @@ A **view** is a tab with one panel: a name, a [panel type](design.md#panel-types
 }
 ```
 
-- **The first start makes two:** "By project", without the ended sessions, and "Activity". An app that was there before "Activity" keeps the tabs that it has: `+` adds one. On iOS, one that has a collector already counts as such an app.
+- **The first start makes three:** [Now](#the-view-now), "By project", without the ended sessions, and "Activity". An app that was there before "Activity" keeps the tabs that it has: `+` adds one. On iOS, one that has a collector already counts as such an app.
 - Views are added, renamed, reordered, duplicated and deleted. The last one cannot be deleted.
 - The filter, grouping and order mean exactly what they do on the [desktop](design.md#panel-settings), with the same form: a tap goes from "any" to "only this" to "not this".
-- **A new view** has the desktop's default settings and its type's name, unless one writes another, and its form opens. "By project" does not come back by itself after it was deleted.
+- **A new view** has the desktop's default settings and its type's name, unless one writes another, and its form opens. Now and "By project" do not come back by themselves after they were deleted.
 - **A change counts at once and is kept.** The form says how many sessions it lets through, as the list is behind it.
 - **The form has every setting of the desktop's,** in the same tabs, with a switch for each part of a session's line in place of the [session layouts](design.md#session-layouts), but "Follow the dashboard's filter too": there are no dashboards here, and no [quick filters](design.md#quick-filters) either.
 - **The title is always on a line of its own,** under the status, so there is no switch for it. A stored `title_below`, from the desktop before it had [session layouts](design.md#session-layouts), is kept.
-- **The state and the status can be symbols alone** in the lists of Views, as on the [desktop](design.md#a-sessions-line): a coloured circle and a coloured square, each with a switch, off at first, in **State and status** below the collectors. A view can have its own choice for each, under **View** in its form: as in the whole app, a label, or the symbol. It is stored under `state_as_circle` and `status_as_square`, and only when it was chosen for the view. A phone has no tooltips, so TalkBack says the label, and a session's details have it in words. [Now](#now) always has the words.
+- **The state and the status can be symbols alone** in the lists, as on the [desktop](design.md#a-sessions-line): a coloured circle and a coloured square, each with a switch, off at first, in **State and status** below the collectors. A view can have its own choice for each, under **View** in its form: as in the whole app, a label, or the symbol. It is stored under `state_as_circle` and `status_as_square`, and only when it was chosen for the view. A phone has no tooltips, so TalkBack says the label, and a session's details have it in words.
 - **In the form,** a value that was chosen and that nothing has now has a broken outline, and stays until it is let go of. The values are those from when the form opened, so that none moves under the finger.
 - **A group** is pinned to the top by a long press, which also folds or unfolds all groups.
 - **The archived sessions** are asked for only while a view that shows them is on the screen, and are never on disk. Until they are there, the view says so.
 - Keys and types that a version does not know are kept, as on the desktop. Groups and an order that it does not know stay until one changes them.
-- **A file that cannot be read** never keeps the app from starting: it begins with "By project". One of a newer version is left as it is, and changes then last until the app ends. A broken one is set aside, as `views.json.broken`, at the first change.
+- **A file that cannot be read** never keeps the app from starting: it begins with Now and "By project". One of a newer version is left as it is, and changes then last until the app ends. A broken one is set aside, as `views.json.broken`, at the first change.
 - **Each type has the settings that it has on the desktop:** sessions have a filter, groups and an order, activity and notifications a filter, and hours a filter and what counts as time.
 - A type that this version does not know shows as unknown, and keeps its settings.
 - **Hours** shows one day, as the [desktop's panel](design.md#panel-types) does: today at each start, with the days before it one by one or from a list. Below its name is the day's sum, and each hour has a line per session. A tap on a session opens it, and one on an hour tells all its times, which the desktop has in tooltips. On iOS they unfold in the list, below each session. The day and its hours are the collector's, told by the phone's own clock, so an hour that is on another date here says which. It asks again as the desktop does, and only while it shows. The search leaves it alone, and it says so.
+
+### The view Now
+
+What needs me first, for a quick look. It is an ordinary view of the sessions, which can be changed, moved and deleted. It begins with these settings:
+
+- **The filter** leaves out the merged and the ended sessions.
+- **The groups** are the statuses, in the [desktop's order](design.md#panel-settings): what needs me is at the top. **Idle** is folded.
+- **An app that had views before** gets it once, as its first tab. `"has_now": true` in `views.json` says that it did, so a deleted one stays away. On iOS, a column of the [board](#tablet-board) that had the page Now has this view.
 
 ## Screens
 
@@ -93,40 +101,27 @@ Turning the device or resizing the window keeps the view, the selected session a
 
 ### Phone
 
-- **At the bottom:** Now and Views. The app opens on Now, or where it was when one comes back within 10 minutes.
+- **The tabs of the views are the main screen.** The app opens on the first one, or where it was when one comes back within 10 minutes.
 - **The top bar** has the search and the settings, and names the collector when several are paired. A line under it says when the data is old, and why.
-- **The search** is for both places, by the same words as on the desktop: what was typed stays from one to the other. On Now it also unfolds Idle. A folded group stays folded, with the number that was found.
-- **Back** ends the search, then leads from Views to Now, then out.
-- **Views** has a tab for each view along the top, which scroll when they do not fit. A swipe goes to the next. The filter's button opens the settings of the tab that shows; a long press on a tab renames, moves, duplicates or deletes it, and `+` at the end adds one, by its type first, once there is more than one type. TalkBack has each of these as an action of the tab. Deleting asks first.
+- **The search** is for every view, by the same words as on the desktop: what was typed stays from one to the other. A folded group stays folded, with the number that was found.
+- **Back** ends the search, then leads to the first view, then out. iOS has no such button.
+- **Each view has a tab** along the top, and the tabs scroll when they do not fit. A swipe goes to the next. The filter's button opens the settings of the tab that shows; a long press on a tab renames, moves, duplicates or deletes it, and `+` at the end adds one, by its type first, once there is more than one type. TalkBack has each of these as an action of the tab. Deleting asks first.
 - Each tab keeps its place in its list, and one that does not show does no work.
 - A tap on a session, in any of them, opens its [details](#a-session) over the whole screen.
-
-### Now
-
-The answer to one question: does anything wait for me? It has no settings, and holds every session that is not archived.
-
-1. **What depends on me** ([the table](milestones.md#depends-on-me-or-not)), as cards, with their number in the title: the status and since when, the title, the question or the reason in full up to four lines, the names of the question's [answers](protocol.md#questions), the project and the machine. **Open in Claude** is on the card, when the session has an address.
-2. **Working,** a short row each: the title, and the step with its count, else how long. A [second status](protocol.md#at-work-and-a-second-status) is a badge with an outline in its colour and its word, as a colour alone says nothing to some. What waits for a merge queue, checks or a review is here too, with that as its text.
-3. **Left to finish,** a short row each, with what is left and for how long: the session stopped, and its pull request is blocked or ready to merge, or its branch has work without one. It asks for no decision, so it can stay here for weeks.
-4. **Idle,** folded to a line with its number. A session whose pull request is a draft or has no checks is here too, with that before how long. Merged and ended ones are only in Views.
-
-- **The order of the cards:** questions and errors, possibly stuck, then guessed waits. **Of what is left to finish:** blocked pull requests, ready to merge, then branches. Within each the longest wait is first: of one that is possibly stuck, since it was last heard of. A time that is not known comes last. Its cases are in `tests/cases/mobile/now.json`.
-- **With nothing that depends on me** it says so, in place of the cards, and Working follows at once. When the data is old it says that instead, since "nothing" would then be a guess.
-- **A card does not move under the finger:** while the list is touched, changes wait.
-- A tap on a notification opens the session's details, and Back leads here. So does the link in ntfy's message, `highraven:session/<id>`. When it is of another paired collector, the details say so and offer to show that one: it is never changed without asking.
+- A tap on a notification opens the session's details, and Back leads to the first view. So does the link in ntfy's message, `highraven:session/<id>`. When it is of another paired collector, the details say so and offer to show that one: it is never changed without asking.
 
 ### Tablet: browse
 
-Three columns: Now and the views, the list, and the details of the selected session. Where three do not fit, the first one folds away, and a button in the bar shows it. Built on iOS:
+Three columns: the views, the list, and the details of the selected session. Where three do not fit, the first one folds away, and a button in the bar shows it. Built on iOS:
 
 - **The width of the window decides,** never the device: three columns from 980 points on, two from 735, and the phone's layout below that. With the largest text sizes it is always the phone's layout, as a column would hold a word or two.
-- **Both layouts show the same state,** so the place, the view, the selected session and the row at the top of the list stay when the device is turned or its window changes. A session that is selected in browse is the one whose details are open in the phone's layout, and Back there selects none.
+- **Both layouts show the same state,** so the view, the selected session and the row at the top of the list stay when the device is turned or its window changes. A session that is selected in browse is the one whose details are open in the phone's layout, and Back there selects none.
 - **What is folded by hand stays so** until the window gets or loses the room for three columns.
 - **The views are in the first column,** with **Add a view…** below them. A long press on one has its menu, where it moves up and down in place of left and right. It can be dragged to another place too. The filter's button is in the bar of the list.
 
 ### Tablet: board
 
-Up to three columns side by side, each with Now or one view. It is for a tablet that stands beside the desk.
+Up to three columns side by side, each with one view. It is for a tablet that stands beside the desk.
 
 - There are as many columns as fit at about 300 dp each. The others are reached by swiping.
 - Each column's header chooses what it shows. That is the whole configuration: no splits, tabs or sizes.
@@ -137,7 +132,7 @@ Built on iOS:
 
 - **A button in browse shows the board,** and one on the board leads back. The choice stays, also after a start, until one makes the other. With the largest text sizes, which have the phone's layout in place of browse, the button is in the bar of that one.
 - **A window without room for browse** has the phone's layout here too. The columns, the open session and the place in each list are still there when it is wide again.
-- **At first the columns are Now and the first two views.** A header can also add a column, up to three, and remove one. What a header chooses that another column shows changes places with it, so no two columns show the same. A column goes when its view is deleted.
+- **At first the columns are the first three views.** A header can also add a column, up to three, and remove one. What a header chooses that another column shows changes places with it, so no two columns show the same. A column goes when its view is deleted.
 - **A column is at least 300 points wide,** and more with a larger text: then fewer of them fit, and each still holds whole words. The other columns are reached by a swipe or with two buttons in the bar. One that is not seen does no work.
 - **The details** are on the right, over the board. A tap beside them closes them. A tap on a notification opens them there too.
 - **From afar:** without a connection the words that say why are large, on a coloured ground, and the columns lose their colours. The first try of a connection says so in small words only.
@@ -150,7 +145,7 @@ Built on iOS:
 What the [desktop's row](design.md#a-sessions-line) has, in the order of its narrow form. The third of these is at the end of the first line, before the age, where all of it fits there, which is most often with [symbols](#views) in place of labels or pills without a text:
 
 1. the status and the age, with [the second one](design.md#a-sessions-line) as a badge with an outline beside it, and below them the title, which so has the whole width. A guessed wait has a broken outline;
-2. the question, when the session waits on one, else [how far it is](protocol.md#progress) with a bar, the count and the step, else the summary, at most two lines. The summary stays under what the session reported. This line and the last one start with [the desktop's icon](design.md#a-sessions-line) for what they are about, but the question's is a ring, not filled;
+2. the question, when the session waits on one, else [how far it is](protocol.md#progress) with a bar, the count and the step, else the summary, at most two lines, but up to four for a question that waits for me. The summary stays under what the session reported. This line and the last one start with [the desktop's icon](design.md#a-sessions-line) for what they are about, but the question's is a ring, not filled;
 3. the project, account and machine that the groups don't name, in this order, as pills in the desktop's colours and with its icons, the category, and the context size. The context size and the age have a switch each;
 4. the most recent repository's pull request and checks, with "+2" for the others. The repository's name and the pull requests with their checks have a switch each, and either stands alone. [Old pull requests](design.md#a-sessions-line) are left out as they are there.
 
@@ -164,7 +159,7 @@ From the top: the state and its question in full, with the names of [its answers
 - **The address of a failing check** comes from GitHub or GitLab, and whoever sends a status to a commit can choose it. So it opens only when it is `https`, has a host, and has no user name or password in it: the same strict rule as for every web page here (`LinkKind.Check`, with its cases in `tests/cases/mobile/check_link.json`). Otherwise the check is a name without a link. The host can be any, since CI runs anywhere, and the desktop, which links to no check, is as it was.
 - **Open in Claude** uses only [`open.web`](design.md#opening-a-session-in-its-own-app), as the other two addresses are for computers. It names the account when the agent has several.
 
-The menu has **Archive**, **Category** and **Customize Pills**, the three [changes a viewer may make](#what-a-viewer-may-do). A long press on a row or a card has them too, and so has TalkBack's list of actions. As on the desktop, the row changes when the collector says so, not before.
+The menu has **Archive**, **Category** and **Customize Pills**, the three [changes a viewer may make](#what-a-viewer-may-do). A long press on a row has them too, and so has TalkBack's list of actions. As on the desktop, the row changes when the collector says so, not before.
 
 - **On its way,** the row and the details say "Archiving…", and the session takes no second change until that one ends.
 - **An archive offers Undo** in the message after it, as it is quickly done by accident. Undo brings the session back on the collector where it was archived, never on another one that shows by then.
@@ -239,7 +234,7 @@ On a computer High Raven stays in the tray and keeps a connection to the collect
 | **iOS** | the app | [ntfy](#ntfy), when set up; else nothing |
 
 - **The collector still decides alone** what notifies and when ([the rules](collector.md#notifications)). A viewer gets the notices with the live stream and shows them. It never claims one, so it never counts as a computer in use.
-- **A tap opens the session's details,** and takes the notification away. Back leads to Now. When another collector shows by then, the details offer to change to it, and a session that the collector does not know any more says so. The notice shows the question too, as it comes straight from the collector. What the lock screen shows of it is up to the system's settings.
+- **A tap opens the session's details,** and takes the notification away. Back leads to the first view. When another collector shows by then, the details offer to change to it, and a session that the collector does not know any more says so. The notice shows the question too, as it comes straight from the collector. What the lock screen shows of it is up to the system's settings.
 - Only the notices of the shown collector, each once, by its ID. After a lost connection, `Last-Event-ID` brings those of the last hour.
 - Every viewer that is connected shows the notice. A device can turn its own off.
 - **One for each session,** which a newer one takes the place of, with the texts of the desktop. It goes when the matter is settled, not when one only looks at the session. While the app is closed only a question goes, as [`waiting`](protocol.md#the-live-stream) says that it was answered; the rest waits until the app is open.
@@ -320,7 +315,7 @@ On iOS the rules are in `Release.swift` of `Meaning`, and the check is `Updates`
 
 - **Shared cases** in `tests/cases`: JSON files, each with an input and the expected result, such as a list of sessions, a view's settings and the groups that come out.
 - The C++ tests, the Android unit tests and the iOS tests all run the same files. A rule changes there first.
-- What only the phones do, such as the order of Now's cards, has its cases in `tests/cases/mobile`. The C++ does not run those, so a change there starts no C++ build.
+- What only the phones do, such as which links of a check open, has its cases in `tests/cases/mobile`. The C++ does not run those, so a change there starts no C++ build.
 - Like every fixture, they are invented.
 
 Sharing the code itself was considered. A C++ library without Qt, or one in Kotlin for both phones, would add a second build to each app for about 2,000 lines that seldom change.
@@ -344,6 +339,8 @@ Sharing the code itself was considered. A C++ library without Qt, or one in Kotl
 Real devices are an Android phone and an iPad of the 6th generation with iPadOS 17. The iPad in split screen also shows the phone's layout. iPhones and Android tablets are only tried in the simulator and the emulator.
 
 Each numbered item is a pull request of its own.
+
+Where a step names Now, or Now and Views, it means the page that the apps had until December 2026. [A view](#the-view-now) took its place.
 
 ### V0 Checks
 
@@ -540,3 +537,4 @@ Still open:
 - Push of our own, widgets, Live Activities, and watch apps.
 - Syncing views, or taking them from a desktop dashboard. The shared format keeps both possible.
 - Managing categories, machines or the collector.
+- [Account usage](protocol.md#account-usage): a viewer may read it, so a view of that type can come after the desktop's panel ([M13](milestones.md#later)). Until then a view of the type shows as unknown.

@@ -14,7 +14,7 @@ import Testing
     private var file: URL { folder.url.appending(path: "views.json") }
 
     init() {
-        list = ViewList(file: folder.url.appending(path: "views.json"), firstName: "A")
+        list = ViewList(file: folder.url.appending(path: "views.json"), nowName: "Now", byProjectName: "A")
     }
 
     private final class Said { var times = 0 }
@@ -23,6 +23,7 @@ import Testing
     private func desk(_ said: Said = Said(), more: [String] = ["B", "C"]) -> ViewDesk {
         list.load()
         list.change { views in
+            views.remove("now")
             for name in more { views.add(SavedView(id: name, name: name, type: SavedView.sessions)) }
         }
         return ViewDesk(list, look: look) { said.times += 1 }
@@ -34,7 +35,7 @@ import Testing
 
     /// At the next start.
     private func stored() -> [String] {
-        let again = ViewList(file: file, firstName: "none")
+        let again = ViewList(file: file, nowName: "none", byProjectName: "none")
         again.load()
         return again.views.views.map(\.name)
     }
@@ -56,7 +57,7 @@ import Testing
         #expect(page.kind == .add)
         desk.add(SavedView.sessions, name: "  Client work ", settings: SessionListSettings().json)
         #expect(names == ["A", "B", "C", "Client work"])
-        #expect(shown == "Client work" && look.place == .views)
+        #expect(shown == "Client work")
         let added = try #require(list.views.views.last)
         #expect(desk.page?.kind == .form(added.id) && desk.page?.id == page.id, "it is the same page to the screen")
         #expect(added.settings == SessionListSettings().json, "the desktop's defaults")
@@ -129,9 +130,8 @@ import Testing
 
     @Test func aFormShowsItsView() {
         let desk = desk()
-        look.place = .now
         desk.openForm("C")
-        #expect(desk.page?.kind == .form("C") && shown == "C" && look.place == .views)
+        #expect(desk.page?.kind == .form("C") && shown == "C")
         let page = desk.page
         desk.close()
         desk.openForm("C")

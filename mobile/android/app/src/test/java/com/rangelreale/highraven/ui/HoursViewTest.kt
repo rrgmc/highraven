@@ -97,7 +97,6 @@ class HoursViewTest {
                 }
             }
         }
-        compose.onNodeWithText("Views").performClick()
         compose.waitForIdle()
     }
 

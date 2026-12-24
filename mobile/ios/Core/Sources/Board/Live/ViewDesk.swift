@@ -94,10 +94,7 @@ public final class ViewDesk {
 
     // MARK: Changes
 
-    public func show(_ id: String) {
-        look.place = .views
-        look.view = id
-    }
+    public func show(_ id: String) { look.view = id }
 
     /// To the view that is so many places on, where there is one.
     public func show(by places: Int) {

@@ -79,6 +79,16 @@ A watcher sends [an ID for the account](watcher.md#accounts) of a session, and t
 - **Which accounts there are** comes from the sessions, so one shows with its first session. A name stays when the sessions go.
 - **A label from a watcher of 0.3 or older** is shown until the session has an ID with a name.
 
+## Account usage
+
+The collector keeps [the readings](protocol.md#account-usage) that the watchers send, in a table `usage_readings`: the newest one of each account from each machine.
+
+- **One account on several machines is one entry.** The newest reading with limits counts while it is at most 30 minutes old. Otherwise the newest of all does, also one with a trouble. So a computer that cannot ask does not hide what another one just read.
+- **The ID says that it is the same account** for Claude alone. For Codex and Antigravity it [differs on each machine](watcher.md#accounts), so there each machine has an entry of its own. Entries with one name are not made into one: two accounts can have the same name.
+- **It goes** 7 days after it was taken, and with its machine when that is removed.
+- **No history:** only the newest reading is kept, and no notice comes of it.
+- **A secondary** gets the readings of its own computer, and of [others that report to it](one-app.md#a-secondary-for-other-computers), from their watchers. Nothing is copied from the primary.
+
 ## Activity
 
 One feed over all sessions, newest first: a session started, its state changed, it went possibly stuck, a summary came, a notice was sent, it ended.

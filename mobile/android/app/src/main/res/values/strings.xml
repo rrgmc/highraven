@@ -1,8 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources xmlns:tools="http://schemas.android.com/tools">
     <string name="app_name">High Raven</string>
-    <string name="place_now">Now</string>
-    <string name="place_views">Views</string>
 
     <string name="back">Back</string>
     <string name="cancel">Cancel</string>
@@ -13,8 +11,7 @@
 
     <!-- The board, and what stands between it and the collector -->
     <string name="not_paired_title">Not paired yet</string>
-    <string name="not_paired_now">What waits for you shows here once this device is paired with a collector.</string>
-    <string name="not_paired_views">Your views of the sessions show here once this device is paired with a collector.</string>
+    <string name="not_paired">Your views of the sessions show here once this device is paired with a collector.</string>
     <string name="pair_with">Pair with a collector</string>
     <string name="no_data">Nothing was loaded from this collector yet.</string>
     <string name="data_from">What shows is from %s.</string>
@@ -33,17 +30,7 @@
     <string name="action_pair">Pair…</string>
     <string name="action_scan">Scan…</string>
 
-    <!-- Now -->
-    <plurals name="depend_on_you">
-        <item quantity="one">%d depends on you</item>
-        <item quantity="other">%d depend on you</item>
-    </plurals>
-    <string name="nothing_depends">Nothing depends on you</string>
-    <string name="nothing_depended">Nothing depended on you at %s. It may be different now.</string>
-    <string name="nothing_runs">No session is open, or all of them are archived.</string>
-    <string name="now_working">Working and waiting: %d</string>
-    <string name="now_to_finish">Left to finish: %d</string>
-    <string name="now_idle">Idle: %d</string>
+    <!-- Of a session -->
     <string name="since">since %1$s · %2$s</string>
     <string name="since_just_now">just now</string>
     <string name="ago_spoken">%s ago</string>
@@ -54,7 +41,6 @@
     <string name="open_details">Open the details</string>
     <string name="open_app">Open in %s</string>
     <string name="open_app_account">Open in %1$s (%2$s)</string>
-    <string name="open_pull">Open #%d</string>
     <string name="open_browser">Open in the browser</string>
     <string name="cannot_open">This device has no app that opens %s</string>
     <string name="after_work_spoken">Beside that: %s</string>
@@ -96,7 +82,7 @@
     <string name="session_menu">Archive or set the category…</string>
     <string name="session_menu_archived">Unarchive or set the category…</string>
     <string name="archive">Archive</string>
-    <string name="archive_text">It leaves Now and the views. Something new in the session brings it back.</string>
+    <string name="archive_text">It leaves the views. Something new in the session brings it back.</string>
     <string name="unarchive">Unarchive</string>
     <string name="undo">Undo</string>
     <string name="session_archived">This session is archived.</string>
@@ -142,6 +128,7 @@
     <string name="pill_too_old">%s takes no pills from a phone yet. Update High Raven on that computer.</string>
 
     <!-- Views -->
+    <string name="view_now">Now</string>
     <string name="view_by_project">By project</string>
     <string name="view_unknown">This view is of a kind that this version does not know. It is kept as it is.</string>
     <string name="view_empty">No sessions</string>
@@ -348,8 +335,6 @@
     <string name="search_clear">Clear the search</string>
     <string name="search_nothing">No session has “%s”</string>
     <string name="search_nothing_views">Searched in the sessions that this view shows.</string>
-    <string name="search_nothing_now">Searched in the sessions of Now. The merged and ended ones are in Views.</string>
-    <string name="search_nothing_depends">None that depends on you has “%s”</string>
 
     <!-- The details of a session -->
     <string name="session">Session</string>
@@ -470,7 +455,7 @@
 
     <!-- The paired collectors -->
     <string name="collectors">Collectors</string>
-    <string name="collectors_text">The one that is chosen shows on Now and in Views.</string>
+    <string name="collectors_text">The one that is chosen shows in your views.</string>
     <string name="collectors_pair">Pair with another…</string>
     <string name="collector_needs_pairing">Has to be paired again</string>
     <string name="remove">Remove…</string>
