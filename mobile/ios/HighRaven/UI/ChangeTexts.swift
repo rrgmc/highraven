@@ -59,7 +59,7 @@ extension LookAnswer {
 
 extension PillOwner {
     /// "Machine: laptop"
-    var text: String { "\(field.spoken): \(name)" }
+    var text: String { field.spoken(name) }
 }
 
 extension PillLook.Shows {

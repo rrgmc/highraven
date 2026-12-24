@@ -5,7 +5,9 @@
     import UIKit
 
     /// The screens with invented data, to look at them without a collector: start the app with
-    /// `-sample <name>`, and with `-turned YES` to see them on their side.
+    /// `-sample <name>`, and with `-turned YES` to see them on their side. `-layout <ID>` shows the lists of
+    /// sessions in a built-in session layout, such as `compact`, or in one with the choices of a layout's file:
+    /// `-layout '{"stripes": true}'`.
     enum Sample: String, CaseIterable {
         case now, nowIdle, nothing, old, search, views, symbols, unknownView, many, live
         case board, boardOld, boardRemoved, boardNothing, boardOpen, boardSettings, boardMore, boardStill, boardLive
@@ -22,6 +24,11 @@
 
         static var asked: Sample? { UserDefaults.standard.string(forKey: "sample").flatMap(Sample.init) }
 
+        private static var layout: SessionLook? {
+            guard let text = UserDefaults.standard.string(forKey: "layout") else { return nil }
+            return SessionLayouts()[text]?.look ?? jsonObject(of: text).map(SessionLook.init(json:))
+        }
+
         private static let target = PairingTarget(
             addresses: [Address(host: "192.0.2.10", port: usualPort)], fingerprint: SampleBoard.home.fingerprint,
             name: "Home")
@@ -30,6 +37,7 @@
         @MainActor
         var view: some View {
             screen.environment(\.fixedNow, hasClock ? nil : SampleBoard.now).environment(\.timeZone, .gmt)
+                .environment(\.fixedLook, Self.layout)
                 .onAppear { if UserDefaults.standard.bool(forKey: "turned") { Self.turn() } }
         }
 

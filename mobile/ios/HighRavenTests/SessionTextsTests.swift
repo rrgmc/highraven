@@ -66,7 +66,8 @@ import Testing
         bare.times = false
         bare.symbols = SymbolChoice(state: true, status: true)
         func height(_ session: Session, _ settings: SessionListSettings) throws -> Double {
-            let row = SessionRow(session: session, settings: settings, moment: moment).frame(width: 380)
+            let list = ListLook(SessionLook(switches: settings, inAll: SymbolLook()), group: settings.group)
+            let row = SessionRow(session: session, list: list, moment: moment).frame(width: 380)
             return try #require(ImageRenderer(content: row).uiImage).size.height
         }
         let limited = try session("claude:export")

@@ -7,6 +7,9 @@ public struct RowPill: Hashable, Sendable {
     public var value: String
     /// Without its name.
     public var isIcon: Bool
+
+    /// Nil for a level that has no pill.
+    public var field: PillField? { PillField(rawValue: level.rawValue) }
 }
 
 extension GroupLevel {

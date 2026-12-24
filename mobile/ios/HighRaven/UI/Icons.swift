@@ -49,6 +49,15 @@ enum OwnIcon: String, CaseIterable {
     case machine =
         "M3,2.8H13A1,1 0 0 1 14,3.8V9.8A1,1 0 0 1 13,10.8H3A1,1 0 0 1 2,9.8V3.8A1,1 0 0 1 3,2.8ZM5.4,13.6H10.6"
     case account = "M5.2,5.2A2.8,2.8 0 1 1 10.8,5.2A2.8,2.8 0 1 1 5.2,5.2ZM2.8,13.8C3.2,8.8 12.8,8.8 13.2,13.8"
+    case agent =
+        "M4.4,5.4H11.6A1.6,1.6 0 0 1 13.2,7V11.6A1.6,1.6 0 0 1 11.6,13.2H4.4A1.6,1.6 0 0 1 2.8,11.6V7A1.6,1.6 0 0 1 4.4,5.4ZM8,5.4V2.6M5.6,9.2a0.3,0.3 0,1 0,0.6 0a0.3,0.3 0,1 0,-0.6 0M9.8,9.2a0.3,0.3 0,1 0,0.6 0a0.3,0.3 0,1 0,-0.6 0"
+    case claude =
+        "M4.2,2.8H11.8A2,2 0 0 1 13.8,4.8V8.8A2,2 0 0 1 11.8,10.8H4.2A2,2 0 0 1 2.2,8.8V4.8A2,2 0 0 1 4.2,2.8ZM5,10.8V13.6L8,10.8"
+    case codex = "M5,4.4L1.8,8L5,11.6M11,4.4L14.2,8L11,11.6M9.2,3.4L6.8,12.6"
+    case gemini = "M3,2.8C6.3,4.4 9.7,4.4 13,2.8M3,13.2C6.3,11.6 9.7,11.6 13,13.2M6.2,4V12M9.8,4V12"
+    case antigravity = "M3,13.4H13M8,10.6V2.8M4.6,6.2L8,2.8L11.4,6.2"
+    case cursor = "M8,3.8V12.2M5.4,2.6L8,3.8L10.6,2.6M5.4,13.4L8,12.2L10.6,13.4"
+    case grok = "M2.8,7a4.2,4.2 0,1 0,8.4 0a4.2,4.2 0,1 0,-8.4 0M10.1,10.1L13.4,13.4"
     case question =
         "M1.8,8a6.2,6.2 0,1 0,12.4 0a6.2,6.2 0,1 0,-12.4 0M6.1,6.4C6.1,4.1 9.9,4.1 9.9,6.4C9.9,7.7 8,7.7 8,9.2M8,11.4V11.5"
     case failure = "M1.8,8a6.2,6.2 0,1 0,12.4 0a6.2,6.2 0,1 0,-12.4 0M8,4.5V9M8,11.4V11.5"
@@ -58,6 +67,19 @@ enum OwnIcon: String, CaseIterable {
         "M2.9,3.6a1.7,1.7 0,1 0,3.4 0a1.7,1.7 0,1 0,-3.4 0M2.9,12.4a1.7,1.7 0,1 0,3.4 0a1.7,1.7 0,1 0,-3.4 0M9.9,5.2a1.7,1.7 0,1 0,3.4 0a1.7,1.7 0,1 0,-3.4 0M4.6,5.3V10.7M11.6,6.9C11.6,9.6 4.6,7.8 4.6,10.7"
 
     var drawn: DrawnIcon { Self.all[self] ?? DrawnIcon(lines: Path(), box: 16, pen: 1.4) }
+
+    /// A robot for one that has no drawing, as on the desktop.
+    static func of(agent: String) -> OwnIcon {
+        switch agent {
+        case "claude": .claude
+        case "codex": .codex
+        case "gemini": .gemini
+        case "antigravity": .antigravity
+        case "cursor": .cursor
+        case "grok": .grok
+        default: .agent
+        }
+    }
 
     private static let all = Dictionary(
         uniqueKeysWithValues: allCases.map {

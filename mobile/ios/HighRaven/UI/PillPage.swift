@@ -44,7 +44,7 @@ struct PillPage: View {
                 Button {
                     isChoosing = true
                 } label: {
-                    IconLabel(field: owner.field, icon: form.icon)
+                    IconLabel(owner: owner, icon: form.icon)
                 }
                 .buttonStyle(.plain)
                 .accessibilityHint("Chooses an icon")
@@ -100,7 +100,7 @@ struct PillPage: View {
 }
 
 private struct IconLabel: View {
-    let field: PillField
+    let owner: PillOwner
     let icon: String
 
     var body: some View {
@@ -109,7 +109,7 @@ private struct IconLabel: View {
             if let chosen {
                 OwnColourPicture(icon: chosen, size: 24)
             } else {
-                IconPicture(field.icon, .primary, size: 24)
+                IconPicture(owner.field.icon(of: owner.name), .primary, size: 24)
             }
             VStack(alignment: .leading, spacing: 2) {
                 Text("Icon")

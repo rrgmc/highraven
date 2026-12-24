@@ -89,6 +89,8 @@ extension EnvironmentValues {
     @Entry var parts: BoardParts?
     /// How the lists of sessions show the state and the status, where a view does not say it.
     @Entry var symbolLook = SymbolLook()
+    /// Of every list, whatever its view says: to look at a layout (`Sample`).
+    @Entry var fixedLook: SessionLook?
 }
 
 /// Opens a link of another computer, once it was looked at.
