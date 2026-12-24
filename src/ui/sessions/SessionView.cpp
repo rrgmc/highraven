@@ -105,7 +105,7 @@ void showBar(PartsWidget *widget, const RowPart &part)
 
 // How a list of steps is to be drawn.
 struct StepsLook {
-    bool isBusy = false;    // a ring turns before the step in progress
+    bool isBusy = false;    // a dot fades before the step in progress
     bool isWorking = false; // the step in progress goes on
     bool mayBeOver = false; // greyed, ticks and dots too
     Time now{};
@@ -115,7 +115,6 @@ RowDrawing arrangeSteps(const QList<Task> &tasks, const StepsLook &look, int wid
                         const RowStyle &style)
 {
     const auto [isBusy, isWorking, mayBeOver, now] = look;
-    constexpr int ring = 12;
     constexpr int mark = 14;
     constexpr int dot = 8;
     RowDrawing drawing;
@@ -132,9 +131,9 @@ RowDrawing arrangeSteps(const QList<Task> &tasks, const StepsLook &look, int wid
             if (RowPart *cross = line.shape(RowPart::Kind::Failed, mark, mark))
                 cross->colour = mayBeOver ? rowcolours::neutral : rowcolours::bad;
         } else if (isCurrent && isBusy && !mayBeOver) {
-            line.skip((mark - ring) / 2);
-            line.busy(rowcolours::busy, ring);
-            line.skip((mark - ring) / 2);
+            line.skip((mark - dot) / 2);
+            line.busy(rowcolours::busy, dot);
+            line.skip((mark - dot) / 2);
         } else {
             line.skip((mark - dot) / 2);
             if (RowPart *step = line.shape(RowPart::Kind::Dot, dot, dot)) {

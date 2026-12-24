@@ -369,7 +369,7 @@ private:
     {
         std::vector<RowPart> parts;
         for (const RowPart &part : drawn(width).parts) {
-            // At work, the dot is a ring.
+            // At work, the dot fades.
             if (part.kind == kind ||
                 (kind == RowPart::Kind::Dot && part.kind == RowPart::Kind::Busy))
                 parts.push_back(part);

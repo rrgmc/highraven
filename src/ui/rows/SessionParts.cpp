@@ -298,18 +298,11 @@ QString toolTipOf(const TagStatus &tag)
 
 constexpr int kBarWidth = 56;
 constexpr int kBarHeight = 5;
-constexpr int kRing = 10; // in the place of an icon
 
 // A symbol that stands for a label is a little larger than a dot beside one.
 int dotSize(const SymbolLook &look)
 {
     return look.state || look.status ? 10 : RowLine::kDot;
-}
-
-// A ring looks smaller than a dot.
-int ringSize(const SymbolLook &look)
-{
-    return dotSize(look) + 2;
 }
 
 bool showsChecks(const std::optional<Checks> &checks, SessionLook::Checks choice)
@@ -747,7 +740,7 @@ void SessionParts::addStatus(RowLine &line, const Session &session, Time now, Ag
     const auto addReported = [&] {
         const QColor reported = colourOf(session.state);
         if (RowPart *part = isStateAlone
-                                ? (isBusy ? line.busy(reported, ringSize(look))
+                                ? (isBusy ? line.busy(reported, dotSize(look))
                                           : line.dot(reported, Symbol::Circle, dotSize(look)))
                             : isBusy ? line.busyBadge(texts::state(session), reported)
                                      : line.badge(texts::state(session), reported))
@@ -755,11 +748,11 @@ void SessionParts::addStatus(RowLine &line, const Session &session, Time now, Ag
     };
     const auto addOwn = [&] {
         const QColor colour = statusColour(session);
-        const bool hasRing = isBusy && !saysMore; // the state's alone
-        if (RowPart *part = isAlone   ? (hasRing ? line.busy(colour, ringSize(look))
-                                                 : line.dot(colour, symbol, dotSize(look)))
-                            : hasRing ? line.busyBadge(texts::status(session), colour)
-                                      : line.badge(texts::status(session), colour)) {
+        const bool fades = isBusy && !saysMore; // the state's alone
+        if (RowPart *part = isAlone ? (fades ? line.busy(colour, dotSize(look))
+                                             : line.dot(colour, symbol, dotSize(look)))
+                            : fades ? line.busyBadge(texts::status(session), colour)
+                                    : line.badge(texts::status(session), colour)) {
             part->isGuess = session.mayNeedInput();
             part->isOutline = isAlone && part->isGuess; // broken, as a badge's is
             part->toolTip = toolTip;
@@ -1092,10 +1085,10 @@ void SessionParts::addProgress(RowLine &line, const Session &session, const Show
         shown.isReport ? reportToolTip(session, now) : tasksToolTip(session, now);
     const Look faint = Look::SmallFaint;
     if (isBusy && !shown.isOld && !shown.step.isEmpty()) {
-        const int around = line.iconSize() - kRing;
+        const int around = line.iconSize() - RowLine::kDot;
         line.skip(around / 2);
-        if (RowPart *ring = line.busy(rowcolours::busy, kRing))
-            ring->toolTip = toolTip;
+        if (RowPart *dot = line.busy(rowcolours::busy))
+            dot->toolTip = toolTip;
         line.skip(around - around / 2);
     } else if (RowPart *icon = line.icon(icons::Icon::Tasks, faint)) {
         icon->toolTip = toolTip;
