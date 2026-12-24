@@ -52,7 +52,8 @@ public:
     QList<Row> load() const;
     // Gives its ID.
     qint64 add(const Row &row);
-    // Keeps the row, so that the machine can be told, and its ID is never used again.
+    // Keeps the row, so that the machine can be told, and its ID is never used again. What it said
+    // of its accounts' plans goes. Within a Transaction.
     void remove(qint64 id, Time now);
     void setLastHeard(qint64 id, Time time);
     // Its `secondary`, the hashes of its collector's token, and its collector.
