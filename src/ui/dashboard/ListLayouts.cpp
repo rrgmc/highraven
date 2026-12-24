@@ -88,4 +88,16 @@ void convert(DashboardStore &store, SessionLayouts &layouts, const SessionLook &
         layouts.setConverted();
 }
 
+QStringList chosenIn(const DashboardStore &store)
+{
+    QStringList chosen;
+    for (const Dashboard &dashboard : store.dashboards()) {
+        layout::forEachPanel(dashboard.layout, [&chosen](const Panel &panel) {
+            if (panel.type == kSessionListType)
+                chosen << layoutOf(panel);
+        });
+    }
+    return chosen;
+}
+
 } // namespace highraven::listlayouts

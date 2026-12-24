@@ -3,6 +3,8 @@
 #include "ui/dashboard/Dashboard.h"
 #include "ui/data/SessionLayouts.h"
 
+#include <QStringList>
+
 namespace highraven
 {
 
@@ -30,6 +32,10 @@ void adopt(Dashboard &dashboard, SessionLayoutSet &layouts, const SessionLook &i
 // layouts. `inSettings` is what File > Settings had for every list, which becomes the default
 // layout.
 void convert(DashboardStore &store, SessionLayouts &layouts, const SessionLook &inSettings);
+
+// What each session list of these dashboards has chosen, for SessionLayouts::setLists(): of every
+// dashboard, also a closed one or one in a window of its own.
+QStringList chosenIn(const DashboardStore &store);
 
 } // namespace listlayouts
 
