@@ -102,7 +102,7 @@ I can say [how much a session may disturb me](protocol.md#attention): it has a l
 | Ends | never | at my next prompt | at my next prompt |
 
 - **"As set"** is what [the settings](#notifications) say. A row can also say "always", which tells of a kind that is off there. A kind in no group goes as set.
-- **A switch** is a row of what it adds, which is keeping the session on the board. There is none yet.
+- **A switch** is a row of what it adds: keeping the session on the board, and making "Merged" news. There is one, [Ongoing](#ongoing).
 - **A level ends at my next prompt:** `my_prompt_at` of the session is after the time when I set the level. This is worked out and not stored, so a prompt that comes late ends it too, and one from before that comes late does not. [The agent's own prompt](protocol.md#fields-by-type), an answer to a question and a permission do not end it.
 - **The computers' clocks can differ.** When the session's computer is ahead, its last prompt can seem to come after the moment when I set the level. The level then counts from that prompt on, and `since` says that time. When it is behind, a prompt from the first minutes can seem to come before the level, which then ends at the next one.
 - **When I set a level,** what it silences is [handled on every device](#handled-on-one-device). So are the notices of what the session waits for already, when the level leaves that out. A change of the note alone handles nothing.
@@ -112,6 +112,22 @@ I can say [how much a session may disturb me](protocol.md#attention): it has a l
 - **A level that this version does not have,** such as one from [a newer collector](protocol.md#which-kinds-of-marks-a-collector-takes), is kept in the database, and counts as Normal.
 - **The [hours](#hours-and-the-digest) and the [working time](#working-time) do not know of it.**
 - **A primary and its secondary have the same:** the level, its note and the switches are [marks](protocol.md#a-level-as-a-mark), and the later change by hand counts. That a level ended is no mark, as each collector works it out.
+
+### Ongoing
+
+The switch `ongoing` says that the session's work has no end, as when it coordinates a project. It stands beside any level, and only I turn it off.
+
+- **The session is kept on the board,** as with On Hold.
+- **"Merged" is news, not its last word.** The session reads "Merged" until my next prompt after the merge. Then it reads what it would without that merge, which is "Idle" or "Ended" when there is nothing else. Another merge is news again. Without the switch "Merged" stays.
+- **My prompt** is `my_prompt_at` of the session, so neither [the agent's own prompt](protocol.md#fields-by-type) counts nor one for a report.
+- **A merge is old when one of these is true:**
+  - My last prompt came after the poll that [found the merge](protocol.md#when-it-was-merged). The board showed it by then.
+  - My last prompt came more than 20 minutes after the merge itself. This is for a merge that was found late, such as an old pull request that the session only named.
+  - The time of the merge is not known.
+- **Otherwise it shows,** also when I prompted between the merge and the poll that found it. The 20 minutes cover the longest pause between two polls, which is 15 minutes, and clocks that differ: the time of the merge is the forge's, and that of the prompt is of the session's computer. So such a merge can show once more than it needs to, rather than never.
+- **A computer whose clock is ahead** can date a prompt after a poll that it came before. Then that merge does not show.
+- **It changes no notification and no count.** `pr_merged` and `all_merged` are told as for any other session, also of a merge that does not show.
+- **Turned on for a session that reads "Merged",** it counts at once: the session reads "Idle" if I prompted it since the merge. Turned off, it reads "Merged" as before.
 
 ## Accounts
 

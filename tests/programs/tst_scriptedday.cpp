@@ -1,6 +1,7 @@
 // A day of several sessions through the real programs: the hook, Watcher and the collector, with
 // all that can happen to them meanwhile. No event may be lost or counted twice, and every session
 // must end in the state that its agent left it in.
+#include "forge/FakeGitHub.h"
 #include "paired/CollectorWatch.h"
 #include "platform/channel/ProgramChannel.h"
 #include "platform/core/AppPaths.h"
@@ -80,6 +81,7 @@ private slots:
     void sessionsAtWork();
     void aCrowd();
     void onHoldUntilMyNextPrompt();
+    void ongoingAfterAMerge();
     void theTrayTakesOver();
     void theCollectorGoesAway();
     void watcherIsKilled();
@@ -416,6 +418,74 @@ void ScriptedDayTest::onHoldUntilMyNextPrompt()
     QTRY_VERIFY_WITH_TIMEOUT(isAllSent(), kArrives);
 }
 
+// Its pull request was merged on the forge, which is news until I prompt it again.
+void ScriptedDayTest::ongoingAfterAMerge()
+{
+    testing::FakeGitHub::Pull pull;
+    pull.title = u"Paint the shed"_s;
+    pull.state = u"MERGED"_s;
+    pull.headBranch = u"paint"_s;
+    pull.headSha = QString(40, u'a');
+    testing::FakeGitHub::Repository shed;
+    shed.pulls.insert(5, pull);
+    testing::FakeGitHub gitHub;
+    gitHub.tokens.insert("SECRET-1", {});
+    gitHub.repositories.insert(u"garden/shed"_s, shed);
+    const auto status = [this] { return session(u"ongoing"_s)["status"_L1]["kind"_L1].toString(); };
+    const auto isReady = [this] {
+        return session(u"ongoing"_s)["state"_L1].toString() == "ready"_L1;
+    };
+    const auto ask = [this](const QByteArray &method, const QByteArray &path,
+                            const QJsonObject &body) {
+        return testing::askCollector(*m_paths, method, path, body);
+    };
+    // One turn, until it has arrived.
+    const auto turn = [&](const QString &prompt) {
+        hook(u"ongoing"_s, u"UserPromptSubmit"_s, {{"prompt"_L1, prompt}});
+        QTRY_VERIFY_WITH_TIMEOUT(!isReady(), kArrives);
+        hook(u"ongoing"_s, u"PostToolUse"_s,
+             {{"tool_name"_L1, "Bash"_L1},
+              {"tool_input"_L1, QJsonObject{{"command"_L1, "gh pr create"_L1}}},
+              {"tool_response"_L1, "https://github.com/garden/shed/pull/5\n"_L1}});
+        hook(u"ongoing"_s, u"Stop"_s, reply(u"It is painted."_s));
+        QTRY_VERIFY_WITH_TIMEOUT(isReady(), kArrives);
+    };
+
+    turn(u"Paint the shed"_s);
+    if (QTest::currentTestFailed())
+        return;
+    const QByteArray switches = "/sessions/claude:ongoing/switches";
+    QCOMPARE(ask("PUT", switches, {{"ongoing"_L1, true}}).status, 204);
+    gitHub.repositories[u"garden/shed"_s].pulls[5].mergedAt =
+        Time(std::chrono::milliseconds(QDateTime::currentMSecsSinceEpoch()));
+    const PinnedAnswer added = ask("POST", "/forges/tokens",
+                                   {{"host"_L1, "github.com"_L1},
+                                    {"kind"_L1, "github"_L1},
+                                    {"owners"_L1, QJsonArray{"garden"_L1}},
+                                    {"api"_L1, gitHub.address()},
+                                    {"token"_L1, "SECRET-1"_L1}});
+    QCOMPARE(added.status, 201);
+    QTRY_COMPARE_WITH_TIMEOUT(status(), u"merged"_s, kArrives);
+
+    turn(u"<task-notification>\n<task-id>b1</task-id>\n</task-notification>"_s);
+    QCOMPARE(status(), u"merged"_s);
+    turn(u"And now the fence"_s);
+    QCOMPARE(status(), u"idle"_s);
+    // It is stored, with when the collector found the merge.
+    stopCollector();
+    startCollector();
+    QCOMPARE(session(u"ongoing"_s)["switches"_L1].toArray(), QJsonArray{u"ongoing"_s});
+    QCOMPARE(status(), u"idle"_s);
+    QCOMPARE(ask("PUT", switches, {{"ongoing"_L1, false}}).status, 204);
+    QCOMPARE(status(), u"merged"_s);
+
+    // The forge ends with this function.
+    const PinnedAnswer tokens = ask("GET", "/forges/tokens", {});
+    const QString id = tokens.json().value_or(QJsonObject())["tokens"_L1][0]["id"_L1].toString();
+    QCOMPARE(ask("DELETE", "/forges/tokens/" + id.toUtf8(), {}).status, 200);
+    QTRY_VERIFY_WITH_TIMEOUT(isAllSent(), kArrives);
+}
+
 // The version with an icon comes while hooks go on, and a turn's end is in the headless one's
 // hands.
 void ScriptedDayTest::theTrayTakesOver()
@@ -547,6 +617,7 @@ void ScriptedDayTest::everyEventOnce()
                                          {u"cut-off"_s, u"working"_s},
                                          {u"sleeps"_s, u"ready"_s},
                                          {u"held"_s, u"ready"_s},
+                                         {u"ongoing"_s, u"ready"_s},
                                          {u"crowd-7"_s, u"working"_s}};
     for (auto state = states.begin(); state != states.end(); ++state)
         QVERIFY2(session(state.key())["state"_L1] == state.value(),

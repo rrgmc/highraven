@@ -56,6 +56,8 @@ struct AttentionLevel {
 struct AttentionSwitch {
     AttentionChoice choice;
     bool isKept = false;
+    // The session reads "Merged" only until my next prompt (statusWithNewMerges()).
+    bool isMergeNews = false;
 };
 
 // All that I can say of a session, in the order of the menu. The one place that knows a level or a

@@ -282,6 +282,10 @@ void SecondaryCollectorTest::copiesFromThePrimary()
                           {{"level"_L1, "on_hold"_L1}, {"note"_L1, "The vendor"_L1}})
                  .status,
              204);
+    QCOMPARE(askCollector(laptop.paths(), "PUT", "/sessions/claude:two/switches",
+                          {{"ongoing"_L1, true}})
+                 .status,
+             204);
     step("marks made while the primary is away");
     QVERIFY(home.start());
     WAIT_UNTIL(isArchived(home, one) && categoryOf(home, two) == work &&
@@ -289,6 +293,7 @@ void SecondaryCollectorTest::copiesFromThePrimary()
                120000);
     QCOMPARE(attentionOf(home, two), attentionOf(laptop, two));
     QCOMPARE(attentionOf(home, two)["note"_L1].toString(), u"The vendor"_s);
+    QCOMPARE(sessionOf(home, two)["switches"_L1].toArray(), QJsonArray{"ongoing"_L1});
     WAIT_UNTIL(!laptop.status()["marks"_L1]["synced_at"_L1].toString().isEmpty() &&
                    laptop.status()["marks"_L1]["error"_L1].toString().isEmpty(),
                60000);

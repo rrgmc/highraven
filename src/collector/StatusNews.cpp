@@ -6,6 +6,7 @@ namespace highraven
 {
 
 using namespace Qt::StringLiterals;
+using namespace std::chrono_literals;
 
 namespace
 {
@@ -42,6 +43,19 @@ QString branchAtItsCommit(const Session &session, const QString &branch)
     return repo == session.repos.end() ? branch : repo->repo + u':' + branch + u'@' + repo->headSha;
 }
 
+// A merge that is found after my prompt can have come before it: the poll is up to 15 minutes late,
+// and the clocks of the forge and of the session's computer differ. That long, it counts as new, as
+// I have not seen it yet.
+constexpr auto kFoundLate = 20min;
+
+bool isOldMerge(const PullStatus &pull, Time prompt)
+{
+    if (!isSet(pull.mergedAt))
+        return true; // at a time that is not known, which is never "just now"
+    return (isSet(pull.mergeSeenAt) && prompt > pull.mergeSeenAt) ||
+           prompt > pull.mergedAt + kFoundLate;
+}
+
 } // namespace
 
 const QStringList &statusNoticeKinds()
@@ -76,6 +90,18 @@ std::optional<StatusNews> statusNews(const Session &session)
         break;
     }
     return std::nullopt;
+}
+
+SessionStatus statusWithNewMerges(Session session)
+{
+    // As if they were closed: nothing is left open there, and there is nothing to say of them.
+    for (RepoStatus &repo : session.forge) {
+        for (PullStatus &pull : repo.pulls) {
+            if (pull.state == "merged"_L1 && isOldMerge(pull, session.myPromptAt))
+                pull.state = u"closed"_s;
+        }
+    }
+    return statusOf(session);
 }
 
 Time lastPolled(const Session &session)
