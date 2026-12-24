@@ -286,8 +286,8 @@ private slots:
     }
 
     // Qt WebEngine would take Google Chrome's module for copy-protected video, and macOS tells the
-    // user that the program looked into another app's folder. It says something only where Chrome is
-    // installed.
+    // user that the program looked into another app's folder. It says something only where Chrome
+    // is installed.
     void chromesVideoModuleIsNotUsed()
     {
 #ifndef Q_OS_MACOS
