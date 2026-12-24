@@ -199,6 +199,7 @@ The docs call its format internal and changing. Use it only for token counts, wh
 
 - One JSON object per line. Replies have `"type": "assistant"`, with `message.id`, `message.model` and `message.usage` (`input_tokens`, `cache_creation_input_tokens`, `cache_read_input_tokens`, `output_tokens`).
 - **One reply spans several lines** with the same `message.id` and the same usage. Count it once.
+- **A forked session's file begins with a copy of the other one's replies** (2.1.358, macOS, `--resume <id> --fork-session`). They have the new `sessionId`, and keep their `message.id` and `timestamp`. `SessionStart` has `source` `fork` and comes after all of them.
 - **Context size** is the last reply's input plus cache writes plus cache reads. After a compaction it is small again.
 - **Subagents** write files of their own, `<session id>/subagents/agent-<id>.jsonl`, named by `SubagentStop`.
 - Lines can be 150 KB and files over 100 MB. A whole read took 0.1 to 0.4 s: fine once per session, not at every turn.

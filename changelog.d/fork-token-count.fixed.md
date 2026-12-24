@@ -1,0 +1,1 @@
+- A forked Claude Code session no longer counts the tokens of the session that it was copied from.

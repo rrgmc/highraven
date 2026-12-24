@@ -217,6 +217,8 @@ void CachedSession::noteTurn(const AgentEvent &read)
     case EventType::SessionStart:
         if (event.source == QLatin1StringView(kSourceCompact))
             return;
+        if (event.source == QLatin1StringView(kSourceFork))
+            tokens.beginFork(event.time.time_since_epoch().count());
         openTurn.reset();
         turnLeftWork = false;
         turnOver = false;

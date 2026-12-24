@@ -3,11 +3,13 @@
 #include "notices/Notices.h"
 #include "ui/data/CollectorChoice.h"
 #include "ui/data/CollectorData.h"
+#include "ui/sessions/OpenPlan.h"
+#include "ui/sessions/SessionCommands.h"
 
 namespace highraven
 {
 
-SettledNotices::SettledNotices(const CollectorData &data, Notices &notices,
+SettledNotices::SettledNotices(CollectorData &data, Notices &notices,
                                std::chrono::milliseconds rest, QObject *parent)
     : QObject(parent), m_data(data), m_notices(notices)
 {
@@ -22,6 +24,24 @@ SettledNotices::SettledNotices(const CollectorData &data, Notices &notices,
         const auto collector = m_data.choice().current();
         m_notices.opened(collector ? collector->id : QString(), session);
     });
+    // As the button in the details does. Without the session, or a link, the click still goes to
+    // it.
+    notices.setAction([this](const QString &id) -> NoticeAction {
+        const SessionPointer known = m_data.find(id);
+        if (!known)
+            return {};
+        const Session &session = known->session;
+        return {.text = SessionCommands::openShortText(session),
+                .link = SessionCommands::openPlan(m_data, session).link};
+    });
+    connect(&notices, &Notices::acted, this, [this](const QString &session, const QString &link) {
+        SessionCommands::openLink(m_data, session, link);
+    });
+}
+
+SettledNotices::~SettledNotices()
+{
+    m_notices.setAction(nullptr);
 }
 
 void SettledNotices::lookSoon()

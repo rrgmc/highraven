@@ -1,6 +1,7 @@
 #pragma once
 
 #include "platform/core/UserRegistry.h"
+#include "platform/notify/Notifier.h"
 #include "protocol/Notice.h"
 
 #include <QString>
@@ -27,7 +28,9 @@ bool registerApp(UserRegistry &registry, const QString &uiProgram, QString *erro
 
 // The toast as XML. A click opens the session's address. `strip`, a picture of the session's
 // status and place, shows below the text; without it the place goes to the small line at the foot.
-QString xml(const Notice &notice, const QString &strip = {});
+// The action is in the menu of a right click, as a button would make the toast higher. Windows
+// opens its link itself.
+QString xml(const Notice &notice, const NoticeAction &action = {}, const QString &strip = {});
 
 } // namespace toast
 

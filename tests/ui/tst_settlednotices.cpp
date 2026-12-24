@@ -10,6 +10,9 @@
 #include "ui/data/CollectorData.h"
 #include "ui/data/PairedChoice.h"
 
+#include <QDesktopServices>
+#include <QUrl>
+
 using namespace highraven;
 using namespace highraven::testing;
 using namespace std::chrono_literals;
@@ -26,6 +29,10 @@ private slots:
     void anAnswerWhileThisProgramWasClosed();
     void aSessionPutAway();
     void aSessionThatIsOpened();
+    void offersToOpenTheSession();
+
+public slots:
+    void open(const QUrl &url) { m_opened << url; } // in place of the browser
 
 private:
     void start();
@@ -35,6 +42,7 @@ private:
     std::unique_ptr<QTemporaryDir> m_folder;
     std::unique_ptr<TestServer> m_collector;
     Shown m_shown;
+    QList<QUrl> m_opened;
     std::unique_ptr<PairedChoice> m_choice;
     std::unique_ptr<Notices> m_notices;
     std::unique_ptr<CollectorData> m_data;
@@ -62,6 +70,7 @@ void SettledNoticesTest::init()
     QVERIFY2(done, qPrintable(error));
     m_shown.list.clear();
     m_shown.names.clear();
+    m_shown.actions.clear();
     m_shown.withdrawn.clear();
     start();
 }
@@ -164,6 +173,34 @@ void SettledNoticesTest::aSessionThatIsOpened()
     emit m_data->terminalWanted(second.key());
     QTRY_COMPARE(m_collector->board->handledNotices().size(), 2);
     QTRY_COMPARE(m_shown.stillThere().size(), 0);
+}
+
+// By what the button in the details opens. A page needs no program of the computer.
+void SettledNoticesTest::offersToOpenTheSession()
+{
+    const QString page = u"https://claude.ai/code/session_1"_s;
+    Script first(u"s1"_s);
+    Script second(u"s2"_s);
+    Event turn = first.turn(kNoon);
+    turn.open = OpenLinks{.web = page, .app = {}, .local = {}};
+    m_collector->board->apply({turn, second.turn(kNoon)});
+    QTRY_VERIFY(m_data->find(first.key()) && m_data->find(second.key()));
+    ask(second, kNoon + 1min);
+    QTRY_COMPARE(m_shown.stillThere().size(), 1);
+    QVERIFY(m_shown.actions.last().isEmpty()); // it has no link
+    m_collector->board->apply({first.question(kNoon + 3min, u"Which one?"_s)});
+    m_collector->board.setTime(kNoon + 4min);
+    m_collector->board->tick();
+    QTRY_COMPARE(m_shown.stillThere().size(), 2);
+    const NoticeAction action = m_shown.actions.last();
+    QCOMPARE(action, (NoticeAction{u"Open in Claude"_s, page}));
+
+    QDesktopServices::setUrlHandler(u"https"_s, this, "open");
+    m_shown.act(first.key(), action.link);
+    QTRY_COMPARE(m_opened, QList<QUrl>{QUrl(page)});
+    QDesktopServices::unsetUrlHandler(u"https"_s);
+    // As with any other way to open it, its notification goes.
+    QTRY_COMPARE(m_shown.stillThere().size(), 1);
 }
 
 HIGHRAVEN_TLS_TEST_MAIN(SettledNoticesTest)
