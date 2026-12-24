@@ -507,6 +507,7 @@ struct Pictures {
             return feed && feed->model()->rowCount() > 10;
         });
         take(window, "sessions");
+        coloursAndDetails(window);
         PillLooks looks;
         for (const SessionPointer &known : panels.data.sessions().values()) {
             const Session &of = known->session;
@@ -653,6 +654,9 @@ struct Pictures {
         take(form, "filter-form-place");
         tabs->setCurrentIndex(2);
         take(form, "filter-form-view");
+        tabs->setCurrentIndex(3);
+        form.findChild<QComboBox *>("groupColouring")->setCurrentIndex(1);
+        take(form, "filter-form-colours");
         tabs->setCurrentIndex(0);
         form.resize(380, 620);
         take(form, "filter-form-narrow");
@@ -842,6 +846,31 @@ struct Pictures {
 
     // A list of tasks that is fresh, old, and may be out of date after a compaction, in the details
     // window and in the session list.
+    // The backgrounds of the rows, and the details beside the list and over it.
+    void coloursAndDetails(MainWindow &window) const
+    {
+        auto *panel = window.findChild<SessionListPanel *>();
+        const QJsonObject original = panel->settings();
+        const QSize size = window.size();
+        window.resize(1700, 950);
+        panel->setSettings(
+            {{"group", QJsonArray{"project"}}, {"order", "title"}, {"group_colouring", "each"}});
+        take(window, "sessions-colours");
+        panel->setSettings({{"group", QJsonArray{"project"}},
+                            {"order", "title"},
+                            {"group_colouring", "one"},
+                            {"group_colour", "#8b5cf6"},
+                            {"stripes", true},
+                            {"details_beside", true}});
+        panel->showSession("claude:checkout");
+        take(window, "sessions-details-beside");
+        window.resize(900, 700);
+        take(window, "sessions-details-over");
+        panel->setSettings(original);
+        window.resize(size);
+        settle();
+    }
+
     void tasks(MainWindow &window, testing::RealPanels &panels) const
     {
         const QString id = QStringLiteral("claude:prices");

@@ -349,7 +349,9 @@ private:
     {
         std::vector<RowPart> parts;
         for (const RowPart &part : drawn(width).parts) {
-            if (part.kind == kind)
+            // At work, the dot is a ring.
+            if (part.kind == kind ||
+                (kind == RowPart::Kind::Dot && part.kind == RowPart::Kind::Busy))
                 parts.push_back(part);
         }
         return parts;
@@ -382,7 +384,7 @@ private:
         const QStringList known = labels(width);
         QStringList shown;
         for (const RowPart &part : parts) {
-            if (part.kind == RowPart::Kind::Dot)
+            if (part.kind != RowPart::Kind::Badge)
                 shown << (part.symbol == Symbol::Circle ? "circle" : "square");
             else if (known.contains(part.text))
                 shown << part.text;

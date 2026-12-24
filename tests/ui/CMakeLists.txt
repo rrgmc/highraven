@@ -21,6 +21,8 @@ highraven_add_test(tst_repositorypages SOURCES tst_repositorypages.cpp LIBRARIES
 
 highraven_add_test(tst_appstyle SOURCES tst_appstyle.cpp LIBRARIES highraven_ui)
 
+highraven_add_test(tst_groupcolours SOURCES tst_groupcolours.cpp LIBRARIES highraven_ui)
+
 highraven_add_test(tst_uisettings SOURCES tst_uisettings.cpp LIBRARIES highraven_ui)
 
 highraven_add_test(tst_updatenotifier SOURCES tst_updatenotifier.cpp LIBRARIES highraven_ui)
@@ -45,7 +47,7 @@ highraven_add_test(tst_mainwindow
     LIBRARIES highraven_ui)
 
 # The real panels, over the real collector library.
-foreach(test tst_manysessions tst_nextsession tst_outerfilters tst_sessionwindows)
+foreach(test tst_manysessions tst_nextsession tst_outerfilters tst_selectsession tst_sessionwindows)
     highraven_add_test(${test}
         SOURCES ${test}.cpp LivePanels.h RealPanels.h UrlSink.h
         LIBRARIES highraven_ui highraven_collector_core highraven_secure_test_support
@@ -56,7 +58,7 @@ if(HIGHRAVEN_SANITIZE) # many times slower, so its times say nothing
 endif()
 
 # One file for each topic of the session list. A test of something new gets its own.
-foreach(test tst_dockcounts tst_paneldialogs tst_panelsettings tst_sessionpanel tst_sessionrows)
+foreach(test tst_detailsbeside tst_dockcounts tst_listcolours tst_paneldialogs tst_panelsettings tst_sessionpanel tst_sessionrows)
     highraven_add_test(${test}
         SOURCES ${test}.cpp SessionPanelFixture.h LivePanels.h RealPanels.h UrlSink.h
         LIBRARIES highraven_ui highraven_collector_core highraven_secure_test_support
