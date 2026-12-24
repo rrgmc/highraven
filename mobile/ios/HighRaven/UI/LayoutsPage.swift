@@ -267,6 +267,7 @@ struct LayoutChoices: View {
         Section {
             choice("Space", $look.spacing, \.title)
             Toggle("Highlight the last active one", isOn: $look.highlightsLatest)
+            Toggle("Fade the highlight after 15 seconds", isOn: $look.highlightFades).disabled(!look.highlightsLatest)
             Toggle("Shade every other row", isOn: $look.stripes)
         } header: {
             Text("Rows")

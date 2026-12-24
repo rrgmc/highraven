@@ -354,10 +354,11 @@ internal fun <Value> ChoiceRow(
 }
 
 @Composable
-internal fun SwitchRow(title: String, isOn: Boolean, hint: String? = null, onChange: (Boolean) -> Unit) = Row(
+internal fun SwitchRow(title: String, isOn: Boolean, hint: String? = null, isEnabled: Boolean = true, onChange: (Boolean) -> Unit) = Row(
     Modifier
         .fillMaxWidth()
-        .toggleable(isOn, role = Role.Switch, onValueChange = onChange)
+        .toggleable(isOn, enabled = isEnabled, role = Role.Switch, onValueChange = onChange)
+        .alpha(if (isEnabled) 1f else DISABLED)
         .heightIn(min = 56.dp)
         .padding(vertical = 8.dp),
     horizontalArrangement = Arrangement.spacedBy(16.dp),
@@ -367,5 +368,5 @@ internal fun SwitchRow(title: String, isOn: Boolean, hint: String? = null, onCha
         Text(title, style = MaterialTheme.typography.bodyLarge)
         if (hint != null) SmallText(hint, maxLines = Int.MAX_VALUE)
     }
-    Switch(isOn, onCheckedChange = null)
+    Switch(isOn, onCheckedChange = null, enabled = isEnabled)
 }
