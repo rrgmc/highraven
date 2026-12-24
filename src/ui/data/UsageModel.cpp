@@ -3,6 +3,7 @@
 #include "ui/data/Texts.h"
 
 #include <algorithm>
+#include <iterator>
 #include <utility>
 
 namespace highraven

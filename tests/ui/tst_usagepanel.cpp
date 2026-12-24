@@ -16,6 +16,10 @@
 #include <QPushButton>
 #include <QToolButton>
 
+#include <algorithm>
+#include <memory>
+#include <vector>
+
 using namespace highraven;
 using namespace highraven::testing;
 using namespace std::chrono_literals;
