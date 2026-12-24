@@ -622,7 +622,7 @@ An agent's app is signed in to one account. A program such as [AI Account Switch
 
 ### The page in a tab
 
-**Open in High Raven**, in the same menus, shows the session's page in a tab of the main window, with Qt WebEngine (`src/web`). It is there whenever the session has a page, on Windows and macOS.
+**Open in the Built-in Browser**, in the same menus, shows the session's page in a tab of the main window, with Qt WebEngine (`src/web`). It is there whenever the session has a page, on Windows and macOS.
 
 - **The tabs come after the dashboards',** behind a thin line, as the temporary tabs of Mirante Pages do. They can be dragged among themselves. Each has the title and the icon of its page.
 - **A session has one tab.** Opening it again goes to that tab, also from a details window or a detached dashboard: then the main window comes to the front.
