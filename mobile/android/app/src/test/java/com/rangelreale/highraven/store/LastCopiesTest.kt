@@ -9,8 +9,11 @@ import com.rangelreale.highraven.meaning.ForgeTrouble
 import com.rangelreale.highraven.meaning.PillLook
 import com.rangelreale.highraven.meaning.PillLooks
 import com.rangelreale.highraven.meaning.Session
+import com.rangelreale.highraven.meaning.SessionAttention
 import com.rangelreale.highraven.meaning.SessionCasesTest
+import com.rangelreale.highraven.meaning.dependsOnMe
 import com.rangelreale.highraven.meaning.objectOrNull
+import com.rangelreale.highraven.sampleAttention
 import java.io.File
 import java.time.Instant
 import org.junit.Assert.assertEquals
@@ -34,6 +37,7 @@ class LastCopiesTest {
         val sessions = SessionCasesTest.cases().mapIndexed { index, case ->
             Session.fromJson(checkNotNull(case.input.objectOrNull("session"))).copy(id = "claude:$index")
         }
+            .plus(Session("claude:held", attention = SessionAttention("held", "The vendor", at, counts = true, dimmed = true), switches = listOf("endless")))
         assertTrue(sessions.size > 5)
         val data = BoardData(
             sessions,
@@ -41,10 +45,27 @@ class LastCopiesTest {
             listOf(Account("a1", "claude", "work", listOf(Account.Place("desk", "~/.claude-work")))),
             listOf(ForgeTrouble("github.com", "github", listOf("example"), "rate_limited", at)),
             looks = PillLooks().with(ChosenLook("machine", "desk", PillLook("lucide:monitor"))),
+            attention = sampleAttention,
         )
         copies.write(fingerprint("1"), LastCopy(at, data))
         assertEquals(LastCopy(at, data), copies.read(fingerprint("1")))
         assertNull(copies.read(fingerprint("2")))
+    }
+
+    /** As the app wrote it before it knew of levels, and with a session of a collector that had them already. */
+    @Test
+    fun aCopyFromBeforeTheUpdateIsRead() {
+        copies.write(fingerprint("1"), LastCopy(at, BoardData()))
+        File(folder.root, "copies/${fingerprint("1")}.json").writeText(
+            """{"at": "2026-12-01T12:00:00Z", "sessions": [{"id": "claude:1", "title": "One", "state": "needs_input", "status": {"kind": "needs_you"}}],
+                "categories": {"projects": {}}, "accounts": [], "troubles": [], "looks": []}""",
+        )
+        val data = checkNotNull(copies.read(fingerprint("1"))).data
+        assertTrue(data.attention.isEmpty)
+        val session = data.sessions.single()
+        assertNull(session.attention)
+        assertEquals("One" to emptyList<String>(), session.title to session.switches)
+        assertTrue(session.dependsOnMe)
     }
 
     @Test

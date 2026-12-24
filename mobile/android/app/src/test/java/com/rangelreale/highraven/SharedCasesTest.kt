@@ -35,6 +35,10 @@ class SharedCasesTest {
     @Test
     fun everyFileHasItsTest() {
         val tests = mapOf(
+            "attention/search.json" to SearchCasesTest.cases(),
+            "attention/status.json" to StatusCasesTest.cases(),
+            "attention/text.json" to TextCasesTest.cases(),
+            "attention/view.json" to ViewCasesTest.cases(),
             "branches.json" to BranchCasesTest.cases(),
             "feed.json" to FeedCasesTest.cases(),
             "hours.json" to HoursCasesTest.cases(),
@@ -57,9 +61,7 @@ class SharedCasesTest {
             "view.json" to ViewCasesTest.cases(),
         )
         val files = SharedCases.folder.walkTopDown().filter { it.extension == "json" }
-            .map { it.relativeTo(SharedCases.folder).invariantSeparatorsPath }
-            // Of M25, whose step 7 brings them to this app and takes this line away.
-            .filterNot { it.startsWith("attention/") }.toSet()
+            .map { it.relativeTo(SharedCases.folder).invariantSeparatorsPath }.toSet()
         assertEquals(tests.keys, files)
     }
 

@@ -114,7 +114,7 @@ data class SessionLook(
         GroupLevel.Account -> account
         GroupLevel.Agent -> agent
         GroupLevel.Machine -> machine
-        GroupLevel.Category, GroupLevel.Status, GroupLevel.State -> Field.Hidden
+        GroupLevel.Category, GroupLevel.Status, GroupLevel.State, GroupLevel.Attention -> Field.Hidden
     }
 
     fun shows(checks: Checks?): Boolean = checks != null && when (this.checks) {

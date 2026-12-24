@@ -23,6 +23,6 @@ class SearchCasesTest(private val case: SharedCase) {
     companion object {
         @JvmStatic
         @Parameterized.Parameters(name = "{0}")
-        fun cases() = SharedCases.of("search.json", setOf("search", "session"))
+        fun cases() = listOf("search.json", "attention/search.json").flatMap { SharedCases.of(it, setOf("search", "session")) }
     }
 }
