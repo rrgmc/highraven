@@ -5,11 +5,13 @@
 #include "ui/AppLinksPage.h"
 #include "ui/SettingsDialog.h"
 #include "ui/sessions/SessionCommands.h"
+#include "ui/sessions/SessionView.h"
 
 #include <QLabel>
 #include <QLineEdit>
 #include <QPushButton>
 #include <QTabWidget>
+#include <QToolButton>
 #include <QTreeWidget>
 
 using namespace highraven;
@@ -96,7 +98,7 @@ private slots:
         QCOMPARE(applied.linkTemplates, before.linkTemplates);
     }
 
-    void theMenuOpensIt()
+    void bothLinksCanBeOpened()
     {
         if (!desktop::hasProgramFor("https"))
             QSKIP("This system does not say which programs it has.");
@@ -117,6 +119,38 @@ private slots:
         QCOMPARE(sink.opened.toEncoded(),
                  QByteArray("https://example.com/open?url="
                             "claude%3A%2F%2Fclaude.ai%2Fcode%2Fsession_01AB"));
+
+        // The fixture has sessions of another account, so the items name this one.
+        // The link itself has an item of its own where the app is on this computer.
+        const bool hasApp = desktop::hasProgramFor("claude");
+        auto *plain = menu.findChild<QAction *>("openDefault");
+        QCOMPARE(plain != nullptr, hasApp);
+        QCOMPARE(item->text(), hasApp ? QStringLiteral("Open in Claude (Work) with the Custom Link")
+                                      : QStringLiteral("Open in Claude (Work)"));
+        if (plain) {
+            QCOMPARE(plain->text(), QStringLiteral("Open in Claude (Work) with the Default Link"));
+            plain->trigger();
+            QCOMPARE(sink.opened, QUrl(open.open->app));
+        }
+
+        // So has the arrow of the button in the details, which follows the settings.
+        SessionView view(live->data(), one->key());
+        auto *button = view.findChild<QToolButton *>("openButton");
+        auto *ofView = view.findChild<QAction *>("openDefault");
+        QVERIFY(button && ofView);
+        QCOMPARE(ofView->isVisible(), hasApp);
+        sink.opened.clear();
+        button->click();
+        QCOMPARE(sink.opened.host(), QStringLiteral("example.com"));
+        if (hasApp) {
+            ofView->trigger();
+            QCOMPARE(sink.opened, QUrl(open.open->app));
+        }
+        live->data().setLinkTemplates({});
+        QVERIFY(!ofView->isVisible());
+        QMenu without;
+        SessionCommands::addOpen(&without, live->data(), session(*one));
+        QVERIFY(!without.findChild<QAction *>("openDefault"));
     }
 
 private:

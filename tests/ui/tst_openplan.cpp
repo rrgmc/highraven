@@ -66,16 +66,17 @@ private slots:
         QTest::addColumn<QStringList>("programs");
         QTest::addColumn<QString>("link");
         QTest::addColumn<QString>("page");
+        QTest::addColumn<QString>("plain");
         const QString wrapped = u"switcher://open/work/"_s + kLocal;
         const QStringList both{u"claude"_s, u"switcher"_s};
-        QTest::newRow("its account") << "0a1b" << both << wrapped << kWeb;
+        QTest::newRow("its account") << "0a1b" << both << wrapped << kWeb << kLocal;
         QTest::newRow("only that program")
-            << "0a1b" << QStringList{u"switcher"_s} << wrapped << kWeb;
+            << "0a1b" << QStringList{u"switcher"_s} << wrapped << kWeb << "";
         QTest::newRow("without that program")
-            << "0a1b" << QStringList{u"claude"_s} << kLocal << kWeb;
-        QTest::newRow("without any") << "0a1b" << QStringList() << kWeb << "";
-        QTest::newRow("another account") << "2c3d" << both << kLocal << kWeb;
-        QTest::newRow("no account") << "" << both << kLocal << kWeb;
+            << "0a1b" << QStringList{u"claude"_s} << kLocal << kWeb << "";
+        QTest::newRow("without any") << "0a1b" << QStringList() << kWeb << "" << "";
+        QTest::newRow("another account") << "2c3d" << both << kLocal << kWeb << "";
+        QTest::newRow("no account") << "" << both << kLocal << kWeb << "";
     }
 
     void usesTheTemplateOfTheAccount()
@@ -94,6 +95,7 @@ private slots:
         const OpenPlan plan = OpenPlan::of(session, u"laptop"_s, templates, hasProgram);
         QTEST(plan.link, "link");
         QTEST(plan.page, "page");
+        QTEST(plan.defaultLink, "plain");
         // A session that has only a page never goes to the program.
         session.open = {kWeb, {}, {}};
         QCOMPARE(OpenPlan::of(session, u"laptop"_s, templates, hasProgram).link, kWeb);

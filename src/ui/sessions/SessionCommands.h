@@ -32,7 +32,8 @@ public:
     // "Group Colour", for the row of this group in every session list.
     static void addGroupColour(QMenu *menu, CollectorData &data, GroupLevel level,
                                const QString &value);
-    // "Open in Claude", where the session's question can be answered, its page here or in the
+    // "Open in Claude", where the session's question can be answered, once with the custom link and
+    // once with the default one when the account has a template, its page here or in the
     // browser, and "Show the Terminal". Adds nothing for a session that cannot be opened from this
     // computer.
     static void addOpen(QMenu *menu, CollectorData &data, const Session &session);
@@ -44,6 +45,9 @@ public:
     static OpenPlan openPlan(CollectorData &data, const Session &session);
     // "Open in Claude", with the account when there are several.
     static QString openText(CollectorData &data, const Session &session);
+    // For the two links of an account with a template (OpenPlan::defaultLink).
+    static QString openCustomText(CollectorData &data, const Session &session);
+    static QString openDefaultText(CollectorData &data, const Session &session);
     static QString openPageText();
     // For the page in a tab of the main window, where the program has that
     // (CollectorData::showsPages()).

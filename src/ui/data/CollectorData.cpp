@@ -140,6 +140,14 @@ void CollectorData::setTitlesBelow(bool areBelow)
     emit titlesBelowChanged();
 }
 
+void CollectorData::setLinkTemplates(const LinkTemplates &templates)
+{
+    if (templates == m_linkTemplates)
+        return;
+    m_linkTemplates = templates;
+    emit linkTemplatesChanged();
+}
+
 void CollectorData::setGroupColours(const GroupColours &colours)
 {
     if (colours == m_groupColours)
