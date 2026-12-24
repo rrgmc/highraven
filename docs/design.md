@@ -639,6 +639,7 @@ An agent's app is signed in to one account. A program such as [AI Account Switch
 - **High Raven reads nothing of the page.** What is typed there goes to its site, as in a browser.
 - **Nothing of it runs before the first page is opened.** Closing the tab ends its page.
 - **What it costs:** Qt WebEngine holds Chromium, and makes the installed app about 500 MB larger on macOS.
+- **No copy-protected video.** On macOS Qt WebEngine would look for the module for it in Google Chrome's folders, and macOS would [say that High Raven was blocked](platforms.md#qt-webengine).
 - **Not on Linux.** Chromium's sandbox needs a right that Ubuntu 24.04 and others give only to programs that an administrator allowed, and the archives are installed without one. There is only the browser. `HIGHRAVEN_WEB` builds it there too, untested.
 
 The tabs and the web folders follow [Mirante Pages](https://github.com/rrgmc/mirantepages), which has a folder for each of its profiles.
