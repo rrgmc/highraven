@@ -217,6 +217,10 @@ void SessionDelegate::arrangeGroup(RowDrawing &drawing, const SessionRow &row, i
         arrow->share = row.isCollapsed ? 0 : 1;
     if (!row.colour.isEmpty())
         line.dot(QColor(row.colour));
+    if (row.icon) {
+        if (RowPart *icon = line.icon(icons::Icon::Level, Look::Dim))
+            icon->chosenIcon = *row.icon;
+    }
     if (row.isPinned) {
         if (RowPart *pin = line.icon(icons::Icon::Pin, Look::Dim))
             pin->toolTip = tr("Pinned to the top");
@@ -244,10 +248,13 @@ void SessionDelegate::arrangeSession(RowDrawing &drawing, const SessionRow &row,
                                      bool isNarrow, const RowStyle &style) const
 {
     const Session &session = row.session->session;
-    drawing.isFaded = session.stale || session.state == SessionState::Ended;
-    // One that is set aside has no edge of its own: it is not to stand out.
-    const bool needsMe = !session.isSetAside();
-    if ((session.state == SessionState::Error && needsMe) || SessionParts::isBlocked(session))
+    const bool isDimmed = session.attention && session.attention->dimmed;
+    drawing.isFaded = isDimmed || session.stale || session.state == SessionState::Ended;
+    // One that is set aside, or left out by its level, has no edge of its own: it is not to stand
+    // out. Nor does a pull request, of one that is dimmed.
+    const bool needsMe = !session.isLeftOut();
+    if ((session.state == SessionState::Error && needsMe) ||
+        (SessionParts::isBlocked(session) && !session.isApart()))
         drawing.edge = rowcolours::bad;
     else if (session.state == SessionState::NeedsInput && needsMe)
         drawing.edge = session.mayNeedInput() ? rowcolours::guess : rowcolours::attention;
@@ -395,7 +402,7 @@ void SessionDelegate::arrangeHead(RowLine line, std::optional<RowLine> second,
     if (showsCategory && !hasDetails)
         tags.push_back(SessionParts::categoryTag(session.category));
 
-    int needed = 0;
+    int needed = SessionParts::attentionWidth(titled, session);
     for (const SessionParts::Tag &tag : tags)
         needed += titled.badgeWidth(tag.text) + RowLine::kGap;
     const int pulls = !isNarrow && sessionlines::hasPullsBeside(look)
@@ -406,6 +413,7 @@ void SessionDelegate::arrangeHead(RowLine line, std::optional<RowLine> second,
     if (RowPart *text =
             titled.text(title, Look::Strong, std::max(titled.room() / 3, titled.room() - needed)))
         text->toolTip = title;
+    SessionParts::addAttention(titled, session, m_context.attention(), now);
     for (const SessionParts::Tag &tag : tags)
         SessionParts::addTag(titled, tag);
     if (pulls > 0)
@@ -443,9 +451,9 @@ void SessionDelegate::arrangeLine(RowLine line, const SessionLine &what, const S
     switch (what.kind) {
     case SessionLine::Kind::Question: {
         const int side = style.metrics(Look::Small).height();
-        // One that can wait, or that I set aside, does not stand out.
+        // One that can wait, or that does not count, does not stand out.
         const bool canWait = session.asksMeanwhile();
-        const bool isQuiet = canWait || session.isSetAside();
+        const bool isQuiet = canWait || session.isLeftOut();
         if (RowPart *mark = line.shape(RowPart::Kind::Question, side, side))
             mark->colour = isQuiet ? rowcolours::neutral : rowcolours::attention;
         if (RowPart *text = line.text(SessionParts::askedLine(*session.needs),
@@ -466,7 +474,7 @@ void SessionDelegate::arrangeLine(RowLine line, const SessionLine &what, const S
     }
     case SessionLine::Kind::Failure: {
         const QString why = SessionParts::failureLine(session, now);
-        const bool isQuiet = session.isSetAside();
+        const bool isQuiet = session.isLeftOut();
         const int side = style.metrics(Look::Small).height();
         if (RowPart *mark = line.shape(RowPart::Kind::Failure, side, side))
             mark->colour = isQuiet ? rowcolours::neutral : rowcolours::bad;
@@ -482,6 +490,18 @@ void SessionDelegate::arrangeLine(RowLine line, const SessionLine &what, const S
             SessionParts::addProgress(line, session, *progress, now,
                                       m_context.isLive() && SessionParts::isBusy(session));
         break;
+    case SessionLine::Kind::Note: {
+        const QString toolTip = SessionParts::attentionToolTip(session, m_context.attention(), now);
+        const QString age = texts::age(session.attention->since, now);
+        const int beside = style.width(age, Look::SmallFaint) + RowLine::kGap;
+        line.icon(icons::Icon::Note, Look::SmallFaint);
+        if (RowPart *text = line.text(session.attention->note.simplified(), Look::SmallDim,
+                                      line.room() - beside))
+            text->toolTip = toolTip;
+        if (RowPart *text = line.text(age, Look::SmallFaint))
+            text->toolTip = toolTip;
+        break;
+    }
     case SessionLine::Kind::Summary: {
         const bool isOld = session.isSummaryOutdated();
         const QString age = texts::age(session.summaryAt, now);

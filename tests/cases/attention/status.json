@@ -1,0 +1,31 @@
+{
+  "about": "Whether a session of which I said something by hand depends on me.",
+  "cases": [
+    {
+      "name": "on hold with a question from before",
+      "input": {"session": {"id": "claude:a", "state": "needs_input", "status": {"kind": "set_aside"}, "attention": {"level": "on_hold", "since": "2026-12-06T12:00:00.000Z", "counts": false, "dimmed": false}}},
+      "expected": {"status": {"kind": "set_aside"}, "depends_on_me": false}
+    },
+    {
+      "name": "on hold with a new question",
+      "input": {"session": {"id": "claude:a", "state": "needs_input", "status": {"kind": "needs_you"}, "attention": {"level": "on_hold", "since": "2026-12-06T12:00:00.000Z", "counts": true, "dimmed": false}}},
+      "expected": {"status": {"kind": "needs_you"}, "depends_on_me": true}
+    },
+    {
+      "name": "muted with a question",
+      "why": "Its status stays, and only `counts` says that it is left out.",
+      "input": {"session": {"id": "claude:a", "state": "needs_input", "status": {"kind": "needs_you"}, "attention": {"level": "muted", "since": "2026-12-06T12:00:00.000Z", "counts": false, "dimmed": true}}},
+      "expected": {"status": {"kind": "needs_you"}, "depends_on_me": false}
+    },
+    {
+      "name": "muted and possibly stuck",
+      "input": {"session": {"id": "claude:a", "state": "working", "stuck": true, "status": {"kind": "working"}, "attention": {"level": "muted", "since": "2026-12-06T12:00:00.000Z", "counts": false, "dimmed": true}}},
+      "expected": {"status": {"kind": "working"}, "depends_on_me": false}
+    },
+    {
+      "name": "a level that the app does not know",
+      "input": {"session": {"id": "claude:a", "state": "error", "status": {"kind": "needs_you"}, "attention": {"level": "background", "since": "2026-12-06T12:00:00.000Z", "counts": true, "dimmed": false}}},
+      "expected": {"status": {"kind": "needs_you"}, "depends_on_me": true}
+    }
+  ]
+}

@@ -57,7 +57,9 @@ class SharedCasesTest {
             "view.json" to ViewCasesTest.cases(),
         )
         val files = SharedCases.folder.walkTopDown().filter { it.extension == "json" }
-            .map { it.relativeTo(SharedCases.folder).invariantSeparatorsPath }.toSet()
+            .map { it.relativeTo(SharedCases.folder).invariantSeparatorsPath }
+            // Of M25, whose step 7 brings them to this app and takes this line away.
+            .filterNot { it.startsWith("attention/") }.toSet()
         assertEquals(tests.keys, files)
     }
 

@@ -1,0 +1,36 @@
+{
+  "about": "Whether a session is found by the note that I wrote of it.",
+  "cases": [
+    {
+      "name": "a word of the note",
+      "input": {"search": "design", "session": {"id": "claude:a", "title": "Add a search field", "attention": {"level": "on_hold", "note": "Waits for the design team", "since": "2026-12-06T12:00:00.000Z", "counts": false, "dimmed": false}}},
+      "expected": true
+    },
+    {
+      "name": "in any case, and a part of a word",
+      "input": {"search": "DESI", "session": {"id": "claude:a", "title": "Add a search field", "attention": {"level": "on_hold", "note": "Waits for the design team", "since": "2026-12-06T12:00:00.000Z", "counts": false, "dimmed": false}}},
+      "expected": true
+    },
+    {
+      "name": "words of the note and of the title",
+      "input": {"search": "field team", "session": {"id": "claude:a", "title": "Add a search field", "attention": {"level": "on_hold", "note": "Waits for the design team", "since": "2026-12-06T12:00:00.000Z", "counts": false, "dimmed": false}}},
+      "expected": true
+    },
+    {
+      "name": "no word of the note",
+      "input": {"search": "review", "session": {"id": "claude:a", "title": "Add a search field", "attention": {"level": "on_hold", "note": "Waits for the design team", "since": "2026-12-06T12:00:00.000Z", "counts": false, "dimmed": false}}},
+      "expected": false
+    },
+    {
+      "name": "the ID of the level is not searched",
+      "why": "It is no text that the app shows.",
+      "input": {"search": "on_hold", "session": {"id": "claude:a", "title": "Add a search field", "attention": {"level": "on_hold", "note": "Waits for the design team", "since": "2026-12-06T12:00:00.000Z", "counts": false, "dimmed": false}}},
+      "expected": false
+    },
+    {
+      "name": "no note",
+      "input": {"search": "design", "session": {"id": "claude:a", "title": "Add a search field"}},
+      "expected": false
+    }
+  ]
+}

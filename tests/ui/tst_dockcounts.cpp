@@ -80,6 +80,33 @@ private slots:
         QCOMPARE(counter.right(), 1);
     }
 
+    void whatALevelLeavesOut()
+    {
+        QVERIFY(live->connect());
+        QTRY_COMPARE(live->data().sessions().size(), 3);
+        DockCounter counter(live->data());
+        DockCounts counts = DockCounts::standard();
+        counts.left.isOn = true;
+        counts.left.filter = {}; // all of them
+        counter.setCounts(counts);
+        QCOMPARE(counter.right(), 1);
+        QCOMPARE(counter.left(), 3);
+        Session session = live->data().find(one->key())->session;
+        session.attention = SessionAttention{.level = "any", .since = live->now()};
+        live->data().put(session);
+        QTRY_COMPARE(counter.right(), 0); // what it asks does not count
+        QCOMPARE(counter.left(), 3);
+        session.attention->dimmed = true;
+        live->data().put(session);
+        QTRY_COMPARE(counter.left(), 2); // nothing of it does
+        counts.left.filter.attention.include = {"any"};
+        counter.setCounts(counts);
+        QCOMPARE(counter.left(), 1); // but where the level is asked for
+        session.attention->counts = true;
+        live->data().put(session);
+        QTRY_COMPARE(counter.right(), 1);
+    }
+
     void eachHasItsFilter()
     {
         QVERIFY(live->connect());

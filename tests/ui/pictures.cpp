@@ -62,6 +62,7 @@
 #include "ui/rows/RowListView.h"
 #include "ui/rows/SessionParts.h"
 #include "ui/sessions/AccountsDialog.h"
+#include "ui/sessions/AttentionNoteDialog.h"
 #include "ui/sessions/IconPicker.h"
 #include "ui/sessions/PanelSettingsDialog.h"
 #include "ui/sessions/PillsDialog.h"
@@ -1097,6 +1098,109 @@ struct Pictures {
         panels.data.put(original);
     }
 
+    // What I say of sessions by hand: the levels and switches of the collector, and one of each
+    // that this version does not know.
+    void attention() const
+    {
+        testing::TestServer server(LiveStream::Timing(), QTimeZone::systemTimeZone());
+        const Time now = currentTime();
+        server.board.setTime(now);
+        server.board->apply(samples::events(now));
+        server.board->tick();
+        testing::RealPanels panels(server.place(), testing::kToken,
+                                   testing::TestServer::identity().fingerprint());
+        panels.data.start();
+        wait([&] {
+            return panels.data.isLive() && !panels.data.sessions().isEmpty() &&
+                   !panels.data.attention().isEmpty();
+        });
+        AttentionChoices choices = panels.data.attention();
+        choices.levels.append({.id = "later",
+                               .name = "Later",
+                               .about = "A level of a newer collector.",
+                               .icon = "lucide:no-such-icon"});
+        choices.switches.append({.id = "starred",
+                                 .name = "Starred",
+                                 .about = "A switch of a newer collector.",
+                                 .icon = "lucide:star"});
+        panels.data.setAttentionChoices(choices);
+        for (const SessionPointer &known : panels.data.sessions().values())
+            panels.data.put(samples::withForge(known->session, now));
+        const auto say = [&](const QString &id, const QString &level, const QString &note,
+                             std::chrono::hours ago, const QStringList &switches = {}) {
+            Session session = panels.data.find("claude:" + id)->session;
+            const bool isMuted = level == "muted";
+            if (!level.isEmpty()) {
+                session.attention = SessionAttention{.level = level,
+                                                     .note = note,
+                                                     .since = now - ago,
+                                                     .counts = false,
+                                                     .dimmed = isMuted};
+            }
+            // As the collector does with what On Hold leaves out.
+            if (level == "on_hold" && session.state == SessionState::NeedsInput)
+                session.status = {
+                    SessionStatus::Kind::SetAside, SessionStatus::Reason::None, {}, {}};
+            session.switches = switches;
+            panels.data.put(session);
+        };
+        using std::chrono::hours;
+        say("checkout", "on_hold", "waits for the design team", hours(12 * 24));
+        say("taxes", "on_hold", {}, hours(3), {"ongoing"});
+        say("prices", "priority", {}, hours(1));
+        say("feeds", "muted", "after the holidays", hours(50));
+        say("notes", "muted", {}, hours(1));
+        say("release", {}, {}, hours(0), {"ongoing", "starred"});
+        say("search", "later", "a level that the app does not know", hours(26));
+
+        const std::unique_ptr<PanelWidget> panel(
+            panels.registry.type("sessions").createWidget(nullptr));
+        panel->show();
+        for (QToolButton *button : panel->findChildren<QToolButton *>(Qt::FindDirectChildrenOnly))
+            button->hide(); // it belongs in the header of a cell
+        for (const SessionLayout &layout : panels.data.layouts().set().layouts()) {
+            QString id = layout.id;
+            id.replace(u'_', u'-');
+            panel->setSettings({{"layout", layout.id}, {"group", QJsonArray()}});
+            panel->resize(1100, 820);
+            take(*panel, "attention-" + id);
+            panel->resize(420, 900);
+            take(*panel, "attention-" + id + "-narrow");
+        }
+        panel->resize(1100, 900);
+        panel->setSettings({{"group", QJsonArray{"status"}}});
+        take(*panel, "attention-by-status");
+        panel->setSettings({{"group", QJsonArray{"attention"}}});
+        take(*panel, "attention-by-attention");
+
+        QMenu menu;
+        SessionCommands::addCategory(&menu, panels.data, {panels.data.find("claude:taxes")});
+        SessionCommands::addAttention(&menu, panels.data, {panels.data.find("claude:taxes")});
+        SessionCommands::addArchive(&menu, panels.data, {panels.data.find("claude:taxes")});
+        take(menu, "attention-menu");
+        take(*menu.findChild<QMenu *>("attentionMenu"), "attention-submenu");
+
+        AttentionNoteDialog note("waits for the design team", false);
+        note.show();
+        take(note, "attention-note");
+        note.hide();
+
+        SessionDetails *details = panels.windows.open("claude:checkout");
+        wait([&] { return details->findChild<QToolButton *>("attentionButton")->isVisible(); });
+        take(*details, "attention-details");
+        details->resize(520, 760);
+        take(*details, "attention-details-narrow");
+        details->close();
+
+        SessionListSettings settings;
+        settings.filter.attention.include = {"on_hold"};
+        settings.filter.switches.exclude = {"ongoing"};
+        PanelSettingsDialog form(panels.data, settings, nullptr);
+        form.show();
+        take(form, "attention-filter");
+        form.hide();
+    }
+
     // Each built-in session layout, over the same sessions. "Shop" is a list whose sessions are of
     // one project.
     void layouts() const
@@ -1669,7 +1773,8 @@ int main(int argc, char *argv[])
         {"windows", &Pictures::all},           {"sessions", &Pictures::sessions},
         {"layouts", &Pictures::layouts},       {"layouts-window", &Pictures::layoutsWindow},
         {"collectors", &Pictures::collectors}, {"usage", &Pictures::usage},
-        {"accounts", &Pictures::accounts},     {"settings", &Pictures::settings}};
+        {"accounts", &Pictures::accounts},     {"settings", &Pictures::settings},
+        {"attention", &Pictures::attention}};
     const QStringList wanted = application.arguments().sliced(1);
     const bool isKnown = std::ranges::all_of(wanted.mid(1), [&parts](const QString &name) {
         return std::ranges::any_of(parts, [&name](const auto &part) { return part.first == name; });
@@ -1677,7 +1782,7 @@ int main(int argc, char *argv[])
     if (wanted.isEmpty() || !isKnown) {
         qWarning(
             "usage: highraven_pictures <folder> [windows] [sessions] [layouts] [layouts-window] "
-            "[collectors] [usage] [accounts] [settings]");
+            "[collectors] [usage] [accounts] [settings] [attention]");
         return 2;
     }
     if (!useSystemTls())

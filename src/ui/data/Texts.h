@@ -1,6 +1,7 @@
 #pragma once
 
 #include "protocol/Activity.h"
+#include "protocol/Attention.h"
 #include "protocol/ForgeTrouble.h"
 #include "protocol/Hours.h"
 #include "protocol/SessionFilter.h"
@@ -53,8 +54,16 @@ QString readAgo(Time then, Time now);               // "read 4 min ago"
 // "No answer"
 QString usageTrouble(UsageReading::Trouble trouble, const QString &agent);
 
+// What I say of a session by hand, in the words of the collector's list.
+// The name of a level; "" is the default one. One that is not in the list has its ID as words.
+QString level(const AttentionChoices &choices, const QString &id);
+QString switchName(const AttentionChoices &choices, const QString &id);
+QString lasting(Time since, Time now); // "for 12 days", or "since just now"
+// "On Hold for 12 days: waits for the design team"
+QString attention(const AttentionChoices &choices, const SessionAttention &attention, Time now);
+
 // "working, shop, not ended": the short form of a filter, for a panel's header.
-QString filter(const SessionFilter &filter);
+QString filter(const SessionFilter &filter, const AttentionChoices &choices);
 QString maxAge(std::chrono::seconds age); // "last 24 h"
 
 // What an Hours panel counts as time: "Working and waiting for my answer (30 min a wait at most),",

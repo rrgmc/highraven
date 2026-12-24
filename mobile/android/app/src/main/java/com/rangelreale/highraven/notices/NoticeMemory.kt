@@ -64,6 +64,9 @@ class NoticeMemory(private val file: File) {
         told.value = on
     }
 
+    /** The service starts from the next notice on, not with what came meanwhile. */
+    fun skipMissed() = change { place = null }
+
     fun setWarnAfter(wait: Duration?) = change { patience.value = wait }
 
     /** Whether the user was led to the permission once. It is not asked for again without being asked. */

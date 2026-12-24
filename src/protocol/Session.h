@@ -136,6 +136,12 @@ struct Session {
     bool asksMeanwhile() const { return state == SessionState::Background && needs.has_value(); }
     // It needs me, and I said that I see to it later (docs/protocol.md, "Setting a session aside").
     bool isSetAside() const { return status.kind == SessionStatus::Kind::SetAside; }
+    // What it waits for is not to count, as I set it aside or gave it a level that leaves it out.
+    // Also true with a level while it waits for nothing.
+    bool isLeftOut() const { return isSetAside() || (attention && !attention->counts); }
+    // Its level keeps it out of my way: dimmed, and with nothing that counts. It goes after the
+    // others then (docs/protocol.md, "Attention").
+    bool isApart() const { return attention && attention->dimmed && !attention->counts; }
     // The session was asked something after its summary was written.
     bool isSummaryOutdated() const { return !summary.isEmpty() && summaryAt < lastPromptAt; }
     // The agent may have lost its list of tasks with its context: a step goes on in it, and the

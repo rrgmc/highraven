@@ -83,6 +83,8 @@ class NoticeService : Service() {
         val watch = notices.newWatch(DevicePower(this)).also { this.watch = it }
         scope.launch {
             notices.load()
+            // The system can start it again by itself.
+            if (notices.isPaused()) return@launch stopSelf()
             launch { watch.run() }
             launch {
                 combine(watch.silent, notices.memory.warnAfter) { silence, limit -> silence.takeIf { limit != null } }
@@ -90,7 +92,7 @@ class NoticeService : Service() {
                     .collect { if (it == null) notices.system.takeBackSilence() else notices.system.tellSilence(it) }
             }
             // This is first: a start by the system can come after it was turned off.
-            combine(notices.memory.inBackground, watch.state) { isWanted, state -> isWanted to state }
+            combine(notices.memory.inBackground, notices.pausedSince, watch.state) { isWanted, paused, state -> (isWanted && paused == null) to state }
                 .distinctUntilChanged()
                 .onEach { (isWanted, state) -> tell(isWanted, state) }
                 .collectLatest { (_, state) ->

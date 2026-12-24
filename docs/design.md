@@ -274,7 +274,7 @@ Over the tabs, every window has a row for the whole program: **Pause Updates** (
 
 ### Searching
 
-- **The search narrows every session list,** in every window, to the sessions that have each of its words, in any case: in the title, project, machine, account, agent, category, status, summary, question, folder, a repository or branch, or a pull request's address, title or branch. It is for the program, as there is one copy of the sessions: what is typed in one window shows in the others.
+- **The search narrows every session list,** in every window, to the sessions that have each of its words, in any case: in the title, project, machine, account, agent, category, status, summary, [my note](#setting-a-session-aside), question, folder, a repository or branch, or a pull request's address, title or branch. It is for the program, as there is one copy of the sessions: what is typed in one window shows in the others.
 - **`#123` finds a pull or merge request by its number** (GitLab's `!123` too), and only that. A bare `123` finds the number or any text with it.
 - It applies after a panel's filter, and is never saved: it ends with the program. A list that it empties says so, with the words.
 - `Ctrl+F` (`Cmd+F`) puts the cursor in it, showing the row first when it is hidden. Escape empties it.
@@ -317,7 +317,7 @@ A computer with the UI and the [collector's app](watcher.md#the-tray) shows one 
 
 **File > Settings…** can also have a key that goes to the next session that needs you, from any program (Windows and macOS). There is no default, and the rules for the key are those of [the one that shows or hides the app](#hiding-to-the-tray). It is kept as `nextKey` in `ui/config.json`.
 
-- **Which:** the sessions that [depend on me](milestones.md#depends-on-me-or-not): those that need input or failed, and possibly stuck ones. Not archived or stale ones, nor one that is [set aside](#setting-a-session-aside).
+- **Which:** the sessions that [depend on me](milestones.md#depends-on-me-or-not): those that need input or failed, and possibly stuck ones. Not archived or stale ones, nor one that is [set aside](#setting-a-session-aside) or whose level leaves it out.
 - **The order:** the longest wait first. Each press goes to the next one, and after the last it starts again. A session that was answered and asks again comes once more, in its turn. One with [a limit](protocol.md#why-a-turn-failed) that is not over yet comes last, as there is nothing to do there.
 - **Where it opens:** as with [a middle click](#opening-a-session-in-its-own-app): in its agent's app, else its terminal, and never the browser. With neither, its details window opens.
 - **When none waits** it shows High Raven.
@@ -339,13 +339,20 @@ Set Aside puts off one question. A **level** is about the session, and lasts: **
 
 **Ongoing** is a switch beside the level, for a session whose work has no end, such as one that coordinates a project. The session stays on the board, and it reads "Merged" [only until my next prompt](collector.md#ongoing), then "Idle". It changes no notification and no count, and never ends by itself.
 
+- **In the menu of a session and in its details:** **Attention** has the levels, with a tick at the current one, and **Note…** under them, one line of at most 200 characters on why. The default level has no note. Each switch is a command of its own with a tick. A click counts at once.
+- **With several sessions selected** a click counts for all of them. What only some of them have shows no tick. Those that have the level already keep their note and their time. The window for the note is empty when their notes differ, and changes nothing until something is written.
+- **All of it is [the collector's list](protocol.md#attention):** the names, the explanations, the icons and the order. The app names no level and no switch itself, so one that a newer collector adds can be chosen, shows and counts with no new app. A plain flag stands for an icon that this version does not have.
+- **An older collector** has no such list. Then the menu, the details, the filter and the groups offer none of it.
+- **What is out of my way:** a session that is dimmed and does not count, as a muted one, goes [after the others](#a-sessions-line), and into a group of its own where the groups are by status. The app reads that from the session's `dimmed` and `counts`, not from the level.
+- **It leaves what counts or lists only what needs me** while its level leaves out what it waits for, in the same places as a session that is set aside.
+
 ### The numbers on the Dock icon
 
 On macOS the icon in the Dock can have two numbers, one at each upper corner. **File > Settings… > Dock Icon** turns each on or off, and gives each a [filter](#panel-settings) of its own.
 
-- **At first there is one:** at the right, in red, the sessions that need input and are not [set aside](#setting-a-session-aside). The left one, in blue, is off, and set to the sessions whose pull request waits for me: blocked, ready to merge, or a draft or without checks.
+- **At first there is one:** at the right, in red, the sessions that need input and are neither [set aside](#setting-a-session-aside) nor left out by their level. The left one, in blue, is off, and set to the sessions whose pull request waits for me: blocked, ready to merge, or a draft or without checks.
 - **A number that is zero does not show,** and one above 99 shows as "99+".
-- **They count what their own filter lets in,** whatever the quick filters, the search and the dashboards say. Archived sessions never count.
+- **They count what their own filter lets in,** whatever the quick filters, the search and the dashboards say. Archived sessions never count. Nor does one that is [out of my way](#setting-a-session-aside), as a muted one, unless the filter asks for a level.
 - **With no collector reachable they stay as they were,** as the panels do.
 - They are kept in `ui/config.json`, under `dock`. While the app is hidden it has no icon in the Dock, and so no numbers.
 - Both are drawn by us, and look like the system's badge ([why](platforms.md#macos-numbers-on-the-dock-icon)).
@@ -386,11 +393,12 @@ The lock protects only the layout: a panel's filter, grouping and order can be c
 - **Title:** optional. Without one, the header shows only the type and the counts. The tooltip of the filter button names the filter.
 - **Colour:** optional, to make a panel stand out: its border is drawn wider in it and its header is tinted with it, in light and dark. Focus and edit mode still draw their own border over it.
 - **Filter:** a form. State, project, machine, account, category and age, plus the agent kind once there is more than one. Each field can include or exclude values. Values of one field are alternatives, fields narrow each other, and an exclusion always wins.
+- **Attention and "Marked as"** are for [what I say of a session](#setting-a-session-aside): its level, and the switches that are on. Their values are the collector's list. In the file they are `attention` and `switches`, with the IDs, and an empty text for the default level.
 - **Categories are matched by name,** because each collector has its own. When the current collector has no category of that name, the panel says so instead of looking empty.
 - **A value that no longer exists,** such as a project with no sessions left, stays in the filter and is marked in the form.
 - **In the form,** each field shows its values as buttons. A click goes from "any" to "only this" to "not this". They are drawn by us: no native control has three such states, and Qt's check boxes in lists are misplaced on macOS 27. A state and a category have a dot of their colour, and a status has a square, which the tick or the cross of a choice replaces.
 - **The form has tabs,** under the title and the colour, as one page of it all was too much to look through:
-  - **Agent and work:** the state of the agent, the status of its work, age, and "Ignore the dashboard's filter".
+  - **Agent and work:** the state of the agent, the status of its work, attention, the switches, age, and "Ignore the dashboard's filter".
   - **Project and machine:** category, project, machine, account and agent.
   - **View:** the groups, the order and the [session layout](#session-layouts), with its preview and a button to edit the layouts. The other panels have their columns there.
   - **Colours and details:** the [colours of the rows](#the-colours-of-the-rows), and the switch for [the details beside the list](#the-details-beside-the-list). Only the session list has it.
@@ -468,6 +476,8 @@ This is the line with the [layout](#session-layouts) Full, which has every part.
 - **How far it is,** under the title, while it works and its agent keeps a [list of tasks](protocol.md#fields-by-type): a bar with the share that is done ("66%"), how many are done ("4/6"), the step in progress, and for how long. The whole list is in the tooltip, with how long ago the agent last changed it ("Updated 3 h ago"): the line has no room for it, and the step's own time says much the same. It takes the place of the summary, since it says more of a session at work. One that stopped before its list was done, or with steps that failed, has "2/4" beside its title instead.
 - **What it says of its progress,** in the same place, when it was asked with [`/highraven-progress`](watcher.md#on-demand), or what High Raven [had written about it](watcher.md#how-far-it-is-automatically): the bar, the count, the time left ("~45 min"), what it works on and how old the report is, each only when the session said it. [The time left](protocol.md#progress) goes down as the checks' does, and is gone when it has run out. [The newer of the two](protocol.md#progress) shows. "~60%" is the agent's own guess. The tooltip has the goal, the next step, the checklist, and when the next report is due, for a session that reports at an interval. The summary stays under it. A report from before my last prompt is greyed, unless the next one is about to come.
 - **A list that [may be out of date](protocol.md#how-old-a-list-of-tasks-is),** as the context was compacted after its last change, has the bar, the count and the step greyed, and "out of date?" in place of how long the step goes on, with the reason in the tooltip. The "2/4" beside the title says it in its tooltip. The list is not hidden: most of it is still true, and the agent may go on with it.
+- **What I said of it by hand** is in small dim icons beside the title: [its level](#setting-a-session-aside), unless that is the default one, and each switch that is on. The tooltip of a level says how long I have held it so, so that a hold is not forgotten, and what the level does: "On Hold for 12 days: waits for the design team". One that is dimmed is faded as an ended one is. While its level leaves out what it waits for, the row has no edge for that, and the badge and the question are grey, as in one that is set aside.
+- **My note** has the place of the summary, dim, with a sheet as its icon and the age of the level behind it. It shows where the layout shows summaries.
 - **The summary,** under the title, cut to the row's width with the full text in the tooltip, then its age and a **manual** badge for an on-demand one. A summary older than the session's last prompt is dimmed: the session has moved on.
 - **Context size** ("252k"), with a bar against the window when it is known: amber from 80%, red from 90%. The tooltip has the totals and the model.
 - **Working time** beside the age, with the waiting and idle times in its tooltip.
@@ -479,7 +489,9 @@ This is the line with the [layout](#session-layouts) Full, which has every part.
 - **When room is short** the numbers go before the pills are cut: first the context's bar, then its number, then the working time. The age always stays. From 80% of the window the context's number stays too, and the working time goes in its place. In a wide panel all rows leave out the same ones, so that the columns line up, and one such context keeps the number in all of them.
 - **In a narrow panel** (below 600 pixels) the category, the pills and the numbers go to a line of their own, so that the title keeps its room. There the pills start at the left, under the title, and each row leaves out the numbers that it has no room for.
 
-Default grouping: by project alone. Groups holding a session that needs input come first, then by name; status groups go needs you, PR blocked, ready to merge, draft or no checks, not landed, set aside, merged, waiting, working, idle, ended; state groups go needs input, error, working, background, idle (a finished turn with it), ended; category groups follow my own order, with Uncategorized last. Group headers count their sessions, and those needing input or possibly stuck, without the ones that are set aside.
+Default grouping: by project alone. Groups holding a session that needs input come first, then by name; status groups go needs you, PR blocked, ready to merge, draft or no checks, not landed, set aside, merged, waiting, working, idle, ended; state groups go needs input, error, working, background, idle (a finished turn with it), ended; category groups follow my own order, with Uncategorized last. Groups by attention are in the order of the collector's list. Group headers count their sessions, and those needing input or possibly stuck, without the ones that are set aside or that their level leaves out.
+
+A session that is [out of my way](#setting-a-session-aside) comes after the others of its group in any order, and before the ended ones where what needs input is first. By status, it is in a group with the name of its level, after "Set aside", whatever its status is.
 
 ### Session layouts
 
@@ -611,7 +623,7 @@ It selects the session in a session list, and brings that list to the front. It 
 
 A double click on a session opens its **details window**: the timeline, the list of tasks, the summary, repositories, pull requests and checks, tokens, and working time. There is one window per session; opening it again brings it to the front. No dashboard changes.
 
-- **The header** has the title, the status with its reason, the state and since when, the category, the project, machine and account as pills, and the commands: open it, set its category, [set it aside](#setting-a-session-aside), archive it.
+- **The header** has the title, the status with its reason, the state and since when, the category, the project, machine and account as pills, and the commands: open it, set its category, set its [level of attention, its note and its switches](#setting-a-session-aside), [set it aside](#setting-a-session-aside), archive it. The level and the switches show in words in a line of their own, and the whole note is among the facts at the end.
 - **Under it** are cards on the left, and the timeline on the right. A section with nothing to say is left out. In a narrow window the timeline goes below.
 - **The timeline** is newest first, with a dot in the state's colour for each change and how long that state lasted. An outlined dot is a guess, or something that changed no state, such as a notice. It leaves out what the state was before, which the line below says; that stays in the tooltip.
 - **The progress** is all that the session [reported last](protocol.md#progress): a bar, the count, the time left, the goal, what it works on, what comes next and its checklist, with how old it is, whether it was asked something else since, and when the next report is due.

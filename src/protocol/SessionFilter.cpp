@@ -18,10 +18,11 @@ struct NamedField {
 };
 
 constexpr NamedField kFields[] = {
-    {"state"_L1, &SessionFilter::state},     {"status"_L1, &SessionFilter::status},
-    {"project"_L1, &SessionFilter::project}, {"machine"_L1, &SessionFilter::machine},
-    {"account"_L1, &SessionFilter::account}, {"category"_L1, &SessionFilter::category},
-    {"agent"_L1, &SessionFilter::agent},
+    {"state"_L1, &SessionFilter::state},       {"status"_L1, &SessionFilter::status},
+    {"project"_L1, &SessionFilter::project},   {"machine"_L1, &SessionFilter::machine},
+    {"account"_L1, &SessionFilter::account},   {"category"_L1, &SessionFilter::category},
+    {"agent"_L1, &SessionFilter::agent},       {"attention"_L1, &SessionFilter::attention},
+    {"switches"_L1, &SessionFilter::switches},
 };
 
 // Ready and idle read as one, so a value of either takes both.
@@ -49,14 +50,27 @@ bool asksOnlyFor(const SessionFilter::Field &field, const QStringList &values)
 
 // One that is set aside counts among those that need me where the filter asks for others too, so
 // that it stays in the lists that it was in.
-bool matchesStatus(const SessionFilter::Field &field, SessionStatus::Kind kind)
+bool matchesStatus(const SessionFilter::Field &field, const Session &session)
 {
+    const SessionStatus::Kind kind = session.status.kind;
+    const QString needsYou = toText(SessionStatus::Kind::NeedsYou);
+    if (kind == SessionStatus::Kind::NeedsYou && session.isLeftOut() &&
+        asksOnlyFor(field, {needsYou}))
+        return false;
     if (field.matches(toText(kind)))
         return true;
-    const QString needsYou = toText(SessionStatus::Kind::NeedsYou);
     return kind == SessionStatus::Kind::SetAside &&
            !field.exclude.contains(toText(kind), Qt::CaseInsensitive) &&
            !asksOnlyFor(field, {needsYou}) && field.matches(needsYou);
+}
+
+bool matchesSwitches(const SessionFilter::Field &field, const QStringList &switches)
+{
+    const auto isOn = [&switches](const QString &one) {
+        return switches.contains(one, Qt::CaseInsensitive);
+    };
+    return std::ranges::none_of(field.exclude, isOn) &&
+           (field.include.isEmpty() || std::ranges::any_of(field.include, isOn));
 }
 
 } // namespace
@@ -70,15 +84,17 @@ bool SessionFilter::Field::matches(const QString &value) const
 
 bool SessionFilter::matches(const Session &session, SessionState asOf) const
 {
-    return matchesState(state, asOf) && matchesStatus(status, session.status.kind) &&
+    return matchesState(state, asOf) && matchesStatus(status, session) &&
            project.matches(session.project) && machine.matches(session.machine) &&
            account.matches(session.account) && category.matches(session.category.name) &&
-           agent.matches(session.agent);
+           agent.matches(session.agent) &&
+           attention.matches(session.attention ? session.attention->level : QString()) &&
+           matchesSwitches(switches, session.switches);
 }
 
 bool SessionFilter::matches(const Session &session, Time now) const
 {
-    if (session.isSetAside() &&
+    if (session.isLeftOut() &&
         asksOnlyFor(state, {toText(SessionState::NeedsInput), toText(SessionState::Error)}))
         return false;
     return matches(session, session.state) &&

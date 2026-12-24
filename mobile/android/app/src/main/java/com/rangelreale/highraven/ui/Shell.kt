@@ -52,6 +52,8 @@ class ShellActions(
     val onScan: () -> Unit = {},
     /** To the permission for the local network. */
     val onAllow: () -> Unit = {},
+    /** Pauses everything that the app does by itself, or goes on with it. */
+    val onPause: (Boolean) -> Unit = {},
     val onOpen: (Session) -> Unit = {},
     /** A change of the views, made from what is stored by then. */
     val onViews: ((Views) -> Views) -> Unit = {},
@@ -95,6 +97,7 @@ internal fun Shell(
                                 Icon(painterResource(R.drawable.ic_filter), stringResource(type.formTitle))
                             }
                         }
+                        PauseButton(state.link, actions.onPause)
                         IconButton(onClick = { look.search = "" }) {
                             Icon(painterResource(R.drawable.ic_search), stringResource(R.string.search))
                         }
@@ -128,6 +131,20 @@ internal fun Shell(
     }
 }
 
+/** With one tap, and back with another. Not where a pause changes nothing, as this device has to be paired again. */
+@Composable
+private fun PauseButton(link: Link, onPause: (Boolean) -> Unit) {
+    when (link) {
+        is Link.Paused -> IconButton(onClick = { onPause(false) }) {
+            Icon(painterResource(R.drawable.ic_resume), stringResource(R.string.action_resume))
+        }
+        Link.Closed, Link.Connected, is Link.Trying -> IconButton(onClick = { onPause(true) }) {
+            Icon(painterResource(R.drawable.ic_pause), stringResource(R.string.action_pause))
+        }
+        Link.KeyLost, is Link.Moved, Link.Removed -> Unit
+    }
+}
+
 /** What stands between the board and the collector, and what helps. Nothing while they are connected. */
 @Composable
 internal fun LinkBanner(state: BoardState, name: String, actions: ShellActions) {
@@ -135,6 +152,7 @@ internal fun LinkBanner(state: BoardState, name: String, actions: ShellActions) 
     fun at(time: Instant) = Texts.moment(time, now, ZoneId.systemDefault())
     val words = when (val link = state.link) {
         Link.Connected, Link.Closed -> return
+        is Link.Paused -> stringResource(R.string.link_paused, at(link.since))
         is Link.Trying -> when (link.trouble) {
             null -> stringResource(R.string.link_connecting, name)
             Trouble.NoAnswer -> stringResource(R.string.link_no_answer, name, at(link.since))
@@ -156,6 +174,7 @@ internal fun LinkBanner(state: BoardState, name: String, actions: ShellActions) 
             Trouble.WrongKey -> R.string.action_scan to actions.onScan
             else -> null
         }
+        is Link.Paused -> R.string.action_resume to { actions.onPause(false) }
         else -> null
     }
     Surface(color = MaterialTheme.colorScheme.secondaryContainer, modifier = Modifier.fillMaxWidth()) {
@@ -207,6 +226,12 @@ internal fun ShellNotPairedPreview() {
 internal fun ShellNoPermissionPreview() {
     val state = SampleBoard.with(Link.Trying(SampleBoard.now, Trouble.NoPermission))
     HighRavenTheme { Shell(state, ShellActions()) }
+}
+
+@Preview
+@Composable
+internal fun ShellPausedPreview() {
+    HighRavenTheme { Shell(SampleBoard.with(Link.Paused(SampleBoard.now)), ShellActions()) }
 }
 
 @Preview

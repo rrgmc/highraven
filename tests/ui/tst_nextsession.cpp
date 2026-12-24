@@ -76,6 +76,20 @@ private slots:
         QCOMPARE(next.take(), QString());
     }
 
+    void skipsWhatItsLevelLeavesOut()
+    {
+        NextSession next(live->data());
+        Session quiet = made("quiet", SessionState::NeedsInput, 60min);
+        quiet.attention = SessionAttention{.level = "any", .since = live->now()};
+        put(quiet);
+        put("asks", SessionState::NeedsInput, 5min);
+        QCOMPARE(next.take(), QStringLiteral("asks"));
+        QCOMPARE(next.take(), QStringLiteral("asks"));
+        quiet.attention->counts = true;
+        put(quiet);
+        QCOMPARE(next.take(), QStringLiteral("quiet"));
+    }
+
     // Nothing can be done there until the limit is over.
     void aLimitComesLast()
     {

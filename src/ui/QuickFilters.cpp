@@ -53,6 +53,8 @@ icons::Icon iconOf(GroupLevel level)
     case GroupLevel::Status:
     case GroupLevel::State:
         return icons::Icon::Status;
+    case GroupLevel::Attention: // has no button
+        return icons::Icon::Level;
     case GroupLevel::Agent:
         break;
     }
@@ -158,7 +160,7 @@ public:
         SessionFilter alone;
         alone.*field = m_data.quickFilter().*field;
         const QString name = nameOf(m_level);
-        const QString chosen = texts::filter(alone);
+        const QString chosen = texts::filter(alone, m_data.attention());
         const QString shown = isChosen() ? chosen : name;
         // A name can have an "&", which is no key here.
         setText(
@@ -247,6 +249,7 @@ QuickFilters::QuickFilters(CollectorData &data, ToolBarLook look, QWidget *paren
 
     connect(m_clear, &QToolButton::clicked, this, [this] { m_data.setQuickFilter({}); });
     connect(&data, &CollectorData::quickFilterChanged, this, &QuickFilters::showChosen);
+    connect(&data, &CollectorData::attentionChanged, this, &QuickFilters::showChosen);
     connect(&data, &CollectorData::reloaded, this, &QuickFilters::showAgents);
     connect(&data, &CollectorData::sessionsChanged, this, &QuickFilters::showAgents);
     showChosen();

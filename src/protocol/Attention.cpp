@@ -2,6 +2,8 @@
 
 #include "protocol/Json.h"
 
+#include <algorithm>
+
 namespace highraven
 {
 
@@ -41,6 +43,27 @@ AttentionChoice AttentionChoice::fromJson(const QJsonObject &json)
             .about = json.value("about"_L1).toString(),
             .icon = json.value("icon"_L1).toString(),
             .isDefault = json.value("default"_L1).toBool()};
+}
+
+qsizetype AttentionChoices::indexOf(const std::optional<SessionAttention> &attention) const
+{
+    const auto level = std::ranges::find_if(levels, [&attention](const AttentionChoice &one) {
+        return attention ? one.id == attention->level : one.isDefault;
+    });
+    return level == levels.end() ? -1 : level - levels.begin();
+}
+
+const AttentionChoice *
+AttentionChoices::levelOf(const std::optional<SessionAttention> &attention) const
+{
+    const qsizetype at = indexOf(attention);
+    return at < 0 ? nullptr : &levels.at(at);
+}
+
+const AttentionChoice *AttentionChoices::switchOf(const QString &id) const
+{
+    const auto found = std::ranges::find(switches, id, &AttentionChoice::id);
+    return found == switches.end() ? nullptr : &*found;
 }
 
 QJsonObject AttentionChoices::toJson() const

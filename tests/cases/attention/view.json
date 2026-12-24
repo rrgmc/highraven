@@ -1,0 +1,541 @@
+{
+  "about": "A view of sessions of which I said something by hand: which of them show, what counts, in which groups and in which order.",
+  "cases": [
+    {
+      "name": "only what needs input leaves out what does not count",
+      "why": "On hold, only a new question counts, and muted none does. The state stays needs_input for all of them.",
+      "input": {
+        "now": "2026-12-18T12:00:00.000Z",
+        "attention": {
+          "levels": [
+            {"id": "normal", "name": "Normal", "about": "As the settings say.", "icon": "lucide:bell", "default": true},
+            {"id": "on_hold", "name": "On Hold", "about": "Waits for something outside.", "icon": "lucide:circle-pause"},
+            {"id": "muted", "name": "Muted", "about": "Never counts.", "icon": "lucide:bell-off"},
+            {"id": "background", "name": "In the Background", "about": "A level that no app knows.", "icon": "lucide:no-such-icon"}
+          ],
+          "switches": [
+            {"id": "starred", "name": "Starred", "about": "A switch that no app knows.", "icon": "lucide:star"},
+            {"id": "shared", "name": "Shared", "about": "Another one."}
+          ]
+        },
+        "settings": {"group": [], "filter": {"state": {"include": ["needs_input"]}}},
+        "sessions": [
+          {"id": "plain", "state": "needs_input", "project": "example/shop", "last_event_at": "2026-12-18T11:56:00.000Z"},
+          {"id": "held-before", "state": "needs_input", "project": "example/shop", "last_event_at": "2026-12-18T11:57:00.000Z", "status": {"kind": "set_aside"}, "attention": {"level": "on_hold", "since": "2026-12-06T12:00:00.000Z", "counts": false, "dimmed": false}},
+          {"id": "held-new", "state": "needs_input", "project": "example/shop", "last_event_at": "2026-12-18T11:58:00.000Z", "attention": {"level": "on_hold", "since": "2026-12-06T12:00:00.000Z", "counts": true, "dimmed": false}},
+          {"id": "muted", "state": "needs_input", "project": "example/shop", "last_event_at": "2026-12-18T11:59:00.000Z", "attention": {"level": "muted", "since": "2026-12-06T12:00:00.000Z", "counts": false, "dimmed": true}},
+          {"id": "working", "state": "working", "project": "example/shop", "last_event_at": "2026-12-18T11:55:00.000Z"}
+        ]
+      },
+      "expected": {
+        "count": 2,
+        "needs_input": 2,
+        "list": ["held-new", "plain"]
+      }
+    },
+    {
+      "name": "only the status that needs me leaves them out too",
+      "input": {
+        "now": "2026-12-18T12:00:00.000Z",
+        "attention": {
+          "levels": [
+            {"id": "normal", "name": "Normal", "about": "As the settings say.", "icon": "lucide:bell", "default": true},
+            {"id": "on_hold", "name": "On Hold", "about": "Waits for something outside.", "icon": "lucide:circle-pause"},
+            {"id": "muted", "name": "Muted", "about": "Never counts.", "icon": "lucide:bell-off"},
+            {"id": "background", "name": "In the Background", "about": "A level that no app knows.", "icon": "lucide:no-such-icon"}
+          ],
+          "switches": [
+            {"id": "starred", "name": "Starred", "about": "A switch that no app knows.", "icon": "lucide:star"},
+            {"id": "shared", "name": "Shared", "about": "Another one."}
+          ]
+        },
+        "settings": {"group": [], "filter": {"status": {"include": ["needs_you"]}}},
+        "sessions": [
+          {"id": "plain", "state": "needs_input", "project": "example/shop", "last_event_at": "2026-12-18T11:56:00.000Z"},
+          {"id": "held-before", "state": "needs_input", "project": "example/shop", "last_event_at": "2026-12-18T11:57:00.000Z", "status": {"kind": "set_aside"}, "attention": {"level": "on_hold", "since": "2026-12-06T12:00:00.000Z", "counts": false, "dimmed": false}},
+          {"id": "held-new", "state": "needs_input", "project": "example/shop", "last_event_at": "2026-12-18T11:58:00.000Z", "attention": {"level": "on_hold", "since": "2026-12-06T12:00:00.000Z", "counts": true, "dimmed": false}},
+          {"id": "muted", "state": "needs_input", "project": "example/shop", "last_event_at": "2026-12-18T11:59:00.000Z", "attention": {"level": "muted", "since": "2026-12-06T12:00:00.000Z", "counts": false, "dimmed": true}},
+          {"id": "working", "state": "working", "project": "example/shop", "last_event_at": "2026-12-18T11:55:00.000Z"}
+        ]
+      },
+      "expected": {
+        "count": 2,
+        "needs_input": 2,
+        "list": ["held-new", "plain"]
+      }
+    },
+    {
+      "name": "a filter that asks for others too still has them",
+      "why": "They wait, and are not first: what is on hold comes with the questions that can wait, and what is muted after the active ones.",
+      "input": {
+        "now": "2026-12-18T12:00:00.000Z",
+        "attention": {
+          "levels": [
+            {"id": "normal", "name": "Normal", "about": "As the settings say.", "icon": "lucide:bell", "default": true},
+            {"id": "on_hold", "name": "On Hold", "about": "Waits for something outside.", "icon": "lucide:circle-pause"},
+            {"id": "muted", "name": "Muted", "about": "Never counts.", "icon": "lucide:bell-off"},
+            {"id": "background", "name": "In the Background", "about": "A level that no app knows.", "icon": "lucide:no-such-icon"}
+          ],
+          "switches": [
+            {"id": "starred", "name": "Starred", "about": "A switch that no app knows.", "icon": "lucide:star"},
+            {"id": "shared", "name": "Shared", "about": "Another one."}
+          ]
+        },
+        "settings": {"group": [], "filter": {"state": {"include": ["needs_input", "working"]}}},
+        "sessions": [
+          {"id": "plain", "state": "needs_input", "project": "example/shop", "last_event_at": "2026-12-18T11:56:00.000Z"},
+          {"id": "held-before", "state": "needs_input", "project": "example/shop", "last_event_at": "2026-12-18T11:57:00.000Z", "status": {"kind": "set_aside"}, "attention": {"level": "on_hold", "since": "2026-12-06T12:00:00.000Z", "counts": false, "dimmed": false}},
+          {"id": "held-new", "state": "needs_input", "project": "example/shop", "last_event_at": "2026-12-18T11:58:00.000Z", "attention": {"level": "on_hold", "since": "2026-12-06T12:00:00.000Z", "counts": true, "dimmed": false}},
+          {"id": "muted", "state": "needs_input", "project": "example/shop", "last_event_at": "2026-12-18T11:59:00.000Z", "attention": {"level": "muted", "since": "2026-12-06T12:00:00.000Z", "counts": false, "dimmed": true}},
+          {"id": "working", "state": "working", "project": "example/shop", "last_event_at": "2026-12-18T11:55:00.000Z"}
+        ]
+      },
+      "expected": {
+        "count": 5,
+        "needs_input": 2,
+        "list": ["held-new", "plain", "held-before", "working", "muted"]
+      }
+    },
+    {
+      "name": "the filter by a level",
+      "input": {
+        "now": "2026-12-18T12:00:00.000Z",
+        "attention": {
+          "levels": [
+            {"id": "normal", "name": "Normal", "about": "As the settings say.", "icon": "lucide:bell", "default": true},
+            {"id": "on_hold", "name": "On Hold", "about": "Waits for something outside.", "icon": "lucide:circle-pause"},
+            {"id": "muted", "name": "Muted", "about": "Never counts.", "icon": "lucide:bell-off"},
+            {"id": "background", "name": "In the Background", "about": "A level that no app knows.", "icon": "lucide:no-such-icon"}
+          ],
+          "switches": [
+            {"id": "starred", "name": "Starred", "about": "A switch that no app knows.", "icon": "lucide:star"},
+            {"id": "shared", "name": "Shared", "about": "Another one."}
+          ]
+        },
+        "settings": {"group": [], "filter": {"attention": {"include": ["on_hold"]}}},
+        "sessions": [
+          {"id": "plain", "state": "needs_input", "project": "example/shop", "last_event_at": "2026-12-18T11:56:00.000Z"},
+          {"id": "held-before", "state": "needs_input", "project": "example/shop", "last_event_at": "2026-12-18T11:57:00.000Z", "status": {"kind": "set_aside"}, "attention": {"level": "on_hold", "since": "2026-12-06T12:00:00.000Z", "counts": false, "dimmed": false}},
+          {"id": "held-new", "state": "needs_input", "project": "example/shop", "last_event_at": "2026-12-18T11:58:00.000Z", "attention": {"level": "on_hold", "since": "2026-12-06T12:00:00.000Z", "counts": true, "dimmed": false}},
+          {"id": "muted", "state": "needs_input", "project": "example/shop", "last_event_at": "2026-12-18T11:59:00.000Z", "attention": {"level": "muted", "since": "2026-12-06T12:00:00.000Z", "counts": false, "dimmed": true}},
+          {"id": "working", "state": "working", "project": "example/shop", "last_event_at": "2026-12-18T11:55:00.000Z"}
+        ]
+      },
+      "expected": {
+        "count": 2,
+        "needs_input": 1,
+        "list": ["held-new", "held-before"]
+      }
+    },
+    {
+      "name": "the default level is an empty text in the filter",
+      "why": "A session says nothing of it, so the filter does not need its ID.",
+      "input": {
+        "now": "2026-12-18T12:00:00.000Z",
+        "attention": {
+          "levels": [
+            {"id": "normal", "name": "Normal", "about": "As the settings say.", "icon": "lucide:bell", "default": true},
+            {"id": "on_hold", "name": "On Hold", "about": "Waits for something outside.", "icon": "lucide:circle-pause"},
+            {"id": "muted", "name": "Muted", "about": "Never counts.", "icon": "lucide:bell-off"},
+            {"id": "background", "name": "In the Background", "about": "A level that no app knows.", "icon": "lucide:no-such-icon"}
+          ],
+          "switches": [
+            {"id": "starred", "name": "Starred", "about": "A switch that no app knows.", "icon": "lucide:star"},
+            {"id": "shared", "name": "Shared", "about": "Another one."}
+          ]
+        },
+        "settings": {"group": [], "filter": {"attention": {"include": [""]}}},
+        "sessions": [
+          {"id": "plain", "state": "needs_input", "project": "example/shop", "last_event_at": "2026-12-18T11:56:00.000Z"},
+          {"id": "held-before", "state": "needs_input", "project": "example/shop", "last_event_at": "2026-12-18T11:57:00.000Z", "status": {"kind": "set_aside"}, "attention": {"level": "on_hold", "since": "2026-12-06T12:00:00.000Z", "counts": false, "dimmed": false}},
+          {"id": "held-new", "state": "needs_input", "project": "example/shop", "last_event_at": "2026-12-18T11:58:00.000Z", "attention": {"level": "on_hold", "since": "2026-12-06T12:00:00.000Z", "counts": true, "dimmed": false}},
+          {"id": "muted", "state": "needs_input", "project": "example/shop", "last_event_at": "2026-12-18T11:59:00.000Z", "attention": {"level": "muted", "since": "2026-12-06T12:00:00.000Z", "counts": false, "dimmed": true}},
+          {"id": "working", "state": "working", "project": "example/shop", "last_event_at": "2026-12-18T11:55:00.000Z"}
+        ]
+      },
+      "expected": {
+        "count": 2,
+        "needs_input": 1,
+        "list": ["plain", "working"]
+      }
+    },
+    {
+      "name": "the filter leaves out a level",
+      "input": {
+        "now": "2026-12-18T12:00:00.000Z",
+        "attention": {
+          "levels": [
+            {"id": "normal", "name": "Normal", "about": "As the settings say.", "icon": "lucide:bell", "default": true},
+            {"id": "on_hold", "name": "On Hold", "about": "Waits for something outside.", "icon": "lucide:circle-pause"},
+            {"id": "muted", "name": "Muted", "about": "Never counts.", "icon": "lucide:bell-off"},
+            {"id": "background", "name": "In the Background", "about": "A level that no app knows.", "icon": "lucide:no-such-icon"}
+          ],
+          "switches": [
+            {"id": "starred", "name": "Starred", "about": "A switch that no app knows.", "icon": "lucide:star"},
+            {"id": "shared", "name": "Shared", "about": "Another one."}
+          ]
+        },
+        "settings": {"group": [], "filter": {"attention": {"exclude": ["muted"]}}},
+        "sessions": [
+          {"id": "plain", "state": "needs_input", "project": "example/shop", "last_event_at": "2026-12-18T11:56:00.000Z"},
+          {"id": "held-before", "state": "needs_input", "project": "example/shop", "last_event_at": "2026-12-18T11:57:00.000Z", "status": {"kind": "set_aside"}, "attention": {"level": "on_hold", "since": "2026-12-06T12:00:00.000Z", "counts": false, "dimmed": false}},
+          {"id": "held-new", "state": "needs_input", "project": "example/shop", "last_event_at": "2026-12-18T11:58:00.000Z", "attention": {"level": "on_hold", "since": "2026-12-06T12:00:00.000Z", "counts": true, "dimmed": false}},
+          {"id": "muted", "state": "needs_input", "project": "example/shop", "last_event_at": "2026-12-18T11:59:00.000Z", "attention": {"level": "muted", "since": "2026-12-06T12:00:00.000Z", "counts": false, "dimmed": true}},
+          {"id": "working", "state": "working", "project": "example/shop", "last_event_at": "2026-12-18T11:55:00.000Z"}
+        ]
+      },
+      "expected": {
+        "count": 4,
+        "needs_input": 2,
+        "list": ["held-new", "plain", "held-before", "working"]
+      }
+    },
+    {
+      "name": "the filter by a level that is not in the list",
+      "input": {
+        "now": "2026-12-18T12:00:00.000Z",
+        "attention": {
+          "levels": [
+            {"id": "normal", "name": "Normal", "about": "As the settings say.", "icon": "lucide:bell", "default": true},
+            {"id": "on_hold", "name": "On Hold", "about": "Waits for something outside.", "icon": "lucide:circle-pause"},
+            {"id": "muted", "name": "Muted", "about": "Never counts.", "icon": "lucide:bell-off"},
+            {"id": "background", "name": "In the Background", "about": "A level that no app knows.", "icon": "lucide:no-such-icon"}
+          ],
+          "switches": [
+            {"id": "starred", "name": "Starred", "about": "A switch that no app knows.", "icon": "lucide:star"},
+            {"id": "shared", "name": "Shared", "about": "Another one."}
+          ]
+        },
+        "settings": {"group": [], "filter": {"attention": {"include": ["later"]}}},
+        "sessions": [
+          {"id": "a", "state": "working", "project": "example/shop", "last_event_at": "2026-12-18T11:55:00.000Z", "attention": {"level": "later", "since": "2026-12-06T12:00:00.000Z", "counts": false, "dimmed": false}},
+          {"id": "b", "state": "working", "project": "example/shop", "last_event_at": "2026-12-18T11:56:00.000Z"}
+        ]
+      },
+      "expected": {
+        "count": 1,
+        "needs_input": 0,
+        "list": ["a"]
+      }
+    },
+    {
+      "name": "the filter by a switch",
+      "why": "A session can have several, and one of them is enough.",
+      "input": {
+        "now": "2026-12-18T12:00:00.000Z",
+        "attention": {
+          "levels": [
+            {"id": "normal", "name": "Normal", "about": "As the settings say.", "icon": "lucide:bell", "default": true},
+            {"id": "on_hold", "name": "On Hold", "about": "Waits for something outside.", "icon": "lucide:circle-pause"},
+            {"id": "muted", "name": "Muted", "about": "Never counts.", "icon": "lucide:bell-off"},
+            {"id": "background", "name": "In the Background", "about": "A level that no app knows.", "icon": "lucide:no-such-icon"}
+          ],
+          "switches": [
+            {"id": "starred", "name": "Starred", "about": "A switch that no app knows.", "icon": "lucide:star"},
+            {"id": "shared", "name": "Shared", "about": "Another one."}
+          ]
+        },
+        "settings": {"group": [], "filter": {"switches": {"include": ["starred"]}}},
+        "sessions": [
+          {"id": "a", "state": "working", "project": "example/shop", "last_event_at": "2026-12-18T11:57:00.000Z", "switches": ["starred"]},
+          {"id": "b", "state": "working", "project": "example/shop", "last_event_at": "2026-12-18T11:58:00.000Z"},
+          {"id": "c", "state": "working", "project": "example/shop", "last_event_at": "2026-12-18T11:59:00.000Z", "switches": ["shared", "starred"]},
+          {"id": "d", "state": "working", "project": "example/shop", "last_event_at": "2026-12-18T11:56:00.000Z", "switches": ["shared"]}
+        ]
+      },
+      "expected": {
+        "count": 2,
+        "needs_input": 0,
+        "list": ["c", "a"]
+      }
+    },
+    {
+      "name": "the filter leaves out a switch",
+      "input": {
+        "now": "2026-12-18T12:00:00.000Z",
+        "attention": {
+          "levels": [
+            {"id": "normal", "name": "Normal", "about": "As the settings say.", "icon": "lucide:bell", "default": true},
+            {"id": "on_hold", "name": "On Hold", "about": "Waits for something outside.", "icon": "lucide:circle-pause"},
+            {"id": "muted", "name": "Muted", "about": "Never counts.", "icon": "lucide:bell-off"},
+            {"id": "background", "name": "In the Background", "about": "A level that no app knows.", "icon": "lucide:no-such-icon"}
+          ],
+          "switches": [
+            {"id": "starred", "name": "Starred", "about": "A switch that no app knows.", "icon": "lucide:star"},
+            {"id": "shared", "name": "Shared", "about": "Another one."}
+          ]
+        },
+        "settings": {"group": [], "filter": {"switches": {"exclude": ["starred"]}}},
+        "sessions": [
+          {"id": "a", "state": "working", "project": "example/shop", "last_event_at": "2026-12-18T11:57:00.000Z", "switches": ["starred"]},
+          {"id": "b", "state": "working", "project": "example/shop", "last_event_at": "2026-12-18T11:58:00.000Z"},
+          {"id": "c", "state": "working", "project": "example/shop", "last_event_at": "2026-12-18T11:59:00.000Z", "switches": ["shared", "starred"]},
+          {"id": "d", "state": "working", "project": "example/shop", "last_event_at": "2026-12-18T11:56:00.000Z", "switches": ["shared"]}
+        ]
+      },
+      "expected": {
+        "count": 2,
+        "needs_input": 0,
+        "list": ["b", "d"]
+      }
+    },
+    {
+      "name": "by status: what is out of the way has a group of its own",
+      "why": "A level is out of the way when its session is dimmed and does not count, whatever its name is. One on hold stays with its status, and so does a dimmed one whose question counts.",
+      "input": {
+        "now": "2026-12-18T12:00:00.000Z",
+        "attention": {
+          "levels": [
+            {"id": "normal", "name": "Normal", "about": "As the settings say.", "icon": "lucide:bell", "default": true},
+            {"id": "on_hold", "name": "On Hold", "about": "Waits for something outside.", "icon": "lucide:circle-pause"},
+            {"id": "muted", "name": "Muted", "about": "Never counts.", "icon": "lucide:bell-off"},
+            {"id": "background", "name": "In the Background", "about": "A level that no app knows.", "icon": "lucide:no-such-icon"}
+          ],
+          "switches": [
+            {"id": "starred", "name": "Starred", "about": "A switch that no app knows.", "icon": "lucide:star"},
+            {"id": "shared", "name": "Shared", "about": "Another one."}
+          ]
+        },
+        "settings": {"group": ["status"]},
+        "sessions": [
+          {"id": "asks", "state": "needs_input", "project": "example/shop", "last_event_at": "2026-12-18T11:59:00.000Z"},
+          {"id": "aside", "state": "needs_input", "project": "example/shop", "last_event_at": "2026-12-18T11:58:00.000Z", "status": {"kind": "set_aside"}},
+          {"id": "held", "state": "needs_input", "project": "example/shop", "last_event_at": "2026-12-18T11:57:00.000Z", "status": {"kind": "set_aside"}, "attention": {"level": "on_hold", "since": "2026-12-06T12:00:00.000Z", "counts": false, "dimmed": false}},
+          {"id": "muted-asks", "state": "needs_input", "project": "example/shop", "last_event_at": "2026-12-18T11:56:00.000Z", "attention": {"level": "muted", "since": "2026-12-06T12:00:00.000Z", "counts": false, "dimmed": true}},
+          {"id": "muted-idle", "state": "idle", "project": "example/shop", "last_event_at": "2026-12-18T11:55:00.000Z", "attention": {"level": "muted", "since": "2026-12-06T12:00:00.000Z", "counts": false, "dimmed": true}},
+          {"id": "held-working", "state": "working", "project": "example/shop", "last_event_at": "2026-12-18T11:54:00.000Z", "attention": {"level": "on_hold", "since": "2026-12-06T12:00:00.000Z", "counts": false, "dimmed": false}},
+          {"id": "merged", "state": "idle", "project": "example/shop", "last_event_at": "2026-12-18T11:53:00.000Z", "status": {"kind": "merged"}},
+          {"id": "dimmed-counts", "state": "needs_input", "project": "example/shop", "last_event_at": "2026-12-18T11:52:00.000Z", "attention": {"level": "background", "since": "2026-12-06T12:00:00.000Z", "counts": true, "dimmed": true}}
+        ]
+      },
+      "expected": {
+        "count": 8,
+        "needs_input": 2,
+        "list": [
+          {"group": "status", "value": "needs_you", "label": "Needs you", "path": "status=needs_you", "count": 2, "needs_input": 2, "list": ["asks", "dimmed-counts"]},
+          {"group": "status", "value": "set_aside", "label": "Set aside", "path": "status=set_aside", "count": 2, "list": ["aside", "held"]},
+          {"group": "status", "value": "attention:muted", "label": "Muted", "path": "status=attention%3Amuted", "count": 2, "list": ["muted-asks", "muted-idle"]},
+          {"group": "status", "value": "merged", "label": "Merged", "path": "status=merged", "count": 1, "list": ["merged"]},
+          {"group": "status", "value": "working", "label": "Working", "path": "status=working", "count": 1, "list": ["held-working"]}
+        ]
+      }
+    },
+    {
+      "name": "by status: each such level has its own group, also one that is not in the list",
+      "why": "Several go by their names. The ID stands for a name that the collector did not give.",
+      "input": {
+        "now": "2026-12-18T12:00:00.000Z",
+        "attention": {
+          "levels": [
+            {"id": "normal", "name": "Normal", "about": "As the settings say.", "icon": "lucide:bell", "default": true},
+            {"id": "on_hold", "name": "On Hold", "about": "Waits for something outside.", "icon": "lucide:circle-pause"},
+            {"id": "muted", "name": "Muted", "about": "Never counts.", "icon": "lucide:bell-off"},
+            {"id": "background", "name": "In the Background", "about": "A level that no app knows.", "icon": "lucide:no-such-icon"}
+          ],
+          "switches": [
+            {"id": "starred", "name": "Starred", "about": "A switch that no app knows.", "icon": "lucide:star"},
+            {"id": "shared", "name": "Shared", "about": "Another one."}
+          ]
+        },
+        "settings": {"group": ["status"]},
+        "sessions": [
+          {"id": "a", "state": "idle", "project": "example/shop", "last_event_at": "2026-12-18T11:59:00.000Z", "attention": {"level": "later_on", "since": "2026-12-06T12:00:00.000Z", "counts": false, "dimmed": true}},
+          {"id": "b", "state": "working", "project": "example/shop", "last_event_at": "2026-12-18T11:58:00.000Z", "attention": {"level": "muted", "since": "2026-12-06T12:00:00.000Z", "counts": false, "dimmed": true}},
+          {"id": "c", "state": "idle", "project": "example/shop", "last_event_at": "2026-12-18T11:57:00.000Z"}
+        ]
+      },
+      "expected": {
+        "count": 3,
+        "needs_input": 0,
+        "list": [
+          {"group": "status", "value": "attention:later_on", "label": "Later on", "path": "status=attention%3Alater_on", "count": 1, "list": ["a"]},
+          {"group": "status", "value": "attention:muted", "label": "Muted", "path": "status=attention%3Amuted", "count": 1, "list": ["b"]},
+          {"group": "status", "value": "idle", "label": "Idle", "path": "status=idle", "count": 1, "list": ["c"]}
+        ]
+      }
+    },
+    {
+      "name": "by attention, in the order of the list",
+      "why": "One that is not in the list is last.",
+      "input": {
+        "now": "2026-12-18T12:00:00.000Z",
+        "attention": {
+          "levels": [
+            {"id": "normal", "name": "Normal", "about": "As the settings say.", "icon": "lucide:bell", "default": true},
+            {"id": "on_hold", "name": "On Hold", "about": "Waits for something outside.", "icon": "lucide:circle-pause"},
+            {"id": "muted", "name": "Muted", "about": "Never counts.", "icon": "lucide:bell-off"},
+            {"id": "background", "name": "In the Background", "about": "A level that no app knows.", "icon": "lucide:no-such-icon"}
+          ],
+          "switches": [
+            {"id": "starred", "name": "Starred", "about": "A switch that no app knows.", "icon": "lucide:star"},
+            {"id": "shared", "name": "Shared", "about": "Another one."}
+          ]
+        },
+        "settings": {"group": ["attention"]},
+        "sessions": [
+          {"id": "a", "state": "working", "project": "example/shop", "last_event_at": "2026-12-18T11:59:00.000Z", "attention": {"level": "background", "since": "2026-12-06T12:00:00.000Z", "counts": false, "dimmed": false}},
+          {"id": "b", "state": "needs_input", "project": "example/shop", "last_event_at": "2026-12-18T11:58:00.000Z", "attention": {"level": "muted", "since": "2026-12-06T12:00:00.000Z", "counts": false, "dimmed": true}},
+          {"id": "c", "state": "needs_input", "project": "example/shop", "last_event_at": "2026-12-18T11:57:00.000Z", "attention": {"level": "on_hold", "since": "2026-12-06T12:00:00.000Z", "counts": true, "dimmed": false}},
+          {"id": "d", "state": "working", "project": "example/shop", "last_event_at": "2026-12-18T11:56:00.000Z"},
+          {"id": "e", "state": "working", "project": "example/shop", "last_event_at": "2026-12-18T11:55:00.000Z", "attention": {"level": "later", "since": "2026-12-06T12:00:00.000Z", "counts": false, "dimmed": false}},
+          {"id": "f", "state": "working", "project": "example/shop", "last_event_at": "2026-12-18T11:54:00.000Z"}
+        ]
+      },
+      "expected": {
+        "count": 6,
+        "needs_input": 1,
+        "list": [
+          {"group": "attention", "value": "", "label": "Normal", "path": "attention=", "count": 2, "list": ["d", "f"]},
+          {"group": "attention", "value": "on_hold", "label": "On Hold", "path": "attention=on_hold", "count": 1, "needs_input": 1, "list": ["c"]},
+          {"group": "attention", "value": "muted", "label": "Muted", "path": "attention=muted", "count": 1, "list": ["b"]},
+          {"group": "attention", "value": "background", "label": "In the Background", "path": "attention=background", "count": 1, "list": ["a"]},
+          {"group": "attention", "value": "later", "label": "Later", "path": "attention=later", "count": 1, "list": ["e"]}
+        ]
+      }
+    },
+    {
+      "name": "by attention with a collector that has no levels",
+      "input": {
+        "now": "2026-12-18T12:00:00.000Z",
+        "settings": {"group": ["attention"]},
+        "sessions": [
+          {"id": "a", "state": "working", "project": "example/shop", "last_event_at": "2026-12-18T11:59:00.000Z"}
+        ]
+      },
+      "expected": {
+        "count": 1,
+        "needs_input": 0,
+        "list": [
+          {"group": "attention", "value": "", "label": "(no level)", "path": "attention=", "count": 1, "list": ["a"]}
+        ]
+      }
+    },
+    {
+      "name": "a group counts only what counts",
+      "input": {
+        "now": "2026-12-18T12:00:00.000Z",
+        "attention": {
+          "levels": [
+            {"id": "normal", "name": "Normal", "about": "As the settings say.", "icon": "lucide:bell", "default": true},
+            {"id": "on_hold", "name": "On Hold", "about": "Waits for something outside.", "icon": "lucide:circle-pause"},
+            {"id": "muted", "name": "Muted", "about": "Never counts.", "icon": "lucide:bell-off"},
+            {"id": "background", "name": "In the Background", "about": "A level that no app knows.", "icon": "lucide:no-such-icon"}
+          ],
+          "switches": [
+            {"id": "starred", "name": "Starred", "about": "A switch that no app knows.", "icon": "lucide:star"},
+            {"id": "shared", "name": "Shared", "about": "Another one."}
+          ]
+        },
+        "settings": {},
+        "sessions": [
+          {"id": "a", "state": "needs_input", "project": "example/shop", "last_event_at": "2026-12-18T11:59:00.000Z"},
+          {"id": "b", "state": "needs_input", "project": "example/shop", "last_event_at": "2026-12-18T11:58:00.000Z", "status": {"kind": "set_aside"}, "attention": {"level": "on_hold", "since": "2026-12-06T12:00:00.000Z", "counts": false, "dimmed": false}},
+          {"id": "c", "state": "needs_input", "project": "example/shop", "last_event_at": "2026-12-18T11:57:00.000Z", "attention": {"level": "muted", "since": "2026-12-06T12:00:00.000Z", "counts": false, "dimmed": true}},
+          {"id": "d", "state": "working", "project": "example/shop", "last_event_at": "2026-12-18T11:56:00.000Z", "stuck": true, "attention": {"level": "muted", "since": "2026-12-06T12:00:00.000Z", "counts": false, "dimmed": true}},
+          {"id": "e", "state": "working", "project": "example/shop", "last_event_at": "2026-12-18T11:55:00.000Z", "stuck": true, "attention": {"level": "on_hold", "since": "2026-12-06T12:00:00.000Z", "counts": false, "dimmed": false}},
+          {"id": "f", "state": "working", "project": "example/shop", "last_event_at": "2026-12-18T11:54:00.000Z", "stuck": true}
+        ]
+      },
+      "expected": {
+        "count": 6,
+        "needs_input": 1,
+        "list": [
+          {"group": "project", "value": "example/shop", "label": "example/shop", "path": "project=example%2Fshop", "count": 6, "needs_input": 1, "stuck": 1, "list": ["a", "b", "e", "f", "c", "d"]}
+        ]
+      }
+    },
+    {
+      "name": "what is out of the way comes after the active ones, and before the ended ones",
+      "input": {
+        "now": "2026-12-18T12:00:00.000Z",
+        "attention": {
+          "levels": [
+            {"id": "normal", "name": "Normal", "about": "As the settings say.", "icon": "lucide:bell", "default": true},
+            {"id": "on_hold", "name": "On Hold", "about": "Waits for something outside.", "icon": "lucide:circle-pause"},
+            {"id": "muted", "name": "Muted", "about": "Never counts.", "icon": "lucide:bell-off"},
+            {"id": "background", "name": "In the Background", "about": "A level that no app knows.", "icon": "lucide:no-such-icon"}
+          ],
+          "switches": [
+            {"id": "starred", "name": "Starred", "about": "A switch that no app knows.", "icon": "lucide:star"},
+            {"id": "shared", "name": "Shared", "about": "Another one."}
+          ]
+        },
+        "settings": {"group": []},
+        "sessions": [
+          {"id": "muted", "state": "working", "project": "example/shop", "last_event_at": "2026-12-18T11:59:00.000Z", "attention": {"level": "muted", "since": "2026-12-06T12:00:00.000Z", "counts": false, "dimmed": true}},
+          {"id": "ended", "state": "ended", "project": "example/shop", "last_event_at": "2026-12-18T11:58:00.000Z"},
+          {"id": "idle", "state": "idle", "project": "example/shop", "last_event_at": "2026-12-18T11:57:00.000Z"},
+          {"id": "muted-ended", "state": "ended", "project": "example/shop", "last_event_at": "2026-12-18T12:00:00.000Z", "attention": {"level": "muted", "since": "2026-12-06T12:00:00.000Z", "counts": false, "dimmed": true}},
+          {"id": "held", "state": "working", "project": "example/shop", "last_event_at": "2026-12-18T11:56:00.000Z", "attention": {"level": "on_hold", "since": "2026-12-06T12:00:00.000Z", "counts": false, "dimmed": false}},
+          {"id": "asks", "state": "needs_input", "project": "example/shop", "last_event_at": "2026-12-18T11:55:00.000Z"}
+        ]
+      },
+      "expected": {
+        "count": 6,
+        "needs_input": 1,
+        "list": ["asks", "idle", "held", "muted", "ended", "muted-ended"]
+      }
+    },
+    {
+      "name": "also in an order that does not begin with what needs input",
+      "why": "There an ended session has its place by its title, before what is out of the way.",
+      "input": {
+        "now": "2026-12-18T12:00:00.000Z",
+        "attention": {
+          "levels": [
+            {"id": "normal", "name": "Normal", "about": "As the settings say.", "icon": "lucide:bell", "default": true},
+            {"id": "on_hold", "name": "On Hold", "about": "Waits for something outside.", "icon": "lucide:circle-pause"},
+            {"id": "muted", "name": "Muted", "about": "Never counts.", "icon": "lucide:bell-off"},
+            {"id": "background", "name": "In the Background", "about": "A level that no app knows.", "icon": "lucide:no-such-icon"}
+          ],
+          "switches": [
+            {"id": "starred", "name": "Starred", "about": "A switch that no app knows.", "icon": "lucide:star"},
+            {"id": "shared", "name": "Shared", "about": "Another one."}
+          ]
+        },
+        "settings": {"group": [], "order": "title", "needs_input_first": false},
+        "sessions": [
+          {"id": "a", "state": "working", "project": "example/shop", "last_event_at": "2026-12-18T11:59:00.000Z", "title": "Alpha", "attention": {"level": "muted", "since": "2026-12-06T12:00:00.000Z", "counts": false, "dimmed": true}},
+          {"id": "b", "state": "working", "project": "example/shop", "last_event_at": "2026-12-18T11:58:00.000Z", "title": "Beta"},
+          {"id": "c", "state": "needs_input", "project": "example/shop", "last_event_at": "2026-12-18T11:57:00.000Z", "title": "Gamma", "attention": {"level": "muted", "since": "2026-12-06T12:00:00.000Z", "counts": false, "dimmed": true}},
+          {"id": "d", "state": "ended", "project": "example/shop", "last_event_at": "2026-12-18T11:56:00.000Z", "title": "Delta"}
+        ]
+      },
+      "expected": {
+        "count": 4,
+        "needs_input": 0,
+        "list": ["b", "d", "a", "c"]
+      }
+    },
+    {
+      "name": "also in a reversed order",
+      "input": {
+        "now": "2026-12-18T12:00:00.000Z",
+        "attention": {
+          "levels": [
+            {"id": "normal", "name": "Normal", "about": "As the settings say.", "icon": "lucide:bell", "default": true},
+            {"id": "on_hold", "name": "On Hold", "about": "Waits for something outside.", "icon": "lucide:circle-pause"},
+            {"id": "muted", "name": "Muted", "about": "Never counts.", "icon": "lucide:bell-off"},
+            {"id": "background", "name": "In the Background", "about": "A level that no app knows.", "icon": "lucide:no-such-icon"}
+          ],
+          "switches": [
+            {"id": "starred", "name": "Starred", "about": "A switch that no app knows.", "icon": "lucide:star"},
+            {"id": "shared", "name": "Shared", "about": "Another one."}
+          ]
+        },
+        "settings": {"group": [], "order": "title", "needs_input_first": false, "reversed": true},
+        "sessions": [
+          {"id": "a", "state": "working", "project": "example/shop", "last_event_at": "2026-12-18T11:59:00.000Z", "title": "Alpha", "attention": {"level": "muted", "since": "2026-12-06T12:00:00.000Z", "counts": false, "dimmed": true}},
+          {"id": "b", "state": "working", "project": "example/shop", "last_event_at": "2026-12-18T11:58:00.000Z", "title": "Beta"},
+          {"id": "c", "state": "needs_input", "project": "example/shop", "last_event_at": "2026-12-18T11:57:00.000Z", "title": "Gamma", "attention": {"level": "muted", "since": "2026-12-06T12:00:00.000Z", "counts": false, "dimmed": true}},
+          {"id": "d", "state": "ended", "project": "example/shop", "last_event_at": "2026-12-18T11:56:00.000Z", "title": "Delta"}
+        ]
+      },
+      "expected": {
+        "count": 4,
+        "needs_input": 0,
+        "list": ["d", "b", "c", "a"]
+      }
+    }
+  ]
+}

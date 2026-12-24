@@ -70,6 +70,8 @@ FilterForm::FilterForm(const CollectorData &collector, const SessionFilter &filt
         statuses.append({toText(kind), texts::status(kind), colourOf(kind), Symbol::Square});
     addField(tr("Work status"), u"filterStatus"_s, statuses, &SessionFilter::status);
 
+    addAttention(collector.attention());
+
     QList<Value> categories;
     for (const Category &category : collector.categories().categories)
         categories.append({category.name, category.name, QColor(category.colour)});
@@ -106,8 +108,31 @@ bool FilterForm::has(SessionFilter::Field SessionFilter::*member) const
 {
     if (m_only)
         return member == filterFieldOf(*m_only);
-    const bool isState = member == &SessionFilter::state || member == &SessionFilter::status;
+    const bool isState = member == &SessionFilter::state || member == &SessionFilter::status ||
+                         member == &SessionFilter::attention || member == &SessionFilter::switches;
     return m_part == Part::All || isState == (m_part == Part::State);
+}
+
+// What there is to choose is the collector's to say. Without any, as with an older one, a field
+// shows only while the filter has it.
+void FilterForm::addAttention(const AttentionChoices &choices)
+{
+    QList<Value> levels;
+    for (const AttentionChoice &level : choices.levels) {
+        const QString id = level.isDefault ? QString() : level.id;
+        levels.append({id, texts::level(choices, id), {}});
+    }
+    if (!levels.isEmpty() || !m_filter.attention.isEmpty()) {
+        addField(tr("Attention"), u"filterAttention"_s, levels, &SessionFilter::attention,
+                 [&choices](const QString &id) { return texts::level(choices, id); });
+    }
+    QList<Value> switches;
+    for (const AttentionChoice &one : choices.switches)
+        switches.append({one.id, texts::switchName(choices, one.id), {}});
+    if (!switches.isEmpty() || !m_filter.switches.isEmpty()) {
+        addField(tr("Marked as"), u"filterSwitches"_s, switches, &SessionFilter::switches,
+                 [&choices](const QString &id) { return texts::switchName(choices, id); });
+    }
 }
 
 void FilterForm::addAge()
@@ -131,7 +156,8 @@ void FilterForm::addAge()
 }
 
 void FilterForm::addField(const QString &name, const QString &objectName, QList<Value> values,
-                          SessionFilter::Field SessionFilter::*member)
+                          SessionFilter::Field SessionFilter::*member,
+                          const std::function<QString(const QString &)> &nameOf)
 {
     if (!has(member))
         return;
@@ -145,7 +171,7 @@ void FilterForm::addField(const QString &name, const QString &objectName, QList<
     for (const QString &value : field.include + field.exclude) {
         if (std::ranges::none_of(values,
                                  [&](const Value &other) { return isSame(other.value, value); }))
-            values.append({value, value, {}});
+            values.append({value, nameOf ? nameOf(value) : value, {}});
     }
     auto *box = new QWidget(this);
     box->setObjectName(objectName);

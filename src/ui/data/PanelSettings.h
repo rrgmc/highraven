@@ -14,10 +14,10 @@ namespace highraven
 QJsonObject filterToJson(const SessionFilter &filter, const QJsonObject &stored);
 
 // How the session list can be grouped, in the order in which the levels are offered.
-enum class GroupLevel { Category, Project, Machine, Account, Status, State, Agent };
+enum class GroupLevel { Category, Project, Machine, Account, Status, State, Attention, Agent };
 inline constexpr GroupLevel kGroupLevels[] = {
-    GroupLevel::Category, GroupLevel::Project, GroupLevel::Machine, GroupLevel::Account,
-    GroupLevel::Status,   GroupLevel::State,   GroupLevel::Agent};
+    GroupLevel::Category, GroupLevel::Project, GroupLevel::Machine,   GroupLevel::Account,
+    GroupLevel::Status,   GroupLevel::State,   GroupLevel::Attention, GroupLevel::Agent};
 QString toText(GroupLevel level); // "category", as it is saved
 QString nameOf(GroupLevel level); // translated
 // The field of a filter for the same thing.

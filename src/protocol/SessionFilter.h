@@ -17,7 +17,8 @@ namespace highraven
 //  "max_age_seconds": 86400}
 //
 // A session that I set aside is not one of those that need me: a filter that asks for nothing else
-// leaves it out. One that asks for others too still has it.
+// leaves it out. One that asks for others too still has it. The same goes for one whose level
+// leaves out what it waits for (Session::isLeftOut()).
 struct SessionFilter {
     // The values of one field are alternatives. An exclusion always wins.
     struct Field {
@@ -37,6 +38,11 @@ struct SessionFilter {
     Field account;
     Field category; // by name, whatever its case; "" is Uncategorized
     Field agent;
+    Field attention; // the ID of its level; "" is the default one
+    // The IDs of what is turned on. A session can have several: one that it has is enough for each
+    // of the two lists. narrowedBy() takes them as one value, so two filters that ask for
+    // different ones let in nothing.
+    Field switches;
     std::chrono::seconds maxAge{0}; // since the session's last event; 0 for any age
 
     bool isEmpty() const { return *this == SessionFilter(); }

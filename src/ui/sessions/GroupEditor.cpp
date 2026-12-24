@@ -11,8 +11,10 @@
 namespace highraven
 {
 
-GroupEditor::GroupEditor(const QList<GroupLevel> &group, QWidget *parent)
-    : QWidget(parent), m_group(group)
+GroupEditor::GroupEditor(const QList<GroupLevel> &group, bool hasAttention, QWidget *parent)
+    : QWidget(parent),
+      m_group(group),
+      m_hasAttention(hasAttention || group.contains(GroupLevel::Attention))
 {
     auto *flow = new FlowLayout(this, 6);
     for (int level = 0; level < int(std::size(kGroupLevels)); ++level) {
@@ -41,7 +43,7 @@ void GroupEditor::show()
         box->addItem(level == 0 ? tr("No groups") : tr("No subgroups"), -1);
         for (const GroupLevel offered : kGroupLevels) {
             const auto outer = m_group.first(std::min<qsizetype>(level, m_group.size()));
-            if (outer.contains(offered))
+            if (outer.contains(offered) || (offered == GroupLevel::Attention && !m_hasAttention))
                 continue;
             box->addItem(level == 0 ? nameOf(offered) : tr("then %1").arg(nameOf(offered)),
                          int(offered));

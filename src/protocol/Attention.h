@@ -6,6 +6,8 @@
 #include <QList>
 #include <QString>
 
+#include <optional>
+
 namespace highraven
 {
 
@@ -46,6 +48,15 @@ struct AttentionChoice {
 struct AttentionChoices {
     QList<AttentionChoice> levels;
     QList<AttentionChoice> switches;
+
+    // None from a collector that is too old to have levels.
+    bool isEmpty() const { return levels.isEmpty() && switches.isEmpty(); }
+    // Where the level of `attention` is in the list: the default one for a session without. -1 for
+    // one that is not in it.
+    qsizetype indexOf(const std::optional<SessionAttention> &attention) const;
+    // Null for one that is not in the list, such as before it is loaded.
+    const AttentionChoice *levelOf(const std::optional<SessionAttention> &attention) const;
+    const AttentionChoice *switchOf(const QString &id) const;
 
     QJsonObject toJson() const;
     static AttentionChoices fromJson(const QJsonObject &json);

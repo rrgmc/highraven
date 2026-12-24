@@ -25,7 +25,8 @@ private struct Root: View {
             parts: model.parts,
             actions: ShellActions(
                 collectors: { model.sheet = .collectors }, pair: { model.sheet = .pair }, scan: { model.sheet = .scan },
-                show: { model.collectors.show($0) }, collectorName: { model.collectors.state[$0]?.name }
+                show: { model.collectors.show($0) }, collectorName: { model.collectors.state[$0]?.name },
+                pause: { model.pause($0) }
             )
         )
         .sheet(item: $model.sheet, onDismiss: model.sheetClosed) { PairingSheet(model: model, start: $0) }
