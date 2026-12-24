@@ -522,6 +522,16 @@ These need the real iPad, unlocked and on the network of a collector. Each belon
 
 Browse, board, and moving between the layouts as the window changes, as V4 settled them, in the emulator.
 
+The two apps were compared on 2026-12-24, from their code. These layouts, with what belongs to them, are all that the iPad has and Android lacks. Suggested order, not decided yet:
+
+1. **Browse.** Today the details of a session replace the whole screen (`Over.Session` in `ui/App.kt`). Here they have to stand beside the list, which the board needs too. Views can then be dragged to another place in the first column, as on the iPad. Until then their menu moves them.
+2. **Board,** with **Keep the screen on**. `KeepScreenOn` in `ui/Parts.kt` already does this while pairing and scanning.
+
+Still open:
+
+- **The width from which browse shows.** [Screens](#screens) says 600 dp, but on iOS two columns needed 735 points. Try a phone held sideways, which can be wider than either and has little height.
+- **Whether the phone's layout gets Keep the screen on too,** for a phone on a stand. The iPad has it only on the board.
+
 ## Not in the first version
 
 - A web page.
