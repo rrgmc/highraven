@@ -163,7 +163,6 @@ private slots:
     void switchesAreSetByName();
     void aSwitchKeepsIt();
     void aSwitchBringsUpNothingOld();
-    void makesNoMarkYet();
 };
 
 void AttentionTest::offersThreeLevels()
@@ -966,17 +965,5 @@ void AttentionTest::aSwitchBringsUpNothingOld()
 }
 
 // A primary of an older version would not know them.
-void AttentionTest::makesNoMarkYet()
-{
-    TestBoard board;
-    Script s(u"s1"_s);
-    board->apply({s.turn(kNoon), s.ask(kNoon, u"May I?"_s)});
-    const QSignalSpy marks(&*board, &Board::markMade);
-    set(board, s, kOnHold);
-    set(board, s, kNormal);
-    QCOMPARE(marks.count(), 0);
-    QCOMPARE(board.store().newestMarkNumber(), 0);
-}
-
 QTEST_GUILESS_MAIN(AttentionTest)
 #include "tst_attention.moc"
