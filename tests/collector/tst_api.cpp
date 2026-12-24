@@ -85,6 +85,8 @@ private slots:
     void refusesOddClaims();
     void asksNobodyWhenAllShowThem();
     void claimsSayWhetherPhonesGetIt();
+    void takesWhatWasHandled();
+    void aHandledNoticeIsNotClaimed();
     void givesWhatTheForgesSay();
     void givesTheStatusAfterWork();
     void changesTheTokens();
@@ -1624,6 +1626,7 @@ const QMap<QString, int> &whoMayAsk()
         {u"GET /stream"_s, Watcher | Ui | Owner | Secondary | Viewer},
         {u"PUT /following"_s, Ui | Owner | Viewer},
         {u"GET /notices"_s, Watcher | Ui | Owner},
+        {u"POST /notices/handled"_s, Ui | Owner | Viewer},
         {u"POST /notices/{id}/claim"_s, Watcher | Ui},
         {u"GET /activity"_s, Ui | Owner | Viewer},
         {u"GET /hours"_s, Ui | Owner | Viewer},
@@ -1981,6 +1984,63 @@ void ApiTest::treatsAViewerAsAnotherComputer()
     // Removed counts more than moved.
     QVERIFY(server.machines.remove(2));
     QCOMPARE(ask(server, "GET", u"/sessions"_s, kViewerToken, {}).error, u"removed"_s);
+}
+
+// docs/protocol.md, "Handling a notice".
+void ApiTest::takesWhatWasHandled()
+{
+    TestServer server;
+    server.machines.add(viewer(u"phone"_s, kViewerToken));
+    QList<qint64> ids;
+    for (const QString &session : {u"claude:a"_s, u"claude:b"_s, u"claude:a"_s, u"claude:c"_s}) {
+        Notice notice = question();
+        notice.sessionId = session;
+        ids.append(server.board->addNotice(notice).id);
+    }
+    QSignalSpy handled(&*server.board, &Board::noticesHandled);
+    const auto post = [&server](const QJsonObject &body) {
+        return server.send("POST", u"/notices/handled"_s, body).status;
+    };
+    QCOMPARE(post({{"notices"_L1, QJsonArray{ids[1]}}}), 204);
+    QCOMPARE(handled.takeFirst().first().value<QList<qint64>>(), QList<qint64>{ids[1]});
+    // The phone, with a session that was opened there.
+    QCOMPARE(ask(server, "POST", u"/notices/handled"_s, kViewerToken, R"({"session": "claude:a"})")
+                 .status,
+             204);
+    QCOMPARE(handled.takeFirst().first().value<QList<qint64>>(), (QList<qint64>{ids[0], ids[2]}));
+    // What is handled, or gone, changes nothing.
+    QCOMPARE(post({{"notices"_L1, QJsonArray{ids[1], 999}}}), 204);
+    QCOMPARE(post({{"session"_L1, "claude:unknown"_L1}}), 204);
+    QCOMPARE(handled.count(), 0);
+    // Nobody gets them any more, and the newest ID stays.
+    const QJsonObject left = server.get(u"/notices"_s).json;
+    QCOMPARE(left["notices"_L1].toArray().size(), 1);
+    QCOMPARE(left["notices"_L1][0]["id"_L1].toInteger(), ids[3]);
+    QCOMPARE(left["newest"_L1].toInteger(), ids[3]);
+
+    for (const QJsonObject &wrong :
+         {QJsonObject{}, QJsonObject{{"notices"_L1, 1}},
+          QJsonObject{{"notices"_L1, QJsonArray{"one"_L1}}},
+          QJsonObject{{"notices"_L1, QJsonArray{0}}}, QJsonObject{{"session"_L1, 1}},
+          QJsonObject{{"session"_L1, ""_L1}},
+          QJsonObject{{"session"_L1, "claude:c"_L1}, {"notices"_L1, QJsonArray{ids[3]}}}})
+        QCOMPARE(post(wrong), 400);
+    QJsonArray many;
+    for (int id = 1; id <= 201; ++id)
+        many.append(id);
+    QCOMPARE(post({{"notices"_L1, many}}), 400);
+    QCOMPARE(handled.count(), 0);
+}
+
+// I have tapped it on the phone while the computers were still asking which of them shows it.
+void ApiTest::aHandledNoticeIsNotClaimed()
+{
+    TestServer server;
+    const qint64 id = server.board->addNotice(question()).id;
+    QVERIFY(server.send("POST", claimPath(id), {{"idle_ms"_L1, 0}}).json.contains("wait_ms"_L1));
+    server.board->handleNotices({id});
+    QCOMPARE(server.send("POST", claimPath(id), {{"idle_ms"_L1, 0}}).json,
+             (QJsonObject{{"show"_L1, false}}));
 }
 
 namespace

@@ -36,7 +36,6 @@ class NoticeService : Service() {
         override fun onReceive(context: Context, intent: Intent) {
             when {
                 intent.action == DevicePower.WAKE -> watch?.woken()
-                intent.action == SystemNotices.GONE -> notices.system.lookAgain()
                 // The user turned the notifications off in the system's settings, so nobody would see any.
                 !notices.system.mayShow() -> stopSelf()
                 // Somebody is here, and the device is awake anyway.
@@ -77,10 +76,7 @@ class NoticeService : Service() {
 
     private fun start() {
         // Not ACTION_USER_PRESENT, which comes from the system's UI: only an exported receiver gets it.
-        val filter = IntentFilter(DevicePower.WAKE).apply {
-            addAction(Intent.ACTION_SCREEN_ON)
-            addAction(SystemNotices.GONE)
-        }
+        val filter = IntentFilter(DevicePower.WAKE).apply { addAction(Intent.ACTION_SCREEN_ON) }
         registerReceiver(signals, filter, RECEIVER_NOT_EXPORTED)
         val watch = notices.newWatch(DevicePower(this)).also { this.watch = it }
         scope.launch {

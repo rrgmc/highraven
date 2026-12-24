@@ -7,6 +7,7 @@ NoticePresenter::NoticePresenter(std::unique_ptr<Notifier> notifier, QObject *pa
     : QObject(parent), m_notifier(std::move(notifier))
 {
     m_notifier->setClicked([this](const QString &session) { emit clicked(session); });
+    m_notifier->setDismissed([this](const QString &name) { emit dismissed(name); });
     m_worker.moveToThread(&m_thread);
     m_thread.start();
     look();

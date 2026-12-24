@@ -103,6 +103,7 @@ fun App(app: HighRaven, link: String?, onLinkTaken: () -> Unit, target: SessionT
         look.reset()
         opened = target
         over = Over.Session
+        app.notices.opened(target)
     }
     val shownTarget = opened.takeIf { over == Over.Session }
     LaunchedEffect(shownTarget) { if (shownTarget != null) app.session.open(shownTarget) else app.session.close() }
@@ -162,8 +163,10 @@ fun App(app: HighRaven, link: String?, onLinkTaken: () -> Unit, target: SessionT
         },
         onAllow = { over = Over.Network },
         onOpen = {
-            opened = SessionTarget(it.id, board.collector?.fingerprint?.text)
+            val session = SessionTarget(it.id, board.collector?.fingerprint?.text)
+            opened = session
             over = Over.Session
+            app.notices.opened(session)
         },
         onViews = { how ->
             scope.launch { if (!app.views.change(how)) messages.showSnackbar(resources.getString(R.string.view_not_kept)) }

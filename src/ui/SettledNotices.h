@@ -13,7 +13,8 @@ class Notices;
 
 // Has a notification taken away once the sessions of the UI say that its matter is settled
 // (docs/design.md, "Notifications"). Only what the collector told that the windows show, and only
-// while it answers: nothing else knows its sessions.
+// while it answers: nothing else knows its sessions. It also says which sessions the user opens,
+// whose notifications go then (docs/collector.md, "Handled on one device").
 class SettledNotices : public QObject
 {
     Q_OBJECT

@@ -348,7 +348,8 @@ HTTPS with JSON bodies, checked against the collector's [fingerprint](design.md#
 | `POST /usage`, `GET /usage` | [how much of each account's plan is used](#account-usage) |
 | `GET /activity?before=…&limit=…&filter=…&kind=…` | the feed, newest first, in pages of 100 (at most 1000), filtered by the collector. `kind` asks for one kind of entry only, such as `notice` |
 | `GET /hours?day=…&filter=…&count=…` | a day's digests with each hour's working times, [counted as the panel asks](#what-an-hour-counts) |
-| `GET /notices?since=…` | the notices of the last hour after that ID, oldest first, and the newest ID: `{"notices", "newest"}` |
+| `GET /notices?since=…` | the notices of the last hour after that ID that are not [handled](#handling-a-notice), oldest first, and the newest ID: `{"notices", "newest"}` |
+| `POST /notices/handled` | [the user acted on these](#handling-a-notice) |
 | `POST /notices/{id}/claim` | [whether this machine shows the notice](#claiming-a-notice) |
 | `GET /forges` | the forge tokens that do not work now: `{"troubles": [{"host", "kind", "owners", "trouble", "until"}]}`. `trouble` is `rejected` or `rate_limited`, no `owners` means the host's fallback, and `until` is when it is tried again |
 | `GET`, `POST /forges/tokens`, `PUT`, `DELETE /forges/tokens/{id}` | [the tokens for GitHub and GitLab](#the-tokens-for-github-and-gitlab): what they are for, never the tokens themselves |
@@ -597,7 +598,8 @@ A paired machine whose collector is to be [a secondary](one-app.md#becoming-a-se
 | `POST /events` | yes | yes | yes | no |
 | `GET /notices` | yes | yes | yes | no |
 | `POST /notices/{id}/claim` | yes | yes | no: it is no machine | no |
-| `GET /stream` | `reset` and `notice` | everything | everything | `settings` and `successors` |
+| `POST /notices/handled` | no | yes | yes | no |
+| `GET /stream` | `reset`, `notice` and `handled` | everything | everything | `settings` and `successors` |
 | `GET /settings` | no | without tokens | without tokens | **with the tokens for GitHub and GitLab** |
 | `GET`, `POST /marks` ([marks](#marks)) | no | no | no | yes |
 | `GET /successors` ([moving](#what-the-old-primary-prepares)) | yes | yes | yes | no |
@@ -670,6 +672,7 @@ A **viewer** is a phone or tablet ([mobile.md](mobile.md)): it shows the board a
 | `GET /sessions`, `/sessions/{id}`, `/sessions/{id}/history`, `/categories`, `/accounts`, `/looks`, `/activity`, `/hours`, `/forges` | read the board |
 | `GET /stream`, and `GET /stream?only=notices` | [follow it](#the-live-stream), or its notices alone |
 | `PUT /following` | say that it [follows](#following) this collector |
+| `POST /notices/handled` | say that its user [acted on a notice](#handling-a-notice) |
 | `PUT /sessions/{id}/archived`, `PUT /sessions/{id}/category`, `PUT /looks` | the three things that it may change |
 | `GET /forges/access` | [the tokens for GitHub and GitLab](#the-tokens-for-a-paired-computer), under the rules for a paired computer |
 | `DELETE /machines/this` | remove itself |
@@ -702,6 +705,20 @@ Its rules:
 - Only for a notice of the last hour. Another one is answered 404.
 - It takes the token of a machine, since the collector must know who asks.
 - The claims also say whether [phones get the notice](collector.md#phones-only-when-away), which changes nothing of the answers.
+- A notice that was [handled](#handling-a-notice) meanwhile is answered `{"show": false}`.
+
+### Handling a notice
+
+A device says that its user acted on notices, so that every other one takes its notification away ([what counts](collector.md#handled-on-one-device)). `POST /notices/handled` has one of two bodies:
+
+- `{"notices": [41, 42]}`: these, at most 200. For a notification that was closed.
+- `{"session": "claude:…"}`: every notice of that session until now. For a session that was opened, also by a click on its notification.
+
+The answer is 204, also when the collector knows none of them or they were handled before. Another body is answered 400.
+
+- **Every client hears of it** with the event `handled` of [the live stream](#the-live-stream), also the one that said it.
+- **It is asked once.** There is no second try without an answer.
+- **An older collector** answers 404, or 403 to a viewer. Then nothing happens, and the notifications go when [the matter is settled](design.md#notifications).
 
 ### Errors
 
@@ -744,12 +761,13 @@ Server-sent events:
 | `forge_access` | empty, and only to [a viewer](#a-viewers-token), which reads no settings: a token for GitHub or GitLab was added, changed or removed, so [the ones it has](#the-tokens-for-a-paired-computer) may be old |
 | `successors` | empty, and only to [a secondary's token](#a-secondarys-token): the list of [machines](#what-the-old-primary-prepares) has a new revision |
 | `notice` | one notice, with its ID as the event's |
+| `handled` | `{"notices": […]}`, the IDs of notices that the user [acted on](#handling-a-notice) at some device: take their notifications away. After the `reset` and the notices that were missed it has the newest 200, if there are any, then the new ones |
 | `waiting` | only to [a viewer](#a-viewers-token) with `?only=notices`, for [the number on its app's icon](mobile.md#the-number-on-the-icon): `sessions`, the IDs of those that need input, and `meanwhile`, those that asked something and go on without the answer for now. No archived ones. Once after the `reset` and the notices that were missed, then when either list changes |
 | `removed` | the machine was removed. The stream ends, and the client must not try again with this token |
 | `revoked` | only to [a secondary's token](#a-secondarys-token): it was taken back. The stream ends, and the client must not try again with this token |
 | `moved` | the collector [stepped down](#stepping-down), with `primary`, as the 401 `moved` has it. Not to a secondary's token. The stream ends, and the client must not try again with this token |
 
-A caller that may only read notices gets `reset` and `notice`. So does any other that may read them and asks for **`GET /stream?only=notices`**, such as a phone's app while nobody looks at it, and a viewer then gets `waiting` too. Another value of `only` is answered 400, and a secondary's token 403. [A viewer](#a-viewers-token) without it gets everything but `settings` and `successors`. [A secondary's token](#a-secondarys-token) gets `settings` and `successors`, and nothing else: one `settings` first, in place of `reset`, and one of either at each change, then `revoked` or `removed` at the end.
+A caller that may only read notices gets `reset`, `notice` and `handled`. So does any other that may read them and asks for **`GET /stream?only=notices`**, such as a phone's app while nobody looks at it, and a viewer then gets `waiting` too. Another value of `only` is answered 400, and a secondary's token 403. [A viewer](#a-viewers-token) without it gets everything but `settings` and `successors`. [A secondary's token](#a-secondarys-token) gets `settings` and `successors`, and nothing else: one `settings` first, in place of `reset`, and one of either at each change, then `revoked` or `removed` at the end.
 
 Its rules:
 
@@ -758,7 +776,7 @@ Its rules:
 - **Send a comment line every 25 s,** so proxies keep a quiet stream open, and no write timeout on the server may cut the stream.
 - **Shutting down ends every stream first,** or the server waits for clients that never leave.
 - **Notices carry IDs.** A client that reconnects with `Last-Event-ID` gets the notices it missed, for at most the last hour. Without one, it starts at the newest. IDs are never used again, even after old notices are deleted.
-- **To a viewer, notices come once they are decided.** With [`"phones": "away"`](collector.md#phones-only-when-away) its stream, whole or with `?only=notices`, stops at the first notice that is not decided, so that the notices keep the order of their IDs and `Last-Event-ID` skips none. Everything else goes on meanwhile. One that was held back never comes, whatever `Last-Event-ID` says. Without a `Last-Event-ID` it starts before the first undecided one: the `id` of its `reset` is never that of a notice that it could still get.
+- **To a viewer, notices come once they are decided.** With [`"phones": "away"`](collector.md#phones-only-when-away) its stream, whole or with `?only=notices`, stops at the first notice that is not decided, so that the notices keep the order of their IDs and `Last-Event-ID` skips none. Everything else goes on meanwhile. One that was held back or [handled](#handling-a-notice) never comes, whatever `Last-Event-ID` says. Without a `Last-Event-ID` it starts before the first undecided one: the `id` of its `reset` is never that of a notice that it could still get.
 
 ### Following
 

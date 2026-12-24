@@ -27,7 +27,7 @@ Session session(SessionState state, Kind status = Kind::Unknown,
 
 ShownNotice notice(const QString &kind, const QString &id = u"claude:1"_s)
 {
-    return {.name = u"e1"_s, .collector = u"home"_s, .sessionId = id, .kind = kind};
+    return {.name = u"e1"_s, .id = 7, .collector = u"home"_s, .sessionId = id, .kind = kind};
 }
 
 bool isSettled(const QString &kind, const Session &session)

@@ -205,6 +205,7 @@ private slots:
     void showsItWithoutAVerdict_data();
     void showsItWithoutAVerdict();
     void showsItWhenTheCollectorGoesAway();
+    void handledInTheMiddle();
     void aRestartInTheMiddle();
     void aMoveInTheMiddle();
     void staysQuietAfterAMove();
@@ -408,6 +409,25 @@ void NoticeClaimsTest::showsItWhenTheCollectorGoesAway()
     m_laptop->begin({home.known()});
     QTRY_COMPARE(m_laptop->titles(), QStringList{u"one"_s});
     QVERIFY(!m_laptop->isDeciding());
+}
+
+// On the phone, before it was decided which computer shows it.
+void NoticeClaimsTest::handledInTheMiddle()
+{
+    Server home(u"home"_s);
+    home.stopTheClock();
+    Computer laptop(kToken, 0ms);
+    laptop.start({home.known()});
+    const qint64 one = home.tell(u"one"_s, u"e1"_s);
+    QTRY_VERIFY(laptop.isDeciding());
+    home.board->handleNotices({one});
+    QTRY_VERIFY(!laptop.isDeciding());
+    home.tell(u"two"_s, u"e2"_s);
+    QTRY_VERIFY(laptop.isDeciding());
+    // The claim comes before the clock moves, or it would wait for the next move.
+    QTRY_COMPARE(home.claims.claimants(one + 1), 1);
+    home.pass();
+    QTRY_COMPARE(laptop.titles(), QStringList{u"two"_s});
 }
 
 void NoticeClaimsTest::aRestartInTheMiddle()

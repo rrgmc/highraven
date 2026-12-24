@@ -42,6 +42,8 @@ import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.take
+import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -463,6 +465,20 @@ class LiveBoardTest {
         connected(board)
         board.titles("Two")
         assertEquals(listOf(null, "7"), collector.lastEventIds.toList())
+    }
+
+    @Test
+    fun tellsOfNoticesInTheOrderInWhichTheyCame() = test {
+        pair()
+        val board = board()
+        val news = async(start = CoroutineStart.UNDISPATCHED) { board.notices.take(2).toList() }
+        board.setLookedAt(true)
+        val stream = connected(board)
+        stream.event("notice", """{"id": 7, "kind": "needs_input"}""", id = "7")
+        stream.event("handled", """{"notices": [7]}""")
+        val (first, second) = withTimeout(LIMIT) { news.await() }
+        assertEquals(7L, (first as CollectorNotice).notice.id)
+        assertEquals(HandledNotices(collector.fingerprint, setOf(7)), second)
     }
 
     @Test

@@ -79,6 +79,9 @@
                 android:value="false" />
         </service>
         <receiver
+            android:name=".notices.NoticeCleared"
+            android:exported="false" />
+        <receiver
             android:name=".notices.StartWithDevice"
             android:exported="false">
             <intent-filter>

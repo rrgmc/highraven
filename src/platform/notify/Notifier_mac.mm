@@ -7,25 +7,31 @@
 #import <UserNotifications/UserNotifications.h>
 
 @interface HighravenNotificationDelegate : NSObject <UNUserNotificationCenterDelegate>
-- (instancetype)initWithClicked:(std::function<void(const QString &)>)clicked;
-// Tells no click any more. In the main thread, as clicks are told there.
+- (instancetype)initWithClicked:(std::function<void(const QString &)>)clicked
+                      dismissed:(std::function<void(const QString &)>)dismissed;
+// Tells nothing any more. In the main thread, as both are told there.
 - (void)forget;
 @end
 
 @implementation HighravenNotificationDelegate {
     std::function<void(const QString &)> _clicked;
+    std::function<void(const QString &)> _dismissed;
 }
 
 - (instancetype)initWithClicked:(std::function<void(const QString &)>)clicked
+                      dismissed:(std::function<void(const QString &)>)dismissed
 {
-    if ((self = [super init]))
+    if ((self = [super init])) {
         _clicked = std::move(clicked);
+        _dismissed = std::move(dismissed);
+    }
     return self;
 }
 
 - (void)forget
 {
     _clicked = nullptr;
+    _dismissed = nullptr;
 }
 
 // Also when the icon's menu is open, which makes us the active app.
@@ -48,6 +54,12 @@
             if (self->_clicked)
                 self->_clicked(sessionId);
         });
+    } else if ([response.actionIdentifier isEqualToString:UNNotificationDismissActionIdentifier]) {
+        const QString name = QString::fromNSString(response.notification.request.identifier);
+        dispatch_async(dispatch_get_main_queue(), ^{
+            if (self->_dismissed)
+                self->_dismissed(name);
+        });
     }
     done();
 }
@@ -60,6 +72,9 @@ namespace highraven
 namespace
 {
 
+// Of all our notifications: macOS tells of a dismissal only for a category that asks for it.
+NSString *const kCategory = @"notice";
+
 // Through the UserNotifications framework, which only works in an app bundle. What macOS answers
 // comes later and on threads of its own, so it goes to atomics that outlive this object.
 class UserNotifications : public Notifier
@@ -68,11 +83,18 @@ public:
     UserNotifications()
     {
         m_delegate = [[HighravenNotificationDelegate alloc]
-            initWithClicked:[this](const QString &session) { clicked(session); }];
+            initWithClicked:[this](const QString &session) { clicked(session); }
+            dismissed:[this](const QString &name) { dismissed(name); }];
         UNUserNotificationCenter *center = UNUserNotificationCenter.currentNotificationCenter;
         // Now, and not later: a click that started this program is told as soon as the event loop
         // runs.
         center.delegate = m_delegate;
+        UNNotificationCategory *category = [UNNotificationCategory
+            categoryWithIdentifier:kCategory
+                           actions:@[]
+                 intentIdentifiers:@[]
+                           options:UNNotificationCategoryOptionCustomDismissAction];
+        [center setNotificationCategories:[NSSet setWithObject:category]];
         const auto setting = m_setting;
         [center
             requestAuthorizationWithOptions:UNAuthorizationOptionAlert | UNAuthorizationOptionSound
@@ -92,6 +114,7 @@ public:
         UNMutableNotificationContent *content = [UNMutableNotificationContent new];
         content.title = noticeTitle(notice).toNSString();
         content.body = noticeBody(notice).toNSString();
+        content.categoryIdentifier = kCategory;
         content.userInfo = @{@"session" : notice.sessionId.toNSString()};
         UNNotificationRequest *request =
             [UNNotificationRequest requestWithIdentifier:name.toNSString()

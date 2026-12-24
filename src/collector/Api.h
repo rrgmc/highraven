@@ -46,6 +46,7 @@ private:
     HttpResponse route(const HttpRequest &request, const Access &access);
     HttpResponse addEvents(const HttpRequest &request, const Access &access);
     HttpResponse noticeRoute(const HttpRequest &request, const Access &access);
+    HttpResponse handleNotices(const HttpRequest &request);
     HttpResponse openStream(const HttpRequest &request, const Access &access);
     HttpResponse follow(const HttpRequest &request, const Access &access);
     HttpResponse sessionRoute(const HttpRequest &request);

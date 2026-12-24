@@ -55,6 +55,7 @@ class NoticeWatchTest {
     private val memory by lazy { NoticeMemory(File(folder.root, "notices.json")) }
     private val shown = CopyOnWriteArrayList<Long>()
     private val settled = CopyOnWriteArrayList<String>()
+    private val handled = CopyOnWriteArrayList<Set<Long>>()
     private val network = MutableSharedFlow<Unit>(extraBufferCapacity = 8)
     private val power = FakePower()
 
@@ -101,7 +102,7 @@ class NoticeWatchTest {
         val begin = System.nanoTime()
         val watch = NoticeWatch(
             list, memory, NoticeDesk(memory) { _, notice -> shown += notice.id },
-            { from, waiting -> settled += "${from.text.take(4)}: ${waiting.needInput}" }, network, { hasNetwork }, { mayReach }, power,
+            { from, waiting -> settled += "${from.text.take(4)}: ${waiting.needInput}" }, { _, ids -> handled += ids }, network, { hasNetwork }, { mayReach }, power,
             NoticeWatch.Timing(firstWait = firstWait, lastWait = lastWait, grace = grace),
             clock = { Instant.now() + slept.get().toJavaDuration() },
             elapsed = { (System.nanoTime() - begin).milliseconds / 1_000_000 + slept.get() },
@@ -161,6 +162,14 @@ class NoticeWatchTest {
         pair(office)
         list.show(office.fingerprint)
         watch.waiting.waitFor { it == null }
+    }
+
+    @Test
+    fun hearsWhatWasHandledOnAnotherDevice() = test {
+        pair()
+        connected(watch()).event("handled", """{"notices": [6, 7]}""")
+        waitUntil("it was told") { handled.toList() == listOf(setOf(6L, 7L)) }
+        waitUntil("the device may sleep again") { !power.isAwake }
     }
 
     @Test

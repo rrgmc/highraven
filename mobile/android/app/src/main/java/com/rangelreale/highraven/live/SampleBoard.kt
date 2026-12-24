@@ -19,7 +19,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 /** An invented board, for previews and tests. Set [state] to show another. */
 class SampleBoard(start: BoardState = connected) : Board {
     override val state = MutableStateFlow(start)
-    override val notices: Flow<CollectorNotice> = MutableSharedFlow()
+    override val notices: Flow<CollectorNews> = MutableSharedFlow()
     override val activity = MutableSharedFlow<Unit>(extraBufferCapacity = 8)
 
     /** What [history] and [session] answer. */
