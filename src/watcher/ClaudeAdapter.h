@@ -22,7 +22,8 @@ void addClaudeRemoteLinks(Event &event, const QString &remoteSession);
 // What both kinds of ID have behind their "session_" or "cse_", or empty for anything else.
 QString claudeRemoteId(const QString &remoteSession);
 
-// Whether nobody typed this prompt: Claude Code goes on by itself with it.
+// Whether I did not write this prompt: Claude Code goes on by itself with it, or another session
+// or the desktop app sent it. When that is not sure, it counts as mine.
 bool isClaudesOwnPrompt(const QString &prompt);
 
 // What Claude Code's name of an error means, or nothing for one that says too little.

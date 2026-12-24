@@ -104,7 +104,7 @@ One hook call can make two events, such as a turn's end and the summary taken fr
 | Event | Meaning | Claude Code |
 |---|---|---|
 | `session.start` | a session opened or resumed; `source` says how | `SessionStart` |
-| `turn.start` | I sent a prompt | `UserPromptSubmit` |
+| `turn.start` | I sent a prompt, or with `own` the agent goes on with one of its own | `UserPromptSubmit` |
 | `input.required` | the session is blocked on me; carries `needs` | `PermissionRequest`, some `Notification` types |
 | `tool.end` | a tool finished; the heartbeat of a working session | `PostToolUse` |
 | `turn.end` | the turn ended; carries `stop_reason`, and `needs` when it ended by asking me something | `Stop` |
@@ -140,9 +140,15 @@ The other agents' events are in [other-agents.md](other-agents.md#events). `tool
 | `unreadable` | any of the session's own | what the watcher [cannot read](watcher.md#when-a-format-changes) of this session, since the agent writes it in another way than it did: below. It is sent when that changed, and `[]` says that all is well again |
 | `progress` | `progress` | [below](#progress) |
 | `for_report` | `turn.start` | `true` when the prompt only asks for a summary or for the progress, by hand or [at an interval](watcher.md#on-demand). The session works, but it was asked nothing new: what it reported before is not out of date for it |
+| `own` | `turn.start` | `true` when the prompt is [the agent's own](watcher.md#a-turns-end) and not mine, such as the one with which it goes on after work in the background, or a message of another session. Left out otherwise, and by a watcher from before M25: then the prompt counts as mine |
 | `summary`, `summary_source` | `summary` | one line of at most 300 characters; `auto` or `manual` |
 
 "The session's own" are all but `summary`, `progress`, `pr.link` and `session.end`. `GET /sessions` gives `tasks` and `unreadable` as they are, and leaves out empty ones, with [how old the list is](#how-old-a-list-of-tasks-is).
+
+A session has two times of a prompt. Neither counts one with `for_report`:
+
+- **`last_prompt_at`** is the last `turn.start`, also with `own`. A summary or a progress from before it is out of date.
+- **`my_prompt_at`** is the last one of mine: without `own`, and not a subagent's. It is left out while there is none, and by a collector from before M25. It stays when the log's events are deleted. For what an older version kept of a session, it is `last_prompt_at` until my next prompt.
 
 What can be in `unreadable`; a name that is not known is shown as it is:
 
@@ -310,7 +316,7 @@ Dropped means that it changes nothing, not even the time of the last activity. I
 - A subagent whose end is lost is dropped when the session's next event comes after an hour without one from it (a setting), when the session ends, or when a new process starts (`session.start` with `startup` or `resume`).
 - **`running_subagents` corrects the list** at a turn's end, the one moment that the agent says what runs (M20). When the collector knows more than the agent says, those silent longest are dropped: their ends were lost. When it knows fewer, the rest count as subagents whose start was not seen, and keep the session `background`. An event of a subagent that it does not know takes one of them over, and its `subagent.end` ends one. The session's next turn, a turn's end that says fewer, its end, or a new process ends them all. A turn's end that says nothing leaves the list alone.
 - **Only tasks of its own, and 20 minutes without a word** (`background_stuck` in the [rules](collector.md#clocks)): the session is `ready` from then, not possibly stuck, and the feed says that its work in the background went quiet (`quiet`). A server that was left running never ends, and a wait that lasts longer wakes the session by itself. With a subagent, 20 minutes of silence still make it possibly stuck, and a question that can wait still becomes `needs_input`.
-- **When the work ends, the agent goes on by itself.** Its next event makes it `working`. Claude Code wakes it with a prompt of its own that begins with `<task-notification>`: the watcher sends it as a `turn.start` as any other, but takes no title from it and keeps its own CI waits ([watcher.md](watcher.md#a-turns-end)).
+- **When the work ends, the agent goes on by itself.** Its next event makes it `working`. Claude Code wakes it with a prompt of its own that begins with `<task-notification>`: the watcher sends it as a `turn.start` with `own`, takes no title from it, and keeps its own CI waits ([watcher.md](watcher.md#a-turns-end)).
 
 Known limits: Codex does not say that a shell command goes on in the background, so a session waiting only on one shows `ready`. Claude Code does, and from M20 the watcher says so at every turn's end; a server left running is idle after the 20 minutes. A command that watches CI is the exception: it ends with CI, so the watcher sends it as a [wait on CI](#waiting-on-ci). A permission that a background subagent asks for after the turn ended leaves the session `working`, not `background`, once approved.
 

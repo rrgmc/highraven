@@ -204,6 +204,9 @@ struct Event {
     std::optional<Progress> progress; // ProgressReport
     // TurnStart: it only asks for one of our reports, and is no prompt about the work.
     bool forReport = false;
+    // TurnStart: the agent's own prompt, not mine, such as the one with which it goes on after work
+    // in the background. An older watcher does not say so, and then it counts as mine.
+    bool isOwnPrompt = false;
     QJsonObject agentData; // the agent's own data, written under the agent's name
 
     // "claude:<id>", the session's key in the API.

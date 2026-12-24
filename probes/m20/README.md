@@ -49,6 +49,6 @@ In [claude-code.md](../../docs/claude-code.md#work-in-the-background), with the 
 Then, in `src/watcher/ClaudeAdapter.cpp`:
 
 - **`kStopCountsSubagents`** stays `true` if `Stop` lists running subagents with `type` `subagent` (check 1). If it does not, set it to `false`: a count of 0 would end the subagents that the collector knows. If their `id` is their `agent_id`, M20 says to send the IDs in place of the count; that is a change of `running_subagents` and of `SessionTimeline::count()`.
-- **`kOwnPromptTags`** holds the tags that begin a prompt of the agent's own (check 2 and 3). It has `<task-notification>` now. Add what else is seen; if the session goes on without a `UserPromptSubmit`, nothing needs to change, as its next event makes it `working`.
+- **`kOwnPromptTags`** holds the tags that begin a prompt of the agent's own (check 2 and 3). It has `<task-notification>` and `<ci-monitor-event>` now, and `kPeerPreamble` with `kPeerTags` tells the messages of other sessions. Add what else is seen; if the session goes on without a `UserPromptSubmit`, nothing needs to change, as its next event makes it `working`.
 
 And tick M20 in [milestones.md](../../docs/milestones.md) when "Done when" holds.

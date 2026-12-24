@@ -81,6 +81,7 @@ private slots:
     void anOlderWatchersLabel();
     void deletingACategoryFollowsTheProjectAgain();
     void prunesWithoutChangingTheSessions();
+    void keepsMyLastPromptWithoutTheLog();
     void ignoresWhatIsOlderThanTheLog();
     void prunesInSteps();
     void keepsTheLogForever();
@@ -1023,6 +1024,41 @@ void BoardTest::prunesWithoutChangingTheSessions()
     QCOMPARE(board->session(s.key()).title, u"Add a cart"_s);
     QCOMPARE(board->session(s.key()).needs->message, u"And now?"_s);
     QVERIFY(board->session(s.key()).startedAt == kNoon);
+}
+
+// M25: also when the log has only the agent's own prompts left, and when one of mine comes late.
+void BoardTest::keepsMyLastPromptWithoutTheLog()
+{
+    Rules rules;
+    rules.keepEvents = 24h;
+    Script s(u"s1"_s);
+    Script unasked(u"s2"_s); // never by me
+    const auto own = [](Script &script, Time time) {
+        Event turn = script.turn(time);
+        turn.isOwnPrompt = true;
+        return turn;
+    };
+    TestBoard board(rules);
+    board.setTime(kNoon + 25h);
+    board->apply({s.start(kNoon), s.turn(kNoon + 1min), own(s, kNoon + 2min), own(s, kNoon + 20h),
+                  unasked.start(kNoon), own(unasked, kNoon + 1min)});
+    while (board->prune()) {
+    }
+    QCOMPARE(board.store().eventCount(), 1);
+    board.reopen();
+    QCOMPARE(board->session(s.key()).myPromptAt, kNoon + 1min);
+    QCOMPARE(board->session(s.key()).lastPromptAt, kNoon + 20h);
+    QCOMPARE(board->session(unasked.key()).myPromptAt, kNoTime);
+
+    Event report = s.turn(kNoon + 19h);
+    report.forReport = true;
+    board->apply({s.turn(kNoon + 18h)});
+    board->apply({report, own(s, kNoon + 18h + 1min)});
+    QCOMPARE(board->session(s.key()).myPromptAt, kNoon + 18h);
+    // An older one that comes later still changes nothing.
+    board->apply({s.turn(kNoon + 17h)});
+    QCOMPARE(board->session(s.key()).myPromptAt, kNoon + 18h);
+    QCOMPARE(board->session(s.key()).lastPromptAt, kNoon + 20h);
 }
 
 void BoardTest::ignoresWhatIsOlderThanTheLog()

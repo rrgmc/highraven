@@ -334,6 +334,7 @@ QJsonObject Event::toJson() const
     if (progress)
         json.insert("progress"_L1, progress->toJson());
     put(json, "for_report"_L1, forReport);
+    put(json, "own"_L1, isOwnPrompt);
     return json;
 }
 
@@ -389,8 +390,10 @@ std::optional<Event> Event::fromJson(const QJsonObject &json, QString *error)
         event.agentData = {};
 
     const auto is = [&event](auto... types) { return ((event.type == types) || ...); };
-    if (is(EventType::TurnStart))
+    if (is(EventType::TurnStart)) {
         event.forReport = json.value("for_report"_L1).toBool();
+        event.isOwnPrompt = json.value("own"_L1).toBool();
+    }
     if (is(EventType::SessionStart))
         event.source = text(json, "source"_L1, kMaxWord);
     if (is(EventType::SessionEnd, EventType::CiWaitEnd))

@@ -7,6 +7,7 @@
 #include "platform/core/InstanceLock.h"
 #include "platform/core/PrivateFiles.h"
 #include "platform/core/PrivateWrite.h"
+#include "protocol/Json.h"
 #include "support/AskCollector.h"
 #include "support/Program.h"
 #include "support/TestFolder.h"
@@ -334,6 +335,9 @@ void ScriptedDayTest::sessionsAtWork()
     QTRY_COMPARE_WITH_TIMEOUT(session(u"leaves-work"_s)["state"_L1].toString(), u"working"_s,
                               kArrives);
     QCOMPARE(session(u"leaves-work"_s)["title"_L1].toString(), u"Look around"_s);
+    // It is the last prompt, and mine is still the first one.
+    QVERIFY(timeAt(session(u"leaves-work"_s), "my_prompt_at"_L1) <
+            timeAt(session(u"leaves-work"_s), "last_prompt_at"_L1));
     QJsonObject done = reply(u"Both are done."_s);
     done.insert("background_tasks"_L1, QJsonArray());
     hook(u"leaves-work"_s, u"Stop"_s, done);
