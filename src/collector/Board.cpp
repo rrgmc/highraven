@@ -490,11 +490,14 @@ const AttentionLevel &Board::levelOf(const Member &member) const
 
 bool Board::isKept(const Member &member) const
 {
-    return levelOf(member).isKept ||
-           std::ranges::any_of(m_settings.attention.switches, [&](const AttentionSwitch &one) {
-               return one.isKept &&
-                      member.attention.value(one.choice.id).value == Store::Attention::kOn;
-           });
+    return levelOf(member).isKept || hasSwitch(member, &AttentionSwitch::isKept);
+}
+
+bool Board::hasSwitch(const Member &member, bool AttentionSwitch::*effect) const
+{
+    return std::ranges::any_of(m_settings.attention.switches, [&](const AttentionSwitch &one) {
+        return one.*effect && member.attention.value(one.choice.id).value == Store::Attention::kOn;
+    });
 }
 
 bool Board::isKept(const QString &id) const
@@ -553,7 +556,7 @@ Session Board::described(const Member &member, Time now) const
     // Old news is not a crash to look at now.
     session.stuck = session.stuck && !session.stale;
     session.times = member.timeline.timesIn(kNoTime, now);
-    addStatus(session, member);
+    addShownStatus(session, member);
     return session;
 }
 
@@ -580,6 +583,14 @@ void Board::addStatus(Session &session, const Member &member) const
         session.status = {SessionStatus::Kind::SetAside, SessionStatus::Reason::None, {}, {}};
 }
 
+void Board::addShownStatus(Session &session, const Member &member) const
+{
+    addStatus(session, member);
+    if (session.status.kind == SessionStatus::Kind::Merged &&
+        hasSwitch(member, &AttentionSwitch::isMergeNews))
+        session.status = statusWithNewMerges(session);
+}
+
 // A trouble of its pull requests, which waited beside the session's status since it stopped, is the
 // status from then on. Nothing is logged for it: it is read from the clock, as a stuck spell is.
 bool Board::isGraceOver(const Session &session, Time from, Time to) const
@@ -602,7 +613,7 @@ Session Board::filterable(const Member &member, const SessionFilter &filter) con
 {
     Session session = labelled(member);
     if (!filter.status.isEmpty())
-        addStatus(session, member);
+        addShownStatus(session, member);
     return session;
 }
 

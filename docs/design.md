@@ -335,6 +335,8 @@ For a question that I have read and will answer later. **Set Aside** is in the m
 
 Set Aside puts off one question. A **level** is about the session, and lasts: **On Hold** for one that waits for something outside, and **Muted** for one that I want nothing of now. [The collector](collector.md#attention) decides what each does, and ends both at my next prompt.
 
+**Ongoing** is a switch beside the level, for a session whose work has no end, such as one that coordinates a project. The session stays on the board, and it reads "Merged" [only until my next prompt](collector.md#ongoing), then "Idle". It changes no notification and no count, and never ends by itself.
+
 ### The numbers on the Dock icon
 
 On macOS the icon in the Dock can have two numbers, one at each upper corner. **File > Settings… > Dock Icon** turns each on or off, and gives each a [filter](#panel-settings) of its own.

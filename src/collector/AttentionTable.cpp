@@ -92,6 +92,15 @@ AttentionTable AttentionTable::builtIn()
          .isKept = true,
          .ends = Ends::Prompt},
     };
+    table.switches = {
+        {.choice = {.id = u"ongoing"_s,
+                    .name = u"Ongoing"_s,
+                    .about = u"Work without an end: the session stays on the board, and reads "
+                             "\"Merged\" only until your next prompt."_s,
+                    .icon = u"lucide:infinity"_s},
+         .isKept = true,
+         .isMergeNews = true},
+    };
     return table;
 }
 

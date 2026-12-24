@@ -372,6 +372,10 @@ private:
     QString waitOf(const Member &member, Time now) const;
     // With its status goes what it waits for.
     void addStatus(Session &session, const Member &member) const;
+    // The same as the board shows it: a switch can end "Merged", which changes no notice.
+    void addShownStatus(Session &session, const Member &member) const;
+    // Of the switches that are on.
+    bool hasSwitch(const Member &member, bool AttentionSwitch::*effect) const;
     bool isGraceOver(const Session &session, Time from, Time to) const;
     SessionCategory categoryOf(const Member &member) const;
     QString accountOf(const Member &member) const;

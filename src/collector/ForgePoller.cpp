@@ -503,6 +503,8 @@ void ForgePoller::notePull(const QString &repo, const ForgePull &pull, Time at,
     status.title = pull.title;
     status.state = pull.state;
     status.mergedAt = pull.mergedAt;
+    if (status.state == "merged"_L1)
+        status.mergeSeenAt = before.state == "merged"_L1 ? before.mergeSeenAt : at;
     status.draft = pull.draft;
     status.headBranch = pull.headBranch;
     status.headSha = pull.headSha;

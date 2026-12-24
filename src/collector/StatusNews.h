@@ -22,6 +22,10 @@ const QStringList &statusNoticeKinds();
 // Nothing for a status that is no news. The session has its `forge` and `status`.
 std::optional<StatusNews> statusNews(const Session &session);
 
+// How a session reads for which "Merged" is news and not its last word: without the merges that my
+// last prompt came after. It has its `forge`, and `status` is "Merged" by all of them.
+SessionStatus statusWithNewMerges(Session session);
+
 // When a forge last told of one of the session's pull requests. Not set when it never did.
 Time lastPolled(const Session &session);
 

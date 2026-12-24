@@ -213,7 +213,7 @@ A finished turn says little by itself: the work can be merged, stuck on a confli
 | `your_turn` | an open one is a draft (`draft`) or has no check that passed (`open`). The UI says "Draft PR" and "PR has no checks", and "Draft or no checks" of a group or a filter: how it stands, not that I have to do something now |
 | `waiting` | all that is open is in the merge queue (`queue`), runs checks or has none yet within two minutes of its head commit (`checks`), lacks a review (`review`), or the forge has not worked out yet whether it can be merged (`forge`). Also a turn that ended waiting on CI |
 | `not_landed` | none is open, and a branch that the session works on has a commit that no pull request has: `no_pr`, or `not_pushed` |
-| `merged` | at least one is merged, none is open, and every linked one is known. Also after the session ended |
+| `merged` | at least one is merged, none is open, and every linked one is known. Also after the session ended. With the switch [Ongoing](collector.md#ongoing) only until my next prompt |
 | `idle`, `ended` | nothing of this: `ended` for an ended session, else `idle`. A finished turn (`ready`) asked nothing, so it is `idle` too |
 | `unknown` | the state is `unknown` |
 
@@ -225,6 +225,7 @@ A finished turn says little by itself: the work can be merged, stuck on a confli
 - In a merge queue nothing blocks: only a check that is not required can have failed there.
 - **A branch counts as work** only with a commit of the session's own. The collector notes where its head was when the session was first there (`first_sha` of a repository), so a worktree made for a question is not `not_landed`. Files that are not committed are not known. Nor does a checkout count that is no worktree and was not worked in since the last prompt, or a commit on the default branch.
 - `merged` says that nothing is left open, not that the session is done: some go on to another pull request.
+- **For a session that is [ongoing](collector.md#ongoing)** `merged` is news. After my next prompt it has the status that it would have without that merge, until another pull request is merged. Only the collector works this out, so an app shows the status that the collector sends.
 - A collector from before this sends none, and the UI works it out by the same rules.
 
 #### At work, and a second status
@@ -469,7 +470,7 @@ A session's `forge` holds what [GitHub and GitLab say](collector.md#pull-request
 |---|---|
 | `dir`, `repo` | which of the session's `repos` it is about. No `dir`: only a pull request of it was linked |
 | `status` | why there is nothing more: `token_failing`, `no_access` or `not_pushed` |
-| `pulls` | open ones first, then the newest: `url`, `number`, `title`, `state` (`open`, `merged`, `closed`), `merged_at` ([below](#when-it-was-merged)), `draft`, `review` (`approved`, `changes_requested`, `review_required`), `mergeable` (`mergeable`, `conflicting`, `unknown`), `merge_queue` (its place), `head_branch`, `head_sha`, `head_since` (the first poll that found it at that commit), `checks`, `status`, `polled_at` |
+| `pulls` | open ones first, then the newest: `url`, `number`, `title`, `state` (`open`, `merged`, `closed`), `merged_at` and `merge_seen_at` ([below](#when-it-was-merged)), `draft`, `review` (`approved`, `changes_requested`, `review_required`), `mergeable` (`mergeable`, `conflicting`, `unknown`), `merge_queue` (its place), `head_branch`, `head_sha`, `head_since` (the first poll that found it at that commit), `checks`, `status`, `polled_at` |
 | `commit` | the head commit, when its branch has no pull request: `sha`, `default` (it is on the default branch), `checks`, `status`, `polled_at` |
 | `tags` | the tags that the session pushed in this repository: `name`, `url` (its release page on GitHub, the tag's page on GitLab), `sha` (its commit, once looked up), `checks`, `status` (`not_pushed` while the forge does not have it, `no_access`), `polled_at`. A tag of a repository that the session does not work in has an entry of its own, without `dir` |
 
@@ -478,6 +479,8 @@ A session's `forge` holds what [GitHub and GitLab say](collector.md#pull-request
 #### When it was merged
 
 `merged_at` of a pull request is the forge's own time of the merge, not that of the poll that found it. It is left out for one that is open or was closed without a merge. **A `merged` one without it was merged at a time that is not known:** the forge did not say, the collector is older than the field, or it stored the pull request before it read that time and [has not asked about it again](collector.md#what-is-polled). So a missing time never means "just now".
+
+`merge_seen_at` is when a poll of this collector first found it merged, by the collector's own clock. It is left out for one that is not merged, and for one that was found merged by a version before M25. With both, the collector tells [whether a merge is news](collector.md#ongoing).
 
 ### The tokens for GitHub and GitLab
 
@@ -705,7 +708,9 @@ How much a session may disturb me ([collector.md](collector.md#attention)). It h
    "icon": "lucide:circle-pause"},
   {"id": "muted", "name": "Muted", "about": "Notifies nothing and never counts, until your next prompt.",
    "icon": "lucide:bell-off"}],
- "switches": []}
+ "switches": [
+  {"id": "ongoing", "name": "Ongoing", "about": "Work without an end: the session stays on the board, and reads \"Merged\" only until your next prompt.",
+   "icon": "lucide:infinity"}]}
 ```
 
 - `default` marks the level of a session that has no `attention`. `icon` is a name of [the icon set](pills.md#the-icon-set). An app that does not have it shows a plain one.
@@ -716,18 +721,19 @@ How much a session may disturb me ([collector.md](collector.md#attention)). It h
 - **The same level again** changes only the note. It goes on from when it was set.
 - **400** for a level that the collector does not have, a note that is too long or no text, and a note with the default level. 404 for a session that there is not.
 
-**`PUT /sessions/{id}/switches`** takes `{"<id>": true}` or `false`, for as many as are named, and leaves the others. It answers 204, and 400 for one that the collector does not have. Then none of them changes.
+**`PUT /sessions/{id}/switches`** takes `{"ongoing": true}` or `false`, for as many as are named, and leaves the others. It answers 204, and 400 for one that the collector does not have. Then none of them changes.
 
 **A session** has what counts now:
 
 ```json
 {"attention": {"level": "on_hold", "note": "The vendor", "since": "2026-12-18T12:00:00.000Z",
                "counts": false, "dimmed": false},
- "switches": ["…"]}
+ "switches": ["ongoing"]}
 ```
 
 - **`attention` is left out** for the default level, and once a level has ended. `note` is left out when it is empty, and `switches` when none is on.
 - **`counts`** says whether what the session waits for now [depends on me](#status). It is `false` too while it waits for nothing. **`dimmed`** says how its line is drawn. So an app counts and draws a session rightly also with a level that it does not know.
+- **What a switch changes of the status** is in [`status`](#status) already.
 - **A change goes to every follower** as [`session`](#the-live-stream).
 - **An older collector** answers `GET /attention` with 404, and then the apps offer none of this. An older app counts what On Hold sets aside rightly, by its status, but still counts a muted session that needs me.
 
