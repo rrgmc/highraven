@@ -346,6 +346,7 @@ private struct HourLine: View {
     let times: [String]
 
     var body: some View {
+        let _ = drawn("hour line")
         VStack(alignment: .leading, spacing: 2) {
             Beside(alignment: .firstTextBaseline, spacing: 12) {
                 Text(one.title.isEmpty ? "(no title)" : one.title)

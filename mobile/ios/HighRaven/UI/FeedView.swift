@@ -147,6 +147,7 @@ private struct FeedLine: View {
     let zone: TimeZone
 
     var body: some View {
+        let _ = drawn("feed line")
         let isGuess = entry.isInferred && (onlyNotices || entry.kind == .state)
         let tone = onlyNotices ? Tone(noticeKind: entry.detail) : Tone(entry)
         Beside(alignment: .firstTextBaseline, spacing: 10) {

@@ -55,21 +55,57 @@ import UIKit
         }
     }
 
+    /// Changes the title of the first session of "All", as it is the newest, and says what that drew.
+    private func change(_ number: Int) async throws -> [String: Int] {
+        _ = Drawn.take()
+        board.state.data.sessions[0].title = "Changed \(number)"
+        try await Task.sleep(for: .milliseconds(200))
+        return Drawn.take()
+    }
+
+    private func rows(_ drawn: [String: Int]) -> Int {
+        ["card", "short row", "row"].compactMap { drawn[$0] }.reduce(0, +)
+    }
+
     /// The columns look at each change, and leave their rows alone.
     @Test func aChangeOfOneSessionDrawsNoOtherOne() async throws {
-        // The first one of "All", as it is the newest.
-        let at = 0
         try await show(parts(), width: 1024) {
-            _ = Drawn.take()
-            for number in 1...3 {
-                board.state.data.sessions[at].title = "Changed \(number)"
-                try await Task.sleep(for: .milliseconds(300))
-                let all = Drawn.take()
-                let rows = ["card", "short row", "row"].compactMap { all[$0] }.reduce(0, +)
-                #expect((1...3).contains(rows), "at most once in each column: \(all)")
-                #expect(all["row layout", default: 0] <= rows, "\(all)")
+            // In the first seconds of a process SwiftUI does not ask `==` yet, and draws equal rows too.
+            var number = 1
+            while rows(try await change(number)) > 3 && number < 150 { number += 1 }
+            for more in 1...10 {
+                let all = try await change(number + more)
+                #expect((1...3).contains(rows(all)), "at most once in each column: \(all)")
+                #expect(all["row layout", default: 0] <= rows(all), "\(all)")
             }
         }
+    }
+
+    @Test func theOtherTypesOfAViewAreColumnsToo() async throws {
+        let parts = parts()
+        board.feeds = { query, before, limit in SampleBoard.feed(query, before: before, limit: limit) }
+        for (place, type) in [ViewType.activity, .notifications, .hours].enumerated() {
+            parts.viewDesk.change {
+                $0.add(
+                    SavedView(id: type.rawValue, name: type.label, type: type.rawValue, settings: type.newSettings))
+            }
+            parts.changeBoard { $0.show(.view(type.rawValue), at: place, of: parts.views.views) }
+        }
+        try await show(parts, width: 1024) {
+            let first = Drawn.take()
+            #expect(first["feed line", default: 0] > 0 && first["hour line", default: 0] > 0, "\(first)")
+            // Their lines do not come from the board, so a change there draws none of them.
+            var number = 1
+            while lines(try await change(number)) > 0 && number < 150 { number += 1 }
+            for more in 1...10 {
+                let all = try await change(number + more)
+                #expect(lines(all) == 0, "\(all)")
+            }
+        }
+    }
+
+    private func lines(_ drawn: [String: Int]) -> Int {
+        ["feed line", "hour line"].compactMap { drawn[$0] }.reduce(0, +)
     }
 
     @Test(arguments: [
