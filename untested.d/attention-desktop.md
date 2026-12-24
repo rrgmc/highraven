@@ -1,3 +1,2 @@
 - windows: nothing was compiled there, and `task clang-check` did not run. Look at `tst_attentionpanel`, `tst_attentiondata` and `tst_viewcases`, and at the icons and tooltips of the submenu **Attention**.
-- linux: gcc did not compile it. Look at the `std::optional` comparisons in `CollectorData.cpp` and `SessionListModel.cpp`.
 - manual: with a real session, **Attention > Note...** from the context menu and from the details, on macOS and Windows: the window is in front, and the note shows in the line. VoiceOver or Narrator says the level after the status.
