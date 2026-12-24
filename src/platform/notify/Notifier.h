@@ -26,6 +26,7 @@ public:
         Off
     };
     using Clicked = std::function<void(const QString &sessionId)>;
+    using Dismissed = std::function<void(const QString &name)>;
     // The file of a picture to show with a notice, or nothing. Called in the thread of show().
     using Picture = std::function<QString(const Notice &notice)>;
 
@@ -42,6 +43,9 @@ public:
     // Called from any thread when the user clicks one. To be set before the event loop runs. Not
     // called on Windows, where a click opens the UI directly (SessionLink.h).
     void setClicked(Clicked clicked) { m_clicked = std::move(clicked); }
+    // Called from any thread when the user closes one, as far as the system tells: not when its
+    // time is over, nor after withdraw(). To be set before the event loop runs.
+    void setDismissed(Dismissed dismissed) { m_dismissed = std::move(dismissed); }
     // To be set before the event loop runs. Only Windows shows it so far.
     void setPicture(Picture picture) { m_picture = std::move(picture); }
 
@@ -51,6 +55,11 @@ protected:
         if (m_clicked)
             m_clicked(sessionId);
     }
+    void dismissed(const QString &name) const
+    {
+        if (m_dismissed)
+            m_dismissed(name);
+    }
     QString picture(const Notice &notice) const
     {
         return m_picture ? m_picture(notice) : QString();
@@ -58,6 +67,7 @@ protected:
 
 private:
     Clicked m_clicked;
+    Dismissed m_dismissed;
     Picture m_picture;
 };
 
