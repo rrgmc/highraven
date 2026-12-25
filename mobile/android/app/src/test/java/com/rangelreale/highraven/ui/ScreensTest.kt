@@ -463,16 +463,31 @@ class ScreensTest {
     fun theDetailsHaveEverything() {
         val history = checkNotNull(
             jsonObjectOf(
-                """{"entries": [{"cursor": "2", "time": "2026-12-01T11:52:00Z", "kind": "state", "state": "finished", "from": "working"},
+                """{"entries": [
+                    {"cursor": "6", "time": "2026-12-01T11:52:00Z", "kind": "state", "state": "finished", "from": "working"},
+                    {"cursor": "5", "time": "2026-12-01T11:51:30Z", "kind": "pull", "state": "working", "pull": "https://github.com/example/shop/pull/8"},
+                    {"cursor": "4", "time": "2026-12-01T11:51:20Z", "kind": "state", "state": "working", "from": "needs_input"},
+                    {"cursor": "3", "time": "2026-12-01T11:50:10Z", "kind": "need", "state": "needs_input", "reason": "question", "question": "Which name?"},
+                    {"cursor": "2", "time": "2026-12-01T11:50:10Z", "kind": "state", "state": "needs_input", "from": "working"},
+                    {"cursor": "1b", "time": "2026-12-01T11:50:00Z", "kind": "state", "state": "working", "from": "idle", "my_prompt": true},
                     {"cursor": "1", "time": "2026-12-01T09:00:00Z", "kind": "start", "detail": "resume"}], "more": "1"}""",
             ),
         )
         details(full, timeline = Timeline().withNewest(SessionHistory.fromJson(history)))
         text("Add a search field").assertIsDisplayed()
         text("A check of #8 failed.").assertIsDisplayed()
-        for (part in listOf("Tasks: 1 of 2 done", "The field is there.", "1 passed, 2 failed", "Working time", "170k of 200k", "laptop", "was working", "Resumed", "Show older")) {
+        for (part in listOf("Tasks: 1 of 2 done", "The field is there.", "1 passed, 2 failed", "Working time", "170k of 200k", "laptop", "Worked 50 s", "Asked: Which name?", "Resumed", "Show older")) {
             scrollTo(part)
         }
+        scrollTo("Pull request example/shop#8")
+        text("Pull request example/shop#8").assertIsDisplayed()
+        // The turn opens into what happened in it, and closes.
+        text("was working").assertDoesNotExist()
+        text("Worked 50 s").performClick()
+        scrollTo("was needs input")
+        scrollTo("Worked 50 s")
+        text("Worked 50 s").performClick()
+        text("was needs input").assertDoesNotExist()
     }
 
     /** What another computer sent is opened only when it is a plain page. */

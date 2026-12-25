@@ -81,6 +81,7 @@ class FakeCollector(val key: HeldCertificate = newKey(), port: Int = 0, tls: Lis
     @Volatile var refuses: MockResponse? = null
     @Volatile var sessions = """{"sessions": []}"""
     @Volatile var activity = """{"entries": [], "more": ""}"""
+    val historyQueries = CopyOnWriteArrayList<String>()
     val activityQueries = CopyOnWriteArrayList<Map<String, String>>()
     @Volatile var beforeSessions: () -> Unit = {}
     @Volatile var removals = 0
@@ -156,7 +157,10 @@ class FakeCollector(val key: HeldCertificate = newKey(), port: Int = 0, tls: Lis
                 changed()
             }
             "/sessions/claude:1" -> json(200, """{"id": "claude:1", "title": "One, asked for", "state": "working"}""")
-            "/sessions/claude:1/history" -> json(200, """{"entries": [{"cursor": "7", "kind": "start"}], "more": "7"}""")
+            "/sessions/claude:1/history" -> {
+                historyQueries += request.url.query.orEmpty()
+                json(200, """{"entries": [{"cursor": "7", "kind": "start"}], "more": "7"}""")
+            }
             "/activity" -> {
                 activityQueries += request.url.queryParameterNames.associateWith { request.url.queryParameter(it).orEmpty() }
                 json(200, activity)

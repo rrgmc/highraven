@@ -35,6 +35,7 @@ Sessions, settings, states and the other words are those of the [protocol](../..
 | `pairing_link.json` | `link`, the text of a QR code | `hosts`, `port`, `name` and `key`, or `refused` with why ([its rules](../../docs/protocol.md#the-pairing-link)) | `tst_pairinglinkcases` |
 | `view.json` | `sessions`, in any order; `settings` of the view; `now`; `categories` in my order, when it matters | `count` and `needs_input`, over all that show, and the `list` | `tst_viewcases` |
 | `feed.json` | `entries` of the activity, newest first; what `shows`, `activity` or `notifications`; `utc_offset` of the place | the lines, from the top | `tst_viewcases` |
+| `timeline.json` | `entries` of one session's [timeline](../../docs/design.md#the-timeline) with its details, newest first; `now`; `utc_offset` of the place; `is_complete`, whether nothing older can be loaded, which is so when it is missing; `open`, the cursors of the first entries of the turns that are open | its rows, from the top ([below](#timelinejson)) | `tst_viewcases` |
 | `search.json` | `search`, as it was typed; `session` | whether it is found | `tst_viewcases` |
 | `times.json` | `session`, when it was received (`received_at`), `now` | the seconds of its life until now: `worked`, `waiting`, `idle`, and `background`, which is a part of `worked` | `tst_viewcases` |
 | `hours_settings.json` | `settings` of a view of the hours | what it asks the collector for: `filter` and `count`, whole; and its `columns` | `tst_viewcases` |
@@ -144,6 +145,18 @@ What the desktop does in another way, or not at all ([M24](../../docs/milestones
 - **`choices` in `expected`** are only those unlike Full, for the last two rules. The case "nothing is said" has those of Full.
 - **The IDs of new layouts** are `new-1`, `new-2` and so on, as the test gives them.
 - **A conversion** runs a second time in the test, and must change nothing. The old switches must be as they were.
+
+### timeline.json
+
+Each row has the key of its kind first:
+
+| Row | Its other keys |
+|---|---|
+| `day` | `text` with how many turns it had, or `partial` when more of it can be loaded; `spells`, the strip: each is `spent` in one way, `from` a time `to` another, which is missing while it goes on |
+| `turn`, the cursor of its first entry | `text`, `waited` when it did, `open`, and the `lines` of what happened, each with its `kind`, `text` and `link` |
+| `entry`, the cursor of one in the open turn above | `seconds` that its state lasted |
+| `idle`, the text of a long rest | |
+| `moment`, the cursor of what is outside of any turn | `text` |
 
 ### text.json
 

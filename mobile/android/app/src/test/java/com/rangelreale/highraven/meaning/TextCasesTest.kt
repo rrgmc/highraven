@@ -47,7 +47,7 @@ class TextCasesTest(private val case: SharedCase) {
             "background" to Text("subagents", "wait_pr", "background") {
                 Texts.background(it.int("subagents"), it.text("wait_pr"), it.flag("background"))
             },
-            "activity" to Text("entry") { Texts.activity(Activity.fromJson(it.obj("entry"))) },
+            "activity" to Text("entry") { Texts.activity(Activity.fromJson(it.obj("entry")), ZoneOffset.UTC) },
             "activity_reason" to Text("entry") { Texts.activityReason(Activity.fromJson(it.obj("entry"))) },
             "notice" to Text("kind") { NoticeText.state(it.text("kind")) },
             "asked" to Text("reason", "question") { Texts.asked(it.text("reason"), it.text("question")) },

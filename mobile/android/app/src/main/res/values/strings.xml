@@ -490,6 +490,9 @@
     <string name="timeline_cut">The session is older than this: the log begins on %s.</string>
     <string name="timeline_cut_unknown">The session is older than this log.</string>
     <string name="timeline_guess">a guess</string>
+    <string name="timeline_now">now</string>
+    <string name="timeline_open">Show each change with its time</string>
+    <string name="timeline_close">Hide the times</string>
 
     <!-- The paired collectors -->
     <string name="collectors">Collectors</string>

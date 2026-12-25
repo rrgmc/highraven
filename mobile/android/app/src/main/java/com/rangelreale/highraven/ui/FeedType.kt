@@ -260,7 +260,7 @@ private fun FeedRow(row: Feed.Row.Entry, settings: FeedSettings, onlyNotices: Bo
                 overflow = TextOverflow.Ellipsis,
             )
             BadgeLine {
-                val text = if (onlyNotices) NoticeText.state(entry.detail) else Texts.feed(row)
+                val text = if (onlyNotices) NoticeText.state(entry.detail) else Texts.feed(row, zone)
                 if (if (onlyNotices) isNoticeForMe(entry.detail) else entry.isForMe) {
                     Badge(
                         text,

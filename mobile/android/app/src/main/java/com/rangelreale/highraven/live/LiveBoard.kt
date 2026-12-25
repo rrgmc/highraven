@@ -156,7 +156,7 @@ class LiveBoard(
 
     override suspend fun history(sessionId: String, before: String): SessionHistory? {
         val now = connection ?: return null
-        val query = if (before.isEmpty()) emptyMap() else mapOf("before" to before)
+        val query = mapOf("details" to "1") + (if (before.isEmpty()) emptyMap() else mapOf("before" to before))
         val path = listOf("sessions", sessionId, "history")
         val answer = now.client.send("GET", now.address, path, query, token = now.token, limit = timing.answer)
         return (answer as? Answer.Ok)?.let { SessionHistory.fromJson(it.json) }

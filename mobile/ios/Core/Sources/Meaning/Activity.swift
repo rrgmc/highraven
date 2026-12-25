@@ -11,6 +11,17 @@ public enum ActivityKind: String, Sendable {
     /// The collector sent a notice.
     case notice
     case end
+    // The details, which only a timeline has.
+    /// It asked me something, or its turn failed.
+    case need
+    /// It finished steps of its list of tasks.
+    case steps
+    /// It linked a pull request.
+    case pull
+    /// It pushed a tag.
+    case tag
+    /// Its context was compacted.
+    case compact
 }
 
 /// One entry of a session's timeline, or of the activity feed.
@@ -25,14 +36,27 @@ public struct Activity: Hashable, Sendable {
     public var isInferred = false
     /// Before it, for `ActivityKind.state`.
     public var from: SessionState?
+    /// For `ActivityKind.state`: a prompt of mine changed it.
+    public var isMyPrompt = false
     public var summary = ""
     public var summarySource = SummarySource.notSaid
     /// How it started, why it or a wait on CI ended, or a notice's kind.
     public var detail = ""
-    /// For a notice: what the session waited on.
+    /// For a notice and a need: what the session waited on.
     public var question = ""
-    /// For a notice: what it waited for, as `Needs.reason` has it.
+    /// For a notice and a need: what it waited for, as `Needs.reason` has it.
     public var reason = ""
+    /// For a notice and a need: why the turn failed.
+    public var failure: Failure?
+    /// For a need: the tool that waits for my approval.
+    public var tool = ""
+    /// For `ActivityKind.steps`: their texts.
+    public var steps: [String] = []
+    /// For `ActivityKind.pull`: its address.
+    public var pull = ""
+    /// For `ActivityKind.tag`: "github.com/example/shop", and its name.
+    public var repo = ""
+    public var tag = ""
     /// For a notice that tells of it.
     public var status = SessionStatus()
     /// What an entry in the background waits on.
@@ -55,11 +79,18 @@ public struct Activity: Hashable, Sendable {
         state = json.named("state") ?? .unknown
         isInferred = json.flag("inferred")
         from = json.named("from")
+        isMyPrompt = json.flag("my_prompt")
         summary = json.text("summary")
         summarySource = json.named("summary_source") ?? .notSaid
         detail = json.text("detail")
         question = json.text("question")
         reason = json.text("reason")
+        failure = json.objectOrNil("failure").map(Failure.init(json:))
+        tool = json.text("tool")
+        steps = json.texts("steps")
+        pull = json.text("pull")
+        repo = json.text("repo")
+        tag = json.text("tag")
         status = SessionStatus(json: json.object("status"))
         subagents = json.int("subagents")
         waitPr = json.text("wait_pr")

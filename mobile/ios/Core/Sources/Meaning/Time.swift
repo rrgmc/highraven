@@ -145,6 +145,16 @@ public struct LocalDate: Hashable, Comparable, Sendable, CustomStringConvertible
 
     public func adding(days: Int) -> LocalDate { LocalDate(dayNumber: dayNumber + days) }
 
+    /// Its first moment in the zone.
+    func start(in zone: TimeZone) -> Instant {
+        let ifUTC = Instant(milliseconds: dayNumber * millisecondsOfDay)
+        // The offset at midnight there, which can be another one than at midnight in UTC.
+        let near = ifUTC.adding(seconds: -zone.secondsFromGMT(for: ifUTC.date))
+        let start = ifUTC.adding(seconds: -zone.secondsFromGMT(for: near.date))
+        // In a few zones the clock goes from 00:00 to 01:00 on some days.
+        return LocalDate(start, in: zone) < self ? near : start
+    }
+
     /// From 0, a Monday.
     var weekday: Int { dayNumber + 3 - floorDivided(dayNumber + 3, by: 7) * 7 }
 

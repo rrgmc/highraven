@@ -95,7 +95,7 @@ class FeedTest {
 
     @Test
     fun theStateOfALine() {
-        fun text(entry: Activity, worked: Long? = null) = Texts.feed(Feed.Row.Entry(entry, worked))
+        fun text(entry: Activity, worked: Long? = null) = Texts.feed(Feed.Row.Entry(entry, worked), ZoneOffset.UTC)
         val done = Activity(kind = ActivityKind.State, state = SessionState.Finished, from = SessionState.Working)
         assertEquals("Idle", text(done))
         assertEquals("Idle after 2 min", text(done, 120))
@@ -110,7 +110,7 @@ class FeedTest {
     @Test
     fun aFinishedTurnThatWasNotified() {
         val told = Activity.fromJson(json("""{"cursor": "1", "session": "claude:1", "kind": "notice", "detail": "turn_finished"}"""))
-        assertEquals("Notified: turn finished", Texts.activity(told))
+        assertEquals("Notified: turn finished", Texts.activity(told, ZoneOffset.UTC))
         assertEquals("Turn finished", NoticeText.state("turn_finished"))
     }
 

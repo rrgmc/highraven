@@ -94,7 +94,12 @@ object Texts {
     }.joinToString(", ")
 
     /** What happened, in a few words: "Started", "was working". */
-    fun activity(entry: Activity): String = when (entry.kind) {
+    fun activity(entry: Activity, zone: ZoneId): String = when (entry.kind) {
+        ActivityKind.Need -> need(entry, zone)
+        ActivityKind.Steps -> steps(entry.steps)
+        ActivityKind.Pull -> pullRequest(entry.pull)
+        ActivityKind.Tag -> "Pushed the tag ${entry.tag}"
+        ActivityKind.Compact -> "The context was compacted"
         ActivityKind.Start -> when (entry.detail) {
             "resume" -> "Resumed"
             "clear" -> "Started after a clear"
@@ -115,6 +120,60 @@ object Texts {
         }
         ActivityKind.State -> activityReason(entry).ifEmpty { entry.from?.let { "was ${lowerCase(state(it))}" }.orEmpty() }
     }
+
+    /** "Asked: Which one?", "Asked for approval: Bash", "Failed: The model's server failed" */
+    private fun need(entry: Activity, zone: ZoneId): String {
+        if (entry.failure != null) {
+            // As it was then, so a limit says when it is over.
+            val why = failure(entry.failure, entry.time.orOldest(), zone)
+            return if (why.isEmpty()) "Failed" else "Failed: $why"
+        }
+        val asked = asked(entry.reason, entry.question)
+        if (asked.isNotEmpty()) return "Asked: $asked"
+        val what = if (entry.reason == "approval") "Asked for approval" else "Asked for an answer"
+        return if (entry.tool.isEmpty()) what else "$what: ${entry.tool}"
+    }
+
+    /** "Finished: Draw it", "Finished 2 steps: Draw it, Test it" */
+    fun steps(steps: List<String>): String =
+        if (steps.size == 1) "Finished: ${steps.first()}" else "Finished ${steps.size} steps: ${steps.joinToString(", ")}"
+
+    /** "Pull request example/shop#8" */
+    private fun pullRequest(url: String): String {
+        if (!mayOpen(LinkKind.PullRequest, url)) return "Pull request"
+        val path = url.substringAfter("://").substringAfter('/')
+        val repo = path.substringBeforeLast('/').removeSuffix("/pull").removeSuffix("/-/merge_requests")
+        return "Pull request $repo${pullNumber(url)}"
+    }
+
+    /** What a turn does or did: "Working for 5 min", "Worked 35 s". */
+    fun turn(turn: SessionTurn, now: Instant): String {
+        // What came before its first entry is not known.
+        if (!turn.goesOn) return if (turn.isCut) "Worked" else "Worked ${silence(turn.worked)}"
+        if (turn.last.kind == ActivityKind.Stuck) return "Possibly stuck"
+        val seconds = Duration.between(turn.since, now).seconds
+        return if (seconds < MINUTE) state(turn.last) else "${state(turn.last)} for ${duration(seconds)}"
+    }
+
+    /** "waited 26 s". Empty when it did not. */
+    fun waited(turn: SessionTurn): String = if (turn.waited > 0) "waited ${silence(turn.waited)}" else ""
+
+    fun idleFor(seconds: Long): String = "Idle for ${duration(seconds)}"
+
+    /** "2 turns, waited for you once". Empty without any. */
+    fun turnsOfDay(turns: Int, waits: Int): String {
+        if (turns <= 0) return ""
+        val text = if (turns == 1) "1 turn" else "$turns turns"
+        return when {
+            waits <= 0 -> text
+            waits == 1 -> "$text, waited for you once"
+            else -> "$text, waited for you $waits times"
+        }
+    }
+
+    fun times(text: String, count: Int): String = "$text ($count times)"
+
+    fun more(count: Int): String = "and $count more"
 
     /** Of a change of state, what there is to say besides the two states: "waits on CI". Mostly empty. */
     fun activityReason(entry: Activity): String = when (entry.detail) {
@@ -137,9 +196,9 @@ object Texts {
     }
 
     /** The state of a line of the activity: "Idle after 2 min", or what happened when that is no change of state. */
-    fun feed(row: Feed.Row.Entry): String {
+    fun feed(row: Feed.Row.Entry, zone: ZoneId): String {
         val entry = row.entry
-        if (entry.kind != ActivityKind.State) return activity(entry)
+        if (entry.kind != ActivityKind.State) return activity(entry, zone)
         val state = state(entry)
         if (entry.isForMe) return state
         val reason = activityReason(entry)

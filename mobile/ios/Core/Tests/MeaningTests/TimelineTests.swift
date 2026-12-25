@@ -1,5 +1,5 @@
 import Foundation
-import Meaning
+@testable import Meaning
 import TestSupport
 import Testing
 
@@ -62,23 +62,75 @@ import Testing
         #expect(first.withOlder(page((4...6).reversed(), isStartCut: true)).isCut)
     }
 
-    @Test func aStateLastsUntilTheNextOne() {
-        let entries = [entry(9), entry(8, .notice), entry(5), entry(3, .start)]
-        let lasted = Timeline(entries: entries).rows(in: .gmt).compactMap { row -> Int?? in
-            if case .entry(_, let lasted) = row { .some(lasted) } else { nil }
-        }
-        // The first goes on, and neither a notice nor a start has a length.
-        #expect(lasted == [nil, nil, 240, nil])
+    // The rules are in tests/cases/timeline.json. Only what a phone has besides is tested here.
+
+    @Test func noTwoRowsHaveTheSameID() {
+        // The clock was set back in between.
+        let prompts = [60, -1441, 10].map { number in changed(entry(number)) { $0.isMyPrompt = true } }
+        let rows = Timeline(entries: prompts + [entry(0, .start)]).rows(in: .gmt)
+        #expect(rows.count { if case .day = $0 { true } else { false } } == 3)
+        #expect(Set(rows.map(\.id)).count == rows.count)
     }
 
-    @Test func aDayIsThatOfTheTimeZone() {
-        func days(_ zone: TimeZone) -> [LocalDate] {
-            Timeline(entries: [entry(60), entry(0)]).rows(in: zone).compactMap { row in
-                if case .day(let day, _) = row { day } else { nil }
+    @Test func aSpellThatGoesOnEndsWithTheDay() throws {
+        guard case .day(let day) = Timeline(entries: [entry(0)]).rows(in: .gmt).first else {
+            Issue.record("there is no day")
+            return
+        }
+        #expect(day.goesOn)
+        func end(_ now: Instant) -> Instant? { day.spells(until: now, in: .gmt).last?.to }
+        #expect(end(start.adding(seconds: 60)) == start.adding(seconds: 60))
+        #expect(end(start.adding(seconds: 86_400)) == time("2026-12-02T00:00:00Z"))
+        // The clock of the session's computer is ahead.
+        #expect(end(start.adding(seconds: -60)) == start)
+    }
+
+    /// Foundation's calendar is asked here only to compare.
+    @Test(arguments: ["America/Sao_Paulo", "Europe/Lisbon", "Asia/Kathmandu", "Pacific/Kiritimati", "Africa/Cairo"])
+    func aDayBeginsWhereTheCalendarHasIt(_ name: String) {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = zone(name)
+        // 2018 had days without a midnight in Brazil, and 2026 has one in Egypt.
+        for first in [day("2018-01-01"), day("2026-01-01")] {
+            for number in 0..<365 {
+                let date = first.adding(days: number)
+                let parts = DateComponents(year: date.year, month: date.month, day: date.day, hour: 12)
+                let noon = calendar.date(from: parts) ?? .distantPast
+                let began = date.start(in: calendar.timeZone)
+                #expect(began == Instant(calendar.startOfDay(for: noon)), "\(date)")
             }
         }
-        #expect(days(.gmt) == [day("2026-12-01")])
-        // Noon and one o'clock are on both sides of midnight there.
-        #expect(days(zone("+11:30")) == [day("2026-12-02"), day("2026-12-01")])
+    }
+
+    private func spell(_ from: Int, _ to: Int, _ spent: Spent) -> Spell {
+        Spell(from: start.adding(seconds: from), to: start.adding(seconds: to), spent: spent)
+    }
+
+    private func part(_ left: Double, _ right: Double, _ spent: Spent, rest: Int? = nil) -> StripPart {
+        StripPart(left: left, right: right, spent: spent, rest: rest)
+    }
+
+    @Test func aStripGivesEachSpellItsShare() {
+        // A gap of 1 after each, and 2 that each has at least.
+        let parts = strip(of: [spell(0, 216, .working), spell(216, 282, .waiting)], width: 100) { _ in 0 }
+        #expect(parts.map { part($0.left.rounded(), $0.right.rounded(), $0.spent) } == [
+            part(0, 74, .working), part(75, 99, .waiting),
+        ])
+    }
+
+    @Test func aLongRestIsOnlyItsDuration() {
+        let spells = [spell(0, 60, .working), spell(60, 7_260, .idle), spell(7_260, 7_320, .working)]
+        #expect(strip(of: spells, width: 100) { _ in 20 } == [
+            part(0, 39, .working), part(40, 60, .idle, rest: 7_200), part(60, 99, .working),
+        ])
+        // No room for the text: only a gap.
+        #expect(strip(of: spells, width: 100) { _ in 60 } == [part(0, 46, .working), part(53, 99, .working)])
+    }
+
+    @Test func aCrowdedStripShowsWhatTookTheMostTime() {
+        let crowd = (0..<400).map { spell($0 * 10, $0 * 10 + 10, $0 % 4 == 3 ? .waiting : .working) }
+        let parts = strip(of: crowd, width: 60) { _ in 0 }
+        #expect(!parts.isEmpty && parts.allSatisfy { $0.spent == .working })
+        #expect(parts.allSatisfy { 0 <= $0.left && $0.left < $0.right && $0.right <= 60 })
     }
 }

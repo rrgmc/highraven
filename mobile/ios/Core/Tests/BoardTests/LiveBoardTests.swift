@@ -165,7 +165,7 @@ import os
         #expect(found.title == "One, asked for")
         #expect(await board.session("claude:9") == .unknown)
         #expect(await board.history(of: "claude:1", before: "9")?.page.more == "7")
-        #expect(collector.queries["/sessions/claude:1/history"] == [["before": "9"]])
+        #expect(collector.queries["/sessions/claude:1/history"] == [["details": "1", "before": "9"]])
         #expect(await board.history(of: "claude:9", before: "") == nil)
 
         var filter = SessionFilter()

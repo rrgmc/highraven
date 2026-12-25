@@ -1,3 +1,4 @@
+import Foundation
 import Meaning
 import TestSupport
 import Testing
@@ -30,8 +31,8 @@ import Testing
         #expect(body { ($0.kind, $0.question) = ("turn_finished", "") } == "example/shop, laptop")
         #expect(NoticeText.state(kind: "turn_finished") == "Turn finished")
         let line = Activity(json: json(#"{"kind": "notice", "detail": "turn_finished", "state": "finished"}"#))
-        #expect(Texts.activity(line) == "Notified: turn finished")
-        #expect(Texts.feed(line, worked: nil) == "Notified: turn finished")
+        #expect(Texts.activity(line, in: .gmt) == "Notified: turn finished")
+        #expect(Texts.feed(line, worked: nil, in: .gmt) == "Notified: turn finished")
     }
 
     @Test func aKindOfANewerCollectorHasNoHeading() {
