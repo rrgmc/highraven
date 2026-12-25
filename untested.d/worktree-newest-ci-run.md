@@ -1,0 +1,1 @@
+- windows: `src/forge/GitHubClient.cpp` was not compiled with MSVC or clang-cl. Look at `tst_githubclient` and `tst_forgepoller`.

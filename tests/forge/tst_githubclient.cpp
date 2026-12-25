@@ -63,6 +63,10 @@ private slots:
     void keepsWhatTheTokenMayRead();
     void asksAgainAfterOtherErrors();
     void doesNotHideAFailureBehindManyChecks();
+    void countsOnlyTheNewestRun();
+    void countsRunsThatReplaceNothing_data();
+    void countsRunsThatReplaceNothing();
+    void doesNotInventAFailureOfAReplacedRun();
     void saysWhenTheTokenIsRefused();
     void saysWhenTheQuotaIsSpent_data();
     void saysWhenTheQuotaIsSpent();
@@ -391,6 +395,93 @@ void GitHubClientTest::doesNotHideAFailureBehindManyChecks()
     checks = {FakeGitHub::failed(u"test"_s)};
     m_forge->rollupState = u"FAILURE"_s;
     QCOMPARE(count(State::Failed), 1);
+}
+
+// As when a pull request got a label that its first run failed without. The jobs of the two can
+// have other names, since those of a workflow that was skipped have only its own.
+void GitHubClientTest::countsOnlyTheNewestRun()
+{
+    const auto ofRun = [](FakeGitHub::Check check, int number) {
+        check.workflow = u"ci"_s;
+        check.runNumber = number;
+        return check;
+    };
+    m_forge->repositories[u"example/shop"_s].commits[kSha] = {
+        ofRun(FakeGitHub::failed(u"result"_s), 9), ofRun(FakeGitHub::passed(u"result"_s), 10),
+        ofRun(FakeGitHub::failed(u"build"_s), 9), ofRun(FakeGitHub::passed(u"build / linux"_s), 10),
+        FakeGitHub::passed(u"another app's check"_s)};
+    const auto namesOf = [](const QList<ForgeCheck> &checks) {
+        QStringList names;
+        for (const ForgeCheck &check : checks) {
+            if (check.state == State::Passed)
+                names.append(check.name);
+            else
+                names.append(check.name + " did not pass"_L1);
+        }
+        return names;
+    };
+    const QStringList expected{u"result"_s, u"build / linux"_s, u"another app's check"_s};
+    const ForgeResult pull = askOne(pullItem(u"example/shop"_s, 7));
+    QVERIFY(pull.pull);
+    QCOMPARE(namesOf(pull.pull->checks), expected);
+    const ForgeResult commit = askOne(branchItem(u"example/shop"_s, u"cart"_s, kSha));
+    QVERIFY(commit.commit);
+    QCOMPARE(namesOf(commit.commit->checks), expected);
+}
+
+void GitHubClientTest::countsRunsThatReplaceNothing_data()
+{
+    QTest::addColumn<FakeGitHub::Check>("older");
+    QTest::addColumn<FakeGitHub::Check>("newer");
+    const auto row = [](const char *name, const auto &change) {
+        FakeGitHub::Check older = FakeGitHub::failed(u"test"_s);
+        older.workflow = u"ci"_s;
+        older.runNumber = 9;
+        older.event = u"push"_s;
+        older.ref = u"refs/heads/main"_s;
+        FakeGitHub::Check newer = older;
+        newer.conclusion = u"SUCCESS"_s;
+        newer.runNumber = 10;
+        change(older, newer);
+        QTest::newRow(name) << older << newer;
+    };
+    using Check = FakeGitHub::Check;
+    row("another workflow", [](Check &, Check &newer) { newer.workflow = u"release"_s; });
+    row("another event", [](Check &, Check &newer) { newer.event = u"schedule"_s; });
+    row("a tag", [](Check &, Check &newer) { newer.ref = u"refs/tags/v1.0.0"_s; });
+    row("a tag of the branch's name",
+        [](Check &, Check &newer) { newer.ref = u"refs/tags/main"_s; });
+    row("the same run", [](Check &older, Check &newer) { newer.runNumber = older.runNumber; });
+    row("runs that the token may not read",
+        [](Check &older, Check &newer) { older.workflow = newer.workflow = QString(); });
+}
+
+void GitHubClientTest::countsRunsThatReplaceNothing()
+{
+    QFETCH(const FakeGitHub::Check, older);
+    QFETCH(const FakeGitHub::Check, newer);
+    m_forge->repositories[u"example/shop"_s].commits[kSha] = {older, newer};
+    const ForgeResult result = askOne(pullItem(u"example/shop"_s, 7));
+    QVERIFY(result.pull);
+    QCOMPARE(result.pull->checks.size(), 2);
+}
+
+// GitHub's word on all of them counts the replaced failure too, so it says nothing of the checks
+// that are not listed.
+void GitHubClientTest::doesNotInventAFailureOfAReplacedRun()
+{
+    FakeGitHub::Check older = FakeGitHub::failed(u"test"_s);
+    FakeGitHub::Check newer = FakeGitHub::passed(u"test"_s);
+    older.workflow = newer.workflow = u"ci"_s;
+    older.runNumber = 9;
+    newer.runNumber = 10;
+    m_forge->repositories[u"example/shop"_s].commits[kSha] = {older, newer};
+    m_forge->hiddenChecks = 30;
+    m_forge->rollupState = u"FAILURE"_s;
+    const ForgeResult result = askOne(pullItem(u"example/shop"_s, 7));
+    QVERIFY(result.pull);
+    QCOMPARE(result.pull->checks.size(), 31);
+    QCOMPARE(std::ranges::count(result.pull->checks, State::Failed, &ForgeCheck::state), 0);
 }
 
 void GitHubClientTest::saysWhenTheTokenIsRefused()

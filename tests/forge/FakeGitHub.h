@@ -34,6 +34,11 @@ public:
         Time completedAt{};
         QString url;
         bool isStatus = false; // a commit status, with `status` as its state
+        // The run that it is of. Without a workflow, GitHub names no run.
+        QString workflow{};
+        int runNumber = 0;
+        QString event = QStringLiteral("pull_request");
+        QString ref{}; // "refs/tags/v1.0.0", or empty for a branch that is gone
     };
     struct Pull {
         QString title;
