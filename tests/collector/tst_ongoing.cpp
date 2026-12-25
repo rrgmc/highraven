@@ -163,7 +163,7 @@ void OngoingTest::whichMergeIsNews()
     QFETCH(const Time, prompt);
     QFETCH(const bool, isNews);
     Session session;
-    session.state = SessionState::Ready;
+    session.state = SessionState::Finished;
     session.myPromptAt = prompt;
     PullStatus pull;
     pull.url = kFixUrl;

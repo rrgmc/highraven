@@ -8,7 +8,7 @@ The facts below come from the agents' docs, source and forums in December 2026, 
 
 - **Goal.** Any session of a supported agent, on any machine, shows with its state, and notifies when it needs me.
 - **The hard part is "needs me".** Start, working, turn done and errors are easy for every agent. Waiting on an approval or an answer is not: only Claude and Codex announce both. Gemini CLI announces approvals only, Antigravity questions only, and Cursor neither.
-- **Honesty, not harder guessing.** Each state says where it came from. A guess shows and notifies as a guess. What cannot be told is `unknown`, never `ready`.
+- **Honesty, not harder guessing.** Each state says where it came from. A guess shows and notifies as a guess. What cannot be told is `unknown`, never `finished`.
 - **Not in scope:** controlling sessions, reading the terminal's screen, cloud agents, and an OpenTelemetry receiver ([Decided against](#decided-against)).
 
 ## What the agents expose
@@ -60,7 +60,7 @@ Each state change stores its `origin` (`hook`, `protocol`, `timer`, `text`, `pro
 
 > This is a guess: `PreToolUse` `run_command` at 14:02, and nothing after it for 20 s
 
-A timer may infer a wait, or move a silent session to `unknown` or stale. It never makes one `ready` or `ended`: an end needs `session.end` or a dead process.
+A timer may infer a wait, or move a silent session to `unknown` or stale. It never makes one `finished` or `ended`: an end needs `session.end` or a dead process.
 
 **An inferred wait** shows as "may need you", in a style of its own, and notifies only after 3 minutes (a setting, or off), as "May need input: …".
 
@@ -85,17 +85,17 @@ Every agent stops at the first rung it has:
 | Rung | How | Example |
 |---|---|---|
 | 1 | a hook that announces the wait | Claude `PermissionRequest`, Gemini `ToolPermission`, Antigravity `ask_question`, Codex `request_user_input_async` |
-| 2 | the vendor's protocol, as a side source | Codex app-server `waitingOnApproval` |
+| 2 | the vendor's protocol, as a side source | Antigravity's status line, Codex app-server `waitingOnApproval` |
 | 3 | a hook before the tool and a timer, cancelled by the next event | `PreToolUse` with no `PostToolUse` after 20 s |
 | 4 | reading the last reply at the turn's end | "does this reply ask me something?" |
-| 5 | plain `ready` | |
+| 5 | plain `finished` | |
 
 | Agent | Approval | Question |
 |---|---|---|
 | Claude Code | 1 | 1 |
 | Codex | 1, unless a model reviews | 1, and 4 on `last_assistant_message` |
 | Gemini CLI | 1 | 1 if `BeforeTool` fires for `ask_user`, else 4 |
-| Antigravity | 3 | 1 for `ask_question` and a plan to review, 4 on `Stop` `NO_TOOL_CALL`, else 5 |
+| Antigravity | 2 in the command line, 3 in the app | 1 for `ask_question` and a plan to review, 4 on `Stop` `NO_TOOL_CALL`, else 5 |
 | Cursor Agents Window | 5 | 5 |
 | Grok TUI | 1 if its `Notification` means a wait, else 5 | 5 |
 
@@ -161,9 +161,8 @@ Codex comes first, since it announces nearly everything and so shapes the adapte
 
 ## Later
 
-- **Two sources that say when an approval is given,** tried on 2026-12-25 and not built: [`claude agents --json`](claude-code.md#the-list-of-this-computers-sessions), asked while an approval is open, and [Antigravity's status line](antigravity.md#the-status-line).
 - **Codex's app-server** as a side source, only if approvals slip through. It sees only sessions on its shared daemon, and may change without notice.
-- **Starting a session over ACP.** Sessions started that way report every wait exactly. It is a feature of its own.
+- **Starting a session over ACP.** Sessions started that way report every wait exactly. It is a feature of its own. [running-sessions.md](running-sessions.md) has the research on it.
 
 ## Decided against
 

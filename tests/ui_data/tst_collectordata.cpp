@@ -510,8 +510,8 @@ private slots:
         filter.project.include = {"example/shop"};
         ActivityModel feed(*data);
         feed.setFilter(filter);
-        const QStringList turns{"shop state working -1", "shop state ready 60",
-                                "shop state needs_input 120", "shop state ready 300"};
+        const QStringList turns{"shop state working -1", "shop state finished 60",
+                                "shop state needs_input 120", "shop state finished 300"};
         QTRY_COMPARE(linesOf(feed).first(std::min<qsizetype>(4, linesOf(feed).size())), turns);
         QCOMPARE(entriesOf(feed), 5); // and the start
 
@@ -539,7 +539,7 @@ private slots:
                 stuck = &row;
         }
         QVERIFY(stuck);
-        QCOMPARE(feed.rows()[1].entry.state, SessionState::Ready);
+        QCOMPARE(feed.rows()[1].entry.state, SessionState::Finished);
         const auto worked = stuck->entry.time - (kNoon - 3h);
         QCOMPARE(std::chrono::seconds(feed.rows()[1].workedSeconds), worked);
         QVERIFY(worked < 2h);
@@ -720,7 +720,7 @@ private slots:
         QCOMPARE(texts::state(session), QStringLiteral("Needs input"));
         session.stateConfidence = Confidence::Inferred;
         QCOMPARE(texts::state(session), QStringLiteral("May need you"));
-        session.state = SessionState::Ready;                     // only a wait is put otherwise
+        session.state = SessionState::Finished;                  // only a wait is put otherwise
         QCOMPARE(texts::state(session), QStringLiteral("Idle")); // a finished turn asked nothing
         // The status says more than "Idle", but less than a state that waits or works.
         session.status.kind = SessionStatus::Kind::Merged;
@@ -799,7 +799,7 @@ private slots:
         QCOMPARE(at().idle, 70);
         session.state = SessionState::NeedsInput;
         QCOMPARE(at().waiting, 90);
-        session.state = SessionState::Ready; // a finished turn is idle
+        session.state = SessionState::Finished; // a finished turn is idle
         QCOMPARE(at().waiting, 30);
         QCOMPARE(at().idle, 70);
         session.state = SessionState::Background;

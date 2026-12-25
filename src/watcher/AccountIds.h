@@ -63,6 +63,9 @@ public:
     // Never waits: an event that comes before the answer goes without, and the next one has it.
     Known of(const AgentEvent &event);
 
+    // Whether Claude Code may be run for that config folder of an agent.
+    bool mayAsk(const QString &agent, const QString &configFolder);
+
     // A config folder that an agent's program may be run for: one that was chosen here, or the
     // usual one.
     struct Place {

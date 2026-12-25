@@ -253,7 +253,7 @@ SessionStatuses statusesOf(const Session &session, Time now, std::chrono::millis
         if (work && work->kind == Kind::PullBlocked)
             return withTrouble({Kind::Waiting, Reason::Checks, work->pull, {}});
         return {work.value_or(idle), std::nullopt};
-    case SessionState::Ready:
+    case SessionState::Finished:
     case SessionState::Idle:
     case SessionState::Ended:
         break;

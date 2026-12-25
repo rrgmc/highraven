@@ -121,7 +121,7 @@ internal fun statusOf(session: Session): SessionStatus = when (session.state) {
             }
         }
     SessionState.Ended -> statusOfWork(session) ?: SessionStatus(StatusKind.Ended)
-    SessionState.Ready, SessionState.Idle -> statusOfWork(session) ?: SessionStatus(StatusKind.Idle)
+    SessionState.Finished, SessionState.Idle -> statusOfWork(session) ?: SessionStatus(StatusKind.Idle)
 }
 
 /** What the forges say of a session that does nothing itself. */

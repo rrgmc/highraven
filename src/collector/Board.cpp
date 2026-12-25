@@ -423,7 +423,7 @@ bool Board::isStale(const Member &member, Time now) const
     // One that I keep on the board can rest for as long as it likes. At work and silent for so
     // long, it has probably crashed.
     const bool rests =
-        session.state == SessionState::Ready || session.state == SessionState::Idle ||
+        session.state == SessionState::Finished || session.state == SessionState::Idle ||
         session.state == SessionState::NeedsInput || session.state == SessionState::Error;
     if (rests && isKept(member))
         return false;
@@ -649,7 +649,7 @@ void Board::addShownStatus(Session &session, const Member &member) const
 bool Board::isGraceOver(const Session &session, Time from, Time to) const
 {
     if (!isSet(from) ||
-        (session.state != SessionState::Ready && session.state != SessionState::Idle))
+        (session.state != SessionState::Finished && session.state != SessionState::Idle))
         return false;
     const std::chrono::milliseconds grace = m_settings.rules.prAfterWork;
     const auto isOver = [&](std::chrono::milliseconds time) {

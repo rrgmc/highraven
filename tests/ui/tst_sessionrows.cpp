@@ -267,7 +267,7 @@ private slots:
         QVERIFY(badges.at(1).toolTip.contains("waits for you first"));
 
         // Stopped, within the minute.
-        session.state = SessionState::Ready;
+        session.state = SessionState::Finished;
         session.stateSince = live->data().asOf() - std::chrono::seconds(20);
         session.status = {Kind::Idle, Reason::None, {}, {}};
         session.statusAfterWork->reason = Reason::Conflict;
@@ -834,7 +834,7 @@ private slots:
         QVERIFY(
             toolTipOf("out of date?")
                 .contains("Out of date? It was not updated after the context was compacted at"));
-        session.state = SessionState::Ready; // also beside the title
+        session.state = SessionState::Finished; // also beside the title
         texts();
         QVERIFY(toolTipOf("1/3").contains("Out of date?"));
         session.state = SessionState::Working;
@@ -844,7 +844,7 @@ private slots:
         QVERIFY(toolTipOf("1/3").endsWith("\n\nUpdated 1 h ago."));
         session.compactedAt = kNoTime;
 
-        session.state = SessionState::Ready;
+        session.state = SessionState::Finished;
         shown = texts(); // it stopped on the way
         QVERIFY(shown.contains("1/3") && !shown.contains("Build"));
         QVERIFY(shown.contains("Something was done."));
@@ -868,7 +868,7 @@ private slots:
     {
         start();
         Session session = live->data().find(two->key())->session;
-        session.state = SessionState::Ready;
+        session.state = SessionState::Finished;
         session.lastPromptAt = live->now() - std::chrono::hours(1);
         session.summary = "Something was done.";
         session.summaryAt = live->now();
@@ -1063,7 +1063,7 @@ private slots:
             QCOMPARE(atWork[1].icon, icons::Icon::Branch);
             QCOMPARE(atWork[1].rect.left(), atWork[0].rect.left());
 
-            session.state = SessionState::Ready;
+            session.state = SessionState::Finished;
             const std::vector<RowPart> after = iconsAt(width);
             QCOMPARE(after.size(), size_t(2));
             QCOMPARE(after[0].icon, icons::Icon::Summary);

@@ -17,6 +17,10 @@ highraven_add_test(tst_summaries SOURCES tst_summaries.cpp LIBRARIES highraven_w
 add_dependencies(tst_summaries fake_claude)
 highraven_add_test(tst_accountids SOURCES tst_accountids.cpp LIBRARIES highraven_watcher_core)
 add_dependencies(tst_accountids fake_claude)
+highraven_add_test(tst_answeredapprovals
+    SOURCES tst_answeredapprovals.cpp
+    LIBRARIES highraven_watcher_core highraven_collector_core)
+add_dependencies(tst_answeredapprovals fake_claude)
 # Through to what the collector makes of it.
 foreach(test tst_antigravitysessions tst_claudesessions tst_codexsessions tst_liveness)
     highraven_add_test(${test}
@@ -34,6 +38,9 @@ highraven_add_test(tst_antigravityhooks
     SOURCES tst_antigravityhooks.cpp
     LIBRARIES highraven_watcher_core)
 add_dependencies(tst_antigravityhooks fake_codex)
+highraven_add_test(tst_antigravitystatusline
+    SOURCES tst_antigravitystatusline.cpp
+    LIBRARIES highraven_watcher_core)
 highraven_add_test(tst_collectorsender
     SOURCES tst_collectorsender.cpp FakeCollector.h
     LIBRARIES highraven_watcher_core highraven_secure_test_support)

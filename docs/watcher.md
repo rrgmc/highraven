@@ -137,6 +137,23 @@ How it looks:
 - The end is a `turn.end` with `cancelled` and the origin `text`. It has the time of that line, and the same ID for the same turn, so one that is sent again after a crash counts once. When the session goes on meanwhile, nothing is sent.
 - **Not known:** whether Claude Code reports the end of the subagents that such a break takes with it. If it does not, the session shows "Background" until the collector [drops them](protocol.md#background).
 
+### An approval that was given
+
+Claude Code's hooks say that an approval is asked for, and then nothing until the tool has ended. So a session would show "Needs input" for as long as an approved command runs. Its program lists what its sessions do, so the watcher asks that (`src/watcher/AnsweredApprovals`, [the list](claude-code.md#the-list-of-this-computers-sessions)):
+
+- **Only while an approval is open.** The first look is 0.3 s after it was asked for, and the next ones each after a tenth of the wait so far, between 1 s and 15 s. A look takes 0.07 s, and has a limit of 5 s. Sessions of one config folder share it.
+- **The list must have shown the session as `waiting`,** and then as `busy` twice, half a second apart: between two approvals it can be `busy` for a moment. A version that never says `waiting` changes nothing, and after a minute it is asked no more.
+- Then a `tool.end` without a tool goes out, for the subagent that asked if it was one, with the origin `protocol`. When the session has gone on meanwhile, nothing is sent.
+- **When it fails** three times in a row, that approval is left alone, and the end of its tool ends the wait as before. So it is for an approval that I gave before the first look.
+- Only for a config folder that [Claude Code may be run for](#accounts). Of the list, which has names and folders, nothing is kept or sent.
+
+**Antigravity's command line** tells its [status line](antigravity.md#the-status-line) whether an approval is open, over and over, and our hook hands that over:
+
+- Only a change is news. An approval that opens is an `input.required` with the tool that began last, and one that closes a `tool.end` without a tool, both with the origin `protocol`.
+- While a question is open it counts for nothing, and neither does what is older than the last event of the session.
+- **In a turn in which it has spoken, the session's own `tool.start` is not sent,** as that is only there [to guess from silence](protocol.md#guessed-waits). In the app, which has no status line, and for subagents the guess stays.
+- The hook sends it only while the watcher runs. It is never spooled, and does not start the watcher: old news of this kind is none.
+
 ### What can block
 
 All of this runs in one thread, driven by its event loop. Finding repositories (2 s at most), asking git (2.5 s) and reading a transcript (5 s) run aside, on 8 threads. What is not back by then is left behind, and its event goes on without it, so something that hangs holds up its own session only.
@@ -358,6 +375,7 @@ The exit code is 0 when the command did its work, 1 when it could not, and 2 whe
 - A file that is not valid JSON, has the same key twice, or has another shape than the agent's is refused and left alone.
 - The old file is kept beside it as `settings.json.<time>.highraven-backup`, readable by its owner only, whenever something changes. Claude Code writes this file too, so it is read once more right before it is replaced.
 - **Antigravity's file has named groups,** and ours is `highraven`. Every other group stays as it is. What somebody else wrote into ours, such as `"enabled": false`, stays until `uninstall` takes the group out, and `status` says when the group is turned off.
+- **Antigravity's [status line](antigravity.md#the-status-line)** is put in with the hooks, into `antigravity-cli/settings.json` beside their folder, and taken out with them. Another one stays, and then ours is not there. Of ours only the command is put right, so `"enabled": false` in it stays. Without the folder `antigravity-cli` there is nothing to do.
 - **Codex runs a hook only after the user has trusted it.** `install` says so. `status` asks `codex app-server`, for 10 s at most, and says how many are skipped or turned off. Without an answer it says that it does not know.
 - **Codex's [list of tasks](codex.md#the-list-of-tasks) is off by default,** so the window offers to turn it on and `install` and `status` say how. Codex writes the setting itself. It changes only when the user asks: a ticked box and the button, or `--task-list`. Taking the hooks out leaves it.
 - The hook is then started once with `--version`: the first start of a new program is slow on macOS, and an agent could end the hook before it runs.

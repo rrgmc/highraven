@@ -61,7 +61,7 @@ private slots:
         OnPaint onPaint([&] { wasShown = drawn("Second").fill.isValid(); });
         list()->viewport()->installEventFilter(&onPaint);
         live->board().apply({two->turnEnd(currentTime() - std::chrono::seconds(14))});
-        QTRY_COMPARE(session(*two).state, SessionState::Ready); // so no dot has it painted
+        QTRY_COMPARE(session(*two).state, SessionState::Finished); // so no dot has it painted
         QTRY_VERIFY(!drawn("Second").fill.isValid());
         QTRY_VERIFY(!wasShown);
 

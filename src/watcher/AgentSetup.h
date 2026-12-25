@@ -37,10 +37,22 @@ bool isChosenFolder(const AppPaths &paths, const AgentFolder &folder);
 
 // Our hooks in a folder, to look at or to change.
 AgentHooks hooksIn(const AppPaths &paths, const AgentFolder &folder);
+// Whether what goes beside them (Agent::installBeside) is not as it should be.
+bool isBesideOutdated(const AppPaths &paths, const AgentFolder &folder);
+
+// What was done with the hooks, and with what goes beside them. An error of the second leaves the
+// hooks as they were changed.
+struct HooksChange {
+    bool changed = false;
+    QString error;
+    QStringList backups;
+};
 
 // Puts the hooks in, or right. The first start of a new program takes long on macOS, and an agent
 // could end the hook before it runs, so this starts it once.
-AgentHooks::Result installAgentHooks(const AppPaths &paths, const AgentFolder &folder);
+HooksChange installAgentHooks(const AppPaths &paths, const AgentFolder &folder);
+// Takes them out.
+HooksChange uninstallAgentHooks(const AppPaths &paths, const AgentFolder &folder);
 
 // The hooks, and the skill with them or without. `keepTasks` is for an agent with a setting for
 // that, and without a value leaves it as it is. On failure gives false and says why in `error`.

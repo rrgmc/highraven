@@ -11,6 +11,7 @@
 #include "platform/core/SystemChanges.h"
 #include "watcher/AccountIds.h"
 #include "watcher/AgentSetup.h"
+#include "watcher/AnsweredApprovals.h"
 #include "watcher/BrokenTurns.h"
 #include "watcher/Endpoint.h"
 #include "watcher/Liveness.h"
@@ -86,6 +87,7 @@ InstanceLock::Result Watcher::start()
     m_channel.reset();
     m_liveness.reset();
     m_brokenTurns.reset();
+    m_answeredApprovals.reset();
     m_intake.reset();
     m_queues.reset();
     m_usage.reset();
@@ -162,6 +164,8 @@ bool Watcher::startWork()
     m_liveness->start();
     m_brokenTurns = std::make_unique<BrokenTurns>(*m_cache, *m_queues, BrokenTurns::Options());
     m_brokenTurns->start();
+    m_answeredApprovals = std::make_unique<AnsweredApprovals>(
+        m_paths, m_config, *m_cache, *m_queues, *m_accounts, AnsweredApprovals::Options());
     m_since = now;
     m_running = true;
     noteWhatToStart();
@@ -183,6 +187,7 @@ void Watcher::stop()
     m_running = false;
     m_liveness.reset(); // what ends from here on is noticed at the next start
     m_brokenTurns.reset();
+    m_answeredApprovals.reset();
     m_intake->stopTaking(m_onPurpose ? Intake::Stop::OnPurpose : Intake::Stop::Ending);
     // What the intake gave before that is still on its way here.
     QCoreApplication::sendPostedEvents(m_intake.get());

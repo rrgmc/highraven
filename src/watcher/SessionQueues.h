@@ -78,6 +78,11 @@ public:
     // did not say. Nothing happens when the session has gone on since.
     void breakOffTurn(const QString &key, const QString &lastEventId, const QDateTime &at);
 
+    // I approved the tool that the session waited for after the event `lastEventId`, seen at `at`,
+    // so it works again, or its subagent does. Nothing happens when the session has gone on since.
+    void approvalGiven(const QString &key, const QString &lastEventId, const QString &subagentId,
+                       const QDateTime &at);
+
     // What could not be read of what the agents write.
     const FormatWatch &formats() const { return m_formats; }
     // The same of what was asked beside the events.
@@ -104,17 +109,29 @@ private:
         qint64 arrived = 0;                                 // m_clock's time
         std::optional<ProcessIdentity> gone = std::nullopt; // from endSession()
         QString brokenOffAfter = {};                        // from breakOffTurn()
+        QString approvedAfter = {};                         // from approvalGiven()
     };
     // How a session ended, for what still comes from it.
     struct End {
         Time time{};
         std::optional<ProcessIdentity> gone; // ended by endSession()
     };
+    // What an agent said of approvals beside its events (AgentEvent::isApprovalState).
+    struct Approvals {
+        Time heard{}; // when it last said so
+        Time turn{};  // the start of the last turn
+        Time moved{}; // the last event that ends a wait
+        bool isOpen = false;
+        bool asks = false; // a question is open, which can look like an approval
+        QString tool;      // the last one that began, and its step
+        qint64 step = -1;
+    };
     struct Queue {
         QList<Waiting> waiting;
         bool busy = false;
         std::shared_ptr<QTimer> hold; // shared only because a QHash copies
         Time lastTool{};              // of the session's own
+        Approvals approvals;
         qint64 lastUsed = 0;
     };
     struct Work;
@@ -124,6 +141,9 @@ private:
     void advance(const QString &key);
     bool isHeld(const Queue &queue, qint64 *remaining) const;
     static bool isSuperfluous(const Queue &queue);
+    static void follow(Approvals &approvals, const AgentEvent &read);
+    bool isNews(const QString &key, AgentEvent &read);
+    bool saysApprovals(const QString &key) const;
     void takeToolsFirst(Queue &queue);
 
     // The steps of one event, each of which calls the next.
@@ -138,6 +158,7 @@ private:
                             bool wasInTerminal);
     bool fillInEnd(Event &event, const ProcessIdentity &gone) const;
     bool fillInBreak(AgentEvent &read, const QString &after) const;
+    bool fillInApproval(AgentEvent &read, const QString &after) const;
     void forget(const QString &key);
     static bool saysNothingOfAWait(const AgentEvent &read, CachedSession &session, bool hasGoneOn);
     bool goesOut(AgentEvent &read, CachedSession &session, bool hasGoneOn);

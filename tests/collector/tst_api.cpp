@@ -266,12 +266,12 @@ void ApiTest::keepsASessionToItsMachine()
     QCOMPARE(server.board->session(s.key()).state, SessionState::Working);
     QVERIFY(server.board->session(s.key()).summary.isEmpty());
     QCOMPARE(server.board->session(noted.key()).summary, u"Adding a cart"_s);
-    QCOMPARE(server.board->session(own.key()).state, SessionState::Ready);
+    QCOMPARE(server.board->session(own.key()).state, SessionState::Finished);
     QCOMPARE(server.board.store().eventCount(), 4);
 
     // The UI's token of the same machine is that machine too.
     QCOMPARE(sendAs(server, kToken.toUtf8(), {s.turnEnd(kNoon + 2s)}), kAllTaken);
-    QCOMPARE(server.board->session(s.key()).state, SessionState::Ready);
+    QCOMPARE(server.board->session(s.key()).state, SessionState::Finished);
 }
 
 void ApiTest::goesOnAfterPairingAgain()
@@ -286,7 +286,7 @@ void ApiTest::goesOnAfterPairingAgain()
     QVERIFY(server.machines.remove(2));
     server.machines.add(desktop(u"work desktop"_s, "a second one"));
     QCOMPARE(sendAs(server, "a second one", {s.turnEnd(kNoon + 1s)}), kAllTaken);
-    QCOMPARE(server.board->session(s.key()).state, SessionState::Ready);
+    QCOMPARE(server.board->session(s.key()).state, SessionState::Finished);
     // It is its own from now on.
     QCOMPARE(sendAs(server, kWatcherToken.toUtf8(), {s.end(kNoon + 2s)}), QList<int>{0});
 
@@ -303,7 +303,7 @@ void ApiTest::goesOnAfterPairingAgain()
     // Which has one entry: pairing again, it takes the place of the last.
     server.machines.add({u"house"_s, TokenHash::of("hrr_house"), TokenHash::of("hru_house"), true});
     QCOMPARE(sendAs(server, "hrr_house", {open.turnEnd(kNoon + 1s)}), kAllTaken);
-    QCOMPARE(server.board->session(open.key()).state, SessionState::Ready);
+    QCOMPARE(server.board->session(open.key()).state, SessionState::Finished);
 }
 
 // A machine can be called otherwise after it was paired, but not as another one.
@@ -343,7 +343,7 @@ void ApiTest::takesAnyEventOfTheOwner()
     const QByteArray owner = kOwnerToken.toUtf8();
     QCOMPARE(sendAs(server, kDesktopToken, {s.turn(kNoon)}), kAllTaken);
     QCOMPARE(sendAs(server, owner, {s.turnEnd(kNoon + 1s), open.turn(kNoon)}), kAllTaken);
-    QCOMPARE(server.board->session(s.key()).state, SessionState::Ready);
+    QCOMPARE(server.board->session(s.key()).state, SessionState::Finished);
     QCOMPARE(sendAs(server, kWatcherToken.toUtf8(), {s.end(kNoon + 2s), open.turnEnd(kNoon + 1s)}),
              QList<int>{0});
     QCOMPARE(sendAs(server, kDesktopToken, {open.end(kNoon + 2s)}), QList<int>{0});

@@ -114,11 +114,14 @@ The agent keeps a list of its work with the tool `update_steps`. Both `PreToolUs
 
 ### The status line
 
-The terminal UI pipes its state as JSON to a command of the user's, set as `statusLine` in `~/.gemini/antigravity-cli/settings.json` ([documentation](https://antigravity.google/docs/cli/statusline.md)). Tried on 2026-12-25 with `agy` 1.6.4 on macOS. We do not use it yet.
+The terminal UI pipes its state as JSON to a command, set as `statusLine` in `~/.gemini/antigravity-cli/settings.json` ([documentation](https://antigravity.google/docs/cli/statusline.md)). Tried on 2026-12-25 with `agy` 1.6.4 on macOS. Ours is there to say when an approval is open: `highraven-hook --agent antigravity --status-line` ([what the watcher makes of it](watcher.md#an-approval-that-was-given)).
 
-- **It says when an approval is open.** `tool_confirmation_pending` was `true` from the dialog on, with the `agent_state` `tool_use`, and gone when I approved, as the command began. So it could replace [the guess from silence](protocol.md#guessed-waits) there.
-- **It says what goes on after a turn:** `task_count` was 1 while a command ran on in the background and the `agent_state` was already `idle`. Both changed when the command ended.
+- **It says when an approval is open.** `tool_confirmation_pending` was `true` from the dialog on, with the `agent_state` `tool_use`, and gone when I approved, as the command began. It is left out when none is open.
+- **It says what goes on after a turn:** `task_count` was 1 while a command ran on in the background and the `agent_state` was already `idle`. Both changed when the command ended. We do not use it: `Stop` says the same.
 - `conversation_id` is the one that the hooks have, by the documentation, and is empty before the first prompt.
+- It runs when the state changes, at most every 0.3 s, is ended after 5 s, and is turned off for the session after 30 failures in a row (docs).
 - **In the mode `auto` nothing was asked:** it approved the command itself. `--mode accept-edits` asked.
-- There is one status line, so ours would have to run the user's own too. With `stack_with_default` the built-in line stays.
-- It is documented for the command line only, so the app would keep the guess.
+- **There is one status line,** so one of the user's own stays and ours is not put in. With `stack_with_default` the built-in line stays above ours, which prints nothing.
+- It is documented for the command line only, so the app keeps [the guess from silence](protocol.md#guessed-waits).
+- **Its input has the account's email, the plan and folders.** The hook hands over the conversation's ID and whether an approval is open, and nothing else.
+- Not seen: whether an empty line takes a row of the terminal, whether a running `agy` takes a change of its settings, whether a question or a subagent's approval sets `tool_confirmation_pending`, and Windows.

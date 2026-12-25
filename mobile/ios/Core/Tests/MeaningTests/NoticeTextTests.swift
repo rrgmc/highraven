@@ -29,7 +29,7 @@ import Testing
         #expect(title { ($0.kind, $0.question) = ("turn_finished", "") } == "Turn finished: Fix the tray icon")
         #expect(body { ($0.kind, $0.question) = ("turn_finished", "") } == "example/shop, laptop")
         #expect(NoticeText.state(kind: "turn_finished") == "Turn finished")
-        let line = Activity(json: json(#"{"kind": "notice", "detail": "turn_finished", "state": "ready"}"#))
+        let line = Activity(json: json(#"{"kind": "notice", "detail": "turn_finished", "state": "finished"}"#))
         #expect(Texts.activity(line) == "Notified: turn finished")
         #expect(Texts.feed(line, worked: nil) == "Notified: turn finished")
     }

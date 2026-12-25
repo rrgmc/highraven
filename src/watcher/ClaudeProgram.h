@@ -2,6 +2,7 @@
 
 #include "platform/core/ChildProcess.h"
 
+#include <QHash>
 #include <QProcessEnvironment>
 #include <QString>
 #include <QStringList>
@@ -13,6 +14,7 @@ namespace highraven
 
 struct CachedSession;
 struct UsageCall;
+enum class ListedSession;
 
 // Running `claude -p` for a summary, or for how far a session is (docs/claude-code.md, "Running
 // claude -p for a summary").
@@ -44,6 +46,11 @@ QString summaryIn(const QByteArray &output);
 // The question how much of the plan is used, which costs no tokens (docs/claude-code.md, "The
 // plan's limits"). ClaudeUsage.h reads the answer.
 std::optional<ChildCommand> claudeUsageCommand(const UsageCall &call, QString *error);
+
+// The question what the sessions of a config folder do (docs/claude-code.md, "The list of this
+// computer's sessions"), and the answer by their IDs. Of what else it holds nothing is kept.
+std::optional<ChildCommand> claudeSessionsCommand(const UsageCall &call, QString *error);
+std::optional<QHash<QString, ListedSession>> claudeSessionsIn(const QByteArray &output);
 
 // The question which account a config folder is signed in to; an empty one is the usual folder
 // (docs/claude-code.md, "Accounts").

@@ -1,0 +1,1 @@
+- A session of Claude Code no longer shows "Needs input" while a command runs that you have approved already.

@@ -3,6 +3,7 @@ highraven_add_library(highraven_watcher_core
     AccountIds.cpp AccountIds.h
     Agent.cpp Agent.h
     AgentEvent.cpp AgentEvent.h
+    AgentFile.cpp AgentFile.h
     AgentFolders.cpp AgentFolders.h
     AgentHooks.cpp AgentHooks.h
     AgentProgram.cpp AgentProgram.h
@@ -10,10 +11,12 @@ highraven_add_library(highraven_watcher_core
     AgentUsage.h
     AntigravityAdapter.cpp AntigravityAdapter.h
     AntigravityHooks.cpp AntigravityHooks.h
+    AntigravityStatusLine.cpp AntigravityStatusLine.h
     AntigravityTools.cpp AntigravityTools.h
     AntigravityTranscript.cpp AntigravityTranscript.h
     AntigravityUsage.cpp AntigravityUsage.h
     Aside.cpp Aside.h
+    AnsweredApprovals.cpp AnsweredApprovals.h
     BrokenTurns.cpp BrokenTurns.h
     CiWaits.cpp CiWaits.h
     ClaudeAdapter.cpp ClaudeAdapter.h

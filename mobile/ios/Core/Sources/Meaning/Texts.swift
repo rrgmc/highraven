@@ -10,7 +10,7 @@ public enum Texts {
 
     public static func state(_ state: SessionState) -> String {
         switch state {
-        case .idle, .ready: "Idle"  // a finished turn asked nothing
+        case .idle, .finished: "Idle"  // a finished turn asked nothing
         case .working: "Working"
         case .needsInput: "Needs input"
         case .background: "Background"

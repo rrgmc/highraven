@@ -58,7 +58,7 @@ FilterForm::FilterForm(const CollectorData &collector, const SessionFilter &filt
     using enum SessionState;
     QList<Value> states;
     for (const SessionState state :
-         {NeedsInput, Error, Working, Background, Idle, Ended, Unknown}) // Idle takes Ready too
+         {NeedsInput, Error, Working, Background, Idle, Ended, Unknown}) // Idle takes Finished too
         states.append({toText(state), texts::state(state), colourOf(state)});
     addField(tr("Agent state"), u"filterState"_s, states, &SessionFilter::state);
 

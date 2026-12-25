@@ -68,7 +68,7 @@ extension Tone {
             case .working: .busy
             case .background: .elsewhere
             case .error: .bad
-            case .ready, .idle, .ended, .unknown: .neutral
+            case .finished, .idle, .ended, .unknown: .neutral
             }
     }
 

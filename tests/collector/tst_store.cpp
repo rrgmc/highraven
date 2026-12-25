@@ -34,6 +34,7 @@ private slots:
     void upgradesAnOlderDatabase();
     void givesOldMarksATime();
     void makesMarksOfTheLevels();
+    void renamesTheStateOfAFinishedTurn();
     void takesOldMachinesForMachines();
     void sendsOldNoticesToPhones();
     void remembersWhatWasHandled();
@@ -287,6 +288,31 @@ void StoreTest::makesMarksOfTheLevels()
     const Store::Attention level =
         store.sessions().first().attention.value(Store::Attention::kLevel);
     QCOMPARE(level, (Store::Attention{u"muted"_s, {}, kNoon, kNoon + 1h, {}, kNoon, 1, true}));
+}
+
+// The migration to version 20 has another name for the state.
+void StoreTest::renamesTheStateOfAFinishedTurn()
+{
+    for (const QStringList &step : migrations().first(19)) {
+        for (const QString &statement : step)
+            run(statement);
+    }
+    run(u"PRAGMA user_version = 19"_s);
+    run(u"INSERT INTO sessions (id, base) VALUES "
+        "('claude:s1', "
+        "'{\"session\":{\"id\":\"claude:s1\",\"state\":\"ready\"},\"last_id\":\"e1\"}'), "
+        "('claude:s2', '{\"session\":{\"id\":\"claude:s2\",\"state\":\"working\"}}'), "
+        "('claude:s3', '')"_s);
+    const Store store(file());
+    QHash<QString, QJsonObject> bases;
+    for (const Store::StoredSession &session : store.sessions())
+        bases.insert(session.id, session.base);
+    QCOMPARE(bases.size(), 3);
+    const QJsonObject finished = bases.value(u"claude:s1"_s);
+    QCOMPARE(finished["session"_L1]["state"_L1].toString(), u"finished"_s);
+    QCOMPARE(finished["last_id"_L1].toString(), u"e1"_s);
+    QCOMPARE(bases.value(u"claude:s2"_s)["session"_L1]["state"_L1].toString(), u"working"_s);
+    QVERIFY(bases.value(u"claude:s3"_s).isEmpty());
 }
 
 // The migration to version 12 makes the table of the machines anew, for the viewers beside them:

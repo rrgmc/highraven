@@ -360,11 +360,11 @@ Tried on Windows with app 19.39161.1 and Claude Code 2.1.353, unless it says oth
 
 ## The list of this computer's sessions
 
-`claude agents --json` prints the sessions that run on this computer, without a terminal and without a model ([documentation](https://code.claude.com/docs/en/agent-view)). Tried on 2026-12-25 with 2.1.358 on macOS. We do not use it yet.
+`claude agents --json` prints the sessions that run on this computer, without a terminal and without a model ([documentation](https://code.claude.com/docs/en/agent-view)). Tried on 2026-12-25 with 2.1.358 on macOS. The watcher asks it [while an approval is open](watcher.md#an-approval-that-was-given).
 
 - **It says when an approval is given,** which no hook does. While the dialog was open, the session had `"status": "waiting"` and `"waitingFor": "permission prompt"`. It was `busy` again as soon as I approved, 44 s before the command ended. So it could end the "Needs input" that stays until the `PostToolUse` of a long command.
 - `status` is `busy`, `waiting` or `idle`. The documentation also names the waits `input needed`, `sandbox request`, `worker request` and `dialog open`; they were not seen.
-- **Sessions of the desktop app are in it too,** as `interactive`, with the `sessionId` that the hooks have. A `waiting` one of the app was not seen.
+- **Sessions of the desktop app are in it too,** as `interactive`, with the `sessionId` that the hooks have. One that was driven as the app does it (`--permission-prompt-tool stdio`) was `waiting` for as long as its request was open. In the app itself no approval was seen yet.
 - It took 0.07 s. It lists only the sessions of its own config folder, so each account's folder has to be asked with `CLAUDE_CONFIG_DIR`.
 
 ## Sessions on other machines and in the cloud

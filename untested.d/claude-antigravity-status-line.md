@@ -1,0 +1,1 @@
+- windows: the status line runs through `cmd /c`, and `highraven-hook --status-line` was only tried on macOS. Look at `tst_antigravitystatusline`, `tst_hookprocess` and `tst_watchercommands`.
