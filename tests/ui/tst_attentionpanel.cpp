@@ -1,7 +1,7 @@
 // What I say of a session by hand, in the session list and the details: the menu, the note, the
 // line, the groups and the filter. It goes over a list of levels that only this test has: the
 // program knows none by its name (docs/protocol.md, "Attention").
-#include "SessionPanelFixture.h"
+#include "InMemorySessionPanelFixture.h"
 #include "ui/rows/PartsWidget.h"
 #include "ui/rows/RowDelegate.h"
 #include "ui/sessions/AttentionNoteDialog.h"
@@ -11,7 +11,6 @@
 #include "ui/style/IconLibrary.h"
 
 #include <QComboBox>
-#include <QDebug>
 #include <QDialogButtonBox>
 #include <QJsonArray>
 #include <QLabel>
@@ -59,14 +58,14 @@ QAction *named(const QMenu &menu, const QString &name)
 
 } // namespace
 
-class AttentionPanelTest : public SessionPanelFixture
+class AttentionPanelTest : public InMemorySessionPanelFixture
 {
     Q_OBJECT
 
 private slots:
     void init()
     {
-        setUp(TestServer::Config{.attention = ownTable()});
+        setUp(InMemoryPanels::Config{.attention = ownTable()});
         m_failed = std::make_unique<QSignalSpy>(&live->data(), &CollectorData::commandFailed);
     }
     void cleanup()
@@ -103,14 +102,14 @@ private slots:
         QVERIFY(starred->isCheckable() && !starred->isChecked());
 
         named(*menu, "level-away")->trigger();
-        QTRY_VERIFY(session(*two).attention);
+        QVERIFY(session(*two).attention);
         QCOMPARE(session(*two).attention->level, QStringLiteral("away"));
         const auto again = menuOf({"Second"});
         QVERIFY(named(*again, "level-away")->isChecked());
         QVERIFY(!named(*again, "level-usual")->isChecked());
         QVERIFY(named(*again, "attentionNote")->isEnabled());
         named(*again, "level-usual")->trigger();
-        QTRY_VERIFY(!session(*two).attention);
+        QVERIFY(!session(*two).attention);
     }
 
     // They count for all, and what only some have shows no tick.
@@ -122,7 +121,7 @@ private slots:
             named(*menu, "level-away")->trigger();
             named(*menu, "switch-starred")->trigger();
         }
-        QTRY_VERIFY(session(*two).attention && !session(*two).switches.isEmpty());
+        QVERIFY(session(*two).attention && !session(*two).switches.isEmpty());
         const auto mixed = menuOf({"Second", "Third"});
         for (const char *name : {"level-usual", "level-wait_for_it", "level-away"})
             QVERIFY(!named(*mixed, name)->isChecked());
@@ -130,17 +129,17 @@ private slots:
         QVERIFY(!named(*mixed, "attentionNote")->isEnabled()); // one has the default level
 
         const Time since = session(*two).attention->since;
-        live->server.board.setTime(live->now() + std::chrono::minutes(1));
+        live->setTime(live->now() + std::chrono::minutes(1));
         named(*mixed, "level-away")->trigger();
         named(*mixed, "switch-starred")->trigger();
-        QTRY_VERIFY(session(*three).attention && !session(*three).switches.isEmpty());
+        QVERIFY(session(*three).attention && !session(*three).switches.isEmpty());
         QCOMPARE(session(*two).attention->since, since); // it had it already
         const auto same = menuOf({"Second", "Third"});
         QVERIFY(named(*same, "level-away")->isChecked());
         QVERIFY(named(*same, "switch-starred")->isChecked());
         QVERIFY(named(*same, "attentionNote")->isEnabled());
         named(*same, "switch-starred")->trigger();
-        QTRY_VERIFY(session(*two).switches.isEmpty() && session(*three).switches.isEmpty());
+        QVERIFY(session(*two).switches.isEmpty() && session(*three).switches.isEmpty());
     }
 
     void theNote()
@@ -148,12 +147,12 @@ private slots:
         startWithLevels();
         live->data().setAttention(two->key(), "away");
         live->data().setAttention(three->key(), "wait_for_it", "The vendor");
-        QTRY_VERIFY(session(*two).attention && session(*three).attention);
+        QVERIFY(session(*two).attention && session(*three).attention);
         write({"Second"}, "  waits for\tthe design team ", [](const QLineEdit *line) {
             QCOMPARE(line->text(), QString());
             QCOMPARE(line->maxLength(), 200);
         });
-        QTRY_COMPARE(session(*two).attention->note, QStringLiteral("waits for the design team"));
+        QCOMPARE(session(*two).attention->note, QStringLiteral("waits for the design team"));
         QCOMPARE(session(*two).attention->level, QStringLiteral("away"));
 
         // Two notes: neither is shown, and nothing changes unless one is written.
@@ -164,13 +163,13 @@ private slots:
         write({"Second", "Third"}, "Both", [this](const QLineEdit *) {
             QCOMPARE(session(*three).attention->note, QStringLiteral("The vendor"));
         });
-        QTRY_VERIFY(session(*two).attention->note == "Both" &&
-                    session(*three).attention->note == "Both");
+        QVERIFY(session(*two).attention->note == "Both" &&
+                session(*three).attention->note == "Both");
         QCOMPARE(session(*three).attention->level, QStringLiteral("wait_for_it")); // each its own
 
         write({"Second"}, "",
               [](const QLineEdit *line) { QCOMPARE(line->text(), QStringLiteral("Both")); });
-        QTRY_COMPARE(session(*two).attention->note, QString());
+        QCOMPARE(session(*two).attention->note, QString());
     }
 
     // The level can end while the window is open. The note does not bring it back.
@@ -178,13 +177,12 @@ private slots:
     {
         startWithLevels();
         live->data().setAttention(two->key(), "away");
-        QTRY_VERIFY(session(*two).attention);
+        QVERIFY(session(*two).attention);
         write({"Second"}, "Too late", [this](const QLineEdit *) {
             live->data().setAttention(two->key(), "usual");
-            QTRY_VERIFY(!session(*two).attention);
+            QVERIFY(!session(*two).attention);
         });
-        QVERIFY(staysFalse([this] { return session(*two).attention.has_value(); },
-                           std::chrono::milliseconds(100)));
+        QVERIFY(!session(*two).attention.has_value());
     }
 
     void nothingFromAnOlderCollector()
@@ -195,8 +193,8 @@ private slots:
         QVERIFY(!menu->findChild<QMenu *>("attentionMenu"));
         QVERIFY(!named(*menu, "attentionNote") && !named(*menu, "switch-starred"));
         QVERIFY(named(*menu, "archive"));
-        const SessionDetails *details = live->panels.windows.open(two->key());
-        QTRY_VERIFY(details->findChild<QToolButton *>("archiveButton")->isVisible());
+        const SessionDetails *details = live->windows.open(two->key());
+        QVERIFY(details->findChild<QToolButton *>("archiveButton")->isVisible());
         QVERIFY(!details->findChild<QToolButton *>("attentionButton")->isVisible());
         QVERIFY(!details->findChild<QWidget *>("sessionAttention")->isVisible());
 
@@ -209,9 +207,9 @@ private slots:
     void withoutTheCollector()
     {
         startWithLevels();
-        live->panels.choice.known[0].address = "127.0.0.1:1";
+        live->choice.known[0].address = "127.0.0.1:1";
         live->data().client().reconnect();
-        QTRY_VERIFY(!live->data().isLive());
+        QVERIFY(!live->data().isLive());
         const auto menu = menuOf({"Second"});
         QVERIFY(!menu->findChild<QMenu *>("attentionMenu")->isEnabled());
         QVERIFY(!named(*menu, "switch-starred")->isEnabled());
@@ -288,13 +286,13 @@ private slots:
                 continue;
             QVERIFY2(iconlibrary::find(level.icon), qPrintable(level.id));
             named(*menuOf({"Second"}), "level-" + level.id)->trigger();
-            QTRY_VERIFY(session(*two).attention && session(*two).attention->level == level.id);
+            QVERIFY(session(*two).attention && session(*two).attention->level == level.id);
             QVERIFY2(iconWith(arranged("Second", 700), level.name), qPrintable(level.id));
         }
         for (const AttentionChoice &toggle : choices.switches) {
             QVERIFY2(iconlibrary::find(toggle.icon), qPrintable(toggle.id));
             named(*menuOf({"Second"}), "switch-" + toggle.id)->trigger();
-            QTRY_VERIFY(session(*two).switches.contains(toggle.id));
+            QVERIFY(session(*two).switches.contains(toggle.id));
             QVERIFY2(iconWith(arranged("Second", 700), toggle.name), qPrintable(toggle.id));
         }
         // The groups are in the order of the list. "First" keeps the default level.
@@ -303,8 +301,8 @@ private slots:
         panel->setSettings({{"group", QJsonArray{"attention"}}});
         const AttentionChoice *usual = choices.levelOf(std::nullopt);
         QVERIFY(usual && usual != &choices.levels.first() && usual != &choices.levels.last());
-        QTRY_COMPARE(titles(), (QStringList{choices.levels.first().name, "Second", usual->name,
-                                            "First", choices.levels.last().name, "Third"}));
+        QCOMPARE(titles(), (QStringList{choices.levels.first().name, "Second", usual->name,
+                                        "First", choices.levels.last().name, "Third"}));
 
         const PanelSettingsDialog dialog(live->data(), SessionListSettings(), nullptr);
         QCOMPARE(dialog.findChild<QWidget *>("filterAttention")->findChildren<ValueChip *>().size(),
@@ -340,7 +338,7 @@ private slots:
         startWithLevels({{"group", QJsonArray{"attention"}}});
         QCOMPARE(panel->counts(), QStringLiteral("3 · 1 needs input"));
         live->data().setAttention(one->key(), "away");
-        QTRY_COMPARE(titles(), (QStringList{"As Usual", "Second", "Third", "Away", "First"}));
+        QCOMPARE(titles(), (QStringList{"As Usual", "Second", "Third", "Away", "First"}));
         QCOMPARE(panel->counts(), QStringLiteral("3")); // it still asks
         QCOMPARE(session(*one).state, SessionState::NeedsInput);
         // The header has the level's icon.
@@ -352,7 +350,7 @@ private slots:
         QCOMPARE(titles().indexOf("First"), titles().indexOf("Away") + 1);
         // One that sets aside what it asks stays in the group of its status.
         live->data().setAttention(one->key(), "wait_for_it");
-        QTRY_VERIFY(rowOf(list(), "Set aside") >= 0);
+        QVERIFY(rowOf(list(), "Set aside") >= 0);
         QCOMPARE(titles().indexOf("First"), titles().indexOf("Set aside") + 1);
         QCOMPARE(rowOf(list(), "Away"), -1);
     }
@@ -366,26 +364,25 @@ private slots:
         changed.switches = {"starred"};
         live->data().put(changed);
         const QString said = "Away for 2 days: The vendor, Starred";
-        QTRY_VERIFY(
-            indexOf(list(), "Second").data(Qt::AccessibleTextRole).toString().endsWith(said));
+        QVERIFY(indexOf(list(), "Second").data(Qt::AccessibleTextRole).toString().endsWith(said));
     }
 
     void theDetails()
     {
         startWithLevels();
-        const SessionDetails *details = live->panels.windows.open(two->key());
+        const SessionDetails *details = live->windows.open(two->key());
         auto *button = details->findChild<QToolButton *>("attentionButton");
         const auto *line = details->findChild<PartsWidget *>("sessionAttention");
-        QTRY_VERIFY(button->isVisible());
+        QVERIFY(button->isVisible());
         QCOMPARE(button->text(), QStringLiteral("Attention"));
         QVERIFY(!line->isVisible());
 
         emit button->menu()->aboutToShow();
         named(*button->menu(), "level-away")->trigger();
-        QTRY_VERIFY(line->isVisible());
+        QVERIFY(line->isVisible());
         const QString note(200, u'x');
         live->data().setAttention(two->key(), "away", note);
-        QTRY_COMPARE(session(*two).attention->note, note);
+        QCOMPARE(session(*two).attention->note, note);
         emit button->menu()->aboutToShow();
         QVERIFY(named(*button->menu(), "level-away")->isChecked());
         named(*button->menu(), "switch-starred")->trigger();
@@ -395,7 +392,7 @@ private slots:
                 return part.kind == RowPart::Kind::Text && part.text.startsWith(text);
             });
         };
-        QTRY_VERIFY(says("Starred"));
+        QVERIFY(says("Starred"));
         QVERIFY(says("Away since just now: xxx"));
         // Whole among the facts.
         const auto labels = details->findChildren<QLabel *>();
@@ -409,7 +406,7 @@ private slots:
         startWithLevels({{"group", QJsonArray()}});
         live->data().setAttention(two->key(), "away");
         live->data().setSwitch(three->key(), "starred", true);
-        QTRY_VERIFY(session(*two).attention && !session(*three).switches.isEmpty());
+        QVERIFY(session(*two).attention && !session(*three).switches.isEmpty());
         SessionListSettings settings;
         settings.group.clear();
         settings.filter.attention.exclude = {"no_more"};
@@ -448,14 +445,12 @@ private:
     void startWithLevels(const QJsonObject &settings = {})
     {
         start(settings);
-        QTRY_VERIFY(!live->data().attention().isEmpty());
-        QTRY_COMPARE(live->data().sessions().size(), 3);
+        QVERIFY(!live->data().attention().isEmpty());
+        QCOMPARE(live->data().sessions().size(), 3);
     }
     // The menu of these sessions, which are selected.
     std::unique_ptr<QMenu> menuOf(const QStringList &titles) const
     {
-        if (!isListCurrent())
-            qWarning() << "The list does not follow";
         list()->setCurrentIndex(indexOf(list(), titles.first()));
         for (const QString &title : titles)
             list()->selectionModel()->select(indexOf(list(), title), QItemSelectionModel::Select);
@@ -482,8 +477,6 @@ private:
     }
     RowDrawing arranged(const QString &title, int width) const
     {
-        if (!isListCurrent())
-            qWarning() << "The list does not follow";
         const auto *delegate = qobject_cast<RowDelegate *>(list()->itemDelegate());
         return delegate->arrange(indexOf(list(), title), width, width, delegate->styleOf(*list()));
     }

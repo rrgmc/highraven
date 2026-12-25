@@ -1,6 +1,6 @@
 // What a list shows of each session, and where: the state and the status as labels or as symbols
 // alone, the title beside them or below, the context and the times: what its layout says.
-#include "SessionPanelFixture.h"
+#include "InMemorySessionPanelFixture.h"
 #include "platform/core/AppPaths.h"
 #include "ui/MainWindow.h"
 #include "ui/dashboard/DashboardStore.h"
@@ -21,7 +21,7 @@
 using namespace highraven;
 using namespace highraven::testing;
 
-class SessionSymbolsTest : public SessionPanelFixture
+class SessionSymbolsTest : public InMemorySessionPanelFixture
 {
     Q_OBJECT
 
@@ -389,7 +389,7 @@ private slots:
         old.layout.panel->settings = {{"title_below", false}};
         QVERIFY(write("ui/dashboards/main.json", QJsonDocument(dashboardToJson(old)).toJson()));
         const auto open = [&] {
-            auto window = std::make_unique<MainWindow>(paths, live->panels.registry, &live->data());
+            auto window = std::make_unique<MainWindow>(paths, live->registry, &live->data());
             window->start();
             return window;
         };

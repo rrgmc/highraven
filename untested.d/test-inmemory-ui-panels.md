@@ -1,0 +1,2 @@
+- windows: `CollectorClient`/`CollectorData` seam and the 18 migrated `tests/ui/` suites over `InMemoryPanels` were built and tested on macOS only. Look at all `tests/ui/` targets and `tst_collectordata` on Windows.
+- sanitizers: `CollectorData` now holds `CollectorClient` via `std::unique_ptr` and supports immediate notifications in tests. Run `tests/ui/` and `tst_collectordata` under ASan/TSan.

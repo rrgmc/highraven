@@ -1,5 +1,5 @@
 // The backgrounds of the rows of the session list, and the dots of what is at work.
-#include "SessionPanelFixture.h"
+#include "InMemorySessionPanelFixture.h"
 #include "support/VirtualTime.h"
 #include "ui/rows/BusyMotion.h"
 #include "ui/rows/RowDelegate.h"
@@ -16,7 +16,7 @@ using namespace highraven;
 using namespace highraven::testing;
 using namespace std::chrono_literals;
 
-class ListColoursTest : public SessionPanelFixture
+class ListColoursTest : public InMemorySessionPanelFixture
 {
     Q_OBJECT
 
@@ -33,8 +33,8 @@ private slots:
         QVERIFY(!drawn("Second").fill.isValid());
         QVERIFY(!drawn("Third").fill.isValid()); // alone in its group
 
-        apply({two->tool(live->now())});
-        QTRY_VERIFY(drawn("Second").fill.isValid());
+        live->board().apply({two->tool(live->now())});
+        QVERIFY(drawn("Second").fill.isValid());
         QVERIFY(!drawn("First").fill.isValid());
 
         // With no groups there is one of all.
@@ -65,9 +65,10 @@ private slots:
         bool wasShown = false;
         OnPaint onPaint([&] { wasShown = drawn("Second").fill.isValid(); });
         list()->viewport()->installEventFilter(&onPaint);
-        apply({two->turnEnd(currentTime())});
-        QTRY_COMPARE(session(*two).state, SessionState::Finished); // so no dot has it painted
-        QTRY_VERIFY(wasShown);
+        live->board().apply({two->turnEnd(currentTime())});
+        QCOMPARE(session(*two).state, SessionState::Finished); // so no dot has it painted
+        m_time.advance(0ms);
+        QVERIFY(wasShown);
         const QColor full = drawn("Second").fill;
         QVERIFY(full.isValid());
 
@@ -86,8 +87,8 @@ private slots:
         QVERIFY(!drawn("Second").fill.isValid());
         QVERIFY(!wasShown);
 
-        apply({two->turn(currentTime())});
-        QTRY_VERIFY(drawn("Second").fill.isValid());
+        live->board().apply({two->turn(currentTime())});
+        QVERIFY(drawn("Second").fill.isValid());
         QVERIFY(!drawn("First").fill.isValid());
     }
 
@@ -184,7 +185,7 @@ private slots:
         works.tasks = {{"Build", Task::Status::InProgress, live->now()}};
         works.tasksAt = live->now();
         live->data().put(works);
-        QTRY_VERIFY(hasFading(drawn("Second"), "Build"));
+        QVERIFY(hasFading(drawn("Second"), "Build"));
         const auto barMoves = [this] {
             const RowDrawing row = drawn("Second");
             return std::ranges::any_of(row.parts, [](const RowPart &part) {
@@ -193,8 +194,8 @@ private slots:
         };
         QVERIFY(barMoves());
 
-        apply({two->turnEnd(live->now())});
-        QTRY_VERIFY(!hasFading(drawn("Second")));
+        live->board().apply({two->turnEnd(live->now())});
+        QVERIFY(!hasFading(drawn("Second")));
         QVERIFY(!barMoves());
     }
 
@@ -279,13 +280,6 @@ private:
     private:
         int &m_count;
     };
-
-    // Applies events and moves past LiveStream's gather timer so the stream sends them at once.
-    void apply(const QList<Event> &events)
-    {
-        live->board().apply(events);
-        m_time.advance(LiveStream::Timing().gather);
-    }
 
     RowDrawing drawn(const QString &title) const
     {

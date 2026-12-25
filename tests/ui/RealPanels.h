@@ -1,6 +1,7 @@
 #pragma once
 
 #include "../support/FakeChoice.h"
+#include "PanelTestHelpers.h"
 #include "ui/data/CollectorData.h"
 #include "ui/panels/DataPanelTypes.h"
 #include "ui/panels/PanelRegistry.h"
@@ -31,13 +32,5 @@ struct RealPanels {
     SessionWindows windows;
     PanelRegistry registry;
 };
-
-// Every list that has chosen no layout looks like this.
-inline void useLook(CollectorData &data, const SessionLook &look)
-{
-    SessionLayoutSet set;
-    set.setDefault(set.withLook(look, QStringLiteral("Test")));
-    data.layouts().change(set);
-}
 
 } // namespace highraven::testing

@@ -67,10 +67,10 @@ public:
     CollectorClient(CollectorChoice &choice, const Timing &timing, QObject *parent = nullptr);
     ~CollectorClient() override;
 
-    void start();
-    void reconnect(); // now, instead of at the next attempt; not while paused
+    virtual void start();
+    virtual void reconnect(); // now, instead of at the next attempt; not while paused
     // Closes the stream and opens none until it is taken back.
-    void setPaused(bool paused);
+    virtual void setPaused(bool paused);
     bool isPaused() const { return m_paused; }
 
     State state() const { return m_state; }
@@ -79,10 +79,10 @@ public:
 
     // Sends a request. `done` is called once, later, unless `context` goes first, or the returned
     // request is dropped with cancel(). The path may hold any character: it is encoded here.
-    PinnedReply *get(const QString &path, const QUrlQuery &query, QObject *context,
-                     const Done &done);
-    PinnedReply *send(const QByteArray &method, const QString &path, const QJsonObject &body,
-                      QObject *context, const Done &done);
+    virtual PinnedReply *get(const QString &path, const QUrlQuery &query, QObject *context,
+                             const Done &done);
+    virtual PinnedReply *send(const QByteArray &method, const QString &path,
+                              const QJsonObject &body, QObject *context, const Done &done);
     static void cancel(PinnedReply *reply);
 
 signals:
@@ -100,6 +100,17 @@ signals:
     void noticeSent(const highraven::Notice &notice);
     void noticesHandled(const QList<qint64> &notices);
 
+protected:
+    // For subclasses (such as in-memory test clients) that supply their own transport instead of
+    // opening an HTTPS stream through CollectorChoice.
+    struct CustomTransport {
+    };
+    CollectorClient(CustomTransport, CollectorChoice &choice, QObject *parent = nullptr);
+
+    CollectorChoice &choice() const { return m_choice; }
+    void setState(State state, const QString &problem = {});
+    void setPausedState(bool paused) { m_paused = paused; }
+
 private:
     PinnedReply *ask(const QByteArray &method, const QByteArray &path, const QJsonObject &body,
                      QObject *context, const Done &done);
@@ -109,7 +120,6 @@ private:
     void streamEnded(const PinnedAnswer &answer);
     void take(const EventStreamParser::Message &message);
     void retryLater();
-    void setState(State state, const QString &problem = {});
     // Says so to that collector, after what it is being told already.
     void tellFollowing(const QString &id, bool following);
     void tellNext(const QString &id);

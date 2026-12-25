@@ -1,5 +1,5 @@
 // The panel with the usage of the accounts, over the real collector.
-#include "LivePanels.h"
+#include "InMemoryPanels.h"
 #include "ui/data/Texts.h"
 #include "ui/data/UsageModel.h"
 #include "ui/panels/UsagePanel.h"
@@ -35,7 +35,7 @@ private slots:
 
     void init()
     {
-        live = std::make_unique<LivePanels>();
+        live = std::make_unique<InMemoryPanels>();
         const auto session = [&](const QString &id, const QString &agent, const QString &account) {
             Script script(id);
             Event event = script.start(live->now() - 20min);
@@ -50,7 +50,7 @@ private slots:
                              session(u"three"_s, u"codex"_s, u"b2"_s)});
         live->board().setAccountName(u"a1"_s, u"work"_s);
         QVERIFY(live->connect());
-        QTRY_COMPARE(live->data().usageState(), CollectorData::UsageState::Loaded);
+        QCOMPARE(live->data().usageState(), CollectorData::UsageState::Loaded);
     }
     void cleanup()
     {
@@ -62,9 +62,9 @@ private slots:
     {
         open();
         take({claude(), codex()});
-        QTRY_COMPARE(titles(),
-                     (QStringList{u"work"_s, u"5 hours"_s, u"Week"_s, u"Week \u00B7 Fable"_s,
-                                  u"~/.codex \u00B7 laptop"_s, u"30 days"_s}));
+        QCOMPARE(titles(),
+                 (QStringList{u"work"_s, u"5 hours"_s, u"Week"_s, u"Week \u00B7 Fable"_s,
+                              u"~/.codex \u00B7 laptop"_s, u"30 days"_s}));
         const UsageModel &rows = model();
         QCOMPARE(rows.at(0)->sessions, 2);
         QCOMPARE(rows.at(4)->sessions, 1);
@@ -82,9 +82,9 @@ private slots:
         event.account.clear();
         event.accountId = u"a1"_s;
         live->board().apply({event});
-        QTRY_COMPARE(rows.at(0)->sessions, 3);
+        QCOMPARE(rows.at(0)->sessions, 3);
         live->board().setArchived(u"claude:four"_s, true);
-        QTRY_COMPARE(rows.at(0)->sessions, 2);
+        QCOMPARE(rows.at(0)->sessions, 2);
     }
 
     // The color says nothing alone.
@@ -96,7 +96,7 @@ private slots:
                           {.minutes = 1440, .used = 95}};
         open();
         take({reading});
-        QTRY_COMPARE(titles(), (QStringList{u"work"_s, u"Hour"_s, u"5 hours"_s, u"Day"_s}));
+        QCOMPARE(titles(), (QStringList{u"work"_s, u"Hour"_s, u"5 hours"_s, u"Day"_s}));
         const QList<QColor> colours{rowcolours::busy, rowcolours::attention, rowcolours::bad};
         for (int row = 1; row <= 3; ++row) {
             const RowPart meter = partOf(row, RowPart::Kind::Meter);
@@ -116,7 +116,7 @@ private slots:
                           {.minutes = 10080}};
         open();
         take({reading});
-        QTRY_COMPARE(titles().size(), 3);
+        QCOMPARE(titles().size(), 3);
         for (const int row : {1, 2}) {
             for (const RowPart &part : drawingOf(row).parts) {
                 QVERIFY(part.kind != RowPart::Kind::Meter);
@@ -141,7 +141,7 @@ private slots:
         reading.limits = {{.minutes = 300, .used = 24, .resetsAt = currentTime() + 2s}};
         open();
         take({reading});
-        QTRY_COMPARE(titles().size(), 2);
+        QCOMPARE(titles().size(), 2);
         QCOMPARE(model().at(1)->shown, UsageLimit::Shown::Used);
         QTRY_VERIFY(currentTime() > reading.limits.first().resetsAt);
         emit live->data().clockTicked();
@@ -177,7 +177,7 @@ private slots:
     {
         open();
         take({claude(), codex()});
-        QTRY_COMPARE(titles().size(), 6);
+        QCOMPARE(titles().size(), 6);
         bool hadTime = true;
         for (const int width : {900, 600, 420, 320, 240, 180}) {
             for (int row = 0; row < model().rowCount(); ++row) {
@@ -213,14 +213,14 @@ private slots:
     {
         open();
         take({claude(), codex()});
-        QTRY_COMPARE(titles().size(), 6);
+        QCOMPARE(titles().size(), 6);
         panel->setSettings({{"model_limits"_L1, false}, {"later"_L1, 1}});
         QCOMPARE(titles(), (QStringList{u"work"_s, u"5 hours"_s, u"Week"_s,
                                         u"~/.codex \u00B7 laptop"_s, u"30 days"_s}));
         QCOMPARE(panel->settings()["later"_L1], QJsonValue(1));
         // By name the other one is first, though it is the emptier.
         live->board().setAccountName(u"b2"_s, u"home"_s);
-        QTRY_VERIFY(titles().contains(u"home"_s));
+        QVERIFY(titles().contains(u"home"_s));
         QCOMPARE(titles().first(), u"work"_s);
         panel->setSettings({{"order"_L1, "name"_L1}});
         QCOMPARE(titles().first(), u"home"_s);
@@ -262,7 +262,7 @@ private slots:
     {
         open();
         take({claude(), codex()});
-        QTRY_COMPARE(titles().size(), 6);
+        QCOMPARE(titles().size(), 6);
         const auto only = [](const QString &field, const QString &value) {
             return QJsonObject{{field, QJsonObject{{"include"_L1, QJsonArray{value}}}}};
         };
@@ -388,7 +388,7 @@ private:
         return all.join(u'\n').trimmed();
     }
 
-    std::unique_ptr<LivePanels> live;
+    std::unique_ptr<InMemoryPanels> live;
     std::unique_ptr<PanelWidget> panel;
 };
 
