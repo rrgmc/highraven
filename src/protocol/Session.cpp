@@ -69,7 +69,7 @@ std::optional<std::chrono::seconds> Session::reportedLeft(Time now) const
         state == SessionState::Ended || isProgressOutdated(now))
         return std::nullopt;
     // While nothing goes on, the work that is left stays as much as it was.
-    const bool isStopped = state == SessionState::Ready || state == SessionState::Idle ||
+    const bool isStopped = state == SessionState::Finished || state == SessionState::Idle ||
                            state == SessionState::NeedsInput || state == SessionState::Error;
     const Time until = isStopped && isSet(stateSince) ? std::min(stateSince, now) : now;
     const auto left =

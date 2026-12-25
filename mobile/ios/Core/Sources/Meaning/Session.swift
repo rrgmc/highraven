@@ -8,7 +8,7 @@ public enum SessionState: String, CaseIterable, Sendable {
     /// Blocked on me.
     case needsInput = "needs_input"
     /// The turn ended with nothing more to say.
-    case ready
+    case finished
     /// The turn ended, and work goes on.
     case background
     case error
@@ -17,7 +17,7 @@ public enum SessionState: String, CaseIterable, Sendable {
     case unknown
 
     /// As it reads to me: a finished turn asked nothing, so it is idle too.
-    public var asSeen: SessionState { self == .ready ? .idle : self }
+    public var asSeen: SessionState { self == .finished ? .idle : self }
 }
 
 public enum TitleSource: String, Sendable {
@@ -561,7 +561,7 @@ public struct Session: Hashable, Sendable, Identifiable {
         case .needsInput, .error:
             times.waiting &+= since
         // A finished turn asked nothing.
-        case .working, .background, .ready, .idle, .unknown:
+        case .working, .background, .finished, .idle, .unknown:
             times.idle &+= since
         case .ended:
             break

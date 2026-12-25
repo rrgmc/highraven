@@ -86,7 +86,7 @@ class SampleBoard(start: BoardState = connected) : Board {
                        "last_event_at": "2026-12-01T11:59:30Z",
                        "tasks": [{"text": "Measure", "status": "completed"}, {"text": "Share the database", "status": "in_progress"}]},
                       {"id": "codex:3", "agent": "codex", "machine": "desk", "project": "example/docs",
-                       "title": "Write the install steps", "state": "ready", "state_since": "2026-12-01T10:15:00Z",
+                       "title": "Write the install steps", "state": "finished", "state_since": "2026-12-01T10:15:00Z",
                        "last_event_at": "2026-12-01T10:15:00Z"}
                     ]}
                     """,

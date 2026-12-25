@@ -115,7 +115,7 @@ extension Session {
             !isProgressOutdated(now: now)
         else { return nil }
         // While nothing goes on, the work that is left stays as much as it was.
-        let isStopped = [.ready, .idle, .needsInput, .error].contains(state)
+        let isStopped = [.finished, .idle, .needsInput, .error].contains(state)
         let until = isStopped ? min(stateSince ?? now, now) : now
         let left = progress.etaSeconds - max(0, progressAt.seconds(to: until))
         return left > 0 ? left : nil

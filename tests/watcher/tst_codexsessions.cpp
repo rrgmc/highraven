@@ -301,7 +301,7 @@ void CodexSessionsTest::aDeclinedApproval()
     transcript(tokens(300, 260, 30));
     take(5, "Stop", {{"last_assistant_message"_L1, "Then not."_L1}});
     QTRY_VERIFY(m_queues->isIdle());
-    QCOMPARE(state(), u"ready"_s);
+    QCOMPARE(state(), u"finished"_s);
 }
 
 void CodexSessionsTest::approvalsOfSubagents()
@@ -340,7 +340,7 @@ void CodexSessionsTest::repeats()
     QCOMPARE(state(), u"working"_s);
     take(5, "Stop", in({}, "t2"));
     QTRY_VERIFY(m_queues->isIdle());
-    QCOMPARE(state(), u"ready"_s);
+    QCOMPARE(state(), u"finished"_s);
 }
 
 void CodexSessionsTest::saysWhatCodexCanReport()

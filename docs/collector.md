@@ -29,10 +29,10 @@ The sessions are kept in memory. A start goes through the log once: 4.3 s for 18
 | Rule | Default | What happens |
 |---|---|---|
 | Possibly stuck | 20 min | a `working` session with no event for that long. Where the watcher does not know [the agent's process](watcher.md#when-the-process-ends), this is the only sign of a crash. One long tool call also sends nothing |
-| Possibly stuck in the background | 20 min | the same for `background` with subagents, with its own setting. With only tasks of its own the session is `ready` then instead, and the feed says that its work in the background [went quiet](protocol.md#background) (M20) |
+| Possibly stuck in the background | 20 min | the same for `background` with subagents, with its own setting. With only tasks of its own the session is `finished` then instead, and the feed says that its work in the background [went quiet](protocol.md#background) (M20) |
 | Subagent gone quiet | 1 h | an open subagent is dropped when the session's next event comes |
 | Silent tool | 20 s | a tool that began, with nothing since, [counts as waiting for me](protocol.md#guessed-waits). Only where the agent cannot announce an approval. An event can bring a time of its own |
-| CI wait | 2 h | the wait ends, and the session is `ready` |
+| CI wait | 2 h | the wait ends, and the session is `finished` |
 | Pull request after work | 1 min | a trouble of a session's pull requests waits [beside the status](protocol.md#at-work-and-a-second-status) for this long after the session stopped, and is the status after it. `0` makes it the status at once |
 | Stale | 12 h | a session that has not ended, with no event. Stale wins over stuck |
 | Archive ended | 1 h | after a session's end |
@@ -131,12 +131,12 @@ I can say [how much a session may disturb me](protocol.md#attention): it has a l
 
 The level **Priority** (`priority`) is for a session that I wait for. It tells once that the session's turn finished, with a notice of the kind `turn_finished`, and then the session is Normal again.
 
-**A turn has finished** when nothing goes on after it: the session is `ready`, or it ended. It counts when I did not know of it yet as I set the level, and when it stays so for [15 seconds](#how-long-a-wait-is-left-alone).
+**A turn has finished** when nothing goes on after it: the session is `finished`, or it ended. It counts when I did not know of it yet as I set the level, and when it stays so for [15 seconds](#how-long-a-wait-is-left-alone).
 
 | What happens | Does the turn count as finished? |
 |---|---|
 | It was running when I set the level | yes, once it finishes. This is the usual case |
-| The session was `ready` when I set the level | no: its next turn counts. Its end alone does not, as nothing was left to finish |
+| The session was `finished` when I set the level | no: its next turn counts. Its end alone does not, as nothing was left to finish |
 | It leaves work in the background, or waits on CI | once that is over. That includes work that [went quiet](protocol.md#background), and a wait on CI that reached its limit |
 | It asks me something | no: that is a question, with a notice of its own. The turn counts that finishes after my answer |
 | It fails | no: that is an error, with a notice of its own. The turn counts that finishes after that |
@@ -207,7 +207,7 @@ From a session's first event to its end, or now, each stretch is one of three:
 
 - **Working:** `working`, or `background` while subagents or a task of its own run. The second is also counted apart, as background time, so that an Hours panel can leave it out.
 - **Waiting on me:** `needs_input` or `error`: a question, a permission prompt or an error.
-- **Idle:** the rest: `idle`, `ready` (a finished turn asked nothing, [M19](milestones.md#idle)), a turn that waits only on CI, and a working spell from the moment it became possibly stuck, so a crashed session does not run up hours.
+- **Idle:** the rest: `idle`, `finished` (a finished turn asked nothing, [M19](milestones.md#idle)), a turn that waits only on CI, and a working spell from the moment it became possibly stuck, so a crashed session does not run up hours.
 
 It comes from the same replay as the feed, so late events correct it, and nothing new is stored. It covers only what the log keeps. Show it per session, per day for a session that spans several, and per hour below.
 

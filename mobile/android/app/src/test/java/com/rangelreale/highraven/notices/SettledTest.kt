@@ -48,12 +48,12 @@ class SettledTest {
             "not_landed" to StatusKind.NotLanded,
         )
         for ((kind, status) in kinds) {
-            assertFalse(kind, isSettled(kind, session(SessionState.Ready, status)))
+            assertFalse(kind, isSettled(kind, session(SessionState.Finished, status)))
             // Still there beside the work, or behind a question.
             assertFalse(kind, isSettled(kind, session(SessionState.Working, StatusKind.Working, status)))
             assertFalse(kind, isSettled(kind, session(SessionState.NeedsInput, StatusKind.NeedsYou)))
-            assertFalse(kind, isSettled(kind, session(SessionState.Ready)))
-            assertTrue(kind, isSettled(kind, session(SessionState.Ready, StatusKind.Merged)))
+            assertFalse(kind, isSettled(kind, session(SessionState.Finished)))
+            assertTrue(kind, isSettled(kind, session(SessionState.Finished, StatusKind.Merged)))
             assertTrue(kind, isSettled(kind, session(SessionState.Working, StatusKind.Working)))
         }
     }
@@ -81,7 +81,7 @@ class SettledTest {
             assertTrue(kind, isSettled(kind, held(session, counts = false)))
             assertFalse(kind, isSettled(kind, held(session, counts = true)))
         }
-        assertFalse(isSettled("pr_blocked", held(session(SessionState.Ready, StatusKind.PullBlocked), counts = false)))
+        assertFalse(isSettled("pr_blocked", held(session(SessionState.Finished, StatusKind.PullBlocked), counts = false)))
     }
 
     @Test

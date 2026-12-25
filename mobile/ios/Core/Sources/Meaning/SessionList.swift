@@ -234,7 +234,7 @@ extension SessionState {
         case .error: 1
         case .working: 2
         case .background: 3
-        case .ready: 4
+        case .finished: 4
         case .idle: 5
         case .ended: 6
         case .unknown: 7

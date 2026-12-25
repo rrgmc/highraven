@@ -17,7 +17,7 @@
             "time": "2026-12-18T10:05:00.000Z",
             "kind": "state",
             "state": "working",
-            "from": "ready",
+            "from": "finished",
             "session": "claude:s1"
           },
           {"cursor": "1", "time": "2026-12-18T10:00:00.000Z", "kind": "start", "state": "idle", "session": "claude:s1"}
@@ -35,7 +35,7 @@
             "cursor": "3",
             "time": "2026-12-18T10:07:00.000Z",
             "kind": "state",
-            "state": "ready",
+            "state": "finished",
             "from": "working",
             "session": "claude:s1"
           },
@@ -44,7 +44,7 @@
             "time": "2026-12-18T10:05:00.000Z",
             "kind": "state",
             "state": "working",
-            "from": "ready",
+            "from": "finished",
             "session": "claude:s1"
           },
           {"cursor": "1", "time": "2026-12-18T10:00:00.000Z", "kind": "start", "state": "idle", "session": "claude:s1"}
@@ -62,7 +62,7 @@
             "cursor": "4",
             "time": "2026-12-18T10:20:00.000Z",
             "kind": "state",
-            "state": "ready",
+            "state": "finished",
             "from": "working",
             "session": "claude:s1"
           },
@@ -104,7 +104,7 @@
             "cursor": "4",
             "time": "2026-12-18T10:10:00.000Z",
             "kind": "state",
-            "state": "ready",
+            "state": "finished",
             "from": "working",
             "session": "claude:s1"
           },
@@ -130,7 +130,7 @@
             "time": "2026-12-18T10:00:00.000Z",
             "kind": "state",
             "state": "working",
-            "from": "ready",
+            "from": "finished",
             "session": "claude:s1"
           }
         ]
@@ -148,7 +148,7 @@
             "cursor": "4",
             "time": "2026-12-18T10:40:00.000Z",
             "kind": "state",
-            "state": "ready",
+            "state": "finished",
             "from": "working",
             "session": "claude:s1"
           },
@@ -166,7 +166,7 @@
             "time": "2026-12-18T10:00:00.000Z",
             "kind": "state",
             "state": "working",
-            "from": "ready",
+            "from": "finished",
             "session": "claude:s1"
           }
         ]
@@ -186,7 +186,7 @@
             "time": "2026-12-18T10:00:00.000Z",
             "kind": "state",
             "state": "working",
-            "from": "ready",
+            "from": "finished",
             "session": "claude:s1"
           }
         ]
@@ -204,7 +204,7 @@
             "cursor": "2",
             "time": "2026-12-18T10:01:00.000Z",
             "kind": "state",
-            "state": "ready",
+            "state": "finished",
             "from": "working",
             "session": "claude:s1"
           },
@@ -213,7 +213,7 @@
             "time": "2026-12-18T10:00:00.000Z",
             "kind": "state",
             "state": "working",
-            "from": "ready",
+            "from": "finished",
             "session": "claude:s1"
           }
         ]
@@ -230,7 +230,7 @@
             "cursor": "4",
             "time": "2026-12-18T10:05:00.000Z",
             "kind": "state",
-            "state": "ready",
+            "state": "finished",
             "from": "working",
             "session": "claude:s1"
           },
@@ -255,7 +255,7 @@
             "time": "2026-12-18T10:00:00.000Z",
             "kind": "state",
             "state": "working",
-            "from": "ready",
+            "from": "finished",
             "session": "claude:s1"
           }
         ]
@@ -274,7 +274,7 @@
             "time": "2026-12-18T10:10:00.000Z",
             "kind": "state",
             "state": "working",
-            "from": "ready",
+            "from": "finished",
             "session": "claude:s1"
           },
           {
@@ -282,7 +282,7 @@
             "time": "2026-12-18T10:00:00.000Z",
             "kind": "state",
             "state": "working",
-            "from": "ready",
+            "from": "finished",
             "session": "claude:s1"
           }
         ]
@@ -299,7 +299,7 @@
             "cursor": "2",
             "time": "2026-12-18T10:10:00.000Z",
             "kind": "state",
-            "state": "ready",
+            "state": "finished",
             "from": "working",
             "session": "claude:s1"
           }
@@ -318,7 +318,7 @@
             "cursor": "3",
             "time": "2026-12-18T10:10:00.000Z",
             "kind": "state",
-            "state": "ready",
+            "state": "finished",
             "from": "working",
             "session": "claude:s1"
           },
@@ -335,7 +335,7 @@
             "time": "2026-12-18T10:00:00.000Z",
             "kind": "state",
             "state": "working",
-            "from": "ready",
+            "from": "finished",
             "session": "claude:s1"
           }
         ]
@@ -352,7 +352,7 @@
             "cursor": "4",
             "time": "2026-12-18T10:06:00.000Z",
             "kind": "state",
-            "state": "ready",
+            "state": "finished",
             "from": "working",
             "session": "claude:s1"
           },
@@ -406,7 +406,7 @@
             "cursor": "2",
             "time": "2026-12-19T00:10:00.000Z",
             "kind": "state",
-            "state": "ready",
+            "state": "finished",
             "from": "working",
             "session": "claude:s1"
           },
@@ -450,7 +450,7 @@
             "cursor": "2",
             "time": "2026-12-17T09:00:00.000Z",
             "kind": "state",
-            "state": "ready",
+            "state": "finished",
             "from": "working",
             "session": "claude:s1"
           },
@@ -458,7 +458,7 @@
             "cursor": "1",
             "time": "2026-12-16T08:00:00.000Z",
             "kind": "notice",
-            "state": "ready",
+            "state": "finished",
             "session": "claude:s1",
             "detail": "ready_to_merge"
           }

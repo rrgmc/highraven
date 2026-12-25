@@ -50,7 +50,7 @@ What follows is from the documentation and the source of [version 2.6.7](https:/
 | `working` | `session.execution.started`; after a wait `permission.replied`, `form.replied` or `form.cancelled` |
 | `needs_input` | `permission.asked`; `form.created` for a question |
 | `background` | `experimental.job.updated`, which names shells, subagents and more, with their status |
-| `ready` | `session.execution.succeeded`; `session.execution.interrupted`, with the reason `user`, `shutdown`, `superseded` or `inactivity` |
+| `finished` | `session.execution.succeeded`; `session.execution.interrupted`, with the reason `user`, `shutdown`, `superseded` or `inactivity` |
 | `error` | `session.execution.failed`, with a type and a message |
 | `ended` | nothing that fits: only `session.archived` and `session.deleted` |
 

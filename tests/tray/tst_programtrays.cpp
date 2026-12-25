@@ -568,13 +568,13 @@ void ProgramTraysTest::countsWhatDependsOnMe()
 
     // A finished turn asked nothing.
     QVERIFY(report(*m_paths, u"s1"_s, {EventType::TurnStart, EventType::TurnEnd}));
-    QTRY_COMPARE_WITH_TIMEOUT(states(), QStringList{u"ready"_s}, kLongMs);
+    QTRY_COMPARE_WITH_TIMEOUT(states(), QStringList{u"finished"_s}, kLongMs);
     QTRY_VERIFY_WITH_TIMEOUT(collector.starter().status().contains("depend_on_you"_L1), kLongMs);
     QVERIFY(!shows(u"depend"_s));
 
     // A turn that failed waits on me.
     QVERIFY(report(*m_paths, u"s2"_s, {EventType::TurnStart, EventType::TurnError}));
-    QTRY_COMPARE_WITH_TIMEOUT(states(), (QStringList{u"error"_s, u"ready"_s}), kLongMs);
+    QTRY_COMPARE_WITH_TIMEOUT(states(), (QStringList{u"error"_s, u"finished"_s}), kLongMs);
     QTRY_VERIFY_WITH_TIMEOUT(shows(u"1 session depends on you"_s), kLongMs);
 
     // A conflict on its pull request does not count, whether the session is at work on it...
