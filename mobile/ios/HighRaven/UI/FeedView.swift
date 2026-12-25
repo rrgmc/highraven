@@ -176,7 +176,7 @@ private struct FeedLine: View {
     /// Only what asks for me is in a badge, so that it stands out.
     @ViewBuilder
     private func state(_ tone: Tone, _ isGuess: Bool) -> some View {
-        let text = onlyNotices ? NoticeText.state(kind: entry.detail) : Texts.feed(entry, worked: worked)
+        let text = onlyNotices ? NoticeText.state(kind: entry.detail) : Texts.feed(entry, worked: worked, in: zone)
         if onlyNotices ? Notice.isForMe(kind: entry.detail) : entry.isForMe {
             Badge(text, tone, form: isGuess ? .broken : .filled, spoken: isGuess ? "\(text), a guess" : nil)
         } else {
