@@ -298,7 +298,9 @@ void SessionStatusTest::waitsBesideTheWork()
     QFETCH(const PullStatus, pull);
     QFETCH(const bool, isPull);
     QFETCH(const Kind, kind);
-    const bool isTrouble = kind != Kind::Waiting && kind != Kind::Merged;
+    // A branch without a pull request is work under way: it is never beside the status.
+    const bool isBranch = kind == Kind::NotLanded;
+    const bool isTrouble = kind != Kind::Waiting && kind != Kind::Merged && !isBranch;
     const Session base = isPull ? stopped({pull}) : withoutPull();
 
     // At work: a turn, a subagent, a task of its own.
@@ -337,8 +339,7 @@ void SessionStatusTest::waitsBesideTheWork()
     QCOMPARE(besideAQuestion.afterWork.has_value(), isTrouble);
 
     // Stopped: the trouble waits for a minute, then it is the status. It never depends on me.
-    // A branch without a pull request waits for longer, and nothing is said of it meanwhile.
-    const bool isBranch = kind == Kind::NotLanded;
+    // A branch without a pull request waits for longer.
     const std::chrono::milliseconds wait = isBranch ? kNotLandedAfter : 1min;
     Session stops = base;
     stops.stateSince = kPrompt;
@@ -346,8 +347,8 @@ void SessionStatusTest::waitsBesideTheWork()
     const SessionStatuses after = statusesOf(stops, kPrompt + wait, 1min);
     QCOMPARE(after.status.kind, kind);
     QVERIFY(!after.afterWork);
-    QCOMPARE(inGrace.status.kind, isTrouble ? Kind::Idle : kind);
-    QCOMPARE(inGrace.afterWork.has_value(), isTrouble && !isBranch);
+    QCOMPARE(inGrace.status.kind, isTrouble || isBranch ? Kind::Idle : kind);
+    QCOMPARE(inGrace.afterWork.has_value(), isTrouble);
     stops.status = after.status;
     QVERIFY(!dependsOnMe(stops));
     stops.status = inGrace.status;
