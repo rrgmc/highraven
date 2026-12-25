@@ -1,1 +1,0 @@
-- manual: a level set on a laptop's secondary while the primary was away, with a phone that is paired with the primary: its notification goes away there once the laptop is back.

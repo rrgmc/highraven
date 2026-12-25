@@ -1,3 +1,0 @@
-- manual: TalkBack on a real phone. A row says its level, its note and its marks. In **Attention…** the current level is "selected", and a switch is "ticked" or "not ticked". The dialog of **Note…** says the count of characters.
-- manual: with a real session and a collector of this version: put it **On Hold** with a note, mute it, mark it as **Ongoing**, and prompt it, which ends the level. A session with **Priority** notifies "Turn finished" once.
-- manual: the menu and the dialog of the note with the keyboard open, on a small phone and sideways.

@@ -1,2 +1,1 @@
-- manual: in a long session of the Desktop app, whether `/highraven-progress every 10 minutes` ends once the work is done and not before. It was tried only in short sessions of `claude -p` with Sonnet, on macOS.
 - windows: with PowerShell as the shell of Claude Code, whether `/highraven-progress every 1 minute for 4 minutes` gets the time from `date` and ends on time.

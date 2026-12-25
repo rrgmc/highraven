@@ -1,3 +1,0 @@
-- manual: a day of use on a Mac with real accounts. Does the panel show the numbers that `/usage`, Codex and `agy usage` show, and does no session come of it?
-- manual: an account with an API key, a paid Codex plan with two limits, and Claude Code's 5-hour limit when some of it is used.
-- manual: on Windows, Codex and Antigravity were never asked for the use of an account. `agy` is found only through the PATH, as the folder of its installer was not seen. A Windows in another language was not looked at either.
