@@ -13,7 +13,8 @@ namespace highraven
 // `copySettings`, and a viewer's only `view`.
 struct Access {
     bool sendEvents = false;
-    // GET /notices, a stream of nothing else, and, for a machine, asking whether to show one.
+    // GET /notices, which `view` opens too, a stream of nothing else, and, for a machine, asking
+    // whether to show one.
     bool readNotices = false;
     bool everything = false; // read and change all the rest
     // Open pairing and allow a machine: only for this computer's own user, who is at the screen

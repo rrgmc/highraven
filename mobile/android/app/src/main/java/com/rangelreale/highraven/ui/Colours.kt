@@ -127,6 +127,11 @@ internal fun Modifier.ground(ground: RowGround?, strength: () -> Float): Modifie
     }
 }
 
+/** Of the bell of a session that sent a notification: yellow, not the amber of [Tone.Attention], and dark enough on white. */
+internal val notifiedColour: Color
+    @Composable @ReadOnlyComposable
+    get() = Color(if (isSystemInDarkTheme()) 0xFFFACC15 else 0xFFB88700)
+
 /** "#rrggbb", as a category has it. Null for anything else. */
 internal fun colourFrom(text: String): Color? =
     text.takeIf { it.length == 7 && it[0] == '#' }?.drop(1)?.toLongOrNull(16)?.takeIf { it >= 0 }?.let { Color(0xFF000000 or it) }

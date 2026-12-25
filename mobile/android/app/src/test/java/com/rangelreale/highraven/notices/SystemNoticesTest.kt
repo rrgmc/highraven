@@ -10,6 +10,7 @@ import android.net.Uri
 import com.rangelreale.highraven.MainActivity
 import com.rangelreale.highraven.SessionTarget
 import com.rangelreale.highraven.meaning.Fingerprint
+import com.rangelreale.highraven.meaning.isSettled
 import com.rangelreale.highraven.meaning.Notice
 import com.rangelreale.highraven.meaning.Waiting
 import java.time.Instant
@@ -140,6 +141,14 @@ class SystemNoticesTest {
         assertEquals(NotificationManager.IMPORTANCE_LOW, manager.getNotificationChannel(lost.channelId).importance)
         notices.takeBackSilence()
         assertEquals(listOf(lasting.channelId), manager.activeNotifications.map { it.notification.channelId })
+    }
+
+    @Test
+    fun thePermissionIsAskedForUntilTheSystemAsksNoMore() {
+        assertEquals(NoticePermission.CanAsk, noticePermission(isAllowed = false, wasRefused = false, mayExplain = false))
+        assertEquals(NoticePermission.CanAsk, noticePermission(isAllowed = false, wasRefused = true, mayExplain = true))
+        assertEquals(NoticePermission.Refused, noticePermission(isAllowed = false, wasRefused = true, mayExplain = false))
+        assertEquals(NoticePermission.Allowed, noticePermission(isAllowed = true, wasRefused = true, mayExplain = false))
     }
 
     @Test

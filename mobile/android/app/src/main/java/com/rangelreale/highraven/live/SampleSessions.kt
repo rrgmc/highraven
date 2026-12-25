@@ -1,6 +1,8 @@
 package com.rangelreale.highraven.live
 
 import com.rangelreale.highraven.meaning.Categories
+import com.rangelreale.highraven.meaning.NoticeList
+import com.rangelreale.highraven.meaning.NoticeMarks
 import com.rangelreale.highraven.meaning.PillLooks
 import com.rangelreale.highraven.meaning.jsonObjectOf
 import com.rangelreale.highraven.meaning.sessionsFrom
@@ -17,10 +19,18 @@ val SampleBoard.Companion.busy: BoardState by lazy {
             categories = Categories.fromJson(read(BUSY_CATEGORIES)),
             looks = PillLooks.fromJson(read(BUSY_LOOKS)),
         ),
+        notices = NoticeMarks().with(NoticeList.fromJson(read(BUSY_NOTICES)), SampleBoard.now),
     )
 }
 
 private fun read(text: String) = checkNotNull(jsonObjectOf(text))
+
+private const val BUSY_NOTICES = """
+    {"notices": [
+      {"id": 1, "kind": "needs_input", "session": "claude:search", "time": "2026-12-01T11:57:00Z"},
+      {"id": 2, "kind": "pr_blocked", "session": "claude:keys", "time": "2026-12-01T11:59:30Z"}
+    ], "newest": 2}
+"""
 
 private const val BUSY_CATEGORIES = """
     {"categories": [{"id": 1, "name": "Client work", "colour": "#e11d48"},

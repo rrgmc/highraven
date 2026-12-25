@@ -1,0 +1,1 @@
+- windows: the answer to `GET /notices` for a phone, in `Api.cpp`. Look at `tst_api`.

@@ -54,6 +54,12 @@ public func isAboutPulls(_ kind: String) -> Bool {
     ["ci_failed", "pr_merged", "pr_blocked", "ready_to_merge", "all_merged", "not_landed"].contains(kind)
 }
 
+/// Whether two notices of one session are about the same matter, so that the newer one makes the other old.
+func isSameMatter(_ kind: String, _ other: String) -> Bool {
+    let questions = ["needs_input", "may_need_input"]
+    return kind == other || questions.contains(kind) && questions.contains(other)
+}
+
 /// Whether what a notice told of is over, by what the collector says of its `session` now: nil for one that
 /// is archived or gone. What only tells of something that happened is never over by itself.
 public func isSettled(_ kind: String, _ session: Session?) -> Bool {

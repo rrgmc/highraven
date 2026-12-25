@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Of a session that sent a notification, as the desktop draws it: src/ui/style/Icons.cpp. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="16dp"
+    android:height="16dp"
+    android:viewportWidth="16"
+    android:viewportHeight="16">
+    <path
+        android:pathData="M2.8,11.6C4.6,10.2 4.2,8.4 4.4,6.6C4.7,1.4 11.3,1.4 11.6,6.6C11.8,8.4 11.4,10.2 13.2,11.6Z"
+        android:strokeWidth="1.4"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeColor="#FFFFFF" />
+    <path
+        android:pathData="M7.7,13.8a0.3,0.3 0,1 0,0.6 0a0.3,0.3 0,1 0,-0.6 0"
+        android:strokeWidth="1.4"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeColor="#FFFFFF" />
+</vector>

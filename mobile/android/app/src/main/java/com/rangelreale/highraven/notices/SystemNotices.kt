@@ -13,6 +13,7 @@ import android.Manifest
 import com.rangelreale.highraven.MainActivity
 import com.rangelreale.highraven.R
 import com.rangelreale.highraven.meaning.Fingerprint
+import com.rangelreale.highraven.meaning.isAboutPulls
 import com.rangelreale.highraven.meaning.Notice
 import com.rangelreale.highraven.meaning.Texts
 import java.time.Instant

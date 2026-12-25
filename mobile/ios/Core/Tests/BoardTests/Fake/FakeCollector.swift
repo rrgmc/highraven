@@ -45,6 +45,8 @@ final class FakeCollector {
     var followingAnswers: [Reply] = []
     /// Of a change.
     var changed: Reply = .text(204, "")
+    /// Nil for a collector that keeps them from phones, as older ones do.
+    var notices: String? = #"{"notices": [], "newest": 0}"#
     /// Nil for a collector that is too old for them.
     var looks: String? =
         #"{"looks": [{"field": "machine", "value": "laptop", "icon": "lucide:laptop", "shows": "icon"}]}"#
@@ -137,6 +139,7 @@ final class FakeCollector {
             return .text(200, #"{"accounts": [{"id": "a1", "agent": "claude", "name": "work", "places": []}]}"#)
         case (_, "/attention"): return attention
         case (_, "/looks"): return looks.map { .text(200, $0) } ?? refusal(404, "not_found")
+        case (_, "/notices"): return notices.map { .text(200, $0) } ?? refusal(403, "forbidden")
         case (_, "/forges"):
             return .text(200, #"{"troubles": [{"host": "github.com", "kind": "github", "trouble": "rejected"}]}"#)
         default: return refusal(404, "not_found")

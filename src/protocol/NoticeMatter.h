@@ -9,7 +9,7 @@ struct Session;
 
 // What a notice is about, by its kind, and when that is over (docs/design.md, "Notifications"): for
 // the notifications of this computer, and for the bell in a session's line. The phones have the
-// same rule: `isSettled` in NoticeText.kt and NoticeText.swift.
+// same rule: `isSettled` in NoticeMatter.kt and NoticeText.swift.
 
 // Whether two notices of one session are about the same matter, so that the newer one makes the
 // other old.
