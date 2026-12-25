@@ -11,6 +11,7 @@
 #include "ui/style/IconLibrary.h"
 
 #include <QComboBox>
+#include <QDebug>
 #include <QDialogButtonBox>
 #include <QJsonArray>
 #include <QLabel>
@@ -453,6 +454,8 @@ private:
     // The menu of these sessions, which are selected.
     std::unique_ptr<QMenu> menuOf(const QStringList &titles) const
     {
+        if (!isListCurrent())
+            qWarning() << "The list does not follow";
         list()->setCurrentIndex(indexOf(list(), titles.first()));
         for (const QString &title : titles)
             list()->selectionModel()->select(indexOf(list(), title), QItemSelectionModel::Select);
@@ -479,13 +482,14 @@ private:
     }
     RowDrawing arranged(const QString &title, int width) const
     {
+        if (!isListCurrent())
+            qWarning() << "The list does not follow";
         const auto *delegate = qobject_cast<RowDelegate *>(list()->itemDelegate());
         return delegate->arrange(indexOf(list(), title), width, width, delegate->styleOf(*list()));
     }
     RowDrawing drawn(const Session &changed, int width) const
     {
         live->data().put(changed);
-        QCoreApplication::processEvents();
         return arranged(changed.title, width);
     }
     static std::optional<RowPart> iconWith(const RowDrawing &drawing, const QString &toolTip)

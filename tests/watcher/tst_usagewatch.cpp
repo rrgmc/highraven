@@ -417,7 +417,12 @@ private:
         m_watch.reset();
         m_started = SteadyClock::now();
         QProcessEnvironment environment = QProcessEnvironment::systemEnvironment();
-        environment.insert(u"PATH"_s, m_fixture->at(u"bin"_s));
+        QString path = m_fixture->at(u"bin"_s);
+#ifdef Q_OS_WIN
+        // The programs there are copies, which find Qt nowhere else.
+        path += QDir::listSeparator() + environment.value(u"PATH"_s);
+#endif
+        environment.insert(u"PATH"_s, path);
         environment.insert(u"FAKE_CLAUDE_FOLDER"_s, m_fixture->at(u"claude"_s));
         environment.insert(u"FAKE_CODEX_FOLDER"_s, m_fixture->at(u"codex"_s));
         m_accounts = std::make_unique<AccountIds>(

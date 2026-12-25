@@ -78,6 +78,19 @@ protected:
         const SessionPointer known = live->data().find(script.key());
         return known ? known->session : Session();
     }
+    // The list hears of a change a moment after session() has it. For what is read from its rows.
+    bool isListCurrent() const
+    {
+        const auto *model = qobject_cast<const SessionListModel *>(list()->model());
+        return waitUntil([this, model] {
+            for (int row = 0; row < model->rowCount(); ++row) {
+                const SessionPointer &shown = model->at(model->index(row, 0))->session;
+                if (shown && live->data().find(shown->session.id) != shown)
+                    return false;
+            }
+            return true;
+        });
+    }
     void click(const QString &text) const
     {
         QTest::mouseClick(list()->viewport(), Qt::LeftButton, Qt::NoModifier,
