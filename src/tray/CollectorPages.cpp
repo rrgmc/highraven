@@ -281,7 +281,7 @@ void CollectorPages::addLimits()
     add(u"archiveIdle"_s, tr("Hide any s&ilent session after:"), never, &Rules::archiveIdle);
     add(u"keepEvents"_s, tr("&Keep events for:"), tr("ever"), &Rules::keepEvents,
         tr("More than 30 days: a machine can still send what it kept for so long."));
-    add(u"keepSessions"_s, tr("&Delete an archived session after:"), never, &Rules::keepSessions,
+    add(u"keepSessions"_s, tr("&Delete a hidden session after:"), never, &Rules::keepSessions,
         tr("Counted from its last event. A session that is on hold, muted or ongoing stays. None "
            "is deleted before its events are, so none is while events are kept for ever."));
     m_forms.append(page);
