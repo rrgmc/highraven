@@ -13,6 +13,8 @@ namespace
 
 // A reply of the model, whole or broken off. Its number is that of the step.
 const QByteArray kReply = QByteArrayLiteral("\"PLANNER_RESPONSE\"");
+// What I wrote. What the agent is told by its own work is another type.
+const QByteArray kPrompt = QByteArrayLiteral("\"USER_INPUT\"");
 
 void addLine(const QByteArray &line, TranscriptKind, TranscriptRead &read)
 {
@@ -51,6 +53,29 @@ void addLine(const QByteArray &line, TranscriptKind, TranscriptRead &read)
     read.reply = isLast ? object.value("content"_L1).toString() : QString();
 }
 
+// The agent wraps the prompt, and adds the time and more behind it.
+QString withoutWrapper(const QString &content)
+{
+    const QString begin = u"<USER_REQUEST>"_s;
+    const qsizetype end = content.lastIndexOf("</USER_REQUEST>"_L1);
+    if (!content.startsWith(begin) || end < begin.size())
+        return content.trimmed();
+    return content.sliced(begin.size(), end - begin.size()).trimmed();
+}
+
+void addPrompt(const QByteArray &line, TranscriptKind, TranscriptRead &read)
+{
+    if (!line.contains(kPrompt))
+        return;
+    const QJsonObject object = QJsonDocument::fromJson(line).object();
+    if (object.value("type"_L1) != "USER_INPUT"_L1 ||
+        object.value("source"_L1) != "USER_EXPLICIT"_L1)
+        return;
+    const QString prompt = withoutWrapper(object.value("content"_L1).toString());
+    if (!prompt.isEmpty())
+        read.prompts.append(prompt);
+}
+
 std::optional<TranscriptStep> stepOf(const QByteArray &line)
 {
     const QJsonObject object = QJsonDocument::fromJson(line).object();
@@ -68,7 +93,9 @@ std::optional<TranscriptStep> stepOf(const QByteArray &line)
 
 const TranscriptFormat &antigravityTranscript()
 {
-    static const TranscriptFormat format{.marks = {kReply}, .addLine = addLine, .stepOf = stepOf};
+    static const TranscriptFormat prompts{.marks = {kPrompt}, .addLine = addPrompt};
+    static const TranscriptFormat format{
+        .marks = {kReply}, .addLine = addLine, .stepOf = stepOf, .prompts = &prompts};
     return format;
 }
 

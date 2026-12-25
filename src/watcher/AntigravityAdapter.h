@@ -18,5 +18,7 @@ std::optional<AgentEvent> readAntigravityEvent(const HandOver &handOver);
 // When a conversation was archived, by what the app notes of it (docs/antigravity.md, "The
 // archive"). Invalid when it is not archived, or when that cannot be read.
 QDateTime antigravityArchivedAt(const QByteArray &annotations);
+// The title that the same file has. Empty when it has none.
+QString antigravityTitle(const QByteArray &annotations);
 
 } // namespace highraven

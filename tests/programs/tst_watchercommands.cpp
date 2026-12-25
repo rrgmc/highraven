@@ -103,8 +103,11 @@ WatcherCommandsTest::Said WatcherCommandsTest::run(const QStringList &arguments,
     Program program(u"highraven-collector"_s, QStringList{u"--data"_s, at(u"data"_s)} + command,
                     at(u"home"_s));
     QProcessEnvironment environment = program.process().processEnvironment();
-    environment.remove(u"CLAUDE_CODE_SESSION_ID"_s); // of a session that runs this test
-    environment.remove(u"CODEX_SESSION_ID"_s);
+    // Of a session that runs this test.
+    for (const QString &name :
+         {u"CLAUDE_CODE_SESSION_ID"_s, u"CODEX_SESSION_ID"_s, u"ANTIGRAVITY_CONVERSATION_ID"_s,
+          u"ANTIGRAVITY_ROOT_CONVERSATION_ID"_s})
+        environment.remove(name);
     environment.insert(u"CODEX_HOME"_s, at(u"codex home"_s));
     // A real Codex of this computer is not to be found. Qt still is.
     QStringList path = environment.value(u"PATH"_s).split(QDir::listSeparator());
