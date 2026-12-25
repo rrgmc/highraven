@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Tests the package Core on this Mac, builds the app for the simulator, with no certificate, and runs
-# the app's own tests in a simulator of their own, which is deleted at the end.
+# the app's own tests in a simulator of their own, which is deleted at the end, or by the next run if
+# this one is killed.
 #
 #   build.sh             all of it, as CI does
 #   build.sh core        only the tests of Core, which take seconds
@@ -30,10 +31,25 @@ build() {
 
 build build-for-testing -destination 'generic/platform=iOS Simulator'
 
+# Deletes the simulators of runs that were killed before they could do it: each takes about 2 GB. The name
+# holds the process ID of its run, so that one in use stays.
+delete_abandoned_simulators() {
+    local id pid
+    xcrun simctl list devices | sed -nE 's/^ *High Raven tests \(([0-9]+)\) \(([0-9A-F-]{36})\).*/\1 \2/p' |
+        while read -r pid id; do
+            case $(ps -p "$pid" -o command= || true) in *build.sh*) continue ;; esac
+            echo "Deleting the simulator $id, which an earlier run left"
+            xcrun simctl shutdown "$id" 2> /dev/null || true
+            # Another run may have deleted it by now.
+            xcrun simctl delete "$id" || true
+        done
+}
+
 # One of its own, so that a run in another worktree does not replace the app in the middle of a test.
 simulator=${SIMULATOR:-}
 if [ -z "$simulator" ]; then
-    simulator=$(xcrun simctl create "High Raven tests" com.apple.CoreSimulator.SimDeviceType.iPhone-17)
+    delete_abandoned_simulators
+    simulator=$(xcrun simctl create "High Raven tests ($$)" com.apple.CoreSimulator.SimDeviceType.iPhone-17)
     trap 'xcrun simctl shutdown "$simulator" 2> /dev/null || true; xcrun simctl delete "$simulator"' EXIT
     # xcodebuild can launch the app before a new one is ready: "did not return a process handle nor launch error".
     xcrun simctl bootstatus "$simulator" -b > /dev/null
