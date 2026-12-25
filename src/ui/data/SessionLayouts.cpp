@@ -41,7 +41,6 @@ SessionLook compactLook()
     SessionLook look;
     look.state = SessionLook::Mark::Symbol;
     look.status = SessionLook::Mark::Symbol;
-    look.project = look.account = look.agent = look.machine = SessionLook::Field::WhenDifferent;
     look.progress = SessionLook::Progress::Count;
     look.summary = false;
     look.repositories = SessionLook::Repositories::AtMost;
@@ -63,7 +62,6 @@ SessionLook calmLook()
     look.repositories = SessionLook::Repositories::Hidden;
     look.pulls = SessionLook::Pulls::Hidden;
     look.context = SessionLook::Context::From80;
-    look.workingTime = false;
     look.spacing = SessionLook::Spacing::Medium;
     look.highlightsLatest = false;
     return look;
@@ -81,7 +79,6 @@ SessionLook pullRequestsLook()
     look.repositories = SessionLook::Repositories::AtMost;
     look.mostRepositories = 5;
     look.context = SessionLook::Context::Hidden;
-    look.workingTime = false;
     look.highlightsLatest = false;
     return look;
 }

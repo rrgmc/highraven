@@ -153,7 +153,8 @@ constexpr QLatin1StringView kBothTimes{"times"};
 SessionLook SessionLook::fromJson(const QJsonObject &json)
 {
     SessionLook look;
-    look.workingTime = look.lastActivity = json.value(kBothTimes).toBool(true);
+    if (const QJsonValue both = json.value(kBothTimes); both.isBool())
+        look.workingTime = look.lastActivity = both.toBool();
     forEachChoice(look,
                   [&json](QLatin1StringView key, auto &choice) { read(json.value(key), choice); });
     return look;
@@ -202,7 +203,8 @@ SessionLook lookOfSwitches(const QJsonObject &listSettings, const SessionLook &i
         look.pulls = SessionLook::Pulls::Hidden;
     if (!isOn("context"_L1, true))
         look.context = SessionLook::Context::Hidden;
-    look.workingTime = look.lastActivity = isOn("times"_L1, true);
+    if (const QJsonValue both = listSettings.value("times"_L1); both.isBool())
+        look.workingTime = look.lastActivity = both.toBool();
     look.highlightsLatest = isOn("highlight_latest"_L1, look.highlightsLatest);
     look.stripes = isOn("stripes"_L1, false); // a new layout has them
     return look;

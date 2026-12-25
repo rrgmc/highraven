@@ -28,10 +28,10 @@ struct SessionLook {
     Mark status = Mark::Label;
     // The status, or on a line of its own under it. With neither state nor status, it is alone.
     Title title = Title::Beside;
-    Field project = Field::Always;
-    Field account = Field::Always;
-    Field agent = Field::Always;
-    Field machine = Field::Always;
+    Field project = Field::WhenDifferent;
+    Field account = Field::WhenDifferent;
+    Field agent = Field::WhenDifferent;
+    Field machine = Field::WhenDifferent;
     Progress progress = Progress::Bar;
     bool summary = true;
     Repositories repositories = Repositories::All;
@@ -42,7 +42,7 @@ struct SessionLook {
     Pulls pulls = Pulls::All;
     Checks checks = Checks::Always; // of the pull requests that show
     Context context = Context::Bar;
-    bool workingTime = true;
+    bool workingTime = false;
     bool lastActivity = true; // how long ago
     Spacing spacing = Spacing::Tight;
     bool highlightsLatest = true; // the session of each group that was active last
