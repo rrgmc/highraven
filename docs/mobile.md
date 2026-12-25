@@ -86,12 +86,12 @@ A **view** is a tab with one panel: a name, a [panel type](design.md#panel-types
 A layout says which parts of a session show in a list, and how, as [on the desktop](design.md#session-layouts). [What a layout says](milestones.md#what-a-layout-says-there) has every choice, and [the built-in ones](#what-the-built-in-layouts-show) are below.
 
 - **A view follows the default layout** until it chooses one, and so does a view whose layout is gone. **Default (Full)** names the one that it follows now. Below the choice, the form shows the preview of the layout.
-- **The page Session layouts** is below the collectors, and the form of a view leads there too. It adds, duplicates, renames and deletes layouts, and sets the default. Each says how many views use it, and the ones that follow the default count for the default layout. Deleting asks first, and the views of the deleted one follow the default then. When it was the default itself, Full takes its place.
-- **The page of a layout** has its name, a preview and the choices, in sections like the groups of the desktop's window. A change counts at once, in every view that uses the layout. A built-in one cannot be changed and offers **Duplicate**. On Android it shows only its preview, and on iOS its choices too.
+- **The page Session layouts** is below the collectors, and the form of a view leads there too. It adds, duplicates, renames and deletes layouts, resets the built-in ones, and sets the default. Each says how many views use it, and the ones that follow the default count for the default layout. Deleting asks first, and the views of the deleted one follow the default then. When it was the default itself, Full takes its place.
+- **The page of a layout** has its name, a preview and the choices, in sections like the groups of the desktop's window. A change counts at once, in every view that uses the layout. A built-in one keeps its name and cannot be deleted. **Reset**, which asks first, puts it back as it came.
 - **The preview** stays at the top, in about a third of the height. With large text, or on a phone held sideways, it scrolls with the choices. In a wide window of the iPad it stands beside them. Its rows are those of the real list, with invented sessions, and nothing in them can be tapped.
 - **The branches** show as one line, as at most 1 to 5 lines, or not at all. A layout with a larger number shows five and keeps its number until another is chosen. So does one with "all", and one with the bar of the context size, which shows as a number.
 - **The checks** cannot be chosen while the pull requests are hidden, as they show only beside them.
-- **The title is always on a line of its own,** so there is no choice for it.
+- **The title is always on a line of its own,** and the pills are at the left, so there is no choice for either.
 - **TalkBack and VoiceOver** say the full name of a symbol or an icon, as a phone has no tooltips. A session's details have it in words.
 
 **The file** is `layouts.json` beside `views.json`, in [the desktop's format](design.md#the-file), on this device alone. A file that a newer version made is never written over: changes last until the app ends. A broken one is set aside as `layouts.json.broken`, at the first change. Until then the lists look as in Full.
@@ -187,7 +187,7 @@ Their values were chosen on pictures of a busy day on a phone and a tablet, and 
 
 | Layout | For | What it shows |
 |---|---|---|
-| **Full** | everything | the row as it always was |
+| **Full** | everything | Every part but the agent. The project, the account and the machine show when they differ. |
 | **Compact** | as many sessions as fit | The state and the status are symbols, and the progress is a count. There is no summary and no branch, but for a pull request with a problem. Of the pills, the project and the machine show when they differ. The context size shows from 80%. |
 | **Calm** | what matters now | The status is in words, but a state alone is a symbol. "Needs input" is in words too beside a trouble of its pull request. The summary stays. There are no branches, pull requests or progress, and the context size shows from 80%. The only pill is the project, when it differs. The rows have more space. |
 | **Pull requests** | how the branches stand | At most five branches have a line each, those with a problem first, with all their checks. There is no summary, progress or context size. The only pill is the project, when it differs. |

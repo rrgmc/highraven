@@ -1,0 +1,4 @@
+- **File > Settings…** has a **Window color**, for the title bar (macOS and Windows 11), the menu bar on Windows and Linux, the toolbar, the row of the dashboards' tabs and the gaps between the panels.
+- The built-in session layouts can be changed, on the desktop, Android and iOS. **Reset…** puts one back as it came.
+- A session layout can have its pills at the left, on the desktop. With the title on a line of its own, they start at one place in all rows.
+- **Accounts**, **Usage** and **Fold Branches** are also in the **View** menu.

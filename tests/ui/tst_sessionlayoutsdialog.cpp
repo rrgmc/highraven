@@ -75,6 +75,8 @@ private slots:
                                           std::pair{"machineField", &SessionLook::machine}})
             QVERIFY(choose(name, field, Field::Always, Field::WhenDifferent, Field::Icon,
                            Field::Hidden));
+        using Pills = SessionLook::Pills;
+        QVERIFY(choose("pillsPlace", &SessionLook::pills, Pills::Right, Pills::Left));
         using Progress = SessionLook::Progress;
         QVERIFY(choose("progress", &SessionLook::progress, Progress::Bar, Progress::Count,
                        Progress::Hidden));
@@ -188,7 +190,7 @@ private slots:
         QCOMPARE(now().standard().id, "full");
     }
 
-    // They show, and can only be duplicated.
+    // They can be changed and reset, but keep their names, and cannot be deleted.
     void builtInOnesStay()
     {
         const SessionLayoutSet before;
@@ -197,9 +199,9 @@ private slots:
         for (int row = 0; row < list()->count(); ++row) {
             list()->setCurrentRow(row);
             QVERIFY(find<QLabel>("layoutUse")->text().contains("built in"));
-            QVERIFY(!command("editLayout")->isEnabled() && !command("deleteLayout")->isEnabled());
+            QVERIFY(command("editLayout")->isEnabled() && !command("deleteLayout")->isEnabled());
+            QVERIFY(!command("resetLayout")->isEnabled()); // there is nothing to reset
             QCOMPARE(command("makeDefaultLayout")->isEnabled(), row != 0);
-            emit list() -> itemActivated(list()->currentItem()); // opens nothing
             seen << drawn();
         }
         QCOMPARE(seen.removeDuplicates(), 0); // each looks another way
@@ -212,6 +214,42 @@ private slots:
         QVERIFY(drawn() != compact);
         for (const SessionLayout &layout : before.layouts())
             QCOMPARE(*layouts->set().find(layout.id), layout);
+        QVERIFY(!command("resetLayout")->isEnabled()); // of one's own there is no original
+
+        // Changing one, which keeps its name whatever is typed.
+        list()->setCurrentRow(1);
+        QVERIFY(inEditor("editLayout", QDialogButtonBox::Ok, "Other"));
+        QCOMPARE(window()->selected(), "compact");
+        QCOMPARE(list()->currentItem()->text(), "Compact");
+        QVERIFY(layouts->set().find("compact")->isChanged());
+        QVERIFY(drawn() != compact);
+        QVERIFY(find<QLabel>("layoutUse")->text().contains("you changed it"));
+
+        // Resetting it asks first.
+        QStringList asked;
+        bool answer = false;
+        window()->setConfirm([&](const QString &name) {
+            asked << name;
+            return answer;
+        });
+        QVERIFY(command("resetLayout")->isEnabled());
+        command("resetLayout")->trigger();
+        QVERIFY(layouts->set().find("compact")->isChanged());
+        answer = true;
+        command("resetLayout")->trigger();
+        QCOMPARE(asked, (QStringList{"Compact", "Compact"}));
+        QCOMPARE(*layouts->set().find("compact"), *before.find("compact"));
+        QCOMPARE(drawn(), compact);
+        QVERIFY(!command("resetLayout")->isEnabled());
+    }
+
+    void aBuiltInNameIsNotForTyping()
+    {
+        const SessionLayoutSet set;
+        show(std::make_unique<SessionLayoutDialog>(*set.find("calm"), looks, 1, nullptr));
+        QVERIFY(!find<QLineEdit>("layoutName")->isEnabled());
+        QCOMPARE(editor()->layoutName(), "Calm");
+        QVERIFY(dialog->findChild<QDialogButtonBox *>()->button(QDialogButtonBox::Ok)->isEnabled());
     }
 
     // Each value of each choice shows at once, before OK: so the sessions have every part.
@@ -228,7 +266,7 @@ private slots:
         dialog->resize(1800, 1400); // room for every number
         find<QRadioButton>(isWide ? "previewWide" : "previewNarrow")->click();
         const auto boxes = choices()->findChildren<QComboBox *>();
-        QCOMPARE(boxes.size(), 13);
+        QCOMPARE(boxes.size(), 14);
         for (QComboBox *box : boxes) {
             QStringList seen;
             for (int i = 0; i < box->count(); ++i) {
@@ -242,7 +280,9 @@ private slots:
                 QCOMPARE(seen[1], seen[differ ? 0 : 3]);
                 seen.removeAt(1);
             }
-            QVERIFY2(seen.removeDuplicates() == 0, qPrintable(box->objectName()));
+            // A narrow list has them at the left anyway.
+            const int same = !isWide && box->objectName() == "pillsPlace" ? 1 : 0;
+            QVERIFY2(seen.removeDuplicates() == same, qPrintable(box->objectName()));
             box->setCurrentIndex(0);
         }
         const auto switches = choices()->findChildren<QCheckBox *>();
@@ -316,7 +356,9 @@ private slots:
     {
         PillLooks chosen;
         chosen.set("agent", "claude", {{}, PillLook::Shows::Text, "CC"});
-        open({}, "full", {}, chosen);
+        SessionLayoutSet set;
+        const QString all = set.add("All", {.agent = SessionLook::Field::Always});
+        open(set, all, {}, chosen);
         const auto parts = drawingOf(0).parts;
         QVERIFY(std::ranges::any_of(parts, [](const RowPart &part) { return part.text == "CC"; }));
     }

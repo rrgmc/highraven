@@ -44,7 +44,9 @@ SessionLayoutDialog::SessionLayoutDialog(const SessionLayout &layout, const Pill
     m_name = new QLineEdit(layout.name, this);
     m_name->setObjectName(u"layoutName"_s);
     m_name->setFixedWidth(kNameWidth);
-    m_name->setToolTip(tr("One that another layout has gets a number."));
+    m_name->setEnabled(!layout.isBuiltIn);
+    m_name->setToolTip(layout.isBuiltIn ? tr("A layout that is built in keeps its name.")
+                                        : tr("One that another layout has gets a number."));
     auto *title = new QLabel(tr("Name"), this);
     title->setBuddy(m_name);
     auto *use = new QLabel(this);
@@ -78,8 +80,10 @@ SessionLayoutDialog::SessionLayoutDialog(const SessionLayout &layout, const Pill
     all->addWidget(buttons);
 
     showLook();
-    m_name->selectAll();
-    m_name->setFocus();
+    if (m_name->isEnabled()) {
+        m_name->selectAll();
+        m_name->setFocus();
+    }
     const QSize room = screen()->availableGeometry().size();
     resize(kSize.boundedTo({room.width() * 95 / 100, room.height() * 9 / 10}));
 }
@@ -151,6 +155,11 @@ QTabWidget *SessionLayoutDialog::makeChoices()
            fieldsWith(tr("With more than one account")));
     addBox(tr("Agent"), u"agentField"_s, &SessionLook::agent, fields);
     addBox(tr("Machine"), u"machineField"_s, &SessionLook::machine, fields);
+    addBox<SessionLook::Pills>(tr("Place"), u"pillsPlace"_s, &SessionLook::pills,
+                               {{tr("At the right"), SessionLook::Pills::Right},
+                                {tr("At the left"), SessionLook::Pills::Left}})
+        ->setToolTip(tr("At the left they follow the title, or the status where the title is on a "
+                        "line of its own. A narrow panel always has them at the left."));
     addGroup(tr("Numbers"));
     addBox<SessionLook::Context>(tr("Context size"), u"context"_s, &SessionLook::context,
                                  {{tr("Number and bar"), SessionLook::Context::Bar},

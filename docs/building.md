@@ -73,7 +73,7 @@ They are drawn with invented sessions, and no window shows. After a change to ho
 cmake --build --preset windows --target highraven_pictures
 ```
 
-To draw only some of them, name the parts after the folder: `windows`, `sessions`, `layouts`, `collectors`, `accounts` or `settings`.
+To draw only some of them, name the parts after the folder, such as `sessions` or `window-colors`. Run without a folder, it lists them.
 
 Then copy these from that folder to `docs/images`:
 

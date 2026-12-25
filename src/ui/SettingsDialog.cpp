@@ -1,6 +1,8 @@
 #include "ui/SettingsDialog.h"
 
+#include "dialogs/ColorChooser.h"
 #include "dialogs/DialogParts.h"
+#include "dialogs/FrameColor.h"
 #include "notices/Notices.h"
 #include "platform/gui/Desktop.h"
 #include "secure/ShownName.h"
@@ -125,6 +127,15 @@ void SettingsDialog::addGeneral(const UiSettings &settings, std::optional<bool> 
     form->addRow(tr("&Key that shows or hides High Raven:"), m_key);
     form->addRow(tr("Key for the &next session that needs you:"), m_nextKey);
     form->addRow(about);
+
+    m_windowColor = new ColorChooser(framecolor::presets(), tr("Window color"), page);
+    m_windowColor->setObjectName(u"windowColor"_s);
+    m_windowColor->setColor(settings.windowColor.isValid() ? settings.windowColor.name()
+                                                           : QString());
+    m_windowColor->setToolTip(tr("Of the title bar, the toolbar, the row of the dashboards' tabs "
+                                 "and the gaps between the panels, in every window of High Raven "
+                                 "on this computer."));
+    form->addRow(tr("Window color:"), m_windowColor);
 
     m_confirmCloseTab = new QCheckBox(tr("Ask &before a dashboard's tab closes"), page);
     m_confirmCloseTab->setObjectName(u"confirmCloseTab"_s);
@@ -298,7 +309,8 @@ QString SettingsDialog::apply()
                                      .confirmCloseTab = m_confirmCloseTab->isChecked(),
                                      .pages = m_pages,
                                      .linkTemplates = m_linkTemplates,
-                                     .middleClickCustom = m_isMiddleClickCustom},
+                                     .middleClickCustom = m_isMiddleClickCustom,
+                                     .windowColor = QColor(m_windowColor->color())},
                                     m_startAtSignIn->isChecked());
     if (!problem.isEmpty()) {
         showPage(u"general"_s);

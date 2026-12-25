@@ -361,6 +361,13 @@ private slots:
     // What the groups name is not said again in each line.
     void saysWhereItRuns()
     {
+        using Field = SessionLook::Field;
+        SessionLayoutSet layouts;
+        layouts.setLook(SessionLayoutSet::kFull, {.project = Field::Always,
+                                                  .account = Field::Always,
+                                                  .agent = Field::Always,
+                                                  .machine = Field::Always});
+        data->layouts().change(layouts);
         put(madeSession("a"));
         show(groupedBy({GroupLevel::Machine}));
         using Fields = std::vector<SessionField>;

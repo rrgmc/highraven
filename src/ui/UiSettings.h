@@ -6,6 +6,7 @@
 #include "ui/data/LinkTemplates.h"
 #include "ui/data/SessionLook.h"
 
+#include <QColor>
 #include <QKeySequence>
 #include <QString>
 
@@ -26,6 +27,7 @@ struct UiSettings {
     PageLimits pages = {};            // of sessions, in tabs of the main window
     LinkTemplates linkTemplates = {}; // of the links to agents' apps, by account
     bool middleClickCustom = true;    // opens such a custom link, not the default one beside it
+    QColor windowColor = {};          // of the frame of every window; none is the system's
     GroupColors groupColors = {};     // in every session list. The lists set them, not the dialog
 
     // The icon is there only while something hides to it.

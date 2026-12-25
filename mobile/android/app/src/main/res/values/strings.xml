@@ -657,7 +657,12 @@
         <item quantity="other">%1$d views use this layout, and follow the default then: %2$s.</item>
     </plurals>
     <string name="layout_delete_default">It is the default layout. %s takes its place.</string>
-    <string name="layout_built_in_text">This layout is built in. To change it, duplicate it.</string>
+    <string name="layout_is_changed">Changed</string>
+    <string name="layout_reset">Reset…</string>
+    <string name="layout_reset_title">Reset %s?</string>
+    <string name="layout_reset_text">It looks again as it came. This cannot be undone.</string>
+    <string name="layout_reset_yes">Reset</string>
+    <string name="layout_built_in_text">This layout is built in, so it keeps its name. After a change you can reset it to how it came.</string>
     <string name="layout_preview">Preview, with invented sessions</string>
     <string name="layout_always">The title, a question and the reason of a failure always show. The details of a session have everything.</string>
     <string name="layout_rows">Title and rows</string>
