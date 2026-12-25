@@ -26,7 +26,7 @@ QString replyQuestion(const QString &reply)
         line = line.sliced(end + 2);
     while (!line.isEmpty() && before.contains(line.front()))
         line = line.sliced(1);
-    return cleanLine(withoutLocalPaths(line.toString()));
+    return lineToSend(line.toString());
 }
 
 } // namespace highraven

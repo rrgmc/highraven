@@ -104,7 +104,7 @@ QString askedQuestion(const ToolCall &call)
         question = call.input[u"ask"].toString();
     else if (call.tool == u"AskUserQuestion")
         question = call.input[u"questions"].toArray().at(0)[u"question"].toString();
-    return cleanLine(withoutLocalPaths(question));
+    return lineToSend(question);
 }
 
 QStringList askedOptions(const ToolCall &call)

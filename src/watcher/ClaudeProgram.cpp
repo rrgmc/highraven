@@ -256,8 +256,7 @@ QString summaryIn(const QByteArray &output)
 {
     const QStringList lines = QString::fromUtf8(output).split(u'\n');
     for (const QString &line : lines) {
-        if (const QString summary = cleanLine(withoutSecrets(withoutLocalPaths(line)));
-            !summary.isEmpty())
+        if (const QString summary = lineToSend(line); !summary.isEmpty())
             return summary;
     }
     return {};
