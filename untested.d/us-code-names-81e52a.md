@@ -1,0 +1,2 @@
+- windows: names were changed in `Desktop_windows.cpp` and `tst_minimizing_windows.cpp` (before: `tst_minimising_windows.cpp`), which were never compiled. A fault shows as a compile error; then look at the test `tst_minimizing`.
+- linux: names were changed in `Desktop_linux.cpp`, which was never compiled, and the function `add_licenses` in `packaging/linux/package.sh` was never run.

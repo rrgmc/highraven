@@ -33,10 +33,10 @@ bool isCleanName(const QString &name)
            cleanName(name.simplified(), kMaxName) == name;
 }
 
-bool isColour(const QString &colour)
+bool isColor(const QString &color)
 {
     static const QRegularExpression pattern(u"^#[0-9a-f]{6}\\z"_s);
-    return pattern.match(colour).hasMatch();
+    return pattern.match(color).hasMatch();
 }
 
 std::optional<Categories> categoriesOf(const QJsonValue &value, QString &error)
@@ -58,7 +58,7 @@ std::optional<Categories> categoriesOf(const QJsonValue &value, QString &error)
             return fail(u"a category has no ID of its own"_s);
         if (!isCleanName(category.name) || names.contains(category.name.toCaseFolded()))
             return fail(u"the category %1 has no name of its own"_s.arg(id));
-        if (!isColour(category.colour))
+        if (!isColor(category.color))
             return fail(u"the color of the category %1 is not #rrggbb"_s.arg(id));
         ids.insert(id);
         names.insert(category.name.toCaseFolded());

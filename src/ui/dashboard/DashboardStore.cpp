@@ -114,7 +114,7 @@ QString DashboardStore::add(Dashboard dashboard)
 {
     if (!isSafeId(dashboard.id) || find(dashboard.id) || QFile::exists(fileOf(dashboard.id)))
         dashboard.id = newId();
-    dashboard.layout = layout::normalise(dashboard.layout);
+    dashboard.layout = layout::normalize(dashboard.layout);
     const QString id = dashboard.id;
     m_dashboards.push_back(std::move(dashboard));
     changed(id);
@@ -172,13 +172,13 @@ void DashboardStore::remove(const QString &id)
     emit removed(gone);
 }
 
-void DashboardStore::setDetails(const QString &id, const QString &name, const QString &colour)
+void DashboardStore::setDetails(const QString &id, const QString &name, const QString &color)
 {
     Dashboard *dashboard = findForChange(id);
-    if (!dashboard || (dashboard->name == name && dashboard->colour == colour))
+    if (!dashboard || (dashboard->name == name && dashboard->color == color))
         return;
     dashboard->name = name;
-    dashboard->colour = colour;
+    dashboard->color = color;
     changed(id);
     emit detailsChanged(id);
 }
@@ -226,7 +226,7 @@ void DashboardStore::setLayouts(const std::vector<std::pair<QString, LayoutNode>
         Dashboard *dashboard = findForChange(id);
         if (!dashboard)
             continue;
-        LayoutNode normal = layout::normalise(tree);
+        LayoutNode normal = layout::normalize(tree);
         if (!layout::sameLayout(dashboard->layout, normal)) {
             History &history = m_history[id];
             history.redo.clear();
@@ -252,10 +252,10 @@ void DashboardStore::setPanel(const QString &dashboard, const Panel &panel)
     layout::forEachPanel(target->layout, [&](Panel &stored) {
         if (stored.id != panel.id)
             return;
-        isChanged |= stored.title != panel.title || stored.colour != panel.colour ||
+        isChanged |= stored.title != panel.title || stored.color != panel.color ||
                      stored.settings != panel.settings;
         stored.title = panel.title;
-        stored.colour = panel.colour;
+        stored.color = panel.color;
         stored.settings = panel.settings;
     });
     if (!isChanged)

@@ -91,7 +91,7 @@ RowDrawing TimelineDelegate::arrange(const QModelIndex &index, int width, int vi
         RowPart dot;
         dot.kind = RowPart::Kind::Dot;
         dot.rect = QRect(dotLeft, middle - kDot / 2, kDot, kDot);
-        dot.colour = ActivityDelegate::markOf(entry);
+        dot.color = ActivityDelegate::markOf(entry);
         // Only an outline for a guess, and for what changed nothing, such as a notice.
         dot.isGuess =
             entry.isInferred || !(changesState(entry) || entry.kind == ActivityKind::Stuck);

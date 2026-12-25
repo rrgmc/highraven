@@ -45,8 +45,7 @@ void print(const QList<Category> &categories)
     if (categories.isEmpty())
         printLine(u"there is no category"_s);
     for (qsizetype i = 0; i < categories.size(); ++i) {
-        printLine(
-            u"%1  %2  %3"_s.arg(i + 1, 3).arg(categories.at(i).colour, categories.at(i).name));
+        printLine(u"%1  %2  %3"_s.arg(i + 1, 3).arg(categories.at(i).color, categories.at(i).name));
     }
 }
 

@@ -203,16 +203,16 @@ std::vector<RepoLine> linesOf(const Session &session, const SessionParts::RepoLo
 
 struct Chip {
     QString text; // after the number
-    QColor colour;
+    QColor color;
 };
 
-QColor colourOf(const PullStatus &pull)
+QColor colorOf(const PullStatus &pull)
 {
     if (pull.isOpen())
-        return pull.draft ? rowcolours::neutral : rowcolours::good;
+        return pull.draft ? rowcolors::neutral : rowcolors::good;
     if (pull.state == "merged"_L1)
-        return rowcolours::merged;
-    return pull.state == "closed"_L1 ? rowcolours::bad : rowcolours::neutral;
+        return rowcolors::merged;
+    return pull.state == "closed"_L1 ? rowcolors::bad : rowcolors::neutral;
 }
 
 // What stands beside an open one.
@@ -222,13 +222,13 @@ QList<Chip> notesOf(const PullStatus &pull)
     if (!pull.isOpen())
         return notes;
     if (pull.review == "approved"_L1)
-        notes.append({SessionParts::tr("approved"), rowcolours::good});
+        notes.append({SessionParts::tr("approved"), rowcolors::good});
     else if (pull.review == "changes_requested"_L1)
-        notes.append({SessionParts::tr("changes requested"), rowcolours::attention});
+        notes.append({SessionParts::tr("changes requested"), rowcolors::attention});
     if (pull.mergeable == "conflicting"_L1)
-        notes.append({SessionParts::tr("conflict"), rowcolours::bad});
+        notes.append({SessionParts::tr("conflict"), rowcolors::bad});
     if (pull.mergeQueue > 0)
-        notes.append({SessionParts::tr("queue %1").arg(pull.mergeQueue), rowcolours::busy});
+        notes.append({SessionParts::tr("queue %1").arg(pull.mergeQueue), rowcolors::busy});
     return notes;
 }
 
@@ -262,13 +262,13 @@ QUrl tagLinkTo(const QString &url)
     return isTagPage(url) ? QUrl(url, QUrl::StrictMode) : QUrl();
 }
 
-QColor colourOf(const TagStatus &tag)
+QColor colorOf(const TagStatus &tag)
 {
     if (!tag.checks || !tag.status.isEmpty())
-        return rowcolours::neutral;
+        return rowcolors::neutral;
     if (tag.checks->failed > 0)
-        return rowcolours::bad;
-    return isRunning(tag.checks) ? rowcolours::busy : rowcolours::good;
+        return rowcolors::bad;
+    return isRunning(tag.checks) ? rowcolors::busy : rowcolors::good;
 }
 
 bool hasTags(const RepoLine &line)
@@ -319,12 +319,12 @@ void addChecks(RowLine &line, const std::optional<Checks> &checks, SessionLook::
     if (!showsChecks(checks, choice))
         return;
     std::vector<std::pair<QColor, int>> segments;
-    for (const auto &[colour, count] :
-         {std::pair{rowcolours::good, checks->passed}, std::pair{rowcolours::bad, checks->failed},
-          std::pair{rowcolours::attention, checks->running},
-          std::pair{rowcolours::neutral, checks->queued}}) {
+    for (const auto &[color, count] :
+         {std::pair{rowcolors::good, checks->passed}, std::pair{rowcolors::bad, checks->failed},
+          std::pair{rowcolors::attention, checks->running},
+          std::pair{rowcolors::neutral, checks->queued}}) {
         if (count > 0)
-            segments.emplace_back(colour, count);
+            segments.emplace_back(color, count);
     }
     if (segments.empty())
         return;
@@ -371,12 +371,12 @@ void addChips(RowLine &line, const QList<PullStatus> &pulls, qsizetype most,
                     left << toolTipOf(other);
                 more->toolTip = left.join(u'\n');
                 if (look.pulls == SessionLook::Pulls::Problems)
-                    more->colour = rowcolours::bad;
+                    more->color = rowcolors::bad;
             }
             break;
         }
         line.reserve(forRest);
-        if (RowPart *chip = line.badge(number, colourOf(pull))) {
+        if (RowPart *chip = line.badge(number, colorOf(pull))) {
             chip->toolTip = look.checks == SessionLook::Checks::Hidden ? toolTipWithChecks(pull)
                                                                        : toolTipOf(pull);
             chip->link = linkTo(pull.url);
@@ -384,7 +384,7 @@ void addChips(RowLine &line, const QList<PullStatus> &pulls, qsizetype most,
         const QList<Chip> notes = notesOf(pull);
         for (const Chip &note : notes) {
             if (RowPart *text = line.text(note.text, Look::Small))
-                text->colour = note.colour;
+                text->color = note.color;
         }
         if (pull.isOpen())
             addChecks(line, pull.checks, look.checks, pull.polledAt, now);
@@ -394,7 +394,7 @@ void addChips(RowLine &line, const QList<PullStatus> &pulls, qsizetype most,
 
 void addTagChip(RowLine &line, const TagStatus &tag, SessionLook::Checks checks, Time now)
 {
-    if (RowPart *chip = line.badge(tag.name, colourOf(tag))) {
+    if (RowPart *chip = line.badge(tag.name, colorOf(tag))) {
         chip->toolTip = toolTipOf(tag);
         chip->link = tagLinkTo(tag.url);
     }
@@ -629,7 +629,7 @@ void SessionParts::addRepoLine(RowLine &line, const Session &session, const Repo
     if (RowPart *text = line.text(more.text, Look::SmallDim)) {
         text->toolTip = more.toolTip;
         if (more.hasProblem)
-            text->colour = rowcolours::bad;
+            text->color = rowcolors::bad;
     }
 }
 
@@ -668,18 +668,18 @@ std::vector<SessionParts::Tag> SessionParts::tagsOf(const Session &session)
     std::vector<Tag> tags;
     if (session.stuck)
         tags.push_back({tr("possibly stuck"),
-                        session.isLeftOut() ? rowcolours::neutral : rowcolours::attention,
+                        session.isLeftOut() ? rowcolors::neutral : rowcolors::attention,
                         tr("Nothing has come from it for a while."), false});
     // The second badge says it already, while the session is at work.
     const bool isSaid = session.statusAfterWork &&
                         session.statusAfterWork->reason == SessionStatus::Reason::ChecksFailed;
     if (hasFailingChecks(session.forge) && !isSaid)
-        tags.push_back({tr("checks failing"), rowcolours::bad, failingToolTip(session), false});
+        tags.push_back({tr("checks failing"), rowcolors::bad, failingToolTip(session), false});
     if (session.stale)
-        tags.push_back({tr("stale"), rowcolours::neutral,
+        tags.push_back({tr("stale"), rowcolors::neutral,
                         tr("Nothing has come from it for so long that it may be gone."), false});
     if (session.archived)
-        tags.push_back({tr("hidden"), rowcolours::neutral,
+        tags.push_back({tr("hidden"), rowcolors::neutral,
                         tr("Left out of the lists, by hand or as it was idle or over for long. "
                            "Something new in the session brings it back."),
                         false});
@@ -689,8 +689,8 @@ std::vector<SessionParts::Tag> SessionParts::tagsOf(const Session &session)
 SessionParts::Tag SessionParts::categoryTag(const SessionCategory &category)
 {
     const bool isManual = category.source == SessionCategory::Source::Manual;
-    const QColor colour(category.colour);
-    return {category.name, colour.isValid() ? colour : rowcolours::neutral,
+    const QColor color(category.color);
+    return {category.name, color.isValid() ? color : rowcolors::neutral,
             isManual ? tr("Category: %1").arg(category.name)
                      : tr("Category: %1, the default of its project").arg(category.name),
             !isManual};
@@ -698,7 +698,7 @@ SessionParts::Tag SessionParts::categoryTag(const SessionCategory &category)
 
 void SessionParts::addTag(RowLine &line, const Tag &tag)
 {
-    if (RowPart *badge = line.badge(tag.text, tag.colour)) {
+    if (RowPart *badge = line.badge(tag.text, tag.color)) {
         badge->toolTip = tag.toolTip;
         badge->isItalic = tag.isItalic;
     }
@@ -709,7 +709,7 @@ void SessionParts::addNotice(RowLine &line, const Notice &notice)
     RowPart *bell = line.icon(icons::Icon::Notifications, Look::Small);
     if (!bell)
         return;
-    bell->colour = rowcolours::notified;
+    bell->color = rowcolors::notified;
     bell->toolTip = tr("Sent a notification: %1").arg(texts::fullMoment(notice.time));
     QStringList what{noticeHeading(notice.kind), noticeAbout(notice)};
     what.removeAll(QString());
@@ -762,16 +762,15 @@ void SessionParts::addAttention(RowLine &line, const Session &session,
         add(choices.switchOf(id), texts::switchName(choices, id), line.room());
 }
 
-QColor SessionParts::statusColour(const Session &session)
+QColor SessionParts::statusColor(const Session &session)
 {
     using Kind = SessionStatus::Kind;
     const Kind kind = session.status.kind;
     // What does not count is not to stand out.
     if (kind == Kind::NeedsYou && session.isLeftOut())
-        return rowcolours::neutral;
+        return rowcolors::neutral;
     // These two have states of different colors.
-    return kind == Kind::NeedsYou || kind == Kind::Working ? colourOf(session.state)
-                                                           : colourOf(kind);
+    return kind == Kind::NeedsYou || kind == Kind::Working ? colorOf(session.state) : colorOf(kind);
 }
 
 bool SessionParts::isBlocked(const Session &session)
@@ -819,8 +818,8 @@ void SessionParts::addStatus(RowLine &line, const Session &session, Time now, Ag
         // Set aside, or left out by its level, what it asks is not to stand out.
         const QColor reported = session.isLeftOut() && !SessionParts::isBusy(session) &&
                                         session.state != SessionState::Background
-                                    ? rowcolours::neutral
-                                    : colourOf(session.state);
+                                    ? rowcolors::neutral
+                                    : colorOf(session.state);
         if (RowPart *part = isStateAlone
                                 ? (isBusy ? line.busy(reported, dotSize(look))
                                           : line.dot(reported, Symbol::Circle, dotSize(look)))
@@ -834,12 +833,12 @@ void SessionParts::addStatus(RowLine &line, const Session &session, Time now, Ag
     const auto addOwn = [&] {
         if (saysMore ? hidesStatus : own == Mark::Hidden)
             return;
-        const QColor colour = statusColour(session);
+        const QColor color = statusColor(session);
         const bool fades = isBusy && !saysMore; // the state's alone
-        if (RowPart *part = isAlone ? (fades ? line.busy(colour, dotSize(look))
-                                             : line.dot(colour, symbol, dotSize(look)))
-                            : fades ? line.busyBadge(texts::status(session), colour)
-                                    : line.badge(texts::status(session), colour)) {
+        if (RowPart *part = isAlone ? (fades ? line.busy(color, dotSize(look))
+                                             : line.dot(color, symbol, dotSize(look)))
+                            : fades ? line.busyBadge(texts::status(session), color)
+                                    : line.badge(texts::status(session), color)) {
             part->isGuess = session.mayNeedInput() && !session.isLeftOut();
             part->isOutline = isAlone && part->isGuess; // broken, as a badge's is
             part->toolTip = toolTip;
@@ -867,11 +866,11 @@ void SessionParts::addAfterWork(RowLine &line, const Session &session, Time now,
     using Mark = SessionLook::Mark;
     if (!session.statusAfterWork || look.status == Mark::Hidden)
         return;
-    const QColor colour = colourOf(session.statusAfterWork->kind);
+    const QColor color = colorOf(session.statusAfterWork->kind);
     const QString text = texts::status(*session.statusAfterWork);
     const bool isAlone = state == AgentState::Dot || look.status == Mark::Symbol;
     RowPart *part =
-        isAlone ? line.dot(colour, Symbol::Square, dotSize(look)) : line.outlineBadge(text, colour);
+        isAlone ? line.dot(color, Symbol::Square, dotSize(look)) : line.outlineBadge(text, color);
     if (!part)
         return;
     part->isOutline = true;
@@ -1149,9 +1148,9 @@ QString SessionParts::percent(int percent, bool isGuess)
     return isGuess ? tr("~%1%").arg(percent) : tr("%1%").arg(percent);
 }
 
-QColor SessionParts::progressColour(int percent, bool isOld)
+QColor SessionParts::progressColor(int percent, bool isOld)
 {
-    return isOld ? rowcolours::neutral : percent == 100 ? rowcolours::good : rowcolours::busy;
+    return isOld ? rowcolors::neutral : percent == 100 ? rowcolors::good : rowcolors::busy;
 }
 
 QString SessionParts::nextReport(const Session &session, Time now)
@@ -1200,7 +1199,7 @@ void SessionParts::addProgress(RowLine &line, const Session &session, const Show
         if (RowPart *bar = line.shape(RowPart::Kind::Meter, kBarWidth, kBarHeight)) {
             bar->share = *shown.percent / 100.0;
             bar->isBusy = isBusy && !shown.isOld;
-            bar->colour = progressColour(*shown.percent, shown.isOld);
+            bar->color = progressColor(*shown.percent, shown.isOld);
             bar->toolTip = toolTip;
         }
         if (RowPart *text = line.text(percent(*shown.percent, shown.isGuess),
@@ -1247,7 +1246,7 @@ std::optional<SessionParts::Tag> SessionParts::unfinishedTag(const Session &sess
     if (session.progress && session.progressAt >= session.tasksAt && session.shownProgress(now))
         return std::nullopt;
     return Tag{.text = progressOf(session),
-               .colour = rowcolours::neutral,
+               .color = rowcolors::neutral,
                .toolTip = (isOver(session.tasks) ? tr("Not all of its list worked out:")
                                                  : tr("It stopped before its list was done:")) +
                           u'\n' + tasksToolTip(session, now)};
@@ -1262,7 +1261,7 @@ std::optional<SessionParts::Tag> SessionParts::progressTag(const Session &sessio
         return std::nullopt;
     return Tag{.text = shown->total > 0 ? u"%1/%2"_s.arg(shown->done).arg(shown->total)
                                         : percent(*shown->percent, shown->isGuess),
-               .colour = rowcolours::neutral,
+               .color = rowcolors::neutral,
                .toolTip =
                    shown->isReport ? reportToolTip(session, now) : tasksToolTip(session, now)};
 }
@@ -1358,17 +1357,17 @@ QString SessionParts::statusToolTip(const Session &session, Time now)
     return lines.join(u'\n');
 }
 
-QColor SessionParts::contextColour(const Tokens &tokens)
+QColor SessionParts::contextColor(const Tokens &tokens)
 {
     const qint64 percent = tokens.window > 0 ? tokens.context * 100 / tokens.window : 0;
-    return percent >= 90   ? rowcolours::bad
-           : percent >= 80 ? rowcolours::attention
-                           : rowcolours::neutral;
+    return percent >= 90   ? rowcolors::bad
+           : percent >= 80 ? rowcolors::attention
+                           : rowcolors::neutral;
 }
 
 bool SessionParts::isContextHigh(const Session &session)
 {
-    return session.tokens && contextColour(*session.tokens) != rowcolours::neutral;
+    return session.tokens && contextColor(*session.tokens) != rowcolors::neutral;
 }
 
 QString SessionParts::tokensToolTip(const Session &session)

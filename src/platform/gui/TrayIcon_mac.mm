@@ -131,7 +131,7 @@ TrayPlace systemTray()
             .show = [](const QIcon &icon, QMenu *menu) -> std::unique_ptr<TrayIcon> {
                 return std::make_unique<NativeTrayIcon>(icon, menu);
             },
-            .oneColour = true};
+            .oneColor = true};
 }
 
 } // namespace highraven

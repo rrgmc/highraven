@@ -320,10 +320,10 @@ private fun ViewMenuItem(@StringRes label: Int, isPossible: Boolean = true, @Str
         .padding(horizontal = 24.dp, vertical = 8.dp),
     verticalArrangement = Arrangement.Center,
 ) {
-    val colour = MaterialTheme.colorScheme.onSurface
+    val color = MaterialTheme.colorScheme.onSurface
     Text(
         stringResource(label),
-        color = if (isPossible) colour else colour.copy(alpha = DISABLED),
+        color = if (isPossible) color else color.copy(alpha = DISABLED),
         style = MaterialTheme.typography.bodyLarge,
     )
     if (why != null) SmallText(stringResource(why), maxLines = 3)

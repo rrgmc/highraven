@@ -8,7 +8,7 @@ namespace
 
 constexpr char kStopDone[] = "end_turn";
 constexpr char kStopError[] = "error";
-constexpr char kStopCancelled[] = "cancelled";
+constexpr char kStopCanceled[] = "cancelled";
 
 bool isAnyOf(const std::optional<SessionState> &state, auto... candidates)
 {
@@ -120,7 +120,7 @@ bool asksMeanwhile(const Event &event)
 bool isBrokenOff(const Event &event)
 {
     return event.type == EventType::TurnEnd && event.subagentId.isEmpty() &&
-           event.stopReason == QLatin1String(kStopCancelled);
+           event.stopReason == QLatin1String(kStopCanceled);
 }
 
 QString stopReasonAfter(const Event &event, const QString &current)

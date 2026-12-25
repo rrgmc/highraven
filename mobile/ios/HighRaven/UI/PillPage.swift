@@ -107,7 +107,7 @@ private struct IconLabel: View {
         let chosen = PillIcons.shared.icon(icon)
         HStack(spacing: 16) {
             if let chosen {
-                OwnColourPicture(icon: chosen, size: 24)
+                OwnColorPicture(icon: chosen, size: 24)
             } else {
                 IconPicture(owner.field.icon(of: owner.name), .primary, size: 24)
             }
@@ -129,14 +129,14 @@ private struct IconLabel: View {
 }
 
 /// On the ground of the screen, not of a pill.
-private struct OwnColourPicture: View {
+private struct OwnColorPicture: View {
     let icon: PillIcons.Chosen
     let size: Double
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
         let (ink, ground) = scheme == .dark ? (RGB(0xFFFFFF), RGB(0x1C1C1E)) : (RGB(0), RGB(0xFFFFFF))
-        IconPicture(icon.drawn, Color(icon.icon.colour(ink: ink, ground: ground)), size: size)
+        IconPicture(icon.drawn, Color(icon.icon.color(ink: ink, ground: ground)), size: size)
     }
 }
 
@@ -197,7 +197,7 @@ struct IconPage: View {
             choose(icon.id)
         } label: {
             VStack(spacing: 6) {
-                if let picture = PillIcons.shared.icon(icon.id) { OwnColourPicture(icon: picture, size: 28) }
+                if let picture = PillIcons.shared.icon(icon.id) { OwnColorPicture(icon: picture, size: 28) }
                 Text(icon.title)
                     .font(.caption2)
                     .foregroundStyle(isChosen ? .primary : .secondary)

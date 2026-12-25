@@ -52,8 +52,8 @@ public:
     // session or a group. Adds nothing for a collector that is too old to keep looks.
     static void addLooks(QMenu *menu, CollectorData &data, const std::vector<SessionField> &fields);
     // "Group Color", for the row of this group in every session list.
-    static void addGroupColour(QMenu *menu, CollectorData &data, GroupLevel level,
-                               const QString &value);
+    static void addGroupColor(QMenu *menu, CollectorData &data, GroupLevel level,
+                              const QString &value);
     // "Open in Claude", where the session's question can be answered, once with the custom link and
     // once with the default one when the account has a template, its page here or in the
     // browser, and "Show the Terminal". Adds nothing for a session that cannot be opened from this

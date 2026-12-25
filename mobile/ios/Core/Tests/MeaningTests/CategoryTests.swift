@@ -4,7 +4,7 @@ import Testing
 @Suite struct CategoryTests {
     private let categories = Categories(
         categories: [
-            OwnCategory(id: 3, name: "Client work", colour: "#aa0000"), OwnCategory(id: 4, name: "Tools", colour: ""),
+            OwnCategory(id: 3, name: "Client work", color: "#aa0000"), OwnCategory(id: 4, name: "Tools", color: ""),
         ],
         projects: ["example/shop": 3, "example/old": 9])
 

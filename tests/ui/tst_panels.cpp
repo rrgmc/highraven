@@ -189,9 +189,9 @@ private slots:
         QCOMPARE(image.pixelColor(1, 1).alpha(), 0);
         QVERIFY(image.pixelColor(16, 16).alpha() > 0);
 
-        QVERIFY(icons::isColourDot(icons::colourDot(Qt::red)));
-        QVERIFY(!icons::isColourDot(icon));
-        QVERIFY(icons::colourDot({}).isNull());
+        QVERIFY(icons::isColorDot(icons::colorDot(Qt::red)));
+        QVERIFY(!icons::isColorDot(icon));
+        QVERIFY(icons::colorDot({}).isNull());
     }
 };
 

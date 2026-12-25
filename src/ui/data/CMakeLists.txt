@@ -6,7 +6,7 @@ highraven_add_library(highraven_ui_data
     CollectorClient.cpp CollectorClient.h
     CollectorData.cpp CollectorData.h
     ForgeDesk.cpp ForgeDesk.h
-    GroupColours.cpp GroupColours.h
+    GroupColors.cpp GroupColors.h
     HoursModel.cpp HoursModel.h
     LinkTemplates.cpp LinkTemplates.h
     NoticeMarks.cpp NoticeMarks.h

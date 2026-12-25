@@ -199,7 +199,7 @@ private struct GroupHeader: View {
 
     var body: some View {
         FoldRow(isUnfolded: !row.isCollapsed, fold: fold) {
-            if let colour = RGB(text: row.colour) { Dot(Color(colour)) }
+            if let color = RGB(text: row.color) { Dot(Color(color)) }
             if !row.icon.isEmpty { ChoiceIcon(row.icon, size: 16) }
             if row.isPinned {
                 Image(systemName: "pin.fill")

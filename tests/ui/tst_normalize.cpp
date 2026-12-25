@@ -1,6 +1,6 @@
 // Copied from tests/core/tst_normalise.cpp of mirante-core (https://github.com/rrgmc/mirante-core),
 // and adapted. Copyright (c) 2026 Rangel Reale, MIT license: licenses/mirante-core.txt Tests
-// layout::normalise(): each rule, combinations, size scaling, validity fixes, idempotence and path
+// layout::normalize(): each rule, combinations, size scaling, validity fixes, idempotence and path
 // tracking.
 #include "ui/layout/LayoutTree.h"
 
@@ -95,9 +95,9 @@ QString describe(const LayoutNode &node)
     return text + QLatin1Char(']');
 }
 
-QString normalised(const LayoutNode &tree)
+QString normalized(const LayoutNode &tree)
 {
-    return describe(layout::normalise(tree));
+    return describe(layout::normalize(tree));
 }
 
 // The node at path. path must be valid.
@@ -116,7 +116,7 @@ std::optional<NodePath> tracked(const NodePath &path)
 
 } // namespace
 
-class TestNormalise : public QObject
+class TestNormalize : public QObject
 {
     Q_OBJECT
 
@@ -125,13 +125,13 @@ private slots:
     {
         const LayoutNode tree =
             hsplit({cell("a"), vsplit({cell("b"), tabs({cell("c"), empty()})})}, {1, 2});
-        QCOMPARE(normalised(tree), describe(tree));
+        QCOMPARE(normalized(tree), describe(tree));
     }
 
     void rule1SingleChildSplit()
     {
-        QCOMPARE(normalised(hsplit({cell("a")})), QStringLiteral("a"));
-        QCOMPARE(normalised(hsplit({cell("a"), vsplit({cell("b")})})),
+        QCOMPARE(normalized(hsplit({cell("a")})), QStringLiteral("a"));
+        QCOMPARE(normalized(hsplit({cell("a"), vsplit({cell("b")})})),
                  QStringLiteral("h[1:a,1:b]"));
     }
 
@@ -141,7 +141,7 @@ private slots:
         child.extra.insert(QStringLiteral("child"), 1);
         LayoutNode wrapper = hsplit({child});
         wrapper.extra.insert(QStringLiteral("wrapper"), 2);
-        const LayoutNode result = layout::normalise(wrapper);
+        const LayoutNode result = layout::normalize(wrapper);
         QCOMPARE(result.extra.value(QStringLiteral("child")).toInt(), 1);
         QVERIFY(!result.extra.contains(QStringLiteral("wrapper")));
     }
@@ -150,79 +150,79 @@ private slots:
     {
         // The child had half the space, so its 1:3 sizes become 0.25 and 0.75.
         const LayoutNode tree = hsplit({cell("a"), hsplit({cell("b"), cell("c")}, {1, 3})}, {1, 1});
-        QCOMPARE(normalised(tree), QStringLiteral("h[1:a,0.25:b,0.75:c]"));
+        QCOMPARE(normalized(tree), QStringLiteral("h[1:a,0.25:b,0.75:c]"));
     }
 
     void rule2ScalesToChildShare()
     {
         // The child had 3 of 4 parts; its sizes 2 and 2 become 1.5 and 1.5.
         const LayoutNode tree = vsplit({vsplit({cell("a"), cell("b")}, {2, 2}), cell("c")}, {3, 1});
-        QCOMPARE(normalised(tree), QStringLiteral("v[1.5:a,1.5:b,1:c]"));
+        QCOMPARE(normalized(tree), QStringLiteral("v[1.5:a,1.5:b,1:c]"));
     }
 
     void rule2Nested()
     {
         const LayoutNode tree =
             hsplit({hsplit({hsplit({cell("a"), cell("b")}), cell("c")}), cell("d")});
-        QCOMPARE(normalised(tree), QStringLiteral("h[0.25:a,0.25:b,0.5:c,1:d]"));
+        QCOMPARE(normalized(tree), QStringLiteral("h[0.25:a,0.25:b,0.5:c,1:d]"));
     }
 
     void rule2OtherDirectionKept()
     {
         const LayoutNode tree = hsplit({cell("a"), vsplit({cell("b"), cell("c")})});
-        QCOMPARE(normalised(tree), describe(tree));
+        QCOMPARE(normalized(tree), describe(tree));
     }
 
     void rule3EmptyTabs()
     {
-        QCOMPARE(normalised(tabs({})), QStringLiteral("-"));
-        QCOMPARE(normalised(hsplit({cell("a"), tabs({})})), QStringLiteral("h[1:a,1:-]"));
+        QCOMPARE(normalized(tabs({})), QStringLiteral("-"));
+        QCOMPARE(normalized(hsplit({cell("a"), tabs({})})), QStringLiteral("h[1:a,1:-]"));
     }
 
     void rule4SingleTab()
     {
-        QCOMPARE(normalised(tabs({cell("a")})), QStringLiteral("tabs0[t0=a]"));
-        QCOMPARE(normalised(tabs({cell("a")}, true)), QStringLiteral("a"));
-        QCOMPARE(normalised(tabs({cell("a"), cell("b")}, true)),
+        QCOMPARE(normalized(tabs({cell("a")})), QStringLiteral("tabs0[t0=a]"));
+        QCOMPARE(normalized(tabs({cell("a")}, true)), QStringLiteral("a"));
+        QCOMPARE(normalized(tabs({cell("a"), cell("b")}, true)),
                  QStringLiteral("tabs0c[t0=a,t1=b]"));
     }
 
     void rule5SingleTabAroundTabs()
     {
         // The inner group replaces the outer one, at any depth of nesting.
-        QCOMPARE(normalised(tabs({tabs({cell("a"), cell("b")})})),
+        QCOMPARE(normalized(tabs({tabs({cell("a"), cell("b")})})),
                  QStringLiteral("tabs0[t0=a,t1=b]"));
-        QCOMPARE(normalised(tabs({tabs({tabs({cell("a")})})})), QStringLiteral("tabs0[t0=a]"));
-        QCOMPARE(normalised(hsplit({cell("x"), tabs({tabs({cell("a")})})})),
+        QCOMPARE(normalized(tabs({tabs({tabs({cell("a")})})})), QStringLiteral("tabs0[t0=a]"));
+        QCOMPARE(normalized(hsplit({cell("x"), tabs({tabs({cell("a")})})})),
                  QStringLiteral("h[1:x,1:tabs0[t0=a]]"));
         // Tabs inside one of several tabs stay: they add a level the user can see.
         const LayoutNode kept = tabs({tabs({cell("a"), cell("b")}), cell("c")});
-        QCOMPARE(normalised(kept), describe(kept));
+        QCOMPARE(normalized(kept), describe(kept));
     }
 
     void emptyCellsKept()
     {
-        QCOMPARE(normalised(hsplit({empty(), empty()})), QStringLiteral("h[1:-,1:-]"));
-        QCOMPARE(normalised(tabs({empty()})), QStringLiteral("tabs0[t0=-]"));
-        QCOMPARE(normalised(empty()), QStringLiteral("-"));
+        QCOMPARE(normalized(hsplit({empty(), empty()})), QStringLiteral("h[1:-,1:-]"));
+        QCOMPARE(normalized(tabs({empty()})), QStringLiteral("tabs0[t0=-]"));
+        QCOMPARE(normalized(empty()), QStringLiteral("-"));
     }
 
     void splitWithoutChildren()
     {
-        QCOMPARE(normalised(hsplit({})), QStringLiteral("-"));
-        QCOMPARE(normalised(vsplit({cell("a"), hsplit({})})), QStringLiteral("v[1:a,1:-]"));
+        QCOMPARE(normalized(hsplit({})), QStringLiteral("-"));
+        QCOMPARE(normalized(vsplit({cell("a"), hsplit({})})), QStringLiteral("v[1:a,1:-]"));
     }
 
     void badSizesBecomeEqual()
     {
-        QCOMPARE(normalised(hsplit({cell("a"), cell("b")}, {1})), QStringLiteral("h[1:a,1:b]"));
-        QCOMPARE(normalised(hsplit({cell("a"), cell("b")}, {1, 2, 3})),
+        QCOMPARE(normalized(hsplit({cell("a"), cell("b")}, {1})), QStringLiteral("h[1:a,1:b]"));
+        QCOMPARE(normalized(hsplit({cell("a"), cell("b")}, {1, 2, 3})),
                  QStringLiteral("h[1:a,1:b]"));
-        QCOMPARE(normalised(hsplit({cell("a"), cell("b")}, {2, 0})), QStringLiteral("h[1:a,1:b]"));
-        QCOMPARE(normalised(hsplit({cell("a"), cell("b")}, {-1, 2})), QStringLiteral("h[1:a,1:b]"));
-        QCOMPARE(normalised(hsplit({cell("a"), cell("b")}, {std::nan(""), 2})),
+        QCOMPARE(normalized(hsplit({cell("a"), cell("b")}, {2, 0})), QStringLiteral("h[1:a,1:b]"));
+        QCOMPARE(normalized(hsplit({cell("a"), cell("b")}, {-1, 2})), QStringLiteral("h[1:a,1:b]"));
+        QCOMPARE(normalized(hsplit({cell("a"), cell("b")}, {std::nan(""), 2})),
                  QStringLiteral("h[1:a,1:b]"));
-        QCOMPARE(normalised(hsplit({cell("a"), cell("b")}, {0.3, 0.7})),
+        QCOMPARE(normalized(hsplit({cell("a"), cell("b")}, {0.3, 0.7})),
                  QStringLiteral("h[0.3:a,0.7:b]"));
     }
 
@@ -230,16 +230,16 @@ private slots:
     {
         // The child's sizes are fixed before it is absorbed.
         const LayoutNode tree = hsplit({cell("a"), hsplit({cell("b"), cell("c")}, {0, 5})}, {1, 1});
-        QCOMPARE(normalised(tree), QStringLiteral("h[1:a,0.5:b,0.5:c]"));
+        QCOMPARE(normalized(tree), QStringLiteral("h[1:a,0.5:b,0.5:c]"));
     }
 
     void currentTabClamped()
     {
-        QCOMPARE(normalised(tabs({cell("a"), cell("b")}, false, -1)),
+        QCOMPARE(normalized(tabs({cell("a"), cell("b")}, false, -1)),
                  QStringLiteral("tabs0[t0=a,t1=b]"));
-        QCOMPARE(normalised(tabs({cell("a"), cell("b")}, false, 5)),
+        QCOMPARE(normalized(tabs({cell("a"), cell("b")}, false, 5)),
                  QStringLiteral("tabs1[t0=a,t1=b]"));
-        QCOMPARE(normalised(tabs({cell("a"), cell("b")}, false, 1)),
+        QCOMPARE(normalized(tabs({cell("a"), cell("b")}, false, 1)),
                  QStringLiteral("tabs1[t0=a,t1=b]"));
     }
 
@@ -247,26 +247,26 @@ private slots:
     {
         LayoutNode few = tabs({cell("a"), cell("b"), cell("c")});
         few.titles = {QStringLiteral("x")};
-        QCOMPARE(normalised(few), QStringLiteral("tabs0[x=a,=b,=c]"));
+        QCOMPARE(normalized(few), QStringLiteral("tabs0[x=a,=b,=c]"));
 
         LayoutNode many = tabs({cell("a")});
         many.titles = {QStringLiteral("x"), QStringLiteral("y")};
-        QCOMPARE(normalised(many), QStringLiteral("tabs0[x=a]"));
+        QCOMPARE(normalized(many), QStringLiteral("tabs0[x=a]"));
     }
 
     void combinations()
     {
         // A collapsing tab group holding a same-direction split: rule 4, then rule 2.
-        QCOMPARE(normalised(hsplit({cell("a"), tabs({hsplit({cell("b"), cell("c")})}, true)})),
+        QCOMPARE(normalized(hsplit({cell("a"), tabs({hsplit({cell("b"), cell("c")})}, true)})),
                  QStringLiteral("h[1:a,0.5:b,0.5:c]"));
         // A single-child split of the other direction around a same-direction split: rule 1, then
         // rule 2.
-        QCOMPARE(normalised(vsplit({cell("x"), hsplit({vsplit({cell("a"), cell("b")})})})),
+        QCOMPARE(normalized(vsplit({cell("x"), hsplit({vsplit({cell("a"), cell("b")})})})),
                  QStringLiteral("v[1:x,0.5:a,0.5:b]"));
         // Empty tabs inside a single-child split inside a split: rules 3 and 1.
-        QCOMPARE(normalised(hsplit({cell("a"), vsplit({tabs({})})})), QStringLiteral("h[1:a,1:-]"));
+        QCOMPARE(normalized(hsplit({cell("a"), vsplit({tabs({})})})), QStringLiteral("h[1:a,1:-]"));
         // Everything collapses to one cell.
-        QCOMPARE(normalised(hsplit({vsplit({tabs({hsplit({cell("a")})}, true)})})),
+        QCOMPARE(normalized(hsplit({vsplit({tabs({hsplit({cell("a")})}, true)})})),
                  QStringLiteral("a"));
     }
 
@@ -287,8 +287,8 @@ private slots:
     void idempotent()
     {
         QFETCH(LayoutNode, tree);
-        const LayoutNode once = layout::normalise(tree);
-        const LayoutNode twice = layout::normalise(once);
+        const LayoutNode once = layout::normalize(tree);
+        const LayoutNode twice = layout::normalize(once);
         QCOMPARE(describe(twice), describe(once));
     }
 
@@ -296,7 +296,7 @@ private slots:
     {
         const LayoutNode tree = hsplit({cell("a"), vsplit({cell("b"), cell("c")})});
         std::optional<NodePath> track = NodePath{1, 0};
-        layout::normalise(tree, &track);
+        layout::normalize(tree, &track);
         QCOMPARE(track, tracked({1, 0}));
     }
 
@@ -306,18 +306,18 @@ private slots:
         const LayoutNode tree =
             hsplit({cell("a"), hsplit({cell("b"), vsplit({cell("c"), cell("d")})}), cell("e")});
         std::optional<NodePath> track = NodePath{1, 1, 1};
-        const LayoutNode result = layout::normalise(tree, &track);
+        const LayoutNode result = layout::normalize(tree, &track);
         QCOMPARE(track, tracked({2, 1}));
         QCOMPARE(at(result, *track).panel->id, QStringLiteral("d"));
 
         // A sibling after the absorbed split shifts right.
         track = NodePath{2};
-        layout::normalise(tree, &track);
+        layout::normalize(tree, &track);
         QCOMPARE(track, tracked({3}));
 
         // A sibling before it keeps its index.
         track = NodePath{0};
-        layout::normalise(tree, &track);
+        layout::normalize(tree, &track);
         QCOMPARE(track, tracked({0}));
     }
 
@@ -325,7 +325,7 @@ private slots:
     {
         const LayoutNode tree = hsplit({cell("a"), hsplit({cell("b"), cell("c")}), cell("d")});
         std::optional<NodePath> track = NodePath{1};
-        layout::normalise(tree, &track);
+        layout::normalize(tree, &track);
         QVERIFY(!track);
     }
 
@@ -333,12 +333,12 @@ private slots:
     {
         const LayoutNode tree = vsplit({cell("a"), hsplit({cell("b")})});
         std::optional<NodePath> track = NodePath{1};
-        layout::normalise(tree, &track);
+        layout::normalize(tree, &track);
         QVERIFY(!track);
 
         const LayoutNode tabTree = vsplit({cell("a"), tabs({cell("b")}, true)});
         track = NodePath{1};
-        layout::normalise(tabTree, &track);
+        layout::normalize(tabTree, &track);
         QVERIFY(!track);
     }
 
@@ -347,14 +347,14 @@ private slots:
         // v[a, h[b]]: b moves from 1/0 to 1.
         const LayoutNode tree = vsplit({cell("a"), hsplit({cell("b")})});
         std::optional<NodePath> track = NodePath{1, 0};
-        layout::normalise(tree, &track);
+        layout::normalize(tree, &track);
         QCOMPARE(track, tracked({1}));
 
         // v[a, tabs(collapse)[h[b, c]]]: c moves from 1/0/1 to 1/1.
         const LayoutNode tabTree =
             vsplit({cell("a"), tabs({hsplit({cell("b"), cell("c")})}, true)});
         track = NodePath{1, 0, 1};
-        const LayoutNode result = layout::normalise(tabTree, &track);
+        const LayoutNode result = layout::normalize(tabTree, &track);
         QCOMPARE(track, tracked({1, 1}));
         QCOMPARE(at(result, *track).panel->id, QStringLiteral("c"));
     }
@@ -364,12 +364,12 @@ private slots:
         // h[a, v[h[b, c]]]: the v wrapper goes (rule 1), then its h child is absorbed (rule 2).
         const LayoutNode tree = hsplit({cell("a"), vsplit({hsplit({cell("b"), cell("c")})})});
         std::optional<NodePath> track = NodePath{1, 0, 1};
-        const LayoutNode result = layout::normalise(tree, &track);
+        const LayoutNode result = layout::normalize(tree, &track);
         QCOMPARE(describe(result), QStringLiteral("h[1:a,0.5:b,0.5:c]"));
         QCOMPARE(track, tracked({2}));
 
         track = NodePath{1, 0};
-        layout::normalise(tree, &track);
+        layout::normalize(tree, &track);
         QVERIFY(!track);
     }
 
@@ -378,7 +378,7 @@ private slots:
         // h[v[a, b]]: the root is replaced by v, so b moves from 0/1 to 1.
         const LayoutNode tree = hsplit({vsplit({cell("a"), cell("b")})});
         std::optional<NodePath> track = NodePath{0, 1};
-        layout::normalise(tree, &track);
+        layout::normalize(tree, &track);
         QCOMPARE(track, tracked({1}));
     }
 
@@ -387,24 +387,24 @@ private slots:
         // h[v[a, b]]: the root h is replaced by its only child v.
         const LayoutNode tree = hsplit({vsplit({cell("a"), cell("b")})});
         std::optional<NodePath> track = NodePath{};
-        layout::normalise(tree, &track);
+        layout::normalize(tree, &track);
         QVERIFY(!track);
 
         track = NodePath{0};
-        const LayoutNode result = layout::normalise(tree, &track);
+        const LayoutNode result = layout::normalize(tree, &track);
         QCOMPARE(track, tracked({}));
         QCOMPARE(describe(at(result, *track)), QStringLiteral("v[1:a,1:b]"));
 
         // The root kept in place is still the root.
         track = NodePath{};
-        layout::normalise(hsplit({cell("a"), cell("b")}), &track);
+        layout::normalize(hsplit({cell("a"), cell("b")}), &track);
         QCOMPARE(track, tracked({}));
     }
 
     void trackNullopt()
     {
         std::optional<NodePath> track;
-        layout::normalise(hsplit({cell("a")}), &track);
+        layout::normalize(hsplit({cell("a")}), &track);
         QVERIFY(!track);
     }
 
@@ -414,7 +414,7 @@ private slots:
         // An empty tab group becomes an empty cell in the same place.
         const LayoutNode tabTree = hsplit({cell("a"), tabs({})});
         track = NodePath{1};
-        layout::normalise(tabTree, &track);
+        layout::normalize(tabTree, &track);
         QCOMPARE(track, tracked({1}));
     }
 
@@ -422,14 +422,14 @@ private slots:
     {
         const LayoutNode tree = hsplit({cell("a"), cell("b")});
         std::optional<NodePath> track = NodePath{5};
-        layout::normalise(tree, &track);
+        layout::normalize(tree, &track);
         QVERIFY(!track);
 
         track = NodePath{0, 0};
-        layout::normalise(tree, &track);
+        layout::normalize(tree, &track);
         QVERIFY(!track);
     }
 };
 
-QTEST_GUILESS_MAIN(TestNormalise)
-#include "tst_normalise.moc"
+QTEST_GUILESS_MAIN(TestNormalize)
+#include "tst_normalize.moc"

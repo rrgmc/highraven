@@ -38,8 +38,8 @@ import Testing
             sessions: sessions + [mine],
             categories: Categories(
                 categories: [
-                    OwnCategory(id: 3, name: "Client work", colour: "#aa0000"),
-                    OwnCategory(id: 1, name: "Büro", colour: "#00aa00"),
+                    OwnCategory(id: 3, name: "Client work", color: "#aa0000"),
+                    OwnCategory(id: 1, name: "Büro", color: "#00aa00"),
                 ], projects: ["a/b": 3]),
             accounts: [
                 Account(

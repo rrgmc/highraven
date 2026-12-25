@@ -309,7 +309,7 @@ private fun textOf(field: FilterField, value: String, attention: AttentionChoice
 private fun dotOf(field: FilterField, value: String, categories: Categories): Color? = when (field) {
     FilterField.State -> named<SessionState>(value)?.let { toneOf(it).shades.mark }
     FilterField.Status -> named<StatusKind>(value)?.let { toneOf(it).shades.mark }
-    FilterField.Category -> categories.categories.find { it.name.equals(value, ignoreCase = true) }?.let { colourFrom(it.colour) }
+    FilterField.Category -> categories.categories.find { it.name.equals(value, ignoreCase = true) }?.let { colorFrom(it.color) }
     else -> null
 }
 

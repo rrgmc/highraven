@@ -21,7 +21,7 @@ constexpr NameOf<SessionCategory::Source> kSources[] = {
 
 QJsonObject Category::toJson() const
 {
-    return {{"id"_L1, id}, {"name"_L1, name}, {"colour"_L1, colour}};
+    return {{"id"_L1, id}, {"name"_L1, name}, {"colour"_L1, color}};
 }
 
 Category Category::fromJson(const QJsonObject &json)
@@ -52,7 +52,7 @@ QJsonObject SessionCategory::toJson() const
 {
     QJsonObject json{{"id"_L1, id}, {"source"_L1, nameOf(kSources, source)}};
     put(json, "name"_L1, name);
-    put(json, "colour"_L1, colour);
+    put(json, "colour"_L1, color);
     return json;
 }
 

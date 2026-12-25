@@ -347,10 +347,10 @@ std::optional<AgentEvent> readAntigravityEvent(const HandOver &handOver)
                 event.failure = Failure{.reason = limit, .limit = {}, .until = {}};
             break;
         }
-        event.stopReason = reason == "USER_CANCELED"_L1 ? kStopCancelled : u"end_turn"_s;
+        event.stopReason = reason == "USER_CANCELED"_L1 ? kStopCanceled : u"end_turn"_s;
         event.background = goesOn;
         read.mayGoOnByItself = true;
-        read.replyInTranscript = event.stopReason != kStopCancelled;
+        read.replyInTranscript = event.stopReason != kStopCanceled;
         break;
     }
     default:

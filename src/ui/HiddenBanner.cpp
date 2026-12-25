@@ -2,7 +2,7 @@
 
 #include "ui/data/CollectorChoice.h"
 #include "ui/data/CollectorData.h"
-#include "ui/style/Colours.h"
+#include "ui/style/Colors.h"
 
 #include <QPainter>
 #include <QPushButton>
@@ -52,8 +52,8 @@ void HiddenBanner::paintEvent(QPaintEvent * /*event*/)
 {
     // Nothing went wrong, so not the amber of the other lines.
     QPainter painter(this);
-    painter.fillRect(rect(), colours::mix(palette().color(QPalette::Window),
-                                          palette().color(QPalette::WindowText), 0.08));
+    painter.fillRect(rect(), colors::mix(palette().color(QPalette::Window),
+                                         palette().color(QPalette::WindowText), 0.08));
 }
 
 } // namespace highraven

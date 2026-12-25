@@ -47,14 +47,14 @@ void showInFront(QWidget *window)
     window->activateWindow();
 }
 
-QPoint centredOnWindow(const QRect &window, const QSize &size, const QMargins &frame,
-                       const QRect &available)
+QPoint centeredOnWindow(const QRect &window, const QSize &size, const QMargins &frame,
+                        const QRect &available)
 {
     const int width = size.width() + frame.left() + frame.right();
     const int height = size.height() + frame.top() + frame.bottom();
-    const QPoint centre = window.center();
-    int x = centre.x() - width / 2;
-    int y = centre.y() - height / 2;
+    const QPoint center = window.center();
+    int x = center.x() - width / 2;
+    int y = center.y() - height / 2;
     // The far edges first, so a dialog larger than the screen keeps its title bar and its
     // top-left corner on it.
     x = std::max(std::min(x, available.x() + available.width() - width), available.x());

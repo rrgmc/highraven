@@ -1,5 +1,5 @@
 // The settings of what an account's links to its app open, and that the commands follow them.
-#include "SessionPanelFixture.h"
+#include "InMemorySessionPanelFixture.h"
 #include "UrlSink.h"
 #include "platform/gui/Desktop.h"
 #include "ui/AppLinksPage.h"
@@ -18,7 +18,7 @@
 using namespace highraven;
 using namespace highraven::testing;
 
-class AppLinksTest : public SessionPanelFixture
+class AppLinksTest : public InMemorySessionPanelFixture
 {
     Q_OBJECT
 
@@ -48,7 +48,7 @@ private slots:
         QVERIFY(list && address && hint);
         QVERIFY(hint->isVisible() && !address->isEnabled()); // no collector yet
         QVERIFY(live->connect());
-        QTRY_COMPARE(list->topLevelItemCount(), 2);
+        QCOMPARE(list->topLevelItemCount(), 2);
         QVERIFY(!hint->isVisible() && address->isEnabled());
 
         const auto choose = [list](const QString &name) {

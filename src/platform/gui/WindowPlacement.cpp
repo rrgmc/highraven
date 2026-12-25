@@ -127,7 +127,7 @@ void WindowKeeper::restore()
     if (m_window->isMaximized())
         m_window->setWindowState(m_window->windowState() & ~Qt::WindowMaximized);
     m_window->setGeometry(placement::placed(place->geometry, available, frame));
-    if (place->maximised)
+    if (place->maximized)
         m_window->setWindowState(m_window->windowState() | Qt::WindowMaximized);
 }
 

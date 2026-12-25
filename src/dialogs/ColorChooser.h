@@ -12,21 +12,21 @@ namespace highraven
 {
 
 // A row of colors to choose one from, with "None" and any other color.
-class ColourChooser : public QWidget
+class ColorChooser : public QWidget
 {
     Q_OBJECT
 
 public:
-    explicit ColourChooser(QWidget *parent = nullptr);
+    explicit ColorChooser(QWidget *parent = nullptr);
 
     // "#4a7bd0", or empty for none.
-    QString colour() const { return m_colour; }
-    void setColour(const QString &colour);
+    QString color() const { return m_color; }
+    void setColor(const QString &color);
 
 private:
     void chooseOther();
 
-    QString m_colour;
+    QString m_color;
     QButtonGroup *m_swatches = nullptr;
     QToolButton *m_none = nullptr;
     QToolButton *m_custom = nullptr; // one that is not in the row; hidden without one

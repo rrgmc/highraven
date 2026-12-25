@@ -74,7 +74,7 @@ DropHit cellHit(const NodePath &path, const QRect &rect, const QPoint &pos)
 
     DropHit hit;
     hit.target.path = path;
-    hit.target.zone.kind = DropZone::Kind::Centre;
+    hit.target.zone.kind = DropZone::Kind::Center;
     double nearest = edgeShare;
     const auto consider = [&](double distance, Edge edge) {
         if (distance < nearest) {
@@ -90,7 +90,7 @@ DropHit cellHit(const NodePath &path, const QRect &rect, const QPoint &pos)
 
     const int halfWidth = rect.width() / 2;
     const int halfHeight = rect.height() / 2;
-    if (hit.target.zone.kind == DropZone::Kind::Centre) {
+    if (hit.target.zone.kind == DropZone::Kind::Center) {
         hit.highlight = rect.adjusted(rect.width() / 5, rect.height() / 5, -rect.width() / 5,
                                       -rect.height() / 5);
     } else {
@@ -228,17 +228,17 @@ protected:
         if (!hit)
             return;
         QPainter painter(this);
-        const QColor colour = palette().color(QPalette::Highlight);
+        const QColor color = palette().color(QPalette::Highlight);
         if (hit->target.zone.kind == DropZone::Kind::TabBar) {
-            painter.fillRect(hit->highlight, colour);
+            painter.fillRect(hit->highlight, color);
             return;
         }
         // Replacing a cell's content covers the whole cell, more strongly.
         const bool replace = hit->target.zone.kind == DropZone::Kind::Replace;
-        QColor fill = colour;
+        QColor fill = color;
         fill.setAlpha(replace ? 120 : 70);
         painter.fillRect(hit->highlight, fill);
-        painter.setPen(QPen(colour, replace ? 3 : 2));
+        painter.setPen(QPen(color, replace ? 3 : 2));
         painter.drawRect(hit->highlight.adjusted(1, 1, -1, -1));
     }
 };
