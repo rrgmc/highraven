@@ -24,14 +24,15 @@ VirtualTime *installed = nullptr;
 
 } // namespace
 
-VirtualTime &VirtualTime::install()
+VirtualTime &VirtualTime::install(WindowEvents windowEvents)
 {
     if (installed || QCoreApplication::instance())
         qFatal("the time of a test is installed once, before the application");
-    installed = new VirtualTime;
+    installed = new VirtualTime(windowEvents);
     QCoreApplication::setEventDispatcher(installed); // the application deletes it
     TestClock::current = installed;
     SteadyClock::setSource([] { return installed->time(); });
+    WallClock::setSource([] { return installed->wallTime(); });
     return *installed;
 }
 
@@ -42,9 +43,11 @@ VirtualTime &VirtualTime::get()
     return *installed;
 }
 
-VirtualTime::VirtualTime()
+VirtualTime::VirtualTime(WindowEvents windowEvents)
     : m_system(systemDispatcher()),
+      m_windowEvents(windowEvents),
       m_start(std::chrono::steady_clock::now().time_since_epoch()),
+      m_wallStart(std::chrono::system_clock::now()),
       m_now(m_start.count())
 {
     connect(m_system.get(), &QAbstractEventDispatcher::aboutToBlock, this,
@@ -55,6 +58,7 @@ VirtualTime::VirtualTime()
 
 VirtualTime::~VirtualTime()
 {
+    WallClock::setSource(nullptr);
     SteadyClock::setSource(nullptr);
     TestClock::current = nullptr;
     installed = nullptr;
@@ -64,6 +68,12 @@ SteadyClock::time_point VirtualTime::time() const
 {
     return SteadyClock::time_point(
         std::chrono::duration_cast<SteadyClock::duration>(Duration(m_now.load())));
+}
+
+WallClock::time_point VirtualTime::wallTime() const
+{
+    const Duration elapsed = Duration(m_now.load()) - m_start;
+    return m_wallStart + std::chrono::duration_cast<WallClock::duration>(elapsed);
 }
 
 void VirtualTime::advance(std::chrono::milliseconds by)
@@ -146,10 +156,15 @@ bool VirtualTime::fireDue()
 
 bool VirtualTime::processEvents(QEventLoop::ProcessEventsFlags flags)
 {
-    const bool hasFired = fireDue();
-    if (hasFired)
+    bool handled = fireDue();
+    if (m_windowEvents)
+        handled = m_windowEvents(flags) || handled;
+    if (handled)
         flags &= ~QEventLoop::ProcessEventsFlags(QEventLoop::WaitForMoreEvents);
-    return m_system->processEvents(flags) || hasFired;
+    handled = m_system->processEvents(flags) || handled;
+    if (m_windowEvents)
+        handled = m_windowEvents(flags) || handled;
+    return handled;
 }
 
 void VirtualTime::registerSocketNotifier(QSocketNotifier *notifier)

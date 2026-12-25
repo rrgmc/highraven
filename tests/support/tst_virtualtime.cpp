@@ -33,6 +33,7 @@ private slots:
         late.start(1h + 1ms);
         often.start(30min);
         const SteadyClock::time_point start = SteadyClock::now();
+        const WallClock::time_point wallStart = WallClock::now();
         m_time.advance(30min - 1ms);
         QCOMPARE(fired, QStringList());
         QCOMPARE(often.remainingTime(), 1);
@@ -42,6 +43,7 @@ private slots:
         QCOMPARE(fired, (QStringList{"often", "often", "late"}));
         QVERIFY(!late.isActive());
         QVERIFY(SteadyClock::now() - start == 1h + 1ms);
+        QVERIFY(WallClock::now() - wallStart == 1h + 1ms);
     }
 
     void takesATimerStartedOrStoppedByAnother()

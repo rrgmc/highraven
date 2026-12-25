@@ -34,6 +34,7 @@ highraven_add_library(highraven_platform_core
     SystemChanges.cpp SystemChanges.h
     SystemFolders.h
     UserRegistry.h
+    WallClock.cpp WallClock.h
     XdgAutostart.cpp XdgAutostart.h)
 target_link_libraries(highraven_platform_core
     PUBLIC highraven_version Qt6::Core
