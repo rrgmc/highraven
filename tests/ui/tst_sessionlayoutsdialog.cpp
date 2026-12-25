@@ -315,9 +315,9 @@ private slots:
     // As the user configured them.
     void pillsHaveTheirLooks()
     {
-        PillLooks looks;
-        looks.set("agent", "claude", {{}, PillLook::Shows::Text, "CC"});
-        open({}, "full", {}, looks);
+        PillLooks chosen;
+        chosen.set("agent", "claude", {{}, PillLook::Shows::Text, "CC"});
+        open({}, "full", {}, chosen);
         const auto parts = drawingOf(0).parts;
         QVERIFY(std::ranges::any_of(parts, [](const RowPart &part) { return part.text == "CC"; }));
     }

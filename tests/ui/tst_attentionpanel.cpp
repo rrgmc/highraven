@@ -290,11 +290,11 @@ private slots:
             QTRY_VERIFY(session(*two).attention && session(*two).attention->level == level.id);
             QVERIFY2(iconWith(arranged("Second", 700), level.name), qPrintable(level.id));
         }
-        for (const AttentionChoice &one : choices.switches) {
-            QVERIFY2(iconlibrary::find(one.icon), qPrintable(one.id));
-            named(*menuOf({"Second"}), "switch-" + one.id)->trigger();
-            QTRY_VERIFY(session(*two).switches.contains(one.id));
-            QVERIFY2(iconWith(arranged("Second", 700), one.name), qPrintable(one.id));
+        for (const AttentionChoice &toggle : choices.switches) {
+            QVERIFY2(iconlibrary::find(toggle.icon), qPrintable(toggle.id));
+            named(*menuOf({"Second"}), "switch-" + toggle.id)->trigger();
+            QTRY_VERIFY(session(*two).switches.contains(toggle.id));
+            QVERIFY2(iconWith(arranged("Second", 700), toggle.name), qPrintable(toggle.id));
         }
         // The groups are in the order of the list. "First" keeps the default level.
         named(*menuOf({"Second"}), "level-" + choices.levels.first().id)->trigger();

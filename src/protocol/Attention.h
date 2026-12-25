@@ -18,9 +18,9 @@ struct SessionAttention {
     // The longest note, in characters.
     static constexpr qsizetype kMaxNote = 200;
 
-    QString level; // AttentionChoice::id
-    QString note;  // one line of mine, or empty
-    Time since{};  // when I set the level
+    QString level;     // AttentionChoice::id
+    QString note = {}; // one line of mine, or empty
+    Time since{};      // when I set the level
     // What the session waits for now depends on me. False too while it waits for nothing.
     bool counts = false;
     bool dimmed = false; // how its line is drawn
@@ -34,8 +34,8 @@ struct SessionAttention {
 struct AttentionChoice {
     QString id;
     QString name;
-    QString about; // one short sentence: iOS cuts it after three lines of a menu
-    QString icon;  // an ID of the icon set (docs/pills.md, "The icon set")
+    QString about = {}; // one short sentence: iOS cuts it after three lines of a menu
+    QString icon = {};  // an ID of the icon set (docs/pills.md, "The icon set")
     // The level of a session that has no SessionAttention.
     bool isDefault = false;
 

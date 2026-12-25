@@ -21,10 +21,10 @@ struct Progress {
     int total = 0;              // 0 for no count
     int etaSeconds = 0;         // until all of it is done, from when it said so; 0 for not known
     int everySeconds = 0;       // how often it reports; 0 when it does so only when it is asked
-    QString goal;
-    QString now; // what it works on
-    QString next;
-    QList<Task> steps;
+    QString goal = {};
+    QString now = {}; // what it works on
+    QString next = {};
+    QList<Task> steps = {};
 
     // What it works on: `now`, or else the step in progress, the next one, or the goal.
     QString current() const;

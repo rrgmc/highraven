@@ -49,12 +49,12 @@ public:
     struct Program {
         App app;
         QString name; // "High Raven Collector", with the folder of a test copy
-        std::function<TrayView()> look;
-        std::function<void()> openUi;
-        QList<Command> commands;
-        QList<Switch> switches;
-        QString stopText;
-        std::function<void()> stop;
+        std::function<TrayView()> look = {};
+        std::function<void()> openUi = {};
+        QList<Command> commands = {};
+        QList<Switch> switches = {};
+        QString stopText = {};
+        std::function<void()> stop = {};
         // In place of stopText, looked at again whenever the menu opens.
         std::function<QString()> changingStopText = {};
         QString version = {}; // behind the name, in the menu alone: the tool tip has little room
