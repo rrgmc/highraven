@@ -3,7 +3,7 @@ highraven_add_program(handover_recorder
     SOURCES handover_recorder.cpp
     LIBRARIES highraven_watcher_core)
 foreach(test tst_hookprocess tst_nothinglost)
-    highraven_add_test(${test}
+    highraven_add_test(${test} LABELS slow
         SOURCES ${test}.cpp HookCopy.cpp HookCopy.h
         LIBRARIES highraven_test_support highraven_watcher_core)
     add_dependencies(${test} handover_recorder)
