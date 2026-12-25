@@ -291,11 +291,13 @@ public:
     std::optional<std::chrono::milliseconds> untilNextGuess() const;
     // The same until the next wait is told. One that is due already is told at the next tick.
     std::optional<std::chrono::milliseconds> untilNextWait() const;
-    // Deletes some of what the log keeps no longer. True while there is more to delete.
+    // Deletes some of what the log keeps no longer, then some of the sessions that are too old
+    // (Rules::keepSessions). True while there is more to delete.
     bool prune();
 
 signals:
     void sessionsChanged(const QSet<QString> &ids);
+    void sessionsDeleted(); // once for all the steps of prune()
     void categoriesChanged(); // or the projects' defaults
     void accountNamesChanged();
     void looksChanged();
@@ -380,6 +382,11 @@ private:
                          Time at);
     // Whether the rules of the archive are due, by the last sign of life or bringing back.
     bool isToArchive(const Member &member, Time now) const;
+    bool pruneEvents();
+    bool deleteOldSessions();
+    bool isToDelete(const Member &member, Time now) const;
+    // A mark made here that the primary has not taken, and that is not too old to wait for it.
+    static bool hasMarkToSend(const Member &member, Time now);
     // labelled(), with its status when `filter` asks for that.
     Session filterable(const Member &member, const SessionFilter &filter) const;
     // What it needs me for now. A stale one that may be stuck is old news.
@@ -427,6 +434,7 @@ private:
     QHash<QString, QString> m_accountNames; // by ID
     PillLooks m_looks;
     Time m_logStart{};
+    bool m_hasDeleted = false; // sessions, which sessionsDeleted() has not told yet
     Time m_currentHour{};
     Time m_settledAt{};   // the last settle()
     Time m_lastArrival{}; // the last time that dated() gave in place of an event's own

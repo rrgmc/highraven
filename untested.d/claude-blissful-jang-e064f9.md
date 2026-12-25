@@ -1,0 +1,2 @@
+- sanitizers: deleting old sessions in `Board::prune()` erases members of the board, and `LiveStream` then sends a `reset`. Look at tst_oldsessions, tst_livestream and tst_collector.
+- windows: the new line of the page Time Limits was only built and tested on macOS. Look at tst_programtrays.

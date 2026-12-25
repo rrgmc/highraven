@@ -19,6 +19,9 @@ highraven_add_test(tst_store
 highraven_add_test(tst_board
     SOURCES tst_board.cpp Events.h FakeForges.h TestBoard.h
     LIBRARIES highraven_collector_core)
+highraven_add_test(tst_oldsessions
+    SOURCES tst_oldsessions.cpp Events.h TestBoard.h
+    LIBRARIES highraven_collector_core)
 highraven_add_test(tst_accountusage
     SOURCES tst_accountusage.cpp Events.h TestBoard.h
     LIBRARIES highraven_collector_core)

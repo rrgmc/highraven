@@ -1140,6 +1140,7 @@ void ApiTest::givesAndChangesTheSettings()
     QVERIFY(!settings.ntfy.isSet());
     QVERIFY(!settings.hasNtfyToken);
     QCOMPARE(answer.json["rules"_L1]["keep_events"_L1].toString(), u"35d"_s); // every one
+    QCOMPARE(answer.json["rules"_L1]["keep_sessions"_L1].toString(), u"365d"_s);
     QCOMPARE(answer.json["notify"_L1]["computers"_L1].toString(), u"in_use"_s);
     const qint64 first = settings.revision;
     QVERIFY(first > 0);

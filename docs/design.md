@@ -355,6 +355,7 @@ Set Aside puts off one question. A **level** is about the session, and lasts: **
 - **A line at the top of the main window says what was hidden,** with **Undo**, for 12 seconds. It covers all the sessions that one command hid, and goes when another collector is chosen.
 - **[The clocks](collector.md#clocks) hide sessions too:** those that ended, and those that are silent for long. No line tells of these.
 - **Anything new in the session brings it back.**
+- **An old one is deleted:** by default, 365 days after its last event ([collector.md](collector.md#old-sessions)).
 - **Hiding is not [Muted](#setting-a-session-aside):** a muted session stays in the lists, and the clocks do not hide it.
 
 ### The numbers on the Dock icon
