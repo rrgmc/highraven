@@ -1,8 +1,7 @@
 import Board
 import SwiftUI
 
-/// The details of the open session, drawn in from the right over what shows. The board has it, and browse
-/// unless its details are beside the list.
+/// The details of the open session, drawn in from the right over what shows in a wide window.
 struct DetailsDrawer<Content: View>: View {
     let parts: BoardParts
     let actions: ShellActions
@@ -33,7 +32,7 @@ struct DetailsDrawer<Content: View>: View {
                 .accessibilityHidden(true)
                 .transition(.opacity)
             NavigationStack {
-                SessionPage(parts: parts, actions: actions, hasBanner: true)
+                SessionPage(parts: parts, actions: actions)
                     .saysChanges(parts)
                     .navigationTitle("Session")
                     .navigationBarTitleDisplayMode(.inline)

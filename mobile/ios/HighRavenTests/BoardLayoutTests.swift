@@ -173,10 +173,10 @@ extension WindowTests {
         /// A tap on a notice comes while they are open.
         @Test func theSettingsMakeRoomForASession() {
             let parts = parts()
-            parts.look.showsBoardSettings = true
+            parts.look.showsScreenSettings = true
             #expect(parts.hasPage)
             parts.open(SessionTarget("claude:search"))
-            #expect(!parts.hasPage && !parts.look.showsBoardSettings)
+            #expect(!parts.hasPage && !parts.look.showsScreenSettings)
         }
 
         /// Pairing comes and goes over the board.
