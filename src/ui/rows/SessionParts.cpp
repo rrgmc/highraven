@@ -709,6 +709,7 @@ void SessionParts::addNotice(RowLine &line, const Notice &notice)
     RowPart *bell = line.icon(icons::Icon::Notifications, Look::Small);
     if (!bell)
         return;
+    bell->colour = rowcolours::notified;
     bell->toolTip = tr("Sent a notification: %1").arg(texts::fullMoment(notice.time));
     QStringList what{noticeHeading(notice.kind), noticeAbout(notice)};
     what.removeAll(QString());

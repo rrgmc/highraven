@@ -1,1 +1,1 @@
-- A session that sent a notification has a bell beside its title for 5 minutes, on the desktop. It goes earlier when you dismiss the notification, open the session, or answer what it asked.
+- A session that sent a notification has a yellow bell beside its title for 5 minutes, on the desktop. It goes earlier when you dismiss the notification, open the session, or answer what it asked.

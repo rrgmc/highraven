@@ -27,6 +27,7 @@ private slots:
         QTRY_VERIFY(bellOf("First"));
         QVERIFY(!bellOf("Second"));
         const RowPart bell = *bellOf("First");
+        QCOMPARE(bell.colour, rowcolours::notified);
         QVERIFY(bell.toolTip.startsWith("Sent a notification: "));
         QVERIFY(bell.toolTip.endsWith("\nNeeds input: Which of the two?"));
 
