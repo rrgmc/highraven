@@ -28,7 +28,7 @@ bool isOurs(const QString &text)
 
 const QString kSummaryText = QStringLiteral(R"(---
 name: %NAME%
-description: Sends a one- or two-line status of this session to the High Raven dashboard%OFTEN%. Use only when the user runs /%NAME%%ASKS%.
+description: Sends a one- or two-line status of this session to the High Raven dashboard%OFTEN%. Use only when the user runs %SIGN%%NAME%%ASKS%.
 %HINT%---
 <!-- %MARK%. Running that again replaces this file, and edits here are lost then. -->
 <!-- The command lines work in Git Bash and in PowerShell, the shells that %SHELLS% on Windows: forward slashes, and single quotes, which both take literally. -->
@@ -49,7 +49,7 @@ When the user asks to link a pull or merge request to this session because High 
 
 const QString kProgressText = QStringLiteral(R"(---
 name: %NAME%
-description: Sends how far this session's work is to the High Raven dashboard%OFTEN%. Use only when the user runs /%NAME%%ASKS%.
+description: Sends how far this session's work is to the High Raven dashboard%OFTEN%. Use only when the user runs %SIGN%%NAME%%ASKS%.
 %HINT%---
 <!-- %MARK%. Running that again replaces this file, and edits here are lost then. -->
 
@@ -86,15 +86,15 @@ const QString kScheduleText = QStringLiteral(R"(## At an interval, or stop
 
 Only when the user gave an interval, such as `every 10 minutes`, or `stop`. Use the tools CronList, CronDelete and CronCreate for it, which may have to be loaded first, and no others but the command in step 3:
 
-1. Delete each scheduled task of this session whose prompt is `/%NAME%`, `/%NAME% forever` or `/%NAME% stop`. Leave all others.
-2. For an interval, create a recurring one whose prompt is exactly `/%NAME%`, without the interval. Only when the user also wrote `forever`, the prompt is exactly `/%NAME% forever`. The shortest interval is one minute.
-3. Only when the user also gave a duration, such as `for 2 hours`: run the command `date` once for the time now, and create a second task that runs once, not recurring, when the duration is over. Its prompt is exactly `/%NAME% stop`.
+1. Delete each scheduled task of this session whose prompt is `%SIGN%%NAME%`, `%SIGN%%NAME% forever` or `%SIGN%%NAME% stop`. Leave all others.
+2. For an interval, create a recurring one whose prompt is exactly `%SIGN%%NAME%`, without the interval. Only when the user also wrote `forever`, the prompt is exactly `%SIGN%%NAME% forever`. The shortest interval is one minute.
+3. Only when the user also gave a duration, such as `for 2 hours`: run the command `date` once for the time now, and create a second task that runs once, not recurring, when the duration is over. Its prompt is exactly `%SIGN%%NAME% stop`.
 4. For an interval, reply as above, and do not mention the schedule: all of the reply is shown in High Raven. Only when it could not be set up, add one last line that says so.
 5. For `stop`, reply only with whether there was one to stop.
 
 ## When the work is done
 
-Only when this skill was run as `/%NAME%` with nothing after it, and nothing is left of the work that the user asked for: delete each scheduled task of this session whose prompt is exactly `/%NAME%` or `/%NAME% stop`, with CronList and CronDelete. Then reply as above, and do not mention the schedule.
+Only when this skill was run as `%SIGN%%NAME%` with nothing after it, and nothing is left of the work that the user asked for: delete each scheduled task of this session whose prompt is exactly `%SIGN%%NAME%` or `%SIGN%%NAME% stop`, with CronList and CronDelete. Then reply as above, and do not mention the schedule.
 
 Work is left while a step is still to do, while something runs in the background, or while the work waits for a result or for an answer that it needs to go on. An offer to do more, which the user has not taken up, is not work that is left. When you are not sure, leave the schedule as it is.
 )");
@@ -103,6 +103,10 @@ Work is left while a step is still to do, while something runs in the background
 const QString kOnceText = QStringLiteral(R"(## An interval, or stop
 
 There are none here. When the user gave an interval, such as `every 10 minutes`, reply as above once, and add one last line that says that it was sent only once. For `stop`, reply only that there is nothing to stop.
+
+## When the user asked in other words
+
+High Raven takes the reply only when the user typed `%SIGN%%NAME%` at the start of a prompt. When the user asked for the report in other words, send none, do not say that you sent one, and reply only that they can type `%SIGN%%NAME%` for it.
 )");
 
 struct Part {
@@ -210,6 +214,7 @@ QString skillText(const QString &name, const SkillSetup &setup, QString *error)
     QString text = name == kProgressSkill ? kProgressText : kSummaryText;
     for (const Part &part : partsOf(name, setup.atIntervals))
         text.replace(part.mark, part.text);
+    text.replace("%SIGN%"_L1, setup.sign);
     text.replace("%NAME%"_L1, name);
     text.replace("%MARK%"_L1, kMark);
     text.replace("%COMMAND%"_L1, *command);

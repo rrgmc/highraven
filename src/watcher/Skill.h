@@ -10,8 +10,9 @@
 namespace highraven
 {
 
-// The skills /highraven-summary and /highraven-progress (docs/watcher.md, "On demand"): they have a
-// session reply with its own status, once or, where the agent can, at an interval.
+// The skills /highraven-summary and /highraven-progress (docs/watcher.md, "On demand"), in Codex
+// $highraven-summary and $highraven-progress: they have a session reply with its own status, once
+// or, where the agent can, at an interval.
 inline const QString kSummarySkill = QStringLiteral("highraven-summary");
 inline const QString kProgressSkill = QStringLiteral("highraven-progress");
 // Behind either of them: ends what an interval set up.
@@ -30,6 +31,7 @@ struct SkillSetup {
     QString program;        // highraven-collector, an absolute path
     QStringList dataOption; // AppPaths::arguments()
     bool atIntervals;       // Agent::takesIntervals()
+    QChar sign = u'/';      // Agent::skillSign()
 };
 
 // `words` as a command line that Git Bash and PowerShell read alike: forward slashes, and single

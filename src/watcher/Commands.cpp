@@ -485,7 +485,8 @@ int skill(Command &command)
         return command.wrong(u"%1 has no use for our skills"_s.arg(agent.title()));
     const SkillSetup setup{.program = programFile(u"highraven-collector"_s),
                            .dataOption = command.paths().arguments(),
-                           .atIntervals = agent.takesIntervals()};
+                           .atIntervals = agent.takesIntervals(),
+                           .sign = agent.skillSign()};
     QString error;
     if (folder.isEmpty()) {
         const QString named = command.value(u"name"_s);

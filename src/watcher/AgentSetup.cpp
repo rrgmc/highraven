@@ -46,7 +46,8 @@ SkillSetup skillFor(const AppPaths &paths, const AgentFolder &folder)
 {
     return {.program = programFile(u"highraven-collector"_s),
             .dataOption = paths.arguments(),
-            .atIntervals = agentOf(folder).takesIntervals()};
+            .atIntervals = agentOf(folder).takesIntervals(),
+            .sign = agentOf(folder).skillSign()};
 }
 
 AgentHooks::Setup hookSetup(const AppPaths &paths)

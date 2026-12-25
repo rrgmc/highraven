@@ -1,0 +1,1 @@
+- `$highraven-summary` and `$highraven-progress` work in Codex, for one report each time you type them. Codex takes them with a `$` in place of the `/`. To add them, open **Coding Agents** in the collector's settings, pick Codex, tick the box for the commands and press **Update Hooks**.

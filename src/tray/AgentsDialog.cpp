@@ -76,8 +76,7 @@ AgentsDialog::AgentsDialog(const AppPaths &paths, const QString &home, QWidget *
     m_list->header()->setSectionResizeMode(0, QHeaderView::ResizeToContents);
     m_list->header()->setSectionResizeMode(1, QHeaderView::Stretch);
     m_hint = dialogs::makeText(this, u"hint"_s);
-    m_skill =
-        new QCheckBox(tr("&Add the commands /%1 and /%2").arg(kSummarySkill, kProgressSkill), this);
+    m_skill = new QCheckBox(this);
     m_skill->setObjectName(u"skill"_s);
     m_tasks = new QCheckBox(this);
     m_tasks->setObjectName(u"tasks"_s);
@@ -190,6 +189,9 @@ void AgentsDialog::showCurrent()
         const bool hasSkill = folder && agentOf(*folder).takesSkill();
         m_skill->setChecked(hasSkill && (isNew || folder->hasSkill));
         m_skill->setVisible(!folder || hasSkill);
+        const QChar sign = folder ? agentOf(*folder).skillSign() : u'/';
+        m_skill->setText(
+            tr("&Add the commands %1 and %2").arg(sign + kSummarySkill, sign + kProgressSkill));
         m_skill->setToolTip(
             !folder || agentOf(*folder).takesIntervals()
                 ? tr("Typed in a session, they have the session write its own status, or how far "
