@@ -1,6 +1,6 @@
 # personal-rules: what this repository opted into. /personal-rules:check audits against it, and
 # the always-on rules read `stage` to decide how work reaches master.
-version: 1.9.1  # personal-rules version last applied
+version: 1.12.0  # personal-rules version last applied
 stage: established                # early: merge locally, no CI | established: PR-only master, CI result required
 language: cpp      # the main language, which holds the version: android | rust | go | cpp | none
 # library: true             # rust or go: a library, so a release publishes notes and no files
