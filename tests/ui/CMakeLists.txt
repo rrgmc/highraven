@@ -93,12 +93,20 @@ foreach(test tst_attentionpanel tst_sessionpanel)
         LIBRARIES highraven_ui highraven_collector_core highraven_test_samples)
 endforeach()
 
-foreach(test tst_applinks tst_detailsbeside tst_dockcounts tst_noticebell tst_paneldialogs tst_panelsettings tst_sessionchoices tst_sessionrows)
+foreach(test tst_applinks tst_dockcounts tst_paneldialogs tst_panelsettings tst_sessionchoices
+        tst_sessionrows tst_sessionsymbols)
     highraven_add_test(${test}
-        SOURCES ${test}.cpp SessionPanelFixture.h LivePanels.h PanelTestHelpers.h RealPanels.h
+        SOURCES ${test}.cpp InMemorySessionPanelFixture.h InMemoryPanels.h PanelTestHelpers.h
             UrlSink.h
-        LIBRARIES highraven_ui highraven_collector_core highraven_secure_test_support
-            highraven_test_samples)
+        LIBRARIES highraven_ui highraven_collector_core highraven_test_samples)
+endforeach()
+
+foreach(test tst_detailsbeside tst_noticebell)
+    highraven_add_test(${test}
+        SOURCES ${test}.cpp InMemorySessionPanelFixture.h InMemoryPanels.h PanelTestHelpers.h
+            UrlSink.h
+        LIBRARIES highraven_ui highraven_collector_core highraven_test_samples
+            highraven_gui_virtual_time)
 endforeach()
 
 highraven_add_test(tst_listcolours
@@ -106,11 +114,6 @@ highraven_add_test(tst_listcolours
         UrlSink.h
     LIBRARIES highraven_ui highraven_collector_core highraven_test_samples
         highraven_gui_virtual_time)
-
-highraven_add_test(tst_sessionsymbols
-    SOURCES tst_sessionsymbols.cpp SessionPanelFixture.h LivePanels.h RealPanels.h UrlSink.h
-    LIBRARIES highraven_ui highraven_collector_core highraven_secure_test_support
-        highraven_test_samples)
 
 # Pictures of the windows, to look at: cmake --build ... --target highraven_pictures
 highraven_add_program(highraven_pictures

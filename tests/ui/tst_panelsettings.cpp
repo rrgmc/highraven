@@ -1,6 +1,6 @@
 // The settings of a panel: its filter, groups and order, the dialog that changes them, and what is
 // saved.
-#include "SessionPanelFixture.h"
+#include "InMemorySessionPanelFixture.h"
 #include "dialogs/ColourChooser.h"
 #include "ui/data/HoursModel.h"
 #include "ui/data/PanelSettings.h"
@@ -43,7 +43,7 @@ static void inLayoutDialog(QDialogButtonBox::StandardButton answer)
     });
 }
 
-class PanelSettingsTest : public SessionPanelFixture
+class PanelSettingsTest : public InMemorySessionPanelFixture
 {
     Q_OBJECT
 
@@ -75,7 +75,7 @@ private slots:
         QVERIFY(note->isVisible());
         QCOMPARE(note->text(), QStringLiteral("Home has no category \"Gone\"."));
         live->board().addCategory("gone", {});
-        QTRY_VERIFY(!note->isVisible());
+        QVERIFY(!note->isVisible());
     }
 
     // OK takes what is chosen in the form, and Cancel nothing.
@@ -492,7 +492,7 @@ private slots:
             qobject_cast<QDialog *>(dialog)->accept();
         });
         button->click();
-        QTRY_VERIFY(model->count().waiting);
+        QVERIFY(model->count().waiting);
         QCOMPARE(FilterSettings::fromJson(panel->settings()).filter.project.include,
                  QStringList{"example/shop"});
     }

@@ -1,5 +1,5 @@
 // What each choice of a session layout shows and hides in the rows of a list.
-#include "SessionPanelFixture.h"
+#include "InMemorySessionPanelFixture.h"
 #include "ui/rows/RowDelegate.h"
 #include "ui/rows/SessionParts.h"
 
@@ -34,7 +34,7 @@ struct Trouble {
 
 } // namespace
 
-class SessionChoicesTest : public SessionPanelFixture
+class SessionChoicesTest : public InMemorySessionPanelFixture
 {
     Q_OBJECT
 
