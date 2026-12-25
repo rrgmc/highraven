@@ -43,12 +43,12 @@ public:
     }
 };
 
-Dashboard named(const QString &name, const QString &colour)
+Dashboard named(const QString &name, const QString &color)
 {
     Dashboard dashboard;
     dashboard.id = name;
     dashboard.name = name;
-    dashboard.colour = colour;
+    dashboard.color = color;
     return dashboard;
 }
 

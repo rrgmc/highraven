@@ -26,7 +26,7 @@ import Testing
                 event: "categories",
                 data: ##"{"categories": [{"id": 3, "name": "Work", "colour": "#0d6efd"}], "projects": {"shop": 3}}"##)
                 == .categoriesChanged(
-                    Categories(categories: [OwnCategory(id: 3, name: "Work", colour: "#0d6efd")], projects: ["shop": 3])
+                    Categories(categories: [OwnCategory(id: 3, name: "Work", color: "#0d6efd")], projects: ["shop": 3])
                 ))
         #expect(
             StreamEvent(
@@ -54,7 +54,7 @@ import Testing
         #expect(StreamEvent(event: "weather", data: "{}") == nil)
         #expect(StreamEvent(event: "settings", data: "{}") == nil)
         // Nothing that is there is replaced by what was not read.
-        for event in ["session", "categories", "looks", "forges", "notice", "handled"] {
+        for event in ["session", "categories", "looks", "accounts", "forges", "notice", "handled"] {
             #expect(StreamEvent(event: event, data: #"{"id""#) == nil, "\(event)")
         }
         #expect(StreamEvent(event: "session", data: #"{"state": "idle"}"#) == nil)

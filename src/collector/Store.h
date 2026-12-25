@@ -143,7 +143,7 @@ public:
     qint64 eventCount() const;
 
     Categories categories() const;
-    qint64 addCategory(const QString &name, const QString &colour);
+    qint64 addCategory(const QString &name, const QString &color);
     void updateCategory(const Category &category);
     void deleteCategory(qint64 id);
     void orderCategories(const QList<qint64> &ids);

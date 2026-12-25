@@ -231,14 +231,14 @@ QString directionName(SessionOrder order, bool reversed)
     return reversed ? tr("Oldest first") : tr("Newest first");
 }
 
-QString toText(GroupColouring colouring)
+QString toText(GroupColoring coloring)
 {
-    switch (colouring) {
-    case GroupColouring::One:
+    switch (coloring) {
+    case GroupColoring::One:
         return u"one"_s;
-    case GroupColouring::Each:
+    case GroupColoring::Each:
         return u"each"_s;
-    case GroupColouring::None:
+    case GroupColoring::None:
         break;
     }
     return u"none"_s;
@@ -279,10 +279,9 @@ SessionListSettings SessionListSettings::fromJson(const QJsonObject &json)
     settings.reversed =
         orderText != "needs_input"_L1 && json.value("reversed"_L1).toBool(settings.reversed);
     settings.layout = json.value(kLayoutKey).toString();
-    settings.groupColouring =
-        fromText(kGroupColourings, json.value("group_colouring"_L1).toString())
-            .value_or(settings.groupColouring);
-    settings.groupColour = json.value("group_colour"_L1).toString();
+    settings.groupColoring = fromText(kGroupColorings, json.value("group_colouring"_L1).toString())
+                                 .value_or(settings.groupColoring);
+    settings.groupColor = json.value("group_colour"_L1).toString();
     settings.detailsBeside = json.value("details_beside"_L1).toBool(settings.detailsBeside);
     settings.detailsShare =
         std::clamp(json.value("details_share"_L1).toInt(settings.detailsShare), 10, 90);
@@ -310,8 +309,8 @@ QJsonObject SessionListSettings::toJson() const
         json.remove("reversed"_L1);
     putUnless(json, kLayoutKey, layout, QString());
     const SessionListSettings usual;
-    putUnless(json, "group_colouring"_L1, toText(groupColouring), toText(usual.groupColouring));
-    putUnless(json, "group_colour"_L1, groupColour, QString());
+    putUnless(json, "group_colouring"_L1, toText(groupColoring), toText(usual.groupColoring));
+    putUnless(json, "group_colour"_L1, groupColor, QString());
     putUnless(json, "details_beside"_L1, detailsBeside, usual.detailsBeside);
     putUnless(json, "details_share"_L1, detailsShare, usual.detailsShare);
     json.remove("ended"_L1); // see fromJson()

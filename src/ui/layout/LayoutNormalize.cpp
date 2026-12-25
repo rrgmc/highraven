@@ -7,7 +7,7 @@
 // 4. a tab group with collapseSingle and one tab becomes that tab;
 // 5. a tab group whose only tab is a tab group becomes the inner one.
 //
-// Each pass walks the tree bottom-up and applies every rule once. normalise()
+// Each pass walks the tree bottom-up and applies every rule once. normalize()
 // repeats passes until one changes nothing.
 //
 // Besides the rules, a pass makes the tree valid:
@@ -108,7 +108,7 @@ struct ChildTrack {
     NodePath rest;
 };
 
-class Normaliser
+class Normalizer
 {
 public:
     // One pass over node. track is null if the tracked node is not node or
@@ -252,17 +252,17 @@ private:
 
 } // namespace
 
-LayoutNode normalise(const LayoutNode &tree, std::optional<NodePath> *track)
+LayoutNode normalize(const LayoutNode &tree, std::optional<NodePath> *track)
 {
     LayoutNode result = tree;
     Track tracked;
     if (track && *track && validPath(tree, **track))
         tracked = *track;
 
-    Normaliser normaliser;
+    Normalizer normalizer;
     bool changed = true;
     while (changed)
-        changed = normaliser.pass(result, tracked ? &tracked : nullptr);
+        changed = normalizer.pass(result, tracked ? &tracked : nullptr);
 
     if (track)
         *track = tracked;

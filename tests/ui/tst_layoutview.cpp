@@ -2,6 +2,7 @@
 // (https://github.com/rrgmc/mirante-core), and adapted. Copyright (c) 2026 Rangel Reale, MIT
 // license: licenses/mirante-core.txt LayoutView on hand-made trees with a fake CellFactory:
 // building, the cell pool on updates, size and tab reports, detaching; and the CellFrame.
+#include "support/VirtualTime.h"
 #include "support/Wait.h"
 #include "ui/layout/CellFactory.h"
 #include "ui/layout/CellFrame.h"
@@ -22,6 +23,7 @@
 #include <utility>
 
 using namespace highraven;
+using namespace highraven::testing;
 using namespace std::chrono_literals;
 
 namespace
@@ -114,6 +116,9 @@ class TestLayoutView : public QObject
 {
     Q_OBJECT
 
+public:
+    static void initMain() { VirtualTime::installForGui(); }
+
 private slots:
     void buildsWidgets();
     void sizesOnlyKeepsWidgets();
@@ -132,7 +137,10 @@ private slots:
     void detachAndReattach();
     void frameBody();
     void frameHeaderWidget();
-    void maximiseButton();
+    void maximizeButton();
+
+private:
+    VirtualTime &m_time = VirtualTime::get();
 };
 
 void TestLayoutView::buildsWidgets()
@@ -191,7 +199,7 @@ void TestLayoutView::sizesOnlyKeepsWidgets()
     QCOMPARE(qobject_cast<QTabWidget *>(tabWidget)->currentIndex(), 1);
     QCOMPARE(view.visibleCells(), (std::vector<QWidget *>{a, view.cellAt({1, 0}), d}));
 
-    testing::handleEventsFor(400ms);
+    m_time.advance(400ms);
     QCOMPARE(edited.count(), 0);
 }
 
@@ -277,7 +285,9 @@ void TestLayoutView::splitterMoveReportsAfterDelay()
     emit outer->splitterMoved(total / 4, 1);
     QCOMPARE(edited.count(), 0);
 
-    QVERIFY(testing::waitForSignal(edited));
+    m_time.advance(299ms);
+    QCOMPARE(edited.count(), 0);
+    m_time.advance(1ms);
     QCOMPARE(edited.count(), 1);
     const auto tree = edited.at(0).at(0).value<LayoutNode>();
     QCOMPARE(tree.sizes.size(), std::size_t(2));
@@ -289,7 +299,7 @@ void TestLayoutView::splitterMoveReportsAfterDelay()
     QWidget *a = view.cellAt({0});
     view.setTree(tree);
     QCOMPARE(view.cellAt({0}), a);
-    testing::handleEventsFor(400ms);
+    m_time.advance(400ms);
     QCOMPARE(edited.count(), 1);
 }
 
@@ -458,7 +468,8 @@ void TestLayoutView::movedTabKeepsPathsInStep()
     const int total = before[0] + before[1];
     inner->setSizes({total / 4, total - total / 4});
     emit inner->splitterMoved(total / 4, 1);
-    QVERIFY(testing::waitForSignal(edited));
+    m_time.advance(300ms);
+    QCOMPARE(edited.count(), 1);
     const auto tree = edited.last().at(0).value<LayoutNode>();
     QVERIFY(qAbs(layout::nodeAt(tree, {2})->sizes[0] - 0.25) < 0.02);
 }
@@ -643,7 +654,7 @@ void TestLayoutView::frameHeaderWidget()
 {
     CellFrame frame;
     frame.setTitle(QStringLiteral("Item"));
-    frame.setMaximiseButtonVisible(true);
+    frame.setMaximizeButtonVisible(true);
     frame.setEditMode(true);
     frame.resize(500, 200);
     frame.show();
@@ -657,15 +668,15 @@ void TestLayoutView::frameHeaderWidget()
     // Between the name and the menu button, which comes before the maximize button.
     QWidget *name = frame.findChild<QWidget *>(QStringLiteral("cellTitle"));
     QToolButton *menu = toolButton(&frame, QStringLiteral("Panel menu"));
-    QToolButton *maximise = frame.findChild<QToolButton *>(QStringLiteral("maximiseButton"));
-    QVERIFY(name && menu && maximise);
+    QToolButton *maximize = frame.findChild<QToolButton *>(QStringLiteral("maximizeButton"));
+    QVERIFY(name && menu && maximize);
     QTRY_VERIFY(toolbar->width() > 0);
     const auto x = [&frame](const QWidget *widget) {
         return widget->mapTo(&frame, QPoint(0, 0)).x();
     };
     QVERIFY(x(name) < x(toolbar.get()));
     QVERIFY(x(toolbar.get()) < x(menu));
-    QVERIFY(x(menu) < x(maximise));
+    QVERIFY(x(menu) < x(maximize));
 
     // Removing it leaves it to its owner.
     frame.setHeaderWidget(nullptr);
@@ -681,15 +692,15 @@ void TestLayoutView::frameHeaderWidget()
     frame.setHeaderWidget(nullptr);
 }
 
-void TestLayoutView::maximiseButton()
+void TestLayoutView::maximizeButton()
 {
     CellFrame frame;
     frame.setTitle(QStringLiteral("Item"));
-    auto *button = frame.findChild<QToolButton *>(QStringLiteral("maximiseButton"));
+    auto *button = frame.findChild<QToolButton *>(QStringLiteral("maximizeButton"));
     QVERIFY(button);
     QVERIFY(!button->isVisibleTo(&frame));
 
-    frame.setMaximiseButtonVisible(true);
+    frame.setMaximizeButtonVisible(true);
     QVERIFY(button->isVisibleTo(&frame));
     const QString shortcut =
         QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_M).toString(QKeySequence::NativeText);
@@ -697,24 +708,24 @@ void TestLayoutView::maximiseButton()
     QVERIFY(button->toolTip().contains(shortcut));
     QVERIFY(!button->icon().isNull());
 
-    QSignalSpy requested(&frame, &CellFrame::maximiseRequested);
+    QSignalSpy requested(&frame, &CellFrame::maximizeRequested);
     button->click();
     QCOMPARE(requested.count(), 1);
 
-    frame.setMaximised(true);
+    frame.setMaximized(true);
     QVERIFY(button->toolTip().startsWith(QStringLiteral("Restore")));
     QVERIFY(button->toolTip().contains(shortcut));
-    frame.setMaximised(false);
+    frame.setMaximized(false);
     QVERIFY(button->toolTip().startsWith(QStringLiteral("Maximize")));
 
-    frame.setMaximiseButtonVisible(false);
+    frame.setMaximizeButtonVisible(false);
     QVERIFY(!button->isVisibleTo(&frame));
 
     // A double click on the header does the same, while there is a button.
     auto *header = frame.findChild<QWidget *>(QStringLiteral("cellHeader"));
     QTest::mouseDClick(header, Qt::LeftButton);
     QCOMPARE(requested.count(), 1);
-    frame.setMaximiseButtonVisible(true);
+    frame.setMaximizeButtonVisible(true);
     QTest::mouseDClick(header, Qt::LeftButton);
     QCOMPARE(requested.count(), 2);
 }

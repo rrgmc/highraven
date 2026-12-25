@@ -1,7 +1,7 @@
 #include "ui/style/SwitchBox.h"
 
 #include "ui/style/Card.h"
-#include "ui/style/Colours.h"
+#include "ui/style/Colors.h"
 
 #include <QPainter>
 
@@ -56,21 +56,21 @@ void SwitchBox::paintEvent(QPaintEvent * /*event*/)
     // The macOS style has the same accent for what is disabled, which would look as if it could be
     // changed (Qt 6.10).
     const QColor accent =
-        isEnabled() ? palette().color(group, QPalette::Accent) : colours::mix(surface, ink, 0.25);
+        isEnabled() ? palette().color(group, QPalette::Accent) : colors::mix(surface, ink, 0.25);
     const bool isOver = isEnabled() && underMouse();
     if (isChecked()) {
         painter.setPen(Qt::NoPen);
-        painter.setBrush(isOver ? colours::mix(accent, surface, 0.12) : accent);
+        painter.setBrush(isOver ? colors::mix(accent, surface, 0.12) : accent);
     } else {
-        painter.setPen(colours::mix(surface, ink, 0.5));
-        painter.setBrush(colours::mix(surface, ink, isOver ? 0.1 : 0.04));
+        painter.setPen(colors::mix(surface, ink, 0.5));
+        painter.setBrush(colors::mix(surface, ink, isOver ? 0.1 : 0.04));
     }
     painter.drawRoundedRect(track, radius, radius);
     painter.setPen(Qt::NoPen);
     if (isChecked())
-        painter.setBrush(isEnabled() ? colours::inkOn(accent) : surface);
+        painter.setBrush(isEnabled() ? colors::inkOn(accent) : surface);
     else
-        painter.setBrush(colours::mix(surface, ink, 0.6));
+        painter.setBrush(colors::mix(surface, ink, 0.6));
     const qreal x = isChecked() ? track.right() - radius : track.left() + radius;
     painter.drawEllipse(QPointF(x, track.center().y()), radius - 3.5, radius - 3.5);
 

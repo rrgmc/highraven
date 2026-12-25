@@ -137,7 +137,7 @@ void ChildProcess::start(const ChildCommand &command)
 
 void ChildProcess::cancel()
 {
-    end(ChildResult::End::Cancelled);
+    end(ChildResult::End::Canceled);
 }
 
 void ChildProcess::end(ChildResult::End reason)

@@ -875,7 +875,7 @@ bool SessionQueues::fillInBreak(AgentEvent &read, const QString &after) const
         u"-broken"_s;
     event.origin = EventOrigin::Text;
     event.confidence = Confidence::Announced;
-    event.stopReason = kStopCancelled;
+    event.stopReason = kStopCanceled;
     event.accountId = session->accountId;
     event.accountPlace = session->accountPlace;
     event.cwd = session->folder;
@@ -1075,7 +1075,7 @@ void SessionQueues::readTokensAgain(const WorkPointer &work, const QElapsedTimer
             const bool waits = event.failureInTranscript ? !failed
                                : event.failureReasonInTranscript
                                    ? !reading->read->failure
-                                   : ofTurn && !whole && event.event.stopReason != kStopCancelled;
+                                   : ofTurn && !whole && event.event.stopReason != kStopCanceled;
             if (waits && !since.hasExpired(m_options.transcriptWait.count())) {
                 QTimer::singleShot(
                     m_options.transcriptPause, Qt::PreciseTimer, this,

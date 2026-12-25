@@ -85,6 +85,7 @@
         "now": "2026-12-18T12:00:00.000Z",
         "settings": {"group": []},
         "choices": {"project": "when_different", "account": "when_different", "agent": "when_different", "machine": "when_different"},
+        "accounts": [{"id": "1", "name": "work"}, {"id": "2", "name": "home"}],
         "sessions": [
           {
             "id": "a",
@@ -123,12 +124,57 @@
       "expected": {"a": ["project"], "b": ["project"], "c": ["project"]}
     },
     {
-      "name": "one without an account differs from one with",
-      "why": "The one that has none gets no pill.",
+      "name": "one of several accounts",
+      "why": "The account goes by those of the collector, not by those of the list.",
       "input": {
         "now": "2026-12-18T12:00:00.000Z",
         "settings": {"group": []},
         "choices": {"project": "when_different", "account": "when_different", "agent": "when_different", "machine": "when_different"},
+        "accounts": [{"id": "1", "name": "work"}, {"id": "2", "name": "home"}],
+        "sessions": [
+          {"id": "a", "state": "working", "account": "work", "last_event_at": "2026-12-18T11:55:00.000Z"},
+          {"id": "b", "state": "working", "account": "work", "last_event_at": "2026-12-18T11:55:00.000Z"}
+        ]
+      },
+      "expected": {"a": ["account"], "b": ["account"]}
+    },
+    {
+      "name": "the only account",
+      "why": "Also beside a session that has none.",
+      "input": {
+        "now": "2026-12-18T12:00:00.000Z",
+        "settings": {"group": []},
+        "choices": {"project": "when_different", "account": "when_different", "agent": "when_different", "machine": "when_different"},
+        "accounts": [{"id": "1", "name": "work"}],
+        "sessions": [
+          {"id": "a", "state": "working", "account": "work", "last_event_at": "2026-12-18T11:55:00.000Z"},
+          {"id": "b", "state": "working", "last_event_at": "2026-12-18T11:55:00.000Z"}
+        ]
+      },
+      "expected": {"a": [], "b": []}
+    },
+    {
+      "name": "two accounts with one name",
+      "why": "They are one pill.",
+      "input": {
+        "now": "2026-12-18T12:00:00.000Z",
+        "settings": {"group": []},
+        "choices": {"project": "when_different", "account": "when_different", "agent": "when_different", "machine": "when_different"},
+        "accounts": [{"id": "1", "name": "work"}, {"id": "2", "name": "work"}],
+        "sessions": [
+          {"id": "a", "state": "working", "account": "work", "last_event_at": "2026-12-18T11:55:00.000Z"}
+        ]
+      },
+      "expected": {"a": []}
+    },
+    {
+      "name": "another account without a name",
+      "why": "The session that has none gets no pill.",
+      "input": {
+        "now": "2026-12-18T12:00:00.000Z",
+        "settings": {"group": []},
+        "choices": {"project": "when_different", "account": "when_different", "agent": "when_different", "machine": "when_different"},
+        "accounts": [{"id": "1", "name": "work"}, {"id": "2", "name": ""}],
         "sessions": [
           {"id": "a", "state": "working", "account": "work", "last_event_at": "2026-12-18T11:55:00.000Z"},
           {"id": "b", "state": "working", "last_event_at": "2026-12-18T11:55:00.000Z"}
@@ -306,6 +352,7 @@
         "now": "2026-12-18T12:00:00.000Z",
         "settings": {"group": []},
         "choices": {"project": "always", "account": "when_different", "agent": "icon", "machine": "when_different"},
+        "accounts": [{"id": "1", "name": "work"}, {"id": "2", "name": "home"}],
         "sessions": [
           {
             "id": "a",

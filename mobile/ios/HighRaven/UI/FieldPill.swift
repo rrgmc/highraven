@@ -1,9 +1,9 @@
 import Meaning
 import SwiftUI
 
-/// What a session belongs to, in the desktop's colors (`rowcolours` in src/ui/rows/RowDrawing.h).
+/// What a session belongs to, in the desktop's colors (`rowcolors` in src/ui/rows/RowDrawing.h).
 extension PillField {
-    var colour: RGB {
+    var color: RGB {
         switch self {
         case .project: RGB(0x3B82F6)
         case .machine: RGB(0x14A092)
@@ -57,13 +57,13 @@ struct FieldPill: View {
         let isDark = scheme == .dark
         let (ground, ink) = isDark ? (RGB(0), RGB(0xFFFFFF)) : (RGB(0xFFFFFF), RGB(0))
         let share = isDark ? 0.16 : 0.08
-        let tint = field.colour.mixed(with: ink, by: isDark ? 0.45 : 0.25)
+        let tint = field.color.mixed(with: ink, by: isDark ? 0.45 : 0.25)
         let label = isIcon ? "" : look.label(for: text)
         // Until the set is read, and for one that only a newer version has, the field's own.
         let chosen = PillIcons.shared.icon(look.icon)
-        let colour = chosen?.icon.colour(ink: tint, ground: ground.mixed(with: field.colour, by: share)) ?? tint
+        let color = chosen?.icon.color(ink: tint, ground: ground.mixed(with: field.color, by: share)) ?? tint
         return HStack(spacing: 4) {
-            IconPicture(chosen?.drawn ?? field.icon(of: text), Color(colour), size: 12)
+            IconPicture(chosen?.drawn ?? field.icon(of: text), Color(color), size: 12)
             if label.isEmpty {
                 // As high as the others.
                 Text(verbatim: " ").font(.caption).frame(width: 0)
@@ -74,8 +74,8 @@ struct FieldPill: View {
         .padding(.leading, 8)
         .padding(.trailing, label.isEmpty ? 4 : 8)
         .padding(.vertical, 2)
-        .background(Color(field.colour).opacity(share), in: .capsule)
-        .overlay { Capsule().strokeBorder(Color(field.colour).opacity(0.5)) }
+        .background(Color(field.color).opacity(share), in: .capsule)
+        .overlay { Capsule().strokeBorder(Color(field.color).opacity(0.5)) }
         .accessibilityElement()
         .accessibilityLabel(field.spoken(text))
         .task(id: look.icon) { if !look.icon.isEmpty { await PillIcons.shared.read() } }

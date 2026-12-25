@@ -876,6 +876,7 @@ Server-sent events:
 | `session` | one session, as `GET /sessions` gives it |
 | `categories` | all of them, as `GET /categories` gives them |
 | `looks` | all of them, as `GET /looks` gives them |
+| `accounts` | all of them, as `GET /accounts` gives them. Only when one comes, goes or gets another name |
 | `usage` | as `GET /usage` gives it |
 | `activity` | empty: the feed has something new |
 | `forges` | the tokens that do not work now, as `GET /forges` gives them. Only when that changes |

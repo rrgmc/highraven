@@ -36,12 +36,12 @@ bool isInFront()
     return QApplication::activeWindow() != nullptr;
 }
 
-bool tellsBeforeMinimising()
+bool tellsBeforeMinimizing()
 {
     return false;
 }
 
-bool asksToMinimise(const QByteArray & /*eventType*/, const void * /*message*/)
+bool asksToMinimize(const QByteArray & /*eventType*/, const void * /*message*/)
 {
     return false;
 }

@@ -1,7 +1,7 @@
 #include "dialogs/CategoriesDialog.h"
 
 #include "dialogs/CategoryDialog.h"
-#include "dialogs/ColourDot.h"
+#include "dialogs/ColorDot.h"
 #include "dialogs/CopyCategoriesDialog.h"
 #include "dialogs/DialogParts.h"
 
@@ -171,7 +171,7 @@ void CategoriesDialog::showCategories(const QList<Category> &categories)
         m_list->clear();
         for (const Category &category : categories) {
             auto *item =
-                new QListWidgetItem(icons::colourDot(QColor(category.colour)), category.name);
+                new QListWidgetItem(icons::colorDot(QColor(category.color)), category.name);
             item->setData(Qt::UserRole, category.id);
             m_list->addItem(item);
             if (category.id == chosen)

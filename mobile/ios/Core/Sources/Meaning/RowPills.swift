@@ -16,11 +16,12 @@ extension GroupLevel {
     /// What has a pill, in the order of the pills.
     public static let pills: [GroupLevel] = [.project, .account, .agent, .machine]
 
-    /// Those of the `pills` in which the sessions are not all alike. One without an account differs from one
-    /// with it.
-    static func differing(in sessions: [Session]) -> Set<GroupLevel> {
+    /// Those of the `pills` in which the sessions are not all alike. Of the account: whether the collector has
+    /// several, whichever these sessions have, as one at work of several still has to say which it is.
+    static func differing(in sessions: [Session], accounts: [Account]) -> Set<GroupLevel> {
         Set(
             pills.filter { level in
+                if level == .account { return accounts.areSeveral }
                 let first = sessions.first.map { Letters(level.value(of: $0)) }
                 return sessions.contains { Letters(level.value(of: $0)) != first }
             })

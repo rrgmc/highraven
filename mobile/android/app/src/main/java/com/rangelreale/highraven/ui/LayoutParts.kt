@@ -106,7 +106,7 @@ internal fun PreviewTitle(modifier: Modifier = Modifier) =
  */
 @Composable
 internal fun LayoutRows(look: SessionLook, modifier: Modifier = Modifier) = Column(modifier) {
-    val list = remember(look) { ListLook(look, differing = differingIn(previewSessions)) }
+    val list = remember(look) { ListLook(look, differing = differingIn(previewSessions, emptyList())) }
     // An order in which the last active one can stand out.
     val grounds = remember(look) { previewSessions.map { SessionList.SessionRow(it, 0) }.grounds(look, SessionOrder.Status) }
     previewSessions.forEachIndexed { at, session ->

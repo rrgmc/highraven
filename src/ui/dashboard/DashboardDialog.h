@@ -7,7 +7,7 @@ class QLineEdit;
 namespace highraven
 {
 
-class ColourChooser;
+class ColorChooser;
 class DashboardStore;
 
 // The name and the color of a dashboard.
@@ -16,17 +16,17 @@ class DashboardDialog : public QDialog
     Q_OBJECT
 
 public:
-    DashboardDialog(const QString &name, const QString &colour, QWidget *parent = nullptr);
+    DashboardDialog(const QString &name, const QString &color, QWidget *parent = nullptr);
 
     QString name() const; // never empty once accepted
-    QString colour() const;
+    QString color() const;
 
     // Asks for both, and stores them.
     static void edit(DashboardStore &store, const QString &dashboard, QWidget *parent);
 
 private:
     QLineEdit *m_name = nullptr;
-    ColourChooser *m_colour = nullptr;
+    ColorChooser *m_color = nullptr;
 };
 
 } // namespace highraven

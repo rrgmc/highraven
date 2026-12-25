@@ -169,7 +169,7 @@ private fun IconChoice(owner: PillOwner, icon: String, onChoose: () -> Unit, onO
     ) {
         val ink = MaterialTheme.colorScheme.onSurface
         if (chosen != null) {
-            PillIcon(chosen, colourOf(chosen, ink, MaterialTheme.colorScheme.surface), Modifier.size(24.dp))
+            PillIcon(chosen, colorOf(chosen, ink, MaterialTheme.colorScheme.surface), Modifier.size(24.dp))
         } else {
             Icon(painterResource(owner.field.iconOf(owner.name)), contentDescription = null, Modifier.size(24.dp), tint = ink)
         }
@@ -244,7 +244,7 @@ private fun IconPage(chosen: String, onBack: () -> Unit, onChoose: (String) -> U
 
 @Composable
 private fun IconCell(icon: LibraryIcon, isChosen: Boolean, onChoose: () -> Unit) {
-    val colours = MaterialTheme.colorScheme
+    val colors = MaterialTheme.colorScheme
     Column(
         Modifier
             .clickable(role = Role.Button, onClick = onChoose)
@@ -253,11 +253,11 @@ private fun IconCell(icon: LibraryIcon, isChosen: Boolean, onChoose: () -> Unit)
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        PillIcon(icon, colourOf(icon, colours.onSurface, colours.surface), Modifier.size(28.dp))
+        PillIcon(icon, colorOf(icon, colors.onSurface, colors.surface), Modifier.size(28.dp))
         Text(
             icon.title,
             Modifier.fillMaxWidth(),
-            color = if (isChosen) colours.primary else colours.onSurfaceVariant,
+            color = if (isChosen) colors.primary else colors.onSurfaceVariant,
             style = MaterialTheme.typography.labelSmall,
             textAlign = TextAlign.Center,
             minLines = 2,

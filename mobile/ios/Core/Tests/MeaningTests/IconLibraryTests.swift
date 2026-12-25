@@ -13,9 +13,9 @@ import Testing
         let library = try Self.library.get()
         #expect(library.all.count > 5000)
         #expect(Set(library.all.map(\.id)).count == library.all.count)
-        #expect(library.all.allSatisfy { !$0.title.isEmpty && [0, 6].contains($0.colour.count) })
+        #expect(library.all.allSatisfy { !$0.title.isEmpty && [0, 6].contains($0.color.count) })
         let claude = try #require(library.icon("brand:claude"))
-        #expect(claude.title == "Claude" && claude.colour == "D97757" && claude.lines.isEmpty && !claude.fill.isEmpty)
+        #expect(claude.title == "Claude" && claude.color == "D97757" && claude.lines.isEmpty && !claude.fill.isEmpty)
         #expect(library.all.contains { $0.isEvenOdd })
     }
 

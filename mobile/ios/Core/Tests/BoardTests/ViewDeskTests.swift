@@ -116,7 +116,7 @@ import Testing
         #expect(names == ["A", "C"] && shown == "A")
     }
 
-    @Test func afterTheOneThatShowsItsNeighbourDoes() {
+    @Test func afterTheOneThatShowsItsNeighborDoes() {
         let desk = desk()
         desk.show("B")
         desk.delete("B")

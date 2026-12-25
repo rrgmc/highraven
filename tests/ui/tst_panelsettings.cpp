@@ -1,7 +1,7 @@
 // The settings of a panel: its filter, groups and order, the dialog that changes them, and what is
 // saved.
-#include "SessionPanelFixture.h"
-#include "dialogs/ColourChooser.h"
+#include "InMemorySessionPanelFixture.h"
+#include "dialogs/ColorChooser.h"
 #include "ui/data/HoursModel.h"
 #include "ui/data/PanelSettings.h"
 #include "ui/data/SessionListModel.h"
@@ -43,7 +43,7 @@ static void inLayoutDialog(QDialogButtonBox::StandardButton answer)
     });
 }
 
-class PanelSettingsTest : public SessionPanelFixture
+class PanelSettingsTest : public InMemorySessionPanelFixture
 {
     Q_OBJECT
 
@@ -75,7 +75,7 @@ private slots:
         QVERIFY(note->isVisible());
         QCOMPARE(note->text(), QStringLiteral("Home has no category \"Gone\"."));
         live->board().addCategory("gone", {});
-        QTRY_VERIFY(!note->isVisible());
+        QVERIFY(!note->isVisible());
     }
 
     // OK takes what is chosen in the form, and Cancel nothing.
@@ -114,7 +114,7 @@ private slots:
     }
 
     // The title and the color are in the same dialog. A panel on no dashboard has neither.
-    void titleAndColour()
+    void titleAndColor()
     {
         QVERIFY(live->connect());
         for (const char *type : {"sessions", "activity", "notifications", "hours"}) {
@@ -137,7 +137,7 @@ private slots:
                 before = title->text();
                 placeholder = title->placeholderText();
                 title->setText(" Yours ");
-                dialog->findChild<ColourChooser *>("panelColour")->setColour("#EC4899");
+                dialog->findChild<ColorChooser *>("panelColor")->setColor("#EC4899");
                 qobject_cast<QDialog *>(dialog)->accept();
             });
             panel->edit();
@@ -234,7 +234,7 @@ private slots:
         PanelSettingsDialog dialog(live->data(), settings, nullptr);
         // High enough for each tab.
         dialog.show();
-        for (const char *page : {"statePage", "placePage", "viewPage", "coloursPage"}) {
+        for (const char *page : {"statePage", "placePage", "viewPage", "colorsPage"}) {
             auto *scroll = dialog.findChild<QScrollArea *>(page);
             QVERIFY(scroll);
             dialog.findChild<QTabWidget *>("pages")->setCurrentWidget(scroll);
@@ -492,7 +492,7 @@ private slots:
             qobject_cast<QDialog *>(dialog)->accept();
         });
         button->click();
-        QTRY_VERIFY(model->count().waiting);
+        QVERIFY(model->count().waiting);
         QCOMPARE(FilterSettings::fromJson(panel->settings()).filter.project.include,
                  QStringList{"example/shop"});
     }

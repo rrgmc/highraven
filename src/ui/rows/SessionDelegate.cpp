@@ -5,7 +5,7 @@
 #include "ui/rows/BusyMotion.h"
 #include "ui/rows/SessionLines.h"
 #include "ui/rows/SessionParts.h"
-#include "ui/style/Colours.h"
+#include "ui/style/Colors.h"
 
 #include <algorithm>
 #include <chrono>
@@ -107,26 +107,26 @@ const SessionDelegate::Widest &SessionDelegate::widest(const RowLine &line,
 
 QColor SessionDelegate::tintOf(const SessionRow &row) const
 {
-    const GroupColours &colours = m_context.groupColours();
-    if (const QString chosen = colours.chosen(row.level, row.value); !chosen.isEmpty())
+    const GroupColors &colors = m_context.groupColors();
+    if (const QString chosen = colors.chosen(row.level, row.value); !chosen.isEmpty())
         return QColor(chosen);
     const SessionListSettings &settings = m_model.settings();
-    if (settings.groupColouring == GroupColouring::One)
-        return QColor(settings.groupColour);
-    if (settings.groupColouring != GroupColouring::Each)
+    if (settings.groupColoring == GroupColoring::One)
+        return QColor(settings.groupColor);
+    if (settings.groupColoring != GroupColoring::Each)
         return {};
     // Those that have a color everywhere keep it here.
     switch (row.level) {
     case GroupLevel::Category:
-        return QColor(row.colour);
+        return QColor(row.color);
     case GroupLevel::Status:
         if (row.value == kHiddenStatus)
-            return colourOf(SessionStatus::Kind::Ended);
-        return colourOf(statusKindFromText(row.value).value_or(SessionStatus::Kind::Unknown));
+            return colorOf(SessionStatus::Kind::Ended);
+        return colorOf(statusKindFromText(row.value).value_or(SessionStatus::Kind::Unknown));
     case GroupLevel::State:
-        return colourOf(sessionStateFromText(row.value).value_or(SessionState::Unknown));
+        return colorOf(sessionStateFromText(row.value).value_or(SessionState::Unknown));
     default:
-        return QColor(colours.given(row.level, row.value));
+        return QColor(colors.given(row.level, row.value));
     }
 }
 
@@ -187,23 +187,23 @@ RowDrawing SessionDelegate::arrange(const QModelIndex &index, int width, int vie
     if (!row)
         return drawing;
     const QColor base = style.palette().color(QPalette::Base);
-    const bool isDark = colours::isDark(style.palette());
+    const bool isDark = colors::isDark(style.palette());
     if (row->isGroup) {
         arrangeGroup(drawing, *row, width, style);
         if (const QColor tint = tintOf(*row); tint.isValid()) {
-            drawing.fill = colours::mix(base, tint, isDark ? 0.24 : 0.16);
+            drawing.fill = colors::mix(base, tint, isDark ? 0.24 : 0.16);
             drawing.edge = tint;
         }
         return drawing;
     }
     arrangeSession(drawing, *row, width, viewWidth < kWideFrom, style);
     if (m_model.look().stripes && isStriped(index.row()))
-        drawing.fill = colours::mix(base, style.palette().color(QPalette::Text),
-                                    rowcolours::stripeShade(isDark));
+        drawing.fill = colors::mix(base, style.palette().color(QPalette::Text),
+                                   rowcolors::stripeShade(isDark));
     if (const Highlight highlight = highlightOf(*row); highlight.strength > 0) {
-        const QColor full = colours::mix(base, kLatest, isDark ? 0.09 : 0.06);
+        const QColor full = colors::mix(base, kLatest, isDark ? 0.09 : 0.06);
         const QColor without = drawing.fill.isValid() ? drawing.fill : base;
-        drawing.fill = colours::mix(without, full, highlight.strength);
+        drawing.fill = colors::mix(without, full, highlight.strength);
         drawing.lasts = highlight.lasts;
     }
     // The bell goes by itself. Without a collector the time stands still.
@@ -225,8 +225,8 @@ void SessionDelegate::arrangeGroup(RowDrawing &drawing, const SessionRow &row, i
                  style.lineHeight());
     if (RowPart *arrow = line.shape(RowPart::Kind::Arrow, 10, 10))
         arrow->share = row.isCollapsed ? 0 : 1;
-    if (!row.colour.isEmpty())
-        line.dot(QColor(row.colour));
+    if (!row.color.isEmpty())
+        line.dot(QColor(row.color));
     if (row.icon) {
         if (RowPart *icon = line.icon(icons::Icon::Level, Look::Dim))
             icon->chosenIcon = *row.icon;
@@ -249,9 +249,9 @@ void SessionDelegate::arrangeGroup(RowDrawing &drawing, const SessionRow &row, i
         label->toolTip = row.label;
     line.text(count, Look::Dim);
     if (!waiting.isEmpty())
-        line.badge(waiting, rowcolours::attention);
+        line.badge(waiting, rowcolors::attention);
     if (!stuck.isEmpty())
-        line.badge(stuck, rowcolours::neutral);
+        line.badge(stuck, rowcolors::neutral);
 }
 
 void SessionDelegate::arrangeSession(RowDrawing &drawing, const SessionRow &row, int width,
@@ -265,9 +265,9 @@ void SessionDelegate::arrangeSession(RowDrawing &drawing, const SessionRow &row,
     const bool needsMe = !session.isLeftOut();
     if ((session.state == SessionState::Error && needsMe) ||
         (SessionParts::isBlocked(session) && !session.isApart()))
-        drawing.edge = rowcolours::bad;
+        drawing.edge = rowcolors::bad;
     else if (session.state == SessionState::NeedsInput && needsMe)
-        drawing.edge = session.mayNeedInput() ? rowcolours::guess : rowcolours::attention;
+        drawing.edge = session.mayNeedInput() ? rowcolors::guess : rowcolors::attention;
 
     const std::vector<SessionLine> &lines = linesOf(row, isNarrow);
     drawing.height = sessionlines::heightOf(lines, m_model.look(), style);
@@ -349,12 +349,12 @@ void SessionDelegate::arrangeHead(RowLine line, std::optional<RowLine> second,
         }
         const Tokens &tokens = *session.tokens;
         const QString toolTip = SessionParts::tokensToolTip(session);
-        const QColor colour = SessionParts::contextColour(tokens);
+        const QColor color = SessionParts::contextColor(tokens);
         if (RowPart *count =
                 into.column(texts::count(tokens.context), Look::SmallDim, columns.count)) {
             count->toolTip = toolTip;
-            if (colour != rowcolours::neutral)
-                count->colour = colour;
+            if (color != rowcolors::neutral)
+                count->color = color;
         }
         if (!hasWindow) {
             missing(SessionParts::noWindow(session), columns.meter);
@@ -362,7 +362,7 @@ void SessionDelegate::arrangeHead(RowLine line, std::optional<RowLine> second,
         }
         if (RowPart *meter = into.columnShape(RowPart::Kind::Meter, columns.meter, kMeterHeight)) {
             meter->toolTip = toolTip;
-            meter->colour = colour;
+            meter->color = color;
             meter->share = std::clamp(qreal(tokens.context) / qreal(tokens.window), 0.0, 1.0);
         }
     };
@@ -390,10 +390,10 @@ void SessionDelegate::arrangeHead(RowLine line, std::optional<RowLine> second,
                                          : SessionParts::AgentState::Badge,
                                 symbols, isBusy);
     else if (look.hasMarks()) {
-        const QColor colour = SessionParts::statusColour(session);
+        const QColor color = SessionParts::statusColor(session);
         const Symbol symbol = SessionParts::statusSymbol(session);
         if (RowPart *dot =
-                isBusy && symbol == Symbol::Circle ? line.busy(colour) : line.dot(colour, symbol))
+                isBusy && symbol == Symbol::Circle ? line.busy(color) : line.dot(color, symbol))
             dot->toolTip = SessionParts::statusToolTip(session, now);
         if (look.status != SessionLook::Mark::Hidden)
             SessionParts::addAfterWork(line, session, now, SessionParts::AgentState::Dot);
@@ -470,14 +470,14 @@ void SessionDelegate::arrangeLine(RowLine line, const SessionLine &what, const S
         const bool canWait = session.asksMeanwhile();
         const bool isQuiet = canWait || session.isLeftOut();
         if (RowPart *mark = line.shape(RowPart::Kind::Question, side, side))
-            mark->colour = isQuiet ? rowcolours::neutral : rowcolours::attention;
+            mark->color = isQuiet ? rowcolors::neutral : rowcolors::attention;
         if (RowPart *text = line.text(SessionParts::askedLine(*session.needs),
                                       isQuiet ? Look::SmallDim : Look::Small)) {
             text->toolTip = SessionParts::askedInFull(*session.needs);
             if (canWait)
                 text->toolTip += "\n\n"_L1 + SessionParts::whyItCanWait();
             else if (!isQuiet)
-                text->colour = rowcolours::attention;
+                text->color = rowcolors::attention;
         }
         // The question goes first, so they get only the room that it leaves.
         const QStringList &options = session.needs->options;
@@ -492,11 +492,11 @@ void SessionDelegate::arrangeLine(RowLine line, const SessionLine &what, const S
         const bool isQuiet = session.isLeftOut();
         const int side = style.metrics(Look::Small).height();
         if (RowPart *mark = line.shape(RowPart::Kind::Failure, side, side))
-            mark->colour = isQuiet ? rowcolours::neutral : rowcolours::bad;
+            mark->color = isQuiet ? rowcolors::neutral : rowcolors::bad;
         if (RowPart *text = line.text(why, isQuiet ? Look::SmallDim : Look::Small)) {
             text->toolTip = why;
             if (!isQuiet)
-                text->colour = rowcolours::bad;
+                text->color = rowcolors::bad;
         }
         break;
     }
@@ -536,7 +536,7 @@ void SessionDelegate::arrangeLine(RowLine line, const SessionLine &what, const S
         if (RowPart *text = line.text(age, Look::SmallFaint))
             text->toolTip = tr("Summary of %1").arg(texts::fullMoment(session.summaryAt));
         if (!manual.isEmpty()) {
-            if (RowPart *badge = line.badge(manual, rowcolours::neutral))
+            if (RowPart *badge = line.badge(manual, rowcolors::neutral))
                 badge->toolTip = tr("This summary was asked for");
         }
         break;

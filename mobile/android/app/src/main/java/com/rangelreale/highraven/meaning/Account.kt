@@ -25,3 +25,6 @@ data class Account(
 
 /** The answer of `GET /accounts`, the last active first. */
 fun accountsFrom(answer: JsonObject): List<Account> = answer.objects("accounts").map(Account::fromJson)
+
+/** Whether these are more than one as pills show them: those of one name are one, and so are all those without a name. */
+internal fun areSeveral(accounts: List<Account>): Boolean = accounts.distinctBy { it.name }.size > 1

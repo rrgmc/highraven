@@ -8,7 +8,7 @@ class QLineEdit;
 namespace highraven
 {
 
-class ColourChooser;
+class ColorChooser;
 
 // The fields for the title and the color of a panel.
 class PanelLookForm : public CardForm
@@ -22,7 +22,7 @@ public:
 
 private:
     QLineEdit *m_title = nullptr;
-    ColourChooser *m_colour = nullptr;
+    ColorChooser *m_color = nullptr;
 };
 
 } // namespace highraven

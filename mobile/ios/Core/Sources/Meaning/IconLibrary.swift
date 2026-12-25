@@ -6,7 +6,7 @@ public struct LibraryIcon: Hashable, Sendable, Identifiable {
     public let id: String
     public let title: String
     /// A logo's, as "rrggbb"; empty for a line icon.
-    public let colour: String
+    public let color: String
     public let keywords: String
     /// How `fill` is filled.
     public let isEvenOdd: Bool
@@ -20,7 +20,7 @@ public struct LibraryIcon: Hashable, Sendable, Identifiable {
         guard fields.count >= 7, !fields[5].isEmpty || !fields[6].isEmpty else { return nil }
         id = fields[0]
         title = fields[1]
-        colour = fields[2]
+        color = fields[2]
         keywords = fields[3]
         isEvenOdd = fields[4] == "evenodd"
         lines = fields[5]

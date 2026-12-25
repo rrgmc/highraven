@@ -161,23 +161,22 @@ void drawTrayIcons(const QString &file, bool dark)
     sheet.fill(dark ? QColor(0x20, 0x20, 0x20) : QColor(0xf0, 0xf0, 0xf0));
     QPainter painter(&sheet);
     int row = 0;
-    for (const bool oneColour : {false, true}) {
+    for (const bool oneColor : {false, true}) {
         for (const App app : {App::Ui, App::Watcher, App::Collector}) {
             int column = 0;
             for (const Health health :
                  {Health::Good, Health::Starting, Health::Waiting, Health::Trouble}) {
                 int x = column * kCell + 8;
                 for (const int size : {16, 32, 96}) {
-                    QImage icon = trayPicture(app, health, oneColour)
-                                      .pixmap(QSize(size, size), 1.0)
-                                      .toImage();
+                    QImage icon =
+                        trayPicture(app, health, oneColor).pixmap(QSize(size, size), 1.0).toImage();
                     if (size == 96) { // larger than any that the icon holds
                         icon = QImage(size, size, QImage::Format_ARGB32_Premultiplied);
                         icon.fill(Qt::transparent);
                         QPainter large(&icon);
-                        paintTrayPicture(large, size, app, health, oneColour);
+                        paintTrayPicture(large, size, app, health, oneColor);
                     }
-                    if (oneColour && dark)
+                    if (oneColor && dark)
                         icon.invertPixels(QImage::InvertRgb);
                     painter.drawImage(x, row * kRow + 24, icon);
                     x += size + 12;
@@ -424,7 +423,7 @@ struct Pictures {
 
         window.locks().setUnlocked(first, true);
         take(window, "editing");
-        drag(window, 0.5, 0.5, "drop-centre");
+        drag(window, 0.5, 0.5, "drop-center");
         drag(window, 0.95, 0.5, "drop-edge");
         drag(window, 0.5, 0.5, "drop-replace", Qt::ControlModifier);
         window.findChild<QToolButton *>("addPanelButton")->click();
@@ -434,13 +433,13 @@ struct Pictures {
         }
         window.locks().setUnlocked(first, false);
 
-        page(window)->toggleMaximised(page(window)->view()->cellAt({0}));
-        take(window, "maximised");
-        page(window)->toggleMaximised();
+        page(window)->toggleMaximized(page(window)->view()->cellAt({0}));
+        take(window, "maximized");
+        page(window)->toggleMaximized();
 
         Dashboard many;
         many.name = "Future";
-        many.colour = "#ec4899";
+        many.color = "#ec4899";
         many.layout = presets::build(3, *store.layout(first));
         for (LayoutNode &row : many.layout.children)
             row.panel = {};
@@ -537,7 +536,7 @@ struct Pictures {
             return feed && feed->model()->rowCount() > 10;
         });
         take(window, "sessions");
-        coloursAndDetails(window, panels);
+        colorsAndDetails(window, panels);
         PillLooks looks;
         for (const SessionPointer &known : panels.data.sessions().values()) {
             const Session &of = known->session;
@@ -702,8 +701,8 @@ struct Pictures {
         tabs->setCurrentIndex(2);
         take(form, "filter-form-view");
         tabs->setCurrentIndex(3);
-        form.findChild<QComboBox *>("groupColouring")->setCurrentIndex(1);
-        take(form, "filter-form-colours");
+        form.findChild<QComboBox *>("groupColoring")->setCurrentIndex(1);
+        take(form, "filter-form-colors");
         tabs->setCurrentIndex(0);
         form.resize(380, 620);
         take(form, "filter-form-narrow");
@@ -966,7 +965,7 @@ struct Pictures {
     // A list of tasks that is fresh, old, and may be out of date after a compaction, in the details
     // window and in the session list.
     // The backgrounds of the rows, and the details beside the list and over it.
-    void coloursAndDetails(MainWindow &window, testing::RealPanels &panels) const
+    void colorsAndDetails(MainWindow &window, testing::RealPanels &panels) const
     {
         auto *panel = window.findChild<SessionListPanel *>();
         const QJsonObject original = panel->settings();
@@ -974,7 +973,7 @@ struct Pictures {
         window.resize(1700, 950);
         panel->setSettings(
             {{"group", QJsonArray{"project"}}, {"order", "title"}, {"group_colouring", "each"}});
-        take(window, "sessions-colours");
+        take(window, "sessions-colors");
         panel->setSettings({{"group", QJsonArray{"project"}},
                             {"order", "title"},
                             {"group_colouring", "one"},

@@ -69,7 +69,7 @@ internal fun SessionsView(
     val now = momentOf(state)
     // The minute that goes by moves a session too: a filter can have an age, and an order the time left.
     val newest = remember(state.data, settings, search, now) {
-        sessionListOf(state.sessionsFor(settings), state.data.categories, settings, now, search, state.data.attention)
+        sessionListOf(state.sessionsFor(settings), state.data.categories, settings, now, search, state.data.attention, state.data.accounts)
     }
     val list = rememberLazyListState()
     val isTouched = remember { mutableStateOf(false) }
@@ -147,7 +147,7 @@ private fun GroupHeader(row: SessionList.GroupRow, onFold: () -> Unit, onPin: ()
 @Composable
 private fun RowScope.GroupTitle(row: SessionList.GroupRow) {
     val count = pluralStringResource(R.plurals.sessions, row.count, row.count)
-    colourFrom(row.colour)?.let { Dot(it) }
+    colorFrom(row.color)?.let { Dot(it) }
     if (row.isPinned) {
         Icon(
             painterResource(R.drawable.ic_pin),

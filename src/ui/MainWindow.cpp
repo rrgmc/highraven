@@ -274,9 +274,8 @@ void MainWindow::Private::load()
         onTopAction->setChecked(state.onTop.contains(mainWindow));
     settings = UiSettings::load(settingsFile());
     if (services.data) {
-        services.data->setGroupColours(settings.groupColours);
-        connect(services.data, &CollectorData::groupColoursChanged, q,
-                [this] { saveSoon.start(); });
+        services.data->setGroupColors(settings.groupColors);
+        connect(services.data, &CollectorData::groupColorsChanged, q, [this] { saveSoon.start(); });
         services.data->setFoldsBranches(state.foldsBranches);
         connect(services.data, &CollectorData::foldsBranchesChanged, q, [this] {
             state.foldsBranches = services.data->foldsBranches();
@@ -699,8 +698,8 @@ void MainWindow::Private::saveState()
     QString error;
     if (!state.save(&error))
         banner->say(MainWindow::tr("The state of the windows could not be saved: %1").arg(error));
-    if (services.data && settings.groupColours != services.data->groupColours()) {
-        settings.groupColours = services.data->groupColours();
+    if (services.data && settings.groupColors != services.data->groupColors()) {
+        settings.groupColors = services.data->groupColors();
         saveSettings();
     }
 }
@@ -1141,7 +1140,7 @@ void MainWindow::showSettings()
             d->settings = settings;
             d->pageTabs->setLimits(settings.pages);
             if (d->services.data) // the lists set them
-                d->settings.groupColours = d->services.data->groupColours();
+                d->settings.groupColors = d->services.data->groupColors();
             if (d->services.data) {
                 d->services.data->setLinkTemplates(settings.linkTemplates);
                 d->services.data->setMiddleClickCustom(settings.middleClickCustom);
@@ -1240,7 +1239,7 @@ void MainWindow::changeEvent(QEvent *event)
     if (event->type() == QEvent::WindowStateChange)
         d->lookIfInSight();
     if (event->type() != QEvent::WindowStateChange || !isMinimized() ||
-        !d->settings.minimiseToTray || desktop::tellsBeforeMinimising())
+        !d->settings.minimizeToTray || desktop::tellsBeforeMinimizing())
         return;
     // Later: the system is still minimizing it.
     QTimer::singleShot(0, this, [this] {
@@ -1253,7 +1252,7 @@ void MainWindow::changeEvent(QEvent *event)
 // window does not leave it alone.
 bool MainWindow::nativeEvent(const QByteArray &eventType, void *message, qintptr *result)
 {
-    if (desktop::asksToMinimise(eventType, message) && d->settings.minimiseToTray &&
+    if (desktop::asksToMinimize(eventType, message) && d->settings.minimizeToTray &&
         !isMinimized() && !QApplication::activeModalWidget() && d->hideThis()) {
         *result = 0;
         return true;

@@ -677,6 +677,7 @@
     <string name="layout_pills">Pills and numbers</string>
     <string name="layout_always_shown">Always</string>
     <string name="layout_when_different">When the sessions differ</string>
+    <string name="layout_with_several_accounts">With more than one account</string>
     <string name="layout_as_icon">As an icon</string>
     <string name="layout_context">Context size</string>
     <string name="layout_number">Number</string>

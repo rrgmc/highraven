@@ -9,7 +9,7 @@ data class Category(
     val id: Long,
     val name: String,
     /** "#rrggbb" */
-    val colour: String,
+    val color: String,
 ) {
     companion object {
         fun fromJson(json: JsonObject) = Category(json.long("id"), json.text("name"), json.text("colour"))
@@ -49,14 +49,14 @@ data class SessionCategory(
     /** 0 is Uncategorized. */
     val id: Long = 0,
     val name: String = "",
-    val colour: String = "",
+    val color: String = "",
     val source: CategorySource = CategorySource.None,
 ) {
     fun toJson(): JsonObject = buildJsonObject {
         put("id", JsonPrimitive(id))
         put("source", JsonPrimitive(source.wire))
         say("name", name)
-        say("colour", colour)
+        say("colour", color)
     }
 
     companion object {

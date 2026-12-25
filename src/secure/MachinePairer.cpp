@@ -92,7 +92,7 @@ void MachinePairer::cancel()
         return;
     if (m_state == State::Comparing || m_state == State::Allowed)
         post(m_pairing.cancel(), [](const PinnedAnswer &) {});
-    fail(Failure::Cancelled, u"cancelled"_s);
+    fail(Failure::Canceled, u"cancelled"_s);
 }
 
 void MachinePairer::connectTo(const QString &host, quint16 port,

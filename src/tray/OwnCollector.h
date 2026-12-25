@@ -36,7 +36,7 @@ public:
         std::chrono::milliseconds stopAtEnd = std::chrono::seconds(5);
         // After the system said that the session ends, it starts again if the app still runs then:
         // the sign-out was canceled.
-        std::chrono::milliseconds afterCancelledEnd = std::chrono::minutes(1);
+        std::chrono::milliseconds afterCanceledEnd = std::chrono::minutes(1);
         // The entry at sign-in of the collector's own app of 0.4.0, for the first start. Empty for
         // the system's, which is none for a copy that stays off the system (SystemChanges.h).
         std::function<std::unique_ptr<Autostart>()> oldSignIn;

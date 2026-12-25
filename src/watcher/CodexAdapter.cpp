@@ -306,7 +306,7 @@ std::optional<AgentEvent> readCodexEvent(const HandOver &handOver)
     case EventType::TurnEnd:
         if (!ofSession)
             return std::nullopt; // a subagent has an end of its own
-        event.stopReason = hook == "Interrupt"_L1 ? kStopCancelled : u"end_turn"_s;
+        event.stopReason = hook == "Interrupt"_L1 ? kStopCanceled : u"end_turn"_s;
         read.reply = input.value("last_assistant_message"_L1).toString();
         break;
     case EventType::TurnError:

@@ -40,7 +40,7 @@ struct TrayPlace {
     // opens, and is then read again.
     std::function<std::unique_ptr<TrayIcon>(const QIcon &icon, QMenu *menu)> show;
     // The icon is one color that the system chooses (a template image), so it has no other.
-    bool oneColour = false;
+    bool oneColor = false;
 };
 TrayPlace systemTray();
 

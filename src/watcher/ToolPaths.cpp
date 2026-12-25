@@ -17,23 +17,6 @@ namespace highraven
 namespace
 {
 
-// The folder that cd or Set-Location goes to, or empty when the arguments do not say.
-QString changedTo(const QStringList &arguments)
-{
-    for (const QString &argument : arguments) {
-        const QString name = argument.toLower();
-        if (name == u"-path" || name == u"-literalpath")
-            continue;
-        if (argument.startsWith(u'-'))
-            return {}; // cd -, or an option that is not known here
-        QString folder = argument;
-        while (folder.endsWith(u')') || folder.endsWith(u'}'))
-            folder.chop(1); // the end of (cd folder)
-        return folder;
-    }
-    return {};
-}
-
 // Whether git makes or sends commits with this. What only prepares one is followed by it.
 bool isCommitting(const QString &gitCommand)
 {
@@ -59,7 +42,7 @@ CommandFolders foldersOfCommand(const QString &command, const QString &folder)
         if (name.isEmpty() && !words.isEmpty())
             name = commandName(words.takeFirst()); // ( cd folder )
         if (name == u"cd" || name == u"chdir" || name == u"set-location" || name == u"sl") {
-            const QString path = resolvedPath(changedTo(words), current);
+            const QString path = resolvedPath(changedFolder(words), current);
             if (path.isEmpty())
                 return folders;
             folders.visited.append(path);
@@ -131,6 +114,22 @@ QString resolvedPath(const QString &path, const QString &base)
         result = base + u'/' + result;
     }
     return QDir::cleanPath(result);
+}
+
+QString changedFolder(const QStringList &arguments)
+{
+    for (const QString &argument : arguments) {
+        const QString name = argument.toLower();
+        if (name == u"-path" || name == u"-literalpath")
+            continue;
+        if (argument.startsWith(u'-'))
+            return {}; // cd -, or an option that is not known here
+        QString folder = argument;
+        while (folder.endsWith(u')') || folder.endsWith(u'}'))
+            folder.chop(1); // the end of (cd folder)
+        return folder;
+    }
+    return {};
 }
 
 QStringList commandFolders(const QString &command, const QString &folder)

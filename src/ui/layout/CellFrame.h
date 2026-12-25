@@ -45,8 +45,8 @@ public:
     // A color the user gave the panel, to make it stand out: its border is drawn wider in it, and
     // its header is tinted with it. An invalid color gives the usual ones back. The focus and edit
     // mode still draw their own border over it.
-    void setColour(const QColor &colour);
-    QColor colour() const;
+    void setColor(const QColor &color);
+    QColor color() const;
 
     // The widget under the header. The frame takes ownership, and deletes the one before.
     void setBody(QWidget *body);
@@ -57,17 +57,17 @@ public:
     void setHeaderWidget(QWidget *widget);
 
     // Off in an empty cell.
-    void setMaximiseButtonVisible(bool visible);
+    void setMaximizeButtonVisible(bool visible);
     // Off in a cell whose menu has nothing to offer.
     void setMenuButtonVisible(bool visible);
     // Switches the button between "Maximize" and "Restore".
-    void setMaximised(bool maximised);
+    void setMaximized(bool maximized);
 
 signals:
     void menuRequested(const QPoint &globalPos);
     void dragStarted(); // the header was dragged in edit mode
     // The maximize button was clicked, or the header was double-clicked.
-    void maximiseRequested();
+    void maximizeRequested();
     void editModeChanged(bool on);
 
 protected:

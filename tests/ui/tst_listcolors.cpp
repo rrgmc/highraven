@@ -1,5 +1,6 @@
 // The backgrounds of the rows of the session list, and the dots of what is at work.
-#include "SessionPanelFixture.h"
+#include "InMemorySessionPanelFixture.h"
+#include "support/VirtualTime.h"
 #include "ui/rows/BusyMotion.h"
 #include "ui/rows/RowDelegate.h"
 #include "ui/sessions/SessionDetails.h"
@@ -13,10 +14,14 @@
 
 using namespace highraven;
 using namespace highraven::testing;
+using namespace std::chrono_literals;
 
-class ListColoursTest : public SessionPanelFixture
+class ListColorsTest : public InMemorySessionPanelFixture
 {
     Q_OBJECT
+
+public:
+    static void initMain() { VirtualTime::installForGui(); }
 
 private slots:
     void theLastActiveOfEachGroup()
@@ -29,7 +34,7 @@ private slots:
         QVERIFY(!drawn("Third").fill.isValid()); // alone in its group
 
         live->board().apply({two->tool(live->now())});
-        QTRY_VERIFY(drawn("Second").fill.isValid());
+        QVERIFY(drawn("Second").fill.isValid());
         QVERIFY(!drawn("First").fill.isValid());
 
         // With no groups there is one of all.
@@ -47,7 +52,7 @@ private slots:
         QVERIFY(!drawn("Second").fill.isValid());
     }
 
-    // It goes by the time of the last event, so none of this waits for the whole delay.
+    // The highlight stays for 15 seconds after the last event and then fades over 2 seconds.
     void theHighlightFades()
     {
         const auto again = qScopeGuard([] { busymotion::setOn(true); });
@@ -57,16 +62,33 @@ private slots:
         QVERIFY(!drawn("First").fill.isValid()); // the last active one, 5 minutes ago
 
         // What the last painting of the list by itself showed.
-        bool wasShown = true;
+        bool wasShown = false;
         OnPaint onPaint([&] { wasShown = drawn("Second").fill.isValid(); });
         list()->viewport()->installEventFilter(&onPaint);
-        live->board().apply({two->turnEnd(currentTime() - std::chrono::seconds(14))});
-        QTRY_COMPARE(session(*two).state, SessionState::Finished); // so no dot has it painted
-        QTRY_VERIFY(!drawn("Second").fill.isValid());
-        QTRY_VERIFY(!wasShown);
+        live->board().apply({two->turnEnd(currentTime())});
+        QCOMPARE(session(*two).state, SessionState::Finished); // so no dot has it painted
+        m_time.advance(0ms);
+        QVERIFY(wasShown);
+        const QColor full = drawn("Second").fill;
+        QVERIFY(full.isValid());
+
+        m_time.advance(14s);
+        QCOMPARE(drawn("Second").fill, full);
+        QVERIFY(wasShown);
+
+        // Mid-fade (between 15s and 17s): still shown, already fading toward the base.
+        m_time.advance(1500ms);
+        QVERIFY(drawn("Second").fill.isValid());
+        QVERIFY(drawn("Second").fill != full);
+        QVERIFY(wasShown);
+
+        // Past 15s + 2s fade: the highlight is gone and the list painted itself without it.
+        m_time.advance(1500ms);
+        QVERIFY(!drawn("Second").fill.isValid());
+        QVERIFY(!wasShown);
 
         live->board().apply({two->turn(currentTime())});
-        QTRY_VERIFY(drawn("Second").fill.isValid());
+        QVERIFY(drawn("Second").fill.isValid());
         QVERIFY(!drawn("First").fill.isValid());
     }
 
@@ -120,7 +142,7 @@ private slots:
         QVERIFY(shadeOf("example/shop") >= 3 * shadeOf("Second"));
     }
 
-    void coloursOfTheGroups()
+    void colorsOfTheGroups()
     {
         start();
         QVERIFY(!drawn("example/shop").fill.isValid());
@@ -137,7 +159,7 @@ private slots:
         const auto choose = [&](const QString &name) {
             QMenu menu;
             sessions()->fillMenu(&menu, indexOf(list(), "example/shop"));
-            QAction *action = actionOf(*menu.findChild<QMenu *>("groupColourMenu"), name);
+            QAction *action = actionOf(*menu.findChild<QMenu *>("groupColorMenu"), name);
             QVERIFY(action);
             action->trigger();
         };
@@ -163,7 +185,7 @@ private slots:
         works.tasks = {{"Build", Task::Status::InProgress, live->now()}};
         works.tasksAt = live->now();
         live->data().put(works);
-        QTRY_VERIFY(hasFading(drawn("Second"), "Build"));
+        QVERIFY(hasFading(drawn("Second"), "Build"));
         const auto barMoves = [this] {
             const RowDrawing row = drawn("Second");
             return std::ranges::any_of(row.parts, [](const RowPart &part) {
@@ -173,7 +195,7 @@ private slots:
         QVERIFY(barMoves());
 
         live->board().apply({two->turnEnd(live->now())});
-        QTRY_VERIFY(!hasFading(drawn("Second")));
+        QVERIFY(!hasFading(drawn("Second")));
         QVERIFY(!barMoves());
     }
 
@@ -190,15 +212,22 @@ private slots:
         PaintCounter counter(paintings);
         list()->viewport()->installEventFilter(&counter);
         paintings = 0;
-        QTRY_VERIFY(paintings >= 3); // nothing else changes
-        QTRY_VERIFY(busymotion::strength() < 0.5);
-        QTRY_VERIFY(busymotion::strength() > 0.9);
-        QTRY_VERIFY(busymotion::sweep() < 0.3);
-        QTRY_VERIFY(busymotion::sweep() > 0.7);
+        m_time.advance(300ms);
+        QVERIFY(paintings >= 3); // nothing else changes
+        const auto reach = [&](auto predicate) {
+            for (int step = 0; step < 30 && !predicate(); ++step)
+                m_time.advance(100ms);
+            return predicate();
+        };
+        QVERIFY(reach([] { return busymotion::strength() < 0.5; }));
+        QVERIFY(reach([] { return busymotion::strength() > 0.9; }));
+        QVERIFY(reach([] { return busymotion::sweep() < 0.3; }));
+        QVERIFY(reach([] { return busymotion::sweep() > 0.7; }));
         busymotion::setOn(false);
-        handleEventsFor(std::chrono::milliseconds(200)); // what was under way
+        m_time.advance(200ms); // what was under way
         paintings = 0;
-        QVERIFY(staysFalse([&] { return paintings > 0; }, std::chrono::milliseconds(400)));
+        m_time.advance(400ms);
+        QCOMPARE(paintings, 0);
     }
 
     // Two places far apart are painted without the rows between them.
@@ -264,10 +293,12 @@ private:
             return (part.kind == RowPart::Kind::Busy || part.isBusy) && part.toolTip.contains(text);
         });
     }
+
+    VirtualTime &m_time = VirtualTime::get();
 };
 
-QTEST_MAIN(ListColoursTest)
-#include "tst_listcolours.moc"
+QTEST_MAIN(ListColorsTest)
+#include "tst_listcolors.moc"
 
 #include <algorithm>
 #include <chrono>

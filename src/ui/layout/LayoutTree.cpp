@@ -316,7 +316,7 @@ EditResult moveNode(const LayoutNode &tree, const NodePath &from, const NodePath
     case DropZone::Kind::Edge:
         newPath = splitAt(result, target2, zone.edge, std::move(moved));
         break;
-    case DropZone::Kind::Centre: {
+    case DropZone::Kind::Center: {
         LayoutNode *dest = mutableAt(result, target2);
         if (dest->kind == Kind::Cell && !dest->panel) {
             *dest = std::move(moved);

@@ -129,7 +129,7 @@ extension Categories {
         [
             "categories": .list(
                 categories.map {
-                    .object(["id": .integer($0.id), "name": .text($0.name), "colour": .text($0.colour)])
+                    .object(["id": .integer($0.id), "name": .text($0.name), "colour": .text($0.color)])
                 }),
             "projects": .object(projects.mapValues(JSON.integer)),
         ]

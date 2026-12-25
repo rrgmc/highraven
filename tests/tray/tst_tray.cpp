@@ -1,3 +1,4 @@
+#include "support/VirtualTime.h"
 #include "support/Wait.h"
 #include "tray/Tray.h"
 
@@ -51,6 +52,9 @@ class TrayTest : public QObject
 {
     Q_OBJECT
 
+public:
+    static void initMain() { VirtualTime::installForGui(); }
+
 private slots:
     void init();
     void showsTheState();
@@ -75,6 +79,7 @@ private:
     QString m_problem;
     int m_opened = 0;
     int m_stopped = 0;
+    VirtualTime &m_time = VirtualTime::get();
 };
 
 void TrayTest::init()
@@ -110,22 +115,26 @@ Tray::Program TrayTest::program()
 
 void TrayTest::showsTheState()
 {
-    Tray::Timing timing;
-    timing.look = 5ms;
+    const Tray::Timing timing;
     Tray tray(program(), m_place.place(), timing);
     QVERIFY(tray.isShown());
     QCOMPARE(m_place.icon->toolTip, u"Example\nhome: connected"_s);
     QCOMPARE(texts(tray.menu()), (QStringList{u"Example"_s, u"home: connected"_s,
                                               u"&Open High Raven"_s, u"Switch"_s, u"Stop"_s}));
     m_view = {.health = Health::Waiting, .lines = {u"R & D: not reached"_s}};
-    QTRY_COMPARE(m_place.icon->toolTip, u"Example\nR & D: not reached"_s);
+    m_time.advance(timing.look - 1ms);
+    QCOMPARE(m_place.icon->toolTip, u"Example\nhome: connected"_s);
+    m_time.advance(1ms);
+    QCOMPARE(m_place.icon->toolTip, u"Example\nR & D: not reached"_s);
     QCOMPARE(texts(tray.menu())[1], u"R && D: not reached"_s);
     const int pictures = m_place.icon->pictures;
     m_view.lines << u"more"_s;
-    QTRY_VERIFY(m_place.icon->toolTip.endsWith("more"_L1));
+    m_time.advance(timing.look);
+    QVERIFY(m_place.icon->toolTip.endsWith("more"_L1));
     QCOMPARE(m_place.icon->pictures, pictures); // only with what the picture shows
     m_view.withCollector = true;
-    QTRY_COMPARE(m_place.icon->pictures, pictures + 1);
+    m_time.advance(timing.look);
+    QCOMPARE(m_place.icon->pictures, pictures + 1);
 }
 
 void TrayTest::showsTheVersion()
@@ -140,15 +149,18 @@ void TrayTest::showsTheVersion()
 void TrayTest::waitsForTheTaskbar()
 {
     m_place.isThere = false;
-    Tray::Timing timing;
-    timing.retry = 5ms;
-    timing.giveUp = 1h;
+    const Tray::Timing timing;
     Tray tray(program(), m_place.place(), timing);
     QSignalSpy shown(&tray, &Tray::shown);
-    QTRY_VERIFY(m_place.looks > 3);
+    QCOMPARE(m_place.looks, 1);
+    m_time.advance(timing.retry * 3);
+    QCOMPARE(m_place.looks, 4);
     QVERIFY(!tray.isShown());
     m_place.isThere = true;
-    QTRY_COMPARE(shown.size(), 1);
+    m_time.advance(timing.retry - 1ms);
+    QCOMPARE(shown.size(), 0);
+    m_time.advance(1ms);
+    QCOMPARE(shown.size(), 1);
     QVERIFY(m_place.icon);
     QCOMPARE(m_place.icon->toolTip, u"Example\nhome: connected"_s);
 }
@@ -157,13 +169,18 @@ void TrayTest::goesOnWithoutATray()
 {
     m_place.isThere = false;
     Tray::Timing timing;
-    timing.retry = 2ms;
-    timing.giveUp = 6ms;
+    timing.retry = 2s;
+    timing.giveUp = 6s;
     Tray tray(program(), m_place.place(), timing);
     QSignalSpy gaveUp(&tray, &Tray::gaveUp);
-    QVERIFY(waitForSignal(gaveUp));
+    m_time.advance(timing.giveUp - 1ms);
+    QCOMPARE(gaveUp.size(), 0);
+    m_time.advance(1ms);
+    QCOMPARE(gaveUp.size(), 1);
     QCOMPARE(m_place.looks, 4); // at once, and three times again
     QVERIFY(!tray.isShown());
+    m_time.advance(timing.retry * 3);
+    QCOMPARE(m_place.looks, 4);
 }
 
 void TrayTest::opensTheUi()
@@ -316,13 +333,13 @@ void TrayTest::toolTipIsShort()
 // Also where the system gives them one color.
 void TrayTest::picturesDiffer()
 {
-    for (const bool oneColour : {false, true}) {
+    for (const bool oneColor : {false, true}) {
         QList<QImage> seen;
         for (const App app : {App::Watcher, App::Collector}) {
             for (const Health health :
                  {Health::Good, Health::Starting, Health::Waiting, Health::Trouble}) {
-                const QIcon icon = trayPicture(app, health, oneColour);
-                QCOMPARE(icon.isMask(), oneColour);
+                const QIcon icon = trayPicture(app, health, oneColor);
+                QCOMPARE(icon.isMask(), oneColor);
                 const QImage image = icon.pixmap(16, 16).toImage();
                 QVERIFY(!seen.contains(image));
                 seen << image;
