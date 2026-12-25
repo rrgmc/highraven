@@ -22,28 +22,29 @@ struct BoardLayout: View {
         let first = min(parts.look.column, most)
         let isOpen = parts.desk.open != nil
         DetailsDrawer(parts: parts, actions: actions, width: width) {
-            VStack(spacing: 0) {
-                BoardBar(parts: parts, actions: actions, first: first, most: most) { turn(to: $0, most) }
-                BoardNotice(parts: parts, actions: actions)
-                HStack(spacing: 0) {
-                    // Only these exist: one that is not seen does no work.
-                    ForEach(columns[first..<first + count], id: \.self) { id in
-                        BoardColumn(parts: parts, id: id, place: columns.firstIndex(of: id) ?? 0)
-                            .overlay(alignment: .trailing) {
-                                if id != columns[first + count - 1] {
-                                    Color(.separator).frame(width: 1).ignoresSafeArea(edges: .bottom)
+            // For its bar alone: nothing opens in it.
+            NavigationStack {
+                VStack(spacing: 0) {
+                    BoardNotice(parts: parts, actions: actions)
+                    HStack(spacing: 0) {
+                        // Only these exist: one that is not seen does no work.
+                        ForEach(columns[first..<first + count], id: \.self) { id in
+                            BoardColumn(parts: parts, id: id, place: columns.firstIndex(of: id) ?? 0)
+                                .overlay(alignment: .trailing) {
+                                    if id != columns[first + count - 1] {
+                                        Color(.separator).frame(width: 1).ignoresSafeArea(edges: .bottom)
+                                    }
                                 }
-                            }
-                            .transition(.opacity)
+                                .transition(.opacity)
+                        }
+                    }
+                    .background {
+                        if most > 0 && !isOpen { SwipeWatch { turn(to: first + $0, most) } }
                     }
                 }
-                .background {
-                    if most > 0 && !isOpen { SwipeWatch { turn(to: first + $0, most) } }
-                }
+                .modifier(BoardBar(parts: parts, actions: actions, first: first, most: most) { turn(to: $0, most) })
             }
         }
-        .keepsScreenOn(choice.keepsScreenOn)
-        .onDisappear { parts.look.showsBoardSettings = false }
     }
 
     private func turn(to column: Int, _ most: Int) {
@@ -51,16 +52,9 @@ struct BoardLayout: View {
     }
 }
 
-extension View {
-    /// From iPadOS 26 on, a window that does not fill the screen has its controls in this corner.
-    @ViewBuilder
-    fileprivate func besideWindowControls() -> some View {
-        if #available(iOS 26, *) { containerCornerOffset(.leading, sizeToFit: true) } else { self }
-    }
-}
-
-/// Low, as the height is for the sessions.
-private struct BoardBar: View {
+/// The system's bar, as in browse, so that a button looks the same in both. A modifier, so that a change of what
+/// the bar says draws none of the columns.
+private struct BoardBar: ViewModifier {
     let parts: BoardParts
     let actions: ShellActions
     let first: Int
@@ -68,59 +62,75 @@ private struct BoardBar: View {
     let most: Int
     let turn: (Int) -> Void
 
-    var body: some View {
-        @Bindable var look = parts.look
-        HStack(spacing: 4) {
-            Text(parts.board.state.collector?.name ?? "")
-                .font(.headline)
-                .lineLimit(1)
-                .accessibilityAddTraits(.isHeader)
-                .frame(maxWidth: .infinity, alignment: .leading)
-            if most > 0 {
-                // For who cannot swipe, and to say that there are more.
-                button("Earlier columns", "chevron.backward") { turn(first - 1) }.disabled(first == 0)
-                button("More columns", "chevron.forward") { turn(first + 1) }.disabled(first == most)
-            }
-            if let isPaused = parts.board.state.link.isPaused {
-                button(PauseWords.of(isPaused), PauseWords.symbol(isPaused)) { actions.pause(!isPaused) }
-            }
-            button("Board settings", "gearshape") { look.showsBoardSettings = true }
-                .popover(isPresented: $look.showsBoardSettings) {
-                    BoardSettings(keepsScreenOn: parts.settings.board.keepsScreenOn) { isOn in
-                        parts.changeBoard { $0.keepsScreenOn = isOn }
+    func body(content: Content) -> some View {
+        content
+            .navigationTitle(parts.board.state.collector?.name ?? "")
+            .navigationBarTitleDisplayMode(.inline)
+            // No list is right below it, which would show it when scrolled.
+            .toolbarBackground(.visible, for: .navigationBar)
+            .toolbar {
+                PauseButton(parts: parts, actions: actions)
+                if most > 0 {
+                    // For who cannot swipe, and to say that there are more.
+                    ToolbarItemGroup(placement: .primaryAction) {
+                        Button("Earlier columns", systemImage: "chevron.backward") { turn(first - 1) }
+                            .disabled(first == 0)
+                        Button("More columns", systemImage: "chevron.forward") { turn(first + 1) }
+                            .disabled(first == most)
                     }
                 }
-            button("Browse", "sidebar.left") { parts.changeBoard { $0.isOn = false } }
-                .accessibilityHint("Shows the list and the details side by side")
-            button("Collectors", "desktopcomputer", action: actions.collectors)
-        }
-        .besideWindowControls()
-        .padding(.leading, 16)
-        .padding(.trailing, 8)
-        .background(.bar)
-        .overlay(alignment: .bottom) { Divider() }
-        .accessibilityElement(children: .contain)
-    }
-
-    private func button(_ text: String, _ symbol: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Image(systemName: symbol).font(.body.weight(.medium)).frame(minWidth: 44, minHeight: 44)
-                .contentShape(.rect)
-        }
-        .accessibilityLabel(text)
+                WindowButtons(parts: parts, actions: actions)
+            }
     }
 }
 
-/// Leads from browse and from the phone's layout to the board.
-struct ShowBoardButton: View {
+/// Leads from browse and from the phone's layout to the board, and back.
+struct BoardToggle: View {
     let parts: BoardParts
 
     var body: some View {
-        Button("Show the board", systemImage: "rectangle.split.3x1") { parts.changeBoard { $0.isOn = true } }
+        Toggle("Board", systemImage: "rectangle.split.3x1", isOn: isOn)
+            .toggleStyle(.button)
+            .accessibilityHint("Shows up to three views beside each other")
+    }
+
+    private var isOn: Binding<Bool> {
+        Binding {
+            parts.settings.board.isOn
+        } set: { isOn in
+            parts.changeBoard { $0.isOn = isOn }
+        }
     }
 }
 
-struct BoardSettings: View {
+/// Where the settings of the screen open: below their button, at the same place in every layout. Not from the
+/// button itself, as the system ends the app when a page opens from one that is not in the bar, such as before
+/// the bar is there.
+struct ScreenSettingsPlace: View {
+    /// To about the middle of the button, over the two after it. It differs a little between the systems.
+    private static let end = 150.0
+    /// Of the bar.
+    private static let height = 50.0
+
+    let parts: BoardParts
+
+    var body: some View {
+        @Bindable var look = parts.look
+        Color.clear.frame(width: 1, height: 1)
+            .popover(isPresented: $look.showsScreenSettings, arrowEdge: .top) {
+                ScreenSettings(keepsScreenOn: parts.settings.board.keepsScreenOn) { isOn in
+                    parts.changeBoard { $0.keepsScreenOn = isOn }
+                }
+            }
+            .padding(.trailing, Self.end)
+            .padding(.top, Self.height)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+            .onDisappear { look.showsScreenSettings = false }
+    }
+}
+
+struct ScreenSettings: View {
     let keepsScreenOn: Bool
     let change: (Bool) -> Void
 
@@ -137,7 +147,7 @@ struct BoardSettings: View {
         VStack(alignment: .leading, spacing: 12) {
             Toggle("Keep the screen on", isOn: Binding(get: { keepsScreenOn }, set: { change($0) }))
             Text(
-                "Only while the board shows and High Raven is in front. This costs charge: an old iPad can lose it "
+                "Only in a wide window, and while High Raven is in front. This costs charge: an old iPad can lose it "
                     + "even on its charger. A darker screen helps."
             )
             .font(.subheadline)
