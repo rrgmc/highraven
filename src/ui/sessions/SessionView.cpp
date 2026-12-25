@@ -657,7 +657,7 @@ void SessionView::ask()
                 m_known = nullptr;
                 showMessage(tr("%1 does not know this session").arg(m_data.collectorName()),
                             tr("It may belong to another collector: choose that one in the main "
-                               "window."));
+                               "window. Or it was old, and was deleted."));
             } else if (!m_known) {
                 showMessage(tr("The session could not be loaded"), answer.error);
             }

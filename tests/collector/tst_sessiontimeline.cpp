@@ -70,6 +70,7 @@ private slots:
     void otherWorkWithASubagentCanBeStuck();
     void theAgentCountsItsSubagents();
     void keepsTheClockOfTheSameWait();
+    void keepsWhyATurnEnded();
     void compactionChangesNothing();
     void startsUnknown();
     void aSummaryAloneIsAPlaceholder();
@@ -458,6 +459,24 @@ void SessionTimelineTest::keepsTheClockOfTheSameWait()
                                             s.event(EventType::TurnIdle, kNoon + 2min)});
     QVERIFY(timeline.session().waitSince == kNoon + 1min);
     QCOMPARE(timeline.session().state, State::Background);
+}
+
+void SessionTimelineTest::keepsWhyATurnEnded()
+{
+    Script s(u"s1"_s);
+    const auto reason = [](const QList<Event> &events) {
+        return after(events).session().stopReason;
+    };
+    Event stopped = s.turnEnd(kNoon + 1min);
+    stopped.stopReason = u"cancelled"_s;
+    const QList<Event> events{s.turn(kNoon), stopped};
+    QCOMPARE(reason(events), u"cancelled"_s);
+    QCOMPARE(reason(events + QList{s.event(EventType::TurnIdle, kNoon + 2min)}), u"cancelled"_s);
+    QCOMPARE(reason(events + QList{s.turn(kNoon + 2min)}), QString());
+    QCOMPARE(reason({s.turn(kNoon), s.turnEnd(kNoon + 1min)}), QString());
+
+    const Session session = after(events).session();
+    QCOMPARE(Session::fromJson(session.toJson()).stopReason, u"cancelled"_s);
 }
 
 void SessionTimelineTest::compactionChangesNothing()

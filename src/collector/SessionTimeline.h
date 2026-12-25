@@ -80,6 +80,8 @@ public:
     const QString &askEventId() const { return m_askEventId; }
     // When that event was, by the clock of the session's computer.
     Time askedAt() const { return m_askedAt; }
+    // When the newest event was, of any kind: also a summary, which is no sign of life.
+    Time newestEventAt() const { return m_last.time; }
     // When a tool that is silent now counts as waiting for me; kNoTime for never.
     Time nextGuess() const;
     const std::vector<Entry> &entries() const { return m_entries; }

@@ -118,6 +118,8 @@ void ClaudeAdapterTest::common()
     QCOMPARE(read->configFolder, u"/config"_s);
     QCOMPARE(read->transcript, u"/config/projects/a.jsonl"_s);
     QVERIFY(read->event.agentData.isEmpty());
+    QVERIFY(read->event.origin == EventOrigin::Hook);
+    QVERIFY(read->event.confidence == Confidence::Announced);
 
     event.remoteControl = true;
     QCOMPARE(readAgentEvent(event)->event.agentData, (QJsonObject{{"remote_control"_L1, true}}));

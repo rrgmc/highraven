@@ -45,7 +45,7 @@ No existing tool watched several agents' sessions, started anywhere, across mach
 | `context.compact` | `PreCompact` | `PreCompress` | none | `preCompact` |
 | `session.end` | `SessionEnd` | `SessionEnd` | none (liveness) | `sessionEnd` |
 
-- **Stop reasons.** Antigravity's `NO_TOOL_CALL` is `end_turn`, `USER_CANCELED` is `cancelled` (documented, but a cancel sent no `Stop`), `MAX_INVOCATIONS` is `max_turn_requests`. Cursor's `completed`, `aborted` and `error` map the same way.
+- **Stop reasons.** Antigravity's `NO_TOOL_CALL` is `end_turn`, `USER_CANCELED` is `cancelled` (documented, but a cancel sent no `Stop`), `MAX_INVOCATIONS` is a `turn.error` with the reason `max_steps`. Cursor's `completed`, `aborted` and `error` map the same way.
 - **Codex's reviews.** A `PermissionRequest` is no `input.required` when the transcript's last `turn_context` has `approvals_reviewer` `auto_review`.
 - **Codex's questions** stay open after the tool's `PostToolUse` and even after `Stop`. The answer comes as a `UserPromptSubmit` that begins with `<send_user_message_question_reply>`, which ends the wait and is no new turn.
 - **Repeats.** The collector drops a `turn.end` or `input.required` that is sent again with the same `turn_id` ([the rule](protocol.md#repeats)): Codex Desktop was reported to send old ones again, with new hook calls and so new event IDs. This was not seen.
@@ -155,7 +155,7 @@ Codex comes first, since it announces nearly everything and so shapes the adapte
 
   **As built:**
   - The question goes out with the `turn.end`, as [a guess](watcher.md#a-turns-end): it shows as "may need you", and notifies after 3 minutes. One that the agent asks itself wins, and is certain.
-  - Claude Code's stays certain, as it was: its events do not say how they are known.
+  - Claude Code's was certain at first, and is a guess since 2026-12-25, as for the others.
   - A summary that is written for the turn does not answer it yet.
   - Seen with real sessions of `agy` 1.6.1. For Codex with invented events only.
 

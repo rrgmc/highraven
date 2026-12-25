@@ -119,6 +119,10 @@ QString failureText(const Failure &failure, Time now)
         return words("The reply was too long");
     if (failure.reason == "refused"_L1)
         return words("The request was refused");
+    if (failure.reason == "max_steps"_L1)
+        return words("It reached its limit of steps");
+    if (failure.reason == "max_tokens"_L1)
+        return words("It reached its limit of tokens");
     return {};
 }
 

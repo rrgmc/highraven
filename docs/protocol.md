@@ -177,8 +177,11 @@ What can be in `unreadable`; a name that is not known is shown as it is:
 | `model` | the model is not there, or not for this account |
 | `too_long` | the reply was longer than it may be |
 | `refused` | the server took the request for a wrong one |
+| `max_steps`, `max_tokens` | the agent's own limit for one turn cut it off: of its steps, or of its tokens. The work is not done |
 
 A reason that is not known is shown as none. The UI writes the time in its own zone, and "over since" once it has passed. A limit that is over does not change the state: the session waits for me to go on.
+
+A turn that I broke off did not fail: its session is `ready`, and `GET /sessions` gives its `stop_reason`, `cancelled`, until the session goes on. The desktop's tooltip then says "You stopped it". `end_turn` is left out there.
 
 The question, the steps and the summary are cleaned the same way on both sides: runs of white space become one space, the ends are trimmed, and a longer line is cut to 300 characters, ending in "…". The watcher also cuts any absolute local path in them to its last part.
 
@@ -248,7 +251,7 @@ A session is **at work** while its state is `working`, or `background` with a su
 | `turn.start`, `tool.start`, `tool.end` | `working` |
 | `input.required` | `needs_input` |
 | `turn.end` | `needs_input` when it carries a question, except for [one that can wait](#questions-that-can-wait); else `error` when `stop_reason` is `error`; else `background` when it carries that, subagents run or CI is awaited; else `ready` |
-| `turn.idle` | as a `turn.end` without a question, except for an open question, below |
+| `turn.idle` | as a `turn.end` without a question, except for an open question, below. After an `error` no change |
 | `turn.error` | `error` |
 | `session.end` | `ended` |
 | the others | no change by themselves |
@@ -272,7 +275,7 @@ A session can end its turn with a question and still have work that goes on, suc
 
 - **A question can wait when its agent does not say that it stops for it.** Claude Code's app says so with [`blocked`](claude-code.md#questions-at-the-end-of-a-turn), and a question that was only read from the reply never does. Any other question cannot wait, such as one for an approval. The watcher sends `can_wait`; one from before it sends none, and its questions never wait.
 - **A `turn.end` with such a question makes the session `background`** while subagents run, CI is awaited or the event has `background`. The session keeps `needs`, so the question is there to see. With nothing left to do it is `needs_input` at once.
-- **When that work is over, the session is `needs_input`,** from then on, and notifies as any other. Usually the agent goes on by itself before, and may ask again.
+- **When that work is over, the session is `needs_input`,** from then on, and notifies [after a minute](collector.md#how-long-a-wait-is-left-alone). Usually the agent goes on by itself before, and may ask again.
 - **After 20 min of silence it is `needs_input` too** (`background_stuck` in the [rules](collector.md#clocks)), in place of possibly stuck: a server that was left running never ends. One that waits only on CI has the limit of [that wait](#waiting-on-ci).
 - A subagent that needs an approval meanwhile takes the place of the question.
 - The UI shows the state as "Background", with the question in grey below the title, not in the colour of what waits for me. It is not counted as one that needs input. "Needs input first" puts it after those, and before the rest.
@@ -578,7 +581,7 @@ What a collector's settings window changes, through the API as every program bes
   "accounts": [{"id": "0a1b", "name": "work"}], // the names given to accounts
   "looks": [ … ],                  // as GET /looks gives them
   "rules": {"stuck": "20m", …},    // every one, as config.json names them
-  "notify": {"needs_input": true, …, "after": "15s", "computers": "in_use",
+  "notify": {"needs_input": true, …, "after": "5s", "can_wait_after": "1m", "computers": "in_use",
              "phones": "always", "away_after": "5m"}, // every one
   "ntfy": {"address": "http://ntfy.example/topic", "has_token": true}
 }
@@ -685,6 +688,7 @@ A mark is `{"session", "at"}` with one of these kinds. An entry may hold several
 - **What the clocks archive, and what a new event brings back, is no mark,** and never goes anywhere: each collector does it by itself. A secondary does not send back what it took from the primary.
 - **A mark that cannot count is skipped:** for a session of another computer, or for a category that is not there, deleted meanwhile. The rest of the request counts.
 - **A mark for a session that the primary does not know** is in `unknown`. The secondary keeps it and sends it again, until the session's events have arrived, and for 30 days at most after it was made. A level or a switch that waited longer, for an older primary, is sent once all the same. Sending a mark again changes nothing.
+- **A session that was deleted for its age** is one that the collector does not know ([collector.md](collector.md#old-sessions)). `GET /marks` has none of its marks, and a secondary passes over a mark for one that it does not have.
 - **A malformed entry** refuses the whole request with 400, and nothing changes.
 - **A mark that does not count, as the primary's is later or as late, and says something else,** makes the primary give its own again with the next `GET /marks`, so that both end the same: the secondary may have fetched that one already, before it sent its own.
 - **Marks from before there were marks:** a category given by hand has the time of the session's last event, which is the same on every collector that has it, so two such marks are a tie. An archive from before has no time, as it cannot be told from one of the clocks: it is no mark.
@@ -866,7 +870,7 @@ Server-sent events:
 
 | Event | Data |
 |---|---|
-| `reset` | load everything again. Always the first of a connection, so a client that reconnects catches up on whatever it missed. Also sent instead of more than 200 changed sessions |
+| `reset` | load everything again. Always the first of a connection, so a client that reconnects catches up on whatever it missed. Also sent instead of more than 200 changed sessions, and when the collector [deleted old sessions](collector.md#old-sessions): no event names those |
 | `session` | one session, as `GET /sessions` gives it |
 | `categories` | all of them, as `GET /categories` gives them |
 | `looks` | all of them, as `GET /looks` gives them |

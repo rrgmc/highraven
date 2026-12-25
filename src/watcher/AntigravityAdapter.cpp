@@ -35,16 +35,14 @@ constexpr HookName kHooks[] = {
     {"Stop"_L1, EventType::TurnEnd},
 };
 
-// Why a turn ended, in the protocol's words. ERROR is an event of its own.
-QString stopReason(const QString &reason)
+// Which of its own limits cut a turn off, so that its work is not done. Empty for any other end.
+QString limitReached(const QString &reason)
 {
-    if (reason == "USER_CANCELED"_L1)
-        return kStopCancelled;
     if (reason == "MAX_INVOCATIONS"_L1 || reason == "MAX_FORCED_INVOCATIONS"_L1)
-        return u"max_turn_requests"_s;
+        return u"max_steps"_s;
     if (reason == "MAX_TOKEN_BUDGET_EXCEEDED"_L1)
         return u"max_tokens"_s;
-    return u"end_turn"_s;
+    return {};
 }
 
 QString cleanPath(const QJsonValue &path)
@@ -245,11 +243,14 @@ std::optional<AgentEvent> readAntigravityEvent(const HandOver &handOver)
             read.subagentTranscript = transcript;
             break;
         }
-        if (reason == "ERROR"_L1) {
+        const QString limit = limitReached(reason);
+        if (reason == "ERROR"_L1 || !limit.isEmpty()) {
             event.type = EventType::TurnError;
+            if (!limit.isEmpty())
+                event.failure = Failure{.reason = limit, .limit = {}, .until = {}};
             break;
         }
-        event.stopReason = stopReason(reason);
+        event.stopReason = reason == "USER_CANCELED"_L1 ? kStopCancelled : u"end_turn"_s;
         event.background = goesOn;
         read.mayGoOnByItself = true;
         read.replyInTranscript = event.stopReason != kStopCancelled;

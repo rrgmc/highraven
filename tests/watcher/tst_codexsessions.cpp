@@ -365,7 +365,7 @@ void CodexSessionsTest::saysWhatCodexCanReport()
     m_queues->take(hook(3, u"UserPromptSubmit"_s, {}, u"c1"_s));
     QTRY_VERIFY(m_queues->isIdle());
     QVERIFY(!last().capabilities); // Claude Code reports everything
-    QVERIFY(last().confidence == Confidence::NotSaid);
+    QVERIFY(last().confidence == Confidence::Announced);
 }
 
 void CodexSessionsTest::linksBesideAQuestion()

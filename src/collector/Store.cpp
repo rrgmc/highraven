@@ -200,6 +200,14 @@ void Store::addSession(const QString &id, bool archived)
         {id, archived});
 }
 
+void Store::deleteSession(const QString &id)
+{
+    for (const QString &table :
+         {u"events"_s, u"session_attention"_s, u"told_waits"_s, u"forge_notices"_s})
+        run(u"DELETE FROM %1 WHERE session_id = ?"_s.arg(table), {id});
+    run(u"DELETE FROM sessions WHERE id = ?"_s, {id});
+}
+
 void Store::setArchived(const QString &id, bool archived, Time unarchivedAt)
 {
     run(u"UPDATE sessions SET archived = ?, unarchived_at = ? WHERE id = ?"_s,

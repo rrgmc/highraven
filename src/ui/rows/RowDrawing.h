@@ -149,6 +149,16 @@ inline const QColor agent{0x64, 0x74, 0x8b}; // slate: a pink one looked like an
 inline const QColor project{0x3b, 0x82, 0xf6};
 inline const QColor machine{0x14, 0xa0, 0x92};
 inline const QColor account{0xa8, 0x55, 0xf7};
+// How much of the text's colour the background of a row has. A group's is well above that of every
+// other row, or a shaded session looks like the heading of a group.
+inline qreal headingShade(bool isDark)
+{
+    return isDark ? 0.14 : 0.09;
+}
+inline qreal stripeShade(bool isDark)
+{
+    return isDark ? 0.035 : 0.025;
+}
 } // namespace rowcolours
 
 // What a pill shows. With no text it is its icon alone.
