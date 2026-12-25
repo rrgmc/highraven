@@ -142,8 +142,8 @@ class FeedViewsTest {
             entry(number) { copy(kind = ActivityKind.State, state = state, from = from, sessionId = "claude:a", title = "Add a cart") }
         entries = listOf(
             entry(20) { copy(kind = ActivityKind.Notice, detail = "needs_input", reason = "plan", title = "Plan it") },
-            turn(12, SessionState.Ready, SessionState.Working),
-            turn(10, SessionState.Working, SessionState.Ready),
+            turn(12, SessionState.Finished, SessionState.Working),
+            turn(10, SessionState.Working, SessionState.Finished),
             entry(-10) { copy(title = "") },
         )
         show(view("activity"))
@@ -214,7 +214,7 @@ class FeedViewsTest {
         compose.waitForIdle()
         compose.onNodeWithText("It works").assertIsDisplayed()
         val top = compose.onNode(hasText("It works") and hasClickAction()).fetchSemanticsNode().boundsInRoot.top
-        happen(entry(241) { copy(kind = ActivityKind.State, state = SessionState.Ready, from = SessionState.Working, sessionId = "claude:a") })
+        happen(entry(241) { copy(kind = ActivityKind.State, state = SessionState.Finished, from = SessionState.Working, sessionId = "claude:a") })
         compose.onAllNodesWithText("It works").assertCountEquals(0)
         assertEquals(top, compose.onNode(hasText("Session 199") and hasClickAction()).fetchSemanticsNode().boundsInRoot.top, 1f)
     }

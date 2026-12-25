@@ -273,7 +273,7 @@ void LiveStreamTest::tellsManyClients()
     }
     server.board->apply({s.turnEnd(kNoon + 1s)});
     for (const auto &reader : readers)
-        QTRY_COMPARE(reader->stateOf(s.key()), u"ready"_s);
+        QTRY_COMPARE(reader->stateOf(s.key()), u"finished"_s);
 }
 
 void LiveStreamTest::foldsABurstIntoOneWrite()
@@ -285,7 +285,7 @@ void LiveStreamTest::foldsABurstIntoOneWrite()
     for (int i = 0; i < 100; ++i)
         server.board->apply({s.turn(kNoon + std::chrono::milliseconds(i))});
     server.board->apply({s.turnEnd(kNoon + 1s)});
-    QTRY_COMPARE(reader.stateOf(s.key()), u"ready"_s);
+    QTRY_COMPARE(reader.stateOf(s.key()), u"finished"_s);
     QTRY_COMPARE(reader.count("activity"), 1);
     QCOMPARE(reader.count("session"), 1);
 }
@@ -739,7 +739,7 @@ void LiveStreamTest::holdsBackAViewersNotices()
     server.board->apply({s.turn(kNoon)});
     QTRY_COMPARE(phone.stateOf(s.key()), u"working"_s);
     server.board->apply({s.turnEnd(kNoon + 1s)});
-    QTRY_COMPARE(phone.stateOf(s.key()), u"ready"_s);
+    QTRY_COMPARE(phone.stateOf(s.key()), u"finished"_s);
     QCOMPARE(noticesOf(phone), Ids());
     QCOMPARE(noticesOf(background), Ids());
     pass(50ms);

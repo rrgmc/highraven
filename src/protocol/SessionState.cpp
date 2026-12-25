@@ -14,7 +14,7 @@ constexpr NameOf<SessionState> kNames[] = {
     {SessionState::Idle, "idle"_L1},
     {SessionState::Working, "working"_L1},
     {SessionState::NeedsInput, "needs_input"_L1},
-    {SessionState::Ready, "ready"_L1},
+    {SessionState::Finished, "finished"_L1},
     {SessionState::Background, "background"_L1},
     {SessionState::Error, "error"_L1},
     {SessionState::Ended, "ended"_L1},

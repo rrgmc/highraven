@@ -356,7 +356,7 @@ void ForgeNewsTest::endsAWait()
     m_rig->shop().pulls[12].review = review;
     m_rig->itemsAfter(1min);
     const Session session = m_rig->board->session(s.key());
-    QCOMPARE(session.state, reason.isEmpty() ? SessionState::Background : SessionState::Ready);
+    QCOMPARE(session.state, reason.isEmpty() ? SessionState::Background : SessionState::Finished);
     QCOMPARE(session.waitPr, reason.isEmpty() ? kFixUrl : QString());
     QCOMPARE(session.lastEventAt, last); // it was not the session that did something
     if (!reason.isEmpty())
@@ -373,7 +373,7 @@ void ForgeNewsTest::endsAWaitOnWhatMergedBefore()
     m_rig->pass(15s);
     m_rig->board->apply({s.turnEnd(m_rig->board.time(), kFixUrl)});
     m_rig->poll();
-    QCOMPARE(m_rig->board->session(s.key()).state, SessionState::Ready);
+    QCOMPARE(m_rig->board->session(s.key()).state, SessionState::Finished);
 }
 
 void ForgeNewsTest::keepsAWaitOnAnOlderFailure()
@@ -393,7 +393,7 @@ void ForgeNewsTest::keepsAWaitOnAnOlderFailure()
     QCOMPARE(m_rig->board->session(s.key()).state, SessionState::Background);
     m_rig->shop().commits[kNextSha] = {FakeGitHub::failed(u"test"_s)};
     m_rig->itemsAfter(1min);
-    QCOMPARE(m_rig->board->session(s.key()).state, SessionState::Ready);
+    QCOMPARE(m_rig->board->session(s.key()).state, SessionState::Finished);
 }
 
 void ForgeNewsTest::looksAgainAtASettledPull()
@@ -423,7 +423,7 @@ void ForgeNewsTest::pollsWhatASessionWaitsOn()
     QCOMPARE(m_rig->board->session(s.key()).state, SessionState::Background);
     m_rig->shop().pulls[12].state = u"MERGED"_s;
     m_rig->itemsAfter(1min);
-    QCOMPARE(m_rig->board->session(s.key()).state, SessionState::Ready);
+    QCOMPARE(m_rig->board->session(s.key()).state, SessionState::Finished);
 }
 
 void ForgeNewsTest::endsAWaitOnItsOnlyPull()
@@ -437,7 +437,7 @@ void ForgeNewsTest::endsAWaitOnItsOnlyPull()
     m_rig->shop().pulls[12].state = u"MERGED"_s;
     m_rig->shop().pulls[12].headSha = kNextSha;
     m_rig->itemsAfter(1min);
-    QCOMPARE(m_rig->board->session(s.key()).state, SessionState::Ready);
+    QCOMPARE(m_rig->board->session(s.key()).state, SessionState::Finished);
 }
 
 void ForgeNewsTest::tellsOfAFailedRelease()
@@ -471,7 +471,7 @@ void ForgeNewsTest::keepsAWaitOnARun()
     QCOMPARE(m_rig->board->session(s.key()).state, SessionState::Background);
     QCOMPARE(m_rig->board->session(s.key()).waitPr, u"run"_s);
     m_rig->pass(2h); // until its limit
-    QCOMPARE(m_rig->board->session(s.key()).state, SessionState::Ready);
+    QCOMPARE(m_rig->board->session(s.key()).state, SessionState::Finished);
 }
 
 void ForgeNewsTest::keepsAWaitOnOneOfTwo()
@@ -493,7 +493,7 @@ void ForgeNewsTest::keepsAWaitOnOneOfTwo()
     m_rig->itemsAfter(5min);
     QCOMPARE(m_rig->board->session(s.key()).state, SessionState::Background);
     m_rig->pass(2h); // until its limit
-    QCOMPARE(m_rig->board->session(s.key()).state, SessionState::Ready);
+    QCOMPARE(m_rig->board->session(s.key()).state, SessionState::Finished);
 }
 
 void ForgeNewsTest::readsItsSwitches()

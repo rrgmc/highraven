@@ -7,7 +7,7 @@ import Testing
     private typealias Field = SessionFilter.Field
 
     private let sessions = [
-        #"{"id": "1", "state": "ready", "project": "shop", "machine": "desk", "account": "work", "agent": "claude"}"#,
+        #"{"id": "1", "state": "finished", "project": "shop", "machine": "desk", "account": "work", "agent": "claude"}"#,
         #"{"id": "2", "state": "working", "project": "Docs", "machine": "desk", "agent": "claude"}"#,
         #"{"id": "3", "state": "working", "machine": "laptop", "account": "home", "agent": "claude"}"#,
     ].map { Session(json: json($0)) }
@@ -109,7 +109,7 @@ import Testing
 
     /// They read as one, and a filter takes both for either.
     @Test func idleStandsForReadyToo() {
-        var filter = changed(SessionFilter()) { $0.state.include = ["ready"] }
+        var filter = changed(SessionFilter()) { $0.state.include = ["finished"] }
         #expect(filter.choice(of: .state, "idle") == .only)
         #expect(!values.values(of: .state, in: filter).contains { $0.isGone })
         filter.choose(.state, "idle", .any)

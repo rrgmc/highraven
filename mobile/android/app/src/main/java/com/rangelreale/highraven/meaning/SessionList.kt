@@ -218,7 +218,7 @@ internal fun stateRank(state: SessionState): Int = when (state) {
     SessionState.Error -> 1
     SessionState.Working -> 2
     SessionState.Background -> 3
-    SessionState.Ready -> 4
+    SessionState.Finished -> 4
     SessionState.Idle -> 5
     SessionState.Ended -> 6
     SessionState.Unknown -> 7

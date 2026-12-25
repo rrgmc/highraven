@@ -57,7 +57,7 @@ private slots:
         QVERIFY(symbols()[0].toolTip.startsWith("PR blocked\n#7 has a conflict."));
 
         // Once it is the status, both show, and the state is the round one.
-        session.state = SessionState::Ready;
+        session.state = SessionState::Finished;
         session.status = *session.statusAfterWork;
         session.statusAfterWork.reset();
         QCOMPARE(labels(), QStringList{"Idle"});
@@ -66,7 +66,7 @@ private slots:
         QCOMPARE(labels(), QStringList());
         QCOMPARE(symbols().size(), size_t(2));
         QCOMPARE(symbols()[0].symbol, Symbol::Circle);
-        QCOMPARE(symbols()[0].colour, colourOf(SessionState::Ready));
+        QCOMPARE(symbols()[0].colour, colourOf(SessionState::Finished));
         QCOMPARE(symbols()[1].symbol, Symbol::Square);
         QCOMPARE(symbols()[1].colour, colourOf(Kind::PullBlocked));
         QVERIFY(symbols()[1].toolTip.startsWith("PR blocked"));
@@ -111,7 +111,7 @@ private slots:
     {
         start({{"group", QJsonArray()}});
         session = live->data().find(two->key())->session;
-        session.state = SessionState::Ready;
+        session.state = SessionState::Finished;
         session.status = {Kind::PullBlocked, Reason::Conflict, {}, {}};
         useLook(live->data(), {.state = Mark::Hidden});
         QCOMPARE(order(), QStringList{"PR blocked"});
@@ -147,7 +147,7 @@ private slots:
     {
         start({{"group", QJsonArray()}});
         session = live->data().find(two->key())->session;
-        session.state = SessionState::Ready;
+        session.state = SessionState::Finished;
         session.status = {Kind::PullBlocked, Reason::Conflict, {}, {}};
         QCOMPARE(order(), (QStringList{"PR blocked", "Idle"}));
         useLook(live->data(), {.state = Mark::Symbol});
@@ -177,7 +177,7 @@ private slots:
     {
         start({{"group", QJsonArray()}});
         session = live->data().find(two->key())->session;
-        session.state = SessionState::Ready;
+        session.state = SessionState::Finished;
         session.status = {Kind::PullBlocked, Reason::Conflict, {}, {}};
         SessionLayoutSet set;
         const QString calm = set.add("Calm", {.status = Mark::Symbol});
@@ -244,7 +244,7 @@ private slots:
     {
         start({{"group", QJsonArray()}});
         session = live->data().find(two->key())->session;
-        session.state = SessionState::Ready;
+        session.state = SessionState::Finished;
         session.status = {Kind::Merged, Reason::None, {}, {}};
         QCOMPARE(labels(500), QStringList{"Merged"});
         QCOMPARE(symbols(500)[0].symbol, Symbol::Circle);

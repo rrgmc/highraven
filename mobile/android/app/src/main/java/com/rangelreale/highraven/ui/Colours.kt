@@ -60,7 +60,7 @@ internal fun toneOf(state: SessionState): Tone = when (state) {
     SessionState.Working -> Tone.Busy
     SessionState.Background -> Tone.Elsewhere
     SessionState.Error -> Tone.Bad
-    SessionState.Ready, SessionState.Idle, SessionState.Ended, SessionState.Unknown -> Tone.Neutral
+    SessionState.Finished, SessionState.Idle, SessionState.Ended, SessionState.Unknown -> Tone.Neutral
 }
 
 internal fun toneOf(kind: StatusKind): Tone = when (kind) {

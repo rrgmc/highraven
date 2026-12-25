@@ -1320,7 +1320,7 @@ QString SessionParts::statusToolTip(const Session &session, Time now)
     }
     if (const QString failure = failureLine(session, now); !failure.isEmpty())
         lines[0] += u" · "_s + failure;
-    if (session.state == SessionState::Ready && session.stopReason == "cancelled"_L1)
+    if (session.state == SessionState::Finished && session.stopReason == "cancelled"_L1)
         lines[0] += u" · "_s + tr("You stopped it");
     const QString status = texts::status(session);
     const QString why = statusReason(session.status);
@@ -1332,7 +1332,7 @@ QString SessionParts::statusToolTip(const Session &session, Time now)
         lines << tr("It counts again when it asks something new.");
     if (session.state == SessionState::Unknown)
         lines << tr("Nothing has said yet what it is doing.");
-    if (session.state == SessionState::Ready && session.capabilities &&
+    if (session.state == SessionState::Finished && session.capabilities &&
         !session.capabilities->background) {
         lines << tr("%1 does not say whether a command of it still runs.")
                      .arg(texts::agent(session.agent));

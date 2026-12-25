@@ -553,7 +553,7 @@ void SessionTimeline::followTurn(const Event &event)
                 m_pastFinishes.removeFirst();
         }
         break;
-    case SessionState::Ready:
+    case SessionState::Finished:
     case SessionState::Ended:
         nothingGoesOn(event.time, event.id);
         break;
@@ -576,7 +576,7 @@ void SessionTimeline::nothingGoesOn(Time time, const QString &eventId)
 
 std::optional<SessionTimeline::Finish> SessionTimeline::finish() const
 {
-    const bool rests = m_session.state == SessionState::Ready ||
+    const bool rests = m_session.state == SessionState::Finished ||
                        m_session.state == SessionState::Ended ||
                        m_session.state == SessionState::Idle;
     return rests && isSet(m_finish.at) ? std::optional(m_finish) : std::nullopt;
@@ -682,7 +682,7 @@ void SessionTimeline::quietTasks(Time time)
     m_session.background = false;
     // A wait on CI goes on with its own limit.
     if (m_session.waitPr.isEmpty()) {
-        m_session.state = SessionState::Ready;
+        m_session.state = SessionState::Finished;
         m_session.stateSince = time;
         m_session.stateEvent.clear();
         m_session.stateOrigin = EventOrigin::NotSaid;
@@ -706,7 +706,7 @@ void SessionTimeline::endCiWait(Time time, const QString &reason)
         m_entries.back().detail = reason;
         return;
     }
-    m_session.state = SessionState::Ready;
+    m_session.state = SessionState::Finished;
     m_session.stateSince = time;
     m_session.stateEvent.clear();
     m_session.stateOrigin = EventOrigin::NotSaid;
@@ -762,7 +762,7 @@ SessionTimeline::Spent SessionTimeline::spent() const
         return m_session.stuck ? Spent::Idle : Spent::Working;
     case SessionState::Background:
         return m_session.stuck || !worksInBackground() ? Spent::Idle : Spent::Background;
-    case SessionState::Ready: // a finished turn asked nothing
+    case SessionState::Finished: // a finished turn asked nothing
     case SessionState::Idle:
     case SessionState::Unknown:
         break;

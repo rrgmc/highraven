@@ -17,7 +17,7 @@ object Texts {
     private const val MAY_NEED_YOU = "May need you"
 
     fun state(state: SessionState): String = when (state) {
-        SessionState.Idle, SessionState.Ready -> "Idle" // a finished turn asked nothing
+        SessionState.Idle, SessionState.Finished -> "Idle" // a finished turn asked nothing
         SessionState.Working -> "Working"
         SessionState.NeedsInput -> "Needs input"
         SessionState.Background -> "Background"

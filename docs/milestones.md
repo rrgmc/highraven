@@ -489,6 +489,8 @@ Every session reads as one or the other: in the list, the panels, the counts of 
 
 ### Idle
 
+The state that is called `ready` here is `finished` since 2026-12-25.
+
 1. **The status:** a finished turn with nothing more to say is `idle`, as an open session with no turn yet. `your_turn` keeps only its pull requests (`draft`, `open`). The status is never stored, so only its rule changes, and an older UI shows "Idle" too. The states `ready` and `idle` do not change.
 2. **The words:** the UI shows "Idle" for both, in the status and in the state's badge, and the state's filter and groups take them as one. "Ready" and "Your turn" are no longer said of a finished turn. "Your turn" stays for a pull request, as do "Needs you", "PR blocked" and "Ready to merge".
 3. **The tooltip** says what matters: "Idle for 25 min, since its last reply at 14:02 (worked 40 min)", or "Opened 5 min ago, no prompt yet".
