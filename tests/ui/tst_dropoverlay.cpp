@@ -61,7 +61,7 @@ private slots:
         view->resize(800, 600);
         view->setTree(sample());
         view->show();
-        QVERIFY(QTest::qWaitForWindowExposed(view.get()));
+        QVERIFY(testing::waitForWindowExposed(view.get()));
         view->setEditMode(true);
         mime = dragMimeData({"beta", std::nullopt});
     }

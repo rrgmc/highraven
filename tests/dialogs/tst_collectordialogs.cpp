@@ -73,24 +73,22 @@ QAbstractButton *button(const QWidget &dialog, const QString &name)
 void answerNext(const QString &question, QMessageBox::ButtonRole role,
                 const std::shared_ptr<QString> &text = {})
 {
-    auto *timer = new QTimer(qApp);
-    QObject::connect(timer, &QTimer::timeout, qApp, [=, tries = 0]() mutable {
-        for (QWidget *widget : QApplication::topLevelWidgets()) {
+    onDialogShown(
+        [question](QWidget *widget) {
             auto *box = qobject_cast<QMessageBox *>(widget);
-            if (!box || !box->isVisible() || box->objectName() != question)
-                continue;
+            return box && box->objectName() == question;
+        },
+        [role, text](QWidget *widget) {
+            auto *box = qobject_cast<QMessageBox *>(widget);
+            if (!box)
+                return;
             if (text)
                 *text = box->informativeText();
             for (QAbstractButton *one : box->buttons()) {
                 if (box->buttonRole(one) == role)
                     one->click();
             }
-            tries = 1000;
-        }
-        if (++tries > 500)
-            timer->deleteLater();
-    });
-    timer->start(10);
+        });
 }
 
 } // namespace
@@ -755,12 +753,15 @@ void CollectorDialogsTest::stepsDownForASecondary()
     QString asked;
     QStringList answers;
     const auto look = [&](const QString &name, QMessageBox::ButtonRole role) {
-        auto *timer = new QTimer(qApp);
-        QObject::connect(timer, &QTimer::timeout, qApp, [=, &asked, &answers, tries = 0]() mutable {
-            for (QWidget *widget : QApplication::topLevelWidgets()) {
+        onDialogShown(
+            [name](QWidget *widget) {
                 auto *box = qobject_cast<QMessageBox *>(widget);
-                if (!box || !box->isVisible() || box->objectName() != name)
-                    continue;
+                return box && box->objectName() == name;
+            },
+            [role, &asked, &answers](QWidget *widget) {
+                auto *box = qobject_cast<QMessageBox *>(widget);
+                if (!box)
+                    return;
                 asked = box->text();
                 answers.clear();
                 QAbstractButton *chosen = nullptr;
@@ -771,12 +772,7 @@ void CollectorDialogsTest::stepsDownForASecondary()
                 }
                 if (chosen)
                     chosen->click();
-                tries = 1000;
-            }
-            if (++tries > 500)
-                timer->deleteLater();
-        });
-        timer->start(10);
+            });
     };
     look(u"confirmStepDown"_s, QMessageBox::RejectRole);
     stepDown->click();

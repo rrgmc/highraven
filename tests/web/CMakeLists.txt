@@ -1,5 +1,5 @@
 # With Chromium's processes, against a small web server of the test's own.
-highraven_add_test(tst_sessionpages COST 20
+highraven_add_test(tst_sessionpages COST 20 PROCESSORS 4 LABELS slow
     SOURCES tst_sessionpages.cpp ../ui/RealPanels.h ../ui/UrlSink.h ../support/FakeChoice.h
     LIBRARIES highraven_web highraven_secure)
 

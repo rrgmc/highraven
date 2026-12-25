@@ -1,6 +1,6 @@
 # Many functions that start whole collectors: together they take up to 100 s on a busy runner, close to
 # the limit.
-highraven_add_test(tst_collector COST 20 PARTS 3
+highraven_add_test(tst_collector COST 20 PARTS 3 LABELS slow
     SOURCES tst_collector.cpp Events.h
     LIBRARIES highraven_collector_core highraven_fake_forges highraven_secure_test_support
         highraven_test_support)
@@ -55,16 +55,16 @@ highraven_add_test(tst_phonedesk
 highraven_add_test(tst_ntfy
     SOURCES tst_ntfy.cpp
     LIBRARIES highraven_collector_core)
-highraven_add_test(tst_api
+highraven_add_test(tst_api LABELS slow
     SOURCES tst_api.cpp Events.h FakeForges.h TestBoard.h TestServer.h
     LIBRARIES highraven_collector_core highraven_secure_test_support)
-highraven_add_test(tst_stepdown
+highraven_add_test(tst_stepdown LABELS slow
     SOURCES tst_stepdown.cpp TestBoard.h TestServer.h
     LIBRARIES highraven_collector_core highraven_secure_test_support)
-highraven_add_test(tst_replacedprimary
+highraven_add_test(tst_replacedprimary LABELS slow
     SOURCES tst_replacedprimary.cpp TestBoard.h TestServer.h
     LIBRARIES highraven_collector_core highraven_secure_test_support highraven_test_support)
-highraven_add_test(tst_livestream
+highraven_add_test(tst_livestream LABELS slow
     SOURCES tst_livestream.cpp Events.h FakeForges.h TestBoard.h TestServer.h
     LIBRARIES highraven_collector_core highraven_secure_test_support)
 highraven_add_test(tst_replay
@@ -76,13 +76,13 @@ target_compile_definitions(tst_replay PRIVATE
 highraven_add_test(tst_requestguard
     SOURCES tst_requestguard.cpp
     LIBRARIES highraven_collector_core)
-highraven_add_test(tst_machines
+highraven_add_test(tst_machines LABELS slow
     SOURCES tst_machines.cpp Events.h TestBoard.h TestServer.h
     LIBRARIES highraven_collector_core highraven_secure_test_support)
 highraven_add_test(tst_httplimits
     SOURCES tst_httplimits.cpp Events.h TestBoard.h TestServer.h
     LIBRARIES highraven_collector_core highraven_secure_test_support highraven_virtual_time)
-highraven_add_test(tst_forgepoller
+highraven_add_test(tst_forgepoller LABELS slow
     SOURCES tst_forgepoller.cpp Events.h ForgeRig.h TestBoard.h
     LIBRARIES highraven_collector_core highraven_fake_forges)
 highraven_add_test(tst_forgenews
@@ -91,9 +91,9 @@ highraven_add_test(tst_forgenews
 highraven_add_test(tst_statusnews
     SOURCES tst_statusnews.cpp Events.h ForgeRig.h TestBoard.h
     LIBRARIES highraven_collector_core highraven_fake_forges)
-highraven_add_test(tst_settingscopy
+highraven_add_test(tst_settingscopy LABELS slow
     SOURCES tst_settingscopy.cpp Events.h FakeForges.h TestBoard.h TestServer.h
     LIBRARIES highraven_collector_core highraven_secure_test_support)
-highraven_add_test(tst_primarycopy
+highraven_add_test(tst_primarycopy LABELS slow
     SOURCES tst_primarycopy.cpp Events.h FakeForges.h TestBoard.h TestServer.h
     LIBRARIES highraven_collector_core highraven_secure_test_support highraven_test_support)

@@ -1391,7 +1391,7 @@ private slots:
         RowListView view(&model, new FoldingDelegate(&model));
         view.resize(500, 300);
         view.show();
-        QVERIFY(QTest::qWaitForWindowExposed(&view));
+        QVERIFY(waitForWindowExposed(&view));
         const auto tops = [&view, &model] {
             QList<int> all;
             for (int row = 0; row < model.rowCount(); ++row)

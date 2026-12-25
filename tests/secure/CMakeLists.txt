@@ -14,14 +14,14 @@ endif()
 # A test that uses TLS. It takes the system's own, as our programs do. On Windows it runs a second
 # time with OpenSSL, and is skipped there when no OpenSSL is on the PATH.
 function(add_tls_test test)
-    highraven_add_test(${test}
+    highraven_add_test(${test} LABELS slow
         SOURCES ${test}.cpp
         LIBRARIES highraven_secure_test_support ${ARGN})
     if(WIN32)
         add_test(NAME ${test}_openssl COMMAND ${test} -o -,tap)
         highraven_test_environment(${test}_openssl)
         set_property(TEST ${test}_openssl APPEND PROPERTY ENVIRONMENT "HIGHRAVEN_TEST_TLS=openssl")
-        set_tests_properties(${test}_openssl PROPERTIES SKIP_RETURN_CODE 77)
+        set_tests_properties(${test}_openssl PROPERTIES SKIP_RETURN_CODE 77 LABELS "slow")
     endif()
 endfunction()
 

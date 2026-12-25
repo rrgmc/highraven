@@ -319,7 +319,7 @@ private:
         const AppPaths paths(folder->path());
         window = std::make_unique<MainWindow>(paths, panels->registry, &panels->data);
         window->start();
-        QVERIFY(QTest::qWaitForWindowExposed(window.get()));
+        QVERIFY(waitForWindowExposed(window.get()));
         pages = std::make_unique<SessionPages>(paths, panels->data, window->pageTabs());
     }
     void stop()
