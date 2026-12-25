@@ -8,7 +8,10 @@
 #include <QFile>
 #include <QJsonArray>
 #include <QJsonDocument>
+#include <QJsonObject>
 #include <QTemporaryDir>
+
+#include <vector>
 
 using namespace highraven;
 
@@ -238,6 +241,34 @@ private slots:
                               .context = SessionLook::Context::Hidden,
                               .stripes = false}));
         QCOMPARE(listsOf(id)[0].settings.value("context"), QJsonValue(false));
+    }
+
+    // The default layout is one of those that move in memory when a list gets a new one.
+    void everyListOfAnOlderVersionFollowsTheDefault()
+    {
+        using Mark = SessionLook::Mark;
+        const SessionLook mine{
+            .state = Mark::Symbol, .status = Mark::Symbol, .title = SessionLook::Title::Below};
+        SessionLayoutSet before = layouts->set();
+        before.setDefault(before.add("Mine", mine));
+        SessionLayoutSet set = before; // a copy has no room to spare, so the next one moves them
+        const std::vector<QJsonObject> switches{
+            {{"context", false}}, {{"tasks", false}}, {{"pulls", false}}, {{"times", false}}};
+        std::vector<Panel> lists;
+        for (const QJsonObject &one : switches)
+            lists.push_back(listOf({}, one));
+        Dashboard old = dashboardOf("Old", lists);
+        listlayouts::adopt(old, set, set.standard().look);
+        std::vector<SessionLook> looks;
+        layout::forEachPanel(old.layout, [&](const Panel &panel) {
+            looks.push_back(set.find(panel.settings.value("layout").toString())->look);
+        });
+        QCOMPARE(looks.size(), switches.size());
+        for (const SessionLook &look : looks) {
+            QCOMPARE(look.state, mine.state);
+            QCOMPARE(look.status, mine.status);
+            QCOMPARE(look.title, mine.title);
+        }
     }
 
 private:

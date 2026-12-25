@@ -41,7 +41,7 @@ Dashboard toExport(Dashboard dashboard, const SessionLayoutSet &layouts)
     return dashboard;
 }
 
-void adopt(Dashboard &dashboard, SessionLayoutSet &layouts, const SessionLook &inSettings)
+void adopt(Dashboard &dashboard, SessionLayoutSet &layouts, SessionLook inSettings)
 {
     if (const QJsonValue given = dashboard.extra.take(kExportKey); given.isArray()) {
         QHash<QString, QString> here; // by the ID that they came with
