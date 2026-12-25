@@ -350,7 +350,7 @@ Set Aside puts off one question. A **level** is about the session, and lasts: **
 
 **Hide**, in the menu of a session and in its details, takes a session out of the lists, and **Unhide** takes its place. In the code, the settings and [the protocol](protocol.md#api) it is the **archive**.
 
-- **The name is not "Archive",** as Claude's app has an Archive of its own. Hiding sends nothing to the agent, and no hook says that a session was archived there: the most that comes is [the session's end](claude-code.md#hooks).
+- **The name is not "Archive",** as Claude's app has an Archive of its own. Hiding sends nothing to the agent. Archiving a session there does not hide it here at once: it [ends the session](watcher.md#a-session-that-was-archived), and an ended one is hidden after an hour.
 - **A hidden session has the work status "Hidden"** in the filter and in the groups by status, where it comes last. Its row has the badge "hidden" beside its own status, such as "Merged".
 - **A line at the top of the main window says what was hidden,** with **Undo**, for 12 seconds. It covers all the sessions that one command hid, and goes when another collector is chosen.
 - **[The clocks](collector.md#clocks) hide sessions too:** those that ended, and those that are silent for long. No line tells of these.

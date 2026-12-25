@@ -6,6 +6,7 @@
 #include "watcher/AntigravityTools.h"
 
 #include <QDir>
+#include <QFile>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QTemporaryDir>
@@ -79,6 +80,9 @@ private slots:
     void folders();
     void shells();
     void whatItCanReport();
+    void archives_data();
+    void archives();
+    void whereArchivesAre();
 };
 
 void AntigravityAdapterTest::types_data()
@@ -371,6 +375,64 @@ void AntigravityAdapterTest::whatItCanReport()
     QVERIFY(can->question == Capabilities::Wait::Announced);
     QVERIFY(can->background && can->subagents);
     QVERIFY(!can->contextWindow);
+}
+
+void AntigravityAdapterTest::archives_data()
+{
+    QTest::addColumn<QByteArray>("note");
+    QTest::addColumn<qint64>("at"); // 0: not archived
+    // As the app 2.43.1 wrote it.
+    QTest::newRow("archived")
+        << QByteArray(
+               "title:\"Fix it\"  archived:true  archival_status_timestamp:{seconds:1798214652  "
+               "nanos:225503000}  last_user_view_time:{seconds:1798214700  nanos:250000000}")
+        << qint64(1798214652225);
+    QTest::newRow("other spaces")
+        << QByteArray("archived: true\narchival_status_timestamp {\n  seconds: 1798214652\n}\n")
+        << qint64(1798214652000);
+    QTest::newRow("not archived")
+        << QByteArray("title:\"Fix it\"  last_user_view_time:{seconds:1798215249}") << qint64(0);
+    QTest::newRow("taken back")
+        << QByteArray("archived:false  archival_status_timestamp:{seconds:1798214652}")
+        << qint64(0);
+    QTest::newRow("only its title says so")
+        << QByteArray("title:\"a \\\" archived:true archival_status_timestamp:{seconds:5}\"")
+        << qint64(0);
+    QTest::newRow("not when") << QByteArray(
+                                     "archived:true  last_user_view_time:{seconds:1798214652}")
+                              << qint64(0);
+    QTest::newRow("empty") << QByteArray() << qint64(0);
+}
+
+void AntigravityAdapterTest::archives()
+{
+    QFETCH(QByteArray, note);
+    QFETCH(qint64, at);
+    const QDateTime found = antigravityArchivedAt(note);
+    QCOMPARE(found.isValid(), at > 0);
+    if (at > 0)
+        QCOMPARE(found.toMSecsSinceEpoch(), at);
+}
+
+void AntigravityAdapterTest::whereArchivesAre()
+{
+    const Agent &agent = antigravityAgent();
+    QVERIFY(agent.notesArchives());
+    for (const char *program : {"antigravity", "antigravity-cli", "antigravity-ide"}) {
+        const QString id = u"of-"_s + QLatin1StringView(program);
+        QVERIFY(!agent.archivedAt(id).isValid());
+        const QString folder =
+            QDir::homePath() + u"/.gemini/"_s + QLatin1StringView(program) + u"/annotations/"_s;
+        QVERIFY(QDir().mkpath(folder));
+        QFile file(folder + id + u".pbtxt"_s);
+        QVERIFY(file.open(QIODevice::WriteOnly));
+        file.write("archived:true archival_status_timestamp:{seconds:1798214652}");
+        file.close();
+        QVERIFY(agent.archivedAt(id).isValid());
+        // The ID comes from a hook, and is no path.
+        QVERIFY(!agent.archivedAt(u"../annotations/"_s + id).isValid());
+        QVERIFY(file.remove());
+    }
 }
 
 QTEST_GUILESS_MAIN(AntigravityAdapterTest)

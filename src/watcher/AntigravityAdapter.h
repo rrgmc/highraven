@@ -2,6 +2,9 @@
 
 #include "watcher/Agent.h"
 
+#include <QByteArray>
+#include <QDateTime>
+
 namespace highraven
 {
 
@@ -11,5 +14,9 @@ const Agent &antigravityAgent();
 
 // Its hooks as neutral events (docs/antigravity.md, "Events used").
 std::optional<AgentEvent> readAntigravityEvent(const HandOver &handOver);
+
+// When a conversation was archived, by what the app notes of it (docs/antigravity.md, "The
+// archive"). Invalid when it is not archived, or when that cannot be read.
+QDateTime antigravityArchivedAt(const QByteArray &annotations);
 
 } // namespace highraven

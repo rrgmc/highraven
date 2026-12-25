@@ -121,6 +121,7 @@ struct SessionQueues::Work {
     QString brokenOffAfter = {};                        // the same for a turn, which was this
     std::optional<CachedSession::OpenTurn> openTurn = std::nullopt;
     QString approvedAfter = {}; // the event whose approval was given
+    bool isArchived = false;    // an end that I made in the agent
 };
 
 // What the files say of the repositories that an event touches, and of those known before.
@@ -288,6 +289,22 @@ void SessionQueues::endSession(const QString &key, const ProcessIdentity &proces
     advance(key);
 }
 
+void SessionQueues::endArchived(const QString &key, const QDateTime &at)
+{
+    const CachedSession *session = m_cache.find(key);
+    if (!session || toTime(at) < session->newest)
+        return;
+    AgentEvent read;
+    read.event.type = EventType::SessionEnd;
+    read.event.agent = session->agent;
+    read.event.sessionId = session->id;
+    read.event.time = toTime(at);
+    Waiting end{{}, std::move(read), m_clock.elapsed()};
+    end.isArchived = true;
+    m_queues[key].waiting.append(std::move(end));
+    advance(key);
+}
+
 void SessionQueues::breakOffTurn(const QString &key, const QString &lastEventId,
                                  const QDateTime &at)
 {
@@ -379,6 +396,7 @@ void SessionQueues::advance(const QString &key)
     work->gone = next.gone;
     work->brokenOffAfter = next.brokenOffAfter;
     work->approvedAfter = next.approvedAfter;
+    work->isArchived = next.isArchived;
     findRepositories(work);
 }
 
@@ -481,11 +499,15 @@ void SessionQueues::record(const WorkPointer &work, const std::optional<Found> &
     AgentEvent &read = work->read;
     Event &event = read.event;
     event.machine = m_config.machine;
-    if (work->gone) {
-        if (fillInEnd(event, *work->gone))
+    if (work->gone || work->isArchived) {
+        if (work->gone ? fillInEnd(event, *work->gone) : fillInArchive(event))
             finish(work);
         else
             end(work, true);
+        return;
+    }
+    if (isLeftOfArchived(event)) {
+        end(work, true);
         return;
     }
     if (!work->brokenOffAfter.isEmpty()) {
@@ -508,7 +530,7 @@ void SessionQueues::record(const WorkPointer &work, const std::optional<Found> &
             end(work, true);
             return;
         }
-        m_ends.insert(work->key, {event.time, std::nullopt});
+        m_ends.insert(work->key, {event.time, std::nullopt, false});
         if (const CachedSession *ended = m_cache.find(work->key))
             addTerminal(event, *ended, false, ended->inTerminal);
         forget(work->key);
@@ -641,6 +663,17 @@ bool SessionQueues::isAlreadyEnded(const AgentEvent &read) const
             read.process.process == *last->gone);
 }
 
+// Whether this comes from work that a session left when I archived it, such as the end of a
+// command. It would make a session that works out of one that is over.
+bool SessionQueues::isLeftOfArchived(const Event &event) const
+{
+    if (event.type == EventType::SessionStart || event.type == EventType::TurnStart ||
+        isReport(event) || event.type == EventType::PullRequestLink)
+        return false;
+    const auto last = m_ends.constFind(event.sessionKey());
+    return last != m_ends.constEnd() && last->isArchived && !m_cache.contains(event.sessionKey());
+}
+
 // The newest event says what runs the session, not the last one that came: hooks overlap, and what
 // was spooled comes late.
 void SessionQueues::noteProcess(CachedSession &session, const AgentEvent &read)
@@ -692,16 +725,42 @@ bool SessionQueues::fillInEnd(Event &event, const ProcessIdentity &gone) const
         u"-gone"_s;
     event.origin = EventOrigin::Liveness;
     event.reason = u"process_exit"_s;
-    event.accountId = session->accountId;
-    event.accountPlace = session->accountPlace;
-    if (session->localLink)
-        event.open = OpenLinks{.web = {}, .app = {}, .local = *session->localLink};
-    addTerminal(event, *session, false, session->inTerminal);
+    fillInPlaces(event, *session);
     // A hook notes its time once it runs, which can be just after the end of what started it.
     event.time = std::max(event.time, session->newest);
     if (isSet(event.lastSeenAt))
         event.lastSeenAt = session->newest;
     return true;
+}
+
+// The end of a session that I archived. False when it has gone on since, or has ended meanwhile.
+bool SessionQueues::fillInArchive(Event &event) const
+{
+    const CachedSession *session = m_cache.find(event.sessionKey());
+    if (!session || event.time < session->newest)
+        return false;
+    // The same for the same archiving, so that one that is sent twice counts once.
+    const QString what =
+        event.sessionKey() + u'\n' + QString::number(event.time.time_since_epoch().count());
+    event.id =
+        QString::fromLatin1(
+            QCryptographicHash::hash(what.toUtf8(), QCryptographicHash::Sha256).toHex().first(32)) +
+        u"-archived"_s;
+    event.origin = EventOrigin::Protocol;
+    event.confidence = Confidence::Announced;
+    event.reason = u"archived"_s;
+    fillInPlaces(event, *session);
+    return true;
+}
+
+// What an end that the agent did not say has from the session: whose it is, and where it opens.
+void SessionQueues::fillInPlaces(Event &event, const CachedSession &session)
+{
+    event.accountId = session.accountId;
+    event.accountPlace = session.accountPlace;
+    if (session.localLink)
+        event.open = OpenLinks{.web = {}, .app = {}, .local = *session.localLink};
+    addTerminal(event, session, false, session.inTerminal);
 }
 
 // The session has ended.
@@ -1092,14 +1151,15 @@ void SessionQueues::finish(const WorkPointer &work)
             m_summaries->consider(work->key, event);
         }
     }
-    if (m_summaries && session && !work->gone)
+    const bool isEnd = work->gone || work->isArchived;
+    if (m_summaries && session && !isEnd)
         m_summaries->considerProgress(work->key);
     // Only now: until it is safe, the cache is all that knows of this end.
-    if (work->gone && safe) {
+    if (isEnd && safe) {
         qCInfo(watcherLog).noquote()
             << event.sessionId.first(std::min<qsizetype>(event.sessionId.size(), 8))
-            << "has ended: its process is gone";
-        m_ends.insert(work->key, {event.time, work->gone});
+            << (work->gone ? "has ended: its process is gone" : "has ended: it was archived");
+        m_ends.insert(work->key, {event.time, work->gone, work->isArchived});
         forget(work->key);
     }
     if (!work->brokenOffAfter.isEmpty() && !safe && session) {

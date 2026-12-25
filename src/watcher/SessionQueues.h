@@ -74,6 +74,11 @@ public:
     void endSession(const QString &key, const ProcessIdentity &process, const QDateTime &at,
                     bool known);
 
+    // I archived the session at `at` in its agent, which has no event for that. Ends the session,
+    // unless it has gone on since. What still comes of its work then is dropped: only a new turn
+    // brings it back.
+    void endArchived(const QString &key, const QDateTime &at);
+
     // The turn that was open after the event `lastEventId` was broken off at `at`, which the agent
     // did not say. Nothing happens when the session has gone on since.
     void breakOffTurn(const QString &key, const QString &lastEventId, const QDateTime &at);
@@ -110,11 +115,13 @@ private:
         std::optional<ProcessIdentity> gone = std::nullopt; // from endSession()
         QString brokenOffAfter = {};                        // from breakOffTurn()
         QString approvedAfter = {};                         // from approvalGiven()
+        bool isArchived = false;                            // from endArchived()
     };
     // How a session ended, for what still comes from it.
     struct End {
         Time time{};
         std::optional<ProcessIdentity> gone; // ended by endSession()
+        bool isArchived = false;             // ended by endArchived()
     };
     // What an agent said of approvals beside its events (AgentEvent::isApprovalState).
     struct Approvals {
@@ -153,10 +160,13 @@ private:
     void addReplyQuestion(Event &event, const CachedSession &session, const QString &reply) const;
     void addAccount(AgentEvent &read, bool isOfHook) const;
     bool isAlreadyEnded(const AgentEvent &read) const;
+    bool isLeftOfArchived(const Event &event) const;
     void noteProcess(CachedSession &session, const AgentEvent &read);
     static void addTerminal(Event &event, const CachedSession &session, bool isInTerminal,
                             bool wasInTerminal);
     bool fillInEnd(Event &event, const ProcessIdentity &gone) const;
+    bool fillInArchive(Event &event) const;
+    static void fillInPlaces(Event &event, const CachedSession &session);
     bool fillInBreak(AgentEvent &read, const QString &after) const;
     bool fillInApproval(AgentEvent &read, const QString &after) const;
     void forget(const QString &key);
