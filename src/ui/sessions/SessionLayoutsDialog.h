@@ -30,7 +30,7 @@ public:
                          QWidget *parent);
 
     QString selected() const;
-    // In place of the question before a layout is deleted, for tests.
+    // In place of the question before a layout is deleted or reset, for tests.
     void setConfirm(std::function<bool(const QString &name)> confirm);
 
     // Opens it. Gives the ID of the selected one when it was made there, for the list that asked,
@@ -44,7 +44,11 @@ private:
     void editSelected();
     void duplicate();
     void remove();
+    void reset(); // a built-in one that was changed
     void makeDefault();
+    // Asks before deleting or resetting a layout, unless m_confirm answers.
+    bool confirm(const QString &title, const QString &question, const QString &effect,
+                 const QString &yes, const QString &name);
 
     const SessionLayout *current() const;
     int panelsWith(const QString &id) const; // with those that follow the default
@@ -57,6 +61,7 @@ private:
     QListWidget *m_list = nullptr;
     QAction *m_edit = nullptr;
     QAction *m_delete = nullptr;
+    QAction *m_reset = nullptr;
     QAction *m_makeDefault = nullptr;
     QLabel *m_use = nullptr;
     LayoutPreview *m_preview = nullptr;

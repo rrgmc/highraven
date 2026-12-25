@@ -81,11 +81,17 @@ SessionDelegate::SessionDelegate(const SessionRowModel &model, const SessionCont
         m_widest.reset();
         m_stripes.clear();
         m_lines.clear();
+        for (PillsStart &start : m_pillsStart)
+            start.isMeasured = false;
     });
     // A view can ask for a height while the rows change.
     const auto forgetLines = [this] { m_lines.clear(); };
     connect(&model, &RowModel::aboutToUpdate, this, forgetLines);
-    connect(&model, &SessionRowModel::lookChanged, this, forgetLines);
+    connect(&model, &SessionRowModel::lookChanged, this, [this, forgetLines] {
+        forgetLines();
+        for (PillsStart &start : m_pillsStart)
+            start = {};
+    });
     connect(&context, &SessionContext::clockTicked, this, forgetLines);
     connect(&context, &SessionContext::stateChanged, this, forgetLines);
     connect(&context, &SessionContext::looksChanged, this, [this] { m_widest.reset(); });
@@ -103,6 +109,48 @@ const SessionDelegate::Widest &SessionDelegate::widest(const RowLine &line,
                     })};
     }
     return *m_widest;
+}
+
+int SessionDelegate::widestStatus(bool isNarrow, const RowStyle &style) const
+{
+    constexpr int kAnyWidth = 100000;
+    const SessionLook &look = m_model.look();
+    const SymbolLook symbols{look.state, look.status};
+    const auto agent = isNarrow ? SessionParts::AgentState::Dot : SessionParts::AgentState::Badge;
+    const Time now = m_context.asOf();
+    const auto widthOf = [&](const Session &session) {
+        RowDrawing drawing;
+        RowLine line(drawing, style, 0, kAnyWidth, 0, style.lineHeight());
+        SessionParts::addStatus(line, session, now, agent, symbols, SessionParts::isBusy(session));
+        return kAnyWidth - line.room();
+    };
+    // What sessions have most often: at work, or stopped with a pull request.
+    int widest = 0;
+    using Kind = SessionStatus::Kind;
+    for (const Kind kind : {Kind::PullBlocked, Kind::ReadyToMerge, Kind::YourTurn, Kind::NotLanded,
+                            Kind::Merged, Kind::Waiting, Kind::Working}) {
+        Session usual;
+        usual.state = kind == Kind::Working ? SessionState::Working : SessionState::Idle;
+        usual.status.kind = kind;
+        widest = std::max(widest, widthOf(usual));
+    }
+    for (const SessionRow &row : m_model.rows()) {
+        if (row.session)
+            widest = std::max(widest, widthOf(row.session->session));
+    }
+    return widest;
+}
+
+int SessionDelegate::pillsStart(bool isNarrow, int room, const RowStyle &style) const
+{
+    PillsStart &start = m_pillsStart[isNarrow ? 1 : 0];
+    if (const QFont &font = style.font(Look::Small); start.font != font)
+        start = {font};
+    if (!start.isMeasured) {
+        start.width = std::max(start.width, widestStatus(isNarrow, style));
+        start.isMeasured = true;
+    }
+    return std::min(start.width, room / 2);
 }
 
 QColor SessionDelegate::tintOf(const SessionRow &row) const
@@ -300,6 +348,7 @@ void SessionDelegate::arrangeHead(RowLine line, std::optional<RowLine> second,
     const SessionParts::RepoLook repos(look);
     const bool isBelow = first == SessionLine::Kind::Status;
     const bool hasDetails = isNarrow && (isBelow || second); // on another line than the title
+    const bool isPillsLeft = look.pills == SessionLook::Pills::Left;
 
     if (look.lastActivity) {
         if (RowPart *age = line.column(texts::age(session.lastEventAt, now), Look::SmallDim,
@@ -366,24 +415,35 @@ void SessionDelegate::arrangeHead(RowLine line, std::optional<RowLine> second,
             meter->share = std::clamp(qreal(tokens.context) / qreal(tokens.window), 0.0, 1.0);
         }
     };
+    // The pills that follow the status start at one place in all rows.
+    const bool isAfterStatus = isBelow && isPillsLeft && width >= kTiny;
+    const int start = isAfterStatus ? pillsStart(isNarrow, line.room(), style) : 0;
+    std::vector<FieldPills::Column> pillColumns;
+    int besideTitle = 0; // the pills that follow the title
     if (!isNarrow) {
         // By the width and the whole list, never by this row, so that every row has the same
         // columns.
         const Widest &all = widest(line, style);
-        const int forRight = line.room() - (isBelow ? kStatusLetters : kTitleLetters) *
-                                               style.metrics(Look::Strong).averageCharWidth();
+        const int letters = (isBelow ? kStatusLetters : kTitleLetters) *
+                            style.metrics(Look::Strong).averageCharWidth();
+        const int forRight = line.room() - (isAfterStatus ? start : letters);
         columns.fitInto(forRight - FieldPills::width(all.fields) - RowLine::kGap,
                         all.isContextHigh);
         const int forFields = std::max(line.room() / 3, forRight - columns.width() - RowLine::kGap);
         numbers(line);
-        FieldPills::addInColumns(line, row.fields, FieldPills::fitted(line, all.fields, forFields),
-                                 m_context.looks());
+        pillColumns = FieldPills::fitted(line, all.fields, forFields);
+        if (!isPillsLeft)
+            FieldPills::addInColumns(line, row.fields, pillColumns, m_context.looks());
+        else if (!isBelow)
+            besideTitle =
+                std::min(FieldPills::width(line, row.fields, m_context.looks()), forFields);
     } else if (!hasDetails) {
         columns.fitInto(line.room() / 2, isHigh);
         numbers(line);
     }
 
     const SymbolLook symbols{look.state, look.status};
+    const int beforeStatus = line.room();
     if (width >= kTiny)
         SessionParts::addStatus(line, session, now,
                                 isNarrow ? SessionParts::AgentState::Dot
@@ -399,7 +459,15 @@ void SessionDelegate::arrangeHead(RowLine line, std::optional<RowLine> second,
             SessionParts::addAfterWork(line, session, now, SessionParts::AgentState::Dot);
     }
 
+    if (isAfterStatus)
+        line.skip(std::max(0, start - (beforeStatus - line.room())));
+    if (isAfterStatus && !isNarrow) {
+        FieldPills::addInColumns(line, row.fields, pillColumns, m_context.looks(), look.pills);
+    }
+
     RowLine titled = isBelow ? *second : line;
+    if (besideTitle > 0)
+        titled.reserve(besideTitle + RowLine::kGap);
     // The title gives way to what stands after it, as far as a third of the room.
     std::vector<SessionParts::Tag> tags = SessionParts::tagsOf(session);
     using Progress = SessionLook::Progress;
@@ -422,6 +490,11 @@ void SessionDelegate::arrangeHead(RowLine line, std::optional<RowLine> second,
                           ? SessionParts::pullsWidth(session, repos, now, style)
                           : 0;
     needed += pulls;
+    // Beside the pills, the room of what finds no place would be a hole: the title takes it.
+    while (besideTitle > 0 && !tags.empty() && titled.room() - needed < titled.room() / 3) {
+        needed -= titled.badgeWidth(tags.back().text) + RowLine::kGap;
+        tags.pop_back();
+    }
     const QString title = session.title.isEmpty() ? tr("(no title)") : session.title;
     if (RowPart *text =
             titled.text(title, Look::Strong, std::max(titled.room() / 3, titled.room() - needed)))
@@ -433,6 +506,10 @@ void SessionDelegate::arrangeHead(RowLine line, std::optional<RowLine> second,
         SessionParts::addTag(titled, tag);
     if (pulls > 0)
         SessionParts::addPulls(titled, session, repos, now);
+    if (besideTitle > 0) {
+        titled.reserve(-besideTitle - RowLine::kGap);
+        FieldPills::add(titled, row.fields, m_context.looks());
+    }
 
     if (hasDetails) {
         RowLine details = isBelow ? line : *second;
@@ -448,11 +525,21 @@ void SessionDelegate::arrangeHead(RowLine line, std::optional<RowLine> second,
             others += SessionParts::pullsWidth(session, repos, now, style);
         columns.fitInto(details.room() - others, isHigh);
         numbers(details);
+        // Those that start at one place come before what has another width in each row.
+        const int rest = others - FieldPills::width(details, row.fields, m_context.looks());
+        if (isAfterStatus) {
+            details.reserve(rest);
+            FieldPills::add(details, row.fields, m_context.looks());
+            details.reserve(-rest);
+            if (!row.fields.empty())
+                details.skip(RowLine::kGap / 2);
+        }
         if (showsCategory)
             SessionParts::addTag(details, SessionParts::categoryTag(session.category));
         if (sessionlines::hasPullsBeside(look))
             SessionParts::addPulls(details, session, repos, now);
-        FieldPills::add(details, row.fields, m_context.looks());
+        if (!isAfterStatus)
+            FieldPills::add(details, row.fields, m_context.looks());
     }
 }
 

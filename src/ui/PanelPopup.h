@@ -21,7 +21,8 @@ public:
     PanelPopup(const PanelType &type, QWidget *button);
 
     PanelWidget *panel() const { return m_panel; }
-    // As large as that, where the screen has the room.
+    // As large as that, where the screen has the room. At the top of the window while the button is
+    // hidden, as a menu can open it too.
     void openWith(QSize size);
 
 protected:

@@ -40,24 +40,6 @@ SessionLayoutsDialog::SessionLayoutsDialog(SessionLayouts &layouts, const QStrin
 {
     setObjectName(u"sessionLayoutsDialog"_s);
     setWindowTitle(tr("Session Layouts"));
-    m_confirm = [this](const QString &name) {
-        const int panels = panelsWith(this->selected());
-        QMessageBox box(QMessageBox::Warning, tr("Delete layout"),
-                        tr("Delete the layout \"%1\"? This cannot be undone.").arg(name),
-                        QMessageBox::Cancel, this);
-        if (panels > 0)
-            box.setInformativeText(
-                panels == 1
-                    ? tr("The panel that uses it follows the default layout then.")
-                    : tr("The %1 panels that use it follow the default layout then.").arg(panels));
-        box.setTextFormat(Qt::PlainText);
-        box.setObjectName(u"confirmDelete"_s);
-        const QPushButton *yes = box.addButton(tr("Delete"), QMessageBox::DestructiveRole);
-        box.setDefaultButton(QMessageBox::Cancel);
-        box.exec();
-        return box.clickedButton() == static_cast<const QAbstractButton *>(yes);
-    };
-
     m_list = new QListWidget(this);
     m_list->setObjectName(u"layoutList"_s);
     m_list->setAccessibleName(tr("Session layouts"));
@@ -114,6 +96,8 @@ QToolBar *SessionLayoutsDialog::makeCommands()
             tr("Make a new layout that starts as this one"), &SessionLayoutsDialog::duplicate);
     m_delete = command(icons::Icon::Delete, tr("Delete..."), u"deleteLayout"_s, {},
                        &SessionLayoutsDialog::remove);
+    m_reset = command(icons::Icon::Undo, tr("Reset..."), u"resetLayout"_s, {},
+                      &SessionLayoutsDialog::reset);
     bar->addSeparator();
     m_makeDefault =
         command(icons::Icon::Default, tr("Make Default"), u"makeDefaultLayout"_s,
@@ -142,7 +126,7 @@ void SessionLayoutsDialog::add()
 void SessionLayoutsDialog::editSelected()
 {
     const SessionLayout *layout = current();
-    if (!layout || layout->isBuiltIn)
+    if (!layout)
         return;
     const QString id = layout->id;
     SessionLayoutDialog dialog(*layout, m_looks, panelsWith(id), this);
@@ -172,10 +156,34 @@ void SessionLayoutsDialog::duplicate()
     showList(made);
 }
 
+bool SessionLayoutsDialog::confirm(const QString &title, const QString &question,
+                                   const QString &effect, const QString &yes, const QString &name)
+{
+    if (m_confirm)
+        return m_confirm(name);
+    QMessageBox box(QMessageBox::Warning, title, question, QMessageBox::Cancel, this);
+    box.setInformativeText(effect);
+    box.setTextFormat(Qt::PlainText);
+    box.setObjectName(u"confirmLayout"_s);
+    const QPushButton *button = box.addButton(yes, QMessageBox::DestructiveRole);
+    box.setDefaultButton(QMessageBox::Cancel);
+    box.exec();
+    return box.clickedButton() == static_cast<const QAbstractButton *>(button);
+}
+
 void SessionLayoutsDialog::remove()
 {
     const SessionLayout *layout = current();
-    if (!layout || layout->isBuiltIn || !m_confirm(layout->name))
+    if (!layout || layout->isBuiltIn)
+        return;
+    const int panels = panelsWith(layout->id);
+    if (!confirm(tr("Delete layout"),
+                 tr("Delete the layout \"%1\"? This cannot be undone.").arg(layout->name),
+                 panels == 0 ? QString()
+                 : panels == 1
+                     ? tr("The panel that uses it follows the default layout then.")
+                     : tr("The %1 panels that use it follow the default layout then.").arg(panels),
+                 tr("Delete"), layout->name))
         return;
     const int row = m_list->currentRow();
     SessionLayoutSet set = m_layouts.set();
@@ -183,6 +191,27 @@ void SessionLayoutsDialog::remove()
     m_layouts.change(set);
     const auto &left = m_layouts.set().layouts();
     showList(left[std::min(size_t(row), left.size() - 1)].id);
+}
+
+void SessionLayoutsDialog::reset()
+{
+    const SessionLayout *layout = current();
+    if (!layout || !layout->isChanged())
+        return;
+    const QString id = layout->id;
+    const int panels = panelsWith(id);
+    if (!confirm(
+            tr("Reset layout"),
+            tr("Reset the layout \"%1\" to how it came? This cannot be undone.").arg(layout->name),
+            panels == 0   ? QString()
+            : panels == 1 ? tr("The panel that uses it changes too.")
+                          : tr("The %1 panels that use it change too.").arg(panels),
+            tr("Reset"), layout->name))
+        return;
+    SessionLayoutSet set = m_layouts.set();
+    set.reset(id);
+    m_layouts.change(set);
+    showList(id);
 }
 
 void SessionLayoutsDialog::makeDefault()
@@ -241,12 +270,16 @@ void SessionLayoutsDialog::showSelected()
     QString use = panels == 0   ? tr("No panel uses this layout.")
                   : panels == 1 ? tr("1 panel uses this layout.")
                                 : tr("%1 panels use this layout.").arg(panels);
-    const QString builtIn = tr("It is built in. To change it, duplicate it.");
+    const bool isChanged = layout->isChanged();
     if (layout->isBuiltIn)
-        use += u' ' + builtIn;
+        use +=
+            u' ' + (isChanged ? tr("It is built in, and you changed it.") : tr("It is built in."));
     m_use->setText(use);
-    m_edit->setEnabled(!layout->isBuiltIn);
-    m_edit->setToolTip(layout->isBuiltIn ? builtIn : tr("Change its name and how sessions look"));
+    m_edit->setToolTip(layout->isBuiltIn ? tr("Change how sessions look")
+                                         : tr("Change its name and how sessions look"));
+    m_reset->setEnabled(isChanged);
+    m_reset->setToolTip(isChanged ? tr("Give it the choices again that it came with")
+                                  : tr("For a layout that is built in, once you changed it"));
     m_delete->setEnabled(!layout->isBuiltIn);
     m_delete->setToolTip(layout->isBuiltIn ? tr("A layout that is built in stays.")
                                            : tr("Panels that use it follow the default then."));

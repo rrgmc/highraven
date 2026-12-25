@@ -186,7 +186,7 @@ extension SessionLayout {
     func useText(_ uses: Int) -> String {
         if uses == 0 { return "No view uses this layout." }
         let text = "\(counted(uses, "view uses", "views use")) this layout."
-        return isBuiltIn || uses == 1 ? text : text + " A change shows in all of them."
+        return uses == 1 ? text : text + " A change shows in all of them."
     }
 
     /// Of the question before it is deleted.

@@ -141,7 +141,7 @@ class SessionRowTest {
                 "Project: example/docs", "Agent: Codex", "Machine: desk",
             )
         }
-        val alike = ListLook(SessionLook(project = Field.WhenDifferent, agent = Field.Hidden))
+        val alike = ListLook(SessionLook(project = Field.WhenDifferent, agent = Field.Hidden, machine = Field.Always))
         val text = said(sample("codex:docs"), alike)
         hasNot(text, "Project:", "Agent:")
         has(text, "Machine: desk")

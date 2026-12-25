@@ -356,9 +356,9 @@ private slots:
                        (hasMeter == context || (context && width < 600)) &&
                        shown.contains("25 min") == times && shown.contains(age) == times;
             };
-            useLook(live->data(), {});
+            useLook(live->data(), {.workingTime = true});
             QVERIFY(shows(true, true));
-            useLook(live->data(), {.context = SessionLook::Context::Hidden});
+            useLook(live->data(), {.context = SessionLook::Context::Hidden, .workingTime = true});
             QVERIFY(shows(false, true));
             useLook(live->data(), {.workingTime = false, .lastActivity = false});
             QVERIFY(shows(true, false));

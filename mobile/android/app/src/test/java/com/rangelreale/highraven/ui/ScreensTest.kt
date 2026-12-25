@@ -271,10 +271,12 @@ class ScreensTest {
             .assertIsDisplayed()
     }
 
+    private val everyPill = SessionLook(project = SessionLook.Field.Always, account = SessionLook.Field.Always, machine = SessionLook.Field.Always)
+
     @Test
     fun aRowHasAPillForEachFieldThatItsGroupsDoNotName() {
         val placed = session("""{"id": "claude:1", "title": "One", "project": "example/shop", "machine": "laptop", "account": "work"}""")
-        show { SessionRow(placed, SessionListSettings(group = listOf(GroupLevel.Machine)), Instant.EPOCH, {}) }
+        show { SessionRow(placed, ListLook(everyPill, group = listOf(GroupLevel.Machine)), Instant.EPOCH, {}) }
         fun pill(spoken: String) = compose.onNodeWithContentDescription(spoken, useUnmergedTree = true)
         pill("Project: example/shop").assertIsDisplayed()
         pill("Account: work").assertIsDisplayed()
@@ -284,7 +286,7 @@ class ScreensTest {
     @Test
     fun thePillsAreInTheOrderOfTheDesktop() {
         val placed = session("""{"id": "claude:1", "title": "One", "project": "a", "machine": "b", "account": "c"}""")
-        show { SessionRow(placed, SessionListSettings(group = emptyList()), Instant.EPOCH, {}) }
+        show { SessionRow(placed, ListLook(everyPill), Instant.EPOCH, {}) }
         val places = listOf("Project: a", "Account: c", "Machine: b").map {
             compose.onNodeWithContentDescription(it, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot.left
         }
@@ -297,7 +299,7 @@ class ScreensTest {
     @Test
     fun thePillsAreOnTheFirstLineOnlyWhereTheyFit() {
         var machine by mutableStateOf("laptop")
-        var look by mutableStateOf(SessionLook(state = SessionLook.Mark.Symbol))
+        var look by mutableStateOf(everyPill.copy(state = SessionLook.Mark.Symbol))
         show {
             SessionRow(
                 session("""{"id": "claude:1", "title": "One", "state": "working", "machine": "$machine", "account": "work"}"""),
@@ -309,7 +311,7 @@ class ScreensTest {
             return pill.bottom <= text("One").fetchSemanticsNode().boundsInRoot.top
         }
         assertTrue(isAboveTheTitle())
-        look = SessionLook()
+        look = everyPill
         assertTrue("beside a label too", isAboveTheTitle())
         machine = "a machine with quite a long name in the office"
         assertFalse(isAboveTheTitle())

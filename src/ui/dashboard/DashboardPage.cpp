@@ -9,6 +9,8 @@
 #include "ui/panels/PanelType.h"
 
 #include <QApplication>
+#include <QPaintEvent>
+#include <QPainter>
 #include <QVBoxLayout>
 
 #include <algorithm>
@@ -100,6 +102,19 @@ DashboardPage::~DashboardPage()
     disconnect(qApp, nullptr, this, nullptr);
     delete m_view;
     delete m_maximized.data();
+}
+
+void DashboardPage::setFrameColor(const QColor &color)
+{
+    m_frameColor = color;
+    m_view->setFrameColor(color);
+    update();
+}
+
+void DashboardPage::paintEvent(QPaintEvent *event)
+{
+    if (m_frameColor.isValid())
+        QPainter(this).fillRect(event->rect(), m_frameColor);
 }
 
 void DashboardPage::focusMovedTo(QWidget *widget)

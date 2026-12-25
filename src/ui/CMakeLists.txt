@@ -20,6 +20,7 @@ highraven_add_library(highraven_ui
     UiSettings.cpp UiSettings.h
     UpdateNotifier.cpp UpdateNotifier.h
     UsagePopup.cpp UsagePopup.h
+    WindowColor.cpp WindowColor.h
     WindowMenu.cpp WindowMenu.h
     dashboard/Dashboard.cpp dashboard/Dashboard.h
     dashboard/DashboardActions.cpp dashboard/DashboardActions.h

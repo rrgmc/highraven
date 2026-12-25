@@ -19,12 +19,14 @@ struct SessionLayout {
     QString id = {};
     QString name;
     SessionLook look = {};
-    bool isBuiltIn = false;  // cannot be changed, renamed or deleted
+    bool isBuiltIn = false;  // cannot be renamed or deleted
     QJsonObject stored = {}; // as it was read, with what a newer version put there
 
     // Its choices as they are saved. Two layouts that have the same ones look the same, also in a
     // newer version.
     QJsonObject choices() const;
+    // Whether it is a built-in one that no longer looks as it came.
+    bool isChanged() const;
 
     static SessionLayout fromJson(const QJsonObject &json);
     QJsonObject toJson() const;
@@ -54,16 +56,18 @@ public:
     // These give the ID of the new one. A name that is taken gets a number.
     QString add(const QString &name, const SessionLook &look);
     QString duplicate(const QString &id);
+    void setLook(const QString &id, const SessionLook &look);
+    void reset(const QString &id); // a built-in one, to how it came
     // These do nothing to a built-in one.
     void rename(const QString &id, const QString &name); // nor with an empty name
-    void setLook(const QString &id, const SessionLook &look);
-    void remove(const QString &id); // when it was the default, Full is that
+    void remove(const QString &id);                      // when it was the default, Full is that
     void setDefault(const QString &id);
 
     // The one that has this look, or a new one of that name. Gives its ID.
     QString withLook(const SessionLook &look, const QString &name);
     // Of an exported dashboard: gives the ID that the layout has here. It is added unless it is
-    // here already. Empty for one that cannot be read.
+    // here already. A built-in one that was changed on neither computer is the same, also when
+    // their versions differ in it. Empty for one that cannot be read.
     QString take(const QJsonObject &exported);
     static QJsonObject toExport(const SessionLayout &layout);
 
@@ -74,7 +78,7 @@ public:
     bool operator==(const SessionLayoutSet &) const = default;
 
 private:
-    SessionLayout *findForChange(const QString &id); // null for a built-in one too
+    SessionLayout *findForChange(const QString &id);
     QString insert(SessionLayout layout);
     // With a number when another than `id` has it.
     QString freeName(const QString &name, const QString &id) const;

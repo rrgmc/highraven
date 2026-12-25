@@ -1,0 +1,1 @@
+- A color chosen with a screen reader, for a category, a dashboard or a panel, is now taken.

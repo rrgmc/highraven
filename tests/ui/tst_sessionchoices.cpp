@@ -318,12 +318,12 @@ private slots:
             QString name;
         };
         for (const int width : {kWide, 590}) {
-            look({});
+            look(everyPart());
             QCOMPARE(pillsOf(parts(width)), all);
             for (const One &each :
                  {One{&SessionLook::project, "Project"}, One{&SessionLook::account, "Account"},
                   One{&SessionLook::agent, "Agent"}, One{&SessionLook::machine, "Machine"}}) {
-                SessionLook choice;
+                SessionLook choice = everyPart();
                 choice.*each.field = Field::Hidden;
                 look(choice);
                 QStringList others = all;
@@ -424,18 +424,18 @@ private slots:
         with(*two, 79);
         with(*three, 30);
         for (const int width : {kWide, kNarrow}) {
-            look({.context = Context::Number});
+            look({.context = Context::Number, .workingTime = true});
             QVERIFY(partOf(parts(width), "158k"));
             QCOMPARE(countOf(parts(width), RowPart::Kind::Meter), 0);
-            look({.context = Context::From80});
+            look({.context = Context::From80, .workingTime = true});
             QVERIFY(!partOf(parts(width), "158k"));
         }
         // With none, there is no column.
         const int without = partOf(parts(kWide), "25 min")->rect.left();
-        look({.context = Context::Hidden});
+        look({.context = Context::Hidden, .workingTime = true});
         QCOMPARE(partOf(parts(kWide), "25 min")->rect.left(), without);
 
-        look({.context = Context::From80});
+        look({.context = Context::From80, .workingTime = true});
         with(*two, 80);
         for (const int width : {kWide, kNarrow})
             QVERIFY(partOf(parts(width), "160k"));
@@ -452,25 +452,29 @@ private slots:
     void hiddenColumnsTakeNoRoom()
     {
         start({{"group", QJsonArray()}});
-        const auto lastOf = [this](const SessionLook &choice, RowPart::Kind kind) {
-            look(choice);
+        const auto with = [](const auto &change) {
+            SessionLook look = everyPart();
+            change(look);
+            return look;
+        };
+        const auto lastPill = [&](const auto &change) {
+            look(with(change));
             int right = 0;
             for (const RowPart &part : parts(kWide)) {
-                if (part.kind == kind)
+                if (part.kind == RowPart::Kind::Pill)
                     right = std::max(right, part.rect.right());
             }
             return right;
         };
-        const auto pill = RowPart::Kind::Pill;
-        const int full = lastOf({}, pill);
-        QVERIFY(lastOf({.context = Context::Number}, pill) > full);
-        QVERIFY(lastOf({.context = Context::Hidden}, pill) >
-                lastOf({.context = Context::Number}, pill));
-        QVERIFY(lastOf({.workingTime = false}, pill) > full);
-        QVERIFY(lastOf({.lastActivity = false}, pill) > full);
-        QVERIFY(lastOf({.machine = Field::Hidden}, pill) > 0);
-        const auto firstPill = [this](const SessionLook &choice) {
-            look(choice);
+        const int full = lastPill([](SessionLook &) {});
+        const int number = lastPill([](SessionLook &look) { look.context = Context::Number; });
+        QVERIFY(number > full);
+        QVERIFY(lastPill([](SessionLook &look) { look.context = Context::Hidden; }) > number);
+        QVERIFY(lastPill([](SessionLook &look) { look.workingTime = false; }) > full);
+        QVERIFY(lastPill([](SessionLook &look) { look.lastActivity = false; }) > full);
+        QVERIFY(lastPill([](SessionLook &look) { look.machine = Field::Hidden; }) > 0);
+        const auto firstPill = [&](Field machine) {
+            look(with([machine](SessionLook &look) { look.machine = machine; }));
             int left = kWide;
             for (const RowPart &part : parts(kWide)) {
                 if (part.kind == RowPart::Kind::Pill)
@@ -478,9 +482,8 @@ private slots:
             }
             return left;
         };
-        const int first = firstPill({});
-        QVERIFY(firstPill({.machine = Field::Icon}) > first);
-        QVERIFY(firstPill({.machine = Field::Hidden}) > firstPill({.machine = Field::Icon}));
+        QVERIFY(firstPill(Field::Icon) > firstPill(Field::Always));
+        QVERIFY(firstPill(Field::Hidden) > firstPill(Field::Icon));
     }
 
     void progress()

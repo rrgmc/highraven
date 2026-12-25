@@ -9,6 +9,7 @@ struct LayoutsPage: View {
     @State var opened: String?
     @State private var renaming: SessionLayout?
     @State var leaving: SessionLayout?
+    @State private var resetting: SessionLayout?
     @State private var newName = ""
 
     var body: some View {
@@ -43,6 +44,7 @@ struct LayoutsPage: View {
             Button("Cancel", role: .cancel) {}
         }
         .asksToDelete($leaving, desk)
+        .asksToReset($resetting, desk)
     }
 
     private func line(_ layout: SessionLayout) -> some View {
@@ -55,7 +57,10 @@ struct LayoutsPage: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(layout.name)
                     Text(
-                        joined(layout.purpose, uses == 0 ? "not used" : counted(uses, "view", "views")).capitalizedFirst
+                        joined(
+                            layout.purpose, uses == 0 ? "not used" : counted(uses, "view", "views"),
+                            desk.layouts.isChanged(layout.id) ? "changed" : nil
+                        ).capitalizedFirst
                     )
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
@@ -89,6 +94,8 @@ struct LayoutsPage: View {
                 renaming = layout
             }
             Button("Delete…", systemImage: "trash", role: .destructive) { leaving = layout }
+        } else if desk.layouts.isChanged(layout.id) {
+            Button("Reset…", systemImage: "arrow.uturn.backward") { resetting = layout }
         }
     }
 }
@@ -110,6 +117,23 @@ extension View {
             Button("Cancel", role: .cancel) {}
         } message: { layout in
             Text(layout.leavingText(desk.uses(of: layout.id), isDefault: desk.layouts.standard.id == layout.id))
+        }
+    }
+}
+
+extension View {
+    /// Before a built-in layout looks again as it came.
+    fileprivate func asksToReset(_ resetting: Binding<SessionLayout?>, _ desk: LayoutDesk) -> some View {
+        alert(
+            "Reset “\(resetting.wrappedValue?.name ?? "")”?",
+            isPresented: Binding(
+                get: { resetting.wrappedValue != nil }, set: { if !$0 { resetting.wrappedValue = nil } }),
+            presenting: resetting.wrappedValue
+        ) { layout in
+            Button("Reset", role: .destructive) { withAnimation { desk.reset(layout.id) } }
+            Button("Cancel", role: .cancel) {}
+        } message: { layout in
+            Text("It looks again as it came. This cannot be undone. " + layout.useText(desk.uses(of: layout.id)))
         }
     }
 }
@@ -140,6 +164,7 @@ struct LayoutPage: View {
     /// As it is typed. It counts at the end, as half a name can be that of another layout.
     @State private var name: String?
     @State private var leaving: SessionLayout?
+    @State private var resetting: SessionLayout?
     @FocusState private var isNaming: Bool
     @Environment(\.verticalSizeClass) private var heightClass
     @Environment(\.dynamicTypeSize) private var textSize
@@ -180,12 +205,12 @@ struct LayoutPage: View {
                         LayoutChoices(
                             look: Binding(get: { desk.layouts[id]?.look ?? layout.look }, set: { desk.setLook(id, $0) })
                         )
-                        .disabled(layout.isBuiltIn)
-                        if !layout.isBuiltIn { commands(layout) }
+                        commands(layout)
                     }
                 }
                 .navigationTitle(layout.name)
                 .asksToDelete($leaving, desk) { opened = nil }
+                .asksToReset($resetting, desk)
             }
         }
         // The name is at the top, and the preview keeps its height while it is typed.
@@ -206,9 +231,7 @@ struct LayoutPage: View {
         let use = layout.useText(desk.uses(of: id))
         if layout.isBuiltIn {
             Section {
-                Text(joined(layout.purpose.map { $0 + "." }, "It is built in. To change it, duplicate it.", by: " "))
-                duplicate
-                makeDefault
+                Text(joined(layout.purpose.map { $0 + "." }, "It is built in, so it keeps its name.", by: " "))
             } footer: {
                 Text(use)
             }
@@ -229,7 +252,11 @@ struct LayoutPage: View {
         Section {
             makeDefault
             duplicate
-            Button("Delete…", role: .destructive) { leaving = layout }
+            if !layout.isBuiltIn {
+                Button("Delete…", role: .destructive) { leaving = layout }
+            } else if desk.layouts.isChanged(layout.id) {
+                Button("Reset…", role: .destructive) { resetting = layout }
+            }
         }
     }
 

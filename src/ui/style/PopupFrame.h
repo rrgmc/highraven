@@ -18,6 +18,8 @@ protected:
     // Under the button, inside of its window where that is wide enough, and always on the screen.
     // Shows nothing.
     void placeUnder(const QWidget *button);
+    // For when there is no button in sight: in the middle of the top of `area`.
+    void placeAtTopOf(const QWidget *area);
 
     void paintEvent(QPaintEvent *event) override;
 };
