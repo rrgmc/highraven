@@ -416,6 +416,8 @@ What was known before stays on the screen meanwhile. Token trouble is in [`GET /
 
 One GraphQL query per token per tick, with up to 20 items as aliases and the values as variables: per pull request `state`, `mergedAt`, `isDraft`, `title`, `headRefName`, `headRefOid`, `reviewDecision`, `mergeable`, `mergeQueueEntry { position }` and the head commit's `statusCheckRollup` with its `contexts`. Of more than 100 checks it reads the first 100, and counts and judges the rest by the `state` and `totalCount` that GitHub gives for all. A `NOT_FOUND` or `FORBIDDEN` on an alias is "no access" for that item alone. Enterprise servers answer at `https://<host>/api/graphql`.
 
+**Only the newest run of a workflow counts.** GitHub lists the checks of every run on a commit, also of a failed one that a newer run replaced, such as after a label was added. Runs replace each other when their workflow, event, and branch or tag are the same (`checkSuite { branch workflowRun { runNumber event workflow } }`), so a tag's run and a branch's at one commit both count. A check without a run always counts: another app's, or one that the token may not read. Of more than 100 checks, the replaced ones past the first 100 still count.
+
 ### GitLab
 
 REST, at most 5 items and 40 requests per call, with the project's path as one escaped segment.
