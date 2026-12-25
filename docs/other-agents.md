@@ -163,7 +163,7 @@ Codex comes first, since it announces nearly everything and so shapes the adapte
 
 - **[Antigravity's status line](antigravity.md#the-status-line)** says when an approval is asked for and given. Tried on 2026-12-25 and not built. For Claude Code [its list of sessions](watcher.md#an-approval-that-was-given) says so.
 - **Codex's app-server** as a side source, only if approvals slip through. It sees only sessions on its shared daemon, and may change without notice.
-- **Starting a session over ACP.** Sessions started that way report every wait exactly. It is a feature of its own.
+- **Starting a session over ACP.** Sessions started that way report every wait exactly. It is a feature of its own. [running-sessions.md](running-sessions.md) has the research on it.
 
 ## Decided against
 
