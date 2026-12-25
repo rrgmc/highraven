@@ -1063,6 +1063,8 @@ struct Pictures {
         panel->setSettings({{"group", QJsonArray()}});
         testing::useLook(panels.data, {.summary = false});
         take(window, "sessions-second-status");
+        testing::useLook(panels.data, {.state = Mark::Symbol, .summary = false});
+        take(window, "sessions-second-status-state-symbols");
         testing::useLook(panels.data, {.title = SessionLook::Title::Below, .summary = false});
         take(window, "sessions-title-below");
         window.resize(560, 800);

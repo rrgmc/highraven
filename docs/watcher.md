@@ -137,6 +137,16 @@ How it looks:
 - The end is a `turn.end` with `cancelled` and the origin `text`. It has the time of that line, and the same ID for the same turn, so one that is sent again after a crash counts once. When the session goes on meanwhile, nothing is sent.
 - **Not known:** whether Claude Code reports the end of the subagents that such a break takes with it. If it does not, the session shows "Background" until the collector [drops them](protocol.md#background).
 
+### An approval that was given
+
+Claude Code's hooks say that an approval is asked for, and then nothing until the tool has ended. So a session would show "Needs input" for as long as an approved command runs. Its program lists what its sessions do, so the watcher asks that (`src/watcher/AnsweredApprovals`, [the list](claude-code.md#the-list-of-this-computers-sessions)):
+
+- **Only while an approval is open.** The first look is 0.3 s after it was asked for, and the next ones each after a tenth of the wait so far, between 1 s and 15 s. A look takes 0.07 s, and has a limit of 5 s. Sessions of one config folder share it.
+- **The list must have shown the session as `waiting`,** and then as `busy` twice, half a second apart: between two approvals it can be `busy` for a moment. A version that never says `waiting` changes nothing, and after a minute it is asked no more.
+- Then a `tool.end` without a tool goes out, for the subagent that asked if it was one, with the origin `protocol`. When the session has gone on meanwhile, nothing is sent.
+- **When it fails** three times in a row, that approval is left alone, and the end of its tool ends the wait as before. So it is for an approval that I gave before the first look.
+- Only for a config folder that [Claude Code may be run for](#accounts). Of the list, which has names and folders, nothing is kept or sent.
+
 ### What can block
 
 All of this runs in one thread, driven by its event loop. Finding repositories (2 s at most), asking git (2.5 s) and reading a transcript (5 s) run aside, on 8 threads. What is not back by then is left behind, and its event goes on without it, so something that hangs holds up its own session only.
