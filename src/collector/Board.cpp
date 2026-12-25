@@ -1991,7 +1991,11 @@ void Board::tick()
 std::chrono::milliseconds Board::tickInterval() const
 {
     const NoticeRules &notices = m_settings.notices;
-    std::chrono::milliseconds quarter = std::min(notices.after, notices.mayNeedInputAfter) / 4;
+    // The waits that come sooner have a time of their own: untilNextWait().
+    std::chrono::milliseconds quarter =
+        std::min({notices.afterFor(u"pr_blocked"), notices.afterFor(u"all_merged"),
+                  notices.mayNeedInputAfter}) /
+        4;
     // The end of the grace after work shows in time too.
     if (const auto grace = m_settings.rules.prAfterWork; grace > 0ms)
         quarter = std::min<std::chrono::milliseconds>(quarter, grace / 4);
@@ -2008,6 +2012,23 @@ std::optional<std::chrono::milliseconds> Board::untilNextGuess() const
             next = guess;
     }
     return isSet(next) ? std::optional(next - now()) : std::nullopt;
+}
+
+std::optional<std::chrono::milliseconds> Board::untilNextWait() const
+{
+    const Time time = now();
+    Time next{};
+    for (const auto &[id, member] : m_members) {
+        if (member.archived)
+            continue;
+        const QList<Wait> waits = untoldWaits(member, time);
+        for (const Wait &wait : waits) {
+            const Time due = wait.since + m_settings.notices.afterFor(wait.kind, wait.canWait);
+            if (due > time && (!isSet(next) || due < next))
+                next = due;
+        }
+    }
+    return isSet(next) ? std::optional(next - time) : std::nullopt;
 }
 
 // What the session waits for and was not told, in the kinds that are on. A wait counts as told when
@@ -2063,7 +2084,7 @@ void Board::tellWhatIsDue(Time now)
             continue;
         QList<Wait> due = untoldWaits(member, now);
         due.removeIf([&](const Wait &wait) {
-            return now - wait.since < m_settings.notices.afterFor(wait.kind);
+            return now - wait.since < m_settings.notices.afterFor(wait.kind, wait.canWait);
         });
         if (due.isEmpty())
             continue;
@@ -2152,11 +2173,13 @@ void Board::tellStatuses(Time now)
         const bool due = isDue(member, session, now);
         const std::optional<StatusNews> &news = member.standing->news;
         // What was so before its kind was on was seen, and must not come up all at once. Nor what
-        // its level silences, once that has ended.
+        // its level silences, once that has ended. Nor a merge from before the session's end, which
+        // its last question hid until then.
         const bool isOld =
             news &&
             (newKinds.contains(news->kind) ||
-             (!member.standing->isSettled && noticeWay(member, news->kind) == NoticeWay::Silent));
+             (!member.standing->isSettled && (noticeWay(member, news->kind) == NoticeWay::Silent ||
+                                              wasMergedBeforeItsEnd(session))));
         if (!isOld && (isOut || !due))
             continue;
         Store::Transaction transaction(m_store);

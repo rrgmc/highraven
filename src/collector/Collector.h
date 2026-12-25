@@ -103,7 +103,7 @@ private:
     void forgetStoredKey();
     void startClocks();
     void tick();
-    void awaitNextGuess();
+    void awaitNextMoment();
     void prune();
     void sendToPhone();
     void setPhone(const NtfyAddress &address);
@@ -157,7 +157,7 @@ private:
     std::unique_ptr<ReplacedPrimary> m_replaced; // a primary that took another's place
     qint64 m_sentToPhone = 0;                    // the last notice
     QTimer m_tick;
-    QTimer m_guess; // for the moment at which a silent tool counts as waiting
+    QTimer m_moment; // when a silent tool counts as waiting, or a wait is told
     QTimer m_prune;
 };
 

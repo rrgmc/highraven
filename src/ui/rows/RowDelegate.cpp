@@ -45,8 +45,9 @@ void RowDelegate::paint(QPainter *painter, const QStyleOptionViewItem &option,
 
     // Pale fills, so that the colours in the row stay readable on them.
     QColor fill = drawing.fill.isValid() ? drawing.fill
-                  : drawing.isHeading    ? colours::mix(base, text, 0.045)
-                                         : base;
+                  : drawing.isHeading
+                      ? colours::mix(base, text, rowcolours::headingShade(colours::isDark(palette)))
+                      : base;
     if (option.state & QStyle::State_Selected) {
         // Over what is there, so that a coloured group is still told by its colour.
         fill = colours::mix(drawing.fill.isValid() ? fill : base,

@@ -22,6 +22,8 @@ struct NamedKind {
 constexpr auto kGuess = "may_need_input"_L1;
 // Work often rests for a while before it goes on.
 constexpr auto kNotLandedAfter = std::chrono::minutes(30);
+// An agent often goes on by itself right after its turn.
+constexpr auto kSettled = std::chrono::seconds(15);
 
 constexpr NamedKind kKinds[] = {
     {"needs_input"_L1, &NoticeRules::needsInput},
@@ -43,6 +45,7 @@ struct NamedTime {
 
 constexpr NamedTime kTimes[] = {
     {"after"_L1, &NoticeRules::after},
+    {"can_wait_after"_L1, &NoticeRules::canWaitAfter},
     {"may_need_input_after"_L1, &NoticeRules::mayNeedInputAfter},
     {"away_after"_L1, &NoticeRules::awayAfter},
 };
@@ -72,11 +75,17 @@ bool NoticeRules::isOn(QStringView kind) const
     return known && this->*(known->value) && (kind != kGuess || needsInput);
 }
 
-std::chrono::milliseconds NoticeRules::afterFor(QStringView kind) const
+std::chrono::milliseconds NoticeRules::afterFor(QStringView kind, bool canWait) const
 {
+    if (kind == kGuess)
+        return mayNeedInputAfter;
     if (kind == "not_landed"_L1)
         return std::max<std::chrono::milliseconds>(after, kNotLandedAfter);
-    return kind == kGuess ? mayNeedInputAfter : after;
+    if (kind == "turn_finished"_L1 || kind == "pr_blocked"_L1)
+        return std::max<std::chrono::milliseconds>(after, kSettled);
+    if (canWait || kind == "ready_to_merge"_L1 || kind == "all_merged"_L1)
+        return std::max(after, canWaitAfter);
+    return after;
 }
 
 std::optional<NoticeRules> NoticeRules::fromJson(const QJsonValue &json, QString &error,
