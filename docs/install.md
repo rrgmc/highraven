@@ -340,7 +340,7 @@ On a computer without a display, or in a script, the commands do the same. `skil
 
 Codex keeps a list of its tasks only when that is turned on. With **Turn on the task list of Codex** ticked, **Install Hooks** does it, and later **Update Hooks**; on the command line it is `install --agent codex --task-list`. It counts for new sessions.
 
-**Antigravity** is there too, or `install --agent antigravity`. Its app and its command line share one file of hooks, so one step covers both. Restart the app after it. Use version 2.41.1 of the app, or 1.5.30 of `agy`, or a newer one: an older one may refuse its tools because of a hook. It does not say when it waits for an approval, so that shows as **May need you** once a tool has been silent for a while.
+**Antigravity** is there too, or `install --agent antigravity`. Its app and its command line share one file of hooks, so one step covers both. Restart the app after it. Use version 2.41.1 of the app, or 1.5.30 of `agy`, or a newer one: an older one may refuse its tools because of a hook. The command line says when it waits for an approval through its status line, which this sets up too, unless you have one of your own. The app does not say it, so there it shows as **May need you** once a tool has been silent for a while.
 
 ## Notifications
 

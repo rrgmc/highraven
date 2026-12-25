@@ -336,8 +336,13 @@ void WatcherCommandsTest::turnsOnTheTaskList()
 
 void WatcherCommandsTest::installsForAntigravity()
 {
-    const QString folder = at(u"antigravity home"_s);
+    const QString folder = at(u"antigravity home/config"_s);
     QVERIFY(QDir().mkpath(folder));
+    QVERIFY(QDir().mkpath(at(u"antigravity home/antigravity-cli"_s)));
+    const auto hasLine = [this] {
+        QFile file(at(u"antigravity home/antigravity-cli/settings.json"_s));
+        return file.open(QIODevice::ReadOnly) && file.readAll().contains("--status-line");
+    };
     const QString name = folder + u"/hooks.json"_s;
     const auto write = [&name](const QByteArray &text) {
         QFile file(name);
@@ -361,11 +366,13 @@ void WatcherCommandsTest::installsForAntigravity()
     QVERIFY2(said.code == 0, qPrintable(said.error));
     QVERIFY2(said.output.contains("Restart Antigravity"_L1), qPrintable(said.output));
     QVERIFY(text().contains("--agent antigravity"));
+    QVERIFY(hasLine());
     said = run({u"status"_s, u"--dir"_s, folder}); // it is known
     QVERIFY2(said.output.contains(": installed"_L1), qPrintable(said.output));
 
     QCOMPARE(run({u"uninstall"_s}).code, 0);
     QCOMPARE(text(), other);
+    QVERIFY(!hasLine());
 }
 
 void WatcherCommandsTest::installsNowhereElse()

@@ -85,7 +85,7 @@ Every agent stops at the first rung it has:
 | Rung | How | Example |
 |---|---|---|
 | 1 | a hook that announces the wait | Claude `PermissionRequest`, Gemini `ToolPermission`, Antigravity `ask_question`, Codex `request_user_input_async` |
-| 2 | the vendor's protocol, as a side source | Codex app-server `waitingOnApproval` |
+| 2 | the vendor's protocol, as a side source | Antigravity's status line, Codex app-server `waitingOnApproval` |
 | 3 | a hook before the tool and a timer, cancelled by the next event | `PreToolUse` with no `PostToolUse` after 20 s |
 | 4 | reading the last reply at the turn's end | "does this reply ask me something?" |
 | 5 | plain `finished` | |
@@ -95,7 +95,7 @@ Every agent stops at the first rung it has:
 | Claude Code | 1 | 1 |
 | Codex | 1, unless a model reviews | 1, and 4 on `last_assistant_message` |
 | Gemini CLI | 1 | 1 if `BeforeTool` fires for `ask_user`, else 4 |
-| Antigravity | 3 | 1 for `ask_question` and a plan to review, 4 on `Stop` `NO_TOOL_CALL`, else 5 |
+| Antigravity | 2 in the command line, 3 in the app | 1 for `ask_question` and a plan to review, 4 on `Stop` `NO_TOOL_CALL`, else 5 |
 | Cursor Agents Window | 5 | 5 |
 | Grok TUI | 1 if its `Notification` means a wait, else 5 | 5 |
 
@@ -161,7 +161,6 @@ Codex comes first, since it announces nearly everything and so shapes the adapte
 
 ## Later
 
-- **[Antigravity's status line](antigravity.md#the-status-line)** says when an approval is asked for and given. Tried on 2026-12-25 and not built. For Claude Code [its list of sessions](watcher.md#an-approval-that-was-given) says so.
 - **Codex's app-server** as a side source, only if approvals slip through. It sees only sessions on its shared daemon, and may change without notice.
 - **Starting a session over ACP.** Sessions started that way report every wait exactly. It is a feature of its own. [running-sessions.md](running-sessions.md) has the research on it.
 

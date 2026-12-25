@@ -1,6 +1,7 @@
 #include "watcher/AntigravityAdapter.h"
 
 #include "watcher/AntigravityHooks.h"
+#include "watcher/AntigravityStatusLine.h"
 #include "watcher/AntigravityTools.h"
 #include "watcher/AntigravityTranscript.h"
 #include "watcher/AntigravityUsage.h"
@@ -59,6 +60,29 @@ bool endsWithItsSessions(const QString &, const QString &parent)
     return !parent.isEmpty() && programName(parent) != "agy"_L1;
 }
 
+// What our status line hands over, whenever the command line's state changes. The hook itself takes
+// these two fields out of the many that the agent gives it (hook/HandOver.cpp).
+std::optional<AgentEvent> readStatusLine(const HandOver &handOver)
+{
+    AgentEvent read;
+    Event &event = read.event;
+    event.sessionId = handOver.input.value("conversationId"_L1).toString();
+    if (event.sessionId.isEmpty())
+        return std::nullopt;
+    const bool waits = handOver.input.value("toolConfirmationPending"_L1).toBool();
+    event.type = waits ? EventType::InputRequired : EventType::ToolEnd;
+    event.id = eventId(handOver, "event");
+    event.agent = handOver.agent;
+    event.nativeEvent = u"StatusLine"_s;
+    event.time = Time(std::chrono::milliseconds(handOver.at.toMSecsSinceEpoch()));
+    event.origin = EventOrigin::Protocol;
+    event.confidence = Confidence::Announced;
+    if (waits)
+        event.needs = Needs{.reason = u"approval"_s, .message = {}, .tool = {}, .subagentId = {}};
+    read.isApprovalState = true;
+    return read;
+}
+
 class AntigravityAgent : public Agent
 {
 public:
@@ -90,6 +114,18 @@ public:
     const TranscriptFormat &transcript() const override { return antigravityTranscript(); }
     QString projectOfWorktree(const QString &) const override { return {}; } // none was seen
     const HooksFormat &hooks() const override { return antigravityHooks(); }
+    bool isBesideOutdated(const QString &folder, const AgentHooks::Setup &setup) const override
+    {
+        return AntigravityStatusLine(folder, setup).isOutdated();
+    }
+    FileChange installBeside(const QString &folder, const AgentHooks::Setup &setup) const override
+    {
+        return AntigravityStatusLine(folder, setup).install();
+    }
+    FileChange uninstallBeside(const QString &folder, const AgentHooks::Setup &setup) const override
+    {
+        return AntigravityStatusLine(folder, setup).uninstall();
+    }
     HookFields hookFields() const override { return {"hookEventName"_L1, "conversationId"_L1}; }
     // One for the app and the command line, which cannot be moved.
     QStringList foldersIn(const QString &home) const override
@@ -144,6 +180,8 @@ std::optional<AgentEvent> readAntigravityEvent(const HandOver &handOver)
 {
     const QJsonObject &input = handOver.input;
     const QString hook = input.value("hookEventName"_L1).toString();
+    if (hook == "StatusLine"_L1)
+        return readStatusLine(handOver);
     const auto found = std::find_if(std::begin(kHooks), std::end(kHooks),
                                     [&hook](const HookName &known) { return known.name == hook; });
     const QString conversation = input.value("conversationId"_L1).toString();

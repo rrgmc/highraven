@@ -33,6 +33,10 @@ std::filesystem::path hookWatcherToStart(const std::filesystem::path &file);
 std::string handOverBody(const HookOptions &options, const std::string &id, std::int64_t at,
                          const std::vector<HookProcess> &ancestors, std::string_view input);
 
+// What Watcher needs of the input of Antigravity's status line, in the form of its hooks' input.
+// The rest, such as the account's email, stays here. Empty when no session is open.
+std::string statusLineInput(std::string_view input);
+
 // "2026-12-18T10:30:00.123456Z"
 std::string isoTime(std::int64_t microseconds);
 

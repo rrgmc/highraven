@@ -34,6 +34,8 @@ HookOptions HookOptions::parse(const std::vector<std::string> &arguments)
             value(); // a label, by an older Watcher: the collector names the accounts now
         } else if (arguments[i] == "--spool-first") {
             options.spoolFirst = true;
+        } else if (arguments[i] == "--status-line") {
+            options.statusLine = true;
         } else if (arguments[i] == "--hand-over-ms") {
             options.handOverMilliseconds = std::strtoll(value().c_str(), nullptr, 10);
         }

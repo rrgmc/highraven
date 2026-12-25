@@ -85,6 +85,7 @@ private slots:
     void sendsNothingToAStranger();
     void spoolsAnEndingFirst();
     void takesItBackWhenItArrived();
+    void aStatusLineIsNeverKept();
     void doesNothingWhilePaused();
     void aDamagedSettingPausesNothing();
     void skipsOurOwnSummaries();
@@ -266,6 +267,36 @@ void HookProcessTest::takesItBackWhenItArrived()
 }
 
 // Neither sent, with Watcher running, nor kept for later, and Watcher is not started.
+// It comes over and over, and its input has the account's email.
+void HookProcessTest::aStatusLineIsNeverKept()
+{
+    const QByteArray input =
+        R"({"email":"someone@example.com","conversation_id":"c1","tool_confirmation_pending":true})";
+    const QStringList options{QStringLiteral("--status-line"), QStringLiteral("--hand-over-ms"),
+                              QStringLiteral("10000")};
+    const HookCopy copy;
+    const ChildResult alone = runChild(command(copy, options, input));
+    QVERIFY(alone.succeeded());
+    QCOMPARE(alone.output, QByteArray());
+    QCOMPARE(copy.spoolFiles(), QStringList());
+    QVERIFY(!triedToStart(copy));
+
+    InstanceLock lock(copy.paths(), App::Watcher);
+    QCOMPARE(lock.take(), InstanceLock::Result::Taken);
+    RecordingSink sink;
+    Intake intake(copy.paths(), sink, {.spoolInterval = 1h});
+    sink.intake = &intake;
+    QString error;
+    QVERIFY(intake.start(&error));
+    const ChildResult result = runChild(command(copy, options, input));
+    QVERIFY(result.succeeded());
+    QCOMPARE(result.output, QByteArray());
+    QTRY_COMPARE(sink.events.size(), 1);
+    const QJsonObject state = sink.events.first().input;
+    QVERIFY(state[QStringLiteral("toolConfirmationPending")].toBool());
+    QVERIFY(!state.contains(QStringLiteral("email")));
+}
+
 void HookProcessTest::doesNothingWhilePaused()
 {
     const HookCopy copy;

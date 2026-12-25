@@ -13,7 +13,8 @@ std::optional<AgentEvent> readAgentEvent(const HandOver &handOver)
         return readSessionCommand(handOver);
     const Agent *agent = agentNamed(handOver.agent);
     auto read = agent ? agent->read(handOver) : std::nullopt;
-    if (read)
+    // What asks for that state may not be the process that runs the session.
+    if (read && !read->isApprovalState)
         read->process = agent->process(handOver);
     return read;
 }
