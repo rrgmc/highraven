@@ -678,7 +678,7 @@ A list of every change of state repeated three words and never said what happene
 - **A rest of 5 minutes or more** between two turns is a line of its own. A start, a resume and an end are lines too.
 - **A turn that began before the log** says that it worked, without a time. The oldest day that is loaded says nothing of how many turns it had while more of it can be loaded.
 
-The phones still show each change of state ([mobile.md](mobile.md)).
+The phones have the same turns ([mobile.md](mobile.md#a-session)), and the rules of all three are shared cases (`tests/cases/timeline.json`).
 
 When the current collector does not know the session, as with a notification from before a switch, the window says so and names the collector. It does not ask the others; another collector can be chosen by hand.
 

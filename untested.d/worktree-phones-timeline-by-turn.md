@@ -1,0 +1,2 @@
+- windows, linux: only macOS was built and tested. The one change in C++ is a test: look at `tst_viewcases`.
+- sanitizers: did not run. Nothing here uses another thread.

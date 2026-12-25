@@ -201,6 +201,9 @@ Their values were chosen on pictures of a busy day on a phone and a tablet, and 
 
 From the top: the state and its question in full, with the names of [its answers](protocol.md#questions), or [why its turn failed](protocol.md#why-a-turn-failed), as far as it is known, the summary, the progress that it reported, the repositories with their pull requests and checks, working time, tokens, and the timeline. A pull request or a failing check opens in the browser.
 
+- **The timeline** has [a row for each turn](design.md#the-timeline) under a strip of the day, as on the desktop. A tap on a turn opens it into its changes.
+  - **No tooltips on a phone,** so an open turn also has what the desktop says in them. A text under a turn takes up to three lines.
+  - **Show older** loads the next page. It can add only to the oldest turn, which then begins earlier.
 - **It follows the session** while it is open. One that ended or was archived stays, and says so. One that the collector does not know any more stays as it was last, with a line that says it.
 - **The address of a failing check** comes from GitHub or GitLab, and whoever sends a status to a commit can choose it. So it opens only when it is `https`, has a host, and has no user name or password in it: the same strict rule as for every web page here (`LinkKind.Check`, with its cases in `tests/cases/mobile/check_link.json`). Otherwise the check is a name without a link. The host can be any, since CI runs anywhere, and the desktop, which links to no check, is as it was.
 - **Open in Claude** uses only [`open.web`](design.md#opening-a-session-in-its-own-app), as the other two addresses are for computers. It names the account when the agent has several.
