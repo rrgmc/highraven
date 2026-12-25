@@ -275,9 +275,8 @@ void ViewCasesTest::readsTurns()
     for (const auto &cursor : opened)
         open.insert("turn:"_L1 + cursor.toString());
     QJsonArray rows;
-    for (const TimelineRow &row :
-         timelineRows(ActivityPage::fromJson(input).entries,
-                      input.value("is_complete"_L1).toBool(true), open))
+    for (const TimelineRow &row : timelineRows(ActivityPage::fromJson(input).entries,
+                                               input.value("is_complete"_L1).toBool(true), open))
         rows.append(told(row, now));
     COMPARE_WITH_CASE(rows);
 }
