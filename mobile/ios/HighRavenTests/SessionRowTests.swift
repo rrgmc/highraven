@@ -66,6 +66,23 @@ extension WindowTests {
             #expect(!(try await said("claude:search") { $0.status = .hidden }.contains("Beside that")))
         }
 
+        /// Which would else read as its status. Alone, its circle is enough. VoiceOver says a symbol as its
+        /// label, so the pictures are compared.
+        @Test func oneThatNeedsMeIsInWordsBesideATroubleThatIs() throws {
+            func picture(_ session: Session, _ state: SessionLook.Mark, _ status: SessionLook.Mark) throws -> Data {
+                let look = listLook { ($0.state, $0.status) = (state, status) }
+                let image = try #require(ImageRenderer(content: row(session, look)).uiImage)
+                return try #require(image.pngData())
+            }
+            var asks = try session("claude:search")
+            #expect(asks.status.kind == .needsYou)
+            asks.statusAfterWork = SessionStatus(.pullBlocked)
+            #expect(try picture(asks, .symbol, .label) == picture(asks, .label, .label))
+            #expect(try picture(asks, .symbol, .symbol) != picture(asks, .label, .label))
+            asks.statusAfterWork = nil
+            #expect(try picture(asks, .symbol, .label) != picture(asks, .label, .label))
+        }
+
         @Test func aPillIsThereAlwaysWhenItDiffersAsAnIconOrNever() async throws {
             for look: SessionLook.Field in [.always, .whenDifferent, .icon] {
                 let text = try await said("codex:docs") { ($0.project, $0.agent, $0.machine) = (look, look, look) }

@@ -786,8 +786,13 @@ void SessionParts::addStatus(RowLine &line, const Session &session, Time now, Ag
 {
     const QString toolTip = statusToolTip(session, now);
     const Symbol symbol = statusSymbol(session);
-    const bool saysMore = symbol != Symbol::Circle; // than the state, which then shows too
     using Mark = SessionLook::Mark;
+    // What needs me is in words beside a trouble that is, which would else read as the status.
+    const bool isAlsoInWords = session.status.kind == SessionStatus::Kind::NeedsYou &&
+                               session.statusAfterWork && look.state == Mark::Symbol &&
+                               look.status == Mark::Label;
+    // Than the state, which then shows too.
+    const bool saysMore = symbol != Symbol::Circle || isAlsoInWords;
     const bool hidesState = look.state == Mark::Hidden;
     const bool hidesStatus = look.status == Mark::Hidden;
     // One that says the same as the state shows as that, or in its place where the state is hidden.
@@ -807,8 +812,11 @@ void SessionParts::addStatus(RowLine &line, const Session &session, Time now, Ag
                                 ? (isBusy ? line.busy(reported, dotSize(look))
                                           : line.dot(reported, Symbol::Circle, dotSize(look)))
                             : isBusy ? line.busyBadge(texts::state(session), reported)
-                                     : line.badge(texts::state(session), reported))
+                                     : line.badge(texts::state(session), reported)) {
+            part->isGuess = isAlsoInWords && session.mayNeedInput() && !session.isLeftOut();
+            part->isOutline = part->isGuess;
             part->toolTip = toolTip;
+        }
     };
     const auto addOwn = [&] {
         if (saysMore ? hidesStatus : own == Mark::Hidden)
