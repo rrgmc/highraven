@@ -50,6 +50,7 @@
 #include "ui/dashboard/DashboardsDialog.h"
 #include "ui/dashboard/DetachedWindow.h"
 #include "ui/dashboard/PanelTypeList.h"
+#include "ui/data/TimelineModel.h"
 #include "ui/layout/DragMime.h"
 #include "ui/layout/LayoutView.h"
 #include "ui/layout/LockState.h"
@@ -682,6 +683,15 @@ struct Pictures {
             if (QLatin1String(id) == "checkout") {
                 details->resize(480, 760);
                 take(*details, "details-narrow");
+                details->resize(980, 700);
+                auto *turns = qobject_cast<TimelineModel *>(timeline->model());
+                for (int row = 0; row < turns->rowCount(); ++row) {
+                    if (turns->at(row)->canOpen()) {
+                        turns->setOpen(turns->index(row), true);
+                        break;
+                    }
+                }
+                take(*details, "details-turn-open");
             }
             details->close();
         }

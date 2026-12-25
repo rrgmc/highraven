@@ -15,6 +15,7 @@
 #include "ui/panels/SessionListPanel.h"
 #include "ui/rows/PartsWidget.h"
 #include "ui/rows/RowDelegate.h"
+#include "ui/rows/TimelineDelegate.h"
 #include "ui/sessions/SessionDetails.h"
 #include "ui/style/MessageView.h"
 
@@ -27,7 +28,6 @@
 #include <QMenuBar>
 #include <QMessageBox>
 #include <QPushButton>
-#include <QRegularExpression>
 #include <QScrollBar>
 #include <QSignalSpy>
 #include <QSplitter>
@@ -101,7 +101,7 @@ private slots:
         RowListView *list = this->list("activityList");
         QTRY_VERIFY(list->model()->rowCount() > 1);
         const int first = list->model()->rowCount();
-        QVERIFY(first <= ActivityModel::kPageSize + 3); // and the headings of the days
+        QVERIFY(first <= ActivityLoader::kPageSize + 3); // and the headings of the days
         QTRY_VERIFY_WITH_TIMEOUT(scrollToEnd(list), 15000);
         QVERIFY(list->model()->rowCount() > first);
 
@@ -251,7 +251,7 @@ private slots:
             for (const RowPart &part : drawing.parts)
                 texts << part.text;
         }
-        QVERIFY2(texts.contains("Merge?"), qPrintable(texts.join(u'|')));
+        QVERIFY2(texts.contains("Asked: Merge?"), qPrintable(texts.join(u'|')));
         details->close();
     }
 
@@ -479,7 +479,7 @@ private slots:
         for (const char *name : {"timeWorking", "timeWaiting", "timeIdle"})
             QVERIFY2(!text(name).isEmpty(), name);
         auto *timeline = details->findChild<RowListView *>("timeline");
-        QTRY_VERIFY(timeline->model()->rowCount() > 5);
+        QTRY_VERIFY(timeline->model()->rowCount() > 2);
 
         // Remote Control is off, and it says so instead of a button that does nothing.
         auto *open = details->findChild<QToolButton *>("openButton");
@@ -592,44 +592,115 @@ private slots:
         QTRY_VERIFY(!guard);
     }
 
-    // Each line has its dot, says how long a state lasted, and stays inside of the row.
+    // Whatever is in a row stays inside of it, at every width, and each turn has its dot.
     void timelineRows()
     {
         QVERIFY(live->connect());
         SessionDetails *details = live->windows.open("claude:checkout");
         const auto *view = details->findChild<RowListView *>("timeline");
-        QTRY_VERIFY(view->model()->rowCount() > 5);
-        const auto *model = qobject_cast<ActivityModel *>(view->model());
+        auto *model = qobject_cast<TimelineModel *>(view->model());
+        QTRY_VERIFY(model->loader().isComplete() && model->rowCount() > 2);
+        for (int row = model->rowCount() - 1; row >= 0; --row)
+            model->setOpen(model->index(row), true);
         const auto *delegate = qobject_cast<RowDelegate *>(view->itemDelegate());
         const RowStyle &style = delegate->styleOf(*view);
-        for (const int width : {60, 120, 200, 400, 900}) {
-            int states = 0;
+        for (const int width : {30, 60, 120, 200, 400, 900}) {
+            QSet<TimelineRow::Kind> kinds;
             for (int row = 0; row < model->rowCount(); ++row) {
-                const QModelIndex index = model->index(row, 0);
+                const QModelIndex index = model->index(row);
+                const TimelineRow *shown = model->at(index);
                 const RowDrawing drawing = delegate->arrange(index, width, width, style);
                 QCOMPARE(drawing.height, delegate->heightOf(index, width, style));
                 int dots = 0;
-                QStringList texts;
                 for (const RowPart &part : drawing.parts) {
-                    QVERIFY(part.rect.left() >= 0 && part.rect.right() < width);
+                    QVERIFY2(part.rect.left() >= 0 && part.rect.right() < width,
+                             qPrintable(part.text));
                     QVERIFY(part.rect.top() >= 0 && part.rect.bottom() < drawing.height);
-                    dots += part.kind == RowPart::Kind::Dot ? 1 : 0;
-                    if (part.kind == RowPart::Kind::Text)
-                        texts << part.text;
+                    dots += part.kind == RowPart::Kind::Dot || part.kind == RowPart::Kind::Busy;
                 }
-                if (width < 900)
-                    continue;
-                const ActivityRow *shown = model->at(index);
-                QCOMPARE(dots, shown->isDay() ? 0 : 1);
-                if (shown->isDay() || shown->entry.kind != ActivityKind::State)
-                    continue;
-                // The newest is the state that it is in, and lasts.
-                const QString last = texts.filter(QRegularExpression("^\\d+ (s|min|h)")).join(' ');
-                QCOMPARE(last.isEmpty(), states++ == 0);
-                QVERIFY(texts.filter("was ").isEmpty());
+                kinds.insert(shown->kind);
+                if (width == 900 && (shown->kind == TimelineRow::Kind::Turn ||
+                                     shown->kind == TimelineRow::Kind::Entry))
+                    QCOMPARE(dots, 1);
             }
-            QVERIFY(width < 900 || states > 2);
+            QVERIFY(kinds.contains(TimelineRow::Kind::Day));
+            QVERIFY(kinds.contains(TimelineRow::Kind::Turn));
+            QVERIFY(kinds.contains(TimelineRow::Kind::Entry));
         }
+        details->close();
+    }
+
+    // The strip of a day shows each spell in its color and in order, and cuts a long rest out.
+    void timelineStrip()
+    {
+        Script shop("strip");
+        const Time now = live->now();
+        live->board().apply({shop.turn(now - 60min), shop.ask(now - 50min, "Which?"),
+                             shop.tool(now - 49min), shop.turnEnd(now - 48min),
+                             shop.turn(now - 10min)});
+        QVERIFY(live->connect());
+        SessionDetails *details = live->windows.open(shop.key());
+        const auto *view = details->findChild<RowListView *>("timeline");
+        const auto *model = qobject_cast<TimelineModel *>(view->model());
+        QTRY_VERIFY(model->loader().isComplete() && model->rowCount() > 2);
+        if (model->at(0)->spells.size() < 5)
+            QSKIP("Midnight was in the last hour");
+        const auto *delegate = qobject_cast<RowDelegate *>(view->itemDelegate());
+        const RowDrawing drawing =
+            delegate->arrange(model->index(0), 700, 700, delegate->styleOf(*view));
+        std::vector<RowPart> spells;
+        for (const RowPart &part : drawing.parts) {
+            if (part.kind == RowPart::Kind::Segments)
+                spells.push_back(part);
+        }
+        QCOMPARE(spells.size(), size_t(4));
+        const QColor working = TimelineDelegate::colorOf(Spent::Working);
+        const QColor waiting = TimelineDelegate::colorOf(Spent::Waiting);
+        const QList<QColor> colors{working, waiting, working, working};
+        for (size_t i = 0; i < spells.size(); ++i) {
+            QCOMPARE(spells[i].segments.front().first, colors.at(qsizetype(i)));
+            QVERIFY(i == 0 || spells[i].rect.left() > spells[i - 1].rect.right());
+        }
+        QVERIFY(spells[0].rect.width() > 5 * spells[1].rect.width());
+        QVERIFY(spells[1].toolTip.startsWith("Waiting for you for 60 s, from "));
+        const auto rest =
+            std::ranges::find(drawing.parts, QStringLiteral("38 min"), &RowPart::text);
+        QVERIFY(rest != drawing.parts.end());
+        QVERIFY(rest->rect.left() > spells[2].rect.right());
+        QVERIFY(rest->rect.right() < spells[3].rect.left());
+        details->close();
+    }
+
+    // A click opens a turn into its entries, and the keys do too.
+    void timelineOpens()
+    {
+        QVERIFY(live->connect());
+        SessionDetails *details = live->windows.open("claude:checkout");
+        QVERIFY(waitForWindowExposed(details));
+        auto *view = details->findChild<RowListView *>("timeline");
+        const auto *model = qobject_cast<TimelineModel *>(view->model());
+        const auto turn = [model] {
+            for (int row = 0; row < model->rowCount(); ++row) {
+                if (model->at(row)->canOpen())
+                    return model->index(row);
+            }
+            return QModelIndex();
+        };
+        QTRY_VERIFY(turn().isValid());
+        const int before = model->rowCount();
+        view->scrollTo(turn());
+        const QRect place = view->visualRect(turn());
+        QTest::mouseClick(view->viewport(), Qt::LeftButton, Qt::NoModifier,
+                          place.topLeft() + QPoint(20, 10));
+        QVERIFY(model->at(turn())->isOpen);
+        QCOMPARE(model->rowCount(), before + int(model->at(turn())->turn.entries.size()));
+        QTest::keyClick(view, Qt::Key_Left);
+        QVERIFY(!model->at(turn())->isOpen);
+        QCOMPARE(model->rowCount(), before);
+        QTest::keyClick(view, Qt::Key_Right);
+        QVERIFY(model->at(turn())->isOpen);
+        QTest::keyClick(view, Qt::Key_Return);
+        QVERIFY(!model->at(turn())->isOpen);
         details->close();
     }
 

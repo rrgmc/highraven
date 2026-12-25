@@ -4,7 +4,6 @@
 #include "ui/data/Texts.h"
 
 #include <QHash>
-#include <QJsonDocument>
 
 #include <algorithm>
 #include <utility>
@@ -90,6 +89,14 @@ std::vector<ActivityRow> rowsOf(const QList<Activity> &entries, const std::vecto
     return rows;
 }
 
+QUrlQuery queryFor(ActivityModel::Shows shows)
+{
+    QUrlQuery query;
+    if (shows == ActivityModel::Shows::Notices)
+        query.addQueryItem(u"kind"_s, toText(ActivityKind::Notice));
+    return query;
+}
+
 } // namespace
 
 std::vector<ActivityRow> feedRows(const QList<Activity> &entries, ActivityModel::Shows shows)
@@ -98,146 +105,22 @@ std::vector<ActivityRow> feedRows(const QList<Activity> &entries, ActivityModel:
 }
 
 ActivityModel::ActivityModel(CollectorData &data, QObject *parent)
-    : ActivityModel(data, QString(), Shows::Everything, parent)
+    : ActivityModel(data, Shows::Everything, parent)
 {
 }
 
 ActivityModel::ActivityModel(CollectorData &data, Shows shows, QObject *parent)
-    : ActivityModel(data, QString(), shows, parent)
+    : RowModelOf(parent), m_shows(shows), m_loader(data, u"/activity"_s, queryFor(shows), this)
 {
-}
-
-ActivityModel::ActivityModel(CollectorData &data, const QString &session, QObject *parent)
-    : ActivityModel(data, session, Shows::Everything, parent)
-{
-}
-
-ActivityModel::ActivityModel(CollectorData &data, const QString &session, Shows shows,
-                             QObject *parent)
-    : RowModelOf(parent),
-      m_data(data),
-      m_session(session),
-      m_shows(shows),
-      m_refresher([this] { refresh(); }, this)
-{
-    connect(&data, &CollectorData::activityChanged, &m_refresher, &Refresher::ask);
-    connect(&data, &CollectorData::reloaded, this, [this] {
-        if (!m_data.isLoaded()) { // another collector, with a feed of its own
-            m_entries.clear();
-            m_more.clear();
-            m_days.clear();
-            m_logStart = kNoTime;
-            m_startIsCut = m_isLoaded = false;
-            m_error.clear();
-            show();
-        }
-        CollectorClient::cancel(std::exchange(m_reply, nullptr));
-        m_refresher.askNow();
+    connect(&m_loader, &ActivityLoader::entriesChanged, this,
+            [this] { setRows(feedRows(m_loader.entries(), m_shows)); });
+    connect(&m_loader, &ActivityLoader::changed, this, [this] {
+        emit changed();
+        // An old collector's page can be without a notice, and what comes after it is not.
+        if (m_shows == Shows::Notices && isLoaded() && rowCount() == 0)
+            m_loader.loadMore();
     });
-    m_refresher.ask();
-}
-
-ActivityModel::~ActivityModel()
-{
-    CollectorClient::cancel(m_reply);
-}
-
-void ActivityModel::setFilter(const SessionFilter &filter)
-{
-    if (filter == m_filter)
-        return;
-    m_filter = filter;
-    CollectorClient::cancel(std::exchange(m_reply, nullptr));
-    m_wantsMore = false;
-    // What the old one showed stays until the answer is here.
-    m_refresher.askNow();
-}
-
-void ActivityModel::ask(const QString &before, int limit)
-{
-    QUrlQuery query;
-    query.addQueryItem(u"limit"_s, QString::number(limit));
-    const auto add = [&query](const QString &key, const QString &value) {
-        query.addQueryItem(key, QString::fromLatin1(QUrl::toPercentEncoding(value)));
-    };
-    if (!before.isEmpty())
-        add(u"before"_s, before);
-    if (!m_filter.isEmpty()) {
-        add(u"filter"_s,
-            QString::fromUtf8(QJsonDocument(m_filter.toJson()).toJson(QJsonDocument::Compact)));
-    }
-    if (m_shows == Shows::Notices)
-        add(u"kind"_s, toText(ActivityKind::Notice));
-    const QString path =
-        m_session.isEmpty() ? u"/activity"_s : u"/sessions/%1/history"_s.arg(m_session);
-    m_reply = m_data.client().get(
-        path, query, this,
-        [this, isMore = !before.isEmpty()](const auto &answer) { take(answer, isMore); });
-}
-
-void ActivityModel::refresh()
-{
-    if (!m_data.isLive()) {
-        m_refresher.done(); // it is asked for again once there is a connection
-        return;
-    }
-    // Late events change what is there already, so everything down to here is asked for again.
-    ask({}, std::clamp(int(m_entries.size()), kPageSize, kMaxPageSize));
-}
-
-void ActivityModel::loadMore()
-{
-    if (m_reply || m_more.isEmpty() || !m_data.isLive())
-        return;
-    m_wantsMore = false;
-    ask(m_more, kPageSize);
-}
-
-void ActivityModel::take(const CollectorClient::Answer &answer, bool isMore)
-{
-    m_reply = nullptr;
-    m_error = answer.error;
-    if (answer.ok()) {
-        const SessionHistory history =
-            m_session.isEmpty() ? SessionHistory{ActivityPage::fromJson(answer.json), false, {}}
-                                : SessionHistory::fromJson(answer.json);
-        const ActivityPage &page = history.page;
-        if (isMore) {
-            m_entries += page.entries;
-            m_more = page.more;
-        } else {
-            // Keep what lies beyond the page, when it is known how the two go together.
-            QList<Activity> older;
-            if (!page.more.isEmpty() && !page.entries.isEmpty()) {
-                const auto last =
-                    std::ranges::find(m_entries, page.entries.last().cursor, &Activity::cursor);
-                if (last != m_entries.end())
-                    older = QList<Activity>(last + 1, m_entries.end());
-            }
-            m_entries = page.entries + older;
-            if (older.isEmpty())
-                m_more = page.more;
-        }
-        m_logStart = page.logStart;
-        m_startIsCut = history.startIsCut;
-        m_days = history.days;
-        m_isLoaded = true;
-        show();
-    }
-    emit changed();
-    if (!isMore)
-        m_refresher.done();
-    // An old collector's page can be without a notice, and what comes after it is not.
-    if (m_wantsMore || (m_shows == Shows::Notices && m_isLoaded && rowCount() == 0))
-        loadMore();
-}
-
-void ActivityModel::show()
-{
-    // A timeline has room for every entry.
-    setRows(m_session.isEmpty()
-                ? feedRows(m_entries, m_shows)
-                : rowsOf(m_entries, std::vector<Turn>(size_t(m_entries.size())), m_shows));
+    m_loader.start();
 }
 
 QVariant ActivityModel::data(const QModelIndex &index, int role) const
@@ -263,15 +146,13 @@ QVariant ActivityModel::data(const QModelIndex &index, int role) const
 
 bool ActivityModel::canFetchMore(const QModelIndex &parent) const
 {
-    return !parent.isValid() && !m_more.isEmpty() && !m_wantsMore && m_data.isLive();
+    return !parent.isValid() && m_loader.canLoadMore();
 }
 
 void ActivityModel::fetchMore(const QModelIndex &parent)
 {
-    if (!canFetchMore(parent))
-        return;
-    m_wantsMore = true;
-    loadMore();
+    if (canFetchMore(parent))
+        m_loader.loadMore();
 }
 
 } // namespace highraven

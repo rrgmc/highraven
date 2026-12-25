@@ -606,7 +606,7 @@ The layouts are in `ui/layouts.json`, one file for the program. Choices are save
 
 These lists have a line for everything that happened, so each line is quiet: pills and badges on all of them hid what they said.
 
-- **One line for a turn.** "Working" goes away once a later entry says what became of it: "Idle after 2 min", which is how long the session worked, without the time that it was possibly stuck. So "Working" stands only where the work goes on. The [timeline](#session-details) has every entry.
+- **One line for a turn.** "Working" goes away once a later entry says what became of it: "Idle after 2 min", which is how long the session worked, without the time that it was possibly stuck. So "Working" stands only where the work goes on. The [timeline](#the-timeline) has every entry.
 - **The collector sends every change**, and the UI folds them. An entry ends a spell of work only when it says itself that the session was working, so a filter or a page that leaves some out never joins two turns. The time is missing while the start of the turn is on a page that is not loaded yet.
 - **The state** is a dot in its color and a dim text at the right. Only what asks for me is in a badge: needs input, an error, possibly stuck, and among the notifications a failed check and a pull request that is blocked or ready to merge.
 - **The project** is a dim text in a column, without its owner. The machine and the account are in the title's tooltip, and have a column when the panel's settings say so (**Show the machine**, **Show the account**; the digest behind Hours has no account).
@@ -642,12 +642,26 @@ A double click on a session opens its **details window**: the timeline, the list
 
 - **The header** has the title, the status with its reason, the state and since when, the category, the project, machine and account as pills, and the commands: open it, set its category, set its [level of attention, its note and its switches](#setting-a-session-aside), [set it aside](#setting-a-session-aside), archive it. The level and the switches show in words in a line of their own, and the whole note is among the facts at the end.
 - **Under it** are cards on the left, and the timeline on the right. A section with nothing to say is left out. In a narrow window the timeline goes below.
-- **The timeline** is newest first, with a dot in the state's color for each change and how long that state lasted. An outlined dot is a guess, or something that changed no state, such as a notice. It leaves out what the state was before, which the line below says; that stays in the tooltip.
+- **The timeline** is newest first, by day and by turn ([below](#the-timeline)).
 - **The progress** is all that the session [reported last](protocol.md#progress): a bar, the count, the time left, the goal, what it works on, what comes next and its checklist, with how old it is, whether it was asked something else since, and when the next report is due.
 - **The tasks** are those that the agent lists itself, as they stand: a tick for each that is done, a dot in the color of "working" for the step in progress, which [fades down and up](#a-sessions-line) while the session works, with how long it goes on, a red cross for one that failed, and a ring for what is still to do. Under them is how long ago the agent last changed the list, "Updated 3 h ago", with the moment in the tooltip. A list that [may be out of date](protocol.md#how-old-a-list-of-tasks-is) is grayed, ticks and dots too, and the line under it says why: "Out of date? It was not updated after the context was compacted at 14:02. Updated 3 h ago." It stays so for a session that ended.
 - **Cannot be read** names what the agent writes in another way than the watcher knows ([watcher.md](watcher.md#when-a-format-changes)), such as "the task list". What is missing then is explained, and not just gone.
 
 For a guessed wait it says what the guess is made from: "PreToolUse run_command at 14:02, and nothing after it for 20 s". The names are the agent's own, and only shown. **Not reported** lists what the agent's [capabilities](protocol.md#capabilities) lack. Neither is there for an agent that never said them, which counts as reporting everything.
+
+#### The timeline
+
+A list of every change of state repeated three words and never said what happened, so the timeline has a row for each turn.
+
+- **A turn** goes from a prompt of mine until the session rests, or until my next prompt. So the answer to an approval belongs to the turn, and the answer to a question that ended a turn begins the next one. When the agent goes on by itself after a rest, that is a turn too.
+- **Its row** says how long it worked, and at the right how long it waited for me. One that goes on says what it does now and for how long. The time that it was possibly stuck, or waited only on CI, is in neither.
+- **Under it is what happened:** the newest summary, why it failed, the steps it finished, its pull requests and tags, what it asked, the notices that say more than the turn does, and that the context was compacted. The same line twice is one with a count. There are 6 lines at most; the last one then says how many are left, and has them in its tooltip.
+- **A click opens a turn** and shows each change of state with its time and how long it lasted, and each of those things, oldest first. The right and left keys and Return do it too. An outlined dot there is a guess, or something that changed no state.
+- **Each day has a strip** under its heading: when the session worked, waited for me and was idle, from its first work of the day to its last. A rest of 5 minutes or more is cut out, and only its length stands there, or a gap where there is no room for that. The colors are explained above the newest day.
+- **A rest of 5 minutes or more** between two turns is a line of its own. A start, a resume and an end are lines too.
+- **A turn that began before the log** says that it worked, without a time. The oldest day that is loaded says nothing of how many turns it had while more of it can be loaded.
+
+The phones still show each change of state ([mobile.md](mobile.md)).
 
 When the current collector does not know the session, as with a notification from before a switch, the window says so and names the collector. It does not ask the others; another collector can be chosen by hand.
 

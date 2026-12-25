@@ -1,0 +1,3 @@
+- windows: only macOS was built and tested. The code has no part of its own for Windows; look at `tst_sessionturns`, `tst_sessiontimeline`, `tst_collectordata` and `tst_sessionwindows`.
+- linux: look at the same tests.
+- sanitizers: did not run. Nothing here uses another thread.
