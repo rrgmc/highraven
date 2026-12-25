@@ -1,0 +1,1 @@
+- A failed CI run on GitHub no longer counts once a newer run of the same workflow replaced it on the same commit. Before, the chart of the checks stayed partly red, and the pull request showed as blocked, although the newer run had passed.
