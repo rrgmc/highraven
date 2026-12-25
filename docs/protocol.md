@@ -215,7 +215,7 @@ A finished turn says little by itself: the work can be merged, stuck on a confli
 | `ready_to_merge` | the checks of an open one passed, it can be merged, and no review is missing |
 | `your_turn` | an open one is a draft (`draft`) or has no check that passed (`open`). The UI says "Draft PR" and "PR has no checks", and "Draft or no checks" of a group or a filter: how it stands, not that I have to do something now |
 | `waiting` | all that is open is in the merge queue (`queue`), runs checks or has none yet within two minutes of its head commit (`checks`), lacks a review (`review`), or the forge has not worked out yet whether it can be merged (`forge`). Also a turn that ended waiting on CI |
-| `not_landed` | none is open, and a branch that the session works on has a commit that no pull request has: `no_pr`, or `not_pushed` |
+| `not_landed` | none is open, and a branch that the session works on has a commit that no pull request has: `no_pr`, or `not_pushed`. Only [30 minutes after the session stopped](#at-work-and-a-second-status), or once it ended |
 | `merged` | at least one is merged, none is open, and every linked one is known. Also after the session ended. With the switch [Ongoing](collector.md#ongoing) only until my next prompt |
 | `idle`, `ended` | nothing of this: `ended` for an ended session, else `idle`. A finished turn (`ready`) asked nothing, so it is `idle` too |
 | `unknown` | the state is `unknown` |
@@ -238,6 +238,7 @@ A session is **at work** while its state is `working`, or `background` with a su
 - **While it is at work, a trouble of its pull requests is a second status,** `status_after_work`, beside the status, which says what the session does. A trouble is `pr_blocked`, `ready_to_merge`, `your_turn` or `not_landed`. The second one does not depend on me.
 - **Beside `needs_you` and `set_aside`** the second status is there too, so both show.
 - **When the session stops and leaves the trouble, it is the status a minute later** (`pr_after_work` in the [rules](collector.md#clocks), `0` for none), from the start of the state that ended the work. Until then the status is `idle`, with the trouble beside it. The agent often goes on within the minute by itself.
+- **`not_landed` waits for 30 minutes,** whatever `pr_after_work` is, and the status is `idle` until then, with nothing beside it. A session commits as it goes and opens the pull request at the end, so a branch without one is most often work under way. The repository's chip says "not pushed" all the time.
 - A trouble that comes up long after the session stopped is the status at once. An ended session has no grace.
 - With only a CI wait that it armed, a blocked pull request makes the status `waiting` (`checks`) with the trouble beside it, until the poll that [ends the wait](#waiting-on-ci). A merge that it armed shows no trouble: the forge merges it, and the session waits for that.
 - **On the wire:** `"status_after_work": {"kind", "reason", "pull", "branch"}` beside `status`, left out when there is none. An older UI ignores it and shows what the session does. An older collector sends the trouble as the status, as before, and no second one.

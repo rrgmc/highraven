@@ -235,6 +235,16 @@ private slots:
         QCOMPARE(partsOf(drawing, RowPart::Kind::Badge).at(1).toolTip.left(21),
                  QStringLiteral("A check of #7 failed."));
 
+        // A branch without a pull request rests for longer.
+        const SessionStatus failed = *session.statusAfterWork;
+        session.statusAfterWork = SessionStatus{Kind::NotLanded, Reason::NotPushed, {}, "cart"};
+        QCOMPARE(
+            partsOf(arranged(), RowPart::Kind::Badge).at(1).toolTip,
+            QStringLiteral("cart has work that is not pushed. The session is still at work and "
+                           "may see to it. If it is still there 30 minutes after the session "
+                           "stops, it becomes the session's status."));
+        session.statusAfterWork = failed;
+
         // In a narrow panel it is a ring beside the state's dot.
         drawing = arranged(500);
         const std::vector<RowPart> dots = partsOf(drawing, RowPart::Kind::Dot);

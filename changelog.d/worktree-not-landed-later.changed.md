@@ -1,0 +1,1 @@
+- A session that stops with work on a branch without a pull request now shows "Idle" for the first 30 minutes, and "Not landed" only after that. A session that ended shows "Not landed" at once, as before. The notification for it still comes 30 minutes after the stop.

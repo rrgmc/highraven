@@ -173,6 +173,11 @@ import Testing
         )
         let draft = SessionStatus(.yourTurn, .draft, pull: "https://github.com/a/b/pull/4")
         #expect(draft.afterWorkText(beside: SessionStatus(.working)) == "#4 is a draft.")
+        let branch = SessionStatus(.notLanded, .notPushed, branch: "cart")
+        #expect(
+            branch.afterWorkText(beside: SessionStatus(.working))
+                == "cart has work that is not pushed. If it is still there 30 minutes after the session stops, it becomes the session’s status."
+        )
         #expect(SessionStatus(.idle).afterWorkText(beside: SessionStatus(.working)) == nil)
     }
 

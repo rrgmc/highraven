@@ -25,6 +25,7 @@ private slots:
     void tellsOfAFailureOnlyOnce();
     void tellsThatItIsReady();
     void tellsOfWorkWithoutAPull();
+    void tellsOfWorkLeftByAnEndedSession();
     void isSilentAtAFirstSight();
     void isSilentAfterAnUpgrade();
     void repeatsNothingAfterARestart();
@@ -331,10 +332,35 @@ void StatusNewsTest::tellsOfWorkWithoutAPull()
     QCOMPARE(kinds(), QStringList()); // the branch is as it was made
     m_rig->work(s, {ForgeRig::repo(kShop, u"new"_s, kNextSha)});
     end(s);
+    // It rests for 30 minutes first, and is told of as soon as it is the status.
     pass(29min);
     QCOMPARE(kinds(), QStringList());
-    QCOMPARE(m_rig->board->session(s.key()).status.kind, SessionStatus::Kind::NotLanded);
+    QCOMPARE(m_rig->board->session(s.key()).status.kind, SessionStatus::Kind::Idle);
     pass(3min);
+    QCOMPARE(m_rig->board->session(s.key()).status.kind, SessionStatus::Kind::NotLanded);
+    QCOMPARE(kinds(), QStringList{u"not_landed"_s});
+    m_rig->reopen();
+    pass(35min);
+    QCOMPARE(kinds(), QStringList{u"not_landed"_s});
+}
+
+// The status is there at once, as nothing goes on with the work, and the notice 30 minutes later.
+void StatusNewsTest::tellsOfWorkLeftByAnEndedSession()
+{
+    m_rig->notices.notLanded = true;
+    m_rig->reopen();
+    m_rig->board->tick(); // what is there when the kind is turned on is not told
+    Script s(u"s1"_s);
+    m_rig->shop().commits[kNextSha] = {FakeGitHub::passed(u"test"_s)};
+    m_rig->work(s, {ForgeRig::repo(kShop, u"new"_s, kMainSha)});
+    m_rig->work(s, {ForgeRig::repo(kShop, u"new"_s, kNextSha)});
+    end(s);
+    m_rig->board->apply({s.end(m_rig->board.time())});
+    pass(2min);
+    QCOMPARE(m_rig->board->session(s.key()).status.kind, SessionStatus::Kind::NotLanded);
+    pass(25min);
+    QCOMPARE(kinds(), QStringList());
+    pass(8min);
     QCOMPARE(kinds(), QStringList{u"not_landed"_s});
 }
 

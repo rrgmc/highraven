@@ -337,20 +337,23 @@ void SessionStatusTest::waitsBesideTheWork()
     QCOMPARE(besideAQuestion.afterWork.has_value(), isTrouble);
 
     // Stopped: the trouble waits for a minute, then it is the status. It never depends on me.
+    // A branch without a pull request waits for longer, and nothing is said of it meanwhile.
+    const bool isBranch = kind == Kind::NotLanded;
+    const std::chrono::milliseconds wait = isBranch ? kNotLandedAfter : 1min;
     Session stops = base;
     stops.stateSince = kPrompt;
-    const SessionStatuses inGrace = statusesOf(stops, kPrompt + 59s, 1min);
-    const SessionStatuses after = statusesOf(stops, kPrompt + 1min, 1min);
+    const SessionStatuses inGrace = statusesOf(stops, kPrompt + wait - 1s, 1min);
+    const SessionStatuses after = statusesOf(stops, kPrompt + wait, 1min);
     QCOMPARE(after.status.kind, kind);
     QVERIFY(!after.afterWork);
     QCOMPARE(inGrace.status.kind, isTrouble ? Kind::Idle : kind);
-    QCOMPARE(inGrace.afterWork.has_value(), isTrouble);
+    QCOMPARE(inGrace.afterWork.has_value(), isTrouble && !isBranch);
     stops.status = after.status;
     QVERIFY(!dependsOnMe(stops));
     stops.status = inGrace.status;
     QVERIFY(!dependsOnMe(stops));
-    // With no grace it is the status at once, as before M20.
-    QCOMPARE(statusesOf(stops, kPrompt, 0ms).status.kind, kind);
+    // With no grace it is the status at once, as before M20. The setting is not for a branch.
+    QCOMPARE(statusesOf(stops, kPrompt, 0ms).status.kind, isBranch ? Kind::Idle : kind);
     QCOMPARE(statusOf(stops).kind, kind);
 
     // An ended session has no grace.
