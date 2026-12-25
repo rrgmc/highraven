@@ -111,7 +111,7 @@ private fun jsonOf(categories: Categories) = buildJsonObject {
             buildJsonObject {
                 say("id", it.id)
                 say("name", it.name)
-                say("colour", it.colour)
+                say("colour", it.color)
             }
         },
     )

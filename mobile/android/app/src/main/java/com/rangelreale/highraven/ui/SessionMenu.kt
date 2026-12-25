@@ -450,10 +450,10 @@ private fun CategoryChoices(session: Session, board: BoardState, isEnabled: Bool
     )
     Column(Modifier.selectableGroup()) {
         @Composable
-        fun choice(category: Long?, text: String, more: String? = null, colour: String = "") =
-            Choice(text, more, chosen == category, isEnabled, { colourFrom(colour)?.let { Dot(it) } }) { onChoose(SessionChange.SetCategory(category)) }
+        fun choice(category: Long?, text: String, more: String? = null, color: String = "") =
+            Choice(text, more, chosen == category, isEnabled, { colorFrom(color)?.let { Dot(it) } }) { onChoose(SessionChange.SetCategory(category)) }
 
-        for (category in categories.categories) choice(category.id, category.name, colour = category.colour)
+        for (category in categories.categories) choice(category.id, category.name, color = category.color)
         choice(0, Texts.UNCATEGORIZED)
         HorizontalDivider(Modifier.padding(horizontal = 24.dp, vertical = 4.dp), color = MaterialTheme.colorScheme.outlineVariant)
         val default = categories.nameOf(categories.projects[session.project] ?: 0)

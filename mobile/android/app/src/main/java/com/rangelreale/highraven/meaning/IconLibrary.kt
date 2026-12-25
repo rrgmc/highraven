@@ -8,7 +8,7 @@ class LibraryIcon(
     val id: String,
     val title: String,
     /** A logo's, as "rrggbb"; empty for a line icon. */
-    val colour: String,
+    val color: String,
     val keywords: String,
     /** How [fill] is filled. */
     val isEvenOdd: Boolean,

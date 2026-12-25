@@ -47,8 +47,8 @@ internal fun iconLibrary(isNeeded: Boolean = true): IconLibrary? {
 }
 
 /** A line icon takes the [ink], and so does a logo that would hardly show on the [ground]. */
-internal fun colourOf(icon: LibraryIcon, ink: Color, ground: Color): Color {
-    val own = colourFrom("#${icon.colour}") ?: return ink
+internal fun colorOf(icon: LibraryIcon, ink: Color, ground: Color): Color {
+    val own = colorFrom("#${icon.color}") ?: return ink
     return if (contrast(own, ground) >= LEAST_CONTRAST) own else ink
 }
 
@@ -62,13 +62,13 @@ private const val LEAST_CONTRAST = 1.8f
 
 /** Says nothing by itself: what it stands for is always beside it, or spoken by what holds it. */
 @Composable
-internal fun PillIcon(icon: LibraryIcon, colour: Color, modifier: Modifier = Modifier) {
+internal fun PillIcon(icon: LibraryIcon, color: Color, modifier: Modifier = Modifier) {
     val fill = remember(icon) { pathOf(icon.fill).apply { if (icon.isEvenOdd) fillType = PathFillType.EvenOdd } }
     val lines = remember(icon) { pathOf(icon.lines) }
     Canvas(modifier) {
         scale(size.minDimension / BOX, Offset.Zero) {
-            drawPath(fill, colour)
-            drawPath(lines, colour, style = Stroke(2f, cap = StrokeCap.Round, join = StrokeJoin.Round))
+            drawPath(fill, color)
+            drawPath(lines, color, style = Stroke(2f, cap = StrokeCap.Round, join = StrokeJoin.Round))
         }
     }
 }
