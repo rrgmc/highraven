@@ -272,7 +272,7 @@ A session can end its turn with a question and still have work that goes on, suc
 
 - **A question can wait when its agent does not say that it stops for it.** Claude Code's app says so with [`blocked`](claude-code.md#questions-at-the-end-of-a-turn), and a question that was only read from the reply never does. Any other question cannot wait, such as one for an approval. The watcher sends `can_wait`; one from before it sends none, and its questions never wait.
 - **A `turn.end` with such a question makes the session `background`** while subagents run, CI is awaited or the event has `background`. The session keeps `needs`, so the question is there to see. With nothing left to do it is `needs_input` at once.
-- **When that work is over, the session is `needs_input`,** from then on, and notifies as any other. Usually the agent goes on by itself before, and may ask again.
+- **When that work is over, the session is `needs_input`,** from then on, and notifies [after a minute](collector.md#how-long-a-wait-is-left-alone). Usually the agent goes on by itself before, and may ask again.
 - **After 20 min of silence it is `needs_input` too** (`background_stuck` in the [rules](collector.md#clocks)), in place of possibly stuck: a server that was left running never ends. One that waits only on CI has the limit of [that wait](#waiting-on-ci).
 - A subagent that needs an approval meanwhile takes the place of the question.
 - The UI shows the state as "Background", with the question in grey below the title, not in the colour of what waits for me. It is not counted as one that needs input. "Needs input first" puts it after those, and before the rest.
@@ -578,7 +578,7 @@ What a collector's settings window changes, through the API as every program bes
   "accounts": [{"id": "0a1b", "name": "work"}], // the names given to accounts
   "looks": [ … ],                  // as GET /looks gives them
   "rules": {"stuck": "20m", …},    // every one, as config.json names them
-  "notify": {"needs_input": true, …, "after": "15s", "computers": "in_use",
+  "notify": {"needs_input": true, …, "after": "5s", "can_wait_after": "1m", "computers": "in_use",
              "phones": "always", "away_after": "5m"}, // every one
   "ntfy": {"address": "http://ntfy.example/topic", "has_token": true}
 }

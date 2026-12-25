@@ -632,11 +632,11 @@ void ShownNoticesTest::oneNotificationForAQuestion()
     Script s(u"s1"_s);
     happens({s.turn(kNoon), s.question(kNoon + 10s, u"First?"_s)});
     for (const auto &collector : m_collectors)
-        tick(*collector, kNoon + 24s);
+        tick(*collector, kNoon + 14s);
     settle(0, u"not yet"_s);
     QCOMPARE(questions(), QStringList());
     for (const auto &collector : m_collectors)
-        tick(*collector, kNoon + 25s);
+        tick(*collector, kNoon + 15s);
     settle(0, u"after the first"_s);
     QCOMPARE(questions(), QStringList{u"First?"_s});
 
@@ -648,10 +648,10 @@ void ShownNoticesTest::oneNotificationForAQuestion()
     Script other(u"s2"_s);
     happens({other.turn(kNoon + 3min), other.question(kNoon + 3min, u"Third?"_s)});
     goToTheSpare();
-    tick(*m_collectors[1], kNoon + 3min + 14s);
+    tick(*m_collectors[1], kNoon + 3min + 4s);
     settle(1, u"after the move"_s);
     QCOMPARE(questions(), (QStringList{u"First?"_s, u"Second?"_s}));
-    tick(*m_collectors[1], kNoon + 3min + 15s);
+    tick(*m_collectors[1], kNoon + 3min + 5s);
     tick(*m_collectors[1], kNoon + 10min);
     settle(1, u"at the end"_s);
     QCOMPARE(questions(), (QStringList{u"First?"_s, u"Second?"_s, u"Third?"_s}));
