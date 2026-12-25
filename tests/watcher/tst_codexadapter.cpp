@@ -215,6 +215,7 @@ void CodexAdapterTest::questions()
     QCOMPARE(read->event.needs->reason, u"question"_s);
     QCOMPARE(read->event.needs->message, u"Merge it now?"_s);
     QCOMPARE(read->question, u"Merge it now?"_s); // it stays open
+    QVERIFY(read->event.needs->canWait);
     QVERIFY(!read->reviewInTranscript);
 
     read = readAgentEvent(
@@ -226,6 +227,7 @@ void CodexAdapterTest::questions()
         codexHook(3, u"PreToolUse"_s, tool("request_user_input", asking("question", "Which?"))));
     QCOMPARE(read->event.needs->message, u"Which?"_s);
     QVERIFY(!read->question);
+    QVERIFY(!read->event.needs->canWait);
 }
 
 void CodexAdapterTest::theTurnsEnd()

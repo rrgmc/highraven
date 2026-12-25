@@ -202,6 +202,7 @@ void CodexSessionsTest::aQuestionAfterTheTurn()
     QTRY_VERIFY(m_queues->isIdle());
     QCOMPARE(sent(), u"turn.start input.required turn.end"_s);
     QVERIFY(last().needs);
+    QVERIFY(!last().needs->canWait); // the turn is over, so now nothing goes on without it
     QCOMPARE(asksMe(), u"Merge it now?"_s);
     take(4, "UserPromptSubmit", {{"prompt"_L1, "<send_user_message_question_reply>Yes"_L1}});
     take(5, "Stop", {{"last_assistant_message"_L1, "Merged."_L1}});

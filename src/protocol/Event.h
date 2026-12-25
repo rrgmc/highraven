@@ -85,7 +85,7 @@ struct Needs {
     QString message; // the question, when there is one
     QString tool;
     QString subagentId;
-    // A question that a turn ended with: nothing stops for it, so it waits while work goes on.
+    // A question that nothing stops for. One that a turn ended with waits while work goes on.
     bool canWait = false;
     QStringList options{}; // the names of the answers that it offers, without what they mean
     int questions = 0;     // how many are asked at once, when more than the one in `message`

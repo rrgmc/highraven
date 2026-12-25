@@ -604,6 +604,10 @@ private slots:
         Session stopped = fails;
         stopped.state = SessionState::Ready;
         QVERIFY(!SessionParts::statusToolTip(stopped, live->now()).contains("You stopped it"));
+        const QString unsaid = "still runs";
+        QVERIFY(!SessionParts::statusToolTip(stopped, live->now()).contains(unsaid));
+        stopped.capabilities.emplace().background = false;
+        QVERIFY(SessionParts::statusToolTip(stopped, live->now()).contains(unsaid));
         stopped.stopReason = "cancelled";
         QVERIFY(SessionParts::statusToolTip(stopped, live->now()).contains("You stopped it"));
         for (const SessionLook &asked : looks) {
