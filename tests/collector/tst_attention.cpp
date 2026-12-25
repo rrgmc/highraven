@@ -128,6 +128,7 @@ class AttentionTest : public QObject
 
 private slots:
     void offersTheLevels();
+    void saysWhatEachDoesInShort();
     void isSaidOfTheSession();
     void keepsAndChangesTheNote();
     void refusesWhatItDoesNotKnow();
@@ -181,6 +182,15 @@ void AttentionTest::offersTheLevels()
     QCOMPARE(
         std::ranges::count_if(table.levels, [](const auto &one) { return one.choice.isDefault; }),
         1);
+}
+
+void AttentionTest::saysWhatEachDoesInShort()
+{
+    // The menu of iOS cuts what is longer than three lines.
+    constexpr qsizetype kLongest = 65;
+    const AttentionChoices choices = AttentionTable::builtIn().choices();
+    for (const AttentionChoice &one : choices.levels + choices.switches)
+        QVERIFY2(one.about.size() <= kLongest, qPrintable(one.name));
 }
 
 void AttentionTest::isSaidOfTheSession()

@@ -60,16 +60,16 @@ extension SampleBoard {
     private nonisolated static let busyAttention = """
         {"levels": [
           {"id": "priority", "name": "Priority", "icon": "lucide:bell-ring",
-           "about": "Always notifies of questions, errors and a stuck session, until it has told you that the turn finished."},
+           "about": "Always notifies, until it has told you that the turn finished."},
           {"id": "normal", "name": "Normal", "icon": "lucide:bell", "default": true,
            "about": "Notifies and counts as your settings say."},
           {"id": "on_hold", "name": "On Hold", "icon": "lucide:circle-pause",
-           "about": "Waits for something outside: only new questions, errors and good news come through, until your next prompt."},
+           "about": "Only new questions, errors and good news, until your next prompt."},
           {"id": "muted", "name": "Muted", "icon": "lucide:bell-off",
            "about": "Notifies nothing and never counts, until your next prompt."}],
          "switches": [
           {"id": "ongoing", "name": "Ongoing", "icon": "lucide:infinity",
-           "about": "Work without an end: the session stays on the board, and reads \\"Merged\\" only until your next prompt."}]}
+           "about": "Stays on the board, and a merge does not finish it."}]}
         """
 
     private nonisolated static let busySessions = """
