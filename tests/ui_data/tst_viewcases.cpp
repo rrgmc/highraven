@@ -9,6 +9,7 @@
 #include "ui/data/PanelSettings.h"
 #include "ui/data/SessionListModel.h"
 #include "ui/data/Texts.h"
+#include "ui/data/TimelineModel.h"
 
 #include <QTest>
 
@@ -73,6 +74,68 @@ QJsonObject toJson(const HourRow &row)
     return session;
 }
 
+QJsonObject told(const Spell &spell)
+{
+    static const QHash<Spent, QString> names{{Spent::Working, u"working"_s},
+                                             {Spent::Waiting, u"waiting"_s},
+                                             {Spent::Idle, u"idle"_s},
+                                             {Spent::Away, u"away"_s}};
+    QJsonObject json{{"spent"_L1, names.value(spell.spent)}, {"from"_L1, timeToText(spell.from)}};
+    put(json, "to"_L1, spell.to);
+    return json;
+}
+
+QJsonObject told(const TimelineLine &line)
+{
+    using Kind = TimelineLine::Kind;
+    static const QHash<Kind, QString> names{
+        {Kind::Summary, u"summary"_s}, {Kind::Failure, u"failure"_s}, {Kind::Steps, u"steps"_s},
+        {Kind::Pull, u"pull"_s},       {Kind::Tag, u"tag"_s},         {Kind::Need, u"need"_s},
+        {Kind::Notice, u"notice"_s},   {Kind::Compact, u"compact"_s}, {Kind::More, u"more"_s}};
+    QJsonObject json{{"kind"_L1, names.value(line.kind)}, {"text"_L1, line.text}};
+    put(json, "link"_L1, line.link.toString());
+    return json;
+}
+
+QJsonObject told(const TimelineRow &row, Time now)
+{
+    switch (row.kind) {
+    case TimelineRow::Kind::Day: {
+        QJsonArray spells;
+        for (const Spell &spell : row.spells)
+            spells.append(told(spell));
+        QJsonObject json{{"day"_L1, row.day.toString(Qt::ISODate)}, {"spells"_L1, spells}};
+        if (row.isPartial)
+            json.insert("partial"_L1, true);
+        else
+            json.insert("text"_L1, texts::turnsOfDay(row.turns, row.waits));
+        return json;
+    }
+    case TimelineRow::Kind::Turn: {
+        QJsonArray lines;
+        for (const TimelineLine &line : row.lines)
+            lines.append(told(line));
+        QJsonObject json{{"turn"_L1, row.turn.entries.front().cursor},
+                         {"text"_L1, texts::turn(row.turn, now)},
+                         {"lines"_L1, lines}};
+        put(json, "waited"_L1, texts::waited(row.turn));
+        put(json, "open"_L1, row.isOpen);
+        return json;
+    }
+    case TimelineRow::Kind::Entry: {
+        QJsonObject json{{"entry"_L1, row.entry.cursor}};
+        if (row.seconds >= 0)
+            json.insert("seconds"_L1, row.seconds);
+        return json;
+    }
+    case TimelineRow::Kind::Idle:
+        return {{"idle"_L1, texts::idleFor(row.seconds)}};
+    case TimelineRow::Kind::Moment:
+        break;
+    }
+    return {{"moment"_L1, row.entry.cursor}, {"text"_L1, texts::activity(row.entry)}};
+}
+
 // "+05:30", which is the time here for as long as this lives. Qt looks at TZ each time.
 class TimeZoneOf
 {
@@ -110,6 +173,8 @@ private slots:
     void levelsOfAttention() { filtersGroupsAndOrders(); }
     void foldsTheFeed_data();
     void foldsTheFeed();
+    void readsTurns_data();
+    void readsTurns();
     void searches_data();
     void searches();
     void searchesNotes_data();
@@ -191,6 +256,30 @@ void ViewCasesTest::foldsTheFeed()
         lines.append(line);
     }
     COMPARE_WITH_CASE(lines);
+}
+
+void ViewCasesTest::readsTurns_data()
+{
+    addSharedCases(u"timeline.json"_s, {u"entries"_s, u"now"_s, u"utc_offset"_s},
+                   {u"is_complete"_s, u"open"_s});
+}
+
+void ViewCasesTest::readsTurns()
+{
+    const QJsonObject input = caseInput();
+    const Time now = timeFromText(input.value("now"_L1).toString());
+    QVERIFY(isSet(now));
+    const TimeZoneOf here(input.value("utc_offset"_L1).toString());
+    QSet<QString> open;
+    const QJsonArray opened = input.value("open"_L1).toArray();
+    for (const auto &cursor : opened)
+        open.insert("turn:"_L1 + cursor.toString());
+    QJsonArray rows;
+    for (const TimelineRow &row :
+         timelineRows(ActivityPage::fromJson(input).entries,
+                      input.value("is_complete"_L1).toBool(true), open))
+        rows.append(told(row, now));
+    COMPARE_WITH_CASE(rows);
 }
 
 void ViewCasesTest::searches_data()
