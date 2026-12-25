@@ -14,6 +14,7 @@ highraven_add_library(highraven_watcher_core
     AntigravityTranscript.cpp AntigravityTranscript.h
     AntigravityUsage.cpp AntigravityUsage.h
     Aside.cpp Aside.h
+    AnsweredApprovals.cpp AnsweredApprovals.h
     BrokenTurns.cpp BrokenTurns.h
     CiWaits.cpp CiWaits.h
     ClaudeAdapter.cpp ClaudeAdapter.h

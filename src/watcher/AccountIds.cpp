@@ -95,6 +95,11 @@ AccountIds::Known AccountIds::of(const AgentEvent &read)
     return {folder.id, folder.id.isEmpty() ? QString() : folder.place, folder.check};
 }
 
+bool AccountIds::mayAsk(const QString &agent, const QString &configFolder)
+{
+    return folderOf(agent, configFolder).isAsked;
+}
+
 QList<AccountIds::Place> AccountIds::places() const
 {
     QList<Place> places;

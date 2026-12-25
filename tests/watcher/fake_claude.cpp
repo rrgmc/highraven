@@ -15,7 +15,8 @@ using namespace Qt::StringLiterals;
 // Stands in for `claude -p`. FAKE_CLAUDE_FOLDER is where it writes what it was given, as
 // <process>.json, and where it looks for what to do: "answer", "error", "exit" or "hang".
 // "hang" starts another one of it, as a tree that has to end as a whole. Asked for the usage of a
-// plan, which `agy usage` does too, it looks for "usage-answer" and so on.
+// plan, which `agy usage` does too, it looks for "usage-answer" and so on, and asked what the
+// sessions do, for "agents-answer".
 int main(int argc, char *argv[])
 {
     const QCoreApplication application(argc, argv);
@@ -24,7 +25,8 @@ int main(int argc, char *argv[])
     const QStringList arguments = QCoreApplication::arguments();
     const QString kind = arguments.contains(u"/usage"_s) || arguments.value(1) == "usage"_L1
                              ? u"usage-"_s
-                             : QString();
+                         : arguments.value(1) == "agents"_L1 ? u"agents-"_s
+                                                             : QString();
     const auto read = [&](const QString &name) {
         QFile file(folder + kind + name);
         return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
@@ -62,7 +64,10 @@ int main(int argc, char *argv[])
     }
     while (QFile::exists(folder + kind + u"wait"_s))
         QThread::msleep(5);
-    const QByteArray answer = read(u"answer"_s);
+    // An answer for one time only goes first.
+    const QByteArray once = read(u"once"_s);
+    QFile::remove(folder + kind + u"once"_s);
+    const QByteArray answer = once.isEmpty() ? read(u"answer"_s) : once;
     std::fwrite(answer.constData(), 1, size_t(answer.size()), stdout);
     const QByteArray error = read(u"error"_s);
     std::fwrite(error.constData(), 1, size_t(error.size()), stderr);
