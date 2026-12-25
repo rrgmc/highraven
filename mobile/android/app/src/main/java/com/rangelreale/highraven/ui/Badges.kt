@@ -39,6 +39,7 @@ import com.rangelreale.highraven.meaning.SessionLook
 import com.rangelreale.highraven.meaning.SessionLook.Mark
 import com.rangelreale.highraven.meaning.SessionState
 import com.rangelreale.highraven.meaning.SessionStatus
+import com.rangelreale.highraven.meaning.StatusKind
 import com.rangelreale.highraven.meaning.StatusReason
 import com.rangelreale.highraven.meaning.Texts
 import com.rangelreale.highraven.meaning.completed
