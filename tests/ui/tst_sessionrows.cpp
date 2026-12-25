@@ -6,6 +6,8 @@
 #include "ui/rows/SessionLines.h"
 #include "ui/rows/SessionParts.h"
 
+#include <QApplication>
+#include <QDebug>
 #include <QHelpEvent>
 #include <QJsonArray>
 #include <QToolTip>
@@ -539,7 +541,16 @@ private slots:
         QList<int> steps{0};
         for (int width = kWide; width >= 600; width -= 4) {
             const int step = stepAt(width);
-            QVERIFY2(step >= steps.last(), qPrintable(QString::number(width)));
+            if (step < steps.last()) { // seen once, under the address sanitizer: say what it was
+                for (const RowPart &part : arranged("Second", width))
+                    qWarning() << int(part.kind) << part.text << part.rect << part.toolTip;
+                qWarning() << "expected" << contextToolTip(two->key()) << workedToolTip(two->key())
+                           << "whole" << whole << "font" << QApplication::font();
+            }
+            QVERIFY2(step >= steps.last(),
+                     qPrintable(QString("width %1: step %2 after %3")
+                                    .arg(QString::number(width), QString::number(step),
+                                         QString::number(steps.last()))));
             if (step != steps.last())
                 steps.append(step);
             // The other row leaves out the same.
