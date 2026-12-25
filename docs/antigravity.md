@@ -86,6 +86,13 @@ Tried on 2026-12-25 with `agy -p` 1.6.4 on macOS, with a skill in the project's 
 - **It has a tool `schedule`,** for timers and repeated runs in a session (changelog). We do not use it: what the hooks say of such a run was not seen.
 - Not seen: the app, the terminal UI, Windows, and whether a running agent finds a new skill.
 
+## Instructions
+
+It reads `AGENTS.md`, `GEMINI.md` and `.agents/rules/*.md` in the workspace folder and its parents up to the repository's root, and its documentation does not name `CLAUDE.md` ([documentation](https://antigravity.google/docs/rules.md)). So this repository's rules are in `AGENTS.md`, which `CLAUDE.md` imports.
+
+- With `agy` 1.6.4 on macOS, `agy -p` in a git worktree knew the text of that worktree's `AGENTS.md` without opening it. Not seen: the desktop app.
+- A file is cut off after 24,000 bytes, and all rules that are always on share 20,000 tokens (docs).
+
 ## Telling a wait from a slow tool
 
 - File tools ended within about 0.1 s.
