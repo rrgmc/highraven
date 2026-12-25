@@ -1,5 +1,6 @@
 #include "collector/LiveStream.h"
 
+#include "protocol/Account.h"
 #include "protocol/Json.h"
 
 #include <QHash>
@@ -32,6 +33,14 @@ QByteArray message(const QByteArray &event, const QJsonObject &data,
     return text + "data: " + QJsonDocument(data).toJson(QJsonDocument::Compact) + "\n\n";
 }
 
+QHash<QString, QString> namesOf(const QList<Account> &accounts)
+{
+    QHash<QString, QString> names;
+    for (const Account &account : accounts)
+        names.insert(account.id, account.name);
+    return names;
+}
+
 } // namespace
 
 LiveStream::LiveStream(Board &board, const Timing &timing, QObject *parent)
@@ -44,6 +53,7 @@ LiveStream::LiveStream(Board &board, const Timing &timing, QObject *parent)
     connect(&m_look, &QTimer::timeout, this, &LiveStream::look);
 
     connect(&board, &Board::sessionsChanged, this, [this](const QSet<QString> &ids) {
+        m_accountsMayDiffer = true; // a name that changes comes with its sessions
         note([&ids](Client &client) {
             client.sessions.unite(ids);
             if (client.sessions.size() > kMaxSessions) {
@@ -118,6 +128,9 @@ void LiveStream::add(HttpStream *stream, const Access &access, std::optional<qin
         client->isViewer ? m_board.newestPhoneNoticeId() : m_board.newestNoticeId();
     client->lastNotice = std::min(lastNotice.value_or(newest), newest);
     client->written = client->progressed = Clock::now();
+    // Nobody was told of what changed while there was no client.
+    if (m_clients.empty())
+        m_accounts = namesOf(m_board.accounts());
     m_clients.push_back(client);
 
     const std::weak_ptr<Client> weak = client;
@@ -276,8 +289,21 @@ void LiveStream::gather()
         m_gather.start();
 }
 
+void LiveStream::lookAtAccounts()
+{
+    if (!std::exchange(m_accountsMayDiffer, false))
+        return;
+    QHash<QString, QString> now = namesOf(m_board.accounts());
+    if (now == m_accounts)
+        return;
+    m_accounts = std::move(now);
+    for (const auto &client : m_clients)
+        client->accounts = client->accounts || client->showsBoard();
+}
+
 void LiveStream::flush()
 {
+    lookAtAccounts();
     QHash<QString, QByteArray> sessions; // each is written down once, for all clients
     // A copy: a client can leave meanwhile.
     for (const auto &client : Clients(m_clients)) {
@@ -294,6 +320,7 @@ void LiveStream::flushTo(Client &client, QHash<QString, QByteArray> &sessions)
     const bool notices = std::exchange(client.notices, false);
     const bool categories = std::exchange(client.categories, false);
     const bool looks = std::exchange(client.looks, false);
+    const bool accounts = std::exchange(client.accounts, false);
     const bool usage = std::exchange(client.usage, false);
     const bool activity = std::exchange(client.activity, false);
     const bool forges = std::exchange(client.forges, false);
@@ -320,9 +347,13 @@ void LiveStream::flushTo(Client &client, QHash<QString, QByteArray> &sessions)
                 text += message("categories", m_board.categories().toJson());
             if (looks)
                 text += message("looks", {{QStringLiteral("looks"), m_board.looks().toJson()}});
+            if (accounts) {
+                text += message("accounts",
+                                {{QStringLiteral("accounts"), toJsonArray(m_board.accounts())}});
+            }
             if (usage) {
-                text += message("usage", {{QStringLiteral("usage"),
-                                           toJsonArray(m_board.usage().current())}});
+                text += message(
+                    "usage", {{QStringLiteral("usage"), toJsonArray(m_board.usage().current())}});
             }
             if (activity)
                 text += message("activity", {});

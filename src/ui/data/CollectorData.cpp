@@ -71,6 +71,11 @@ CollectorData::CollectorData(CollectorChoice &choice, const CollectorClient::Tim
         m_hasLooks = true;
         setLooks(looks);
     });
+    connect(&m_client, &CollectorClient::accountsChanged, this,
+            [this](const QList<Account> &accounts) {
+                CollectorClient::cancel(std::exchange(m_accountsReply, nullptr)); // this is newer
+                setAccounts(accounts);
+            });
     connect(&m_client, &CollectorClient::usageChanged, this,
             [this](const QList<UsageReading> &usage) {
                 CollectorClient::cancel(std::exchange(m_usageReply, nullptr)); // this is newer
@@ -244,6 +249,7 @@ void CollectorData::load()
     loadForgeTroubles();
     loadRole();
     loadLooks();
+    loadAccounts();
     loadUsage();
     loadAttention();
     loadNotices();
@@ -282,6 +288,23 @@ void CollectorData::loadLooks()
             qWarning("cannot load the looks of the pills: %s", qPrintable(answer.error));
         }
     });
+}
+
+void CollectorData::loadAccounts()
+{
+    m_accountsReply = m_client.get(u"/accounts"_s, {}, this, [this](const auto &answer) {
+        m_accountsReply = nullptr;
+        if (answer.ok())
+            setAccounts(fromJsonArray<Account>(answer.json.value("accounts"_L1).toArray()));
+        else
+            qWarning("cannot load the accounts: %s", qPrintable(answer.error));
+    });
+}
+
+void CollectorData::setAccounts(const QList<Account> &accounts)
+{
+    if (std::exchange(m_accounts, accounts) != accounts)
+        emit accountsChanged();
 }
 
 void CollectorData::loadUsage()
@@ -393,6 +416,7 @@ void CollectorData::stopLoading()
     CollectorClient::cancel(std::exchange(m_forgesReply, nullptr));
     CollectorClient::cancel(std::exchange(m_roleReply, nullptr));
     CollectorClient::cancel(std::exchange(m_looksReply, nullptr));
+    CollectorClient::cancel(std::exchange(m_accountsReply, nullptr));
     CollectorClient::cancel(std::exchange(m_usageReply, nullptr));
     CollectorClient::cancel(std::exchange(m_attentionReply, nullptr));
     CollectorClient::cancel(std::exchange(m_noticesReply, nullptr));
@@ -476,6 +500,7 @@ void CollectorData::forget()
     setCopiedFrom({});
     m_hasLooks = false;
     setLooks({});
+    setAccounts({});
     setAttentionChoices({}); // the next collector has its own
     m_notices = {};          // and its own IDs
     setUsage(UsageState::Loading);
