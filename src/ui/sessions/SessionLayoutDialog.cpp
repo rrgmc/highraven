@@ -44,7 +44,9 @@ SessionLayoutDialog::SessionLayoutDialog(const SessionLayout &layout, const Pill
     m_name = new QLineEdit(layout.name, this);
     m_name->setObjectName(u"layoutName"_s);
     m_name->setFixedWidth(kNameWidth);
-    m_name->setToolTip(tr("One that another layout has gets a number."));
+    m_name->setEnabled(!layout.isBuiltIn);
+    m_name->setToolTip(layout.isBuiltIn ? tr("A layout that is built in keeps its name.")
+                                        : tr("One that another layout has gets a number."));
     auto *title = new QLabel(tr("Name"), this);
     title->setBuddy(m_name);
     auto *use = new QLabel(this);
@@ -78,8 +80,10 @@ SessionLayoutDialog::SessionLayoutDialog(const SessionLayout &layout, const Pill
     all->addWidget(buttons);
 
     showLook();
-    m_name->selectAll();
-    m_name->setFocus();
+    if (m_name->isEnabled()) {
+        m_name->selectAll();
+        m_name->setFocus();
+    }
     const QSize room = screen()->availableGeometry().size();
     resize(kSize.boundedTo({room.width() * 95 / 100, room.height() * 9 / 10}));
 }

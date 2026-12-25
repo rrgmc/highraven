@@ -14,7 +14,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -33,7 +32,7 @@ import com.rangelreale.highraven.meaning.SessionLook
 
 /**
  * What a layout chooses, with the preview at the top while the choices scroll below it. With large text
- * or in a low window it scrolls with them. A built-in one has only its preview, and offers a copy.
+ * or in a low window it scrolls with them. A built-in one keeps its name.
  */
 @Composable
 internal fun LayoutChoices(
@@ -41,18 +40,10 @@ internal fun LayoutChoices(
     modifier: Modifier,
     onLook: ((SessionLook) -> SessionLook) -> Unit,
     onRename: () -> Unit,
-    onDuplicate: () -> Unit,
 ) = BoxWithConstraints(modifier.fillMaxSize()) {
     val height = maxHeight
     val hasRoom = height >= ROOM_FOR_BOTH && LocalDensity.current.fontScale <= LARGEST_FOR_BOTH
     when {
-        layout.isBuiltIn -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-            ReadingColumn(Modifier.align(Alignment.CenterHorizontally)) {
-                Explanation(stringResource(R.string.layout_built_in_text))
-                OutlinedButton(onDuplicate) { Text(stringResource(R.string.view_duplicate)) }
-            }
-            Preview(layout.look)
-        }
         hasRoom -> Column(Modifier.fillMaxSize()) {
             Preview(layout.look, height * PART_OF_PREVIEW)
             Reading(Modifier.weight(1f)) { Choices(layout, onLook, onRename) }
@@ -116,7 +107,8 @@ private fun Choices(layout: SessionLayout, onLook: ((SessionLook) -> SessionLook
     fun Switch(title: Int, isOn: Boolean, hint: Int? = null, isEnabled: Boolean = true, with: SessionLook.(Boolean) -> SessionLook) =
         SwitchRow(stringResource(title), isOn, hint?.let { stringResource(it) }, isEnabled) { value -> onLook { it.with(value) } }
 
-    Column(
+    if (layout.isBuiltIn) Explanation(stringResource(R.string.layout_built_in_text))
+    else Column(
         Modifier
             .fillMaxWidth()
             .clickable(onClickLabel = stringResource(R.string.layout_rename_action), role = Role.Button, onClick = onRename)

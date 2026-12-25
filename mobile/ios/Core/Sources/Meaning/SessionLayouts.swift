@@ -5,7 +5,7 @@ public struct SessionLayout: Hashable, Sendable, Identifiable {
     public fileprivate(set) var id: String
     public fileprivate(set) var name: String
     public fileprivate(set) var look: SessionLook
-    /// It cannot be changed, renamed or deleted.
+    /// It cannot be renamed or deleted, and a change of it can be taken back: see `SessionLayouts.reset`.
     public fileprivate(set) var isBuiltIn = false
     /// As it was read. What only a newer version knows of it is written back.
     fileprivate var stored: JSONObject = [:]
@@ -83,6 +83,8 @@ public struct SessionLayouts: Hashable, Sendable {
 
     /// Without the built-in ones.
     public private(set) var own: [SessionLayout] = []
+    /// The built-in ones that no longer look as they came.
+    private var changed: [SessionLayout] = []
     /// The ID of the default one, which can be gone: see `standard`.
     public private(set) var defaultId = Self.full
     /// As it was read.
@@ -91,23 +93,31 @@ public struct SessionLayouts: Hashable, Sendable {
     public init() {}
 
     /// Leaves out one without an ID, or with that of another. One that has the name of another gets a number,
-    /// as the built-in ones cannot be renamed.
+    /// as the built-in ones cannot be renamed. A built-in one is there when it was changed.
     public init(json: JSONObject) {
         stored = json
         if !json.text("default").isEmpty { defaultId = json.text("default") }
-        for layout in json.objects("layouts").map(SessionLayout.init(json:))
-        where !layout.id.isEmpty && self[layout.id] == nil {
-            append(layout)
+        for var layout in json.objects("layouts").map(SessionLayout.init(json:)) where !layout.id.isEmpty {
+            if let came = Self.came(layout.id) {
+                if isChanged(came.id) || layout.choices == came.choices { continue }
+                layout.name = came.name
+                layout.isBuiltIn = true
+                changed.append(layout)
+            } else if self[layout.id] == nil {
+                append(layout)
+            }
         }
     }
 
     /// The built-in ones first.
-    public var all: [SessionLayout] { builtIn + own }
+    public var all: [SessionLayout] {
+        builtIn.map { came in changed.first { $0.id == came.id } ?? came } + own
+    }
 
     public subscript(id: String) -> SessionLayout? { all.first { $0.id == id } }
 
     /// The default one: Full when that is gone.
-    public var standard: SessionLayout { self[defaultId] ?? builtIn[0] }
+    public var standard: SessionLayout { self[defaultId] ?? all[0] }
 
     /// The one of a view that names this ID: the default when that is empty, or gone.
     public func used(_ id: String) -> SessionLayout { self[id] ?? standard }
@@ -148,6 +158,22 @@ public struct SessionLayouts: Hashable, Sendable {
         own.append(layout)
     }
 
+    /// A built-in one that no longer looks as it came.
+    public func isChanged(_ id: String) -> Bool { changed.contains { $0.id == id } }
+
+    public mutating func setLook(_ id: String, _ look: SessionLook) {
+        if let at = place(of: id) { own[at].look = look }
+        guard let came = Self.came(id), var layout = self[id] else { return }
+        layout.look = look
+        reset(id)
+        if layout.choices != came.choices { changed.append(layout) }
+    }
+
+    /// A built-in one looks again as it came.
+    public mutating func reset(_ id: String) { changed.removeAll { $0.id == id } }
+
+    private static func came(_ id: String) -> SessionLayout? { builtIn.first { $0.id == id } }
+
     // Those that follow do nothing to a built-in one.
 
     /// An empty name does nothing.
@@ -155,10 +181,6 @@ public struct SessionLayouts: Hashable, Sendable {
         let clean = cleanLine(name, maxLength: longestName)
         guard !clean.isEmpty, let at = place(of: id) else { return }
         own[at].name = freeName(clean, except: id)
-    }
-
-    public mutating func setLook(_ id: String, _ look: SessionLook) {
-        if let at = place(of: id) { own[at].look = look }
     }
 
     /// Its views follow the default from then on. When it was the default, Full is that.
@@ -188,7 +210,7 @@ public struct SessionLayouts: Hashable, Sendable {
         var json = stored
         if json["version"] == nil { json["version"] = .integer(1) }
         json["default"] = .text(defaultId)
-        json["layouts"] = .list(own.map { .object($0.json) })
+        json["layouts"] = .list((changed + own).map { .object($0.json) })
         return json
     }
 }
