@@ -1,4 +1,2 @@
-- windows: nothing was compiled there, and `task clang-check` did not run. Look at `tst_attentionmarks`, `tst_primarycopy`, `tst_secondarycollector` and `tst_store`.
-- linux: gcc did not compile it. `SessionMark` and `Store::Attention` got fields that most initialisers leave out, of which gcc can warn.
 - sanitizers: neither ran. `Board::applyMarks()` tells of each level that it takes, one after another; look at `tst_attentionmarks` and `tst_primarycopy`.
 - manual: a level set on a laptop's secondary while the primary was away, with a phone that is paired with the primary: its notification goes away there once the laptop is back.

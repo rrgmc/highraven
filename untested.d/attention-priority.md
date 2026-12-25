@@ -1,3 +1,1 @@
-- windows: nothing was compiled there, and `task clang-check` did not run. Look at `tst_priority`, `tst_attention`, `tst_attentionmarks` and `tst_scriptedday`.
-- linux: gcc did not compile it. Look at `SessionTimeline::finish()`, which gives an optional.
 - manual: Priority with a real session, from the desktop once it has the menu: set it while a turn runs, see "Turn finished" 15 seconds after the end, and the level gone. The same with a paired phone, which shows the session's title alone until its app knows the kind.

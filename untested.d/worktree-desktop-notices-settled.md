@@ -1,4 +1,3 @@
-- windows: `Notifier_windows.cpp` and `ToastSetup.cpp` were never compiled there. Look at `tst_toastsetup`.
 - manual: on Windows, answer a question whose notification shows on the screen, and one whose notification is in the notification centre: both go away within seconds. The same after a restart of High Raven between the question and the answer.
 - manual: on a Linux desktop, answer a question whose notification still shows: it goes away.
 - sanitizers: `NoticePresenter::withdraw()` is a new call into the thread that shows notifications; look at `tst_shownnotices` and `tst_settlednotices`.

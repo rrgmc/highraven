@@ -1,2 +1,1 @@
-- windows: `links_ui_license`, `links_tray_license` and `links_check_finds_http` never ran there, and the setup was not built. `licenses/` has three new files.
-- linux: the same three tests. The archives and the container were not built.
+- manual: the setup for Windows, the Linux archives and the container were not built with the three new files of `licenses/`. The release builds them.
