@@ -98,11 +98,11 @@ int rankOf(Kind kind)
     }
 }
 
-// What the session's pull requests or branch wait for me to move on, once it has stopped.
+// What the session's pull requests wait for me to move on, once it has stopped. A branch without
+// one is work under way, and no trouble beside anything.
 bool isTrouble(Kind kind)
 {
-    return kind == Kind::PullBlocked || kind == Kind::ReadyToMerge || kind == Kind::YourTurn ||
-           kind == Kind::NotLanded;
+    return kind == Kind::PullBlocked || kind == Kind::ReadyToMerge || kind == Kind::YourTurn;
 }
 
 // Work that no pull request has: on a branch of its own that the session worked in.
@@ -264,10 +264,9 @@ SessionStatuses statusesOf(const Session &session, Time now, std::chrono::millis
         return session.state != SessionState::Ended && isSet(now) &&
                now < session.stateSince + time;
     };
-    // A branch waits for its pull request most of the time, so that is no trouble yet.
     if (work && work->kind == Kind::NotLanded && isWithin(kNotLandedAfter))
         return {idle, std::nullopt};
-    if (hasTrouble && work->kind != Kind::NotLanded && isWithin(grace))
+    if (hasTrouble && isWithin(grace))
         return withTrouble(idle);
     // A finished turn asked nothing, and may never get another prompt.
     return {work.value_or(idle), std::nullopt};

@@ -49,7 +49,6 @@
     <string name="cannot_open">This device has no app that opens %s</string>
     <string name="after_work_spoken">Beside that: %s</string>
     <string name="after_work_text">%s If it is still there a minute after the session stops, it becomes the session’s status.</string>
-    <string name="after_work_not_landed">%s If it is still there 30 minutes after the session stops, it becomes the session’s status.</string>
     <string name="after_work_waits">%s The session waits for you first.</string>
     <string name="tag_stuck">Possibly stuck</string>
     <string name="tag_checks_failing">Checks failing</string>

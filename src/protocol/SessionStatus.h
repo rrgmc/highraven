@@ -63,7 +63,7 @@ QString toText(SessionStatus::Reason reason);
 // None for one that only a newer version knows.
 SessionStatus::Reason statusReasonFromText(QStringView text);
 
-// What a session's status says, and the trouble of its pull requests or branch that waits beside it
+// What a session's status says, and the trouble of its pull requests that waits beside it
 // while the session is at work, and for a while after (docs/protocol.md, "Status").
 struct SessionStatuses {
     SessionStatus status;
@@ -81,7 +81,7 @@ bool isAtWork(const Session &session);
 // From the session's state, repositories and `forge`, at `now`: a trouble that its pull requests
 // have is the status only once the session has stopped for `grace`. A session that stopped before
 // `now - grace` has its trouble as the status. Work without a pull request has kNotLandedAfter in
-// place of `grace`, and nothing is said of it meanwhile.
+// place of `grace`, and is never beside the status.
 SessionStatuses statusesOf(const Session &session, Time now, std::chrono::milliseconds grace);
 // The same with no grace: as long after the session stopped as it takes.
 SessionStatus statusOf(const Session &session);
