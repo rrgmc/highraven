@@ -71,6 +71,7 @@ private slots:
     void plans();
     void theTurnsEnd_data();
     void theTurnsEnd();
+    void aLimitOfItsOwn();
     void workThatGoesOn();
     void anError();
     void subagents();
@@ -246,9 +247,6 @@ void AntigravityAdapterTest::theTurnsEnd_data()
     QTest::addColumn<QString>("stopReason");
     QTest::newRow("done") << u"NO_TOOL_CALL"_s << u"end_turn"_s;
     QTest::newRow("cancelled") << u"USER_CANCELED"_s << u"cancelled"_s;
-    QTest::newRow("too many calls") << u"MAX_INVOCATIONS"_s << u"max_turn_requests"_s;
-    QTest::newRow("too many forced") << u"MAX_FORCED_INVOCATIONS"_s << u"max_turn_requests"_s;
-    QTest::newRow("too many tokens") << u"MAX_TOKEN_BUDGET_EXCEEDED"_s << u"max_tokens"_s;
     QTest::newRow("another") << u"TERMINAL_STEP_TYPE"_s << u"end_turn"_s;
     QTest::newRow("not said") << QString() << u"end_turn"_s;
 }
@@ -263,6 +261,22 @@ void AntigravityAdapterTest::theTurnsEnd()
     QCOMPARE(read->event.stopReason, stopReason);
     QVERIFY(!read->event.background);
     QCOMPARE(read->replyInTranscript, stopReason != "cancelled"_L1);
+}
+
+// The work is not done, so it is no plain end.
+void AntigravityAdapterTest::aLimitOfItsOwn()
+{
+    const auto failureOf = [](const QString &reason) {
+        const auto read =
+            readAgentEvent(antigravityHook(1, u"Stop"_s, {{"terminationReason"_L1, reason}}));
+        return read->event.type == EventType::TurnError && read->event.failure
+                   ? read->event.failure->reason
+                   : QString();
+    };
+    QCOMPARE(failureOf(u"MAX_INVOCATIONS"_s), u"max_steps"_s);
+    QCOMPARE(failureOf(u"MAX_FORCED_INVOCATIONS"_s), u"max_steps"_s);
+    QCOMPARE(failureOf(u"MAX_TOKEN_BUDGET_EXCEEDED"_s), u"max_tokens"_s);
+    QCOMPARE(failureOf(u"ERROR"_s), QString());
 }
 
 void AntigravityAdapterTest::workThatGoesOn()

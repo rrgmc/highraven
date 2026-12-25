@@ -161,6 +161,7 @@ void StateRulesTest::leadsTo_data()
     row("a turn ends in an error", endedWith(u"error"_s), in(State::Working, 1), State::Error);
     row("a turn fails", an(TurnError), in(State::Working), State::Error);
     row("idle after a lost end", an(TurnIdle), in(State::Working), State::Ready);
+    row("a reminder after a failed turn", an(TurnIdle), in(State::Error), nothing);
     row("idle with subagents", an(TurnIdle), in(State::Ready, 2), State::Background);
 
     row("a subagent starts in a turn", an(SubagentStart, u"a1"_s), in(State::Working, 1), nothing);

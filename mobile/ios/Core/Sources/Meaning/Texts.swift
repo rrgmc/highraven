@@ -174,6 +174,8 @@ public enum Texts {
         case "model": return "The model is not available"
         case "too_long": return "The reply was too long"
         case "refused": return "The request was refused"
+        case "max_steps": return "It reached its limit of steps"
+        case "max_tokens": return "It reached its limit of tokens"
         default: return ""
         }
     }

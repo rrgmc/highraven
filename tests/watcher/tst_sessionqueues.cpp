@@ -301,16 +301,19 @@ void SessionQueuesTest::aQuestionCanWaitForWork()
     QTRY_VERIFY(isDone() && last().type == EventType::TurnEnd && last().sessionId == u"s1"_s);
     QVERIFY(last().needs->canWait);
     QVERIFY(last().background);
+    QVERIFY(last().confidence == Confidence::Announced);
 
     endOf(u"s2"_s, {{"ask"_L1, "Merge it?"_L1}, {"blocked"_L1, true}}, u"Done."_s);
     QTRY_VERIFY(isDone() && last().type == EventType::TurnEnd && last().sessionId == u"s2"_s);
     QVERIFY(!last().needs->canWait);
     QVERIFY(last().background); // what runs is said with any question (M20)
 
-    // Only the reply asks.
+    // Only the reply asks, so it is a guess.
     endOf(u"s3"_s, {{"recap"_L1, "Done."_L1}}, u"Done. Shall I merge it?"_s);
     QTRY_VERIFY(isDone() && last().type == EventType::TurnEnd && last().sessionId == u"s3"_s);
     QCOMPARE(last().needs->message, u"Shall I merge it?"_s);
+    QVERIFY(last().origin == EventOrigin::Text);
+    QVERIFY(last().confidence == Confidence::Inferred);
     QVERIFY(last().needs->canWait);
     QVERIFY(last().background);
 }

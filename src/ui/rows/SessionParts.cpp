@@ -1312,6 +1312,8 @@ QString SessionParts::statusToolTip(const Session &session, Time now)
     }
     if (const QString failure = failureLine(session, now); !failure.isEmpty())
         lines[0] += u" · "_s + failure;
+    if (session.state == SessionState::Ready && session.stopReason == "cancelled"_L1)
+        lines[0] += u" · "_s + tr("You stopped it");
     const QString status = texts::status(session);
     const QString why = statusReason(session.status);
     if (const QString left = leftToolTip(session, now); !left.isEmpty())

@@ -97,6 +97,16 @@
       "expected": "The request was refused"
     },
     {
+      "name": "max_steps",
+      "input": {"session": {"id": "antigravity:s1", "state": "error", "failure": {"reason": "max_steps"}}, "now": "2026-12-18T10:30:00Z", "utc_offset": "+00:00"},
+      "expected": "It reached its limit of steps"
+    },
+    {
+      "name": "max_tokens",
+      "input": {"session": {"id": "antigravity:s1", "state": "error", "failure": {"reason": "max_tokens"}}, "now": "2026-12-18T10:30:00Z", "utc_offset": "+00:00"},
+      "expected": "It reached its limit of tokens"
+    },
+    {
       "name": "a reason of a newer watcher is shown as none",
       "input": {"session": {"id": "claude:s1", "state": "error", "failure": {"reason": "tired"}}, "now": "2026-12-18T10:30:00Z", "utc_offset": "+00:00"},
       "expected": ""

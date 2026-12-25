@@ -168,6 +168,8 @@ object Texts {
         "model" -> "The model is not available"
         "too_long" -> "The reply was too long"
         "refused" -> "The request was refused"
+        "max_steps" -> "It reached its limit of steps"
+        "max_tokens" -> "It reached its limit of tokens"
         else -> ""
     }
 

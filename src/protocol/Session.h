@@ -75,6 +75,9 @@ struct Session {
     // While the state is NeedsInput, and for a question that can wait also in Background.
     std::optional<Needs> needs;
     std::optional<Failure> failure; // while the state is Error: why, when it is known
+    // Why the last turn ended, when it was not simply done: "cancelled" when I broke it off. Until
+    // the session goes on.
+    QString stopReason;
     int subagents = 0;              // running now
     QString waitPr;                 // the CI wait: an address, kWaitOnCi, kWaitOnRun, or empty
     bool background = false;        // something else that the last turn started goes on
