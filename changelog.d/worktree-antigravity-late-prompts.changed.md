@@ -1,1 +1,0 @@
-- An Antigravity session has the title that Antigravity itself shows, once there is one, in place of the first line of your first prompt.

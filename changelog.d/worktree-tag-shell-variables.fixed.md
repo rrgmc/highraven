@@ -1,1 +1,0 @@
-- A tag that a session pushes in another repository no longer shows on the session's own repository when the command names the folder with a variable, as in `cd $R`.

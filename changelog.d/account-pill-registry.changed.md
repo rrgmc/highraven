@@ -1,1 +1,0 @@
-- In a session layout, the account's choice "When the sessions differ" is now "With more than one account". The pill shows whenever the collector knows several accounts, also while the sessions of the list all have the same one. This applies to the desktop, Android and iOS apps.
