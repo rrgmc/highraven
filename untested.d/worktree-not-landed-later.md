@@ -1,1 +1,0 @@
-- windows: the changes to `SessionStatus.cpp`, `Board.cpp` and `SessionParts.cpp` were never compiled with MSVC or clang-cl. Look at `tst_sessionstatus`, `tst_board`, `tst_statusnews` and `tst_sessionrows`.

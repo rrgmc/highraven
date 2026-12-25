@@ -1,2 +1,0 @@
-- windows: the settings window has one more line on the page Notifications. Look at `tst_programtrays`.
-- sanitizers: `Collector` has one timer for the silent tools and for the waits that are due (`awaitNextMoment`). Look at `tst_collector`, `tst_notices` and `tst_scriptedday`.

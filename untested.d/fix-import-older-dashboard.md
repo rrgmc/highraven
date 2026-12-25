@@ -1,2 +1,0 @@
-- sanitizers: the import of a dashboard of an older version, which read freed memory in the run of 2026-12-25; look at `tst_listlayouts`, whose tests after `importFromAnOlderVersion` did not run then.
-- sanitizers: `fieldColumns` of `tst_sessionrows` failed once under `linux-asan`, at a width of 656, and the cause is not known. It passed under `linux-tsan`, in CI and 40 times on a Mac. It now prints the row when it fails.

@@ -1,1 +1,0 @@
-- windows: the change of `SessionParts.cpp` and `tst_sessionsymbols` was only built on a Mac; `clang-check` did not run. Look at `tst_sessionsymbols`.
