@@ -42,7 +42,7 @@ The sessions are kept in memory. A start goes through the log once: 4.3 s for 18
 - `0` turns a rule off.
 - Changed [while it runs](#configuration-and-commands), they count as after a restart: the sessions are made anew from the log, at once.
 - A stuck spell, the end of a CI wait and the end of the minute after work are read from the clock, so nothing is logged for them, and a collector that was off at that moment still gives them their right time. The tick that sees the minute after work end sends the session on [the stream](protocol.md#the-live-stream).
-- A tick applies them: every tenth of the stuck limit, between 1 and 30 s, and at least every quarter of the notification delay and of the minute after work. For a silent tool there is a timer of its own, so that it shows in time and nothing ticks faster without one.
+- A tick applies them: every tenth of the stuck limit, between 1 and 30 s, and at least every quarter of the shortest delay of what the forges say, and of the minute after work. For a silent tool and for a wait that is to be told there is a timer of its own, so that both come in time and nothing ticks faster without one.
 - In `config.json` they are `rules`: `stuck`, `background_stuck`, `subagent_quiet`, `silent_tool`, `ci_wait`, `pr_after_work`, `stale`, `archive_ended`, `archive_idle` and `keep_events`, each a text such as `"20s"`, `"2h"` or `"35d"`.
 - Any event newer than a session's last one brings it back from the archive; a late one does not. Bringing it back by hand restarts its clock, so the next tick does not archive it again.
 - **Archive and stale leave out a session that is [kept on the board](#attention).** It still goes stale when it was at work and went silent. When I end the level myself, the clocks of the archive start again. When the archive was mine, a level does not bring the session back. When it was the clocks', a level that comes [from the other collector](protocol.md#a-level-as-a-mark) does, if it was set before they were due.
@@ -118,7 +118,7 @@ I can say [how much a session may disturb me](protocol.md#attention): it has a l
 
 The level **Priority** (`priority`) is for a session that I wait for. It tells once that the session's turn finished, with a notice of the kind `turn_finished`, and then the session is Normal again.
 
-**A turn has finished** when nothing goes on after it: the session is `ready`, or it ended. It counts when I did not know of it yet as I set the level, and when it stays so for the same 15 seconds as [a wait](#notifications).
+**A turn has finished** when nothing goes on after it: the session is `ready`, or it ended. It counts when I did not know of it yet as I set the level, and when it stays so for [15 seconds](#how-long-a-wait-is-left-alone).
 
 | What happens | Does the turn count as finished? |
 |---|---|
@@ -218,16 +218,33 @@ It comes from the same replay as the feed, so late events correct it, and nothin
 **The collector alone decides,** and everything else shows what it is given, so nothing notifies twice for one wait.
 
 - **What notifies:** needs input, and what became of the session's pull requests: `pr_blocked`, `ready_to_merge` and `all_merged`. Errors, possibly stuck, `ci_failed`, `pr_merged` and `not_landed` can be turned on. A session that finishes its turn does so only with the level [Priority](#a-finished-turn), as `turn_finished`, for which there is no setting.
-- **When:** a wait starts with the event that put the session in its state, by that event's time, and ends with the first newer event that moves it out. It notifies once, when it is older than 15 seconds (a setting) and still there, so a prompt answered at once never does. Coming back starts a new wait.
+- **When:** a wait starts with the event that put the session in its state, by that event's time, and ends with the first newer event that moves it out. It notifies once, when it is older than [its delay](#how-long-a-wait-is-left-alone) and still there, so a prompt answered at once never does. Coming back starts a new wait.
 - **A guess** ([a wait that the agent did not announce](protocol.md#guessed-waits)) is a kind of its own, `may_need_input`, and notifies only once it is older than 3 minutes. It is on as long as needs input is, and can be turned off alone. When the agent then does say that it waits, that is a new wait, and notifies as one.
 - Possibly stuck notifies once per spell.
-- **Those of [the status](protocol.md#status)** (`pr_blocked`, `ready_to_merge`, `all_merged`, `not_landed`) notify when it has held for the same 15 seconds, so a session that goes on at once says nothing. While the session is at work, and for the minute after it stopped, a trouble is only [beside the status](protocol.md#at-work-and-a-second-status), so it waits by itself: it tells about 75 seconds after the stop, once, and nothing when the session mended it meanwhile, since my acting would cross the session's work (M20). `not_landed` takes 30 minutes, as work often rests before its pull request. Each is told once per session for what it is about: the pull request, its head commit and the reason, or all the merged ones together. Only a change that was seen counts: within 30 minutes of the session's last event, or of the poll before. A failed check is left to `ci_failed` where that is on.
+- **Those of [the status](protocol.md#status)** (`pr_blocked`, `ready_to_merge`, `all_merged`, `not_landed`) notify when it has held for [their delay](#how-long-a-wait-is-left-alone), so a session that goes on at once says nothing. While the session is at work, and for the minute after it stopped, a trouble is only [beside the status](protocol.md#at-work-and-a-second-status), so it waits by itself: `pr_blocked` tells about 75 seconds after the stop and `ready_to_merge` about 2 minutes after it, once, and nothing when the session mended it meanwhile, since my acting would cross the session's work (M20). `not_landed` takes 30 minutes, as work often rests before its pull request. Each is told once per session for what it is about: the pull request, its head commit and the reason, or all the merged ones together. Only a change that was seen counts: within 30 minutes of the session's last event, or of the poll before. A failed check is left to `ci_failed` where that is on.
+- **A merge from before the session's end is no news:** `all_merged` is not told of a session that ended after the last of its merges, and counts as told. Sessions often end with "Archive this session?", which hides that all is merged until I archive it, and I know of the merge then. A merge that comes after the end is told. It goes by the forge's time of the merge, or by the poll that found it when the forge gives none.
 - **Never:** archived and stale sessions, and those known only from a summary.
 - **[Its level](#attention)** can silence a kind for one session, or tell of it although it is off. What was silenced counts as notified.
 - **A restart repeats nothing:** what notified is stored with the session. A kind that is turned on, or that an upgrade adds, counts what is already waiting as notified. So does bringing a session back from the archive by hand.
 - A notice is also an entry of the activity feed and of the session's history, with its kind and its question. The Notifications panel shows these entries alone, for as long as the log is kept.
-- Set in `config.json`: `"notify": {"needs_input": true, "may_need_input": true, "may_need_input_after": "3m", "error": false, "stuck": false, "ci_failed": false, "pr_merged": false, "pr_blocked": true, "ready_to_merge": true, "all_merged": true, "not_landed": false, "after": "15s", "computers": "in_use", "phones": "always", "away_after": "5m"}`, which shows the defaults.
+- Set in `config.json`: `"notify": {"needs_input": true, "may_need_input": true, "may_need_input_after": "3m", "error": false, "stuck": false, "ci_failed": false, "pr_merged": false, "pr_blocked": true, "ready_to_merge": true, "all_merged": true, "not_landed": false, "after": "5s", "can_wait_after": "1m", "computers": "in_use", "phones": "always", "away_after": "5m"}`, which shows the defaults.
 - The same question asked again after an answer is a new wait, and notifies again.
+
+### How long a wait is left alone
+
+The delay is there for what is over without a notice. So it is short where the session is stopped until I act, and longer where nothing is lost meanwhile.
+
+| What | Delay | Setting |
+|---|---|---|
+| `needs_input` that stops the session: an approval, a plan, a question in the middle of a turn, or one that the agent says it stops for. Also `error` and `stuck` | 5 seconds | `after` |
+| `needs_input` of [a question that can wait](protocol.md#questions-that-can-wait), `ready_to_merge`, `all_merged` | 1 minute | `can_wait_after`, and never less than `after` |
+| `turn_finished`, `pr_blocked` | 15 seconds, as the agent often goes on by itself | none, but never less than `after` |
+| `may_need_input` | 3 minutes | `may_need_input_after` |
+| `not_landed` | 30 minutes | none, but never less than `after` |
+
+*Why these:* in the events of one Mac in December 2026, from when every wait had a minute, 20% of 259 questions that can wait were over within 15 seconds and 51% within a minute. Of 70 approvals and questions in the middle of a turn, 19% were over within 5 seconds and 34% within 15.
+
+A wait is told at its moment by a timer of its own, and what a forge says at the next tick.
 
 A notice carries its ID, the session, the kind, the time, the title, project and machine, the question when there is one, the reason of the wait (`plan` reads "Plan to approve"), [why the turn failed](protocol.md#why-a-turn-failed), or the status that it tells of, and the ID of the event that began the wait. The notice is sent as these separate fields, never as finished text, so that each machine can show it [in its own style](design.md#notifications). The simple style reads:
 

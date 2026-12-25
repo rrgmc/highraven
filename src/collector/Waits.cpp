@@ -24,7 +24,7 @@ QList<Wait> openWaits(const Session &session, const QString &stateEventId)
                                                            : u"needs_input"_s,
                       stateEventId.isEmpty() ? session.id + u'@' + timeToText(session.stateSince)
                                              : stateEventId,
-                      session.stateSince});
+                      session.stateSince, session.needs && session.needs->canWait});
     }
     if (session.stuck)
         waits.append({u"stuck"_s, stuckSince(session), session.lastEventAt});
