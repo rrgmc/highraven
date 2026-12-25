@@ -10,9 +10,10 @@ namespace highraven
 
 // Something that a session waits for, as long as it does.
 struct Wait {
-    QString kind; // Notice::kind
-    QString id;   // the same on every collector that has the same events
-    Time since{}; // by the clock of the session's machine
+    QString kind;         // Notice::kind
+    QString id;           // the same on every collector that has the same events
+    Time since{};         // by the clock of the session's machine
+    bool canWait = false; // a question that nothing stops for
 
     bool operator==(const Wait &) const = default;
 };

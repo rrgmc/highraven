@@ -197,8 +197,8 @@ RowDrawing SessionDelegate::arrange(const QModelIndex &index, int width, int vie
     }
     arrangeSession(drawing, *row, width, viewWidth < kWideFrom, style);
     if (m_model.look().stripes && isStriped(index.row()))
-        drawing.fill =
-            colours::mix(base, style.palette().color(QPalette::Text), isDark ? 0.06 : 0.04);
+        drawing.fill = colours::mix(base, style.palette().color(QPalette::Text),
+                                    rowcolours::stripeShade(isDark));
     if (const Highlight highlight = highlightOf(*row); highlight.strength > 0) {
         const QColor full = colours::mix(base, kLatest, isDark ? 0.09 : 0.06);
         const QColor without = drawing.fill.isValid() ? drawing.fill : base;

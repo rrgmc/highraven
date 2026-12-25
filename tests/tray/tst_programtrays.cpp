@@ -742,6 +742,8 @@ void ProgramTraysTest::collectorPages()
     QVERIFY(isLoaded(*dialog));
     part<QCheckBox>(dialog.get(), "error")->setChecked(true);
     part<DurationField>(dialog.get(), "after")->setValue(std::chrono::seconds(90));
+    QVERIFY(part<DurationField>(dialog.get(), "canWaitAfter")->value() == std::chrono::minutes(1));
+    part<DurationField>(dialog.get(), "canWaitAfter")->setValue(std::chrono::minutes(2));
     // Phones only when away, which one computer alone can tell.
     auto *computers = part<QComboBox>(dialog.get(), "computers");
     auto *phones = part<QComboBox>(dialog.get(), "phones");
@@ -782,6 +784,7 @@ void ProgramTraysTest::collectorPages()
     QCOMPARE(written["listen"_L1].toString(), u"127.0.0.1"_s);
     QCOMPARE(written["notify"_L1].toObject(), (QJsonObject{{"error"_L1, true},
                                                            {"after"_L1, "90s"_L1},
+                                                           {"can_wait_after"_L1, "2m"_L1},
                                                            {"phones"_L1, "away"_L1},
                                                            {"away_after"_L1, "10m"_L1}}));
     QCOMPARE(written["rules"_L1].toObject(), (QJsonObject{{"stuck"_L1, "1h"_L1},
@@ -934,7 +937,8 @@ void ProgramTraysTest::pagesOfASecondary()
     for (const char *name : {"needsInput", "error", "ciFailed"})
         QVERIFY2(!part<QCheckBox>(dialog.get(), name)->isEnabled(), name);
     for (const char *name :
-         {"after", "guessAfter", "awayAfter", "stuckLimit", "keepEvents", "keepSessions"})
+         {"after", "canWaitAfter", "guessAfter", "awayAfter", "stuckLimit", "keepEvents",
+          "keepSessions"})
         QVERIFY2(!part<DurationField>(dialog.get(), name)->isEnabled(), name);
     for (const char *name : {"computers", "phones"})
         QVERIFY2(!part<QComboBox>(dialog.get(), name)->isEnabled(), name);

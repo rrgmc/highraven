@@ -92,6 +92,21 @@ std::optional<StatusNews> statusNews(const Session &session)
     return std::nullopt;
 }
 
+bool wasMergedBeforeItsEnd(const Session &session)
+{
+    if (session.state != SessionState::Ended || session.status.kind != SessionStatus::Kind::Merged)
+        return false;
+    for (const RepoStatus &repo : session.forge) {
+        for (const PullStatus &pull : repo.pulls) {
+            // One whose time is not known was merged no later than it was found.
+            const Time merged = isSet(pull.mergedAt) ? pull.mergedAt : pull.mergeSeenAt;
+            if (pull.state == "merged"_L1 && merged > session.stateSince)
+                return false;
+        }
+    }
+    return true;
+}
+
 SessionStatus statusWithNewMerges(Session session)
 {
     // As if they were closed: nothing is left open there, and there is nothing to say of them.

@@ -289,6 +289,8 @@ public:
     // How long until the next silent tool counts as waiting for me, which the ticks would tell
     // late. Nothing when there is none. It changes only with sessionsChanged().
     std::optional<std::chrono::milliseconds> untilNextGuess() const;
+    // The same until the next wait is told. One that is due already is told at the next tick.
+    std::optional<std::chrono::milliseconds> untilNextWait() const;
     // Deletes some of what the log keeps no longer, then some of the sessions that are too old
     // (Rules::keepSessions). True while there is more to delete.
     bool prune();

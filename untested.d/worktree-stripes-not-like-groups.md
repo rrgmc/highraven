@@ -1,0 +1,1 @@
+- windows: the shades of the group rows and of every other row were only looked at on a Mac. `tst_listcolours` tests them; `clang-check` did not run.
