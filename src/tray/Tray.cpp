@@ -46,6 +46,8 @@ Tray::~Tray()
 // The UI's part comes first while it is here, from its name to m_afterGuest.
 void Tray::fillMenu()
 {
+    m_afterGuestLines = m_menu.addSeparator();
+    m_afterGuestLines->setVisible(false);
     m_afterGuest = m_menu.addSeparator();
     m_afterGuest->setVisible(false);
     QString title = m_program.name;
@@ -62,8 +64,7 @@ void Tray::fillMenu()
         connect(action, &QAction::triggered, this, entry.run);
         m_commands.append(action);
     }
-    QAction *afterCommands = m_menu.addSeparator();
-    m_afterOpen = m_commands.isEmpty() ? afterCommands : m_commands.first();
+    m_menu.addSeparator();
     for (const Switch &entry : m_program.switches) {
         QAction *action = m_menu.addAction(entry.text);
         action->setCheckable(true);
@@ -93,7 +94,14 @@ void Tray::showGuest()
     if (!same) {
         qDeleteAll(m_guest);
         m_guest.clear();
+        qDeleteAll(m_guestSeparators);
+        m_guestSeparators.clear();
+        bool inSwitches = false;
         for (const SharedMenu::Entry &entry : entries) {
+            if (entry.on.has_value() != inSwitches) {
+                inSwitches = !inSwitches;
+                m_guestSeparators.append(m_menu.insertSeparator(m_afterGuest));
+            }
             auto *action = new QAction(this);
             action->setData(entry.id);
             action->setCheckable(entry.on.has_value());
@@ -105,8 +113,10 @@ void Tray::showGuest()
     }
     if (m_afterGuest->isVisible() != menu.has_value()) {
         m_afterGuest->setVisible(menu.has_value());
+        m_afterGuestLines->setVisible(menu.has_value());
+        const QList<QAction *> actions = m_menu.actions();
         m_menu.insertAction(
-            menu ? (m_guest.isEmpty() ? m_afterGuest : m_guest.first()) : m_afterOpen, m_open);
+            actions.value(actions.indexOf(menu ? m_afterGuestLines : m_afterLines) + 1), m_open);
         m_menu.setDefaultAction(m_open);
     }
     for (qsizetype i = 0; i < entries.size(); ++i) {
@@ -181,7 +191,7 @@ void Tray::look()
         guestLines << tr("High Raven") << m_program.host->menu()->lines;
         view.lines << m_program.host->menu()->lines;
     }
-    showLines(m_guestLines, guestLines, m_open);
+    showLines(m_guestLines, guestLines, m_afterGuestLines);
     if (m_view == view)
         return;
     const bool newPicture =
