@@ -51,6 +51,8 @@ struct AgentEvent {
     // Such an agent calls its model, as a TurnStart or a ToolEnd. The transcript may have something
     // that I wrote since the last call, also into a turn that runs, which the hook does not say.
     bool promptInTranscript = false;
+    // Whether to ask Agent::titleOf() now.
+    bool titleInNotes = false;
     // TurnStart: the prompt is the agent's own, not mine: it goes on by itself, as work that its
     // last turn left in the background has ended, or another session wrote to it. It gives no
     // title, and leaves the waits on CI. Event::isOwnPrompt says it to the collector.

@@ -154,7 +154,7 @@ private:
     void takeToolsFirst(Queue &queue);
 
     // The steps of one event, each of which calls the next.
-    void readPrompts(const WorkPointer &work);
+    void lookBeside(const WorkPointer &work);
     void findRepositories(const WorkPointer &work);
     void record(const WorkPointer &work, const std::optional<Found> &found);
     void addTurnEnd(Event &event, const CachedSession &session, const QList<CiWait> &watches) const;

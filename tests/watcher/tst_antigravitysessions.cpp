@@ -115,6 +115,7 @@ private slots:
     void aPromptBeforeItsLine();
     void ourSkillIntoATurn();
     void aPromptAfterARestart();
+    void theAppsTitle();
     void aServer();
     void aSubagent();
     void theReplyStaysHere();
@@ -144,11 +145,14 @@ private:
     }
     static void archive(int number)
     {
+        annotate("title:\"Fix it\"  archived:true  archival_status_timestamp:{seconds:" +
+                 QByteArray::number(kMorning.addSecs(number).toSecsSinceEpoch()) +
+                 "  nanos:5000000}");
+    }
+    static void annotate(const QByteArray &text)
+    {
         QFile file(note());
         QDir().mkpath(QFileInfo(file).path());
-        const QByteArray text =
-            "title:\"Fix it\"  archived:true  archival_status_timestamp:{seconds:" +
-            QByteArray::number(kMorning.addSecs(number).toSecsSinceEpoch()) + "  nanos:5000000}";
         if (!file.open(QIODevice::WriteOnly) || file.write(text) != text.size())
             qFatal("cannot write the note");
     }
@@ -665,6 +669,30 @@ void AntigravitySessionsTest::aPromptAfterARestart()
     take(3, "PreInvocation", model(2, 6));
     QTRY_VERIFY(m_queues->isIdle());
     QCOMPARE(sent(), u"turn.start turn.start"_s);
+}
+
+// It is there some time after the first prompt, and I can change it.
+void AntigravitySessionsTest::theAppsTitle()
+{
+    take(1, "PreInvocation", model(0, 1));
+    QTRY_VERIFY(m_queues->isIdle());
+    QCOMPARE(timeline().session().title, u"Fix it"_s);
+    annotate("title:\"Repair The Shop\"");
+    transcript(reply(2, "Done."));
+    take(2, "Stop", stop());
+    QTRY_VERIFY(m_queues->isIdle());
+    QCOMPARE(sent(), u"turn.start turn.end"_s);
+    QCOMPARE(timeline().session().title, u"Repair The Shop"_s);
+    QVERIFY(!cached()->titleChanged);
+    QCOMPARE(CachedSession::fromJson(cached()->toJson()).title, u"Repair The Shop"_s);
+    take(3, "PreInvocation", model(0, 4, "And now this"));
+    QTRY_VERIFY(m_queues->isIdle());
+    QCOMPARE(timeline().session().title, u"Repair The Shop"_s);
+    annotate("title:\"The Shop\"");
+    transcript(reply(5, "Done."));
+    take(4, "Stop", stop());
+    QTRY_VERIFY(m_queues->isIdle());
+    QCOMPARE(timeline().session().title, u"The Shop"_s);
 }
 
 // The turn's end says nothing of it, and its own end comes whenever that is.

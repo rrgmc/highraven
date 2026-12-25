@@ -83,6 +83,8 @@ private slots:
     void whatItCanReport();
     void archives_data();
     void archives();
+    void titles_data();
+    void titles();
     void whereArchivesAre();
 };
 
@@ -438,6 +440,32 @@ void AntigravityAdapterTest::archives()
         QCOMPARE(found.toMSecsSinceEpoch(), at);
 }
 
+void AntigravityAdapterTest::titles_data()
+{
+    QTest::addColumn<QByteArray>("note");
+    QTest::addColumn<QString>("title");
+    // As the app 2.43.1 wrote it.
+    QTest::newRow("as it is") << QByteArray(
+                                     "title:\"Test The Shop\"  last_user_view_time:{seconds:1}")
+                              << u"Test The Shop"_s;
+    QTest::newRow("behind others")
+        << QByteArray("archived: true\nother { title: \"no\" }\ntitle: 'It is \"one\"'\n")
+        << u"It is \"one\""_s;
+    QTest::newRow("escaped") << QByteArray(R"(title:"Caf\303\251 \"A\\B\" \u00e9\nmore")")
+                             << u"Caf\u00e9 \"A\\B\" \u00e9 more"_s;
+    QTest::newRow("in a text") << QByteArray(R"(note:"title:\"no\"" archived:true)") << QString();
+    QTest::newRow("another field") << QByteArray("subtitle:\"no\"") << QString();
+    QTest::newRow("no title") << QByteArray("last_user_view_time:{seconds:1}") << QString();
+    QTest::newRow("empty") << QByteArray("title:\"\"") << QString();
+}
+
+void AntigravityAdapterTest::titles()
+{
+    QFETCH(QByteArray, note);
+    QFETCH(QString, title);
+    QCOMPARE(antigravityTitle(note), title);
+}
+
 void AntigravityAdapterTest::whereArchivesAre()
 {
     const Agent &agent = antigravityAgent();
@@ -450,11 +478,14 @@ void AntigravityAdapterTest::whereArchivesAre()
         QVERIFY(QDir().mkpath(folder));
         QFile file(folder + id + u".pbtxt"_s);
         QVERIFY(file.open(QIODevice::WriteOnly));
-        file.write("archived:true archival_status_timestamp:{seconds:1798214652}");
+        file.write("title:\"Fix it\" archived:true "
+                   "archival_status_timestamp:{seconds:1798214652}");
         file.close();
         QVERIFY(agent.archivedAt(id).isValid());
         // The ID comes from a hook, and is no path.
         QVERIFY(!agent.archivedAt(u"../annotations/"_s + id).isValid());
+        QCOMPARE(agent.titleOf(id), u"Fix it"_s);
+        QCOMPARE(agent.titleOf(u"../annotations/"_s + id), QString());
         QVERIFY(file.remove());
     }
 }

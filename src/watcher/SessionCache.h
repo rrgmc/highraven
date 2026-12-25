@@ -115,6 +115,8 @@ struct CachedSession {
     SessionTokens tokens;
     QString model;
     qint64 window = 0;
+    QString title;             // as Agent::titleOf() has it
+    bool titleChanged = false; // since the collector was told of it
 
     // Takes what an event says of the session. Keeps the last `maxPrompts` prompts.
     void record(const AgentEvent &event, int maxPrompts);

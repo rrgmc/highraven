@@ -530,6 +530,8 @@ QJsonObject CachedSession::toJson() const
         json.insert("repositories"_L1, touched);
     json.insert("tokens"_L1, tokens.toJson());
     put(json, "model"_L1, model);
+    put(json, "title"_L1, title);
+    put(json, "title_changed"_L1, titleChanged);
     json.insert("window"_L1, window);
     return json;
 }
@@ -611,6 +613,8 @@ CachedSession CachedSession::fromJson(const QJsonObject &json)
     }
     session.tokens = SessionTokens::fromJson(json.value("tokens"_L1).toObject());
     session.model = json.value("model"_L1).toString();
+    session.title = json.value("title"_L1).toString();
+    session.titleChanged = json.value("title_changed"_L1).toBool();
     session.window = json.value("window"_L1).toInteger();
     return session;
 }

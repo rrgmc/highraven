@@ -131,6 +131,9 @@ public:
     // is not. That one reads files, and may be called in any thread.
     virtual bool notesArchives() const { return false; }
     virtual QDateTime archivedAt(const QString &) const { return {}; }
+    // The title that the agent itself shows for a session, where only a file of its own has it.
+    // Asked in another thread. Empty while there is none.
+    virtual QString titleOf(const QString &) const { return {}; }
     // The session that a command runs in, as the agent's shells say it, or empty.
     virtual QString sessionOfShell() const = 0;
     // Whether our skills, which have a session write its own summary or progress, work in it.

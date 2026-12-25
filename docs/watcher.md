@@ -211,7 +211,7 @@ Per session, in a file readable by its owner only, and **never sent**:
 - whether either changed since the last summary, and when summaries were tried and sent, and the same for how far it is, with the last report;
 - the open question, and the CI waits;
 - the list of tasks with when it began, what cannot be read, and whether the collector was told of both;
-- the repositories, the transcript positions, the token totals, and the ID of Remote Control;
+- the repositories, the transcript positions, the token totals, the ID of Remote Control, and the title that the agent's app shows, where [only its file has it](antigravity.md#the-title);
 - the process that runs it, whether that is in a terminal, the time of its newest event, and its link in the agent's own app;
 - for an agent whose turns can end without a word: the open turn's place in the transcript, a hash of the last prompt, and how far the transcript was read for prompts.
 

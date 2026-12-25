@@ -118,6 +118,7 @@ struct SessionQueues::Work {
     bool looksOn = false;     // whether it goes out is up to the transcript
     // What I wrote since it was read last. Nothing when it cannot be read.
     std::optional<TranscriptRead> prompts = std::nullopt;
+    QString title = {};     // that the agent shows, when it was looked for
     bool sawTokens = false; // a line of the transcript that is about them, readable or not
     std::optional<ProcessIdentity> gone = std::nullopt; // an end that the agent did not say
     QString brokenOffAfter = {};                        // the same for a turn, which was this
@@ -399,16 +400,22 @@ void SessionQueues::advance(const QString &key)
     work->brokenOffAfter = next.brokenOffAfter;
     work->approvedAfter = next.approvedAfter;
     work->isArchived = next.isArchived;
-    readPrompts(work);
+    lookBeside(work);
 }
 
-// What I wrote since the agent called its model last, where only the transcript says so.
-void SessionQueues::readPrompts(const WorkPointer &work)
+// What only the agent's files say: what I wrote since it called its model last, and its title.
+void SessionQueues::lookBeside(const WorkPointer &work)
 {
+    struct Beside {
+        std::optional<TranscriptRead> prompts;
+        QString title;
+    };
     const AgentEvent &read = work->read;
     const Agent *agent = agentNamed(read.event.agent);
-    const TranscriptFormat *format = agent ? agent->transcript().prompts : nullptr;
-    if (!read.promptInTranscript || !format || read.transcript.isEmpty()) {
+    const TranscriptFormat *format = agent && read.promptInTranscript && !read.transcript.isEmpty()
+                                         ? agent->transcript().prompts
+                                         : nullptr;
+    if (!agent || (!format && !read.titleInNotes)) {
         findRepositories(work);
         return;
     }
@@ -417,11 +424,17 @@ void SessionQueues::readPrompts(const WorkPointer &work)
                                       session ? std::max<qint64>(session->promptsReadTo, 0) : 0};
     m_aside.run(
         m_options.transcriptLimit,
-        [path = read.transcript, from, format] {
-            return readTranscript(path, from, TranscriptKind::Session, *format);
+        [path = read.transcript, from, format, agent, asks = read.titleInNotes,
+         id = read.event.sessionId] {
+            return Beside{format ? readTranscript(path, from, TranscriptKind::Session, *format)
+                                 : std::nullopt,
+                          asks ? agent->titleOf(id) : QString()};
         },
-        [this, work](std::optional<std::optional<TranscriptRead>> found) {
-            work->prompts = std::move(found).value_or(std::nullopt);
+        [this, work](std::optional<Beside> found) {
+            if (found) {
+                work->prompts = std::move(found->prompts);
+                work->title = found->title;
+            }
             findRepositories(work);
         });
 }
@@ -584,6 +597,10 @@ void SessionQueues::record(const WorkPointer &work, const std::optional<Found> &
     if (session->lastEventId != id) {
         if (work->prompts)
             session->takePrompts(read, *work->prompts);
+        if (!work->title.isEmpty() && work->title != session->title) {
+            session->title = work->title;
+            session->titleChanged = true;
+        }
         const bool goesOn = event.type == EventType::TurnStart && session->goesOn(read);
         if (goesOn || (event.type == EventType::TurnStart && session->isInOtherTurn(read))) {
             // The work that it waited for is over, or the skill was typed into other work.
@@ -1147,6 +1164,11 @@ bool SessionQueues::send(Event &event, CachedSession *session)
                        event.type != EventType::SessionEnd;
     if (isOwn && session && session->unreadableChanged)
         event.unreadable = session->unreadable;
+    const bool hasTitle = isOwn && session && session->titleChanged;
+    if (hasTitle) {
+        event.title = session->title;
+        event.titleSource = TitleSource::Custom;
+    }
     const bool safe = m_sink.send(event);
     if (!session)
         return safe;
@@ -1156,12 +1178,14 @@ bool SessionQueues::send(Event &event, CachedSession *session)
         return false;
     }
     emit sent(event);
-    if (!isOwn || (!event.tasks && !event.unreadable))
+    if (!isOwn || (!event.tasks && !event.unreadable && !hasTitle))
         return true;
     if (event.tasks)
         session->tasksChanged = false;
     if (event.unreadable)
         session->unreadableChanged = false;
+    if (hasTitle)
+        session->titleChanged = false;
     m_cache.save(event.sessionKey());
     return true;
 }

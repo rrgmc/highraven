@@ -42,7 +42,7 @@ The envelope uses [CloudEvents](https://cloudevents.io/) attribute names, withou
 - **The session's key** is the pair (agent, the agent's own session ID), written `claude:<id>` in the API, which treats it as opaque. The machine and the account are attributes for grouping, not part of the key.
 - **The time** is the machine's own. One that is more than 10 minutes ahead of the collector's clock is wrong, and the event then [counts with the time it arrived](collector.md#late-events). None is refused for its time.
 - **The account** is [an ID that the watcher makes](watcher.md#accounts), opaque to everyone else and the same for one account on every machine. It can be missing: then what the session had counts. An event may have `account` in its place, a label, from a watcher of 0.3 or older. In a session and in the feed `account` is the name that the collector shows, left out while there is none, and a session has `account_id` and `account_place` too.
-- **The title** is the custom one when the session has it (`title_source` `custom`), else the first line of its first prompt (`prompt`), at most 80 characters. A custom title always wins; a prompt title is used only while the session has none.
+- **The title** is the custom one when the session has it (`title_source` `custom`), which I gave it or [the agent's app shows](antigravity.md#the-title), else the first line of its first prompt (`prompt`), at most 80 characters. A custom title always wins; a prompt title is used only while the session has none.
 
 ### Whose a session is
 
