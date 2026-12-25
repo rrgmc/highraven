@@ -70,6 +70,21 @@ public:
 
     // The file that holds its hooks, and which ones we use.
     virtual const HooksFormat &hooks() const = 0;
+    // What of ours goes into another of its settings files beside the hooks, where it has one:
+    // whether it is not as it should be, and the two ways to change it. They leave alone what is
+    // the user's own.
+    virtual bool isBesideOutdated(const QString &, const AgentHooks::Setup &) const
+    {
+        return false;
+    }
+    virtual FileChange installBeside(const QString &, const AgentHooks::Setup &) const
+    {
+        return {};
+    }
+    virtual FileChange uninstallBeside(const QString &, const AgentHooks::Setup &) const
+    {
+        return {};
+    }
     // Its usual config folder below `home`, whether it is there or not, and the others beside it
     // that it has used, for other accounts.
     virtual QStringList foldersIn(const QString &home) const = 0;

@@ -1,0 +1,1 @@
+- The menu of a session has its links to pull requests and repositories in one submenu, "Open Link in the Browser".
