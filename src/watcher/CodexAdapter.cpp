@@ -264,6 +264,8 @@ std::optional<AgentEvent> readCodexEvent(const HandOver &handOver)
         read.check.expect(Reading::Question, !event.needs->message.isEmpty(),
                           u"%1 has no questions[0].question"_s.arg(call.tool));
         event.needs->subagentId = event.subagentId;
+        // The tool returns at once, so the agent can work on without the answer.
+        event.needs->canWait = call.tool == kCodexAsks;
         if (call.tool == kCodexAsks && ofSession) {
             read.question = event.needs->message;
             read.options = event.needs->options;

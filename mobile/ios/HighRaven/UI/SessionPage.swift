@@ -2,7 +2,7 @@ import Board
 import Meaning
 import SwiftUI
 
-/// The details of the session that is open: over the list, or beside it in browse when that is chosen.
+/// The details of the session that is open, over the list or the board.
 ///
 /// Its toolbar has the menu of the session (docs/mobile.md, "A session").
 struct SessionPage: View {
@@ -11,8 +11,6 @@ struct SessionPage: View {
 
     let parts: BoardParts
     let actions: ShellActions
-    /// Where no list with the same line is beside it.
-    let hasBanner: Bool
     /// The page still shows for a moment after it was closed.
     @State private var last = Held<OpenSession?>()
 
@@ -31,7 +29,7 @@ struct SessionPage: View {
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .safeAreaInset(edge: .top, spacing: 0) {
-                    if hasBanner, let name = state.collector?.name {
+                    if let name = state.collector?.name {
                         LinkBanner(state: state, name: name, actions: actions)
                     }
                 }

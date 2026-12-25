@@ -137,11 +137,10 @@ Turning the device or resizing the window keeps the view, the selected session a
 
 Two columns, the views and the list. The details of a session open over them from the right, as on the [board](#tablet-board). Built on iOS:
 
-- **Session details**, under **Collectors**, chooses between **Over the list**, which is the default, and **Beside the list**. Beside it they have a third column that is always there. Where three do not fit, the first one folds away, and a button in the bar shows it. The choice is `details_beside` in `settings.json`, for the whole app on this device. The board and the phone's layout do not change with it.
-- **The width of the window decides,** never the device: browse from 735 points on, and the phone's layout below that. With the details beside the list there are three columns from 980 points on, and two below. With the largest text sizes it is always the phone's layout, as a column would hold a word or two.
+- **The width of the window decides,** never the device: browse from 735 points on, and the phone's layout below that. With the largest text sizes it is always the phone's layout, as a column would hold a word or two.
 - **Both layouts show the same state,** so the view, the selected session and the row at the top of the list stay when the device is turned or its window changes. A session that is selected in browse is the one whose details are open in the phone's layout, and Back there selects none.
-- **What is folded by hand stays so** until the window gets or loses the room for three columns.
-- **The views are in the first column,** with **Add a view…** below them. A long press on one has its menu, where it moves up and down in place of left and right. It can be dragged to another place too. The filter's button is in the bar of the list.
+- **The views fold away** with a button in the bar, and stay so until it shows them again.
+- **The views are in the first column,** with **Add a view…** below them. A long press on one has its menu, where it moves up and down in place of left and right. It can be dragged to another place too. The filter's button is in the bar of the list. After it come the gear, the board's switch and the collectors, which the board has at the same place.
 
 ### Tablet: board
 
@@ -150,18 +149,18 @@ Up to three columns side by side, each with one view. It is for a tablet that st
 - There are as many columns as fit at about 300 dp each. The others are reached by swiping.
 - Each column's header chooses what it shows. That is the whole configuration: no splits, tabs or sizes.
 - A tap on a session opens its details over the board.
-- A setting keeps the screen on while the board shows, off at first. An old iPad [lost charge](platforms.md#not-tried-yet) that way even on its charger. What the board costs was not measured.
+- A setting keeps the screen on, off at first. An old iPad [lost charge](platforms.md#not-tried-yet) that way even on its charger. What the board costs was not measured.
 
 Built on iOS:
 
-- **A button in browse shows the board,** and one on the board leads back. The choice stays, also after a start, until one makes the other. With the largest text sizes, which have the phone's layout in place of browse, the button is in the bar of that one.
+- **A switch in the bar shows the board,** and leads back. It has the same icon, size and place in both, and is highlighted on the board, whose bar is the system's for that. The choice stays, also after a start, until one makes the other. With the largest text sizes, which have the phone's layout in place of browse, the switch is in the bar of that one.
 - **A window without room for browse** has the phone's layout here too. The columns, the open session and the place in each list are still there when it is wide again.
 - **At first the columns are the first three views.** A header can also add a column, up to three, and remove one. What a header chooses that another column shows changes places with it, so no two columns show the same. A column goes when its view is deleted.
 - **A column is at least 300 points wide,** and more with a larger text: then fewer of them fit, and each still holds whole words. The other columns are reached by a swipe or with two buttons in the bar. One that is not seen does no work.
 - **The details** are on the right, over the board. A tap beside them closes them. A tap on a notification opens them there too.
 - **From afar:** without a connection the words that say why are large, on a coloured ground, and the columns lose their colours. The first try of a connection says so in small words only.
 - **The search is not on the board,** and what was typed in browse does not count there: a session that it leaves out would be missed.
-- **Keep the screen on** is behind the gear on the board, with what it costs. It holds only while the board shows and the app is in front.
+- **Keep the screen on** is behind the gear, in browse too, with what it costs. It holds only in a wide window and while the app is in front.
 - **Nothing moves or ticks without a reason:** the times change once a minute, so an age can be a minute late, and a change draws only the session that it is about.
 
 ### A session's row
@@ -606,7 +605,7 @@ The two apps were compared on 2026-12-24, from their code. These layouts, with w
 Still open:
 
 - **The width from which browse shows.** [Screens](#screens) says 600 dp, but on iOS two columns needed 735 points. Try a phone held sideways, which can be wider than either and has little height.
-- **Whether the phone's layout gets Keep the screen on too,** for a phone on a stand. The iPad has it only on the board.
+- **Whether the phone's layout gets Keep the screen on too,** for a phone on a stand. The iPad has it in browse and on the board.
 
 ## Not in the first version
 

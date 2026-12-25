@@ -1,0 +1,1 @@
+- iPad: the setting **Session details** under **Collectors**. The details of a session always open from the right, over the list or the board.

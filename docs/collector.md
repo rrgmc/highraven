@@ -249,7 +249,7 @@ The delay is there for what is over without a notice. So it is short where the s
 
 | What | Delay | Setting |
 |---|---|---|
-| `needs_input` that stops the session: an approval, a plan, a question in the middle of a turn, or one that the agent says it stops for. Also `error` and `stuck` | 5 seconds | `after` |
+| `needs_input` that stops the session: an approval, a plan, a question in the middle of a turn that the agent waits for, or one that it says it stops for. Also `error` and `stuck` | 5 seconds | `after` |
 | `needs_input` of [a question that can wait](protocol.md#questions-that-can-wait), `ready_to_merge`, `all_merged` | 1 minute | `can_wait_after`, and never less than `after` |
 | `turn_finished`, `pr_blocked` | 15 seconds, as the agent often goes on by itself | none, but never less than `after` |
 | `may_need_input` | 3 minutes | `may_need_input_after` |

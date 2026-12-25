@@ -25,8 +25,11 @@ struct Shell: View {
     var body: some View {
         GeometryReader { window in
             let isWide = sizeClass == .regular && window.size.width >= Browse.widthForTwo
+            let hasBoard = isWide && parts.board.state.collector != nil
             layout(isWide: isWide, width: window.size.width)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .overlay(alignment: .topTrailing) { if hasBoard { ScreenSettingsPlace(parts: parts) } }
+                .keepsScreenOn(hasBoard && parts.settings.board.keepsScreenOn)
         }
         .modifier(SessionMenus(parts: parts))
         .modifier(ViewPages(parts: parts))
@@ -66,7 +69,7 @@ private struct PhoneLayout: View {
             BoardPage(parts: parts, actions: actions, hasTabs: true, hasBoard: hasBoard)
                 .saysChanges(parts)
                 .navigationDestination(for: SessionTarget.self) { _ in
-                    SessionPage(parts: parts, actions: actions, hasBanner: true)
+                    SessionPage(parts: parts, actions: actions)
                         .saysChanges(parts)
                         .navigationTitle("Session")
                         .navigationBarTitleDisplayMode(.inline)
@@ -139,16 +142,9 @@ struct BoardPage: View {
                 BarTitle(title: title, below: collector.name)
             }
         }
-        if let isPaused = parts.board.state.link.isPaused {
-            ToolbarItem(placement: .topBarLeading) {
-                Button(PauseWords.of(isPaused), systemImage: PauseWords.symbol(isPaused)) { actions.pause(!isPaused) }
-            }
-        }
+        PauseButton(parts: parts, actions: actions)
         ToolbarItem(placement: .primaryAction) { ViewFormButton(view: view, parts: parts) }
-        if hasBoard { ToolbarItem(placement: .primaryAction) { ShowBoardButton(parts: parts) } }
-        ToolbarItem(placement: .primaryAction) {
-            Button("Collectors", systemImage: "desktopcomputer", action: actions.collectors)
-        }
+        WindowButtons(parts: parts, actions: actions, hasBoard: hasBoard)
     }
 }
 
@@ -163,8 +159,41 @@ extension LinkState {
     }
 }
 
-/// Of the button that pauses with one tap, and resumes with another.
-enum PauseWords {
+/// Pauses with one tap, and resumes with another. At the start of the bar of every layout.
+struct PauseButton: ToolbarContent {
+    let parts: BoardParts
+    let actions: ShellActions
+
+    var body: some ToolbarContent {
+        if let isPaused = parts.board.state.link.isPaused {
+            ToolbarItem(placement: .topBarLeading) {
+                Button(PauseWords.of(isPaused), systemImage: PauseWords.symbol(isPaused)) { actions.pause(!isPaused) }
+            }
+        }
+    }
+}
+
+/// The last ones in the bar of every layout, so that they stay in their place when the board comes or goes.
+struct WindowButtons: ToolbarContent {
+    let parts: BoardParts
+    let actions: ShellActions
+    /// The window has room for the board.
+    var hasBoard = true
+
+    var body: some ToolbarContent {
+        if hasBoard {
+            ToolbarItem(placement: .primaryAction) {
+                Button("Screen settings", systemImage: "gearshape") { parts.look.showsScreenSettings = true }
+            }
+            ToolbarItem(placement: .primaryAction) { BoardToggle(parts: parts) }
+        }
+        ToolbarItem(placement: .primaryAction) {
+            Button("Collectors", systemImage: "desktopcomputer", action: actions.collectors)
+        }
+    }
+}
+
+private enum PauseWords {
     static func of(_ isPaused: Bool) -> String { isPaused ? "Resume" : "Pause updates and notifications" }
     static func symbol(_ isPaused: Bool) -> String { isPaused ? "play.fill" : "pause" }
 }

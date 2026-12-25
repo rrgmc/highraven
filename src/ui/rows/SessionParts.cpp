@@ -1332,6 +1332,11 @@ QString SessionParts::statusToolTip(const Session &session, Time now)
         lines << tr("It counts again when it asks something new.");
     if (session.state == SessionState::Unknown)
         lines << tr("Nothing has said yet what it is doing.");
+    if (session.state == SessionState::Ready && session.capabilities &&
+        !session.capabilities->background) {
+        lines << tr("%1 does not say whether a command of it still runs.")
+                     .arg(texts::agent(session.agent));
+    }
     const QString known = howKnown(session, now);
     if (session.stateConfidence == Confidence::Inferred)
         lines << (known.isEmpty() ? tr("This is a guess.") : tr("This is a guess: %1").arg(known));
