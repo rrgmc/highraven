@@ -1,2 +1,0 @@
-- windows: Antigravity's file for an archived conversation was only seen on macOS. The code has no part of its own for Windows; look at `tst_antigravitysessions` and `tst_antigravityadapter`.
-- sanitizers: did not run. `src/watcher/ArchivedSessions` reads its files in another thread through `Aside`; look at `tst_antigravitysessions`.

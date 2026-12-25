@@ -606,10 +606,19 @@ void ScriptedDayTest::watcherIsKilled()
 {
     const qint64 first = watcherStatus()["pid"_L1].toInteger();
     // While it holds a turn's end, which it answered for. What takes it long is in the spool then,
-    // but not before 20 ms, and the file of another session's event says nothing of this one.
-    hook(u"cut-off"_s, u"Stop"_s, reply(u"Done."_s));
-    QTRY_VERIFY(isSpooled(u"cut-off"_s, u"Stop"_s));
+    // but not before 20 ms, and the file of another session's event says nothing of this one. It
+    // holds it for 300 ms, and a hook can take as long to end: so look from the hook's start, and
+    // do not look again once it was seen.
+    const auto end = hookFor(u"Stop"_s);
+    end->start();
+    QVERIFY(end->process().waitForStarted());
+    end->process().write(inputOf(u"Stop"_s, u"cut-off"_s, reply(u"Done."_s)));
+    end->process().closeWriteChannel();
+    bool wasHeld = false;
+    QTRY_VERIFY(wasHeld = wasHeld || isSpooled(u"cut-off"_s, u"Stop"_s));
     QVERIFY(killProcess(first));
+    QVERIFY(end->process().state() == QProcess::NotRunning || end->process().waitForFinished());
+    QCOMPARE(end->process().exitCode(), 0);
     m_tray.reset();
     QTRY_VERIFY(!isWatcherRunning());
     // Hooks start it once a minute at most. That minute is over.

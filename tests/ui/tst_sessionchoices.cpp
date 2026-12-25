@@ -397,11 +397,13 @@ private slots:
         look({.account = Field::WhenDifferent});
         start({{"group", QJsonArray()}});
         const auto shows = [this] { return pillsOf(parts(kWide)).contains("Account"); };
-        live->data().setAccounts({{.id = "1", .name = "work"}});
+        const Account work{.id = "1", .agent = "claude", .name = "work", .places = {}};
+        const Account home{.id = "2", .agent = "claude", .name = "home", .places = {}};
+        live->data().setAccounts({work});
         QVERIFY(!shows());
-        live->data().setAccounts({{.id = "1", .name = "work"}, {.id = "2", .name = "home"}});
+        live->data().setAccounts({work, home});
         QVERIFY(shows());
-        live->data().setAccounts({{.id = "1", .name = "work"}});
+        live->data().setAccounts({work});
         QVERIFY(!shows());
     }
 

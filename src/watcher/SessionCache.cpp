@@ -247,33 +247,33 @@ void CachedSession::takePrompts(AgentEvent &read, const TranscriptRead &found)
 {
     const bool isFirst = promptsReadTo < 0 || found.restarted;
     promptsReadTo = found.position.offset;
-    QStringList prompts = found.prompts;
+    QStringList typed = found.prompts;
     const bool begins = read.event.type == EventType::TurnStart && !goesOn(read);
     if (isFirst) { // what is there can be old, so what the hook says counts
-        promptAhead = begins && prompts.isEmpty();
+        promptAhead = begins && typed.isEmpty();
         return;
     }
-    if (promptAhead && !prompts.isEmpty()) {
-        if (hashOf(prompts.first()) == lastPrompt)
-            prompts.removeFirst();
+    if (promptAhead && !typed.isEmpty()) {
+        if (hashOf(typed.first()) == lastPrompt)
+            typed.removeFirst();
         promptAhead = false;
     }
-    if (prompts.isEmpty()) {
+    if (typed.isEmpty()) {
         promptAhead = promptAhead || begins;
         return;
     }
-    const QString &prompt = prompts.last();
+    const QString &prompt = typed.last();
     const bool runs = read.event.type != EventType::TurnStart;
-    AgentEvent turn = read;
-    turn.event.type = EventType::TurnStart;
-    turn.mayGoOnByItself = true;
-    setPrompt(turn, prompt);
+    AgentEvent begun = read;
+    begun.event.type = EventType::TurnStart;
+    begun.mayGoOnByItself = true;
+    setPrompt(begun, prompt);
     // Known from now on either way: work that ends later wakes the agent with the same words.
     lastPrompt = hashOf(prompt);
-    if (runs && turn.isForReport)
+    if (runs && begun.isForReport)
         return;
     turnLeftWork = false; // so it is no wake
-    read = turn;
+    read = begun;
 }
 
 bool CachedSession::isInOtherTurn(const AgentEvent &read) const

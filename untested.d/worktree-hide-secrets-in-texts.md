@@ -1,1 +1,0 @@
-- windows: `src/watcher/Text.cpp` was not compiled with MSVC or clang-cl. Look at `tst_sessiontext` and `tst_claudeadapter`.

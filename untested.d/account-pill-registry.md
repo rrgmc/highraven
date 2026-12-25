@@ -1,2 +1,0 @@
-- windows: only macOS, Android and iOS were built and tested. The code has no part of its own for Windows; look at `tst_livestream`, `tst_collectordata`, `tst_lookcases` and `tst_sessionchoices`.
-- sanitizers: did not run. Nothing here uses another thread.

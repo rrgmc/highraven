@@ -40,7 +40,9 @@ bool WindowColor::eventFilter(QObject *watched, QEvent *event)
     // The system's window can be a new one, and another palette of the system goes into this one.
     if (m_color.isValid() && (type == QEvent::Show || type == QEvent::WinIdChange ||
                               type == QEvent::ApplicationPaletteChange)) {
-        auto *window = static_cast<QMainWindow *>(watched);
+        auto *window = qobject_cast<QMainWindow *>(watched);
+        if (!window) // it is being destroyed, and only a QWidget by now
+            return QObject::eventFilter(watched, event);
         if (type != QEvent::WinIdChange)
             paint(window);
         else // once it is shown
