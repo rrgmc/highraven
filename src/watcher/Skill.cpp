@@ -29,7 +29,7 @@ bool isOurs(const QString &text)
 const QString kSummaryText = QStringLiteral(R"(---
 name: %NAME%
 description: Sends a one- or two-line status of this session to the High Raven dashboard, once or at an interval. Use only when the user runs /%NAME%, or asks to send this session's status to High Raven, or to link a pull request to this session there.
-argument-hint: "[every <interval> | stop]"
+argument-hint: "[every <interval> [for <duration> | forever] | stop]"
 ---
 <!-- %MARK%. Running that again replaces this file, and edits here are lost then. -->
 <!-- The command lines work in Git Bash and in PowerShell, the shells that Claude Code uses on Windows: forward slashes, and single quotes, which both take literally. -->
@@ -51,7 +51,7 @@ When the user asks to link a pull or merge request to this session because High 
 const QString kProgressText = QStringLiteral(R"(---
 name: %NAME%
 description: Sends how far this session's work is to the High Raven dashboard, once or at an interval. Use only when the user runs /%NAME%, or asks to send this session's progress to High Raven.
-argument-hint: "[every <interval> | stop]"
+argument-hint: "[every <interval> [for <duration> | forever] | stop]"
 ---
 <!-- %MARK%. Running that again replaces this file, and edits here are lost then. -->
 
@@ -77,7 +77,7 @@ This is best effort, and must stay cheap. Use only what you already know from th
 - `Progress`: how much of the work that the user asked for is done, from 0 to 100, only when a figure comes to mind at once. 100 only when nothing is left.
 - `Steps`: how many are done of how many, only when the work already has such a count.
 - `ETA`: how long until all of it is done, such as `45m` or `1h 30m`, only when a rough figure comes to mind at once. Leave it out when you do not know, and when nothing is left.
-- `Every`: the interval, such as `10m`, only while a scheduled task of this session runs this skill, also in the reply that sets it up. It is the one line that may tell of the schedule.
+- `Every`: the interval, such as `10m`, only while a scheduled task of this session runs this skill, also in the reply that sets it up, and not in the one that ends it. It is the one line that may tell of the schedule.
 - `Goal`, `Now`, `Next`: a few words each.
 - The list: only when the work already has one, at most 30 lines. `[x]` is done, `[~]` is in progress and `[ ]` is to do. The number in brackets is the size, from 1 (small) to 3 (large); leave it out when you do not know it.
 
@@ -88,12 +88,19 @@ Plain text only: no secrets, no file contents, no local folder paths (name the p
 // Claude Code's own scheduler does it, so nothing runs when the session is closed.
 const QString kScheduleText = QStringLiteral(R"(## At an interval, or stop
 
-Only when the user gave an interval, such as `every 10 minutes`, or `stop`. Use the tools CronList, CronDelete and CronCreate for it, which may have to be loaded first:
+Only when the user gave an interval, such as `every 10 minutes`, or `stop`. Use the tools CronList, CronDelete and CronCreate for it, which may have to be loaded first, and no others but the command in step 3:
 
-1. Delete each scheduled task of this session whose prompt is `/%NAME%`. Leave all others.
-2. For an interval, create a recurring one whose prompt is exactly `/%NAME%`, without the interval. The shortest is one minute.
-3. For an interval, reply as above, and do not mention the schedule: all of the reply is shown in High Raven. Only when it could not be set up, add one last line that says so.
-4. For `stop`, reply only with whether there was one to stop.
+1. Delete each scheduled task of this session whose prompt is `/%NAME%`, `/%NAME% forever` or `/%NAME% stop`. Leave all others.
+2. For an interval, create a recurring one whose prompt is exactly `/%NAME%`, without the interval. Only when the user also wrote `forever`, the prompt is exactly `/%NAME% forever`. The shortest interval is one minute.
+3. Only when the user also gave a duration, such as `for 2 hours`: run the command `date` once for the time now, and create a second task that runs once, not recurring, when the duration is over. Its prompt is exactly `/%NAME% stop`.
+4. For an interval, reply as above, and do not mention the schedule: all of the reply is shown in High Raven. Only when it could not be set up, add one last line that says so.
+5. For `stop`, reply only with whether there was one to stop.
+
+## When the work is done
+
+Only when this skill was run as `/%NAME%` with nothing after it, and nothing is left of the work that the user asked for: delete each scheduled task of this session whose prompt is exactly `/%NAME%` or `/%NAME% stop`, with CronList and CronDelete. Then reply as above, and do not mention the schedule.
+
+Work is left while a step is still to do, while something runs in the background, or while the work waits for a result or for an answer that it needs to go on. An offer to do more, which the user has not taken up, is not work that is left. When you are not sure, leave the schedule as it is.
 )");
 
 QString textOf(const QString &name)

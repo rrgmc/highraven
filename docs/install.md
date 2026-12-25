@@ -317,6 +317,7 @@ Sessions that already run take the hooks at their next start.
 Both commands can go on by themselves, in the session where you type them and while it is open:
 
 - `/highraven-progress every 10 minutes` sends the progress now and then every 10 minutes. Each one is a short turn of that session, so it uses a little of your plan.
+- Both end by themselves when the work is done, after a last report. Type the command again for new work. With `forever` after the interval, as in `/highraven-progress every 10 minutes forever`, it goes on until you stop it. With a duration, as in `every 10 minutes for 2 hours`, it ends after that time, or before it when the work is done.
 - The same with another interval replaces the first one, and `/highraven-progress stop` ends it.
 - The progress is what the session has at hand: a percentage, a count such as 13 of 20, a rough time left, the goal, the next step and a checklist, or only some of these.
 - After an update that changes these commands, High Raven says that the hooks are out of date. Press **Update Hooks**, or run `highraven-collector skill --dir <config folder>`.
