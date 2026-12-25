@@ -122,8 +122,8 @@ private slots:
         using Kind = SessionStatus::Kind;
         NoticeMarks marks;
         marks.add(notice(1, u"ci_failed"_s), kNow);
-        const Session fine = session(SessionState::Ready, Kind::ReadyToMerge);
-        const Session blocked = session(SessionState::Ready, Kind::PullBlocked);
+        const Session fine = session(SessionState::Finished, Kind::ReadyToMerge);
+        const Session blocked = session(SessionState::Finished, Kind::PullBlocked);
         QVERIFY(!marks.look(kOne, &fine));
         QVERIFY(!marks.look(kOne, &blocked));
         QCOMPARE(shown(marks), 1);
