@@ -409,7 +409,13 @@ void WatcherCommandsTest::writesTheSkill()
     for (const QByteArray &one : {text, other}) {
         QVERIFY(one.contains("CronCreate"));
         QVERIFY(one.contains("description: "));
+        // At an interval it ends with the work, unless it was told to go on.
+        QVERIFY(one.contains("## When the work is done"));
     }
+    QVERIFY(text.contains("`/highraven-summary forever`"));
+    QVERIFY(text.contains("`/highraven-summary stop`"));
+    QVERIFY(other.contains("`/highraven-progress forever`"));
+    QVERIFY(other.contains("`/highraven-progress stop`"));
     QCOMPARE(run({u"skill"_s, u"--name"_s, u"highraven-progress"_s}).output.toUtf8(),
              other.trimmed());
     QCOMPARE(run({u"skill"_s, u"--name"_s, u"other"_s}).code, 1);
