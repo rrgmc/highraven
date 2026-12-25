@@ -279,7 +279,7 @@ A session can end its turn with a question and still have work that goes on, suc
 - **When that work is over, the session is `needs_input`,** from then on, and notifies [after a minute](collector.md#how-long-a-wait-is-left-alone). Usually the agent goes on by itself before, and may ask again.
 - **After 20 min of silence it is `needs_input` too** (`background_stuck` in the [rules](collector.md#clocks)), in place of possibly stuck: a server that was left running never ends. One that waits only on CI has the limit of [that wait](#waiting-on-ci).
 - A subagent that needs an approval meanwhile takes the place of the question.
-- The UI shows the state as "Background", with the question in grey below the title, not in the colour of what waits for me. It is not counted as one that needs input. "Needs input first" puts it after those, and before the rest.
+- The UI shows the state as "Background", with the question in gray below the title, not in the color of what waits for me. It is not counted as one that needs input. "Needs input first" puts it after those, and before the rest.
 - An older UI shows only "Background", and an older collector `needs_input` at once.
 
 ### Guessed waits
@@ -473,7 +473,7 @@ A session has the last one as `progress`, with `progress_at`:
 
 - The list counts only while the session works on a step of it. Its percentage is the steps done of all, rounded down, so that only a list that is all done has 100%.
 - With both, the newer one shows. A list that [may be out of date](#how-old-a-list-of-tasks-is) gives way to the report, and a report gives way to the list when I asked something else since.
-- A report that is out of date is greyed. One of 100% is left out as soon as I asked something else, also at an interval: it says nothing of that.
+- A report that is out of date is grayed. One of 100% is left out as soon as I asked something else, also at an interval: it says nothing of that.
 
 ### Pull requests in a session
 
@@ -661,7 +661,7 @@ How it ends:
 
 - **It finds its primary** as the watcher does: its computer's list of collectors (`watcher/collectors.json`) has the primary's token, its last address and those set by hand, and discovery looks for its fingerprint. The secondary reads the list itself, as a program of the same user, and looks at it again when it changes, so a new token counts at once. It keeps an address that it found in memory, and never writes the list.
 - **It follows the stream** with its token, and asks `GET /settings` at the first message of each connection, and again at each `settings`. Without the primary it goes on with the last copy, and tries again with growing pauses, from 2 s to 30 s.
-- **It takes the whole set in one transaction:** the categories with the primary's IDs, order and colours, the projects' defaults and the names of accounts in its database, and `rules`, `notify` and `forges` in its `config.json`, written before the transaction ends and put back if it fails, then `copied_at`. A set with a mistake in it changes nothing: an unknown kind of forge, a category without a name, a colour that is not `#rrggbb`, a project's default that is no category of the set, a rule that the secondary knows with a wrong value. Rules and notices that it does not know are kept in `config.json` and not used.
+- **It takes the whole set in one transaction:** the categories with the primary's IDs, order and colors, the projects' defaults and the names of accounts in its database, and `rules`, `notify` and `forges` in its `config.json`, written before the transaction ends and put back if it fails, then `copied_at`. A set with a mistake in it changes nothing: an unknown kind of forge, a category without a name, a color that is not `#rrggbb`, a project's default that is no category of the set, a rule that the secondary knows with a wrong value. Rules and notices that it does not know are kept in `config.json` and not used.
 - **Its own categories go** at the first copy from a primary. A session given a category by hand keeps it where the primary has one of the same name, with the primary's ID; any other loses it, and follows its project's default again, as when a category is deleted. After that, the IDs are the primary's, so a session keeps its category by ID.
 - **An older primary** answers 404 to `GET /settings`: the secondary says that it needs an upgrade, and goes on with what it has. One that is a secondary itself answers 409 `read_only`, to the stream too, and is not copied from: the copy says "failed", naming it a secondary itself, and the stream is asked again with the same pauses, in case it becomes a primary. One that is a secondary with its [switch for other computers](one-app.md#a-secondary-for-other-computers) off answers 503 `others_off`, even to `/healthz`, which the secondary takes the same way: its copy says "failed", naming it a secondary itself.
 - **`revoked` or `removed`** on the stream, or 401 with either: it looks in its list for a newer token for 15 s, as a machine that asked again writes the new one after the old one's streams ended. With none, it deletes the copied tokens for GitHub and GitLab, keeps the rest, and stops copying until the list has a new token. Its settings stay read-only, as it is still a secondary: [**Make This the Primary…**](one-app.md#when-the-primary-is-gone-for-good) or Off are what its user can do.
@@ -1246,7 +1246,7 @@ Taken back, or its machine removed, a secondary that still holds the list of mac
 - **Home's word changes first.** The revision grows at once: computers leave it out of their list of successors at their next look, within 30 s while they reach Home, and do not even connect to it. Its token gets 401 `revoked` or `removed`, its stream ends, and an honest one deletes the list with the copied tokens.
 - **A computer only moves while Home is silent.** While Home answers, a claim is not shown at all.
 - **Its word does not reach Home:** a revoked token cannot ask Home to step down, nor tell it that it was replaced.
-- **What remains:** a computer that missed the change, offline from before it until Home was lost, still has the old list. It shows the question, and only a yes moves it. A removed secondary that kept its list also recognises the machines that it had. The user sees it as a question naming a collector that was taken back, and as a machine with an old date in **Paired Machines…** there.
+- **What remains:** a computer that missed the change, offline from before it until Home was lost, still has the old list. It shows the question, and only a yes moves it. A removed secondary that kept its list also recognizes the machines that it had. The user sees it as a question naming a collector that was taken back, and as a machine with an old date in **Paired Machines…** there.
 
 #### Two secondaries that both became the primary
 

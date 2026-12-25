@@ -252,7 +252,7 @@ private slots:
         QCOMPARE(node({1, 0}).panel->type, QStringLiteral("alpha"));
         QVERIFY(!layout::findPanel(tree(), "b"));
 
-        // A tab in the centre of a cell with a panel.
+        // A tab in the center of a cell with a panel.
         QVERIFY(editor->drop(other, centre({}), added("beta")));
         QCOMPARE(store->layout(other)->titles, (std::vector<QString>{"Alpha", "Beta"}));
     }
@@ -333,8 +333,8 @@ private slots:
                         [&](QWidget * /*cell*/) { return maximised; }});
 
         // Locked: what leaves the layout alone.
-        QCOMPARE(cellMenuTexts(view, {0}), QStringList{"Maximise"});
-        choose(view, "Maximise");
+        QCOMPARE(cellMenuTexts(view, {0}), QStringList{"Maximize"});
+        choose(view, "Maximize");
         QTRY_VERIFY(maximised);
         QCOMPARE(cellMenuTexts(view, {0}), QStringList{"Restore"});
         // An empty cell has nothing then.

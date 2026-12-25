@@ -60,7 +60,7 @@ private slots:
         QCOMPARE(panelToJson(panelFromJson(parse(R"({ "id": 4, "type": "x", "title": null })"))),
                  parse(R"({ "id": "", "type": "x", "settings": {} })"));
 
-        // A colour is kept in lower case; one that does not parse is none, and is not written.
+        // A color is kept in lower case; one that does not parse is none, and is not written.
         const QJsonObject plain{{"id", "c"}, {"type", "x"}, {"settings", QJsonObject()}};
         QJsonObject withColour = plain;
         withColour.insert("colour", QStringLiteral("#3B82F6"));
@@ -225,7 +225,7 @@ private slots:
         QCOMPARE(layoutToJson(noDir), parse(R"({ "type": "split", "dir": "h", "sizes": [1, 1],
             "children": [ { "type": "cell", "panel": null }, { "type": "cell", "panel": { "id": "a", "type": "test", "settings": {} } } ] })"));
 
-        // A split without children stays empty, for normalisation to handle.
+        // A split without children stays empty, for normalization to handle.
         const LayoutNode empty = layoutFromJson(parse(R"({ "type": "split", "dir": "v" })"));
         QCOMPARE(empty.kind, LayoutNode::Kind::Split);
         QVERIFY(empty.children.empty());

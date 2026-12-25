@@ -59,7 +59,7 @@ std::optional<Categories> categoriesOf(const QJsonValue &value, QString &error)
         if (!isCleanName(category.name) || names.contains(category.name.toCaseFolded()))
             return fail(u"the category %1 has no name of its own"_s.arg(id));
         if (!isColour(category.colour))
-            return fail(u"the colour of the category %1 is not #rrggbb"_s.arg(id));
+            return fail(u"the color of the category %1 is not #rrggbb"_s.arg(id));
         ids.insert(id);
         names.insert(category.name.toCaseFolded());
         all.categories.append(category);

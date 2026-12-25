@@ -15,7 +15,7 @@ class QPushButton;
 namespace highraven
 {
 
-// All categories of a collector: make one, rename or colour it, put them in order, delete one, or
+// All categories of a collector: make one, rename or color it, put them in order, delete one, or
 // copy those of another collector. A page of the collector's settings. It asks again while it
 // shows, so it also has what another computer changes meanwhile. A secondary copies them from its
 // primary, and then only shows them (docs/one-app.md, "What is copied").

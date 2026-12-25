@@ -39,7 +39,7 @@ Start `build/m0-tray` (macOS: `open build/m0-tray.app`) and look:
 
 1. Is the icon there, and does its menu open? On GNOME, with and without the AppIndicator extension.
 2. "Show three notifications", then click the **middle** one. The window must come to the front and name the session of that notification.
-3. The same from the notification centre, with the window closed.
+3. The same from the notification center, with the window closed.
 4. macOS only: quit it, then run `build/m0-tray.app/Contents/MacOS/m0-tray --headless` in one terminal and the same program with `--send 3` in another. Does anything show, and what does the log say after a click?
 
 Everything is logged to `~/.highraven-m0/tray.log`.

@@ -14,7 +14,7 @@
 namespace highraven
 {
 
-// A window's place: its geometry without the frame, when it is neither maximised nor minimised.
+// A window's place: its geometry without the frame, when it is neither maximized nor minimized.
 struct WindowPlace {
     QRect geometry;
     bool maximised = false;
@@ -38,7 +38,7 @@ QString currentSetup();
 
 // Where a window saved at `saved` goes on screens whose free areas are `available`, the primary
 // screen's first. `frame` is the frame's width on each side. The window stays on the screen that
-// holds its centre, or else on the one it overlaps most; one on no screen is centred on the primary
+// holds its center, or else on the one it overlaps most; one on no screen is centered on the primary
 // screen. It is made smaller if it does not fit, and moved so that its frame is inside that screen.
 QRect placed(const QRect &saved, const QList<QRect> &available, const QMargins &frame);
 

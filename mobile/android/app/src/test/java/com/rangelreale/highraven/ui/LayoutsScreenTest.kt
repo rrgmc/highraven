@@ -156,7 +156,7 @@ class LayoutsScreenTest {
         compose.onNodeWithText("Duplicate").performClick()
         val copy = layouts.own.last()
         assertEquals("Compact 2" to layouts["compact"]?.look, copy.name to copy.look)
-        row("Agent state").assert(hasText("Coloured circle"))
+        row("Agent state").assert(hasText("Colored circle"))
         back()
         compose.onNodeWithContentDescription("More for Compact").performScrollTo().performClick()
         compose.onAllNodesWithText("Delete…").assertCountEquals(0)
@@ -181,8 +181,8 @@ class LayoutsScreenTest {
             assertEquals(row, choices.map { it.first }, offered)
             compose.onNode(hasText(choices.first().first) and SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Chosen")).performClick()
         }
-        all("Agent state", SessionLook.Mark.entries.zip(listOf("Label", "Coloured circle", "Hidden")).map { (it, text) -> text to full.copy(state = it) })
-        all("Work status", SessionLook.Mark.entries.zip(listOf("Label", "Coloured square", "Hidden")).map { (it, text) -> text to full.copy(status = it) })
+        all("Agent state", SessionLook.Mark.entries.zip(listOf("Label", "Colored circle", "Hidden")).map { (it, text) -> text to full.copy(state = it) })
+        all("Work status", SessionLook.Mark.entries.zip(listOf("Label", "Colored square", "Hidden")).map { (it, text) -> text to full.copy(status = it) })
         all("Space between the rows", SessionLook.Spacing.entries.zip(listOf("Small", "Medium", "Large")).map { (it, text) -> text to full.copy(spacing = it) })
         val fields = SessionLook.Field.entries.zip(listOf("Always", "When the sessions differ", "As an icon", "Hidden"))
         all("Project", fields.map { (it, text) -> text to full.copy(project = it) })
@@ -250,8 +250,8 @@ class LayoutsScreenTest {
         has(branches, "All seven repositories", "shop · tax-rates", "+6")
         has(failed, "5-hour limit, resets")
 
-        choose("Agent state", "Coloured circle")
-        choose("Work status", "Coloured square")
+        choose("Agent state", "Colored circle")
+        choose("Work status", "Colored square")
         // Without a word on the screen TalkBack still has it.
         has(asking, "Needs input")
         choose("Branches", "At most 2")

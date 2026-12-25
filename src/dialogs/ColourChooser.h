@@ -11,7 +11,7 @@ class QToolButton;
 namespace highraven
 {
 
-// A row of colours to choose one from, with "None" and any other colour.
+// A row of colors to choose one from, with "None" and any other color.
 class ColourChooser : public QWidget
 {
     Q_OBJECT

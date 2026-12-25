@@ -95,7 +95,7 @@ DashboardPage::DashboardPage(const DashboardServices &services, const QString &d
 
 DashboardPage::~DashboardPage()
 {
-    // The view goes before the factory that it uses. It still knows a maximised cell, which is this
+    // The view goes before the factory that it uses. It still knows a maximized cell, which is this
     // page's by now, so that one goes after it.
     disconnect(qApp, nullptr, this, nullptr);
     delete m_view;
@@ -140,7 +140,7 @@ void DashboardPage::addPanel(const QString &type)
         if (found != cells.end())
             target = *found;
     }
-    DropZone zone; // the centre
+    DropZone zone; // the center
     if (!target && !cells.empty()) {
         target = *std::ranges::max_element(cells, {}, area);
         zone.kind = DropZone::Kind::Edge;

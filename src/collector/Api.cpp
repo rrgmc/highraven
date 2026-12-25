@@ -267,7 +267,7 @@ qint64 idIn(const QJsonValue &value)
 }
 
 // Whether the request changes what a secondary copies from its primary (docs/one-app.md, "What is
-// copied"): the categories with their order and colours, the projects' defaults, the names of the
+// copied"): the categories with their order and colors, the projects' defaults, the names of the
 // accounts, the looks of the pills, the tokens for GitHub and GitLab, `rules` and `notify`. Not
 // ntfy, which is no copy, and not the marks of a session, its archive and category. Only reading is
 // left of them.

@@ -11,7 +11,7 @@ namespace highraven
 // Each choice is saved as a text, so that it can get more values. One that this version does not
 // know shows as in Full, and is written back.
 struct SessionLook {
-    enum class Mark { Label, Symbol, Hidden }; // a badge, or only its coloured shape
+    enum class Mark { Label, Symbol, Hidden }; // a badge, or only its colored shape
     enum class Title { Beside, Below };
     // Of what it belongs to: always, only when the sessions of the list differ in it, or without
     // its name.

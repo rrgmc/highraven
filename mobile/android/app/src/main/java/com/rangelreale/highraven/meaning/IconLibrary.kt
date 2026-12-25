@@ -53,7 +53,7 @@ class IconLibrary(
     }
 
     companion object {
-        /** Reads `icons.tsv`: a line for each, with its ID, title, colour, keywords, rule, lines and fill. */
+        /** Reads `icons.tsv`: a line for each, with its ID, title, color, keywords, rule, lines and fill. */
         fun read(from: InputStream): IconLibrary = IconLibrary(
             from.bufferedReader().useLines { lines ->
                 lines.mapNotNull { line ->

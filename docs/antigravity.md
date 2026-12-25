@@ -59,7 +59,7 @@ So the hook needs no answer for this agent. **Older versions could not be tried.
 | Turn done | `Stop`, `NO_TOOL_CALL`, `fullyIdle` true |
 | Turn done, work goes on | `Stop` with `fullyIdle` false; when the work ends, `PreInvocation` with 0 and a second `Stop` |
 | A server left running | `Stop` with `fullyIdle` true; its `PostToolUse` when it ends, after the turn |
-| **Turn cancelled** | **nothing**, also while a command runs (app: a `PostToolUse` with the error `context canceled`) |
+| **Turn canceled** | **nothing**, also while a command runs (app: a `PostToolUse` with the error `context canceled`) |
 | **App closed, or agent killed** | **nothing** |
 | **Conversation archived** (app) | **nothing**, and its process goes on with the others |
 | Subagent | a `conversationId` of its own, with its own `SessionStart` and `Stop`; `rootConversationId` is the parent's |
@@ -96,7 +96,7 @@ Tried on 2026-12-25 with `agy -p` 1.6.4 on macOS, with a skill in the project's 
 
 `transcriptPath` is JSONL, one line for each step, with its number in `step_index`, the same as `stepIdx` of the hooks.
 
-- A cancelled reply has the status `CANCELED`, and so has the step of a command that was running. This is the only trace of a cancelled turn outside the app's own database.
+- A canceled reply has the status `CANCELED`, and so has the step of a command that was running. This is the only trace of a canceled turn outside the app's own database.
 - A denied call has the status `ERROR` and says that the user denied it. A tool that failed has that status too, but then the turn goes on.
 - Each reply has `model`, `input_tokens`, `cache_read_tokens` and `output_tokens`. `input_tokens` leaves out the cache. There is no window size.
 - The last reply is there too, in `content`. The `Stop` hook does not carry it.

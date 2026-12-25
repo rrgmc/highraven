@@ -1,6 +1,6 @@
 import Foundation
 
-/// A colour of sRGB, with parts from 0 to 1. For what has to be worked out before a screen draws it.
+/// A color of sRGB, with parts from 0 to 1. For what has to be worked out before a screen draws it.
 public struct RGB: Hashable, Sendable {
     public var red: Double
     public var green: Double

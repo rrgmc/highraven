@@ -81,8 +81,8 @@ void SettingsDialog::addGeneral(const UiSettings &settings, std::optional<bool> 
     m_close->setObjectName(u"closeToTray"_s);
     m_close->setChecked(settings.closeToTray);
     m_close->setToolTip(tr("Notifications show only while High Raven runs."));
-    m_minimise = new QCheckBox(isMac ? tr("&Minimising the window moves it to the menu bar")
-                                     : tr("&Minimising the window moves it to the "
+    m_minimise = new QCheckBox(isMac ? tr("&Minimizing the window moves it to the menu bar")
+                                     : tr("&Minimizing the window moves it to the "
                                           "notification area"),
                                page);
     m_minimise->setObjectName(u"minimiseToTray"_s);
@@ -204,7 +204,7 @@ void SettingsDialog::addPages()
     m_unloadPagesAfter->setSpecialValueText(tr("Never"));
     m_unloadPagesAfter->setValue(
         int(std::chrono::duration_cast<std::chrono::minutes>(m_pages.unloadAfter).count()));
-    m_unloadPagesAfter->setToolTip(tr("While the window is minimised or hidden."));
+    m_unloadPagesAfter->setToolTip(tr("While the window is minimized or hidden."));
     form->addRow(tr("&Unload them all when hidden for:"), m_unloadPagesAfter);
 }
 

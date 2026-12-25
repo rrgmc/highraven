@@ -346,7 +346,7 @@ class SessionRowTest {
         assertEquals(ground(sample("claude:keys"), latest = true), ground(dimmed, latest = true))
     }
 
-    /** What a level leaves out does not stand out: no edge, no strong badge, and grey where the row is dimmed. */
+    /** What a level leaves out does not stand out: no edge, no strong badge, and gray where the row is dimmed. */
     @Test
     fun oneThatIsLeftOutIsQuiet() {
         attention = sampleAttention

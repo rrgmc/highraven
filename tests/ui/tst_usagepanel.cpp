@@ -87,7 +87,7 @@ private slots:
         QTRY_COMPARE(rows.at(0)->sessions, 2);
     }
 
-    // The colour says nothing alone.
+    // The color says nothing alone.
     void aLimitThatIsNearlyFull()
     {
         UsageReading reading = claude();

@@ -313,7 +313,7 @@ void TrayTest::toolTipIsShort()
     QVERIFY(trayToolTip(u"Examples"_s, birds).isValidUtf16());
 }
 
-// Also where the system gives them one colour.
+// Also where the system gives them one color.
 void TrayTest::picturesDiffer()
 {
     for (const bool oneColour : {false, true}) {

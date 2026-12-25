@@ -19,7 +19,7 @@ struct RowDrawing;
 namespace busymotion
 {
 
-// How much of their colour shows: 1 is all of it. Always 1 while nothing may move.
+// How much of their color shows: 1 is all of it. Always 1 while nothing may move.
 qreal strength();
 // How far the light band is along a bar, from 0 to 1. Nothing while nothing may move.
 std::optional<qreal> sweep();

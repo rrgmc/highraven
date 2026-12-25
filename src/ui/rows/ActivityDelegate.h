@@ -19,7 +19,7 @@ public:
     // Those that show beside the project.
     void setColumns(const QList<GroupLevel> &columns) { m_columns = columns; }
 
-    // The colour that marks an entry: the state after it, but for what is not about the state.
+    // The color that marks an entry: the state after it, but for what is not about the state.
     static QColor markOf(const Activity &entry);
     // The line of its own under an entry. Only a summary or a notice has one, and never both.
     static QString longTextOf(const Activity &entry);

@@ -18,7 +18,7 @@ constexpr int kIndent = 8;
 constexpr int kMeterHeight = 6;
 constexpr int kLeastMeter = 48;
 constexpr int kMostMeter = 240;
-// In percent. The number is bold from the first on, so that the colour says nothing alone.
+// In percent. The number is bold from the first on, so that the color says nothing alone.
 constexpr int kNearlyFull = 80;
 constexpr int kFull = 95;
 

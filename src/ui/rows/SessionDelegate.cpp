@@ -31,7 +31,7 @@ constexpr int kMeterHeight = 5;
 constexpr int kTitleLetters = 40;  // that the status and the title keep, before what is in columns
 constexpr int kStatusLetters = 26; // that the status keeps when the title is below it
 
-// Under the session that was active last. No state has this colour.
+// Under the session that was active last. No state has this color.
 const QColor kLatest{0x06, 0xb6, 0xd4};
 // After its last activity it stays for this long, and then fades.
 constexpr std::chrono::milliseconds kHighlighted = 15s;
@@ -115,7 +115,7 @@ QColor SessionDelegate::tintOf(const SessionRow &row) const
         return QColor(settings.groupColour);
     if (settings.groupColouring != GroupColouring::Each)
         return {};
-    // Those that have a colour everywhere keep it here.
+    // Those that have a color everywhere keep it here.
     switch (row.level) {
     case GroupLevel::Category:
         return QColor(row.colour);

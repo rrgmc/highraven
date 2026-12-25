@@ -33,7 +33,7 @@ namespace
 
 constexpr qreal radius = 5.0;
 
-// The fills of flat controls: the text colour, mostly transparent, so they
+// The fills of flat controls: the text color, mostly transparent, so they
 // work on light and dark palettes alike.
 QColor fill(const QPalette &palette, int alpha)
 {
@@ -47,7 +47,7 @@ constexpr int strongAlpha = 36;
 constexpr int trackAlpha = 24;
 
 // The current tab is filled with the active highlight, with the highlighted
-// text on it. The active group keeps the colour while the window is in the
+// text on it. The active group keeps the color while the window is in the
 // background.
 QColor selectedTabFill(const QPalette &palette)
 {
@@ -69,7 +69,7 @@ bool hasMenuArrow(const QStyleOptionToolButton &button)
 }
 
 // The fills drawn on the current tab, such as its close button's hover, use
-// its text colour instead of the window text.
+// its text color instead of the window text.
 QColor fillOn(const QPalette &palette, bool onSelectedTab, int alpha)
 {
     if (!onSelectedTab)
@@ -79,7 +79,7 @@ QColor fillOn(const QPalette &palette, bool onSelectedTab, int alpha)
     return color;
 }
 
-// The icon's shape in one colour.
+// The icon's shape in one color.
 QIcon tinted(const QIcon &icon, const QSize &size, qreal dpr, const QColor &colour)
 {
     QPixmap pixmap = icon.pixmap(size, dpr);
@@ -122,7 +122,7 @@ bool isFormTabs(const QWidget *widget)
     return widget && widget->property(formTabsProperty).isValid();
 }
 
-// For the fills of tabs. The macOS style gives a tab bar a dark text colour in the dark too, which
+// For the fills of tabs. The macOS style gives a tab bar a dark text color in the dark too, which
 // leaves nothing to see of them (Qt 6.10).
 QPalette aroundTabs(const QStyleOption &option, const QWidget *bar)
 {
@@ -137,7 +137,7 @@ QColor mixed(const QColor &one, const QColor &other, qreal part)
 }
 
 // A face lighter than the window, darker towards its bottom, in a border. Pressed or on, it is
-// flat and in the highlight colour, as a button that stays down.
+// flat and in the highlight color, as a button that stays down.
 void drawRaisedFace(QPainter *painter, const QStyleOptionToolButton &button)
 {
     const QPalette &palette = button.palette;
@@ -312,9 +312,9 @@ void AppStyle::drawControl(ControlElement element, const QStyleOption *option, Q
         // accent fill, except in document mode.
         QStyleOptionTab label = *tab;
         label.documentMode = true;
-        // The current tab's text and icon in the highlighted text colour, for
-        // its fill. The app's tab icons are single-colour line drawings,
-        // except the colour dots of dashboards.
+        // The current tab's text and icon in the highlighted text color, for
+        // its fill. The app's tab icons are single-color line drawings,
+        // except the color dots of dashboards.
         if (tab->state & State_Selected) {
             const QColor text = selectedTabText(tab->palette);
             for (const auto group : {QPalette::Active, QPalette::Inactive, QPalette::Disabled}) {
@@ -328,8 +328,8 @@ void AppStyle::drawControl(ControlElement element, const QStyleOption *option, Q
                     size = QSize(extent, extent);
                 }
                 const qreal dpr = painter->device()->devicePixelRatioF();
-                // A dashboard's colour dot keeps its colour, with a ring
-                // in the text colour that sets it off from the fill.
+                // A dashboard's color dot keeps its color, with a ring
+                // in the text color that sets it off from the fill.
                 label.icon = icons::isColourDot(tab->icon)
                                  ? QIcon(tab->icon.pixmap(size, dpr, QIcon::Selected, QIcon::Off))
                                  : tinted(tab->icon, size, dpr, text);
@@ -338,7 +338,7 @@ void AppStyle::drawControl(ControlElement element, const QStyleOption *option, Q
         QProxyStyle::drawControl(element, &label, painter, widget);
         return;
     }
-    // In a dialog macOS gives a toolbar the grey gradient of a window's.
+    // In a dialog macOS gives a toolbar the gray gradient of a window's.
     if (element == CE_ToolBar && widget && !qobject_cast<const QMainWindow *>(widget->parent()))
         return;
     QProxyStyle::drawControl(element, option, painter, widget);
@@ -351,7 +351,7 @@ void AppStyle::drawPrimitive(PrimitiveElement element, const QStyleOption *optio
     case PE_IndicatorCheckBox:
     case PE_IndicatorRadioButton:
         // In the dark Windows gives a window behind another the window's own
-        // colour as accent, and a ticked box its fill in it: none (Qt 6.10).
+        // color as accent, and a ticked box its fill in it: none (Qt 6.10).
         if (const auto *button = qstyleoption_cast<const QStyleOptionButton *>(option)) {
             QStyleOptionButton fixed = *button;
             fixed.palette.setColor(QPalette::Inactive, QPalette::Accent,
@@ -493,7 +493,7 @@ int AppStyle::styleHint(StyleHint hint, const QStyleOption *option, const QWidge
     case SH_TabBar_CloseButtonPosition:
         return QTabBar::RightSide;
     // Forms fill their dialog, as on Windows and Linux. The macOS style keeps
-    // fields at their natural width and centres the form, which cuts long
+    // fields at their natural width and centers the form, which cuts long
     // values such as addresses short.
     case SH_FormLayoutFieldGrowthPolicy:
         return QFormLayout::AllNonFixedFieldsGrow;
@@ -517,7 +517,7 @@ void AppStyle::polish(QWidget *widget)
     }
     // Push buttons show no focus ring. On macOS the ring is drawn outside the
     // button, and a dialog's layout cuts it into stray bars above and below
-    // the default button. The default button still shows by its colour.
+    // the default button. The default button still shows by its color.
     if (qobject_cast<QPushButton *>(widget))
         widget->setAttribute(Qt::WA_MacShowFocusRect, false);
 }

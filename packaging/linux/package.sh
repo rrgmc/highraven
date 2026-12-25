@@ -12,7 +12,7 @@ cmake --build --preset linux --target highraven_linux_icons
 VERSION=$(sed -n 's/^CMAKE_PROJECT_VERSION:STATIC=//p' build/linux/CMakeCache.txt)
 ROOT=$(mktemp -d)
 
-# The licences of the libraries that came from this system, and of ICU, which came with Qt.
+# The licenses of the libraries that came from this system, and of ICU, which came with Qt.
 add_licences() { # <folder>
     for library in "$1"/lib/*; do
         case $library in
@@ -31,7 +31,7 @@ add_licences() { # <folder>
             cp "packaging/linux/licenses/$package.txt" "$1/licenses/$package/"
         fi
         if rmdir "$1/licenses/$package" 2> /dev/null; then # it is empty
-            echo "$package has no licence to bring" >&2
+            echo "$package has no license to bring" >&2
             exit 1
         fi
     done

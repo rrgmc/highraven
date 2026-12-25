@@ -48,7 +48,7 @@ public:
     // Opens every tab that the cell is in.
     void bringToFront(const NodePath &path);
 
-    // Takes a cell widget out of its place, for maximising, and leaves a gap
+    // Takes a cell widget out of its place, for maximizing, and leaves a gap
     // until reattachCell() puts it back.
     QWidget *detachCell(const NodePath &path);
     void reattachCell(QWidget *cell);
