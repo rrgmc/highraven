@@ -1,1 +1,0 @@
-- windows: `PanelPopup.cpp`, `UsagePopup.cpp` and the changes to `AppToolBar.cpp`, `NotificationsButton.cpp` and `UsagePanel.cpp` were never compiled with MSVC or clang-cl. Look at `tst_sessionwindows` (`usageButton`, `notificationsButton`) and `tst_outerfilters` (`toolbarAtEveryWidth`).

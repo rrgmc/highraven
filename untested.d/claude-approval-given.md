@@ -1,2 +1,0 @@
-- windows: `AnsweredApprovals.cpp` runs `claude agents --json`, which was only tried on macOS, and was never compiled with MSVC or clang-cl. Look at `tst_answeredapprovals`.
-- sanitizers: `AnsweredApprovals` ends its calls from their own signal and when the watcher stops. Look at `tst_answeredapprovals` and `tst_watcher`.
