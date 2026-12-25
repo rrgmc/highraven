@@ -32,7 +32,7 @@ PullStatus pull(int number, const QString &state = u"open"_s)
 Session stopped(const QList<PullStatus> &pulls = {})
 {
     Session session;
-    session.state = SessionState::Ready;
+    session.state = SessionState::Finished;
     session.lastPromptAt = kPrompt;
     session.repos = {{u"."_s, kShop, u"cart"_s, u"b1"_s, kPrompt, true, u"a1"_s}};
     if (!pulls.isEmpty())
@@ -101,7 +101,7 @@ void SessionStatusTest::comesFromTheState_data()
     QTest::newRow("working") << SessionState::Working << Kind::Working;
     QTest::newRow("background") << SessionState::Background << Kind::Working;
     // A finished turn asked nothing (M19).
-    QTest::newRow("ready") << SessionState::Ready << Kind::Idle;
+    QTest::newRow("finished") << SessionState::Finished << Kind::Idle;
     QTest::newRow("idle") << SessionState::Idle << Kind::Idle;
     QTest::newRow("ended") << SessionState::Ended << Kind::Ended;
     QTest::newRow("unknown") << SessionState::Unknown << Kind::Unknown;
@@ -118,8 +118,8 @@ void SessionStatusTest::comesFromTheState()
     // Merged work says more than that it stopped, but not than that it is at work again.
     session = stopped({pull(8, u"merged"_s)});
     session.state = state;
-    const bool isOver =
-        state == SessionState::Ready || state == SessionState::Idle || state == SessionState::Ended;
+    const bool isOver = state == SessionState::Finished || state == SessionState::Idle ||
+                        state == SessionState::Ended;
     QCOMPARE(statusOf(session).kind, isOver ? Kind::Merged : kind);
 }
 

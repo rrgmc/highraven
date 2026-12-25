@@ -18,7 +18,7 @@ extension SampleBoard {
     private nonisolated static let older: [Activity] = (0..<130).flatMap { number in
         let session = busy.data.sessions[number % busy.data.sessions.count]
         let end = now.adding(seconds: -79_200 - number * 4_200)
-        return [(SessionState.ready, SessionState.working, 0), (.working, .ready, 1200)].map { state, from, ago in
+        return [(SessionState.finished, SessionState.working, 0), (.working, .finished, 1200)].map { state, from, ago in
             var entry = Activity()
             entry.cursor = "o\(number).\(ago)"
             entry.time = end.adding(seconds: -ago)
@@ -45,7 +45,7 @@ extension SampleBoard {
           {"cursor": "n13", "time": "2026-12-01T11:52:00Z", "kind": "state", "state": "needs_input",
            "from": "working", "session": "claude:search", "title": "Add a search field to the order list",
            "project": "example/shop", "machine": "laptop", "account": "me@example.com"},
-          {"cursor": "n12", "time": "2026-12-01T11:48:00Z", "kind": "state", "state": "working", "from": "ready",
+          {"cursor": "n12", "time": "2026-12-01T11:48:00Z", "kind": "state", "state": "working", "from": "finished",
            "session": "claude:tests", "title": "Speed up the tests", "project": "example/shop",
            "machine": "desk"},
           {"cursor": "n11", "time": "2026-12-01T11:44:00Z", "kind": "state", "state": "background",
@@ -61,7 +61,7 @@ extension SampleBoard {
           {"cursor": "n8", "time": "2026-12-01T11:36:00Z", "kind": "state", "state": "error", "from": "working",
            "session": "claude:export", "title": "Export a map as a picture", "project": "example/map",
            "machine": "studio"},
-          {"cursor": "n7", "time": "2026-12-01T11:20:00Z", "kind": "state", "state": "working", "from": "ready",
+          {"cursor": "n7", "time": "2026-12-01T11:20:00Z", "kind": "state", "state": "working", "from": "finished",
            "session": "claude:search", "title": "Add a search field to the order list",
            "project": "example/shop", "machine": "laptop", "account": "me@example.com"},
           {"cursor": "n6", "time": "2026-12-01T10:58:00Z", "kind": "stuck", "state": "working",
@@ -71,10 +71,10 @@ extension SampleBoard {
            "status": {"kind": "ready_to_merge", "pull": "https://github.com/example/shop/pull/38"},
            "session": "claude:invoice", "title": "Send invoices as PDF", "project": "example/shop",
            "machine": "desk"},
-          {"cursor": "n4", "time": "2026-12-01T10:02:00Z", "kind": "state", "state": "ready", "from": "working",
+          {"cursor": "n4", "time": "2026-12-01T10:02:00Z", "kind": "state", "state": "finished", "from": "working",
            "session": "claude:invoice", "title": "Send invoices as PDF", "project": "example/shop",
            "machine": "desk"},
-          {"cursor": "n3", "time": "2026-12-01T09:20:00Z", "kind": "state", "state": "working", "from": "ready",
+          {"cursor": "n3", "time": "2026-12-01T09:20:00Z", "kind": "state", "state": "working", "from": "finished",
            "session": "claude:invoice", "title": "Send invoices as PDF", "project": "example/shop",
            "machine": "desk"},
           {"cursor": "n2", "time": "2026-12-01T07:30:10Z", "kind": "notice", "detail": "pr_merged",

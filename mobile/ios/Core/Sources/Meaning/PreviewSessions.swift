@@ -49,7 +49,7 @@ public enum PreviewSessions {
            "repos": [\(repo("site", "dark-theme", 0))],
            "forge": [\(pull("site", 18, #""draft": true"#, passed: 8))]},
           {"id": "preview:branches", "agent": "claude", "account": "work", "project": "shop", "machine": "mini",
-           "title": "Read the new tax rates", "state": "ready",
+           "title": "Read the new tax rates", "state": "finished",
            "status": {"kind": "pr_blocked", "reason": "conflict",
              "pull": "https://github.com/example/shop-cart/pull/41"},
            "started_at": "2026-12-01T07:00:00Z", "last_prompt_at": "2026-12-01T07:00:00Z",

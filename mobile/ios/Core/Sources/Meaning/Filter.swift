@@ -81,9 +81,9 @@ public struct SessionFilter: Hashable, Sendable {
         if session.isLeftOut && state.asksOnlyFor(SessionState.needsInput.rawValue, SessionState.error.rawValue) {
             return false
         }
-        // Ready and idle read as one, so a value of either takes both.
+        // Finished and idle read as one, so a value of either takes both.
         return session.state.asSeen == .idle
-            ? state.matches(SessionState.idle.rawValue, SessionState.ready.rawValue)
+            ? state.matches(SessionState.idle.rawValue, SessionState.finished.rawValue)
             : state.matches(session.state.rawValue)
     }
 
