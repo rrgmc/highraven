@@ -59,7 +59,11 @@ highraven_add_test(tst_mainwindow
     LIBRARIES highraven_ui)
 
 # The real panels, over the real collector library.
-foreach(test tst_manysessions tst_nextsession tst_outerfilters tst_selectsession tst_sessionwindows
+highraven_add_test(tst_manysessions PROCESSORS 2 LABELS slow
+    SOURCES tst_manysessions.cpp LivePanels.h RealPanels.h UrlSink.h
+    LIBRARIES highraven_ui highraven_collector_core highraven_secure_test_support
+        highraven_test_samples)
+foreach(test tst_nextsession tst_outerfilters tst_selectsession tst_sessionwindows
         tst_usagepanel)
     highraven_add_test(${test}
         SOURCES ${test}.cpp LivePanels.h RealPanels.h UrlSink.h
@@ -71,7 +75,7 @@ if(HIGHRAVEN_SANITIZE) # many times slower, so its times say nothing
 endif()
 
 # From the answer to a question to the notification that goes away.
-highraven_add_test(tst_settlednotices
+highraven_add_test(tst_settlednotices LABELS slow
     SOURCES tst_settlednotices.cpp ../notices/FakeNotifier.h
     LIBRARIES highraven_ui highraven_collector_core highraven_secure_test_support)
 

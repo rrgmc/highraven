@@ -110,22 +110,12 @@ inline QWidget *windowNamed(const QString &name)
     return nullptr;
 }
 
-// Does something with a dialog once it is open, while its exec() waits. Gives up after a while, so
-// that a test fails instead of hanging.
+// Does something with a dialog once it is open, while its exec() waits. Gives up after waitLimit(),
+// so that a test fails instead of hanging.
 template <typename Does>
 void inDialog(const QString &name, Does does)
 {
-    auto *timer = new QTimer(qApp);
-    QObject::connect(timer, &QTimer::timeout, qApp, [=, tries = 0]() mutable {
-        QWidget *dialog = windowNamed(name);
-        if (!dialog && ++tries < 500)
-            return;
-        timer->deleteLater();
-        timer->stop();
-        if (dialog)
-            does(dialog);
-    });
-    timer->start(10);
+    onDialogShown(name, std::move(does));
 }
 
 } // namespace highraven::testing

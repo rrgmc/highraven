@@ -34,7 +34,6 @@
 #include <QSignalSpy>
 #include <QStackedWidget>
 #include <QTemporaryDir>
-#include <QTimer>
 #include <QToolButton>
 
 using namespace highraven;
@@ -286,12 +285,14 @@ private slots:
         QTRY_COMPARE(window->openTabs().size(), 4);
         QCOMPARE(nameAt(3), QStringLiteral("Last 2"));
 
-        QTimer::singleShot(0, this, [&] {
-            auto *list = window->findChild<DashboardsDialog *>();
-            QVERIFY(list);
-            list->findChild<QListWidget *>()->setCurrentRow(3);
-            list->findChild<QPushButton *>("duplicateButton")->click();
-        });
+        testing::onDialogShown(
+            [](QWidget *widget) { return qobject_cast<DashboardsDialog *>(widget) != nullptr; },
+            [](QWidget *widget) {
+                auto *list = qobject_cast<DashboardsDialog *>(widget);
+                QVERIFY(list);
+                list->findChild<QListWidget *>()->setCurrentRow(3);
+                list->findChild<QPushButton *>("duplicateButton")->click();
+            });
         window->showDashboards();
         QCOMPARE(window->openTabs().size(), 5);
         QCOMPARE(nameAt(4), QStringLiteral("Last 3"));
@@ -311,7 +312,7 @@ private slots:
         auto *undo = window->findChild<QToolButton *>("undoButton");
         QVERIFY(!buttons->isVisible());
         window->activateWindow();
-        QVERIFY(QTest::qWaitForWindowActive(window.get()));
+        QVERIFY(testing::waitForWindowActive(window.get()));
         QTest::keyClick(window.get(), Qt::Key_F2);
         QVERIFY(window->locks().isUnlocked(id));
         QVERIFY(buttons->isVisible());
@@ -513,32 +514,34 @@ private slots:
         window->detach(beside);
 
         bool hasAskedToDelete = false;
-        QTimer::singleShot(0, this, [&] {
-            auto *list = window->findChild<DashboardsDialog *>();
-            QVERIFY(list);
-            auto *items = list->findChild<QListWidget *>();
-            QCOMPARE(items->count(), 3);
-            QCOMPARE(items->item(1)->text(), QStringLiteral("Beside"));
-            QCOMPARE(items->item(2)->text(), QStringLiteral("Closed (closed)"));
-            bool answer = false;
-            list->setConfirm([&](const QString &) {
-                hasAskedToDelete = true;
-                return answer;
+        testing::onDialogShown(
+            [](QWidget *widget) { return qobject_cast<DashboardsDialog *>(widget) != nullptr; },
+            [&](QWidget *widget) {
+                auto *list = qobject_cast<DashboardsDialog *>(widget);
+                QVERIFY(list);
+                auto *items = list->findChild<QListWidget *>();
+                QCOMPARE(items->count(), 3);
+                QCOMPARE(items->item(1)->text(), QStringLiteral("Beside"));
+                QCOMPARE(items->item(2)->text(), QStringLiteral("Closed (closed)"));
+                bool answer = false;
+                list->setConfirm([&](const QString &) {
+                    hasAskedToDelete = true;
+                    return answer;
+                });
+                auto *remove = list->findChild<QPushButton *>("deleteButton");
+                items->setCurrentRow(1);
+                remove->click();
+                QVERIFY(hasAskedToDelete);
+                QCOMPARE(items->count(), 3);
+                answer = true;
+                remove->click(); // closes its window
+                QCOMPARE(items->count(), 2);
+                QCOMPARE(items->currentItem()->text(), QStringLiteral("Closed (closed)"));
+                items->setCurrentRow(0);
+                remove->click(); // closes its tab
+                QCOMPARE(items->count(), 1);
+                list->findChild<QPushButton *>("openButton")->click();
             });
-            auto *remove = list->findChild<QPushButton *>("deleteButton");
-            items->setCurrentRow(1);
-            remove->click();
-            QVERIFY(hasAskedToDelete);
-            QCOMPARE(items->count(), 3);
-            answer = true;
-            remove->click(); // closes its window
-            QCOMPARE(items->count(), 2);
-            QCOMPARE(items->currentItem()->text(), QStringLiteral("Closed (closed)"));
-            items->setCurrentRow(0);
-            remove->click(); // closes its tab
-            QCOMPARE(items->count(), 1);
-            list->findChild<QPushButton *>("openButton")->click();
-        });
         window->showDashboards();
         QVERIFY(hasAskedToDelete);
         QVERIFY(window->detached().isEmpty());
@@ -566,9 +569,7 @@ private slots:
         window->detach(
             window->store().add(named("Beside", splitOf({listWith("c", "calm"), panelCell("d")}))));
         QStringList seen;
-        QTimer::singleShot(0, this, [&] {
-            QWidget *dialog = QApplication::activeModalWidget();
-            QVERIFY(dialog && dialog->objectName() == "sessionLayoutsDialog");
+        testing::onDialogShown(QStringLiteral("sessionLayoutsDialog"), [&](QWidget *dialog) {
             auto *layouts = dialog->findChild<QListWidget *>("layoutList");
             const auto *use = dialog->findChild<QLabel *>("layoutUse");
             seen << layouts->currentItem()->text() << use->text();
@@ -683,18 +684,19 @@ private:
     void answerClosing(bool yes, bool never = false)
     {
         asked = false;
-        QTimer::singleShot(0, this, [this, yes, never] {
-            auto *box = qobject_cast<QMessageBox *>(QApplication::activeModalWidget());
-            QVERIFY(box && box->objectName() == "confirmCloseTab");
-            asked = true;
-            box->checkBox()->setChecked(never);
-            for (QAbstractButton *button : box->buttons()) {
-                if ((box->buttonRole(button) == QMessageBox::AcceptRole) == yes) {
-                    button->click();
-                    return;
+        testing::onDialogShown(
+            QStringLiteral("confirmCloseTab"), [this, yes, never](QWidget *widget) {
+                auto *box = qobject_cast<QMessageBox *>(widget);
+                QVERIFY(box);
+                asked = true;
+                box->checkBox()->setChecked(never);
+                for (QAbstractButton *button : box->buttons()) {
+                    if ((box->buttonRole(button) == QMessageBox::AcceptRole) == yes) {
+                        button->click();
+                        return;
+                    }
                 }
-            }
-        });
+            });
     }
 
     // The tabs of pages, as those of sessions are (docs/design.md, "The page in a tab").
@@ -714,7 +716,7 @@ private:
         window.reset();
         window = std::make_unique<MainWindow>(AppPaths(folder->path()), *registry);
         window->start();
-        QVERIFY(QTest::qWaitForWindowExposed(window.get()));
+        QVERIFY(testing::waitForWindowExposed(window.get()));
     }
     static Dashboard named(const QString &name, const LayoutNode &layout)
     {
