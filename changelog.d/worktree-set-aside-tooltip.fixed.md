@@ -1,0 +1,1 @@
+- **Set Aside** and **Take Back** in the menu of a session now have a tooltip that says what they do, as their button in the details already had.

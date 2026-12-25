@@ -1,6 +1,8 @@
 #include "ui/data/Texts.h"
 
 #include "protocol/NoticeText.h"
+#include "protocol/PullRequestUrl.h"
+#include "ui/data/SessionTurns.h"
 
 #include <QCoreApplication>
 #include <QDateTime>
@@ -498,9 +500,49 @@ QString forgeTrouble(const ForgeTrouble &trouble, Time now)
     return what;
 }
 
+namespace
+{
+
+// What a session needed me for, or why its turn failed.
+QString need(const Activity &entry)
+{
+    if (entry.failure) {
+        const QString why = failureText(*entry.failure, entry.time);
+        return why.isEmpty() ? tr("Failed") : tr("Failed: %1").arg(why);
+    }
+    if (const QString asked = askedText(entry.reason, entry.question); !asked.isEmpty())
+        return tr("Asked: %1").arg(asked);
+    const QString what =
+        entry.reason == "approval"_L1 ? tr("Asked for approval") : tr("Asked for an answer");
+    return entry.tool.isEmpty() ? what : what + ": "_L1 + entry.tool;
+}
+
+QString pullRequest(const QString &url)
+{
+    const auto pull = PullRequestUrl::parse(url);
+    return pull ? tr("Pull request %1")
+                      .arg(u"%1#%2"_s.arg(pull->repo.section(u'/', 1)).arg(pull->number))
+                : tr("Pull request");
+}
+
+} // namespace
+
 QString activity(const Activity &entry)
 {
     switch (entry.kind) {
+    case ActivityKind::Need:
+        return need(entry);
+    case ActivityKind::Steps:
+        return entry.steps.size() == 1
+                   ? tr("Finished: %1").arg(entry.steps.first())
+                   : tr("Finished %1 steps: %2")
+                         .arg(QString::number(entry.steps.size()), entry.steps.join(", "_L1));
+    case ActivityKind::Pull:
+        return pullRequest(entry.pull);
+    case ActivityKind::Tag:
+        return tr("Pushed the tag %1").arg(entry.tag);
+    case ActivityKind::Compact:
+        return tr("The context was compacted");
     case ActivityKind::Start:
         if (entry.detail == "resume"_L1)
             return tr("Resumed");
@@ -570,6 +612,51 @@ QString notice(const Activity &entry)
 {
     const QString heading = noticeHeading(entry.detail);
     return heading.isEmpty() ? tr("Notified") : heading;
+}
+
+QString turn(const SessionTurn &turn, Time now)
+{
+    if (!turn.goesOn()) {
+        // What came before its first entry is not known.
+        return turn.isCut ? tr("Worked") : tr("Worked %1").arg(silence(turn.workedSeconds));
+    }
+    if (turn.last.kind == ActivityKind::Stuck)
+        return tr("Possibly stuck");
+    const QString what = state(turn.last);
+    const qint64 seconds =
+        std::chrono::duration_cast<std::chrono::seconds>(now - turn.since).count();
+    return seconds < kMinute ? what : tr("%1 for %2").arg(what, duration(seconds));
+}
+
+QString waited(const SessionTurn &turn)
+{
+    return turn.waitedSeconds > 0 ? tr("waited %1").arg(silence(turn.waitedSeconds)) : QString();
+}
+
+QString idleFor(qint64 seconds)
+{
+    return tr("Idle for %1").arg(duration(seconds));
+}
+
+QString turnsOfDay(int turns, int waits)
+{
+    if (turns <= 0)
+        return {};
+    const QString text = turns == 1 ? tr("1 turn") : tr("%1 turns").arg(turns);
+    if (waits <= 0)
+        return text;
+    return text + ", "_L1 +
+           (waits == 1 ? tr("waited for you once") : tr("waited for you %1 times").arg(waits));
+}
+
+QString times(const QString &text, int count)
+{
+    return tr("%1 (%2 times)").arg(text, QString::number(count));
+}
+
+QString more(int count)
+{
+    return tr("and %1 more").arg(count);
 }
 
 } // namespace highraven::texts

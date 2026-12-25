@@ -2,8 +2,8 @@
 
 #include "dialogs/PlainText.h"
 #include "protocol/NoticeText.h"
-#include "ui/data/ActivityModel.h"
 #include "ui/data/Texts.h"
+#include "ui/data/TimelineModel.h"
 #include "ui/rows/FieldPills.h"
 #include "ui/rows/PartsWidget.h"
 #include "ui/rows/RowListView.h"
@@ -589,10 +589,20 @@ QWidget *SessionView::makeTimeline()
     auto *inCard = new QVBoxLayout(card);
     inCard->setContentsMargins(1, 8, 1, 8); // inside of its round corners
     inCard->setSpacing(0);
-    m_timeline = new ActivityModel(m_data, m_session, this);
+    m_timeline = new TimelineModel(m_data, m_session, this);
     auto *view = new RowListView(m_timeline, new TimelineDelegate(*m_timeline, this), card);
     view->setObjectName(u"timeline"_s);
     view->setAccessibleName(tr("Timeline"));
+    const auto turnOver = [this](const QModelIndex &index) {
+        if (const TimelineRow *row = m_timeline->at(index))
+            m_timeline->setOpen(index, !row->isOpen);
+    };
+    connect(view, &RowListView::clicked, this, [view, turnOver](const QModelIndex &index) {
+        if (!view->isOnLink())
+            turnOver(index);
+    });
+    connect(view, &RowListView::returnPressed, this, turnOver);
+    connect(view, &RowListView::expandRequested, m_timeline, &TimelineModel::setOpen);
     inCard->addWidget(view, 1);
     m_timelineNote = new QLabel(card);
     m_timelineNote->setObjectName(u"timelineNote"_s);
@@ -602,7 +612,7 @@ QWidget *SessionView::makeTimeline()
     m_timelineNote->setForegroundRole(QPalette::PlaceholderText);
     m_timelineNote->hide();
     inCard->addWidget(m_timelineNote);
-    connect(m_timeline, &ActivityModel::changed, this, [this] {
+    connect(m_timeline, &TimelineModel::changed, this, [this] {
         showTimes();
         showTimelineEnd();
     });
@@ -999,7 +1009,7 @@ void SessionView::showTimes()
     if (!m_known)
         return;
     const WorkTimes times = timesAt(*m_known, m_data.asOf());
-    m_timesSection.setVisible(!times.isEmpty() || !m_timeline->days().isEmpty());
+    m_timesSection.setVisible(!times.isEmpty() || !m_timeline->loader().days().isEmpty());
     const std::array<qint64, 3> spent{times.worked, times.waiting, times.idle};
     RowPart parts;
     parts.kind = RowPart::Kind::Segments;
@@ -1012,7 +1022,7 @@ void SessionView::showTimes()
     showBar(m_timesBar, parts);
     m_timesBar->setVisible(!parts.segments.empty());
     clear(m_days);
-    const QList<WorkDay> &days = m_timeline->days();
+    const QList<WorkDay> &days = m_timeline->loader().days();
     m_daysLine->setVisible(days.size() >= 2);
     if (days.size() < 2) // the total says the same
         return;
@@ -1041,10 +1051,10 @@ void SessionView::showTimes()
 
 void SessionView::showTimelineEnd()
 {
-    const bool isCut = m_timeline->isStartCut() && m_timeline->isComplete();
+    const bool isCut = m_timeline->loader().isStartCut() && m_timeline->loader().isComplete();
     if (isCut) {
         m_timelineNote->setText(tr("The session is older than this: the log begins on %1.")
-                                    .arg(texts::fullMoment(m_timeline->logStart())));
+                                    .arg(texts::fullMoment(m_timeline->loader().logStart())));
     }
     m_timelineNote->setVisible(isCut);
 }

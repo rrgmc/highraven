@@ -141,6 +141,8 @@ void SessionCommands::addAside(QMenu *menu, CollectorData &data,
                 data.setAside(known->session.id, isAside ? known->session.wait : QString());
         });
         action->setObjectName(isAside ? u"setAside"_s : u"takeBack"_s);
+        action->setToolTip(asideToolTip(!isAside));
+        menu->setToolTipsVisible(true);
         action->setEnabled(data.isLive());
     };
     add(asideText(), open, true);
