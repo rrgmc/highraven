@@ -1172,18 +1172,13 @@ void SessionParts::addProgress(RowLine &line, const Session &session, const Show
     const QString toolTip =
         shown.isReport ? reportToolTip(session, now) : tasksToolTip(session, now);
     const Look faint = Look::SmallFaint;
-    if (isBusy && !shown.isOld && !shown.step.isEmpty()) {
-        const int around = line.iconSize() - RowLine::kDot;
-        line.skip(around / 2);
-        if (RowPart *dot = line.busy(rowcolours::busy))
-            dot->toolTip = toolTip;
-        line.skip(around - around / 2);
-    } else if (RowPart *icon = line.icon(icons::Icon::Tasks, faint)) {
+    if (RowPart *icon = line.icon(icons::Icon::Tasks, faint)) {
         icon->toolTip = toolTip;
     }
     if (shown.percent) {
         if (RowPart *bar = line.shape(RowPart::Kind::Meter, kBarWidth, kBarHeight)) {
             bar->share = *shown.percent / 100.0;
+            bar->isBusy = isBusy && !shown.isOld;
             bar->colour = progressColour(*shown.percent, shown.isOld);
             bar->toolTip = toolTip;
         }

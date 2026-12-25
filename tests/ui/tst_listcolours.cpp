@@ -117,7 +117,7 @@ private slots:
         QCOMPARE(drawn("example/shop").edge, shop); // as before
     }
 
-    // A session has a fading dot only while it works.
+    // A session has a fading dot, and a moving bar, only while it works.
     void fadingDots()
     {
         start();
@@ -129,9 +129,17 @@ private slots:
         works.tasksAt = live->now();
         live->data().put(works);
         QTRY_VERIFY(hasFading(drawn("Second"), "Build"));
+        const auto barMoves = [this] {
+            const RowDrawing row = drawn("Second");
+            return std::ranges::any_of(row.parts, [](const RowPart &part) {
+                return part.kind == RowPart::Kind::Meter && part.isBusy;
+            });
+        };
+        QVERIFY(barMoves());
 
         live->board().apply({two->turnEnd(live->now())});
         QTRY_VERIFY(!hasFading(drawn("Second")));
+        QVERIFY(!barMoves());
     }
 
     // The timer runs only while such a dot is painted, and never for who wants less motion.
@@ -140,6 +148,7 @@ private slots:
         const auto again = qScopeGuard([] { busymotion::setOn(true); });
         busymotion::setOn(false);
         QCOMPARE(busymotion::strength(), 1.0);
+        QVERIFY(!busymotion::sweep());
         busymotion::setOn(true);
         start();
         int paintings = 0;
@@ -149,6 +158,8 @@ private slots:
         QTRY_VERIFY(paintings >= 3); // nothing else changes
         QTRY_VERIFY(busymotion::strength() < 0.5);
         QTRY_VERIFY(busymotion::strength() > 0.9);
+        QTRY_VERIFY(busymotion::sweep() < 0.3);
+        QTRY_VERIFY(busymotion::sweep() > 0.7);
         busymotion::setOn(false);
         handleEventsFor(std::chrono::milliseconds(200)); // what was under way
         paintings = 0;

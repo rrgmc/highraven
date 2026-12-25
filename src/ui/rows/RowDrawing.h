@@ -108,7 +108,8 @@ struct RowPart {
     bool isOutline = false; // a badge or a dot that is only a whole outline: it does not count yet
                             // (a dot that is a guess too has a broken one)
     bool isRight = false;   // the text ends at the right edge
-    bool isBusy = false;    // a badge with such a dot before its text
+    bool isBusy = false;    // a badge with such a dot before its text, or a meter that a light band
+                            // glides along
     qreal share = 0;
     std::vector<std::pair<QColor, int>> segments;
     QString toolTip;
