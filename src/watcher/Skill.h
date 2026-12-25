@@ -10,17 +10,18 @@
 namespace highraven
 {
 
-// The skills /highraven-summary and /highraven-progress (docs/watcher.md, "On demand"), in Codex
-// $highraven-summary and $highraven-progress: they have a session reply with its own status, once
-// or, where the agent can, at an interval.
+// The skills of docs/watcher.md, "On demand", typed as /highraven-summary, and in Codex as
+// $highraven-summary. The first two have a session reply with its own status, once or, where the
+// agent can, at an interval. The third has it run `highraven-collector open`.
 inline const QString kSummarySkill = QStringLiteral("highraven-summary");
 inline const QString kProgressSkill = QStringLiteral("highraven-progress");
-// Behind either of them: ends what an interval set up.
+inline const QString kOpenSkill = QStringLiteral("highraven-open");
+// Behind either of the first two: ends what an interval set up.
 inline const QString kStopReports = QStringLiteral("stop");
 
 // One of them, as a prompt or the agent itself runs it.
 struct OurSkill {
-    Report report = Report::None; // which its reply is: none when it only ends its schedule
+    Report report = Report::None; // which its reply is, if any: none when it only ends a schedule
     bool isOurs = false;
 };
 OurSkill ourSkill(QStringView name, QStringView arguments);

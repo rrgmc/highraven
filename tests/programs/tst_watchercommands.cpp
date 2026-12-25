@@ -1,5 +1,6 @@
 // The commands of highraven-collector for this computer's agents, each as a process of its own, on
 // folders of the test.
+#include "platform/channel/UiChannel.h"
 #include "platform/core/AppPaths.h"
 #include "platform/core/InstanceLock.h"
 #include "support/FakeCodex.h"
@@ -51,6 +52,7 @@ private slots:
     void links();
     void summarizesNothing();
     void showsNoTerminal();
+    void opensTheSession();
 
 private:
     struct Said {
@@ -142,6 +144,8 @@ void WatcherCommandsTest::wrongUse_data()
     QTest::newRow("collectors, unknown")
         << QStringList{u"collectors"_s, u"dance"_s} << u"collectors"_s;
     QTest::newRow("link without an address") << QStringList{u"link"_s} << u"--pr"_s;
+    QTest::newRow("open for another agent")
+        << QStringList{u"open"_s, u"--session"_s, u"s1"_s, u"--agent"_s, u"x"_s} << u"agent"_s;
     QTest::newRow("link to something else")
         << QStringList{u"link"_s, u"--pr"_s, u"https://example.com/x"_s}
         << u"not the address of a pull"_s;
@@ -458,6 +462,13 @@ void WatcherCommandsTest::writesTheSkill()
     QCOMPARE(run({u"skill"_s, u"--name"_s, u"highraven-progress"_s}).output.toUtf8(),
              other.trimmed());
     QCOMPARE(run({u"skill"_s, u"--name"_s, u"other"_s}).code, 1);
+
+    QFile opens(skillFile(folder, kOpenSkill));
+    QVERIFY(opens.open(QIODevice::ReadOnly));
+    const QByteArray third = opens.readAll();
+    QVERIFY(third.startsWith("---\nname: highraven-open\n"));
+    QVERIFY(third.contains(" open\n```\n"));
+    QCOMPARE(third.count('%'), 0);
 }
 
 void WatcherCommandsTest::theSkillsCommandLine_data()
@@ -578,6 +589,38 @@ void WatcherCommandsTest::showsNoTerminal()
     said = run({u"terminal"_s, u"--session"_s, u"s1"_s});
     QCOMPARE(said.code, 1);
     QVERIFY2(said.error.contains("no such session"_L1), qPrintable(said.error));
+}
+
+// The UI of this folder is asked, whether a collector runs or not. None is started here.
+void WatcherCommandsTest::opensTheSession()
+{
+    QList<QJsonObject> asked;
+    bool knows = true;
+    UiChannelServer ui(*m_paths, [&](const QString &, const QJsonObject &request) {
+        asked << request;
+        return knows;
+    });
+    QVERIFY2(ui.listen(), qPrintable(ui.errorString()));
+
+    Said said = run({u"open"_s}, u"s1"_s);
+    QVERIFY2(said.code == 0, qPrintable(said.error));
+    QCOMPARE(said.output, u"opened in High Raven"_s);
+    QCOMPARE(run({u"open"_s, u"--agent"_s, u"codex"_s, u"--session"_s, u"t1"_s}).code, 0);
+    QCOMPARE(asked.size(), 2);
+    QCOMPARE(asked[0].value("do"_L1), "openSession"_L1);
+    QCOMPARE(asked[0].value("id"_L1), "claude:s1"_L1);
+    QCOMPARE(asked[1].value("id"_L1), "codex:t1"_L1);
+
+    said = run({u"open"_s});
+    QCOMPARE(said.code, 1);
+    QVERIFY2(said.error.contains("--session"_L1), qPrintable(said.error));
+    QCOMPARE(asked.size(), 2);
+
+    knows = false;
+    said = run({u"open"_s}, u"s1"_s);
+    QCOMPARE(said.code, 1);
+    QCOMPARE(said.output, QString());
+    QVERIFY(!isWatcherRunning());
 }
 
 QTEST_GUILESS_MAIN(WatcherCommandsTest)

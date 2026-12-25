@@ -479,6 +479,7 @@ void ClaudeAdapterTest::ourSkill_data()
     add("the progress until it is stopped", u"/highraven-progress forever"_s, Report::Progress,
         true);
     add("the end of the progress", u"/highraven-progress stop"_s, Report::None, true);
+    add("the window", u"/highraven-open"_s, Report::None, true);
     add("another", u"/highraven-summary2"_s, Report::None, false);
     add("another that stops", u"/deploy stop"_s, Report::None, false);
     add("talked about", u"run /highraven-summary"_s, Report::None, false);
