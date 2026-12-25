@@ -90,8 +90,8 @@ private slots:
         QCOMPARE(order(), QStringList{"circle"});
         session.statusAfterWork = SessionStatus{
             Kind::PullBlocked, Reason::Conflict, "https://github.com/example/shop/pull/7", {}};
-        for (const int width : {1000, 500})
-            QCOMPARE(order(width), (QStringList{"circle", "Needs input", "PR blocked"}));
+        QCOMPARE(order(), (QStringList{"circle", "Needs input", "PR blocked"}));
+        QCOMPARE(order(500), (QStringList{"circle", "square"})); // narrow: no trouble in words
         QCOMPARE(symbols()[0].colour, colourOf(SessionState::NeedsInput));
         session.state = SessionState::Error;
         QCOMPARE(order(), (QStringList{"circle", "Error", "PR blocked"}));
