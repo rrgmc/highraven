@@ -22,6 +22,7 @@
 #include <utility>
 
 using namespace highraven;
+using namespace std::chrono_literals;
 
 namespace
 {
@@ -163,7 +164,7 @@ void TestLayoutView::sizesOnlyKeepsWidgets()
     LayoutView view(&factory);
     view.resize(800, 600);
     view.show();
-    QVERIFY(QTest::qWaitForWindowExposed(&view));
+    QVERIFY(testing::waitForWindowExposed(&view));
     view.setTree(sampleTree());
     QSignalSpy edited(&view, &LayoutView::treeEdited);
 
@@ -190,7 +191,7 @@ void TestLayoutView::sizesOnlyKeepsWidgets()
     QCOMPARE(qobject_cast<QTabWidget *>(tabWidget)->currentIndex(), 1);
     QCOMPARE(view.visibleCells(), (std::vector<QWidget *>{a, view.cellAt({1, 0}), d}));
 
-    QTest::qWait(400);
+    testing::handleEventsFor(400ms);
     QCOMPARE(edited.count(), 0);
 }
 
@@ -264,7 +265,7 @@ void TestLayoutView::splitterMoveReportsAfterDelay()
     LayoutView view(&factory);
     view.resize(800, 600);
     view.show();
-    QVERIFY(QTest::qWaitForWindowExposed(&view));
+    QVERIFY(testing::waitForWindowExposed(&view));
     view.setTree(sampleTree());
     QSignalSpy edited(&view, &LayoutView::treeEdited);
 
@@ -288,7 +289,7 @@ void TestLayoutView::splitterMoveReportsAfterDelay()
     QWidget *a = view.cellAt({0});
     view.setTree(tree);
     QCOMPARE(view.cellAt({0}), a);
-    QTest::qWait(400);
+    testing::handleEventsFor(400ms);
     QCOMPARE(edited.count(), 1);
 }
 
@@ -301,7 +302,7 @@ void TestLayoutView::tabBarDragsInEditMode()
     view.resize(800, 600);
     view.setTree(sampleTree());
     view.show();
-    QVERIFY(QTest::qWaitForWindowExposed(&view));
+    QVERIFY(testing::waitForWindowExposed(&view));
     auto *tabWidget =
         qobject_cast<QTabWidget *>(view.cellAt({1, 1, 0})->parentWidget()->parentWidget());
     QVERIFY(tabWidget);
@@ -360,7 +361,7 @@ void TestLayoutView::tabsMoveInEditMode()
     view.resize(800, 600);
     view.setTree(sampleTree());
     view.show();
-    QVERIFY(QTest::qWaitForWindowExposed(&view));
+    QVERIFY(testing::waitForWindowExposed(&view));
     QWidget *c = view.cellAt({1, 1, 0});
     QWidget *d = view.cellAt({1, 1, 1});
     auto *tabWidget = qobject_cast<QTabWidget *>(c->parentWidget()->parentWidget());
@@ -435,7 +436,7 @@ void TestLayoutView::movedTabKeepsPathsInStep()
                        cell(QStringLiteral("c")), cell(QStringLiteral("d"))}));
     view.setEditMode(true);
     view.show();
-    QVERIFY(QTest::qWaitForWindowExposed(&view));
+    QVERIFY(testing::waitForWindowExposed(&view));
     auto *tabWidget = qobject_cast<QTabWidget *>(view.widgetAt({}));
     QVERIFY(tabWidget);
     QWidget *a = view.cellAt({0, 0});
@@ -553,7 +554,7 @@ void TestLayoutView::editModeReachesFrames()
     QCOMPARE(header->cursor().shape(), Qt::OpenHandCursor);
     view.resize(600, 400);
     view.show();
-    QVERIFY(QTest::qWaitForWindowExposed(&view));
+    QVERIFY(testing::waitForWindowExposed(&view));
     QTest::mousePress(header, Qt::LeftButton, {}, QPoint(10, 5));
     QMouseEvent move(QEvent::MouseMove, QPointF(60, 5), header->mapToGlobal(QPointF(60, 5)),
                      Qt::NoButton, Qt::LeftButton, Qt::NoModifier);
@@ -646,7 +647,7 @@ void TestLayoutView::frameHeaderWidget()
     frame.setEditMode(true);
     frame.resize(500, 200);
     frame.show();
-    QVERIFY(QTest::qWaitForWindowExposed(&frame));
+    QVERIFY(testing::waitForWindowExposed(&frame));
 
     auto toolbar = std::make_unique<QLabel>(QStringLiteral("toolbar"));
     frame.setHeaderWidget(toolbar.get());

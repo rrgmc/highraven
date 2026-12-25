@@ -62,7 +62,7 @@ protected:
     {
         panel->resize(700, 400);
         panel->show();
-        QVERIFY(QTest::qWaitForWindowExposed(panel.get()));
+        QVERIFY(waitForWindowExposed(panel.get()));
     }
     RowListView *list() const { return panel->findChild<RowListView *>("sessionList"); }
     SessionListPanel *sessions() const { return qobject_cast<SessionListPanel *>(panel.get()); }
