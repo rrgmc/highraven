@@ -1,7 +1,7 @@
 #include "ui/Banner.h"
 
 #include "dialogs/PlainText.h"
-#include "ui/style/Colours.h"
+#include "ui/style/Colors.h"
 #include "ui/style/Icons.h"
 
 #include <QHBoxLayout>
@@ -59,7 +59,7 @@ void Banner::paintEvent(QPaintEvent * /*event*/)
     // Amber, over the window's own color, so the text stays readable in both themes.
     QPainter painter(this);
     painter.fillRect(
-        rect(), colours::mix(palette().color(QPalette::Window), QColor(0xf5, 0x9e, 0x0b), 0.25));
+        rect(), colors::mix(palette().color(QPalette::Window), QColor(0xf5, 0x9e, 0x0b), 0.25));
 }
 
 } // namespace highraven

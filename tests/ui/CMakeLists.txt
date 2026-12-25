@@ -1,5 +1,5 @@
 # The layout, copied with its tests.
-foreach(test tst_headerpill tst_layoutedits tst_layoutjson tst_normalise tst_presets)
+foreach(test tst_headerpill tst_layoutedits tst_layoutjson tst_normalize tst_presets)
     highraven_add_test(${test} SOURCES ${test}.cpp LIBRARIES highraven_ui)
 endforeach()
 
@@ -37,7 +37,7 @@ highraven_add_test(tst_repositorypages SOURCES tst_repositorypages.cpp LIBRARIES
 
 highraven_add_test(tst_appstyle SOURCES tst_appstyle.cpp LIBRARIES highraven_ui)
 
-highraven_add_test(tst_groupcolours SOURCES tst_groupcolours.cpp LIBRARIES highraven_ui)
+highraven_add_test(tst_groupcolors SOURCES tst_groupcolors.cpp LIBRARIES highraven_ui)
 
 highraven_add_test(tst_uisettings SOURCES tst_uisettings.cpp LIBRARIES highraven_ui)
 
@@ -54,8 +54,8 @@ highraven_add_test(tst_hiding
     LIBRARIES highraven_ui)
 
 if(WIN32)
-    highraven_add_test(tst_minimising
-        SOURCES tst_minimising_windows.cpp FakePanels.h ../platform_gui/FakeHotkey.h
+    highraven_add_test(tst_minimizing
+        SOURCES tst_minimizing_windows.cpp FakePanels.h ../platform_gui/FakeHotkey.h
             ../tray/FakeTrayPlace.h
         LIBRARIES highraven_ui)
 endif()
@@ -92,7 +92,7 @@ foreach(test tst_applinks tst_attentionpanel tst_dockcounts tst_paneldialogs tst
         LIBRARIES highraven_ui highraven_collector_core highraven_test_samples)
 endforeach()
 
-foreach(test tst_detailsbeside tst_listcolours tst_noticebell)
+foreach(test tst_detailsbeside tst_listcolors tst_noticebell)
     highraven_add_test(${test}
         SOURCES ${test}.cpp InMemorySessionPanelFixture.h InMemoryPanels.h PanelTestHelpers.h
             UrlSink.h

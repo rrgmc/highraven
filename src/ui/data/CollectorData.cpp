@@ -159,25 +159,25 @@ void CollectorData::setLinkTemplates(const LinkTemplates &templates)
     emit linkTemplatesChanged();
 }
 
-void CollectorData::setGroupColours(const GroupColours &colours)
+void CollectorData::setGroupColors(const GroupColors &colors)
 {
-    if (colours == m_groupColours)
+    if (colors == m_groupColors)
         return;
-    m_groupColours = colours;
-    emit groupColoursChanged();
+    m_groupColors = colors;
+    emit groupColorsChanged();
 }
 
-void CollectorData::chooseGroupColour(GroupLevel level, const QString &value, const QString &colour)
+void CollectorData::chooseGroupColor(GroupLevel level, const QString &value, const QString &color)
 {
-    GroupColours colours = m_groupColours;
-    colours.choose(level, value, colour);
-    setGroupColours(colours);
+    GroupColors colors = m_groupColors;
+    colors.choose(level, value, color);
+    setGroupColors(colors);
 }
 
-void CollectorData::giveGroupColour(GroupLevel level, const QString &value)
+void CollectorData::giveGroupColor(GroupLevel level, const QString &value)
 {
-    if (m_groupColours.give(level, value))
-        emit groupColoursChanged();
+    if (m_groupColors.give(level, value))
+        emit groupColorsChanged();
 }
 
 QString CollectorData::whyCopied() const

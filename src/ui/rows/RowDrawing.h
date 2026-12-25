@@ -45,7 +45,7 @@ public:
     const QPalette &palette() const { return m_palette; }
     const QFont &font(Look look) const;
     const QFontMetrics &metrics(Look look) const;
-    QColor colour(Look look) const;
+    QColor color(Look look) const;
     int width(const QString &text, Look look) const;
 
     int lineHeight() const { return m_lineHeight; }           // of Plain and Strong
@@ -53,10 +53,10 @@ public:
     int clockWidth() const { return m_clockWidth; }           // of any "00:00" in a small look
 
     // A color that stands out from the base as text, and the pale fill for a badge of it.
-    QColor inked(const QColor &colour) const;
-    QColor fill(const QColor &colour) const;
+    QColor inked(const QColor &color) const;
+    QColor fill(const QColor &color) const;
     // Half as strong as a badge's fill, and see-through, so that a selected row shows under it.
-    QColor tint(const QColor &colour) const;
+    QColor tint(const QColor &color) const;
 
 private:
     QFont m_asked;
@@ -99,7 +99,7 @@ struct RowPart {
     QRect rect;
     QString text;
     Look look = Look::Plain;
-    QColor colour;                           // in place of the look's
+    QColor color;                            // in place of the look's
     icons::Icon icon = icons::Icon::Unknown; // of an icon or a pill
     QString chosenIcon;                      // of the icon set, in place of `icon`
     Symbol symbol = Symbol::Circle;          // of a dot
@@ -131,9 +131,9 @@ struct RowDrawing {
 };
 
 // The state's color, of medium lightness: for both themes, through RowStyle::inked() and fill().
-QColor colourOf(SessionState state);
-QColor colourOf(SessionStatus::Kind kind);
-namespace rowcolours
+QColor colorOf(SessionState state);
+QColor colorOf(SessionStatus::Kind kind);
+namespace rowcolors
 {
 inline const QColor attention{0xd9, 0x77, 0x06};   // waits on me
 inline const QColor guess{0xd9, 0x77, 0x06, 0x70}; // may wait on me: only for an edge
@@ -160,14 +160,14 @@ inline qreal stripeShade(bool isDark)
 {
     return isDark ? 0.035 : 0.025;
 }
-} // namespace rowcolours
+} // namespace rowcolors
 
 // What a pill shows. With no text it is its icon alone.
 struct PillFace {
     QString text;
     icons::Icon icon = icons::Icon::Unknown;
     QString chosenIcon; // of the icon set (docs/pills.md), in place of `icon` where it is known
-    QColor colour;
+    QColor color;
 };
 
 // Places parts in a line, from both ends. A part that has no room is left out, or cut.
@@ -184,15 +184,15 @@ public:
     // From the left. What they give is good until the next part is placed. It is null when nothing
     // was placed.
     RowPart *text(const QString &text, Look look, int maxWidth = -1);
-    RowPart *badge(const QString &text, const QColor &colour);
-    RowPart *busyBadge(const QString &text, const QColor &colour);
-    RowPart *busy(const QColor &colour, int size = kDot);
+    RowPart *badge(const QString &text, const QColor &color);
+    RowPart *busyBadge(const QString &text, const QColor &color);
+    RowPart *busy(const QColor &color, int size = kDot);
     // Smaller, in an outline of its color with no fill: what does not count yet.
-    RowPart *outlineBadge(const QString &text, const QColor &colour);
+    RowPart *outlineBadge(const QString &text, const QColor &color);
     int outlineBadgeWidth(const QString &text) const;
     // Quieter than a badge: it names something, and says nothing of how it goes.
     RowPart *pill(const PillFace &face, int maxWidth = -1);
-    RowPart *dot(const QColor &colour, Symbol symbol = Symbol::Circle, int size = kDot);
+    RowPart *dot(const QColor &color, Symbol symbol = Symbol::Circle, int size = kDot);
     RowPart *icon(icons::Icon icon, Look look);
     RowPart *shape(RowPart::Kind kind, int width, int height);
     int iconSize() const { return m_style.metrics(Look::Small).height(); }
@@ -202,7 +202,7 @@ public:
     int textWidth(const QString &text, Look look) const { return m_style.width(text, look); }
 
     // From the right.
-    RowPart *badgeAtEnd(const QString &text, const QColor &colour);
+    RowPart *badgeAtEnd(const QString &text, const QColor &color);
     // In a column of this width, so that they line up from row to row.
     RowPart *column(const QString &text, Look look, int width);
     RowPart *columnShape(RowPart::Kind kind, int width, int height);
@@ -216,7 +216,7 @@ private:
     RowPart *place(RowPart part, int width, int height, bool fromRight = false);
     RowPart pillPart(const PillFace &face) const;
     int pillHeight() const;
-    RowPart *placeBadge(const QString &text, const QColor &colour, bool fromRight);
+    RowPart *placeBadge(const QString &text, const QColor &color, bool fromRight);
 
     RowDrawing &m_drawing;
     const RowStyle &m_style;

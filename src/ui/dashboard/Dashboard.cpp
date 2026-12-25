@@ -17,7 +17,7 @@ constexpr int version = 1;
 const QString VersionKey = QStringLiteral("version");
 const QString IdKey = QStringLiteral("id");
 const QString NameKey = QStringLiteral("name");
-const QString ColourKey = QStringLiteral("colour");
+const QString ColorKey = QStringLiteral("colour");
 const QString OrderKey = QStringLiteral("order");
 const QString FilterKey = QStringLiteral("filter");
 const QString LayoutKey = QStringLiteral("layout");
@@ -45,8 +45,8 @@ QJsonObject dashboardToJson(const Dashboard &dashboard)
     json.insert(VersionKey, version);
     json.insert(IdKey, dashboard.id);
     json.insert(NameKey, dashboard.name);
-    if (!dashboard.colour.isEmpty())
-        json.insert(ColourKey, dashboard.colour);
+    if (!dashboard.color.isEmpty())
+        json.insert(ColorKey, dashboard.color);
     json.insert(OrderKey, dashboard.order);
     if (!dashboard.filter.isEmpty())
         json.insert(FilterKey, dashboard.filter);
@@ -76,15 +76,15 @@ std::optional<Dashboard> dashboardFromJson(const QByteArray &json, QString *erro
     dashboard.name = object.value(NameKey).toString().trimmed();
     if (dashboard.name.isEmpty())
         dashboard.name = tr("Dashboard");
-    const QColor colour = QColor::fromString(object.value(ColourKey).toString());
-    if (colour.isValid())
-        dashboard.colour = colour.name();
+    const QColor color = QColor::fromString(object.value(ColorKey).toString());
+    if (color.isValid())
+        dashboard.color = color.name();
     dashboard.order = object.value(OrderKey).toInt();
     dashboard.filter = object.value(FilterKey).toObject();
-    dashboard.layout = layout::normalise(layoutFromJson(object.value(LayoutKey).toObject()));
+    dashboard.layout = layout::normalize(layoutFromJson(object.value(LayoutKey).toObject()));
     dashboard.extra = object;
     for (const QString &key :
-         {VersionKey, IdKey, NameKey, ColourKey, OrderKey, FilterKey, LayoutKey})
+         {VersionKey, IdKey, NameKey, ColorKey, OrderKey, FilterKey, LayoutKey})
         dashboard.extra.remove(key);
 
     QSet<QString> seen;

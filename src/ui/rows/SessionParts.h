@@ -64,7 +64,7 @@ public:
     // What stands beside a title.
     struct Tag {
         QString text;
-        QColor colour;
+        QColor color;
         QString toolTip;
         bool isItalic = false;
     };
@@ -101,7 +101,7 @@ public:
     // (Session::statusAfterWork): a badge in an outline of its color, or the outline of a square.
     static void addAfterWork(RowLine &line, const Session &session, Time now, AgentState state,
                              const SymbolLook &look = {});
-    static QColor statusColour(const Session &session);
+    static QColor statusColor(const Session &session);
     // A circle when the status says only the state, else a square.
     static Symbol statusSymbol(const Session &session);
     // Whether the red edge of a blocked pull request is drawn: only when that is the status.
@@ -144,7 +144,7 @@ public:
                             Time now, bool isBusy = false);
     // "~60%".
     static QString percent(int percent, bool isGuess);
-    static QColor progressColour(int percent, bool isOld);
+    static QColor progressColor(int percent, bool isOld);
     // "The next report is due in ~5 min." Empty for one that reports only when it is asked.
     static QString nextReport(const Session &session, Time now);
     // "Reported 5 min ago", with why it may not be true. Empty without a report.
@@ -170,7 +170,7 @@ public:
     static QString failingToolTip(const Session &session);
 
     // Amber from 80% of the window, red from 90%.
-    static QColor contextColour(const Tokens &tokens);
+    static QColor contextColor(const Tokens &tokens);
     static bool isContextHigh(const Session &session); // from 80%
     static QString checksToolTip(const Checks &checks, Time polledAt, Time now);
 };

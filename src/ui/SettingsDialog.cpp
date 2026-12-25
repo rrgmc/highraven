@@ -81,14 +81,14 @@ void SettingsDialog::addGeneral(const UiSettings &settings, std::optional<bool> 
     m_close->setObjectName(u"closeToTray"_s);
     m_close->setChecked(settings.closeToTray);
     m_close->setToolTip(tr("Notifications show only while High Raven runs."));
-    m_minimise = new QCheckBox(isMac ? tr("&Minimizing the window moves it to the menu bar")
+    m_minimize = new QCheckBox(isMac ? tr("&Minimizing the window moves it to the menu bar")
                                      : tr("&Minimizing the window moves it to the "
                                           "notification area"),
                                page);
-    m_minimise->setObjectName(u"minimiseToTray"_s);
-    m_minimise->setChecked(settings.minimiseToTray);
+    m_minimize->setObjectName(u"minimizeToTray"_s);
+    m_minimize->setChecked(settings.minimizeToTray);
     m_close->setEnabled(hasTray);
-    m_minimise->setEnabled(hasTray);
+    m_minimize->setEnabled(hasTray);
 
     m_startAtSignIn = new QCheckBox(tr("Start High Raven when I &sign in"), page);
     m_startAtSignIn->setObjectName(u"startAtSignIn"_s);
@@ -116,7 +116,7 @@ void SettingsDialog::addGeneral(const UiSettings &settings, std::optional<bool> 
     about->setForegroundRole(QPalette::PlaceholderText);
 
     form->addRow(m_close);
-    form->addRow(m_minimise);
+    form->addRow(m_minimize);
     if (!hasTray) {
         form->addRow(
             dialogs::makeText(page, u"noTray"_s, tr("This desktop has no place for the icon.")));
@@ -290,7 +290,7 @@ QString SettingsDialog::apply()
         m_isMiddleClickCustom = m_middleClick->isChecked();
     }
     const QString problem = m_apply({.closeToTray = m_close->isChecked(),
-                                     .minimiseToTray = m_minimise->isChecked(),
+                                     .minimizeToTray = m_minimize->isChecked(),
                                      .globalKey = m_key->keySequence(),
                                      .nextKey = m_nextKey->keySequence(),
                                      .dock = m_dock,

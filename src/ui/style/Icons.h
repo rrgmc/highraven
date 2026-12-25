@@ -1,6 +1,6 @@
 #pragma once
 
-#include "dialogs/ColourDot.h"
+#include "dialogs/ColorDot.h"
 
 #include <QColor>
 #include <QIcon>
@@ -23,7 +23,7 @@ enum class Icon {
     Default, // the one that is used when no other is chosen
     Dashboards,
     AddPanel,
-    Maximise,
+    Maximize,
     Restore,
     More,
     Detach,
@@ -79,6 +79,6 @@ QIcon icon(Icon which);
 QIcon chosenIcon(const QString &id, Icon plain);
 
 // The same drawing in a color of the caller's, as part of something that paints itself.
-void paint(QPainter &painter, const QRectF &rect, Icon which, const QColor &colour);
+void paint(QPainter &painter, const QRectF &rect, Icon which, const QColor &color);
 
 } // namespace highraven::icons

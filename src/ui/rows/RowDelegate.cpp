@@ -1,7 +1,7 @@
 #include "ui/rows/RowDelegate.h"
 
 #include "dialogs/PlainText.h"
-#include "ui/style/Colours.h"
+#include "ui/style/Colors.h"
 
 #include <QAbstractItemView>
 #include <QHelpEvent>
@@ -46,15 +46,15 @@ void RowDelegate::paint(QPainter *painter, const QStyleOptionViewItem &option,
     // Pale fills, so that the colors in the row stay readable on them.
     QColor fill = drawing.fill.isValid() ? drawing.fill
                   : drawing.isHeading
-                      ? colours::mix(base, text, rowcolours::headingShade(colours::isDark(palette)))
+                      ? colors::mix(base, text, rowcolors::headingShade(colors::isDark(palette)))
                       : base;
     if (option.state & QStyle::State_Selected) {
         // Over what is there, so that a colored group is still told by its color.
-        fill = colours::mix(drawing.fill.isValid() ? fill : base,
-                            palette.color(QPalette::Active, QPalette::Highlight),
-                            option.state & QStyle::State_Active ? 0.24 : 0.14);
+        fill = colors::mix(drawing.fill.isValid() ? fill : base,
+                           palette.color(QPalette::Active, QPalette::Highlight),
+                           option.state & QStyle::State_Active ? 0.24 : 0.14);
     } else if (option.state & QStyle::State_MouseOver) {
-        fill = colours::mix(fill, text, drawing.isHeading ? 0.037 : 0.03);
+        fill = colors::mix(fill, text, drawing.isHeading ? 0.037 : 0.03);
     }
     if (fill != base)
         painter->fillRect(rect, fill);
@@ -62,7 +62,7 @@ void RowDelegate::paint(QPainter *painter, const QStyleOptionViewItem &option,
         painter->fillRect(QRect(rect.topLeft(), QSize(kEdge, rect.height())), drawing.edge);
     if (drawing.hasLine) {
         painter->fillRect(QRect(rect.left(), rect.bottom(), rect.width(), 1),
-                          colours::mix(base, text, 0.09));
+                          colors::mix(base, text, 0.09));
     }
     paintRow(*painter, drawing, rect.topLeft(), style);
     if (m_painted)

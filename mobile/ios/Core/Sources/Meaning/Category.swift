@@ -3,18 +3,18 @@ public struct OwnCategory: Hashable, Sendable {
     public var id: Int
     public var name: String
     /// "#rrggbb"
-    public var colour: String
+    public var color: String
 
-    public init(id: Int, name: String, colour: String) {
+    public init(id: Int, name: String, color: String) {
         self.id = id
         self.name = name
-        self.colour = colour
+        self.color = color
     }
 
     public init(json: JSONObject) {
         id = json.integer("id")
         name = json.text("name")
-        colour = json.text("colour")
+        color = json.text("colour")
     }
 }
 
@@ -58,20 +58,20 @@ public struct SessionCategory: Hashable, Sendable {
     /// 0 is Uncategorized.
     public var id: Int
     public var name: String
-    public var colour: String
+    public var color: String
     public var source: CategorySource
 
-    public init(id: Int = 0, name: String = "", colour: String = "", source: CategorySource = .nothing) {
+    public init(id: Int = 0, name: String = "", color: String = "", source: CategorySource = .nothing) {
         self.id = id
         self.name = name
-        self.colour = colour
+        self.color = color
         self.source = source
     }
 
     public init(json: JSONObject) {
         id = json.integer("id")
         name = json.text("name")
-        colour = json.text("colour")
+        color = json.text("colour")
         source = json.named("source") ?? .nothing
     }
 
@@ -82,7 +82,7 @@ public struct SessionCategory: Hashable, Sendable {
     public var json: JSONObject {
         var json: JSONObject = ["id": .integer(id), "source": .text(source.rawValue)]
         json.say("name", name)
-        json.say("colour", colour)
+        json.say("colour", color)
         return json
     }
 }

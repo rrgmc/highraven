@@ -120,7 +120,7 @@ void DashboardsDialog::refresh()
             m_isOpen(dashboard.id) ? dashboard.name : tr("%1 (closed)").arg(dashboard.name),
             m_list);
         item->setData(Qt::UserRole, dashboard.id);
-        item->setIcon(icons::colourDot(QColor(dashboard.colour)));
+        item->setIcon(icons::colorDot(QColor(dashboard.color)));
         if (dashboard.id == id)
             m_list->setCurrentItem(item);
     }

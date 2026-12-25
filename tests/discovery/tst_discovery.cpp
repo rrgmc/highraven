@@ -103,7 +103,7 @@ private slots:
     void findsNobody();
     void saysWhenItCannotAsk();
     void asksTheOthersWhenOneCannotBeReached();
-    void canBeCancelledAndStartedAgain();
+    void canBeCanceledAndStartedAgain();
     void ignoresAnotherSender();
     void keepsOnlySoManyOfOneAddress();
     void keepsOnlySoMany();
@@ -211,7 +211,7 @@ void DiscoveryTest::asksTheOthersWhenOneCannotBeReached()
     QCOMPARE(outcome.error, QString());
 }
 
-void DiscoveryTest::canBeCancelledAndStartedAgain()
+void DiscoveryTest::canBeCanceledAndStartedAgain()
 {
     FakeNetwork network({*named(QStringLiteral("home")).toDatagram()});
     CollectorSeeker seeker(network.port());

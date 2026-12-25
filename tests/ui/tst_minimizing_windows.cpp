@@ -38,7 +38,7 @@ public:
 
 // Hidden while Windows still draws it shrinking, a window can leave that picture on the screen. So
 // the window hides instead of being minimized (docs/platforms.md).
-class MinimisingTest : public QObject
+class MinimizingTest : public QObject
 {
     Q_OBJECT
 
@@ -60,7 +60,7 @@ private slots:
 
     void onlyThisCommand()
     {
-        start({.closeToTray = false, .minimiseToTray = true});
+        start({.closeToTray = false, .minimizeToTray = true});
         QVERIFY(!window->takes(SC_MAXIMIZE));
         QVERIFY(!window->takes(SC_CLOSE));
         QVERIFY(!window->takes(SC_MINIMIZE, WM_COMMAND));
@@ -69,9 +69,9 @@ private slots:
         QVERIFY(!window->isVisible());
     }
 
-    void hidesWithoutBeingMinimised()
+    void hidesWithoutBeingMinimized()
     {
-        start({.closeToTray = false, .minimiseToTray = true});
+        start({.closeToTray = false, .minimizeToTray = true});
         window->showMaximized();
         QVERIFY(window->takes(SC_MINIMIZE));
         QVERIFY(!window->isVisible());
@@ -81,21 +81,21 @@ private slots:
         QVERIFY(window->isMaximized());
     }
 
-    void minimisesWhenItMayNotHide()
+    void minimizesWhenItMayNotHide()
     {
         start({.closeToTray = true}); // the icon is there for something else
         QVERIFY(!window->takes(SC_MINIMIZE));
         QVERIFY(window->isVisible());
 
         place.isThere = false;
-        start({.closeToTray = false, .minimiseToTray = true});
+        start({.closeToTray = false, .minimizeToTray = true});
         QVERIFY(!window->takes(SC_MINIMIZE));
         QVERIFY(window->isVisible());
     }
 
     void aDialogStays()
     {
-        start({.closeToTray = false, .minimiseToTray = true});
+        start({.closeToTray = false, .minimizeToTray = true});
         QDialog dialog(window.get());
         dialog.setModal(true);
         dialog.show();
@@ -124,5 +124,5 @@ private:
     std::unique_ptr<Window> window;
 };
 
-QTEST_MAIN(MinimisingTest)
-#include "tst_minimising_windows.moc"
+QTEST_MAIN(MinimizingTest)
+#include "tst_minimizing_windows.moc"

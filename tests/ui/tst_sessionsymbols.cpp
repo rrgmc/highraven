@@ -46,7 +46,7 @@ private slots:
         QCOMPARE(labels(), QStringList{"PR blocked"});
         QCOMPARE(symbols().size(), size_t(1));
         QCOMPARE(symbols()[0].symbol, Symbol::Circle);
-        QCOMPARE(symbols()[0].colour, colourOf(SessionState::Working));
+        QCOMPARE(symbols()[0].color, colorOf(SessionState::Working));
         QVERIFY(symbols()[0].toolTip.startsWith("Working"));
 
         useLook(live->data(), {.status = Mark::Symbol});
@@ -66,9 +66,9 @@ private slots:
         QCOMPARE(labels(), QStringList());
         QCOMPARE(symbols().size(), size_t(2));
         QCOMPARE(symbols()[0].symbol, Symbol::Circle);
-        QCOMPARE(symbols()[0].colour, colourOf(SessionState::Finished));
+        QCOMPARE(symbols()[0].color, colorOf(SessionState::Finished));
         QCOMPARE(symbols()[1].symbol, Symbol::Square);
-        QCOMPARE(symbols()[1].colour, colourOf(Kind::PullBlocked));
+        QCOMPARE(symbols()[1].color, colorOf(Kind::PullBlocked));
         QVERIFY(symbols()[1].toolTip.startsWith("PR blocked"));
 
         // A status that says the same as the state is the state.
@@ -92,7 +92,7 @@ private slots:
             Kind::PullBlocked, Reason::Conflict, "https://github.com/example/shop/pull/7", {}};
         QCOMPARE(order(), (QStringList{"circle", "Needs input", "PR blocked"}));
         QCOMPARE(order(500), (QStringList{"circle", "square"})); // narrow: no trouble in words
-        QCOMPARE(symbols()[0].colour, colourOf(SessionState::NeedsInput));
+        QCOMPARE(symbols()[0].color, colorOf(SessionState::NeedsInput));
         session.state = SessionState::Error;
         QCOMPARE(order(), (QStringList{"circle", "Error", "PR blocked"}));
 

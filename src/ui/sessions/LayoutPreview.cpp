@@ -38,14 +38,14 @@ public:
     bool isLive() const override { return true; }
     const PillLooks &looks() const override { return m_looks; }
     const AttentionChoices &attention() const override { return m_attention; }
-    const GroupColours &groupColours() const override { return m_colours; }
+    const GroupColors &groupColors() const override { return m_colors; }
     const Notice *noticeOf(const QString & /*session*/) const override { return nullptr; }
 
 private:
     const Time m_now = currentTime();
     const PillLooks m_looks;
     const AttentionChoices m_attention; // no preview has a level
-    const GroupColours m_colours;
+    const GroupColors m_colors;
 };
 
 // In one list without groups, whose names would hide their pills. The newest session first, and not

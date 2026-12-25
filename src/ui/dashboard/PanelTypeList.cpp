@@ -1,7 +1,7 @@
 #include "ui/dashboard/PanelTypeList.h"
 
 #include "ui/panels/PanelRegistry.h"
-#include "ui/style/Colours.h"
+#include "ui/style/Colors.h"
 
 #include <QAbstractButton>
 #include <QApplication>
@@ -88,8 +88,7 @@ protected:
             name, Qt::AlignLeft | Qt::AlignVCenter,
             painter.fontMetrics().elidedText(this->text(), Qt::ElideRight, name.width()));
         painter.setFont(normal);
-        painter.setPen(
-            colours::mix(p.color(QPalette::WindowText), p.color(QPalette::Window), 0.35));
+        painter.setPen(colors::mix(p.color(QPalette::WindowText), p.color(QPalette::Window), 0.35));
         painter.drawText(
             name.translated(0, line), Qt::AlignLeft | Qt::AlignVCenter,
             painter.fontMetrics().elidedText(m_description, Qt::ElideRight, name.width()));

@@ -93,7 +93,7 @@ private slots:
             QCOMPARE(setup, placement::currentSetup());
             window.showMaximized();
             keeper.save();
-            QVERIFY(saved->maximised);
+            QVERIFY(saved->maximized);
             QCOMPARE(saved->geometry, first);
         }
         QWidget window;

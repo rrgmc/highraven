@@ -71,14 +71,14 @@ bool isNoticeForMe(const QString &kind)
 QColor markOfNotice(const QString &kind)
 {
     if (kind == "needs_input"_L1 || kind == "may_need_input"_L1 || kind == "stuck"_L1)
-        return rowcolours::attention;
+        return rowcolors::attention;
     if (kind == "error"_L1 || kind == "ci_failed"_L1 || kind == "pr_blocked"_L1)
-        return rowcolours::bad;
+        return rowcolors::bad;
     if (kind == "pr_merged"_L1 || kind == "all_merged"_L1)
-        return rowcolours::merged;
+        return rowcolors::merged;
     if (kind == "ready_to_merge"_L1)
-        return rowcolours::good;
-    return rowcolours::neutral;
+        return rowcolors::good;
+    return rowcolors::neutral;
 }
 
 } // namespace
@@ -92,16 +92,16 @@ QColor ActivityDelegate::markOf(const Activity &entry)
 {
     switch (entry.kind) {
     case ActivityKind::Stuck:
-        return rowcolours::attention;
+        return rowcolors::attention;
     case ActivityKind::Summary:
     case ActivityKind::Notice:
     case ActivityKind::End:
-        return rowcolours::neutral;
+        return rowcolors::neutral;
     case ActivityKind::Start:
     case ActivityKind::State:
         break;
     }
-    return colourOf(entry.state);
+    return colorOf(entry.state);
 }
 
 QString ActivityDelegate::longTextOf(const Activity &entry)

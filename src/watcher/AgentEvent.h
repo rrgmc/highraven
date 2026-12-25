@@ -15,7 +15,7 @@ namespace highraven
 struct HandOver;
 
 // Event::stopReason of a turn that its user broke off.
-inline const QString kStopCancelled = QStringLiteral("cancelled");
+inline const QString kStopCanceled = QStringLiteral("cancelled");
 
 // What one of our skills has a session reply with.
 enum class Report { None, Summary, Progress };

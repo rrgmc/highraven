@@ -45,7 +45,7 @@ public:
     QString freeName(const QString &name) const;
     // Deletes it with its file.
     void remove(const QString &id);
-    void setDetails(const QString &id, const QString &name, const QString &colour);
+    void setDetails(const QString &id, const QString &name, const QString &color);
     // The filter of the dashboard itself, which its panels follow.
     void setFilter(const QString &id, const QJsonObject &filter);
     // Puts these dashboards in this order, in the places that they have together. The others stay

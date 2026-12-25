@@ -2,7 +2,7 @@
 
 #include "ui/DockCounts.h"
 #include "ui/PageLimits.h"
-#include "ui/data/GroupColours.h"
+#include "ui/data/GroupColors.h"
 #include "ui/data/LinkTemplates.h"
 #include "ui/data/SessionLook.h"
 
@@ -17,7 +17,7 @@ struct UiSettings {
     // Closing the window hides the app, and it goes on. So at first, as the notifications show only
     // while it runs.
     bool closeToTray = true;
-    bool minimiseToTray = false; // a minimized window leaves the taskbar or the Dock
+    bool minimizeToTray = false; // a minimized window leaves the taskbar or the Dock
     QKeySequence globalKey = {}; // shows or hides the app from any program
     QKeySequence nextKey = {};   // goes to the next session that needs the user, from there too
     DockCounts dock = DockCounts::standard();
@@ -26,10 +26,10 @@ struct UiSettings {
     PageLimits pages = {};            // of sessions, in tabs of the main window
     LinkTemplates linkTemplates = {}; // of the links to agents' apps, by account
     bool middleClickCustom = true;    // opens such a custom link, not the default one beside it
-    GroupColours groupColours = {};   // in every session list. The lists set them, not the dialog
+    GroupColors groupColors = {};     // in every session list. The lists set them, not the dialog
 
     // The icon is there only while something hides to it.
-    bool needsTray() const { return closeToTray || minimiseToTray || !globalKey.isEmpty(); }
+    bool needsTray() const { return closeToTray || minimizeToTray || !globalKey.isEmpty(); }
 
     // The defaults when there is no file, or it cannot be read.
     static UiSettings load(const QString &file);

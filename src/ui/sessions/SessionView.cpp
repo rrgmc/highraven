@@ -47,11 +47,11 @@ constexpr int kMargin = 16;
 constexpr int kBarHeight = 6;
 
 // What a session spends its time on, in the colors of its states: working, waiting, idle.
-const std::array<QColor, 3> &timeColours()
+const std::array<QColor, 3> &timeColors()
 {
-    static const std::array<QColor, 3> colours{rowcolours::busy, rowcolours::attention,
-                                               rowcolours::neutral};
-    return colours;
+    static const std::array<QColor, 3> colors{rowcolors::busy, rowcolors::attention,
+                                              rowcolors::neutral};
+    return colors;
 }
 
 // The top of the window, on the surface of a card, over its whole width.
@@ -126,19 +126,19 @@ RowDrawing arrangeSteps(const QList<Task> &tasks, const StepsLook &look, int wid
         const bool isDone = task.status == Task::Status::Completed;
         if (isDone) {
             if (RowPart *tick = line.shape(RowPart::Kind::Done, mark, mark))
-                tick->colour = mayBeOver ? rowcolours::neutral : rowcolours::good;
+                tick->color = mayBeOver ? rowcolors::neutral : rowcolors::good;
         } else if (task.status == Task::Status::Failed) {
             if (RowPart *cross = line.shape(RowPart::Kind::Failed, mark, mark))
-                cross->colour = mayBeOver ? rowcolours::neutral : rowcolours::bad;
+                cross->color = mayBeOver ? rowcolors::neutral : rowcolors::bad;
         } else if (isCurrent && isBusy && !mayBeOver) {
             line.skip((mark - dot) / 2);
-            line.busy(rowcolours::busy, dot);
+            line.busy(rowcolors::busy, dot);
             line.skip((mark - dot) / 2);
         } else {
             line.skip((mark - dot) / 2);
             if (RowPart *step = line.shape(RowPart::Kind::Dot, dot, dot)) {
-                step->colour =
-                    isCurrent && isWorking && !mayBeOver ? rowcolours::busy : rowcolours::neutral;
+                step->color =
+                    isCurrent && isWorking && !mayBeOver ? rowcolors::busy : rowcolors::neutral;
                 step->isGuess = !isCurrent;
             }
             line.skip((mark - dot) / 2);
@@ -439,7 +439,7 @@ QWidget *SessionView::makeInfo()
     column->setSpacing(6);
 
     auto *question = new Card(info);
-    question->setTint(rowcolours::attention);
+    question->setTint(rowcolors::attention);
     m_question = textLabel(question, u"question"_s);
     inside(question)->addWidget(m_question);
     m_questionSection = addSection(column, tr("Waits for an answer"), question);
@@ -498,11 +498,11 @@ QWidget *SessionView::makeInfo()
         numbers->addWidget(time, 0, at);
         auto *what = new PartsWidget(times);
         what->setArrange(
-            [text, colour = timeColours()[size_t(at)]](int width, const RowStyle &style) {
+            [text, color = timeColors()[size_t(at)]](int width, const RowStyle &style) {
                 RowDrawing drawing;
                 drawing.height = style.smallLineHeight();
                 RowLine line(drawing, style, 0, width, 0, drawing.height);
-                line.dot(colour);
+                line.dot(color);
                 line.text(text, Look::SmallDim);
                 return drawing;
             });
@@ -880,7 +880,7 @@ void SessionView::showProgress()
         bar.kind = RowPart::Kind::Meter;
         bar.share = *progress.percent / 100.0;
         bar.isBusy = isBusy() && !isOld;
-        bar.colour = SessionParts::progressColour(*progress.percent, isOld);
+        bar.color = SessionParts::progressColor(*progress.percent, isOld);
         showBar(m_progressBar, bar);
         m_progressBar->setAccessibleName(tr("Progress"));
         m_progressBar->setAccessibleDescription(known.first());
@@ -976,9 +976,9 @@ void SessionView::showTokens()
     RowPart meter;
     meter.kind = RowPart::Kind::Meter;
     meter.share = hasWindow ? std::min(1.0, double(tokens.context) / double(tokens.window)) : 0;
-    meter.colour = SessionParts::contextColour(tokens);
-    if (meter.colour == rowcolours::neutral)
-        meter.colour = rowcolours::busy;
+    meter.color = SessionParts::contextColor(tokens);
+    if (meter.color == rowcolors::neutral)
+        meter.color = rowcolors::busy;
     meter.toolTip = toolTip;
     showBar(m_contextBar, meter);
     m_contextBar->setVisible(hasWindow);
@@ -1007,7 +1007,7 @@ void SessionView::showTimes()
     for (size_t i = 0; i < spent.size(); ++i) {
         m_times.at(qsizetype(i))->setText(texts::duration(spent[i]));
         if (spent[i] > 0)
-            parts.segments.emplace_back(timeColours()[i], int(spent[i]));
+            parts.segments.emplace_back(timeColors()[i], int(spent[i]));
     }
     showBar(m_timesBar, parts);
     m_timesBar->setVisible(!parts.segments.empty());
