@@ -994,6 +994,29 @@ private slots:
         window.close();
     }
 
+    // What the toolbar opens comes first, then its switches.
+    void toolbarSections()
+    {
+        const QTemporaryDir folder;
+        MainWindow window(AppPaths(folder.path()), live->registry, &live->data());
+        window.start();
+        const auto *bar = window.findChild<AppToolBar *>("appToolBar");
+        QStringList names;
+        for (const QAction *action : bar->actions()) {
+            if (action->isSeparator())
+                names << QStringLiteral("|");
+            else if (!action->objectName().isEmpty())
+                names << action->objectName();
+        }
+        QStringList expected{"toolbarPause",          "toolbarAccounts", "toolbarUsage",
+                             "toolbarSessionLayouts", "settings",        "|",
+                             "toolbarFoldBranches",   "stayOnTop",       "|"};
+        if (!desktop::canStayOnTop())
+            expected.removeOne("stayOnTop");
+        QCOMPARE(names, expected);
+        window.close();
+    }
+
     // The toolbar's search narrows every session list, in every window, and comes back with its
     // key when the row is hidden.
     void toolbarSearch()

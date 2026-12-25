@@ -327,7 +327,7 @@ void MainWindow::Private::buildWindow()
         settingsAction->setIconVisibleInMenu(false);
         appBar->addCommand(settingsAction); // shown with the tray, as in the menu
         if (onTopAction)
-            appBar->addCommand(onTopAction);
+            appBar->addSwitch(onTopAction);
     }
     button(q->findChild<QAction *>(QStringLiteral("allDashboards")),
            QStringLiteral("dashboardsButton"), icons::Icon::Dashboards);
