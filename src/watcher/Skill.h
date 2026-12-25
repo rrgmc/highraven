@@ -1,5 +1,7 @@
 #pragma once
 
+#include "watcher/AgentEvent.h"
+
 #include <QString>
 #include <QStringList>
 
@@ -9,11 +11,25 @@ namespace highraven
 {
 
 // The skills /highraven-summary and /highraven-progress (docs/watcher.md, "On demand"): they have a
-// session reply with its own status, once or at an interval.
+// session reply with its own status, once or, where the agent can, at an interval.
+inline const QString kSummarySkill = QStringLiteral("highraven-summary");
+inline const QString kProgressSkill = QStringLiteral("highraven-progress");
+// Behind either of them: ends what an interval set up.
+inline const QString kStopReports = QStringLiteral("stop");
+
+// One of them, as a prompt or the agent itself runs it.
+struct OurSkill {
+    Report report = Report::None; // which its reply is: none when it only ends its schedule
+    bool isOurs = false;
+};
+OurSkill ourSkill(QStringView name, QStringView arguments);
+// "/highraven-summary", alone or with more behind it.
+OurSkill ourSkillIn(const QString &prompt);
 
 struct SkillSetup {
     QString program;        // highraven-collector, an absolute path
     QStringList dataOption; // AppPaths::arguments()
+    bool atIntervals;       // Agent::takesIntervals()
 };
 
 // `words` as a command line that Git Bash and PowerShell read alike: forward slashes, and single
@@ -28,7 +44,7 @@ QStringList ourSkills();
 // shells.
 QString skillText(const QString &name, const SkillSetup &setup, QString *error);
 
-// Where one goes in one of Claude Code's config folders.
+// Where one goes in an agent's config folder.
 QString skillFile(const QString &configFolder, const QString &name);
 
 // Writes all of them there. A file that someone else wrote is kept unless `force` says otherwise,
