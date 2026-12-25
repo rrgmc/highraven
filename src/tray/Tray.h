@@ -97,10 +97,11 @@ private:
     QMenu m_menu;
     QList<QAction *> m_lines;
     QAction *m_afterLines = nullptr;
-    QAction *m_open = nullptr;      // above the UI's entries while they are here
-    QAction *m_afterOpen = nullptr; // what follows it without them
-    QList<QAction *> m_guestLines;  // the UI's name, and its lines
-    QList<QAction *> m_guest;       // the UI's entries, with their IDs as data
+    QAction *m_open = nullptr;     // above the UI's entries while they are here
+    QList<QAction *> m_guestLines; // the UI's name, and its lines
+    QAction *m_afterGuestLines = nullptr;
+    QList<QAction *> m_guest;           // the UI's entries, with their IDs as data
+    QList<QAction *> m_guestSeparators; // around its switches
     QAction *m_afterGuest = nullptr;
     QList<QAction *> m_commands;
     QList<QAction *> m_switches;

@@ -304,7 +304,7 @@ And what follows from them:
 
 ### One icon for both
 
-A computer with the UI and the [collector's app](watcher.md#the-tray) shows one icon, the collector's. While it shows, the UI has none of its own, and its entries are in the collector's menu. Each app has its own part there, which starts with the app's name in grey. High Raven's part comes first: its name, what it has to say, **Open High Raven**, **High Raven Settings…**, **Show notifications**, **Start High Raven when I sign in** and **Quit High Raven**. After a line comes the collector's part, as its menu is without the UI but for **Open High Raven**.
+A computer with the UI and the [collector's app](watcher.md#the-tray) shows one icon, the collector's. While it shows, the UI has none of its own, and its entries are in the collector's menu. Each app has its own part there, which starts with the app's name in grey. High Raven's part comes first: its name, what it has to say, **Open High Raven**, **High Raven Settings…**, **Show notifications**, **Start High Raven when I sign in** and **Quit High Raven**. Lines separate what opens a window, the switches and **Quit High Raven**, as in the collector's part. That one follows, as its menu is without the UI but for **Open High Raven**.
 
 - **For the UI it counts as its own icon:** closing or minimising the window hides it as before.
 - **When the collector's icon goes, the UI shows its own at once,** as a hidden window would be lost without one. That is so when the collector is stopped, crashes or is upgraded. The UI asks again every 5 s, and its own icon goes when the other is back. If the desktop has no place for its own icon, a hidden window shows again.
