@@ -18,6 +18,22 @@ enum class ActivityKind(override val wire: String) : Named {
     /** The collector sent a notice. */
     Notice("notice"),
     End("end"),
+
+    // The details, which only a timeline has.
+    /** It asked me something, or its turn failed. */
+    Need("need"),
+
+    /** It finished steps of its list of tasks. */
+    Steps("steps"),
+
+    /** It linked a pull request. */
+    Pull("pull"),
+
+    /** It pushed a tag. */
+    Tag("tag"),
+
+    /** Its context was compacted. */
+    Compact("compact"),
 }
 
 /** One entry of a session's timeline, or of the activity feed. */
@@ -32,14 +48,27 @@ data class Activity(
     val isInferred: Boolean = false,
     /** Before it, for [ActivityKind.State]. */
     val from: SessionState? = null,
+    /** For [ActivityKind.State]: a prompt of mine changed it. */
+    val isMyPrompt: Boolean = false,
     val summary: String = "",
     val summarySource: SummarySource = SummarySource.None,
     /** How it started, why it or a wait on CI ended, or a notice's kind. */
     val detail: String = "",
-    /** For a notice: what the session waited on. */
+    /** For a notice and a need: what the session waited on. */
     val question: String = "",
-    /** For a notice: what it waited for, as [Needs.reason] has it. */
+    /** For a notice and a need: what it waited for, as [Needs.reason] has it. */
     val reason: String = "",
+    /** For a notice and a need: why the turn failed. */
+    val failure: Failure? = null,
+    /** For a need: the tool that waits for my approval. */
+    val tool: String = "",
+    /** For [ActivityKind.Steps]: their texts. */
+    val steps: List<String> = emptyList(),
+    /** For [ActivityKind.Pull]: its address. */
+    val pull: String = "",
+    /** For [ActivityKind.Tag]: "github.com/example/shop", and its name. */
+    val repo: String = "",
+    val tag: String = "",
     /** For a notice that tells of it. */
     val status: SessionStatus = SessionStatus(),
     /** What an entry in the background waits on. */
@@ -61,11 +90,18 @@ data class Activity(
             state = named<SessionState>(json.text("state")) ?: SessionState.Unknown,
             isInferred = json.flag("inferred"),
             from = named<SessionState>(json.text("from")),
+            isMyPrompt = json.flag("my_prompt"),
             summary = json.text("summary"),
             summarySource = named<SummarySource>(json.text("summary_source")) ?: SummarySource.None,
             detail = json.text("detail"),
             question = json.text("question"),
             reason = json.text("reason"),
+            failure = json.objectOrNull("failure")?.let(Failure::fromJson),
+            tool = json.text("tool"),
+            steps = json.texts("steps"),
+            pull = json.text("pull"),
+            repo = json.text("repo"),
+            tag = json.text("tag"),
             status = SessionStatus.fromJson(json.obj("status")),
             subagents = json.int("subagents"),
             waitPr = json.text("wait_pr"),

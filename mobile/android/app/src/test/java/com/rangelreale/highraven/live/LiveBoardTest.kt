@@ -235,6 +235,8 @@ class LiveBoardTest {
         assertEquals("One, asked for", (board.session("claude:1") as FoundSession.Here).session.title)
         assertEquals(FoundSession.Unknown, board.session("claude:9"))
         assertEquals("7", board.history("claude:1")?.page?.more)
+        assertEquals("7", board.history("claude:1", "9")?.page?.more)
+        assertEquals(listOf("details=1", "details=1&before=9"), collector.historyQueries)
         assertNull(board.history("claude:9"))
 
         val query = FeedQuery(

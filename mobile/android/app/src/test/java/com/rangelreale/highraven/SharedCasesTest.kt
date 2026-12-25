@@ -18,6 +18,7 @@ import com.rangelreale.highraven.meaning.SessionCasesTest
 import com.rangelreale.highraven.meaning.StatusCasesTest
 import com.rangelreale.highraven.meaning.TaskCasesTest
 import com.rangelreale.highraven.meaning.TextCasesTest
+import com.rangelreale.highraven.meaning.TimelineCasesTest
 import com.rangelreale.highraven.meaning.TimesCasesTest
 import com.rangelreale.highraven.meaning.ViewCasesTest
 import java.io.File
@@ -57,6 +58,7 @@ class SharedCasesTest {
             "progress.json" to ProgressCasesTest.cases(),
             "tasks.json" to TaskCasesTest.cases(),
             "text.json" to TextCasesTest.cases(),
+            "timeline.json" to TimelineCasesTest.cases(),
             "times.json" to TimesCasesTest.cases(),
             "view.json" to ViewCasesTest.cases(),
         )

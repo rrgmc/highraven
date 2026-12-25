@@ -14,8 +14,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -27,7 +25,11 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -44,8 +46,6 @@ import com.rangelreale.highraven.OpenSession
 import com.rangelreale.highraven.OpenSession.Found
 import com.rangelreale.highraven.R
 import com.rangelreale.highraven.live.BoardState
-import com.rangelreale.highraven.meaning.Activity
-import com.rangelreale.highraven.meaning.ActivityKind
 import com.rangelreale.highraven.meaning.Checks
 import com.rangelreale.highraven.meaning.LinkKind
 import com.rangelreale.highraven.meaning.PullStatus
@@ -62,11 +62,9 @@ import com.rangelreale.highraven.meaning.Texts
 import com.rangelreale.highraven.meaning.Timeline
 import com.rangelreale.highraven.meaning.Tokens
 import com.rangelreale.highraven.meaning.WorkTimes
-import com.rangelreale.highraven.meaning.changesState
 import com.rangelreale.highraven.meaning.completed
 import com.rangelreale.highraven.meaning.isLeftOut
 import com.rangelreale.highraven.meaning.isSetAside
-import com.rangelreale.highraven.meaning.longText
 import com.rangelreale.highraven.meaning.mayOpen
 import com.rangelreale.highraven.meaning.repoLines
 import com.rangelreale.highraven.meaning.reportedLeft
@@ -159,7 +157,9 @@ private fun Details(state: BoardState, open: OpenSession, session: Session, acti
     val now = momentOf(state)
     val zone = ZoneId.systemDefault()
     val timeline = open.timeline
-    val rows = remember(timeline, zone) { timeline?.rows(zone).orEmpty() }
+    // The keys of the turns that show their entries.
+    var openTurns by rememberSaveable(session.id) { mutableStateOf(emptySet<String>()) }
+    val rows = remember(timeline, zone, openTurns) { timeline?.rows(zone, openTurns).orEmpty() }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
         item("header") { Header(session, now) }
         item("attention") { AttentionOnPage(session, canChange = open.found != Found.Unknown, now) }
@@ -175,7 +175,7 @@ private fun Details(state: BoardState, open: OpenSession, session: Session, acti
         session.tokens?.let { tokens -> item("tokens") { TokenUse(tokens) } }
         item("about") { About(session, now) }
         item("timeline") { SectionTitle(stringResource(R.string.timeline)) }
-        timelineRows(rows, now, zone)
+        timelineRows(rows, now, zone) { key -> openTurns = if (key in openTurns) openTurns - key else openTurns + key }
         item("end") { TimelineEnd(state, open, actions, now) }
     }
 }
@@ -618,42 +618,6 @@ private fun Fact(name: Int, value: String) {
     Column {
         SmallText(stringResource(name))
         SelectionContainer { Text(value, style = MaterialTheme.typography.bodyMedium) }
-    }
-}
-
-private fun LazyListScope.timelineRows(rows: List<Timeline.Row>, now: Instant, zone: ZoneId) = items(rows, { it.key }, { it::class }) { row ->
-    when (row) {
-        is Timeline.Row.Day -> Text(
-            Texts.day(row.day, now.atZone(zone).toLocalDate()),
-            Modifier.padding(horizontal = 16.dp, vertical = 8.dp).semantics { heading() },
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            style = MaterialTheme.typography.titleSmall,
-        )
-        is Timeline.Row.Entry -> Entry(row.entry, row.lasted, zone)
-    }
-}
-
-@Composable
-private fun Entry(entry: Activity, lasted: Long?, zone: ZoneId) {
-    val isState = entry.kind == ActivityKind.State
-    val more = listOfNotNull(
-        Texts.activity(entry).takeIf { isState && it.isNotEmpty() },
-        if (entry.isInferred && isState) stringResource(R.string.timeline_guess) else null,
-        lasted?.let { stringResource(R.string.for_time, Texts.duration(it)) },
-    )
-    Row(
-        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp).semantics(mergeDescendants = true) {},
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        SmallText(Texts.clock(entry.time, zone), Modifier.padding(top = 2.dp))
-        // An outline for a guess, and for what changed nothing.
-        Dot(toneOf(entry).shades.mark, Modifier.padding(top = 5.dp), isOutline = entry.isInferred || !entry.changesState)
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(if (isState) Texts.state(entry) else Texts.activity(entry), style = MaterialTheme.typography.bodyMedium)
-            if (more.isNotEmpty()) SmallText(more.joinToString(" · "), maxLines = 3)
-            val text = entry.longText
-            if (text.isNotEmpty()) SmallText(text, maxLines = 12)
-        }
     }
 }
 

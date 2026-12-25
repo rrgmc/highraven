@@ -106,7 +106,9 @@ internal fun toneOf(tag: TagStatus): Tone {
 
 internal fun toneOf(entry: Activity): Tone = when (entry.kind) {
     ActivityKind.Stuck -> Tone.Attention
-    ActivityKind.Summary, ActivityKind.Notice, ActivityKind.End -> Tone.Neutral
+    ActivityKind.Need -> if (entry.failure == null) Tone.Attention else Tone.Bad
+    ActivityKind.Steps -> Tone.Good
+    ActivityKind.Summary, ActivityKind.Notice, ActivityKind.End, ActivityKind.Pull, ActivityKind.Tag, ActivityKind.Compact -> Tone.Neutral
     ActivityKind.Start, ActivityKind.State -> toneOf(entry.state)
 }
 
