@@ -161,6 +161,7 @@ Codex comes first, since it announces nearly everything and so shapes the adapte
 
 ## Later
 
+- **Two sources that say when an approval is given,** tried on 2026-12-25 and not built: [`claude agents --json`](claude-code.md#the-list-of-this-computers-sessions), asked while an approval is open, and [Antigravity's status line](antigravity.md#the-status-line).
 - **Codex's app-server** as a side source, only if approvals slip through. It sees only sessions on its shared daemon, and may change without notice.
 - **Starting a session over ACP.** Sessions started that way report every wait exactly. It is a feature of its own.
 

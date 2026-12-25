@@ -112,4 +112,13 @@ The agent keeps a list of its work with the tool `update_steps`. Both `PreToolUs
 
 `conversation_summaries.db`, beside the transcripts' folder, has a `status` of running or idle for each conversation. It went idle within a second or two of a cancel, and its summary grows while an approval or a question is open. It is undocumented, and stays at running when the app is closed in the middle of a turn. So it is a last resort, not a source, and we do not read it.
 
-The terminal UI also gives a custom status line `tool_confirmation_pending` (changelog, not tried).
+### The status line
+
+The terminal UI pipes its state as JSON to a command of the user's, set as `statusLine` in `~/.gemini/antigravity-cli/settings.json` ([documentation](https://antigravity.google/docs/cli/statusline.md)). Tried on 2026-12-25 with `agy` 1.6.4 on macOS. We do not use it yet.
+
+- **It says when an approval is open.** `tool_confirmation_pending` was `true` from the dialog on, with the `agent_state` `tool_use`, and gone when I approved, as the command began. So it could replace [the guess from silence](protocol.md#guessed-waits) there.
+- **It says what goes on after a turn:** `task_count` was 1 while a command ran on in the background and the `agent_state` was already `idle`. Both changed when the command ended.
+- `conversation_id` is the one that the hooks have, by the documentation, and is empty before the first prompt.
+- **In the mode `auto` nothing was asked:** it approved the command itself. `--mode accept-edits` asked.
+- There is one status line, so ours would have to run the user's own too. With `stack_with_default` the built-in line stays.
+- It is documented for the command line only, so the app would keep the guess.
