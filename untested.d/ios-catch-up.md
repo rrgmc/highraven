@@ -1,2 +1,0 @@
-- manual: the bar in a row was not looked at with the largest text. The samples `now` and `views` have it.
-- manual: VoiceOver on a row with a bar and on the progress in the details. Only the texts were tested.

@@ -1,1 +1,0 @@
-- manual: how the fade of the dots looks in motion (`BusyMotion.cpp`), on a real screen in light and dark; only still pictures were looked at.

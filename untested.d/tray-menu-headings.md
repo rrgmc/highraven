@@ -1,1 +1,0 @@
-- manual: on macOS and Windows, with both apps running, open the menu of the icon. High Raven's part comes first, under its grey name, then the collector's. Quit High Raven and start it again: its part goes and comes back, and Open High Raven is there once each time.

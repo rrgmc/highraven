@@ -1,2 +1,0 @@
-- manual: TalkBack on a phone, and VoiceOver on an iPhone. Listen to a row with symbols and with pills as icons: each must say its full name. Until a view can choose a layout, start the iOS app with `-sample now -layout compact`.
-- manual: how smoothly a long list scrolls on a real iPhone or iPad. It was measured in the simulator, and on an Android phone with a short list (2 % of the frames were late).

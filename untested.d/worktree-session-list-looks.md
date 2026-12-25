@@ -1,1 +1,0 @@
-- manual: a click on a real notification, with the window open, hidden, and with the program not running, on macOS and Windows. The fading dots with the system's setting for less motion on.

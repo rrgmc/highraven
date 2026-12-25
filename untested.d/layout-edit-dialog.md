@@ -1,1 +1,0 @@
-- manual: the toolbar of **Session Layouts** and the dialog of one layout on Windows and on a small screen, with the keyboard alone and with a screen reader. **Edit Panel…**, tab **View**, on a screen too low for the preview.
