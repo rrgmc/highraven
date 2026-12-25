@@ -1,2 +1,0 @@
-- windows: only macOS was built and tested. The one change in C++ is a test: look at `tst_viewcases`.
-- linux: look at the same test.

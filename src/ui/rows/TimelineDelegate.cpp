@@ -95,7 +95,7 @@ void addSpells(std::vector<RowPart> &parts, std::vector<Spell> spells, int left,
     const auto room = size_t(std::max(1, (right - left) / least));
     if (spells.size() > room) {
         const Time from = spells.front().from;
-        const auto step = (spells.back().to - from) / qint64(room);
+        const std::chrono::milliseconds step = (spells.back().to - from) / qint64(room);
         std::vector<Spell> places;
         auto spell = spells.cbegin();
         for (size_t i = 0; i < room; ++i) {
