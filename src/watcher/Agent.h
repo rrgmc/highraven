@@ -7,6 +7,7 @@
 #include "watcher/SessionProcess.h"
 #include "watcher/Transcript.h"
 
+#include <QDateTime>
 #include <QHash>
 #include <QList>
 #include <QString>
@@ -125,6 +126,11 @@ public:
     {
         return std::nullopt;
     }
+    // Whether it notes in a file which sessions I archived in it, while its hooks say nothing of
+    // that. Then the other gives when a session was archived, by its ID, or an invalid time when it
+    // is not. That one reads files, and may be called in any thread.
+    virtual bool notesArchives() const { return false; }
+    virtual QDateTime archivedAt(const QString &) const { return {}; }
     // The session that a command runs in, as the agent's shells say it, or empty.
     virtual QString sessionOfShell() const = 0;
     // Whether our skills, which have a session write its own summary or progress, work in it.

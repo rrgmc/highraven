@@ -2,11 +2,15 @@
 #include "QueueFixture.h"
 #include "collector/SessionTimeline.h"
 #include "support/Wait.h"
+#include "watcher/ArchivedSessions.h"
 #include "watcher/BrokenTurns.h"
 #include "watcher/SessionQueues.h"
 
+#include <QDir>
+#include <QFile>
 #include <QJsonArray>
 #include <QJsonDocument>
+#include <QRegularExpression>
 
 #include <memory>
 
@@ -106,10 +110,31 @@ private slots:
     void whichStepsCount();
     void afterARestart();
     void aBreakThatCannotBeQueued();
+    void anArchivedSession();
+    void archivedWhileWatcherWasAway();
+    void whatAnArchivedSessionLeft();
+    void aPromptAfterTheArchive();
+    void anArchiveThatCannotBeQueued();
 
 private:
     void start();
     void watch();
+    void followArchives();
+    // The app's own note of s1, archived that many seconds after kMorning.
+    static QString note()
+    {
+        return QDir::homePath() + u"/.gemini/antigravity/annotations/s1.pbtxt"_s;
+    }
+    static void archive(int number)
+    {
+        QFile file(note());
+        QDir().mkpath(QFileInfo(file).path());
+        const QByteArray text =
+            "title:\"Fix it\"  archived:true  archival_status_timestamp:{seconds:" +
+            QByteArray::number(kMorning.addSecs(number).toSecsSinceEpoch()) + "  nanos:5000000}";
+        if (!file.open(QIODevice::WriteOnly) || file.write(text) != text.size())
+            qFatal("cannot write the note");
+    }
     void take(int number, const char *name, QJsonObject input = {})
     {
         if (!input.contains("conversationId"_L1))
@@ -152,11 +177,14 @@ private:
     std::unique_ptr<QueueFixture> m_fixture;
     std::unique_ptr<SessionQueues> m_queues;
     std::unique_ptr<BrokenTurns> m_brokenTurns;
+    std::unique_ptr<ArchivedSessions> m_archivedSessions;
     SessionQueues::Options m_options;
 };
 
 void AntigravitySessionsTest::init()
 {
+    QFile::remove(note());
+    m_archivedSessions.reset();
     m_brokenTurns.reset();
     m_queues.reset();
     m_fixture = std::make_unique<QueueFixture>();
@@ -183,6 +211,14 @@ void AntigravitySessionsTest::watch()
     options.settle = 0ms;
     m_brokenTurns = std::make_unique<BrokenTurns>(m_fixture->cache, *m_queues, options);
     m_brokenTurns->start();
+}
+
+void AntigravitySessionsTest::followArchives()
+{
+    ArchivedSessions::Options options;
+    options.pause = 10ms;
+    m_archivedSessions = std::make_unique<ArchivedSessions>(m_fixture->cache, *m_queues, options);
+    m_archivedSessions->start();
 }
 
 void AntigravitySessionsTest::aWholeTurn()
@@ -707,6 +743,88 @@ void AntigravitySessionsTest::aBreakThatCannotBeQueued()
     QTRY_VERIFY(m_fixture->sink.refused >= 2); // it tries again
     m_fixture->sink.isFull = false;
     QTRY_COMPARE(sent(), u"turn.start turn.end"_s);
+}
+
+// The app says nothing of it, and its process goes on with the other conversations.
+void AntigravitySessionsTest::anArchivedSession()
+{
+    followArchives();
+    take(1, "PreInvocation", model(0, 1));
+    transcript(reply(2, "Done."));
+    take(2, "Stop", stop());
+    QTRY_VERIFY(m_queues->isIdle());
+    QVERIFY(staysFalse([this] { return sent().contains("session.end"_L1); }, 100ms));
+    archive(60);
+    QTRY_COMPARE(sent(), u"turn.start turn.end session.end"_s);
+    QCOMPARE(last().reason, u"archived"_s);
+    QVERIFY(last().origin == EventOrigin::Protocol);
+    QVERIFY(last().confidence == Confidence::Announced);
+    QCOMPARE(timeToText(last().time), u"2026-12-18T09:01:00.005Z"_s);
+    QCOMPARE(last().accountPlace, u"~/.gemini/config"_s);
+    QCOMPARE(state(), u"ended"_s);
+    QCOMPARE(timeline().session().title, u"Fix it"_s);
+    QTRY_VERIFY(m_queues->isIdle());
+    QVERIFY(!cached());
+}
+
+void AntigravitySessionsTest::archivedWhileWatcherWasAway()
+{
+    take(1, "PreInvocation", model(0, 1));
+    QTRY_VERIFY(m_queues->isIdle());
+    archive(60);
+    followArchives();
+    QTRY_COMPARE(sent(), u"turn.start session.end"_s);
+}
+
+// Else the end of a command would set it working again.
+void AntigravitySessionsTest::whatAnArchivedSessionLeft()
+{
+    followArchives();
+    take(1, "PreInvocation", model(0, 1));
+    QTRY_VERIFY(m_queues->isIdle());
+    archive(60);
+    QTRY_COMPARE(sent(), u"turn.start session.end"_s);
+    QTRY_VERIFY(m_queues->isIdle());
+    take(61, "PostToolUse", command("serve"));
+    take(62, "PreInvocation", model(1, 4));
+    take(63, "Stop", stop());
+    QTRY_VERIFY(m_queues->isIdle());
+    QCOMPARE(sent(), u"turn.start session.end"_s);
+    QVERIFY(!cached());
+}
+
+void AntigravitySessionsTest::aPromptAfterTheArchive()
+{
+    followArchives();
+    take(1, "PreInvocation", model(0, 1));
+    QTRY_VERIFY(m_queues->isIdle());
+    archive(60);
+    QTRY_COMPARE(sent(), u"turn.start session.end"_s);
+    take(120, "PreInvocation", model(0, 4, "One more thing"));
+    QTRY_COMPARE(sent(), u"turn.start session.end turn.start"_s);
+    QCOMPARE(state(), u"working"_s);
+    // The note is still there, and older than the prompt.
+    QVERIFY(staysFalse([this] { return sent().endsWith("session.end"_L1); }, 100ms));
+    take(121, "PostToolUse", command("make"));
+    QTRY_VERIFY(m_queues->isIdle());
+    QVERIFY(cached());
+    archive(180);
+    QTRY_VERIFY(sent().endsWith("session.end"_L1));
+    QVERIFY(last().id != m_fixture->sink.events.at(1).id);
+}
+
+void AntigravitySessionsTest::anArchiveThatCannotBeQueued()
+{
+    followArchives();
+    take(1, "PreInvocation", model(0, 1));
+    QTRY_VERIFY(m_queues->isIdle());
+    m_fixture->sink.isFull = true;
+    QTest::ignoreMessage(QtWarningMsg, QRegularExpression(u"could not be queued"_s));
+    archive(60);
+    QTRY_VERIFY(m_fixture->sink.refused >= 2); // it tries again
+    QVERIFY(cached());
+    m_fixture->sink.isFull = false;
+    QTRY_COMPARE(sent(), u"turn.start session.end"_s);
 }
 
 QTEST_GUILESS_MAIN(AntigravitySessionsTest)

@@ -122,6 +122,18 @@ A tool's end that is kept back and has a pull request link goes out as `pr.link`
 
 Only [an agent that cannot announce an approval](protocol.md#guessed-waits) has a hook before every tool, and sends `tool.start` with the time for which silence means nothing. It waits 1 s here: when the tool has ended by then, nothing was asked, and it is dropped. So a session that reads a hundred files does not send a hundred events. A later `tool.start` that went out lets the tool's end pass the throttle, or the collector would guess a wait that is over.
 
+### A session that was archived
+
+Antigravity's app has no hook for a conversation that I archive, and its process goes on with the others. So the session would stay on the board until the app is closed. The app [notes the archive in a file](antigravity.md#the-archive), and the watcher looks there (`src/watcher/ArchivedSessions`):
+
+- **Every 10 s,** at all sessions of such an agent that the watcher knows, and only while there is one. A look has 2 s. What was archived while the watcher was not running is found after its start.
+- The end is a `session.end` with the reason `archived`, the origin `protocol` and the time of the archive. The same archive gives the same event ID, so one that is sent again counts once. From then on the session is [hidden after an hour](collector.md#clocks), as any that ended.
+- **Only an archive that is newer than the session's last event counts,** so a session that went on after it stays.
+- **What the session left says nothing any more,** such as the end of a command that still ran, or of its turn: it would set the session working again. Only a new turn brings it back. The watcher knows this for a day, and not after a restart.
+- When the file cannot be read, the session stays, as before.
+
+Claude's Desktop app needs none of this: archiving a session there [ends it](claude-code.md#hooks).
+
 ### Turns that end without a word
 
 Some agents say nothing when I break a turn off, and the session would seem to work, or to wait for me, until its next event. Their transcripts do say it, so the watcher looks there (`src/watcher/BrokenTurns`):

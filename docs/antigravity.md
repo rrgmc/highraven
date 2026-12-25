@@ -37,7 +37,7 @@ So the hook needs no answer for this agent. **Older versions could not be tried.
 | `Stop` | `turn.end`, with `background` when `fullyIdle` is false; `turn.error` for `ERROR` and for a limit |
 | the first `PreInvocation` of a subagent, its `Stop` | `subagent.start`, `subagent.end` |
 | none | a turn that was broken off, from the [transcript](#the-transcript) |
-| none | `session.end`, from [the process](watcher.md#when-the-process-ends) |
+| none | `session.end`, from [the process](watcher.md#when-the-process-ends) or [the archive](#the-archive) |
 
 - A question ends with the `PostToolUse` of `ask_question`. A plan to review is a question too, and the session waits on it from its `Stop` on.
 - A reply that closes with a question makes the `turn.end` a [guess](watcher.md#a-turns-end) that it waits for me. With `fullyIdle` false it [can wait](protocol.md#questions-that-can-wait).
@@ -61,6 +61,7 @@ So the hook needs no answer for this agent. **Older versions could not be tried.
 | A server left running | `Stop` with `fullyIdle` true; its `PostToolUse` when it ends, after the turn |
 | **Turn cancelled** | **nothing**, also while a command runs (app: a `PostToolUse` with the error `context canceled`) |
 | **App closed, or agent killed** | **nothing** |
+| **Conversation archived** (app) | **nothing**, and its process goes on with the others |
 | Subagent | a `conversationId` of its own, with its own `SessionStart` and `Stop`; `rootConversationId` is the parent's |
 
 - **`PreInvocation` with 0 is not always a prompt:** finished background work wakes the agent the same way, with the old `lastUserInput`.
@@ -122,6 +123,18 @@ Tried on 2026-12-25 with `agy -p` 1.6.4 on macOS, with a skill in the project's 
 ## Its own state
 
 `conversation_summaries.db`, beside the transcripts' folder, has a `status` of running or idle for each conversation. It went idle within a second or two of a cancel, and its summary grows while an approval or a question is open. It is undocumented, and stays at running when the app is closed in the middle of a turn. So it is a last resort, not a source, and we do not read it.
+
+### The archive
+
+The app notes what I archive in `~/.gemini/antigravity/annotations/<conversationId>.pbtxt`, in protobuf's text format (seen with the app 2.43.1 on macOS; not documented). The watcher [ends the session](watcher.md#a-session-that-was-archived) by it:
+
+```
+title:"Fix it"  archived:true  archival_status_timestamp:{seconds:1798214652  nanos:225503000}  last_user_view_time:{seconds:1798214652  nanos:250000000}
+```
+
+- A conversation that was never archived has no `archived`, and may have no such file.
+- `antigravity-cli` has the same folder with the same kind of file, but none that was archived was seen. `antigravity-ide` had no such folder.
+- Not seen: what is written when an archive is taken back, what a new prompt in an archived conversation does to it, whether archiving stops a turn that runs, and Windows.
 
 ### The status line
 

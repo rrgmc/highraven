@@ -59,7 +59,7 @@ The collector goes by the token that an event came with, not by what the event s
 | Field | What |
 |---|---|
 | `native_event` | the agent's own name of the event behind this one. It is only shown: no rule compares it |
-| `origin` | where it comes from: `hook`, `protocol` (the agent's own protocol, as a side source), `timer`, `text` (read from a reply or a transcript), `process` (the agent's process) or `liveness` (looking whether the session is still there) |
+| `origin` | where it comes from: `hook`, `protocol` (the agent's own protocol or notes, as a side source), `timer`, `text` (read from a reply or a transcript), `process` (the agent's process) or `liveness` (looking whether the session is still there) |
 | `confidence` | `announced` when the agent said it, `inferred` when it is a guess |
 
 Each may be left out, and then nothing is known of it: an event without `confidence` counts as announced. An end by `liveness` has none: the agent did not say it, and it is no guess. An unknown value is as one left out, and never a reason to refuse the event. `origin` is not called `source`, because that says how a session was opened.
@@ -112,7 +112,7 @@ One hook call can make two events, such as a turn's end and the summary taken fr
 | `turn.error` | the turn ended with an error; carries `failure` when it is known why | `StopFailure` |
 | `subagent.start`, `subagent.end` | a subagent started, finished | `SubagentStart`, `SubagentStop` |
 | `context.compact` | the context was compacted | `PreCompact` |
-| `session.end` | the session closed; `reason` says why. `process_exit` is the watcher's own: [the agent's process is gone](watcher.md#when-the-process-ends) | `SessionEnd`, the watcher |
+| `session.end` | the session closed; `reason` says why. Two are the watcher's own: `process_exit`, [the agent's process is gone](watcher.md#when-the-process-ends), and `archived`, [I archived it in the agent](watcher.md#a-session-that-was-archived) | `SessionEnd`, the watcher |
 | `summary` | a one-line summary | the watcher |
 | `progress` | [how far the session says that it is](#progress) | the watcher |
 | `pr.link` | pull requests linked by hand | the watcher |

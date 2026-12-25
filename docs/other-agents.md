@@ -43,7 +43,7 @@ No existing tool watched several agents' sessions, started anywhere, across mach
 | `turn.error` | `PostModelRequest` failed | `AfterTool` error | `Stop` `ERROR` | `stop` `error` |
 | `subagent.start`, `subagent.end` | same as Claude | none | `SessionStart`, `Stop` of a conversation with another root | `subagentStart`, `subagentStop` |
 | `context.compact` | `PreCompact` | `PreCompress` | none | `preCompact` |
-| `session.end` | `SessionEnd` | `SessionEnd` | none (liveness) | `sessionEnd` |
+| `session.end` | `SessionEnd` | `SessionEnd` | none (liveness, the archive) | `sessionEnd` |
 
 - **Stop reasons.** Antigravity's `NO_TOOL_CALL` is `end_turn`, `USER_CANCELED` is `cancelled` (documented, but a cancel sent no `Stop`), `MAX_INVOCATIONS` is a `turn.error` with the reason `max_steps`. Cursor's `completed`, `aborted` and `error` map the same way.
 - **Codex's reviews.** A `PermissionRequest` is no `input.required` when the transcript's last `turn_context` has `approvals_reviewer` `auto_review`.
@@ -60,7 +60,7 @@ Each state change stores its `origin` (`hook`, `protocol`, `timer`, `text`, `pro
 
 > This is a guess: `PreToolUse` `run_command` at 14:02, and nothing after it for 20 s
 
-A timer may infer a wait, or move a silent session to `unknown` or stale. It never makes one `finished` or `ended`: an end needs `session.end` or a dead process.
+A timer may infer a wait, or move a silent session to `unknown` or stale. It never makes one `finished` or `ended`: an end needs `session.end`, a dead process or an archive.
 
 **An inferred wait** shows as "may need you", in a style of its own, and notifies only after 3 minutes (a setting, or off), as "May need input: …".
 
@@ -109,7 +109,7 @@ Every agent stops at the first rung it has:
 - **The hook's rules matter more here.** Gemini and Antigravity read stdout as a decision, and Codex gives `SessionEnd` 1 s. Our hook writes nothing, and with Antigravity 1.6.1 [that decides nothing](antigravity.md#what-printing-nothing-does): the tool goes on, and so does my approval. Versions before 2.41.1 of its app could not be tried.
 - **Install** also prints what no installer can do, such as trusting the hooks in Codex's `/hooks`. Codex skips an untrusted hook in silence, so `status` asks `codex app-server` (`hooks/list`) and says when that step is missing.
 - **Tools** are mapped to `shell`, `edit` and `read`, so that repositories, pull request links and CI waits work for all.
-- **Liveness.** The hook sends the processes above it, the adapter picks the agent's, and the watcher, which stays running, watches it and sends `session.end` with `process_exit` ([how](watcher.md#when-the-process-ends)). This is the only end Antigravity has, and it also ends crashed sessions of every agent. Antigravity's app runs all of its conversations in one process, so a conversation that is merely left open has no end. Codex in a terminal runs its sessions in a shared background process that outlives them, so there the end is `SessionEnd`; its app sends none when it closes, so there the process is.
+- **Liveness.** The hook sends the processes above it, the adapter picks the agent's, and the watcher, which stays running, watches it and sends `session.end` with `process_exit` ([how](watcher.md#when-the-process-ends)). Beside [the archive](watcher.md#a-session-that-was-archived) this is the only end Antigravity has, and it also ends crashed sessions of every agent. Antigravity's app runs all of its conversations in one process, so a conversation that is merely left open has no end. Codex in a terminal runs its sessions in a shared background process that outlives them, so there the end is `SessionEnd`; its app sends none when it closes, so there the process is.
 - **Accounts** come from the config folder where an agent lets it move (Codex's `CODEX_HOME`), else the machine's default.
 - **Summaries** run `claude -p` under the machine's default Claude account, with what the adapter can give. A machine without Claude writes none.
 

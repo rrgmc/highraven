@@ -6,12 +6,16 @@
 #include "watcher/AntigravityTranscript.h"
 #include "watcher/AntigravityUsage.h"
 #include "watcher/HandOver.h"
+#include "watcher/OutsideFiles.h"
 #include "watcher/Skill.h"
 #include "watcher/Text.h"
 
 #include <QDir>
+#include <QFile>
 #include <QFileInfo>
 #include <QJsonArray>
+#include <QRegularExpression>
+#include <QTimeZone>
 
 #include <algorithm>
 #include <limits>
@@ -60,6 +64,14 @@ bool endsWithItsSessions(const QString &, const QString &parent)
 {
     return !parent.isEmpty() && programName(parent) != "agy"_L1;
 }
+
+// Each program has a folder of its own in .gemini.
+QStringList programFolders()
+{
+    return {u"/antigravity"_s, u"/antigravity-cli"_s, u"/antigravity-ide"_s};
+}
+
+constexpr qint64 kMostAnnotations = 64 * 1024; // they have some 200 bytes
 
 // What our status line hands over, whenever the command line's state changes. The hook itself takes
 // these two fields out of the many that the agent gives it (hook/HandOver.cpp).
@@ -139,8 +151,8 @@ public:
         const QFileInfo config(folder);
         if (config.fileName() != "config"_L1)
             return false;
-        for (const QString &name :
-             {u"/antigravity"_s, u"/antigravity-cli"_s, u"/antigravity-ide"_s}) {
+        const QStringList names = programFolders();
+        for (const QString &name : names) {
             if (QFileInfo(config.path() + name).isDir())
                 return true;
         }
@@ -162,6 +174,25 @@ public:
     {
         return antigravityUsageIn(output);
     }
+    bool notesArchives() const override { return true; }
+    QDateTime archivedAt(const QString &sessionId) const override
+    {
+        // A hook names the session, and could name any file.
+        static const QRegularExpression plain(u"^[A-Za-z0-9_-]+$"_s);
+        if (!plain.match(sessionId).hasMatch())
+            return {};
+        const QStringList names = programFolders();
+        for (const QString &name : names) {
+            QFile file(QDir::homePath() + u"/.gemini"_s + name + u"/annotations/"_s + sessionId +
+                       u".pbtxt"_s);
+            if (!file.exists() || !openFile(file))
+                continue;
+            if (const QDateTime at = antigravityArchivedAt(file.read(kMostAnnotations));
+                at.isValid())
+                return at;
+        }
+        return {};
+    }
     QString sessionOfShell() const override
     {
         const QString root = qEnvironmentVariable("ANTIGRAVITY_ROOT_CONVERSATION_ID").trimmed();
@@ -176,6 +207,26 @@ const Agent &antigravityAgent()
 {
     static const AntigravityAgent agent;
     return agent;
+}
+
+QDateTime antigravityArchivedAt(const QByteArray &annotations)
+{
+    // Protobuf's text format, whose spaces differ from one writing to the next. The title is the
+    // user's own and could look like a field, so texts go first.
+    static const QRegularExpression text(uR"re("(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*')re"_s);
+    static const QRegularExpression archived(uR"(\barchived\s*:\s*true\b)"_s);
+    static const QRegularExpression time(uR"(\barchival_status_timestamp\s*:?\s*\{([^}]*)\})"_s);
+    static const QRegularExpression seconds(uR"(\bseconds\s*:\s*(\d+))"_s);
+    static const QRegularExpression nanos(uR"(\bnanos\s*:\s*(\d+))"_s);
+    const QString fields = QString::fromUtf8(annotations).replace(text, u"\"\""_s);
+    if (!archived.match(fields).hasMatch())
+        return {};
+    const QString at = time.match(fields).captured(1);
+    const qint64 second = seconds.match(at).captured(1).toLongLong();
+    if (second <= 0)
+        return {};
+    return QDateTime::fromMSecsSinceEpoch(
+        second * 1000 + nanos.match(at).captured(1).toLongLong() / 1000000, QTimeZone::UTC);
 }
 
 std::optional<AgentEvent> readAntigravityEvent(const HandOver &handOver)
