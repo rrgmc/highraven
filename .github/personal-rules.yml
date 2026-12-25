@@ -13,6 +13,30 @@ custom: [ci, release]
 # ci-mode: full             # test every platform on every run, not tiered CI (/personal-rules:ci-mode)
 merge-queue: false          # established only: merge through GitHub's merge queue (/personal-rules:merge-queue)
 integration-branch: next    # pull requests go there, and in batches to master (/personal-rules:integration-branch)
+# Heavy commands, which take turns on a computer that opted in (/personal-rules:build-queue).
+build-queue:
+  - task test
+  - task build
+  - task build-debug
+  - task package
+  - task sanitize
+  - task linux
+  - task linux-package
+  - task check-linux-package
+  - task android
+  - task ios
+  - '!task ios -- core'     # seconds
+  - task ios-package
+  - task clang-check
+  - cmake --build
+  - '!cmake --build*--target*'
+  - ctest
+  - '!ctest*-R*'            # some tests, not all
+  - ./gradlew
+  - xcodebuild
+  - bash mobile/ios/build.sh
+  - '!bash mobile/ios/build.sh core'
+  - bash mobile/ios/package.sh
 # Other parts of the repository, each in its own folder, built on the main code:
 # components:
 #   - name: android         # job and artifact name
