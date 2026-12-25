@@ -262,7 +262,7 @@ void SessionCommands::addCategory(QMenu *menu, CollectorData &data,
     for (const Category &category : data.categories().categories) {
         QAction *action =
             addChoice(choices, group, category.name, isSame && isManual && first.id == category.id);
-        action->setIcon(icons::colourDot(QColor(category.colour)));
+        action->setIcon(icons::colorDot(QColor(category.color)));
         QObject::connect(action, &QAction::triggered, &data, [set, id = category.id] { set(id); });
     }
     QAction *none =
@@ -293,7 +293,7 @@ void SessionCommands::addProjectCategory(QMenu *menu, CollectorData &data, const
     const qint64 chosen = data.categories().projects.value(project, 0);
     for (const Category &category : data.categories().categories) {
         QAction *action = addChoice(choices, group, category.name, chosen == category.id);
-        action->setIcon(icons::colourDot(QColor(category.colour)));
+        action->setIcon(icons::colorDot(QColor(category.color)));
         QObject::connect(action, &QAction::triggered, &data, [&data, project, id = category.id] {
             data.setProjectCategory(project, id);
         });
@@ -306,37 +306,37 @@ void SessionCommands::addProjectCategory(QMenu *menu, CollectorData &data, const
     group->setEnabled(!isCopy);
 }
 
-void SessionCommands::addGroupColour(QMenu *menu, CollectorData &data, GroupLevel level,
-                                     const QString &value)
+void SessionCommands::addGroupColor(QMenu *menu, CollectorData &data, GroupLevel level,
+                                    const QString &value)
 {
     QMenu *choices = menu->addMenu(tr("Group Color"));
-    choices->setObjectName(u"groupColourMenu"_s);
+    choices->setObjectName(u"groupColorMenu"_s);
     auto *group = new QActionGroup(choices);
-    const QString chosen = data.groupColours().chosen(level, value);
-    const auto choose = [&data, level, value](const QString &colour) {
-        data.chooseGroupColour(level, value, colour);
+    const QString chosen = data.groupColors().chosen(level, value);
+    const auto choose = [&data, level, value](const QString &color) {
+        data.chooseGroupColor(level, value, color);
     };
     QAction *none = addChoice(choices, group, tr("As the List Has It"), chosen.isEmpty());
-    none->setObjectName(u"noGroupColour"_s);
+    none->setObjectName(u"noGroupColor"_s);
     QObject::connect(none, &QAction::triggered, &data, [choose] { choose({}); });
     choices->addSeparator();
     bool isKnown = chosen.isEmpty();
     for (const auto &[text, name] : kGroupPalette) {
-        const QString colour = QString::fromLatin1(text);
-        const bool isChosen = colour == chosen;
+        const QString color = QString::fromLatin1(text);
+        const bool isChosen = color == chosen;
         isKnown = isKnown || isChosen;
         QAction *action = addChoice(choices, group, tr(name), isChosen);
-        action->setIcon(icons::colourDot(QColor(colour)));
-        QObject::connect(action, &QAction::triggered, &data, [choose, colour] { choose(colour); });
+        action->setIcon(icons::colorDot(QColor(color)));
+        QObject::connect(action, &QAction::triggered, &data, [choose, color] { choose(color); });
     }
     choices->addSeparator();
     QAction *other = addChoice(choices, group, tr("Other..."), !isKnown);
     if (!isKnown)
-        other->setIcon(icons::colourDot(QColor(chosen)));
+        other->setIcon(icons::colorDot(QColor(chosen)));
     const QPointer<QWidget> parent = menu->parentWidget();
     QObject::connect(other, &QAction::triggered, &data, [choose, chosen, parent] {
         const QColor picked = QColorDialog::getColor(
-            QColor(chosen.isEmpty() ? QString::fromLatin1(kGroupPalette.front().colour) : chosen),
+            QColor(chosen.isEmpty() ? QString::fromLatin1(kGroupPalette.front().color) : chosen),
             parent ? parent->window() : nullptr, tr("Group color"));
         if (picked.isValid())
             choose(picked.name());

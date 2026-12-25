@@ -54,8 +54,8 @@ extension LibraryIcon {
     private static let leastContrast = 1.8
 
     /// A line icon takes the `ink`, and so does a logo that would hardly show on the `ground`.
-    public func colour(ink: RGB, ground: RGB) -> RGB {
-        guard let own = RGB(text: "#" + colour), own.contrast(with: ground) >= Self.leastContrast else { return ink }
+    public func color(ink: RGB, ground: RGB) -> RGB {
+        guard let own = RGB(text: "#" + color), own.contrast(with: ground) >= Self.leastContrast else { return ink }
         return own
     }
 }

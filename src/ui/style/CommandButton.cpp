@@ -1,7 +1,7 @@
 #include "ui/style/CommandButton.h"
 
 #include "ui/style/Card.h"
-#include "ui/style/Colours.h"
+#include "ui/style/Colors.h"
 
 #include <QPainter>
 #include <QStyleOptionToolButton>
@@ -50,16 +50,16 @@ void CommandButton::paintEvent(QPaintEvent * /*event*/)
     const QColor accent = palette().color(QPalette::Active, QPalette::Accent);
     const bool isPressed = option.state & (QStyle::State_Sunken | QStyle::State_On);
     const bool isOver = isEnabled() && (option.state & QStyle::State_MouseOver);
-    const QColor text = isPrimary ? colours::inkOn(accent) : ink;
+    const QColor text = isPrimary ? colors::inkOn(accent) : ink;
 
     QPainter painter(this);
     painter.setRenderHint(QPainter::Antialiasing);
     if (isPrimary) {
         painter.setPen(Qt::NoPen);
-        painter.setBrush(colours::mix(accent, surface, isPressed ? 0.25 : isOver ? 0.12 : 0));
+        painter.setBrush(colors::mix(accent, surface, isPressed ? 0.25 : isOver ? 0.12 : 0));
     } else {
-        painter.setPen(colours::mix(surface, ink, 0.2));
-        painter.setBrush(colours::mix(surface, ink, isPressed ? 0.12 : isOver ? 0.06 : 0));
+        painter.setPen(colors::mix(surface, ink, 0.2));
+        painter.setBrush(colors::mix(surface, ink, isPressed ? 0.12 : isOver ? 0.06 : 0));
     }
     painter.drawRoundedRect(QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5), kRadius, kRadius);
 
@@ -70,7 +70,7 @@ void CommandButton::paintEvent(QPaintEvent * /*event*/)
         const QRect part = style()->subControlRect(QStyle::CC_ToolButton, &option,
                                                    QStyle::SC_ToolButtonMenu, this);
         label.setRight(part.left() - 1);
-        painter.setPen(colours::mix(isPrimary ? accent : surface, text, isPrimary ? 0.4 : 0.2));
+        painter.setPen(colors::mix(isPrimary ? accent : surface, text, isPrimary ? 0.4 : 0.2));
         painter.drawLine(QPointF(part.left() + 0.5, 6), QPointF(part.left() + 0.5, height() - 6));
         painter.setPen(arrow);
         drawArrow(painter, QRectF(part).center());

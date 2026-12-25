@@ -41,7 +41,7 @@ public struct SessionList: Hashable, Sendable {
         public var value: String
         public var label: String
         /// Of a category; empty otherwise.
-        public var colour: String
+        public var color: String
         /// Of a level that the collector knows (`AttentionChoice.icon`); empty otherwise.
         public var icon: String
         /// Of the groups down to it: its name in the settings' `collapsed` and `pinned`.
@@ -166,7 +166,7 @@ private struct Groups {
         let path = (outer.isEmpty ? "" : outer + "/") + level.rawValue + "=" + percentEncoded(value)
         return SessionList.GroupRow(
             depth: depth, level: level, value: value, label: level.label(of: members[0], attention),
-            colour: level == .category ? members[0].category.colour : "",
+            color: level == .category ? members[0].category.color : "",
             icon: level == .attention || level == .status && members[0].isApart && !members[0].isArchived
                 ? attention.level(members[0].level)?.icon ?? "" : "",
             path: path, count: members.count,

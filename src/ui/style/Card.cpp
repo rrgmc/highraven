@@ -1,6 +1,6 @@
 #include "ui/style/Card.h"
 
-#include "ui/style/Colours.h"
+#include "ui/style/Colors.h"
 
 #include <QLabel>
 #include <QPainter>
@@ -21,9 +21,9 @@ constexpr int kBesideAt = 360; // the names are beside the fields from this widt
 
 Card::Card(QWidget *parent) : QWidget(parent) {}
 
-void Card::setTint(const QColor &colour)
+void Card::setTint(const QColor &color)
 {
-    m_tint = colour;
+    m_tint = color;
     update();
 }
 
@@ -35,8 +35,8 @@ QColor Card::fillOf(const QPalette &palette)
 
 QColor Card::lineOf(const QPalette &palette)
 {
-    return colours::mix(fillOf(palette), palette.color(QPalette::Active, QPalette::WindowText),
-                        0.11);
+    return colors::mix(fillOf(palette), palette.color(QPalette::Active, QPalette::WindowText),
+                       0.11);
 }
 
 QLabel *Card::makeHeading(const QString &text, QWidget *parent)
@@ -54,8 +54,8 @@ void Card::paintEvent(QPaintEvent * /*event*/)
     QColor fill = fillOf(palette());
     QColor line = lineOf(palette());
     if (m_tint.isValid()) {
-        fill = colours::mix(fill, m_tint, colours::isDark(palette()) ? 0.16 : 0.09);
-        line = colours::mix(fill, m_tint, 0.4);
+        fill = colors::mix(fill, m_tint, colors::isDark(palette()) ? 0.16 : 0.09);
+        line = colors::mix(fill, m_tint, 0.4);
     }
     QPainter painter(this);
     painter.setRenderHint(QPainter::Antialiasing);

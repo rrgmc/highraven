@@ -1,5 +1,5 @@
 // What each choice of a session layout shows and hides in the rows of a list.
-#include "SessionPanelFixture.h"
+#include "InMemorySessionPanelFixture.h"
 #include "ui/rows/RowDelegate.h"
 #include "ui/rows/SessionParts.h"
 
@@ -34,7 +34,7 @@ struct Trouble {
 
 } // namespace
 
-class SessionChoicesTest : public SessionPanelFixture
+class SessionChoicesTest : public InMemorySessionPanelFixture
 {
     Q_OBJECT
 
@@ -173,7 +173,7 @@ private slots:
             QCOMPARE(namesOf(parts(width)), (QStringList{"r3", "r7", "r9", "r1"}));
             const auto four = partOf(parts(width), "+5 more");
             QVERIFY(four);
-            QVERIFY(!four->colour.isValid());
+            QVERIFY(!four->color.isValid());
             QCOMPARE(four->toolTip.split(u'\n'),
                      (QStringList{"r2 · b", "r4 · b", "r5 · b", "r6 · b", "r8 · b"}));
 
@@ -184,7 +184,7 @@ private slots:
             const auto more = std::ranges::find_if(
                 alone, [](const RowPart &part) { return part.text.startsWith("+8"); });
             QVERIFY(more != alone.end());
-            QCOMPARE(more->colour, rowcolours::bad);
+            QCOMPARE(more->color, rowcolors::bad);
             if (width == kWide)
                 QCOMPARE(more->text, "+8 more, 2 with a problem");
             QCOMPARE(more->toolTip.split(u'\n').first(3),
@@ -633,11 +633,11 @@ private slots:
                 QVERIFY(partOf(parts(width), "Which of the two?"));
                 QVERIFY(partOf(parts(width), "Errands"));
                 QCOMPARE(delegate()->arrange(index, width, width, style()).edge,
-                         rowcolours::attention);
+                         rowcolors::attention);
                 put(fails);
                 QVERIFY(partOf(parts(width), why));
                 QVERIFY(partOf(parts(width), "checks failing"));
-                QCOMPARE(delegate()->arrange(index, width, width, style()).edge, rowcolours::bad);
+                QCOMPARE(delegate()->arrange(index, width, width, style()).edge, rowcolors::bad);
             }
         }
     }

@@ -39,7 +39,7 @@ struct ChildResult {
         Exited, // by itself: see exitCode
         Crashed,
         TimedOut,
-        Cancelled,
+        Canceled,
         NotStarted
     };
     End end = End::NotStarted;

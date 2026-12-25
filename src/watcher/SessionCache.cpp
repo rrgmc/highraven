@@ -199,7 +199,7 @@ void CachedSession::record(const AgentEvent &read, int maxPrompts)
         return;
     case EventType::TurnEnd:
         approvals.clear();
-        if (event.stopReason == kStopCancelled) { // by me, so I have seen what it asked
+        if (event.stopReason == kStopCanceled) { // by me, so I have seen what it asked
             question.clear();
             options.clear();
             questions = 0;

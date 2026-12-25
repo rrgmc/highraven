@@ -287,7 +287,7 @@ private:
         switch (level) {
         case GroupLevel::Category:
             header.category = session.category.id;
-            header.colour = session.category.colour;
+            header.color = session.category.color;
             group.rank = session.category.id == 0
                              ? kLast
                              : m_categoryRanks.value(session.category.id, kLast - 1);
@@ -617,11 +617,11 @@ std::vector<SessionRow> SessionListModel::build()
     SessionRows built = rowsOf(m_data.sessions(), m_data.categories(), m_settings, m_data.search(),
                                m_data.asOf(), m_outerFilter, m_attention, m_data.accounts());
     takeFields(built, m_look);
-    if (m_settings.groupColouring == GroupColouring::Each) {
+    if (m_settings.groupColoring == GroupColoring::Each) {
         for (const SessionRow &row : built.rows) {
             // The others have a color of their own already.
             if (row.isGroup && !row.value.isEmpty() && isPillLevel(row.level))
-                m_data.giveGroupColour(row.level, row.value);
+                m_data.giveGroupColor(row.level, row.value);
         }
     }
     m_sessionCount = built.sessionCount;

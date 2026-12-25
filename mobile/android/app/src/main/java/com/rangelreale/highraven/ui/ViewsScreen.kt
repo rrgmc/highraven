@@ -147,7 +147,7 @@ private fun GroupHeader(row: SessionList.GroupRow, onFold: () -> Unit, onPin: ()
 @Composable
 private fun RowScope.GroupTitle(row: SessionList.GroupRow) {
     val count = pluralStringResource(R.plurals.sessions, row.count, row.count)
-    colourFrom(row.colour)?.let { Dot(it) }
+    colorFrom(row.color)?.let { Dot(it) }
     if (row.isPinned) {
         Icon(
             painterResource(R.drawable.ic_pin),

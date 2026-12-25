@@ -1,5 +1,5 @@
 // How the rows of the session list are drawn: their parts, their texts and their heights.
-#include "SessionPanelFixture.h"
+#include "InMemorySessionPanelFixture.h"
 #include "support/ShownText.h"
 #include "ui/data/Texts.h"
 #include "ui/rows/RowDelegate.h"
@@ -63,7 +63,7 @@ void sortFromLeft(std::vector<RowPart> &parts)
 
 } // namespace
 
-class SessionRowsTest : public SessionPanelFixture
+class SessionRowsTest : public InMemorySessionPanelFixture
 {
     Q_OBJECT
 
@@ -239,7 +239,7 @@ private slots:
         drawing = arranged(500);
         const std::vector<RowPart> dots = partsOf(drawing, RowPart::Kind::Dot);
         QVERIFY(std::ranges::any_of(dots, [](const RowPart &dot) {
-            return dot.isOutline && dot.colour == colourOf(SessionStatus::Kind::PullBlocked) &&
+            return dot.isOutline && dot.color == colorOf(SessionStatus::Kind::PullBlocked) &&
                    dot.toolTip.startsWith("A check of #7 failed.");
         }));
         // Even where the status is only a dot.
@@ -278,7 +278,7 @@ private slots:
         QVERIFY(std::ranges::none_of(badges, [](const RowPart &badge) { return badge.isOutline; }));
         QVERIFY(badges.at(0).toolTip.contains(
             "#7 has a conflict. The session stopped 3 min ago and left it."));
-        QCOMPARE(drawing.edge, rowcolours::bad);
+        QCOMPARE(drawing.edge, rowcolors::bad);
     }
 
     void whyItFailed()
@@ -343,17 +343,17 @@ private slots:
         session.needs.emplace().message = "Merge it?";
         session.state = SessionState::NeedsInput;
         const RowDrawing urgent = arranged();
-        QCOMPARE(urgent.edge, rowcolours::attention);
-        QCOMPARE(partOf(urgent, isMark).colour, rowcolours::attention);
-        QCOMPARE(partOf(urgent, isText).colour, rowcolours::attention);
+        QCOMPARE(urgent.edge, rowcolors::attention);
+        QCOMPARE(partOf(urgent, isMark).color, rowcolors::attention);
+        QCOMPARE(partOf(urgent, isText).color, rowcolors::attention);
 
         session.state = SessionState::Background;
         const RowDrawing calm = arranged();
         QCOMPARE(calm.height, urgent.height);
         QCOMPARE(delegate->heightOf(indexOf(list(), "Second"), 1400, style), calm.height);
         QVERIFY(!calm.edge.isValid());
-        QCOMPARE(partOf(calm, isMark).colour, rowcolours::neutral);
-        QVERIFY(!partOf(calm, isText).colour.isValid());
+        QCOMPARE(partOf(calm, isMark).color, rowcolors::neutral);
+        QVERIFY(!partOf(calm, isText).color.isValid());
         QVERIFY(partOf(calm, isText).toolTip.contains("This can wait"));
 
         // The answers follow it, and a plan has no question of its own.
@@ -628,14 +628,14 @@ private slots:
         QCOMPARE(of(parts, RowPart::Kind::Badge).size(), size_t(1));
         const RowPart chip = of(parts, RowPart::Kind::Badge).front();
         QCOMPARE(chip.text, QStringLiteral("v1.7.0"));
-        QCOMPARE(chip.colour, rowcolours::busy);
+        QCOMPARE(chip.color, rowcolors::busy);
         QCOMPARE(chip.link, QUrl(tag.url));
         QVERIFY(chip.toolTip.contains("checks running"));
         QCOMPARE(of(parts, RowPart::Kind::Segments).size(), size_t(1)); // not the commit's too
 
         session.forge[0].tags[0].checks->running = 0;
         session.forge[0].tags[0].checks->failed = 2;
-        QCOMPARE(of(draw(Repos::All), RowPart::Kind::Badge).front().colour, rowcolours::bad);
+        QCOMPARE(of(draw(Repos::All), RowPart::Kind::Badge).front().color, rowcolors::bad);
         QVERIFY(hasFailingChecks(session.forge));
         QCOMPARE(SessionParts::failingToolTip(session), QStringLiteral("A check failed"));
         session.forge[0].tags[0].url = "javascript:alert(1)";
@@ -1124,7 +1124,7 @@ private slots:
 
         // One that is over shows when there is nothing else.
         session.forge[0].pulls = {pull(6, "merged")};
-        QCOMPARE(partOf(arranged(1000), "#6").colour, rowcolours::merged);
+        QCOMPARE(partOf(arranged(1000), "#6").color, rowcolors::merged);
 
         // A branch without one has its checks while they run, and when they failed.
         session.forge[0].pulls.clear();

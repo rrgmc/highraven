@@ -34,7 +34,7 @@ public:
     Fill fill() const;
 
     // The background of the pill in palette, or an invalid color for Fill::None.
-    QColor fillColour(const QPalette &palette) const;
+    QColor fillColor(const QPalette &palette) const;
 
     // True if there is nothing to show: no text and no icon.
     bool isBlank() const;

@@ -22,7 +22,7 @@ NoticeRules allOff()
     return rules;
 }
 
-void prioritise(TestBoard &board, const Script &script)
+void prioritize(TestBoard &board, const Script &script)
 {
     board->setAttention(script.key(), kPriority, {});
 }
@@ -122,7 +122,7 @@ void PriorityTest::tellsOnceAndIsNormalAgain()
     // It was running when I set the level.
     play(board, {s.turn(kNoon)});
     passTo(board, kNoon + 1min);
-    prioritise(board, s);
+    prioritize(board, s);
     play(board, {s.tool(kNoon + 2min), s.turnEnd(kNoon + 3min)});
     QCOMPARE(levelOf(board, s), kPriority);
     passTo(board, kNoon + 3min + 10s);
@@ -147,7 +147,7 @@ void PriorityTest::tellsOnceAndIsNormalAgain()
     QCOMPARE(kindsIn(board), QStringList{kFinished});
 
     // The next time that I set it, it does the same again.
-    prioritise(board, s);
+    prioritize(board, s);
     play(board, {s.turn(kNoon + 10min), s.turnEnd(kNoon + 11min)});
     passTo(board, kNoon + 12min);
     QCOMPARE(kindsIn(board), (QStringList{kFinished, kFinished}));
@@ -266,7 +266,7 @@ void PriorityTest::whatFinishes()
     first.id = u"first"_s;
     play(board, {first});
     passTo(board, kNoon + 1min);
-    prioritise(board, s);
+    prioritize(board, s);
     play(board, events);
     passTo(board, kNoon + at);
     QCOMPARE(kindsIn(board), others + (isTold ? QStringList{kFinished} : QStringList()));
@@ -298,7 +298,7 @@ void PriorityTest::tellsOfTheRestAsOfNoOther()
     TestBoard board(Rules(), QTimeZone::UTC, allOff());
     Script s(u"s1"_s), other(u"s2"_s);
     play(board, {s.turn(kNoon), other.turn(kNoon)});
-    prioritise(board, s);
+    prioritize(board, s);
     play(board, {s.event(EventType::TurnError, kNoon + 3min),
                  other.event(EventType::TurnError, kNoon + 3min)});
     play(board, {s.turn(kNoon + 5min), other.turn(kNoon + 5min), s.ask(kNoon + 6min, u"And now?"_s),
@@ -321,7 +321,7 @@ void PriorityTest::aReadyOneWaitsForItsNextTurn()
     Script s(u"s1"_s), soon(u"s2"_s);
     play(board, {s.turn(kNoon), s.turnEnd(kNoon + 1min)});
     passTo(board, kNoon + 1min + 5s); // within the 15 seconds
-    prioritise(board, s);
+    prioritize(board, s);
     passTo(board, kNoon + 5min);
     QCOMPARE(kindsIn(board), QStringList());
     QCOMPARE(levelOf(board, s), kPriority);
@@ -353,7 +353,7 @@ void PriorityTest::changesNoOrderAndNoCount()
         return ids;
     };
     const QStringList before = order();
-    prioritise(board, s);
+    prioritize(board, s);
     QCOMPARE(order(), before);
     QVERIFY(!dependsOnMe(board->session(s.key())));
     QVERIFY(!board->session(s.key()).attention->dimmed);
@@ -372,7 +372,7 @@ void PriorityTest::restartsBeforeItTells()
     TestBoard board;
     Script s(u"s1"_s);
     play(board, {s.turn(kNoon)});
-    prioritise(board, s);
+    prioritize(board, s);
     play(board, {s.turnEnd(kNoon + 1min)});
     passTo(board, kNoon + 1min + 5s);
     board.reopen();
@@ -392,7 +392,7 @@ void PriorityTest::staysOverAfterARestart()
     TestBoard board;
     Script s(u"s1"_s);
     play(board, {s.turn(kNoon)});
-    prioritise(board, s);
+    prioritize(board, s);
     play(board, {s.turnEnd(kNoon + 1min)});
     passTo(board, kNoon + 2min);
     board.reopen();
@@ -409,7 +409,7 @@ void PriorityTest::newRulesLoseNothing()
     TestBoard board(Rules(), QTimeZone::UTC, allOff());
     Script s(u"s1"_s);
     play(board, {s.turn(kNoon)});
-    prioritise(board, s);
+    prioritize(board, s);
     play(board, {s.turnEnd(kNoon + 1min)});
     board->setRules(Rules(), NoticeRules());
     QCOMPARE(levelOf(board, s), kPriority);
@@ -425,7 +425,7 @@ void PriorityTest::outlivesTheLog()
                   reporting.turnEnd(kNoon + 1s), report(reporting, kNoon + 2s)});
     board.setTime(kNoon + 1min);
     for (const Script &s : {over, working, reporting})
-        prioritise(board, s);
+        prioritize(board, s);
     play(board, {over.turnEnd(kNoon + 2min)});
     passTo(board, kNoon + 3min);
     QCOMPARE(kindsIn(board).size(), 1);
@@ -452,7 +452,7 @@ void PriorityTest::aFinishThatComesLateIsTold()
     TestBoard board;
     Script s(u"s1"_s);
     play(board, {s.turn(kNoon)});
-    prioritise(board, s);
+    prioritize(board, s);
     const Event finish = s.turnEnd(kNoon + 1min);
     passTo(board, kNoon + 10min);
     board->apply({finish});
@@ -471,7 +471,7 @@ void PriorityTest::aLatePromptAfterItWasToldBringsNothingBack()
     TestBoard board;
     Script s(u"s1"_s);
     play(board, {s.turn(kNoon)});
-    prioritise(board, s);
+    prioritize(board, s);
     play(board, {s.turnEnd(kNoon + 1min)});
     const Event prompt = s.turn(kNoon + 1min + 5s);
     passTo(board, kNoon + 2min);
@@ -489,7 +489,7 @@ void PriorityTest::aLatePromptBeforeItWasToldGoesOn()
     TestBoard board;
     Script s(u"s1"_s);
     play(board, {s.turn(kNoon)});
-    prioritise(board, s);
+    prioritize(board, s);
     play(board, {s.turnEnd(kNoon + 1min)});
     const Event prompt = s.turn(kNoon + 1min + 1s);
     passTo(board, kNoon + 1min + 10s);
@@ -510,7 +510,7 @@ void PriorityTest::aFinishThatIDidNotKnowOfIsTold()
     play(board, {s.turn(kNoon)});
     const Event finish = s.turnEnd(kNoon + 1min);
     passTo(board, kNoon + 2min);
-    prioritise(board, s);
+    prioritize(board, s);
     board->apply({finish});
     passTo(board, kNoon + 3min);
     QCOMPARE(kindsIn(board), QStringList{kFinished});
@@ -524,7 +524,7 @@ void PriorityTest::myPromptAfterAFinishThatNobodyToldEndsIt()
         TestBoard board;
         Script s(u"s1"_s);
         play(board, {s.turn(kNoon)});
-        prioritise(board, s);
+        prioritize(board, s);
         QList<Event> events{s.turnEnd(kNoon + 1min)};
         events.append(isMine ? s.turn(kNoon + 5min) : own(s, kNoon + 5min));
         passTo(board, kNoon + 6min);
@@ -546,7 +546,7 @@ void PriorityTest::aClockThatIsBehindIsTold()
     // The session's computer is 5 minutes behind the collector's.
     board.setTime(kNoon + 5min);
     board->apply({s.turn(kNoon)});
-    prioritise(board, s);
+    prioritize(board, s);
     board.setTime(kNoon + 6min);
     board->apply({s.turnEnd(kNoon + 1min)});
     passTo(board, kNoon + 7min);
@@ -561,7 +561,7 @@ void PriorityTest::aClockThatIsAheadTellsNothingOld()
     // The session's computer is 5 minutes ahead of the collector's.
     board->apply({s.turn(kNoon + 5min), s.turnEnd(kNoon + 6min)});
     board.setTime(kNoon + 2min);
-    prioritise(board, s);
+    prioritize(board, s);
     passTo(board, kNoon + 8min);
     QCOMPARE(kindsIn(board), QStringList());
     QCOMPARE(levelOf(board, s), kPriority);
@@ -576,11 +576,11 @@ void PriorityTest::takenBackItIsNotToldLater()
         TestBoard board;
         Script s(u"s1"_s);
         play(board, {s.turn(kNoon)});
-        prioritise(board, s);
+        prioritize(board, s);
         play(board, {s.turnEnd(kNoon + 1min)});
         passTo(board, kNoon + 1min + 5s);
         board->setAttention(s.key(), level, {});
-        prioritise(board, s);
+        prioritize(board, s);
         passTo(board, kNoon + 5min);
         QCOMPARE(kindsIn(board), QStringList());
         QCOMPARE(levelOf(board, s), kPriority);
@@ -593,7 +593,7 @@ void PriorityTest::aStaleOneIsNotTold()
     TestBoard board;
     Script s(u"s1"_s);
     play(board, {s.turn(kNoon)});
-    prioritise(board, s);
+    prioritize(board, s);
     play(board, {s.turnEnd(kNoon + 1min)});
     board.reopen();
     board.setTime(kNoon + 13h);
@@ -611,7 +611,7 @@ void PriorityTest::theComputersClaimIt()
         TestBoard board(Rules(), QTimeZone::UTC, rules);
         Script s(u"s1"_s);
         play(board, {s.turn(kNoon)});
-        prioritise(board, s);
+        prioritize(board, s);
         play(board, {s.ask(kNoon + 1min, u"May I?"_s)});
         passTo(board, kNoon + 2min);
         play(board, {s.tool(kNoon + 2min), s.turnEnd(kNoon + 3min)});
@@ -631,7 +631,7 @@ void PriorityTest::phonesWaitUntilNobodyIsThere()
     TestBoard board(Rules(), QTimeZone::UTC, rules);
     Script s(u"s1"_s);
     play(board, {s.turn(kNoon)});
-    prioritise(board, s);
+    prioritize(board, s);
     play(board, {s.ask(kNoon + 1min, u"May I?"_s)});
     passTo(board, kNoon + 2min);
     play(board, {s.tool(kNoon + 2min), s.turnEnd(kNoon + 3min)});
@@ -654,8 +654,8 @@ void PriorityTest::isTheSameWaitOnTwoCollectors()
                               s.event(EventType::CiWaitEnd, kNoon + 2min)};
     play(first, {events.first()});
     play(second, {events.first()});
-    prioritise(first, s);
-    prioritise(second, s);
+    prioritize(first, s);
+    prioritize(second, s);
     play(first, events.sliced(1));
     // Each finds out by itself that CI is over, a little later here.
     Event later = events.last();

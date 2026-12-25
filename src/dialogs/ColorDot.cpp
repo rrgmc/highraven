@@ -1,4 +1,4 @@
-#include "dialogs/ColourDot.h"
+#include "dialogs/ColorDot.h"
 
 #include "dialogs/PaintedIconEngine.h"
 
@@ -13,12 +13,12 @@ namespace highraven::icons
 namespace
 {
 
-const QString dotName = QStringLiteral("highraven-colour-dot");
+const QString dotName = QStringLiteral("highraven-color-dot");
 
 class DotIcon : public PaintedIconEngine
 {
 public:
-    explicit DotIcon(const QColor &colour) : m_colour(colour) {}
+    explicit DotIcon(const QColor &color) : m_color(color) {}
 
     QString iconName() override { return dotName; }
 
@@ -32,7 +32,7 @@ public:
         painter->save();
         painter->setRenderHint(QPainter::Antialiasing);
         painter->setPen(mode == QIcon::Selected ? QPen(ring, side / 11.0) : QPen(Qt::NoPen));
-        painter->setBrush(m_colour);
+        painter->setBrush(m_color);
         painter->drawEllipse(QRectF(rect).center(), radius, radius);
         painter->restore();
     }
@@ -40,17 +40,17 @@ public:
     QIconEngine *clone() const override { return new DotIcon(*this); }
 
 private:
-    QColor m_colour;
+    QColor m_color;
 };
 
 } // namespace
 
-QIcon colourDot(const QColor &colour)
+QIcon colorDot(const QColor &color)
 {
-    return colour.isValid() ? QIcon(new DotIcon(colour)) : QIcon();
+    return color.isValid() ? QIcon(new DotIcon(color)) : QIcon();
 }
 
-bool isColourDot(const QIcon &icon)
+bool isColorDot(const QIcon &icon)
 {
     return icon.name() == dotName;
 }

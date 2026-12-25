@@ -40,7 +40,7 @@ struct SessionRow {
     GroupLevel level = GroupLevel::Project;
     QString value; // what the level has for its sessions: "example/shop", "needs_input", …
     QString label;
-    QString colour; // of a category
+    QString color; // of a category
     // Of a group of a level: its icon, which this version may not know.
     std::optional<QString> icon;
     QString path; // of the groups down to it; stays the same from one start to the next

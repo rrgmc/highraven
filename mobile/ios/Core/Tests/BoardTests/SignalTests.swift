@@ -8,7 +8,7 @@ import Testing
     private let signal = Signal()
 
     /// As when one session's details take the place of another's.
-    @Test func oneThatIsCancelledDoesNotTakeWhatIsMeantForTheNext() async throws {
+    @Test func oneThatIsCanceledDoesNotTakeWhatIsMeantForTheNext() async throws {
         var waits = false
         let first = Task {
             waits = true

@@ -22,11 +22,11 @@ constexpr QColor kSkyTop(0x20, 0x2a, 0x5c);
 constexpr QColor kSkyBottom(0x5b, 0x7c, 0xfa); // the blue of the tray's icons
 constexpr QColor kLine(0x3a, 0x4a, 0x94);
 
-void disc(QPainter &painter, QPointF centre, qreal radius, const QColor &colour)
+void disc(QPainter &painter, QPointF center, qreal radius, const QColor &color)
 {
     QPainterPath path;
-    path.addEllipse(centre, radius, radius);
-    painter.fillPath(path, colour);
+    path.addEllipse(center, radius, radius);
+    painter.fillPath(path, color);
 }
 
 QPen line()

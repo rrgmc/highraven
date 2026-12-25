@@ -259,7 +259,7 @@ void MachinePairerTest::aFalseCollectorGetsNoTokenAndNoProof()
     QVERIFY(testing::waitForSignal(allowed));
     // The machine's user finds no such number on the real collector.
     machine.pairer.cancel();
-    QCOMPARE(*machine.failure, Failure::Cancelled);
+    QCOMPARE(*machine.failure, Failure::Canceled);
     QVERIFY(!machine.paired);
     QVERIFY(!fake.steps.contains(QStringLiteral("collect")));
 }
@@ -355,7 +355,7 @@ void MachinePairerTest::cancels()
     QTRY_VERIFY(!machine.number.isEmpty());
     QVERIFY(collector.request());
     machine.pairer.cancel();
-    QCOMPARE(*machine.failure, Failure::Cancelled);
+    QCOMPARE(*machine.failure, Failure::Canceled);
     QTRY_VERIFY(!collector.request()); // at once, and not after its 20 s
     machine.failure.reset();
     machine.pairer.cancel();

@@ -59,7 +59,7 @@ FilterForm::FilterForm(const CollectorData &collector, const SessionFilter &filt
     QList<Value> states;
     for (const SessionState state :
          {NeedsInput, Error, Working, Background, Idle, Ended, Unknown}) // Idle takes Finished too
-        states.append({toText(state), texts::state(state), colourOf(state)});
+        states.append({toText(state), texts::state(state), colorOf(state)});
     addField(tr("Agent state"), u"filterState"_s, states, &SessionFilter::state);
 
     QList<Value> statuses;
@@ -67,14 +67,14 @@ FilterForm::FilterForm(const CollectorData &collector, const SessionFilter &filt
     for (const Kind kind : {Kind::NeedsYou, Kind::PullBlocked, Kind::ReadyToMerge, Kind::YourTurn,
                             Kind::NotLanded, Kind::SetAside, Kind::Merged, Kind::Waiting,
                             Kind::Working, Kind::Idle, Kind::Ended, Kind::Unknown})
-        statuses.append({toText(kind), texts::status(kind), colourOf(kind), Symbol::Square});
+        statuses.append({toText(kind), texts::status(kind), colorOf(kind), Symbol::Square});
     addField(tr("Work status"), u"filterStatus"_s, statuses, &SessionFilter::status);
 
     addAttention(collector.attention());
 
     QList<Value> categories;
     for (const Category &category : collector.categories().categories)
-        categories.append({category.name, category.name, QColor(category.colour)});
+        categories.append({category.name, category.name, QColor(category.color)});
     categories.append({QString(), texts::uncategorized(), {}});
     addField(tr("Category"), u"filterCategory"_s, categories, &SessionFilter::category);
 
@@ -221,7 +221,7 @@ void FilterForm::offerArchived(ValueChip::Choice choice)
         return;
     QWidget *box = status->chips.front()->parentWidget();
     m_archived = new ValueChip(u"archived"_s, texts::hiddenStatus(), box);
-    m_archived->setDot(colourOf(SessionStatus::Kind::Ended), Symbol::Square);
+    m_archived->setDot(colorOf(SessionStatus::Kind::Ended), Symbol::Square);
     m_archived->setChoice(choice);
     connect(m_archived, &ValueChip::choiceChanged, this, &FilterForm::changed);
     box->layout()->addWidget(m_archived);

@@ -268,6 +268,7 @@ A release is set off by pushing a tag, and it holds no pull request. So the tags
 
 - **Which calls count.** `git push` of `refs/tags/<name>`, of `tag <name>`, or of a name that looks like a version (`v1.7.0`, `2.0`), also after `-C`, `cd` or `pushd`; and `gh release create <tag>` or `glab release create <tag>`, which push it, but not a `--draft`, nor a deletion.
 - **Which repository.** The remote's, from the folder that the push ran in, as for [repositories](#repositories). A remote other than `origin` counts only when the output names its address. A release names it in its output.
+- **Variables.** `R=/code/shop; cd "$R"` is followed when the same call sets the variable to a plain text, with or without `export`; `$HOME` is known too. A variable that is set inside a condition or a loop, or from the output of a command, is not known, and neither is one set PowerShell's way. While the folder is not known, a tag counts only when the output names both the tag and its address: no tag is better than one on another repository.
 - `[new tag]` lines of the output are read too, so a tag pushed by `--tags`, `--follow-tags` or a name of its own is found, but only one that the remote did not have. A `-q` push has no output, and is found by its command alone.
 - At most 5 per event. The name leaves the machine as a branch's does, and nothing of the output.
 

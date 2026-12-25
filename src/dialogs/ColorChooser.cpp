@@ -1,9 +1,9 @@
 // Copied from src/ui/ColourChooser.cpp of mirante-core (https://github.com/rrgmc/mirante-core), and
 // adapted.
 // Copyright (c) 2026 Rangel Reale, MIT license: licenses/mirante-core.txt
-#include "dialogs/ColourChooser.h"
+#include "dialogs/ColorChooser.h"
 
-#include "dialogs/ColourDot.h"
+#include "dialogs/ColorDot.h"
 
 #include <QButtonGroup>
 #include <QColorDialog>
@@ -16,7 +16,7 @@ namespace highraven
 namespace
 {
 
-constexpr char colourProperty[] = "colour";
+constexpr char colorProperty[] = "color";
 
 QToolButton *swatch(QWidget *parent)
 {
@@ -27,17 +27,17 @@ QToolButton *swatch(QWidget *parent)
     return button;
 }
 
-void setSwatchColour(QToolButton *button, const QString &colour)
+void setSwatchColor(QToolButton *button, const QString &color)
 {
-    button->setIcon(icons::colourDot(QColor(colour)));
-    button->setToolTip(colour);
-    button->setAccessibleName(colour);
-    button->setProperty(colourProperty, colour);
+    button->setIcon(icons::colorDot(QColor(color)));
+    button->setToolTip(color);
+    button->setAccessibleName(color);
+    button->setProperty(colorProperty, color);
 }
 
 } // namespace
 
-ColourChooser::ColourChooser(QWidget *parent) : QWidget(parent), m_swatches(new QButtonGroup(this))
+ColorChooser::ColorChooser(QWidget *parent) : QWidget(parent), m_swatches(new QButtonGroup(this))
 {
     auto *row = new QHBoxLayout(this);
     row->setContentsMargins(0, 0, 0, 0);
@@ -48,12 +48,12 @@ ColourChooser::ColourChooser(QWidget *parent) : QWidget(parent), m_swatches(new 
         return button;
     };
     m_none = add(swatch(this));
-    m_none->setObjectName(QStringLiteral("noColour"));
+    m_none->setObjectName(QStringLiteral("noColor"));
     m_none->setText(tr("None"));
-    m_none->setProperty(colourProperty, QString());
-    for (const char *colour :
+    m_none->setProperty(colorProperty, QString());
+    for (const char *color :
          {"#3b82f6", "#14b8a6", "#8b5cf6", "#22c55e", "#ec4899", "#eab308", "#06b6d4", "#6366f1"})
-        setSwatchColour(add(swatch(this)), QLatin1String(colour));
+        setSwatchColor(add(swatch(this)), QLatin1String(color));
     m_custom = add(swatch(this));
     auto *other = new QToolButton(this);
     other->setText(tr("Other..."));
@@ -62,34 +62,34 @@ ColourChooser::ColourChooser(QWidget *parent) : QWidget(parent), m_swatches(new 
     row->addStretch(1);
 
     connect(m_swatches, &QButtonGroup::buttonClicked, this, [this](const QAbstractButton *button) {
-        setColour(button->property(colourProperty).toString());
+        setColor(button->property(colorProperty).toString());
     });
-    connect(other, &QToolButton::clicked, this, &ColourChooser::chooseOther);
-    setColour({});
+    connect(other, &QToolButton::clicked, this, &ColorChooser::chooseOther);
+    setColor({});
 }
 
-void ColourChooser::setColour(const QString &colour)
+void ColorChooser::setColor(const QString &color)
 {
-    m_colour = QColor(colour).isValid() ? colour.toLower() : QString();
+    m_color = QColor(color).isValid() ? color.toLower() : QString();
     QAbstractButton *found = nullptr;
     for (QAbstractButton *button : m_swatches->buttons()) {
-        if (button != m_custom && button->property(colourProperty).toString() == m_colour)
+        if (button != m_custom && button->property(colorProperty).toString() == m_color)
             found = button;
     }
     if (!found) {
-        setSwatchColour(m_custom, m_colour);
+        setSwatchColor(m_custom, m_color);
         found = m_custom;
     }
     m_custom->setVisible(found == m_custom);
     found->setChecked(true);
 }
 
-void ColourChooser::chooseOther()
+void ColorChooser::chooseOther()
 {
     const QColor chosen = QColorDialog::getColor(
-        m_colour.isEmpty() ? QColor(0x3b, 0x82, 0xf6) : QColor(m_colour), this, tr("Color"));
+        m_color.isEmpty() ? QColor(0x3b, 0x82, 0xf6) : QColor(m_color), this, tr("Color"));
     if (chosen.isValid())
-        setColour(chosen.name());
+        setColor(chosen.name());
 }
 
 } // namespace highraven

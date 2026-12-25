@@ -103,6 +103,11 @@ CollectorClient::CollectorClient(CollectorChoice &choice, const Timing &timing, 
     });
 }
 
+CollectorClient::CollectorClient(CustomTransport, CollectorChoice &choice, QObject *parent)
+    : QObject(parent), m_choice(choice), m_timing(), m_wait(m_timing.firstRetry)
+{
+}
+
 CollectorClient::~CollectorClient()
 {
     closeStream();

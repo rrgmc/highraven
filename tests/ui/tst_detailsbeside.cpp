@@ -1,5 +1,6 @@
 // The details of a session beside its list, or over it in a narrow panel.
-#include "SessionPanelFixture.h"
+#include "InMemorySessionPanelFixture.h"
+#include "support/VirtualTime.h"
 #include "ui/sessions/SessionDetails.h"
 #include "ui/sessions/SessionSide.h"
 
@@ -8,12 +9,17 @@
 #include <QSplitter>
 #include <QToolButton>
 
+#include <chrono>
+
 using namespace highraven;
 using namespace highraven::testing;
 
-class DetailsBesideTest : public SessionPanelFixture
+class DetailsBesideTest : public InMemorySessionPanelFixture
 {
     Q_OBJECT
+
+public:
+    static void initMain() { VirtualTime::installForGui(); }
 
 private slots:
     void oneClick()
@@ -107,7 +113,8 @@ private slots:
     {
         begin(500);
         click("Third");
-        QTRY_VERIFY(side()->isVisible()); // once it cannot be a double click
+        m_time.advance(std::chrono::milliseconds(QApplication::doubleClickInterval()));
+        QVERIFY(side()->isVisible()); // once it cannot be a double click
         QVERIFY(!list()->isVisible());
         QCOMPARE(side()->width(), panel->width());
         panel->resize(1000, 500);
@@ -134,9 +141,11 @@ private:
             start({{"details_beside", true}, {"details_share", share}});
         show();
         panel->resize(width, 500);
-        QTRY_COMPARE(list()->model()->rowCount(), 5);
+        QCOMPARE(list()->model()->rowCount(), 5);
     }
     SessionSide *side() const { return panel->findChild<SessionSide *>("sessionSide"); }
+
+    VirtualTime &m_time = VirtualTime::get();
 };
 
 QTEST_MAIN(DetailsBesideTest)

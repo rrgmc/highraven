@@ -2,7 +2,7 @@
 // adapted. Copyright (c) 2026 Rangel Reale, MIT license: licenses/mirante-core.txt
 #include "dialogs/AppStyle.h"
 
-#include "dialogs/ColourDot.h"
+#include "dialogs/ColorDot.h"
 #include "dialogs/TabWheel.h"
 #include "platform/gui/Desktop.h"
 
@@ -80,12 +80,12 @@ QColor fillOn(const QPalette &palette, bool onSelectedTab, int alpha)
 }
 
 // The icon's shape in one color.
-QIcon tinted(const QIcon &icon, const QSize &size, qreal dpr, const QColor &colour)
+QIcon tinted(const QIcon &icon, const QSize &size, qreal dpr, const QColor &color)
 {
     QPixmap pixmap = icon.pixmap(size, dpr);
     QPainter painter(&pixmap);
     painter.setCompositionMode(QPainter::CompositionMode_SourceIn);
-    painter.fillRect(QRect(QPoint(), pixmap.size()), colour);
+    painter.fillRect(QRect(QPoint(), pixmap.size()), color);
     painter.end();
     return QIcon(pixmap);
 }
@@ -330,7 +330,7 @@ void AppStyle::drawControl(ControlElement element, const QStyleOption *option, Q
                 const qreal dpr = painter->device()->devicePixelRatioF();
                 // A dashboard's color dot keeps its color, with a ring
                 // in the text color that sets it off from the fill.
-                label.icon = icons::isColourDot(tab->icon)
+                label.icon = icons::isColorDot(tab->icon)
                                  ? QIcon(tab->icon.pixmap(size, dpr, QIcon::Selected, QIcon::Off))
                                  : tinted(tab->icon, size, dpr, text);
             }

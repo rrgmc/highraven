@@ -34,7 +34,7 @@ data class SessionList(
         val value: String,
         val label: String,
         /** Of a category; empty otherwise. */
-        val colour: String,
+        val color: String,
         /** Of the groups down to it: its name in the settings' `collapsed` and `pinned`. */
         val path: String,
         val count: Int,
@@ -173,7 +173,7 @@ private fun groupOf(
         level = level,
         value = value,
         label = labelOf(level, value, members.first(), attention),
-        colour = if (level == GroupLevel.Category) members.first().category.colour else "",
+        color = if (level == GroupLevel.Category) members.first().category.color else "",
         path = path,
         count = members.size,
         needsInput = members.count { it.countsAsNeedingInput },

@@ -146,8 +146,8 @@ void placeOnWindowScreen(QDialog *dialog)
     if (QWindow *handle = dialog->windowHandle())
         handle->setScreen(screen);
     // move() sets WA_Moved, so QDialog::showEvent leaves the place alone.
-    dialog->move(highraven::desktop::centredOnWindow(window, dialog->size(), frame,
-                                                     screen->availableGeometry()));
+    dialog->move(highraven::desktop::centeredOnWindow(window, dialog->size(), frame,
+                                                      screen->availableGeometry()));
     dialog->setProperty(placedProperty, true);
 }
 
@@ -237,13 +237,13 @@ bool isInFront()
     return isOwnWindow(GetForegroundWindow());
 }
 
-bool tellsBeforeMinimising()
+bool tellsBeforeMinimizing()
 {
     // The offscreen platform of the tests has no such messages.
     return QGuiApplication::platformName() == QLatin1String("windows");
 }
 
-bool asksToMinimise(const QByteArray &eventType, const void *message)
+bool asksToMinimize(const QByteArray &eventType, const void *message)
 {
     if (eventType != "windows_generic_MSG")
         return false;

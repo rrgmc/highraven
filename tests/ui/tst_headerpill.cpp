@@ -114,9 +114,9 @@ void TestHeaderPill::typeHues()
 
     // A pill's color differs from the header, and plain text has none.
     HeaderPill pill;
-    QVERIFY(!pill.fillColour(pill.palette()).isValid());
+    QVERIFY(!pill.fillColor(pill.palette()).isValid());
     pill.setFill(HeaderPill::Fill::Type, QStringLiteral("hours"));
-    QVERIFY(pill.fillColour(pill.palette()) != pill.palette().color(QPalette::Window));
+    QVERIFY(pill.fillColor(pill.palette()) != pill.palette().color(QPalette::Window));
 }
 
 // The width is never less than the text's fractional width, so a pill at its
