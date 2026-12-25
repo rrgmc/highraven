@@ -718,11 +718,10 @@ int terminal(Command &command)
 
 bool isWatcherCommand(const QString &command)
 {
-    static const QStringList all{u"terminal"_s,  u"start"_s,     u"stop"_s,       u"status"_s,
-                                 u"pause"_s,     u"resume"_s,    u"install"_s,    u"skill"_s,
-                                 u"uninstall"_s, u"summary"_s,   u"link"_s,       u"connect"_s,
-                                 u"move"_s,      u"summarize"_s, u"collectors"_s, u"autostart"_s,
-                                 u"open"_s};
+    static const QStringList all{
+        u"terminal"_s, u"start"_s,     u"stop"_s,       u"status"_s,    u"pause"_s, u"resume"_s,
+        u"install"_s,  u"skill"_s,     u"uninstall"_s,  u"summary"_s,   u"link"_s,  u"connect"_s,
+        u"move"_s,     u"summarize"_s, u"collectors"_s, u"autostart"_s, u"open"_s};
     return all.contains(command);
 }
 

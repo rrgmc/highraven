@@ -1,1 +1,1 @@
-- windows: `highraven-collector open`, with a UI that runs and one that it has to start (`UiOpener.cpp`), and whether the window comes to the front when an agent's shell asks for it. See `opensTheSession` in `tst_watchercommands`, and the skill `highraven-open` in `check-setup.ps1`.
+- windows: `highraven-collector open`, with a UI that runs and one that it has to start (`UiOpener.cpp`). See `opensTheSession` in `tst_watchercommands`, and the skill `highraven-open` in `check-setup.ps1`.

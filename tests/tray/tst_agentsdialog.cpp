@@ -266,7 +266,8 @@ void AgentsDialogTest::bothAgents()
 
     list->setCurrentItem(list->topLevelItem(1));
     QVERIFY(skill->isVisible() && skill->isChecked());
-    QVERIFY(skill->text().contains("$highraven-summary, $highraven-progress and $highraven-open"_L1));
+    QVERIFY(
+        skill->text().contains("$highraven-summary, $highraven-progress and $highraven-open"_L1));
     QVERIFY(!skill->toolTip().contains("every 10 minutes"_L1)); // it has no intervals
     part<QPushButton>(dialog, "setUp")->click();
     QTRY_COMPARE(textOf(dialog, 1, 2), u"installed"_s);
