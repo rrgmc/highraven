@@ -142,7 +142,7 @@ The level **Priority** (`priority`) is for a session that I wait for. It tells o
 | It fails | no: that is an error, with a notice of its own. The turn counts that finishes after that |
 | The session ends while it works, asks or has failed | yes |
 | I break it off | no, nor does what it left in the background: I was there. The level stays for my next prompt |
-| It only gave a summary or the progress (`for_report`) | no. A turn that finished just before is still told, once the report is over |
+| It only gave a summary or the progress, or opened the window (`for_report`) | no. A turn that finished just before is still told, once the report is over |
 | The agent goes on by itself (`own`) within the 15 seconds | not yet: the turn that it goes on with counts. A later one comes after the notice |
 | A new process takes the session over, as after a crash | no |
 
