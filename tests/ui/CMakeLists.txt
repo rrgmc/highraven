@@ -66,15 +66,13 @@ highraven_add_test(tst_mainwindow
 
 # The real panels, over the real collector library.
 highraven_add_test(tst_manysessions PROCESSORS 2 LABELS slow
-    SOURCES tst_manysessions.cpp LivePanels.h RealPanels.h UrlSink.h
-    LIBRARIES highraven_ui highraven_collector_core highraven_secure_test_support
-        highraven_test_samples)
+    SOURCES tst_manysessions.cpp InMemoryPanels.h PanelTestHelpers.h UrlSink.h
+    LIBRARIES highraven_ui highraven_collector_core highraven_test_samples)
 foreach(test tst_nextsession tst_outerfilters tst_selectsession tst_sessionwindows
         tst_usagepanel)
     highraven_add_test(${test}
-        SOURCES ${test}.cpp LivePanels.h RealPanels.h UrlSink.h
-        LIBRARIES highraven_ui highraven_collector_core highraven_secure_test_support
-            highraven_test_samples)
+        SOURCES ${test}.cpp InMemoryPanels.h PanelTestHelpers.h UrlSink.h
+        LIBRARIES highraven_ui highraven_collector_core highraven_test_samples)
 endforeach()
 if(HIGHRAVEN_SANITIZE) # many times slower, so its times say nothing
     target_compile_definitions(tst_manysessions PRIVATE HIGHRAVEN_SANITIZED)
