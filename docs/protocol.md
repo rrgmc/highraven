@@ -685,6 +685,7 @@ A mark is `{"session", "at"}` with one of these kinds. An entry may hold several
 - **What the clocks archive, and what a new event brings back, is no mark,** and never goes anywhere: each collector does it by itself. A secondary does not send back what it took from the primary.
 - **A mark that cannot count is skipped:** for a session of another computer, or for a category that is not there, deleted meanwhile. The rest of the request counts.
 - **A mark for a session that the primary does not know** is in `unknown`. The secondary keeps it and sends it again, until the session's events have arrived, and for 30 days at most after it was made. A level or a switch that waited longer, for an older primary, is sent once all the same. Sending a mark again changes nothing.
+- **A session that was deleted for its age** is one that the collector does not know ([collector.md](collector.md#old-sessions)). `GET /marks` has none of its marks, and a secondary passes over a mark for one that it does not have.
 - **A malformed entry** refuses the whole request with 400, and nothing changes.
 - **A mark that does not count, as the primary's is later or as late, and says something else,** makes the primary give its own again with the next `GET /marks`, so that both end the same: the secondary may have fetched that one already, before it sent its own.
 - **Marks from before there were marks:** a category given by hand has the time of the session's last event, which is the same on every collector that has it, so two such marks are a tie. An archive from before has no time, as it cannot be told from one of the clocks: it is no mark.
@@ -866,7 +867,7 @@ Server-sent events:
 
 | Event | Data |
 |---|---|
-| `reset` | load everything again. Always the first of a connection, so a client that reconnects catches up on whatever it missed. Also sent instead of more than 200 changed sessions |
+| `reset` | load everything again. Always the first of a connection, so a client that reconnects catches up on whatever it missed. Also sent instead of more than 200 changed sessions, and when the collector [deleted old sessions](collector.md#old-sessions): no event names those |
 | `session` | one session, as `GET /sessions` gives it |
 | `categories` | all of them, as `GET /categories` gives them |
 | `looks` | all of them, as `GET /looks` gives them |

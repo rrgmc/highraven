@@ -102,6 +102,8 @@ public:
     QList<StoredSession> sessions() const;
     // Leaves a row that is there as it is: one can be there that the board does not know.
     void addSession(const QString &id, bool archived);
+    // With all that belongs to it. Its notices go by their own age. Within a Transaction.
+    void deleteSession(const QString &id);
     void setArchived(const QString &id, bool archived, Time unarchivedAt);
     void setSessionCategory(const QString &id, bool isManual, qint64 categoryId);
     void setMarks(const QString &id, const Marks &marks);

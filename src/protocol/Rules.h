@@ -29,6 +29,13 @@ struct Rules {
     // Longer than the 30 days that a queue waits: so every ID that a queue can repeat is still
     // known, and the history of a long trip is whole.
     Duration keepEvents = std::chrono::days(35);
+    // How long an archived session is kept after its last sign of life. See sessionsKeptFor().
+    Duration keepSessions = std::chrono::days(365);
+
+    // What counts of keepSessions: never less than keepEvents, so that no event of a deleted
+    // session is in the log or can still be taken into it. 0 keeps them forever, as it does when
+    // the events are kept forever.
+    Duration sessionsKeptFor() const;
 
     // How often the clocks are looked at: a tenth of the stuck limits, between 1 and 30 s.
     Duration tickInterval() const;

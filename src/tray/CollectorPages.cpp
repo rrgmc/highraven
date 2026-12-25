@@ -247,8 +247,8 @@ void CollectorPages::addLimits()
 {
     QFormLayout *form = m_window.addForm(
         u"limits"_s, tr("Time Limits"),
-        tr("Sessions are never deleted. Their events are, for good, after the time in the last "
-           "line."));
+        tr("Old events and sessions are deleted for good, after the times in the last two "
+           "lines."));
     QWidget *page = form->parentWidget();
     m_copied << dialogs::makeText(page, u"copiedLimits"_s);
     form->addRow(m_copied.last());
@@ -281,6 +281,9 @@ void CollectorPages::addLimits()
     add(u"archiveIdle"_s, tr("Archive any s&ilent session after:"), never, &Rules::archiveIdle);
     add(u"keepEvents"_s, tr("&Keep events for:"), tr("ever"), &Rules::keepEvents,
         tr("More than 30 days: a machine can still send what it kept for so long."));
+    add(u"keepSessions"_s, tr("&Delete an archived session after:"), never, &Rules::keepSessions,
+        tr("Counted from its last event. A session that is on hold, muted or ongoing stays. None "
+           "is deleted before its events are, so none is while events are kept for ever."));
     m_forms.append(page);
 }
 

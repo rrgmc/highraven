@@ -763,6 +763,8 @@ void ProgramTraysTest::collectorPages()
     QVERIFY(part<DurationField>(dialog.get(), "prAfterWork")->value() == std::chrono::minutes(1));
     part<DurationField>(dialog.get(), "prAfterWork")->setValue(std::chrono::minutes(3));
     part<DurationField>(dialog.get(), "archiveIdle")->setValue({});
+    QVERIFY(part<DurationField>(dialog.get(), "keepSessions")->value() == std::chrono::days(365));
+    part<DurationField>(dialog.get(), "keepSessions")->setValue(std::chrono::days(90));
     part<QLineEdit>(dialog.get(), "ntfy")->setText(u"no address"_s);
     part<QPushButton>(dialog.get(), "ok")->click();
     QVERIFY(waitUntil(
@@ -784,7 +786,8 @@ void ProgramTraysTest::collectorPages()
                                                            {"away_after"_L1, "10m"_L1}}));
     QCOMPARE(written["rules"_L1].toObject(), (QJsonObject{{"stuck"_L1, "1h"_L1},
                                                           {"pr_after_work"_L1, "3m"_L1},
-                                                          {"archive_idle"_L1, "0"_L1}}));
+                                                          {"archive_idle"_L1, "0"_L1},
+                                                          {"keep_sessions"_L1, "90d"_L1}}));
     QCOMPARE(written["ntfy"_L1].toObject(),
              (QJsonObject{{"address"_L1, "https://ntfy.example/topic"_L1},
                           {"token"_L1, "tk_example"_L1}}));
@@ -930,7 +933,7 @@ void ProgramTraysTest::pagesOfASecondary()
     // The copied pages are off, and say where they are changed.
     for (const char *name : {"needsInput", "error", "ciFailed"})
         QVERIFY2(!part<QCheckBox>(dialog.get(), name)->isEnabled(), name);
-    for (const char *name : {"after", "guessAfter", "awayAfter", "stuckLimit", "keepEvents"})
+    for (const char *name : {"after", "guessAfter", "awayAfter", "stuckLimit", "keepEvents", "keepSessions"})
         QVERIFY2(!part<DurationField>(dialog.get(), name)->isEnabled(), name);
     for (const char *name : {"computers", "phones"})
         QVERIFY2(!part<QComboBox>(dialog.get(), name)->isEnabled(), name);
