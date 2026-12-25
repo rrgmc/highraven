@@ -1,1 +1,0 @@
-- windows: `Desktop_windows.cpp`, `Notifier_windows.cpp` and `tst_minimizing_windows.cpp` have changed comments only. The shown texts and dates changed on every system; look at the tests of `tests/ui` and `tests/ui_data`.

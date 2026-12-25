@@ -1,2 +1,0 @@
-- windows: `setTitleBarColor()` in `Desktop_windows.cpp` was never compiled. The frame with a window color (`AppStyle.cpp`, `FrameColor.cpp`, `WindowColor.cpp`) was only drawn on macOS, where the menu bar is the system's. Look at `tst_windowcolor` and `tst_appstyle`.
-- linux: the same frame, with the menu bar in the window. Look at `tst_windowcolor` and `tst_appstyle`.

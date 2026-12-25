@@ -1,2 +1,0 @@
-- windows: `tst_minimizing_windows` and `tests/support/Wait.h` were not compiled or run under MSVC. Look at `tst_minimizing`, `tst_dashboardpage`, `tst_hiding`, and `tst_collectordialogs`.
-- sanitizers: `onDialogShown` and `tests/support/Wait.h` changes were not run under ASan/UBSan or TSan. Look at dialog and UI tests using `onDialogShown`, `waitForWindowExposed`, and `waitForWindowActive`.

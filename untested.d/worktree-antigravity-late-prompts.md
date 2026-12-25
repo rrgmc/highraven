@@ -1,2 +1,0 @@
-- windows: Antigravity's transcript and its file with the title were only seen on macOS. The code has no part of its own for Windows; look at `tst_antigravitysessions`, `tst_antigravityadapter` and `tst_antigravitytranscript`.
-- sanitizers: did not run. `SessionQueues::lookBeside` reads the prompts and the title in another thread through `Aside`; look at `tst_antigravitysessions`.
