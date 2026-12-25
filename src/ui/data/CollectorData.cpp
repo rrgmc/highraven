@@ -1,5 +1,6 @@
 #include "ui/data/CollectorData.h"
 
+#include "platform/core/WallClock.h"
 #include "protocol/Json.h"
 #include "ui/data/CollectorChoice.h"
 
@@ -26,7 +27,7 @@ QJsonValue orNull(std::optional<qint64> category)
 
 Time currentTime()
 {
-    return std::chrono::floor<std::chrono::milliseconds>(std::chrono::system_clock::now());
+    return std::chrono::floor<std::chrono::milliseconds>(WallClock::now());
 }
 
 CollectorData::CollectorData(CollectorChoice &choice, const CollectorClient::Timing &timing,

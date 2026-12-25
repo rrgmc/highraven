@@ -27,6 +27,12 @@ else()
     target_sources(highraven_virtual_time PRIVATE VirtualTime_posix.cpp)
 endif()
 
+# GUI hook for VirtualTime (installForGui), kept separate so headless targets never link Qt6::Gui.
+highraven_add_library(highraven_gui_virtual_time VirtualTime_gui.cpp)
+target_link_libraries(highraven_gui_virtual_time
+    PUBLIC highraven_virtual_time
+    PRIVATE Qt6::Gui Qt6::GuiPrivate)
+
 # The cases that the phone apps run too, read from tests/cases at each run.
 highraven_add_library(highraven_shared_cases SharedCases.cpp SharedCases.h)
 target_include_directories(highraven_shared_cases PUBLIC ${PROJECT_SOURCE_DIR}/tests)
@@ -56,3 +62,7 @@ target_include_directories(highraven_test_support PRIVATE ${CMAKE_CURRENT_BINARY
 highraven_add_test(tst_virtualtime
     SOURCES tst_virtualtime.cpp
     LIBRARIES highraven_virtual_time Qt6::Network)
+
+highraven_add_test(tst_guivirtualtime
+    SOURCES tst_guivirtualtime.cpp
+    LIBRARIES highraven_gui_virtual_time highraven_ui_data Qt6::Widgets)
