@@ -74,6 +74,17 @@ The agent keeps a list of its work with the tool `update_steps`. Both `PreToolUs
 - Measured on 2026-12-20, in 116 conversations: 53 used it or `update_focus`, with at most 9 steps of at most 62 characters. In 102 of 597 calls no step was in progress, and in a few there were several. Then the first one is shown.
 - `update_focus` is one line on what it does now, `{"focus": "…"}`. It is not read.
 
+## Skills
+
+A skill is `skills/<name>/SKILL.md` in a config folder, with a `name` and a `description`, so ours are in `~/.gemini/config/skills` for the app and the command line. The agent sees only the two fields until the skill is used, and `/<name>` in the chat uses it (its built-in guide).
+
+Tried on 2026-12-25 with `agy -p` 1.6.4 on macOS, with a skill in the project's own `.agents/skills`:
+
+- **A typed skill is a prompt as any other:** `PreInvocation` with 0 has `/highraven-summary` in `lastUserInput`, as I typed it. No tool ran to read the skill. The reply was the report and nothing else.
+- **The same words can be no new prompt:** when work in the background wakes the agent, `lastUserInput` is [still the last one](#what-happens-and-what-the-hooks-say). So a skill that ran beside such work gives no second report. If I type the same command again while that work still runs, it counts as such a wake, and sends none. The transcript would tell them apart, with a step `USER_INPUT` for what I typed, but it is not read for that.
+- **It has a tool `schedule`,** for timers and repeated runs in a session (changelog). We do not use it: what the hooks say of such a run was not seen.
+- Not seen: the app, the terminal UI, Windows, and whether a running agent finds a new skill.
+
 ## Telling a wait from a slow tool
 
 - File tools ended within about 0.1 s.

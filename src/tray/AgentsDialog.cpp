@@ -3,7 +3,7 @@
 #include "dialogs/DialogParts.h"
 #include "dialogs/PlainText.h"
 #include "watcher/Agent.h"
-#include "watcher/ClaudeAdapter.h"
+#include "watcher/Skill.h"
 
 #include <QCheckBox>
 #include <QDialogButtonBox>
@@ -79,8 +79,6 @@ AgentsDialog::AgentsDialog(const AppPaths &paths, const QString &home, QWidget *
     m_skill =
         new QCheckBox(tr("&Add the commands /%1 and /%2").arg(kSummarySkill, kProgressSkill), this);
     m_skill->setObjectName(u"skill"_s);
-    m_skill->setToolTip(tr("Typed in a session, they have the session write its own status, or how "
-                           "far it is, for the dashboards: once, or \"every 10 minutes\"."));
     m_tasks = new QCheckBox(this);
     m_tasks->setObjectName(u"tasks"_s);
     m_tasks->setToolTip(tr("The dashboards show the step that a session works on, and the whole "
@@ -192,6 +190,12 @@ void AgentsDialog::showCurrent()
         const bool hasSkill = folder && agentOf(*folder).takesSkill();
         m_skill->setChecked(hasSkill && (isNew || folder->hasSkill));
         m_skill->setVisible(!folder || hasSkill);
+        m_skill->setToolTip(
+            !folder || agentOf(*folder).takesIntervals()
+                ? tr("Typed in a session, they have the session write its own status, or how far "
+                     "it is, for the dashboards: once, or \"every 10 minutes\".")
+                : tr("Typed in a session, they have the session write its own status, or how far "
+                     "it is, for the dashboards."));
         const QSignalBlocker quietTasks(m_tasks);
         const bool hasTasks = folder && agentOf(*folder).hasTaskSetting();
         m_tasks->setChecked(hasTasks && isNew); // else as the agent says

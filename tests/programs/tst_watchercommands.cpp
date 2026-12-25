@@ -370,9 +370,26 @@ void WatcherCommandsTest::installsForAntigravity()
     said = run({u"status"_s, u"--dir"_s, folder}); // it is known
     QVERIFY2(said.output.contains(": installed"_L1), qPrintable(said.output));
 
+    // Its skills name no tools of Claude Code, and no interval that nothing would keep.
+    QCOMPARE(run({u"skill"_s, u"--dir"_s, folder}).code, 0); // the folder's agent is known
+    for (const QString &one : ourSkills()) {
+        QFile file(skillFile(folder, one));
+        QVERIFY(file.open(QIODevice::ReadOnly));
+        const QByteArray skill = file.readAll();
+        QVERIFY(skill.startsWith("---\nname: " + one.toUtf8() + "\ndescription: "));
+        QVERIFY(!skill.contains("Cron") && !skill.contains("argument-hint"));
+        QVERIFY(!skill.contains("Every:") && !skill.contains("scheduled"));
+        QCOMPARE(skill.count('%'), one == kProgressSkill ? 1 : 0); // of "Progress: 65%"
+        QCOMPARE(
+            run({u"skill"_s, u"--agent"_s, u"antigravity"_s, u"--name"_s, one}).output.toUtf8(),
+            skill.trimmed());
+    }
+
     QCOMPARE(run({u"uninstall"_s}).code, 0);
     QCOMPARE(text(), other);
     QVERIFY(!hasLine());
+    for (const QString &one : ourSkills())
+        QVERIFY(!QFile::exists(skillFile(folder, one)));
 }
 
 void WatcherCommandsTest::installsNowhereElse()
@@ -426,6 +443,7 @@ void WatcherCommandsTest::writesTheSkill()
     QCOMPARE(run({u"skill"_s, u"--name"_s, u"highraven-progress"_s}).output.toUtf8(),
              other.trimmed());
     QCOMPARE(run({u"skill"_s, u"--name"_s, u"other"_s}).code, 1);
+    QCOMPARE(run({u"skill"_s, u"--agent"_s, u"codex"_s}).code, 2); // which does not take them
 }
 
 void WatcherCommandsTest::theSkillsCommandLine_data()

@@ -471,14 +471,22 @@ int changeHooks(Command &command, bool install)
 int skill(Command &command)
 {
     command.option(u"dir"_s, u"config folder"_s);
+    command.option(u"agent"_s, agentNames(u"|"_s));
     command.option(u"name"_s, u"skill"_s);
     command.option(u"force"_s);
     if (!command.parse())
         return command.wrong();
-    const SkillSetup setup{.program = programFile(u"highraven-collector"_s),
-                           .dataOption = command.paths().arguments()};
-    QString error;
+    if (!isAgentKnown(command))
+        return wrongAgent(command);
     const QString folder = command.value(u"dir"_s);
+    const AgentFolder place = folderOf(command, folder);
+    const Agent &agent = *agentNamed(place.agent);
+    if (!agent.takesSkill())
+        return command.wrong(u"%1 has no use for our skills"_s.arg(agent.title()));
+    const SkillSetup setup{.program = programFile(u"highraven-collector"_s),
+                           .dataOption = command.paths().arguments(),
+                           .atIntervals = agent.takesIntervals()};
+    QString error;
     if (folder.isEmpty()) {
         const QString named = command.value(u"name"_s);
         const QString name = named.isEmpty() ? kSummarySkill : named;
@@ -490,7 +498,7 @@ int skill(Command &command)
     }
     if (!QFileInfo(folder).isDir())
         return command.failed(u"%1 is no folder"_s.arg(native(folder)));
-    if (!noteAgentFolder(command.paths(), {claudeAgent().name(), folder}, &error) ||
+    if (!noteAgentFolder(command.paths(), place, &error) ||
         !writeSkills(folder, setup, command.isSet(u"force"_s), &error))
         return command.failed(error);
     QStringList files;
