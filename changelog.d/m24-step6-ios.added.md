@@ -1,3 +1,0 @@
-- The iOS app has **session layouts**, as the desktop does: they say how the sessions look in a list, and which parts they have. Choose one in the form of a view or in the menu of its tab. **Full**, **Compact**, **Calm** and **Pull requests** are built in.
-- On iOS, make layouts of your own under **Collectors > Session layouts**, with a preview beside every choice. They take the place of the switches in a view's form and of the page "Agent state and work status". What you chose there becomes a layout, so your views look as before.
-- On iOS, **Customize Pills** offers the agent's pill too.

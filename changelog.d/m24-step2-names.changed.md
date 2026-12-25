@@ -1,2 +1,0 @@
-- The Android and iOS apps say **Agent state** (what the agent is doing) and **Work status** (where its work stands) in place of "State" and "Status", as the desktop does.
-- On Android and iOS, **Archived** is now among the agent states in the filter of a sessions view, in place of the switch "Show archived sessions". Tap it once to show archived sessions with the others, and again to show only them.

@@ -1,1 +1,0 @@
-- **Ongoing sessions:** a session whose work has no end, such as one that coordinates a project, can be marked as "Ongoing". It then stays on the board, and "Merged" shows only until your next prompt. Another merge shows again.

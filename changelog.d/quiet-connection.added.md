@@ -1,1 +1,0 @@
-- On Android, High Raven tells you when it has not been connected for 15 minutes, while it is closed. Choose 5, 15, 30 or 60 minutes, or never, under **Collectors > Notifications**.

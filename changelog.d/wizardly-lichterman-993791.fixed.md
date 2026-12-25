@@ -1,1 +1,0 @@
-- After you pause High Raven and go on at once, or switch between collectors and back, a secondary collector no longer stays quiet while you look at it. It could miss that you do, and then did not ask GitHub and GitLab for news.

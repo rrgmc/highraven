@@ -1,1 +1,0 @@
-- Session layouts: how the sessions look in a list has a name, and several lists can share it. Choose one in **Edit Panel…**, under **View**, or in the panel's menu under **Session Layout**. **Edit…** adds, changes and deletes layouts, and a change shows in every list that uses it. An exported dashboard takes its layouts along.

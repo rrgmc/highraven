@@ -1,2 +1,0 @@
-- The iOS app has the **levels of attention**, Priority, On Hold and Muted, and the switch **Ongoing**, in the menu of a session. **Note…** keeps one line on why, which shows in the session's row. The details say what the level does and for how long the session has had it. A view can filter by level and by "Marked as", and group by level. The collector needs this version.
-- The iOS app names the notification of a finished turn, "Turn finished".

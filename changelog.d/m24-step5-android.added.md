@@ -1,5 +1,0 @@
-- The Android app has session layouts, as the desktop does. A layout says which parts of a session show in a list, and how, and several views can share one. Choose it under **View** in a view's filter and groups, or in the menu of its tab.
-- On Android, the page **Session layouts** has four built-in layouts: Full, Compact, Calm and Pull requests. Add your own there, and change them with a preview at the top. It takes the place of **Agent state and work status**.
-- On Android, a layout can do more than the switches before it: hide the state or the status, show a pill only when the sessions differ in it, or as an icon, show the agent, show up to five branches with a line each, show only the pull requests with a problem, shade every other row and highlight the last active session.
-- After the update, every view of the Android app looks as it did. Your switches became layouts of your own.
-- On Android, **Customize pills…** in the menu of a session offers the agent's pill too.

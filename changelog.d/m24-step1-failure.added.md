@@ -1,1 +1,0 @@
-- The Android and iOS apps say why a session failed, in its row and in its details: "5-hour limit, resets at 07:00", and "over since 07:00" once it can go on.
