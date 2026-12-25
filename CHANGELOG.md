@@ -4,6 +4,48 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.6.0] - 2026-12-25
+
+### Added
+
+- **Usage** in the toolbar opens how much of each account's plan is used, in a list under the button, without a panel on a dashboard.
+- After you hide a session on the desktop, a line at the top of the main window offers **Undo**, as on phones.
+- A session that sent a notification has a yellow bell beside its title for 5 minutes, on the desktop and in the phone apps. It goes earlier when you dismiss the notification, open the session, or answer what it asked.
+
+### Changed
+
+- A session of Antigravity's command line shows "Needs input" as soon as it asks for an approval, and "Working" again once you have given it, no longer a guess after a silence. For this, **Update Hooks** in the collector's settings also puts High Raven into `agy`'s status line, below the built-in one. A status line of your own stays as it is, and then the guess stays too. Antigravity's app still has the guess.
+- **Old sessions are now deleted by default.** The collector deletes a hidden session for good 365 days after its last event, with its title, category, level and note. Before, it kept every session for ever. Sessions that are On Hold, Muted or Ongoing stay. To keep all of them, set **Delete a hidden session after** to "never" on the page **Time Limits** of the collector's settings within the first minute after the update, or put `"keep_sessions": "0"` under `rules` in `config.json` before it.
+- The progress bar of a session that is working now has a light band that glides along it, and the task icon before it stays still. The fading dot that took the place of that icon looked like a second state.
+- A question that Codex asks without stopping for the answer notifies after a minute, not after 5 seconds, unless its turn ends first.
+- The tooltip of an idle Codex session says that Codex does not report commands that still run.
+- The menu of the shared icon has a part for each app, which starts with the app's name in grey. High Raven's part comes first, then the collector's.
+- A question that Claude Code only writes at the end of its reply now shows as "May need you" and notifies after 3 minutes, as for Codex and Antigravity. Questions that it asks with a tool or the app's box still show as "Needs input" and notify as before.
+- An Antigravity session whose turn was cut off by a limit of steps or tokens now shows "Error" with the reason, no longer "Idle".
+- The tooltip of an idle session says when you stopped its last turn yourself.
+- The menu of a session has its links to pull requests and repositories in one submenu, "Open Link in the Browser".
+- **Archive** is now called **Hide**, on the desktop and on phones and tablets, as it only takes a session out of High Raven's lists and changes nothing in the agent's app. **Unhide** brings the session back.
+- "Hidden" is now one of the work statuses in the filter of a session list, in place of "Archived" among the agent states. It is left out at first, as before. Grouped by status, hidden sessions have a group of their own.
+- A session list that showed only archived sessions together with some agent states now narrows the hidden ones by these agent states too.
+- iPad: one button, **Board**, turns the board on and off. It keeps its icon, size and place, and is highlighted while the board shows.
+- iPad: the gear with **Keep the screen on** is in the list too, not only on the board, and keeps the screen on in both.
+- A session that needs you and also has a problem with its pull request now shows both in words, such as "Needs input" and then "PR blocked", in a session list that shows the state as a circle and the status as a label. Before, "PR blocked" was the only label there and looked like the session's status. The same goes for phones and tablets.
+- A session that stops with work on a branch without a pull request now shows "Idle" for the first 30 minutes, and "Not landed" only after that. A session that ended shows "Not landed" at once, as before. The notification for it still comes 30 minutes after the stop.
+- "Not landed" no longer shows as a second, outlined badge beside another status, such as "Working" or "Needs input".
+- A notification comes after 5 seconds when the session is stopped until you answer, and after a minute when the answer can wait, or when its pull requests are ready to merge or merged. It was 15 seconds for all of them. The collector's settings have both times, and a time that you set before stays for the first.
+- "All merged" does not come any more for a session that ended after its merges, such as one that you archive. A merge that comes later still notifies.
+- `/highraven-progress every 10 minutes` and `/highraven-summary every 10 minutes` now end by themselves when the session's work is done, after a last report. Add `forever` to have one go on until you type it with `stop`. Press **Update Hooks** in the collector's settings to get the new commands.
+- Both commands take a duration, as in `/highraven-progress every 10 minutes for 2 hours`. It ends after that time, or before it when the work is done.
+
+### Removed
+
+- iPad: the setting **Session details** under **Collectors**. The details of a session always open from the right, over the list or the board.
+
+### Fixed
+
+- A session of Claude Code no longer shows "Needs input" while a command runs that you have approved already.
+- A shaded row in a list of sessions no longer looks like the row of a group: the shade of the groups is stronger, and that of every other row is fainter.
+
 ## [1.5.1] - 2026-12-25
 
 ### Fixed

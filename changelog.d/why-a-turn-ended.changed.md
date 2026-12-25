@@ -1,3 +1,0 @@
-- A question that Claude Code only writes at the end of its reply now shows as "May need you" and notifies after 3 minutes, as for Codex and Antigravity. Questions that it asks with a tool or the app's box still show as "Needs input" and notify as before.
-- An Antigravity session whose turn was cut off by a limit of steps or tokens now shows "Error" with the reason, no longer "Idle".
-- The tooltip of an idle session says when you stopped its last turn yourself.

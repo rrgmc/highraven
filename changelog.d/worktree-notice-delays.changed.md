@@ -1,2 +1,0 @@
-- A notification comes after 5 seconds when the session is stopped until you answer, and after a minute when the answer can wait, or when its pull requests are ready to merge or merged. It was 15 seconds for all of them. The collector's settings have both times, and a time that you set before stays for the first.
-- "All merged" does not come any more for a session that ended after its merges, such as one that you archive. A merge that comes later still notifies.
