@@ -19,6 +19,10 @@ QString nativePath(const QString &path, const QString &base);
 // Empty when that takes a shell: it holds a variable or a wildcard, or it is a URL.
 QString resolvedPath(const QString &path, const QString &base);
 
+// The folder that cd or Set-Location goes to with these arguments, as it is written. Empty when
+// they do not say, as cd - does not.
+QString changedFolder(const QStringList &arguments);
+
 // The folders that a shell command goes to with cd, or points git at with -C, in order. Each cd
 // moves the folder that the later paths start from. Ends at the first one that is not known.
 QStringList commandFolders(const QString &command, const QString &folder);
