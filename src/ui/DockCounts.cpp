@@ -36,8 +36,7 @@ DockCounts DockCounts::standard()
     DockCounts counts;
     counts.right.isOn = true;
     counts.right.filter.state.include = {toText(SessionState::NeedsInput)};
-    counts.left.filter.status.include = {toText(Kind::PullBlocked), toText(Kind::ReadyToMerge),
-                                         toText(Kind::YourTurn)};
+    counts.left.filter.status.include = {toText(Kind::PullBlocked), toText(Kind::ReadyToMerge)};
     return counts;
 }
 
