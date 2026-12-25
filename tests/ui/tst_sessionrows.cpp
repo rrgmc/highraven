@@ -640,7 +640,7 @@ private slots:
         Session tagged = live->data().find(one->key())->session;
         const Session untagged = tagged;
         tagged.title = QStringLiteral("First of the titles that are so long that they are cut");
-        tagged.category = {.id = 5, .name = "A category with a long name"};
+        tagged.category = {.id = 5, .name = "A category with a long name", .color = {}};
         live->data().put(tagged);
         QCoreApplication::processEvents();
         int seen = 0;
