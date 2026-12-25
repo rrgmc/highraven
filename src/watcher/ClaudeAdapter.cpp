@@ -325,6 +325,8 @@ std::optional<AgentEvent> readClaudeEvent(const HandOver &handOver)
     }
 
     event.id = eventId(handOver, "event");
+    event.origin = EventOrigin::Hook;
+    event.confidence = Confidence::Announced;
     event.agent = handOver.agent;
     event.sessionId = input.value("session_id"_L1).toString();
     event.time = Time(std::chrono::milliseconds(handOver.at.toMSecsSinceEpoch()));

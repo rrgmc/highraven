@@ -638,11 +638,8 @@ void SessionQueues::addReplyQuestion(Event &event, const CachedSession &session,
                         .tool = {},
                         .subagentId = {},
                         .canWait = true};
-    // A guess, for an agent whose events say how they are known.
-    if (event.origin != EventOrigin::NotSaid) {
-        event.origin = EventOrigin::Text;
-        event.confidence = Confidence::Inferred;
-    }
+    event.origin = EventOrigin::Text;
+    event.confidence = Confidence::Inferred;
 }
 
 // The end of a turn that was broken off without a word. False when the session has gone on.
