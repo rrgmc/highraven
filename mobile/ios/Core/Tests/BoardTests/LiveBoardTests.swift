@@ -532,6 +532,48 @@ import os
         await end(board)
     }
 
+    /// Also of a notification that came while the app was closed, and until it was handled, here or elsewhere.
+    @Test func knowsWhichSessionsSentANotification() async throws {
+        try pair()
+        func notice(_ id: Int, _ session: Int, _ kind: String = "turn_finished") -> String {
+            #"{"id": \#(id), "kind": "\#(kind)", "session": "claude:\#(session)", "time": "\#(Date.now.ISO8601Format())"}"#
+        }
+        collector.sessions = list(session(1, "One"), session(2, "Two"), session(3, "Three"))
+        // The third one works again, so nobody has to answer it.
+        collector.notices = #"{"notices": [\#(notice(1, 1)), \#(notice(2, 3, "needs_input"))], "newest": 2}"#
+        let board = board()
+        func marked(_ ids: Int...) async throws {
+            try await waitUntil("\(ids) have a mark") {
+                board.state.isLive
+                    && (1...3).filter { board.state.notices.of("claude:\($0)", now: .now) != nil } == ids
+            }
+        }
+        board.setLookedAt(true)
+        let stream = try await connected(board)
+        try await marked(1)
+        stream.event("notice", notice(3, 2, "needs_input"), id: "3")
+        try await marked(1, 2)
+        stream.event("session", session(2, "Two"))
+        try await marked(1)
+        stream.event("notice", notice(4, 2), id: "4")
+        try await marked(1, 2)
+        stream.event("handled", #"{"notices": [1]}"#)
+        try await marked(2)
+        // Nobody listened when that was handled.
+        collector.notices = #"{"notices": [\#(notice(5, 3))], "newest": 5}"#
+        stream.end()
+        try await waitUntil("the connection is lost") { !board.state.isLive }
+        let next = try await connected(board)
+        try await marked(3)
+        // An older collector: what is known stays.
+        collector.notices = nil
+        next.end()
+        try await waitUntil("the connection is lost again") { !board.state.isLive }
+        try await connected(board)
+        try await marked(3)
+        await end(board)
+    }
+
     @Test func thePausesGrowUntilOneAnswers() async throws {
         try pair()
         collector.refuses = refusal(503, "stopping")

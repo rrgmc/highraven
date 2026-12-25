@@ -57,6 +57,8 @@ class FakeCollector(val key: HeldCertificate = newKey(), port: Int = 0, tls: Lis
     val handled = CopyOnWriteArrayList<String>()
 
     /** Null for a collector that is too old for them. */
+    /** Null for a collector that keeps them from phones, as older ones do. */
+    @Volatile var notices: String? = """{"notices": [], "newest": 0}"""
     @Volatile var looks: String? = """{"looks": [{"field": "machine", "value": "laptop", "icon": "lucide:laptop", "shows": "icon"}]}"""
 
     /** Null for a collector from before there were levels. */
@@ -173,6 +175,7 @@ class FakeCollector(val key: HeldCertificate = newKey(), port: Int = 0, tls: Lis
                 }
                 else -> looks?.let { json(200, it) } ?: refusal(404, "not_found")
             }
+            "/notices" -> notices?.let { json(200, it) } ?: refusal(403, "forbidden")
             "/forges" -> json(200, """{"troubles": [{"host": "github.com", "kind": "github", "trouble": "rejected"}]}""")
             else -> refusal(404, "not_found")
         }

@@ -111,6 +111,8 @@ struct SessionRow: View {
     let session: Session
     let list: ListLook
     let moment: Moment
+    /// That it sent a short while ago.
+    var notice: Notice?
 
     var body: some View {
         let _ = drawn("row")
@@ -135,10 +137,13 @@ struct SessionRow: View {
             }
 
             VStack(alignment: .leading, spacing: 4) {
-                Text(session.shownTitle)
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(isFaded ? .secondary : .primary)
-                    .atMost(2)
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    Text(session.shownTitle)
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(isFaded ? .secondary : .primary)
+                        .atMost(2)
+                    if let notice { NoticeBell(notice: notice, moment: moment) }
+                }
                 Doing(session: session, look: look, moment: moment)
             }
             .layoutValue(key: RowLines.Part.self, value: .text)
@@ -164,6 +169,24 @@ struct SessionRow: View {
         if session.status.kind == .pullBlocked { return true }
         // Not while a failed check waits beside the work: the session may fix it.
         return session.forge.hasFailingChecks && session.statusAfterWork?.kind != .pullBlocked
+    }
+}
+
+/// Beside the first line of the title.
+private struct NoticeBell: View {
+    let notice: Notice
+    let moment: Moment
+
+    var body: some View {
+        IconPicture(OwnIcon.bell.drawn, .notified, size: 14)
+            .alignmentGuide(.firstTextBaseline) { $0[.bottom] - $0.height * 0.14 }
+            .accessibilityElement()
+            .accessibilityLabel("Sent a notification: \(said)")
+    }
+
+    private var said: String {
+        let age = notice.time.map { moment.isJustNow($0) ? "just now" : "\(moment.age($0)) ago" }
+        return [NoticeText.heading(kind: notice.kind), age ?? ""].filter { !$0.isEmpty }.joined(separator: ", ")
     }
 }
 

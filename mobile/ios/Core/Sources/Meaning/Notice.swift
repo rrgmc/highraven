@@ -43,3 +43,19 @@ public struct Notice: Hashable, Sendable {
         waitEventId = json.text("wait_event_id")
     }
 }
+
+/// The notices of the last hour that nobody has acted on.
+public struct NoticeList: Hashable, Sendable {
+    public var notices: [Notice]
+    /// The ID of the last one there was, also when it is not among them.
+    public var newest: Int
+
+    public init(_ notices: [Notice], newest: Int) {
+        self.notices = notices
+        self.newest = newest
+    }
+
+    public init(json: JSONObject) {
+        self.init(json.objects("notices").map(Notice.init(json:)), newest: json.integer("newest"))
+    }
+}

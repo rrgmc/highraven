@@ -10,6 +10,8 @@ public struct BoardState: Hashable, Sendable {
     public var dataAt: Instant?
     /// False only until the app has read its files.
     public var isLoaded: Bool
+    /// Which sessions sent a notification a short while ago. Not in the last copy, as they soon go.
+    public var notices = NoticeMarks()
 
     public init(
         collector: ShownCollector? = nil, link: LinkState = .closed, data: BoardData = BoardData(),

@@ -37,6 +37,7 @@
     <string name="since">since %1$s · %2$s</string>
     <string name="since_just_now">just now</string>
     <string name="ago_spoken">%s ago</string>
+    <string name="notice_spoken">Sent a notification: %s</string>
     <string name="for_time">for %s</string>
 
     <!-- What a card, a row or the details say of a session -->

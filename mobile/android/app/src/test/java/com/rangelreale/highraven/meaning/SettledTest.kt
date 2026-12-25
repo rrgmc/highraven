@@ -1,12 +1,5 @@
-package com.rangelreale.highraven.notices
+package com.rangelreale.highraven.meaning
 
-import com.rangelreale.highraven.meaning.Needs
-import com.rangelreale.highraven.meaning.Session
-import com.rangelreale.highraven.meaning.SessionAttention
-import com.rangelreale.highraven.meaning.SessionState
-import com.rangelreale.highraven.meaning.SessionStatus
-import com.rangelreale.highraven.meaning.StatusKind
-import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -89,13 +82,5 @@ class SettledTest {
         for (kind in listOf("turn_finished", "pr_merged", "all_merged", "from_the_future")) {
             assertFalse(kind, isSettled(kind, session(SessionState.Ended, StatusKind.Ended)))
         }
-    }
-
-    @Test
-    fun thePermissionIsAskedForUntilTheSystemAsksNoMore() {
-        assertEquals(NoticePermission.CanAsk, noticePermission(isAllowed = false, wasRefused = false, mayExplain = false))
-        assertEquals(NoticePermission.CanAsk, noticePermission(isAllowed = false, wasRefused = true, mayExplain = true))
-        assertEquals(NoticePermission.Refused, noticePermission(isAllowed = false, wasRefused = true, mayExplain = false))
-        assertEquals(NoticePermission.Allowed, noticePermission(isAllowed = true, wasRefused = true, mayExplain = false))
     }
 }

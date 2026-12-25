@@ -303,6 +303,36 @@ class SessionRowTest {
         assertEquals(flag, pictureOf("later_on"))
     }
 
+    /** Beside the title in every layout, for as long as the board says so, and spoken with its kind and its age. */
+    @Test
+    fun oneThatSentANotificationHasABell() {
+        var now by mutableStateOf(SampleBoard.now)
+        compose.setContent {
+            CompositionLocalProvider(LocalClock provides { now }) {
+                HighRavenTheme {
+                    Column { SessionRow(sample("claude:search"), ListLook(hidesAll), now, {}, notice = SampleBoard.busy.notices.of("claude:search", now)) }
+                }
+            }
+        }
+        val bell = hasContentDescription("Sent a notification: Needs input, 3 min ago")
+        compose.onNode(bell, useUnmergedTree = true).assertExists()
+        now = now.plusSeconds(120)
+        compose.waitForIdle()
+        compose.onNode(hasContentDescription("Sent a notification", substring = true), useUnmergedTree = true).assertDoesNotExist()
+    }
+
+    /** From the board down to the row. */
+    @Test
+    fun aListHasTheBellsOfItsBoard() {
+        val board = SampleBoard.busy.copy(data = SampleBoard.busy.data.copy(sessions = listOf(sample("claude:search"), sample("claude:tests"))))
+        compose.setContent {
+            CompositionLocalProvider(LocalClock provides { SampleBoard.now }) {
+                HighRavenTheme { SessionsView(board, SessionListSettings(group = emptyList()), SessionSearch(), {}, {}, {}, SessionLook()) }
+            }
+        }
+        compose.onNode(hasContentDescription("Sent a notification", substring = true), useUnmergedTree = true).assertExists()
+    }
+
     @Test
     fun aDimmedOneThatWasActiveLastIsHighlightedToo() {
         attention = sampleAttention

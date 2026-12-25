@@ -45,6 +45,7 @@ import com.rangelreale.highraven.R
 import com.rangelreale.highraven.meaning.Checks
 import com.rangelreale.highraven.meaning.GroupLevel
 import com.rangelreale.highraven.meaning.ListLook
+import com.rangelreale.highraven.meaning.Notice
 import com.rangelreale.highraven.meaning.PullProblem
 import com.rangelreale.highraven.meaning.PullStatus
 import com.rangelreale.highraven.meaning.RepoBrief
@@ -68,6 +69,7 @@ import com.rangelreale.highraven.meaning.problem
 import com.rangelreale.highraven.meaning.repoBrief
 import com.rangelreale.highraven.meaning.secondsLeft
 import com.rangelreale.highraven.meaning.shownProgress
+import com.rangelreale.highraven.notices.NoticeText
 import java.time.Instant
 
 /**
@@ -84,6 +86,8 @@ internal fun SessionRow(
     onOpen: (() -> Unit)?,
     modifier: Modifier = Modifier,
     ground: RowGround? = null,
+    /** That it sent a short while ago. */
+    notice: Notice? = null,
     /** How much of the highlight of the last active one shows, from 0 to 1. */
     highlight: () -> Float = { 1f },
 ) {
@@ -108,13 +112,17 @@ internal fun SessionRow(
         },
         age = { if (look.lastActivity) Age(session.lastEventAt, now) },
         text = {
-            Text(
-                titleOf(session),
-                color = if (isFaded) quiet else MaterialTheme.colorScheme.onSurface,
-                style = MaterialTheme.typography.titleSmall,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(
+                    titleOf(session),
+                    Modifier.weight(1f, fill = false),
+                    color = if (isFaded) quiet else MaterialTheme.colorScheme.onSurface,
+                    style = MaterialTheme.typography.titleSmall,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (notice != null) NoticeBell(notice, now)
+            }
             Doing(session, look, now)
         },
         place = { Place(session, list) },
@@ -123,6 +131,20 @@ internal fun SessionRow(
             ChangeUnderWay(session)
         },
     )
+}
+
+/** Beside the first line of the title. */
+@Composable
+private fun NoticeBell(notice: Notice, now: Instant) {
+    val age = notice.time?.let { if (isJustNow(it, now)) stringResource(R.string.since_just_now) else stringResource(R.string.ago_spoken, Texts.age(it, now)) }
+    val spoken = stringResource(R.string.notice_spoken, listOfNotNull(NoticeText.heading(notice.kind), age).filter { it.isNotEmpty() }.joinToString(", "))
+    Box(
+        Modifier.height(with(LocalDensity.current) { MaterialTheme.typography.titleSmall.lineHeight.toDp() }),
+        contentAlignment = Alignment.Center,
+    ) {
+        // It grows with the text.
+        Icon(painterResource(R.drawable.ic_bell), spoken, Modifier.size(with(LocalDensity.current) { 14.sp.toDp() }), tint = notifiedColour)
+    }
 }
 
 /** Above and below a row. */

@@ -571,6 +571,44 @@ class LiveBoardTest {
         assertEquals(HandledNotices(collector.fingerprint, setOf(7)), second)
     }
 
+    /** Also of a notification that came while the app was closed, and until it was handled, here or elsewhere. */
+    @Test
+    fun knowsWhichSessionsSentANotification() = test {
+        pair()
+        fun notice(id: Int, session: Int, kind: String = "turn_finished") =
+            """{"id": $id, "kind": "$kind", "session": "claude:$session", "time": "${Instant.now()}"}"""
+        collector.sessions = """{"sessions": [${session(1, "One")}, ${session(2, "Two")}, ${session(3, "Three")}]}"""
+        // The third one works again, so nobody has to answer it.
+        collector.notices = """{"notices": [${notice(1, 1)}, ${notice(2, 3, "needs_input")}], "newest": 2}"""
+        val board = board()
+        suspend fun marked(vararg ids: Int) = board.state.waitFor { state ->
+            state.isLive && (1..3).filter { state.notices.of("claude:$it", Instant.now()) != null } == ids.toList()
+        }
+        board.setLookedAt(true)
+        val stream = connected(board)
+        marked(1)
+        stream.event("notice", notice(3, 2, "needs_input"), id = "3")
+        marked(1, 2)
+        stream.event("session", session(2, "Two"))
+        marked(1)
+        stream.event("notice", notice(4, 2), id = "4")
+        marked(1, 2)
+        stream.event("handled", """{"notices": [1]}""")
+        marked(2)
+        // Nobody listened when that was handled.
+        collector.notices = """{"notices": [${notice(5, 3)}], "newest": 5}"""
+        stream.end()
+        board.state.waitFor { !it.isLive }
+        val next = connected(board)
+        marked(3)
+        // An older collector: what is known stays.
+        collector.notices = null
+        next.end()
+        board.state.waitFor { !it.isLive }
+        connected(board)
+        marked(3)
+    }
+
     @Test
     fun aSilentConnectionIsGivenUp() = test {
         pair()

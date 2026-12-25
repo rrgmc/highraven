@@ -4,14 +4,25 @@ import Meaning
 
 extension SampleBoard {
     /// A busy day of an invented person.
-    public nonisolated static let busy = BoardState(
-        collector: home, link: .connected,
-        data: BoardData(
-            sessions: Session.list(from: read(busySessions)).map(withTotals),
-            categories: Categories(json: read(busyCategories)),
-            looks: PillLooks(json: read(busyLooks)),
-            attention: AttentionChoices(json: read(busyAttention))),
-        dataAt: now, isLoaded: true)
+    public nonisolated static let busy: BoardState = {
+        var state = BoardState(
+            collector: home, link: .connected,
+            data: BoardData(
+                sessions: Session.list(from: read(busySessions)).map(withTotals),
+                categories: Categories(json: read(busyCategories)),
+                looks: PillLooks(json: read(busyLooks)),
+                attention: AttentionChoices(json: read(busyAttention))),
+            dataAt: now, isLoaded: true)
+        state.notices.take(NoticeList(json: read(busyNotices)), now: now)
+        return state
+    }()
+
+    private nonisolated static let busyNotices = """
+        {"notices": [
+          {"id": 1, "kind": "needs_input", "session": "claude:search", "time": "2026-12-01T11:57:00Z"},
+          {"id": 2, "kind": "pr_blocked", "session": "claude:keys", "time": "2026-12-01T11:59:30Z"}
+        ], "newest": 2}
+        """
 
     /// As the days of `history` have some, all have.
     private nonisolated static func withTotals(_ session: Session) -> Session {
