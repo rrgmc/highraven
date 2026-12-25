@@ -3,6 +3,7 @@
 #include "platform/channel/AutostartCommand.h"
 #include "platform/channel/ProgramChannel.h"
 #include "platform/channel/StopProgram.h"
+#include "platform/channel/UiOpener.h"
 #include "platform/core/AppPaths.h"
 #include "platform/core/ChildProcess.h"
 #include "platform/core/Console.h"
@@ -627,6 +628,27 @@ int link(Command &command)
                                      : u"links to %1 pull requests"_s.arg(count));
 }
 
+// Shows the session in the window on this computer. The collector need not run.
+int open(Command &command)
+{
+    command.option(u"session"_s, u"id"_s);
+    command.option(u"agent"_s, agentNames(u"|"_s));
+    if (!command.parse())
+        return command.wrong();
+    if (!isAgentKnown(command))
+        return wrongAgent(command);
+    const QString session = sessionOf(command);
+    if (session.isEmpty())
+        return command.failed(kNoSession);
+    QString error;
+    if (openInUi(command.paths(), agentOf(command) + u':' + session, {}, &error))
+        return Command::done(u"opened in High Raven"_s);
+    // The headless package of Linux has none.
+    if (!QFileInfo(programFile(u"highraven"_s)).isFile())
+        error = u"the High Raven window is not installed on this computer"_s;
+    return command.failed(error);
+}
+
 int summarize(Command &command)
 {
     command.option(u"session"_s, u"id"_s);
@@ -696,10 +718,10 @@ int terminal(Command &command)
 
 bool isWatcherCommand(const QString &command)
 {
-    static const QStringList all{u"terminal"_s,  u"start"_s,     u"stop"_s,       u"status"_s,
-                                 u"pause"_s,     u"resume"_s,    u"install"_s,    u"skill"_s,
-                                 u"uninstall"_s, u"summary"_s,   u"link"_s,       u"connect"_s,
-                                 u"move"_s,      u"summarize"_s, u"collectors"_s, u"autostart"_s};
+    static const QStringList all{
+        u"terminal"_s, u"start"_s,     u"stop"_s,       u"status"_s,    u"pause"_s, u"resume"_s,
+        u"install"_s,  u"skill"_s,     u"uninstall"_s,  u"summary"_s,   u"link"_s,  u"connect"_s,
+        u"move"_s,     u"summarize"_s, u"collectors"_s, u"autostart"_s, u"open"_s};
     return all.contains(command);
 }
 
@@ -742,6 +764,7 @@ int runWatcherCommand(const QString &program, const AppPaths &paths, const QStri
         {"skill"_L1, skill},
         {"summary"_L1, summary},
         {"link"_L1, link},
+        {"open"_L1, open},
         {"summarize"_L1, summarize},
         {"terminal"_L1, terminal},
     };

@@ -1,0 +1,2 @@
+- `/highraven-open`, typed in a session of Claude Code or Antigravity, opens the High Raven window with that session selected. In Codex it is `$highraven-open`. To add it, open **Coding Agents** in the collector's settings and press **Update Hooks**.
+- `highraven-collector open` does the same from a session's shell, or for any session with `--session <id>`.

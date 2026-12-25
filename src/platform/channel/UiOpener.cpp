@@ -2,6 +2,8 @@
 
 #include "platform/channel/UiChannel.h"
 
+#include <utility>
+
 namespace highraven
 {
 
@@ -16,8 +18,28 @@ constexpr int kStartMs = 15000;
 
 } // namespace
 
-UiOpener::UiOpener(const AppPaths &paths, Start start, QObject *parent)
-    : QObject(parent), m_paths(paths), m_start(start ? start : Start(startUi)), m_isReal(!start)
+bool openInUi(const AppPaths &paths, const QString &sessionId, const UiStart &start, QString *error)
+{
+    const QJsonObject request =
+        sessionId.isEmpty() ? uichannel::request(uichannel::show)
+                            : uichannel::request(uichannel::openSession, {{u"id"_s, sessionId}});
+    auto answer = uichannel::send(paths, request, kAskMs);
+    if (answer == uichannel::Answer::NoUi) {
+        if (!(start ? start(paths, error) : startUi(paths, error)))
+            return false;
+        answer = uichannel::send(paths, request, kStartMs);
+    }
+    if (answer != uichannel::Answer::Done) {
+        *error = u"the UI does not answer"_s;
+        return false;
+    }
+    if (!start)
+        bringUiForward(paths);
+    return true;
+}
+
+UiOpener::UiOpener(const AppPaths &paths, UiStart start, QObject *parent)
+    : QObject(parent), m_paths(paths), m_start(std::move(start))
 {
     m_worker.moveToThread(&m_thread);
     m_thread.start();
@@ -36,25 +58,14 @@ void UiOpener::open(const QString &sessionId)
 
 void UiOpener::ask(const QString &sessionId)
 {
-    const QJsonObject request =
-        sessionId.isEmpty() ? uichannel::request(uichannel::show)
-                            : uichannel::request(uichannel::openSession, {{u"id"_s, sessionId}});
-    auto answer = uichannel::send(m_paths, request, kAskMs);
-    if (answer == uichannel::Answer::NoUi) {
-        if (QString error; !m_start(m_paths, &error)) {
-            QMetaObject::invokeMethod(this, [this, error] { emit failed(error); });
-            return;
-        }
-        answer = uichannel::send(m_paths, request, kStartMs);
-    }
-    if (answer == uichannel::Answer::Done && m_isReal)
-        bringUiForward(m_paths);
+    QString error;
+    const bool done = openInUi(m_paths, sessionId, m_start, &error);
     // In the opener's own thread, whoever listens and however.
-    QMetaObject::invokeMethod(this, [this, sessionId, done = answer == uichannel::Answer::Done] {
+    QMetaObject::invokeMethod(this, [this, sessionId, done, error] {
         if (done)
             emit opened(sessionId);
         else
-            emit failed(u"the UI does not answer"_s);
+            emit failed(error);
     });
 }
 

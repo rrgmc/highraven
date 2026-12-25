@@ -1,5 +1,6 @@
 // The commands of highraven-collector for this computer's agents, each as a process of its own, on
 // folders of the test.
+#include "platform/channel/UiChannel.h"
 #include "platform/core/AppPaths.h"
 #include "platform/core/InstanceLock.h"
 #include "support/FakeCodex.h"
@@ -18,6 +19,7 @@
 #include <QProcessEnvironment>
 
 #include <chrono>
+#include <future>
 #include <memory>
 
 using namespace highraven;
@@ -51,6 +53,7 @@ private slots:
     void links();
     void summarizesNothing();
     void showsNoTerminal();
+    void opensTheSession();
 
 private:
     struct Said {
@@ -142,6 +145,8 @@ void WatcherCommandsTest::wrongUse_data()
     QTest::newRow("collectors, unknown")
         << QStringList{u"collectors"_s, u"dance"_s} << u"collectors"_s;
     QTest::newRow("link without an address") << QStringList{u"link"_s} << u"--pr"_s;
+    QTest::newRow("open for another agent")
+        << QStringList{u"open"_s, u"--session"_s, u"s1"_s, u"--agent"_s, u"x"_s} << u"agent"_s;
     QTest::newRow("link to something else")
         << QStringList{u"link"_s, u"--pr"_s, u"https://example.com/x"_s}
         << u"not the address of a pull"_s;
@@ -306,7 +311,9 @@ void WatcherCommandsTest::installsForCodex()
         QVERIFY(file.open(QIODevice::ReadOnly));
         const QByteArray skill = file.readAll();
         QVERIFY(skill.contains("only when the user runs $" + one.toUtf8()));
-        QVERIFY(!skill.contains("/" + one.toUtf8()) && !skill.contains("Cron"));
+        for (const QByteArray &before : {" /"_ba, "`/"_ba}) // the program's path may have it
+            QVERIFY(!skill.contains(before + one.toUtf8()));
+        QVERIFY(!skill.contains("Cron"));
         QCOMPARE(skill.count('%'), one == kProgressSkill ? 1 : 0); // of "Progress: 65%"
     }
 
@@ -458,6 +465,13 @@ void WatcherCommandsTest::writesTheSkill()
     QCOMPARE(run({u"skill"_s, u"--name"_s, u"highraven-progress"_s}).output.toUtf8(),
              other.trimmed());
     QCOMPARE(run({u"skill"_s, u"--name"_s, u"other"_s}).code, 1);
+
+    QFile opens(skillFile(folder, kOpenSkill));
+    QVERIFY(opens.open(QIODevice::ReadOnly));
+    const QByteArray third = opens.readAll();
+    QVERIFY(third.startsWith("---\nname: highraven-open\n"));
+    QVERIFY(third.contains(" open\n```\n"));
+    QCOMPARE(third.count('%'), 0);
 }
 
 void WatcherCommandsTest::theSkillsCommandLine_data()
@@ -578,6 +592,47 @@ void WatcherCommandsTest::showsNoTerminal()
     said = run({u"terminal"_s, u"--session"_s, u"s1"_s});
     QCOMPARE(said.code, 1);
     QVERIFY2(said.error.contains("no such session"_L1), qPrintable(said.error));
+}
+
+// The UI of this folder is asked, whether a collector runs or not. None is started here.
+void WatcherCommandsTest::opensTheSession()
+{
+    QList<QJsonObject> asked;
+    bool knows = true;
+    UiChannelServer ui(*m_paths, [&](const QString &, const QJsonObject &request) {
+        asked << request;
+        return knows;
+    });
+    QVERIFY2(ui.listen(), qPrintable(ui.errorString()));
+    // The UI is in this thread, and answers while the command runs.
+    const auto open = [this](const QStringList &options, const QString &session = {}) {
+        auto said = std::async(std::launch::async,
+                               [&] { return run(QStringList{u"open"_s} + options, session); });
+        while (said.wait_for(0s) != std::future_status::ready) // run() has the limit
+            QCoreApplication::processEvents(QEventLoop::WaitForMoreEvents | QEventLoop::AllEvents,
+                                            10);
+        return said.get();
+    };
+
+    Said said = open({}, u"s1"_s);
+    QVERIFY2(said.code == 0, qPrintable(said.error));
+    QCOMPARE(said.output, u"opened in High Raven"_s);
+    QCOMPARE(open({u"--agent"_s, u"codex"_s, u"--session"_s, u"t1"_s}).code, 0);
+    QCOMPARE(asked.size(), 2);
+    QCOMPARE(asked[0].value("do"_L1), "openSession"_L1);
+    QCOMPARE(asked[0].value("id"_L1), "claude:s1"_L1);
+    QCOMPARE(asked[1].value("id"_L1), "codex:t1"_L1);
+
+    said = open({});
+    QCOMPARE(said.code, 1);
+    QVERIFY2(said.error.contains("--session"_L1), qPrintable(said.error));
+    QCOMPARE(asked.size(), 2);
+
+    knows = false;
+    said = open({}, u"s1"_s);
+    QCOMPARE(said.code, 1);
+    QCOMPARE(said.output, QString());
+    QVERIFY(!isWatcherRunning());
 }
 
 QTEST_GUILESS_MAIN(WatcherCommandsTest)
