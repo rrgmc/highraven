@@ -396,6 +396,31 @@ class ScreensTest {
         check()
     }
 
+    /** Which would else read as its status. Alone, its circle is enough. */
+    @Test
+    fun oneThatNeedsMeIsInWordsBesideATroubleThatIs() {
+        val asks = session(
+            """
+            {"id": "claude:1", "title": "One", "state": "needs_input", "status": {"kind": "needs_you"},
+             "status_after_work": {"kind": "pr_blocked", "reason": "conflict"}}
+            """,
+        )
+        var shown by mutableStateOf(asks)
+        var look by mutableStateOf(SessionLook(state = SessionLook.Mark.Symbol))
+        show { SessionRow(shown, ListLook(look), Instant.EPOCH, {}) }
+        fun left(of: String) = text(of).fetchSemanticsNode().boundsInRoot.left
+        fun checkSymbol() {
+            compose.onAllNodesWithText("Needs input", useUnmergedTree = true).assertCountEquals(0)
+            compose.onNodeWithContentDescription("Needs input", useUnmergedTree = true).assertIsDisplayed()
+        }
+        assertTrue(left("Needs input") < left("PR blocked"))
+        look = look.copy(status = SessionLook.Mark.Symbol)
+        checkSymbol()
+        look = look.copy(status = SessionLook.Mark.Label)
+        shown = asks.copy(statusAfterWork = null)
+        checkSymbol()
+    }
+
     @Test
     fun theSearchIsForEveryView() {
         showShell(ViewList.byProjectView("By project"), ViewList.nowView("Now"))

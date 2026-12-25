@@ -7,6 +7,7 @@
 #include "watcher/SessionProcess.h"
 #include "watcher/Transcript.h"
 
+#include <QHash>
 #include <QList>
 #include <QString>
 #include <QStringList>
@@ -17,6 +18,13 @@ namespace highraven
 {
 
 struct HandOver;
+
+// What an agent's program says that one of its sessions does.
+enum class ListedSession {
+    Other, // idle, or a word that is not known
+    Works,
+    Waits // for me
+};
 
 // One kind of coding agent: what is its alone, behind one interface (docs/other-agents.md,
 // "Watcher"). The rest of Watcher names no agent's hooks, tools, files or folders. There is one
@@ -89,6 +97,18 @@ public:
         return std::nullopt;
     }
     virtual UsageAnswer usageIn(const QByteArray &, Time) const { return {}; }
+    // Whether its program lists the sessions of a config folder, with what each does. Then the
+    // other two are the question, or why there is none, and what the output means: by the session's
+    // ID, and nothing for an output that is no such list.
+    virtual bool listsSessions() const { return false; }
+    virtual std::optional<ChildCommand> sessionsCommand(const UsageCall &, QString *) const
+    {
+        return std::nullopt;
+    }
+    virtual std::optional<QHash<QString, ListedSession>> sessionsIn(const QByteArray &) const
+    {
+        return std::nullopt;
+    }
     // The session that a command runs in, as the agent's shells say it, or empty.
     virtual QString sessionOfShell() const = 0;
     // Whether our skill, which has a session write its own summary, works in it.
