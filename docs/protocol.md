@@ -1214,7 +1214,7 @@ A collector with no watcher beside it, as on a server, has no computer that coul
 
 **When Home comes back later,** Laptop, which looks for Home's last addresses and its fingerprint in discovery once a minute for 30 days, sends it `POST /machines/this/primary` with its token at Home and `{"since": "…"}`: it took its place then.
 
-- Home at once takes no changes of its settings, as in 3 above, and asks on its own computer: "Laptop took the place of this one on 21 December. Make this a secondary of Laptop, or turn it off?" There is no third answer: a no would make two roots.
+- Home at once takes no changes of its settings, as in 3 above, and asks on its own computer: "Laptop took the place of this one on December 21. Make this a secondary of Laptop, or turn it off?" There is no third answer: a no would make two roots.
 - After the answer it does 4 and 5 above. Until then its computers that have not moved still send it events, which it takes and keeps.
 - **Two that say so** ([below](#two-secondaries-that-both-became-the-primary)): Home names the one that is first by the rule there, and answers the other `stepped_down` with that one's name.
 

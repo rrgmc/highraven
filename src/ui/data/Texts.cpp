@@ -34,7 +34,7 @@ QDateTime local(Time time)
 // Whole dates and numbers are as the system writes them.
 QLocale words()
 {
-    return QLocale(QLocale::English, QLocale::UnitedKingdom);
+    return QLocale(QLocale::English, QLocale::UnitedStates);
 }
 
 // One decimal, rounded down, and none when it is zero.
@@ -250,7 +250,7 @@ QString moment(Time time, Time now)
 {
     if (!isSet(time) || dayOf(time) == dayOf(now))
         return clock(time);
-    return u"%1 %2"_s.arg(words().toString(dayOf(time), u"d MMM"_s), clock(time));
+    return u"%1 %2"_s.arg(words().toString(dayOf(time), u"MMM d"_s), clock(time));
 }
 
 QString momentAhead(Time time, Time now)
@@ -347,7 +347,7 @@ QString day(QDate day, QDate today)
     if (day.addDays(1) == today)
         return tr("Yesterday");
     return words().toString(day,
-                            day.year() == today.year() ? u"dddd d MMMM"_s : u"dddd d MMMM yyyy"_s);
+                            day.year() == today.year() ? u"dddd, MMMM d"_s : u"dddd, MMMM d, yyyy"_s);
 }
 
 QString fullMoment(Time time)

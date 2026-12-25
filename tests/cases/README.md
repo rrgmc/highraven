@@ -147,7 +147,7 @@ What the desktop does in another way, or not at all ([M24](../../docs/milestones
 
 ### text.json
 
-The texts are English, with the days and months of British English ("7 Sept"), whatever the language of the system.
+The texts are English, in US spelling, with the days and months of US English ("Sep 7"), whatever the language of the system.
 
 | `text` | From | |
 |---|---|---|

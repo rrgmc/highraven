@@ -271,7 +271,7 @@ public enum Texts {
         return "\(digits(minutes / 60)):\(digits(minutes % 60))"
     }
 
-    /// The same, with its day when that is another one than today: "7 Sept 10:00".
+    /// The same, with its day when that is another one than today: "Sep 7 10:00".
     public static func moment(_ time: Instant?, now: Instant, in zone: TimeZone) -> String {
         guard let time else { return "" }
         let day = LocalDate(time, in: zone)
@@ -279,15 +279,15 @@ public enum Texts {
         return day == LocalDate(now, in: zone) ? clock : "\(shortDay(day)) \(clock)"
     }
 
-    /// "7 Sept"
-    public static func shortDay(_ day: LocalDate) -> String { "\(day.day) \(shortMonths[day.month - 1])" }
+    /// "Sep 7"
+    public static func shortDay(_ day: LocalDate) -> String { "\(shortMonths[day.month - 1]) \(day.day)" }
 
-    /// A heading: "Today", "Yesterday", "Monday 14 December".
+    /// A heading: "Today", "Yesterday", "Monday, December 14".
     public static func day(_ day: LocalDate, today: LocalDate) -> String {
         if day == today { return "Today" }
         if day.adding(days: 1) == today { return "Yesterday" }
-        let name = "\(days[day.weekday]) \(day.day) \(months[day.month - 1])"
-        return day.year == today.year ? name : "\(name) \(day.year)"
+        let name = "\(days[day.weekday]), \(months[day.month - 1]) \(day.day)"
+        return day.year == today.year ? name : "\(name), \(day.year)"
     }
 
     /// "On Hold", of the ID of a level: of the default one for "", which a session has that I said nothing of.
@@ -349,7 +349,7 @@ public enum Texts {
         "November", "December",
     ]
     private static let shortMonths = [
-        "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sept", "Oct", "Nov", "Dec",
+        "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
     ]
 
     /// Rounded down, and without the decimal when it is zero.
