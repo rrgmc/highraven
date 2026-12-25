@@ -39,7 +39,7 @@ import Testing
             Texts.background(
                 subagents: $0.int("subagents"), waitPr: $0.text("wait_pr"), background: $0.flag("background"))
         },
-        "activity": Text("entry") { Texts.activity(Activity(json: $0.object("entry"))) },
+        "activity": Text("entry") { Texts.activity(Activity(json: $0.object("entry")), in: .gmt) },
         "activity_reason": Text("entry") { Texts.activityReason(Activity(json: $0.object("entry"))) },
         "notice": Text("kind") { NoticeText.state(kind: $0.text("kind")) },
         "asked": Text("reason", "question") { Texts.asked(reason: $0.text("reason"), question: $0.text("question")) },

@@ -21,7 +21,7 @@ private let suites: [any CasesSuite.Type] = [
     BranchCases.self, CheckLinkCases.self, FailureCases.self, FeedCases.self, HoursCases.self, HoursSettingsCases.self,
     LayoutCases.self, LinkCases.self, LookCases.self, PairingCases.self, PairingLinkCases.self, PillCases.self,
     ProgressCases.self, SearchCases.self, SessionCases.self, StatusCases.self, TaskCases.self, TextCases.self,
-    TimesCases.self, ViewCases.self,
+    TimelineCases.self, TimesCases.self, ViewCases.self,
 ]
 
 extension SharedCase {

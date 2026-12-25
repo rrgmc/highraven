@@ -284,25 +284,40 @@ extension SampleBoard {
 
     private nonisolated static let newestHistory = """
         {"entries": [
-          {"cursor": "20", "time": "2026-12-01T11:52:00Z", "kind": "state", "state": "needs_input",
-           "from": "working", "reason": "question",
+          {"cursor": "31", "time": "2026-12-01T11:52:00Z", "kind": "need", "state": "needs_input",
+           "reason": "question",
            "question": "Should the search also look in orders that are older than a year?"},
-          {"cursor": "19", "time": "2026-12-01T11:41:00Z", "kind": "summary",
+          {"cursor": "30", "time": "2026-12-01T11:52:00Z", "kind": "state", "state": "needs_input",
+           "from": "working"},
+          {"cursor": "29", "time": "2026-12-01T11:41:00Z", "kind": "summary", "state": "working",
            "summary": "The field is there and finds orders by number, name and city. Older orders are left."},
-          {"cursor": "18", "time": "2026-12-01T11:20:00Z", "kind": "state", "state": "working", "from": "finished"},
-          {"cursor": "17", "time": "2026-12-01T10:55:00Z", "kind": "state", "state": "finished", "from": "working"},
-          {"cursor": "16", "time": "2026-12-01T10:31:00Z", "kind": "state", "state": "working",
+          {"cursor": "28", "time": "2026-12-01T11:40:00Z", "kind": "pull", "state": "working",
+           "pull": "https://github.com/example/shop/pull/41"},
+          {"cursor": "27", "time": "2026-12-01T11:34:00Z", "kind": "steps", "state": "working",
+           "steps": ["Find orders by city", "Test the field"]},
+          {"cursor": "26", "time": "2026-12-01T11:20:00Z", "kind": "state", "state": "working",
+           "from": "finished", "my_prompt": true},
+          {"cursor": "25", "time": "2026-12-01T10:55:00Z", "kind": "state", "state": "finished", "from": "working"},
+          {"cursor": "24", "time": "2026-12-01T10:50:00Z", "kind": "steps", "state": "working",
+           "steps": ["Draw the field"]},
+          {"cursor": "23", "time": "2026-12-01T10:31:00Z", "kind": "state", "state": "working",
            "from": "needs_input"},
-          {"cursor": "15", "time": "2026-12-01T10:29:00Z", "kind": "state", "state": "needs_input",
-           "inferred": true, "from": "working", "reason": "permission", "detail": "Bash"}],
-         "more": "15", "start_is_cut": true,
+          {"cursor": "22", "time": "2026-12-01T10:23:00Z", "kind": "need", "state": "needs_input",
+           "reason": "approval", "tool": "Bash"},
+          {"cursor": "21", "time": "2026-12-01T10:23:00Z", "kind": "state", "state": "needs_input",
+           "from": "working"},
+          {"cursor": "20", "time": "2026-12-01T10:02:00Z", "kind": "state", "state": "working",
+           "from": "finished", "my_prompt": true},
+          {"cursor": "19", "time": "2026-12-01T08:40:00Z", "kind": "state", "state": "finished", "from": "working"}],
+         "more": "19", "start_is_cut": true,
          "days": [{"day": "2026-12-01", "worked_seconds": 6900, "waiting_seconds": 720, "idle_seconds": 1500},
                   {"day": "2026-11-30", "worked_seconds": 2400, "waiting_seconds": 780, "idle_seconds": 900}]}
         """
 
     private nonisolated static let olderHistory = """
         {"entries": [
-          {"cursor": "9", "time": "2026-12-01T08:10:00Z", "kind": "state", "state": "working", "from": "finished"},
+          {"cursor": "9", "time": "2026-12-01T08:10:00Z", "kind": "state", "state": "working", "from": "finished",
+           "my_prompt": true},
           {"cursor": "8", "time": "2026-11-30T17:02:00Z", "kind": "state", "state": "finished", "from": "working"},
           {"cursor": "7", "time": "2026-11-30T15:40:00Z", "kind": "start", "state": "working"}],
          "log_start": "2026-11-28T09:00:00Z", "start_is_cut": true}

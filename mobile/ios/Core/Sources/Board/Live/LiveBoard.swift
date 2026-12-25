@@ -166,7 +166,8 @@ public final class LiveBoard: SessionBoard {
     public func activity() -> AsyncStream<Void> { happened.listen() }
 
     public func history(of sessionId: String, before: String) async -> SessionHistory? {
-        let query = before.isEmpty ? [:] : ["before": before]
+        var query = ["details": "1"]
+        if !before.isEmpty { query["before"] = before }
         return await ask("GET", ["sessions", sessionId, "history"], query: query).json.map(SessionHistory.init(json:))
     }
 

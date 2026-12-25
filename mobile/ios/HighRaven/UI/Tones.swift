@@ -129,7 +129,9 @@ extension Tone {
     init(_ entry: Activity) {
         switch entry.kind {
         case .stuck: self = .attention
-        case .summary, .notice, .end: self = .neutral
+        case .need: self = entry.failure == nil ? .attention : .bad
+        case .steps: self = .good
+        case .summary, .notice, .end, .pull, .tag, .compact: self = .neutral
         case .start, .state: self.init(entry.state)
         }
     }
