@@ -574,13 +574,13 @@ private slots:
         QTRY_COMPARE(aside->text(), QStringLiteral("Set Aside"));
 
         auto *archive = details->findChild<QToolButton *>("archiveButton");
-        QCOMPARE(archive->text(), QStringLiteral("Archive"));
+        QCOMPARE(archive->text(), QStringLiteral("Hide"));
         archive->click();
         // It is gone from the copy, and the window still knows it.
-        QTRY_COMPARE(archive->text(), QStringLiteral("Bring Back"));
+        QTRY_COMPARE(archive->text(), QStringLiteral("Unhide"));
         QVERIFY(!live->data().find("claude:checkout"));
         archive->click();
-        QTRY_COMPARE(archive->text(), QStringLiteral("Archive"));
+        QTRY_COMPARE(archive->text(), QStringLiteral("Hide"));
 
         // Under each other when it is narrow.
         auto *splitter = details->findChild<QSplitter *>();

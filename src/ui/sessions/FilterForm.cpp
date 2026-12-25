@@ -216,12 +216,12 @@ SessionFilter FilterForm::filter() const
 
 void FilterForm::offerArchived(ValueChip::Choice choice)
 {
-    const auto state = std::ranges::find(m_fields, &SessionFilter::state, &Field::member);
-    if (state == m_fields.end())
+    const auto status = std::ranges::find(m_fields, &SessionFilter::status, &Field::member);
+    if (status == m_fields.end())
         return;
-    QWidget *box = state->chips.front()->parentWidget();
-    m_archived = new ValueChip(u"archived"_s, tr("Archived"), box);
-    m_archived->setDot(colourOf(SessionState::Ended));
+    QWidget *box = status->chips.front()->parentWidget();
+    m_archived = new ValueChip(u"archived"_s, texts::hiddenStatus(), box);
+    m_archived->setDot(colourOf(SessionStatus::Kind::Ended), Symbol::Square);
     m_archived->setChoice(choice);
     connect(m_archived, &ValueChip::choiceChanged, this, &FilterForm::changed);
     box->layout()->addWidget(m_archived);

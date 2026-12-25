@@ -180,7 +180,7 @@ extension SessionList.Row {
 }
 
 private struct ArchivedMissing: View {
-    static let text = "The archived sessions are not loaded yet."
+    static let text = "The hidden sessions are not loaded yet."
 
     var body: some View {
         Text(Self.text).quiet(lines: nil).padding(.horizontal, 16).padding(.vertical, 8)

@@ -346,6 +346,17 @@ Set Aside puts off one question. A **level** is about the session, and lasts: **
 - **What is out of my way:** a session that is dimmed and does not count, as a muted one, goes [after the others](#a-sessions-line), and into a group of its own where the groups are by status. The app reads that from the session's `dimmed` and `counts`, not from the level.
 - **It leaves what counts or lists only what needs me** while its level leaves out what it waits for, in the same places as a session that is set aside.
 
+### Hiding a session
+
+**Hide**, in the menu of a session and in its details, takes a session out of the lists, and **Unhide** takes its place. In the code, the settings and [the protocol](protocol.md#api) it is the **archive**.
+
+- **The name is not "Archive",** as Claude's app has an Archive of its own. Hiding sends nothing to the agent, and no hook says that a session was archived there: the most that comes is [the session's end](claude-code.md#hooks).
+- **A hidden session has the work status "Hidden"** in the filter and in the groups by status, where it comes last. Its row has the badge "hidden" beside its own status, such as "Merged".
+- **A line at the top of the main window says what was hidden,** with **Undo**, for 12 seconds. It covers all the sessions that one command hid, and goes when another collector is chosen.
+- **[The clocks](collector.md#clocks) hide sessions too:** those that ended, and those that are silent for long. No line tells of these.
+- **Anything new in the session brings it back.**
+- **Hiding is not [Muted](#setting-a-session-aside):** a muted session stays in the lists, and the clocks do not hide it.
+
 ### The numbers on the Dock icon
 
 On macOS the icon in the Dock can have two numbers, one at each upper corner. **File > Settings… > Dock Icon** turns each on or off, and gives each a [filter](#panel-settings) of its own.
@@ -406,7 +417,7 @@ The lock protects only the layout: a panel's filter, grouping and order can be c
 - **The row of tabs is a tinted track** as wide as the cards, shared by all tabs (`AppStyle::setFormTabs`). Without it the tabs that are not in front read as plain text. The Settings windows of both apps have the same, and so do the tab groups in a dashboard, whose tabs keep their own width: the empty part of the bar drags the group. The dashboards' own tabs have none.
 - **A tab of the filter is marked** with a funnel while something is chosen in it. **Clear Filter** clears both. The window is as high as its highest tab needs, so it keeps its size from one to the other.
 - **"State" and "status" alone are easily confused,** so what the user reads is **Agent state** (what the agent is doing) and **Work status** (where its work stands), in the forms, the groups and the order.
-- **"Archived" is among the states** of a session list, and left out at first. One click shows archived sessions with the others, the next only them and those in the other states that are asked for. It is no state of its own: an archived session keeps the one it has, and the settings have it apart from the filter (`archived`, `archived_only`).
+- **"Hidden" is among the work statuses** of a session list, and left out at first. One click shows [hidden sessions](#hiding-a-session) with the others, the next only them and those with the other work statuses that are asked for. The collector has no such status: a hidden session keeps the one it has, and the settings have it apart from the filter (`archived`, `archived_only`).
 - **Ended sessions have no switch:** "Ended" among the states, left out, hides them. A panel saved with the old switch off is read as one with that filter.
 - **The tabs are made of cards** (`src/ui/style/Card.h`), as the details window is.
 
@@ -420,8 +431,8 @@ The lock protects only the layout: a panel's filter, grouping and order can be c
 | **Hours** | the [hourly digests](collector.md#hours-and-the-digest) with each session's time, and a day picker. Its tab **Time** says what it counts and which sessions an hour lists ([M19](milestones.md#hours-settings)) | yes | by hour | newest first |
 | [**Account usage**](#account-usage) | how much of each account's plan is used, and when each limit starts again | agent, account | by account | fullest limit first, or by name |
 
-- The session list has a [session layout](#session-layouts), which says how its sessions look and which parts they have. It also has its own choice for archived sessions, and remembers which groups are collapsed.
-- It changes things too: archive, [set aside](#setting-a-session-aside), set a category, drag a session to another category group, set a project's default category.
+- The session list has a [session layout](#session-layouts), which says how its sessions look and which parts they have. It also has its own choice for [hidden sessions](#hiding-a-session), and remembers which groups are collapsed.
+- It changes things too: [hide](#hiding-a-session), [set aside](#setting-a-session-aside), set a category, drag a session to another category group, set a project's default category.
 - **A row's menu opens a repository's home page** in the browser: "Open example/shop in the Browser", or a menu of them when the session has several, from the repositories it works in and those of its pull requests. Only a host with plain names after it is opened (`OpenLinks.cpp` is as strict with the agents' links), over `https` unless the repository's pull requests are on plain `http`.
 - **Needs input first is a switch beside the order,** on at first. It parts the list, or each innermost group: those that need input, those that may, those that ask something while they work or are [set aside](#setting-a-session-aside), the others, and the ended ones last. The order and its direction hold within each part, so turning it round never puts what is mine to do last. Once it was an order of its own: a list saved with it has the switch on and goes by last activity, and one saved with another order has it off.
 - **Status goes one way only,** for the same reason. A direction chosen for another order is kept, and counts again with it.

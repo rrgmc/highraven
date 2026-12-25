@@ -63,7 +63,7 @@ data class SessionListSettings(
     /** The ID of its [SessionLayout]; empty to follow the default. */
     val layout: String = "",
     val archived: Boolean = false,
-    /** Only the archived ones, and those in the other states that the filter asks for. Counts only with [archived]. */
+    /** Only the archived ones, and those with the work statuses that the filter asks for. Counts only with [archived]. */
     val onlyArchived: Boolean = false,
     /** The paths of groups; the newest last. */
     val collapsed: List<String> = emptyList(),

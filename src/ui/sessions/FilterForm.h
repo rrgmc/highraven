@@ -42,7 +42,8 @@ public:
     SessionFilter filter() const;
     // Puts what is chosen here into a filter, and leaves its other fields.
     void writeTo(SessionFilter &filter) const;
-    // Adds the archived sessions to the states, for a session list. They are left out at first. A
+    // Adds "Hidden", the archived sessions, to the statuses, for a session list. They are left out
+    // at first. A
     // SessionFilter knows nothing of them (SessionListSettings).
     void offerArchived(ValueChip::Choice choice);
     ValueChip::Choice archived() const;

@@ -1,0 +1,1 @@
+- windows: `HiddenBanner.cpp` and the changes to `SessionListModel.cpp`, `CollectorData.cpp` and `FilterForm.cpp` were never compiled with MSVC or clang-cl. Look at `tst_sessionpanel`, `tst_panelsettings`, `tst_sessionwindows` and `tst_collectordata`.
