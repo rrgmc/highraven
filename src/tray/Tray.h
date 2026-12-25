@@ -88,6 +88,7 @@ private:
     void lookAtCommands();
     void fillMenu();
     void showGuest();
+    void showLines(QList<QAction *> &shown, const QStringList &lines, QAction *before);
 
     const Program m_program;
     const TrayPlace m_place;
@@ -96,7 +97,10 @@ private:
     QMenu m_menu;
     QList<QAction *> m_lines;
     QAction *m_afterLines = nullptr;
-    QList<QAction *> m_guest; // the UI's entries, with their IDs as data
+    QAction *m_open = nullptr;      // above the UI's entries while they are here
+    QAction *m_afterOpen = nullptr; // what follows it without them
+    QList<QAction *> m_guestLines;  // the UI's name, and its lines
+    QList<QAction *> m_guest;       // the UI's entries, with their IDs as data
     QAction *m_afterGuest = nullptr;
     QList<QAction *> m_commands;
     QList<QAction *> m_switches;

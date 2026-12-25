@@ -1,0 +1,1 @@
+- The menu of the shared icon has a part for each app, which starts with the app's name in grey. High Raven's part comes first, then the collector's.
