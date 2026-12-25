@@ -77,10 +77,9 @@ struct PairingSheet: View {
         return CollectorsPage(
             collectors: model.collectors.state, show: { model.collectors.show($0.fingerprint) }, remove: model.remove,
             pair: { path = [.pair] }, layouts: { path = [.layouts] },
-            hasDetailsBeside: model.parts.settings.hasDetailsBeside,
-            setDetailsBeside: model.parts.setDetailsBeside, permission: model.notices.permission,
-            notices: { path = [.notices] }, updates: updates.release?.words ?? updates.versionWords,
-            openUpdates: { path = [.updates] }, licenses: { path = [.licenses] })
+            permission: model.notices.permission, notices: { path = [.notices] },
+            updates: updates.release?.words ?? updates.versionWords, openUpdates: { path = [.updates] },
+            licenses: { path = [.licenses] })
     }
 
     private var pair: some View {

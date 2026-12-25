@@ -1,0 +1,2 @@
+- iPad: one button, **Board**, turns the board on and off. It keeps its icon, size and place, and is highlighted while the board shows.
+- iPad: the details of a session are always beside the list.

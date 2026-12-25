@@ -1,0 +1,1 @@
+- iPad: the setting **Session details** under **Collectors**, as the details no longer open over the list. On the board they still open over the columns.

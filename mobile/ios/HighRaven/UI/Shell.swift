@@ -46,7 +46,7 @@ struct Shell: View {
                 // With the largest text sizes a column of browse holds a word or two.
                 PhoneLayout(parts: parts, actions: actions, hasBoard: isWide && isPaired)
             } else if isPaired {
-                Browse(parts: parts, actions: actions, width: width)
+                Browse(parts: parts, actions: actions)
             } else if state.isLoaded {
                 NotPaired(pair: actions.pair)
             }
@@ -139,16 +139,10 @@ struct BoardPage: View {
                 BarTitle(title: title, below: collector.name)
             }
         }
-        if let isPaused = parts.board.state.link.isPaused {
-            ToolbarItem(placement: .topBarLeading) {
-                Button(PauseWords.of(isPaused), systemImage: PauseWords.symbol(isPaused)) { actions.pause(!isPaused) }
-            }
-        }
+        PauseButton(parts: parts, actions: actions)
         ToolbarItem(placement: .primaryAction) { ViewFormButton(view: view, parts: parts) }
-        if hasBoard { ToolbarItem(placement: .primaryAction) { ShowBoardButton(parts: parts) } }
-        ToolbarItem(placement: .primaryAction) {
-            Button("Collectors", systemImage: "desktopcomputer", action: actions.collectors)
-        }
+        // Browse has them at the end of the window, in the bar of the details.
+        if hasTabs { WindowButtons(parts: parts, actions: actions, hasBoard: hasBoard) }
     }
 }
 
@@ -163,8 +157,36 @@ extension LinkState {
     }
 }
 
-/// Of the button that pauses with one tap, and resumes with another.
-enum PauseWords {
+/// Pauses with one tap, and resumes with another. At the start of the bar of every layout.
+struct PauseButton: ToolbarContent {
+    let parts: BoardParts
+    let actions: ShellActions
+
+    var body: some ToolbarContent {
+        if let isPaused = parts.board.state.link.isPaused {
+            ToolbarItem(placement: .topBarLeading) {
+                Button(PauseWords.of(isPaused), systemImage: PauseWords.symbol(isPaused)) { actions.pause(!isPaused) }
+            }
+        }
+    }
+}
+
+/// The last ones in the bar of every layout, so that they stay in their place when the board comes or goes.
+struct WindowButtons: ToolbarContent {
+    let parts: BoardParts
+    let actions: ShellActions
+    /// The window has room for the board.
+    var hasBoard = true
+
+    var body: some ToolbarContent {
+        if hasBoard { ToolbarItem(placement: .primaryAction) { BoardToggle(parts: parts) } }
+        ToolbarItem(placement: .primaryAction) {
+            Button("Collectors", systemImage: "desktopcomputer", action: actions.collectors)
+        }
+    }
+}
+
+private enum PauseWords {
     static func of(_ isPaused: Bool) -> String { isPaused ? "Resume" : "Pause updates and notifications" }
     static func symbol(_ isPaused: Bool) -> String { isPaused ? "play.fill" : "pause" }
 }
