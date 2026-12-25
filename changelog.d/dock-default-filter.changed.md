@@ -1,1 +1,0 @@
-- On macOS the blue number on the Dock icon, which is off at first, no longer counts a pull request that is a draft or has no checks, unless you choose so in **Settings > Dock Icon**. If you have turned the number on before, it keeps the filter that it has.

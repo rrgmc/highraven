@@ -1,3 +1,0 @@
-- The layout **Full**, and every new one, shows a pill only when the sessions differ in it, on the desktop, Android and iOS. The layouts that you made keep their choices.
-- **Full** and **Compact** no longer show the working time in the lists of the desktop. It is in the details of a session, and a layout can show it again.
-- In the toolbar, **Fold Branches** and **Stay on Top** have a section of their own, before the quick filters.

@@ -1,1 +1,0 @@
-- A session that you archive in Antigravity's app now shows as ended within some seconds, and is hidden after an hour, as with Claude. Before, it stayed in the lists as idle until you closed the app. A new prompt brings it back.
