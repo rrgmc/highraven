@@ -19,6 +19,7 @@
 #include <QProcessEnvironment>
 
 #include <chrono>
+#include <future>
 #include <memory>
 
 using namespace highraven;
@@ -310,7 +311,9 @@ void WatcherCommandsTest::installsForCodex()
         QVERIFY(file.open(QIODevice::ReadOnly));
         const QByteArray skill = file.readAll();
         QVERIFY(skill.contains("only when the user runs $" + one.toUtf8()));
-        QVERIFY(!skill.contains("/" + one.toUtf8()) && !skill.contains("Cron"));
+        for (const QByteArray &before : {" /"_ba, "`/"_ba}) // the program's path may have it
+            QVERIFY(!skill.contains(before + one.toUtf8()));
+        QVERIFY(!skill.contains("Cron"));
         QCOMPARE(skill.count('%'), one == kProgressSkill ? 1 : 0); // of "Progress: 65%"
     }
 
@@ -601,23 +604,32 @@ void WatcherCommandsTest::opensTheSession()
         return knows;
     });
     QVERIFY2(ui.listen(), qPrintable(ui.errorString()));
+    // The UI is in this thread, and answers while the command runs.
+    const auto open = [this](const QStringList &options, const QString &session = {}) {
+        auto said = std::async(std::launch::async,
+                               [&] { return run(QStringList{u"open"_s} + options, session); });
+        while (said.wait_for(0s) != std::future_status::ready) // run() has the limit
+            QCoreApplication::processEvents(QEventLoop::WaitForMoreEvents | QEventLoop::AllEvents,
+                                            10);
+        return said.get();
+    };
 
-    Said said = run({u"open"_s}, u"s1"_s);
+    Said said = open({}, u"s1"_s);
     QVERIFY2(said.code == 0, qPrintable(said.error));
     QCOMPARE(said.output, u"opened in High Raven"_s);
-    QCOMPARE(run({u"open"_s, u"--agent"_s, u"codex"_s, u"--session"_s, u"t1"_s}).code, 0);
+    QCOMPARE(open({u"--agent"_s, u"codex"_s, u"--session"_s, u"t1"_s}).code, 0);
     QCOMPARE(asked.size(), 2);
     QCOMPARE(asked[0].value("do"_L1), "openSession"_L1);
     QCOMPARE(asked[0].value("id"_L1), "claude:s1"_L1);
     QCOMPARE(asked[1].value("id"_L1), "codex:t1"_L1);
 
-    said = run({u"open"_s});
+    said = open({});
     QCOMPARE(said.code, 1);
     QVERIFY2(said.error.contains("--session"_L1), qPrintable(said.error));
     QCOMPARE(asked.size(), 2);
 
     knows = false;
-    said = run({u"open"_s}, u"s1"_s);
+    said = open({}, u"s1"_s);
     QCOMPARE(said.code, 1);
     QCOMPARE(said.output, QString());
     QVERIFY(!isWatcherRunning());
