@@ -75,6 +75,17 @@ QByteArray reply(int number, const char *text)
            text + "\"}\n";
 }
 
+// What I wrote, as the agent wraps it.
+QByteArray typed(int number, const char *prompt)
+{
+    return "{\"step_index\":" + QByteArray::number(number) +
+           ",\"source\":\"USER_EXPLICIT\",\"type\":\"USER_INPUT\",\"status\":\"DONE\","
+           "\"content\":\"<USER_REQUEST>\\n" +
+           prompt +
+           "\\n</USER_REQUEST>\\n<ADDITIONAL_METADATA>\\nThe time is: now.\\n"
+           "</ADDITIONAL_METADATA>\"}\n";
+}
+
 } // namespace
 
 class AntigravitySessionsTest : public QObject
@@ -98,6 +109,12 @@ private slots:
     void aPlanWinsOverTheReply();
     void aSlowCommand();
     void aNewPromptBesideWork();
+    void aPromptIntoATurn();
+    void aPromptThatTheHookDoesNotName();
+    void theSameWordsBesideWork();
+    void aPromptBeforeItsLine();
+    void ourSkillIntoATurn();
+    void aPromptAfterARestart();
     void aServer();
     void aSubagent();
     void theReplyStaysHere();
@@ -533,6 +550,121 @@ void AntigravitySessionsTest::aNewPromptBesideWork()
     take(5, "PreInvocation", model(0, 6, "And now this"));
     QTRY_VERIFY(m_queues->isIdle());
     QCOMPARE(sent(), u"turn.start turn.end turn.start turn.end turn.start"_s);
+}
+
+// The hook says nothing of it, and work that ends later wakes the agent with the same words.
+void AntigravitySessionsTest::aPromptIntoATurn()
+{
+    transcript(typed(0, "Fix it"));
+    take(1, "PreInvocation", model(0, 1));
+    QTRY_VERIFY(m_queues->isIdle());
+    transcript(typed(3, "Skip the queue"));
+    take(2, "PreInvocation", model(1, 4));
+    QTRY_VERIFY(m_queues->isIdle());
+    QCOMPARE(sent(), u"turn.start turn.start"_s);
+    QCOMPARE(cached()->prompts, QStringList({u"Fix it"_s, u"Skip the queue"_s}));
+    const Time asked = last().time;
+    transcript(reply(4, "Two of them look."));
+    take(3, "Stop", stop(false));
+    take(500, "PreInvocation", model(0, 6, "Skip the queue"));
+    QTRY_VERIFY(m_queues->isIdle());
+    QCOMPARE(sent(), u"turn.start turn.start turn.end tool.end"_s);
+    QCOMPARE(state(), u"working"_s);
+    QVERIFY(timeline().session().myPromptAt == asked);
+    QCOMPARE(timeline().session().title, u"Fix it"_s);
+    QCOMPARE(cached()->prompts.size(), 2);
+}
+
+// Beside work that goes on, the hook can still have the prompt before.
+void AntigravitySessionsTest::aPromptThatTheHookDoesNotName()
+{
+    transcript(typed(0, "Fix it"));
+    take(1, "PreInvocation", model(0, 1));
+    transcript(reply(2, "CI runs."));
+    take(2, "Stop", stop(false));
+    QTRY_VERIFY(m_queues->isIdle());
+    transcript(typed(3, "CI failed"));
+    take(3, "PreInvocation", model(0, 4));
+    QTRY_VERIFY(m_queues->isIdle());
+    QCOMPARE(sent(), u"turn.start turn.end turn.start"_s);
+    QCOMPARE(cached()->prompts.last(), u"CI failed"_s);
+    take(4, "PreInvocation", model(1, 6, "CI failed"));
+    transcript(reply(6, "I look at it."));
+    take(5, "Stop", stop(false));
+    take(300, "PreInvocation", model(0, 7, "CI failed"));
+    QTRY_VERIFY(m_queues->isIdle());
+    QCOMPARE(sent(), u"turn.start turn.end turn.start turn.end tool.end"_s);
+}
+
+void AntigravitySessionsTest::theSameWordsBesideWork()
+{
+    transcript(typed(0, "Go on"));
+    take(1, "PreInvocation", model(0, 1, "Go on"));
+    transcript(reply(2, "It runs."));
+    take(2, "Stop", stop(false));
+    QTRY_VERIFY(m_queues->isIdle());
+    transcript(typed(3, "Go on"));
+    take(3, "PreInvocation", model(0, 4, "Go on"));
+    QTRY_VERIFY(m_queues->isIdle());
+    QCOMPARE(sent(), u"turn.start turn.end turn.start"_s);
+    QCOMPARE(cached()->prompts.size(), 2);
+}
+
+// Its line can come after the hook that names it. It is still one prompt.
+void AntigravitySessionsTest::aPromptBeforeItsLine()
+{
+    transcript(typed(0, "Fix it"));
+    take(1, "PreInvocation", model(0, 1));
+    transcript(reply(2, "Done."));
+    take(2, "Stop", stop());
+    take(3, "PreInvocation", model(0, 3, "And now this"));
+    QTRY_VERIFY(m_queues->isIdle());
+    QCOMPARE(sent(), u"turn.start turn.end turn.start"_s);
+    transcript(typed(3, "And now this"));
+    take(4, "PreInvocation", model(1, 5, "And now this"));
+    QTRY_VERIFY(m_queues->isIdle());
+    QCOMPARE(sent(), u"turn.start turn.end turn.start"_s);
+    transcript(typed(6, "And now this")); // once more
+    take(5, "PreInvocation", model(2, 7, "And now this"));
+    QTRY_VERIFY(m_queues->isIdle());
+    QCOMPARE(sent(), u"turn.start turn.end turn.start turn.start"_s);
+}
+
+// Its reply is that of the work, so it is no report, and no prompt later on either.
+void AntigravitySessionsTest::ourSkillIntoATurn()
+{
+    transcript(typed(0, "Fix it"));
+    take(1, "PreInvocation", model(0, 1));
+    QTRY_VERIFY(m_queues->isIdle());
+    transcript(typed(2, "/highraven-summary"));
+    take(2, "PreInvocation", model(1, 3));
+    transcript(reply(3, "It builds."));
+    take(3, "Stop", stop(false));
+    take(4, "PreInvocation", model(0, 5, "/highraven-summary"));
+    QTRY_VERIFY(m_queues->isIdle());
+    QCOMPARE(sent(), u"turn.start turn.end tool.end"_s);
+    QCOMPARE(cached()->prompts, QStringList(u"Fix it"_s));
+    QCOMPARE(cached()->reply, u"It builds."_s);
+}
+
+void AntigravitySessionsTest::aPromptAfterARestart()
+{
+    transcript(typed(0, "Fix it"));
+    take(1, "PreInvocation", model(0, 1));
+    QTRY_VERIFY(m_queues->isIdle());
+    const CachedSession kept = CachedSession::fromJson(cached()->toJson());
+    QCOMPARE(kept.promptsReadTo, cached()->promptsReadTo);
+    QVERIFY(kept.promptsReadTo > 0);
+    m_fixture->cache.at(u"antigravity:s1"_s) = kept;
+    transcript(typed(3, "Skip the queue"));
+    take(2, "PreInvocation", model(1, 4));
+    QTRY_VERIFY(m_queues->isIdle());
+    QCOMPARE(sent(), u"turn.start turn.start"_s);
+    // One that ran before its transcript was ever read for this: what is there can be old.
+    m_fixture->cache.at(u"antigravity:s1"_s).promptsReadTo = -1;
+    take(3, "PreInvocation", model(2, 6));
+    QTRY_VERIFY(m_queues->isIdle());
+    QCOMPARE(sent(), u"turn.start turn.start"_s);
 }
 
 // The turn's end says nothing of it, and its own end comes whenever that is.

@@ -243,6 +243,39 @@ bool CachedSession::goesOn(const AgentEvent &read) const
     return read.mayGoOnByItself && turnLeftWork && hashOf(read.prompt) == lastPrompt;
 }
 
+void CachedSession::takePrompts(AgentEvent &read, const TranscriptRead &found)
+{
+    const bool isFirst = promptsReadTo < 0 || found.restarted;
+    promptsReadTo = found.position.offset;
+    QStringList prompts = found.prompts;
+    const bool begins = read.event.type == EventType::TurnStart && !goesOn(read);
+    if (isFirst) { // what is there can be old, so what the hook says counts
+        promptAhead = begins && prompts.isEmpty();
+        return;
+    }
+    if (promptAhead && !prompts.isEmpty()) {
+        if (hashOf(prompts.first()) == lastPrompt)
+            prompts.removeFirst();
+        promptAhead = false;
+    }
+    if (prompts.isEmpty()) {
+        promptAhead = promptAhead || begins;
+        return;
+    }
+    const QString &prompt = prompts.last();
+    const bool runs = read.event.type != EventType::TurnStart;
+    AgentEvent turn = read;
+    turn.event.type = EventType::TurnStart;
+    turn.mayGoOnByItself = true;
+    setPrompt(turn, prompt);
+    // Known from now on either way: work that ends later wakes the agent with the same words.
+    lastPrompt = hashOf(prompt);
+    if (runs && turn.isForReport)
+        return;
+    turnLeftWork = false; // so it is no wake
+    read = turn;
+}
+
 bool CachedSession::isInOtherTurn(const AgentEvent &read) const
 {
     return read.isForReport && !read.event.turnId.isEmpty() && read.event.turnId == turn &&
@@ -464,6 +497,9 @@ QJsonObject CachedSession::toJson() const
         json.insert("capabilities"_L1, capabilities->toJson());
     put(json, "failed_turn"_L1, failedTurn);
     put(json, "last_prompt"_L1, QString::fromLatin1(lastPrompt));
+    if (promptsReadTo >= 0)
+        json.insert("prompts_read_to"_L1, promptsReadTo);
+    put(json, "prompt_ahead"_L1, promptAhead);
     put(json, "turn_left_work"_L1, turnLeftWork);
     put(json, "turn_over"_L1, turnOver);
     if (openTurn) {
@@ -546,6 +582,8 @@ CachedSession CachedSession::fromJson(const QJsonObject &json)
         session.capabilities = Capabilities::fromJson(json.value("capabilities"_L1).toObject());
     session.failedTurn = json.value("failed_turn"_L1).toString();
     session.lastPrompt = json.value("last_prompt"_L1).toString().toLatin1();
+    session.promptsReadTo = json.value("prompts_read_to"_L1).toInteger(-1);
+    session.promptAhead = json.value("prompt_ahead"_L1).toBool();
     session.turnLeftWork = json.value("turn_left_work"_L1).toBool();
     session.turnOver = json.value("turn_over"_L1).toBool();
     if (const QJsonValue turn = json.value("open_turn"_L1); turn.isObject()) {

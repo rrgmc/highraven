@@ -48,6 +48,9 @@ struct AgentEvent {
     // left in the background is over. Then the prompt is still the last one. TurnEnd: such an agent
     // always says when it goes on, so a tool that ends before that is one that was left.
     bool mayGoOnByItself = false;
+    // Such an agent calls its model, as a TurnStart or a ToolEnd. The transcript may have something
+    // that I wrote since the last call, also into a turn that runs, which the hook does not say.
+    bool promptInTranscript = false;
     // TurnStart: the prompt is the agent's own, not mine: it goes on by itself, as work that its
     // last turn left in the background has ended, or another session wrote to it. It gives no
     // title, and leaves the waits on CI. Event::isOwnPrompt says it to the collector.
@@ -104,6 +107,9 @@ struct AgentEvent {
 // The adapter of the agent that `handOver` names. Nothing when the hook says nothing of a session,
 // or when no adapter knows the agent.
 std::optional<AgentEvent> readAgentEvent(const HandOver &handOver);
+
+// Makes `prompt`, which I wrote, the one that this TurnStart has: a title, or one of our skills.
+void setPrompt(AgentEvent &read, const QString &prompt);
 
 // Adds where the session can be opened from any computer, by its agent's ID for that; none with an
 // empty one.

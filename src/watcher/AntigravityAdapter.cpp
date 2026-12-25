@@ -7,7 +7,6 @@
 #include "watcher/AntigravityUsage.h"
 #include "watcher/HandOver.h"
 #include "watcher/OutsideFiles.h"
-#include "watcher/Skill.h"
 #include "watcher/Text.h"
 
 #include <QDir>
@@ -274,6 +273,7 @@ std::optional<AgentEvent> readAntigravityEvent(const HandOver &handOver)
         break;
     case EventType::TurnStart: {
         const qint64 number = input.value("invocationNum"_L1).toInteger();
+        read.promptInTranscript = ofSession;
         if (ofSession) {
             // Without it no step counts as one of this turn, so none is taken for broken off.
             const QJsonValue steps = input.value("initialNumSteps"_L1);
@@ -291,16 +291,8 @@ std::optional<AgentEvent> readAntigravityEvent(const HandOver &handOver)
             event.type = EventType::SubagentStart;
             break;
         }
-        read.prompt = input.value("lastUserInput"_L1).toString();
         read.mayGoOnByItself = true;
-        if (const OurSkill skill = ourSkillIn(read.prompt); skill.isOurs) {
-            read.report = skill.report;
-            read.isForReport = true;
-            event.forReport = true;
-            break;
-        }
-        event.title = promptTitle(read.prompt);
-        event.titleSource = TitleSource::Prompt;
+        setPrompt(read, input.value("lastUserInput"_L1).toString());
         break;
     }
     case EventType::ToolStart:

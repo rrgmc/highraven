@@ -116,7 +116,9 @@ struct SessionQueues::Work {
     QStringList repositories; // the folders of event.repos, in the same order
     QList<TagPush> tagPushes; // of event.tags, whose repositories are named with the others
     bool looksOn = false;     // whether it goes out is up to the transcript
-    bool sawTokens = false;   // a line of the transcript that is about them, readable or not
+    // What I wrote since it was read last. Nothing when it cannot be read.
+    std::optional<TranscriptRead> prompts = std::nullopt;
+    bool sawTokens = false; // a line of the transcript that is about them, readable or not
     std::optional<ProcessIdentity> gone = std::nullopt; // an end that the agent did not say
     QString brokenOffAfter = {};                        // the same for a turn, which was this
     std::optional<CachedSession::OpenTurn> openTurn = std::nullopt;
@@ -397,7 +399,31 @@ void SessionQueues::advance(const QString &key)
     work->brokenOffAfter = next.brokenOffAfter;
     work->approvedAfter = next.approvedAfter;
     work->isArchived = next.isArchived;
-    findRepositories(work);
+    readPrompts(work);
+}
+
+// What I wrote since the agent called its model last, where only the transcript says so.
+void SessionQueues::readPrompts(const WorkPointer &work)
+{
+    const AgentEvent &read = work->read;
+    const Agent *agent = agentNamed(read.event.agent);
+    const TranscriptFormat *format = agent ? agent->transcript().prompts : nullptr;
+    if (!read.promptInTranscript || !format || read.transcript.isEmpty()) {
+        findRepositories(work);
+        return;
+    }
+    const CachedSession *session = m_cache.find(work->key);
+    const TranscriptPosition from{.offset =
+                                      session ? std::max<qint64>(session->promptsReadTo, 0) : 0};
+    m_aside.run(
+        m_options.transcriptLimit,
+        [path = read.transcript, from, format] {
+            return readTranscript(path, from, TranscriptKind::Session, *format);
+        },
+        [this, work](std::optional<std::optional<TranscriptRead>> found) {
+            work->prompts = std::move(found).value_or(std::nullopt);
+            findRepositories(work);
+        });
 }
 
 // Every tool has a start, and most are over in a moment: what the same one says next says it all.
@@ -556,6 +582,8 @@ void SessionQueues::record(const WorkPointer &work, const std::optional<Found> &
 
     const QString id = work->id.isEmpty() ? event.id : work->id;
     if (session->lastEventId != id) {
+        if (work->prompts)
+            session->takePrompts(read, *work->prompts);
         const bool goesOn = event.type == EventType::TurnStart && session->goesOn(read);
         if (goesOn || (event.type == EventType::TurnStart && session->isInOtherTurn(read))) {
             // The work that it waited for is over, or the skill was typed into other work.
