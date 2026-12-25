@@ -84,12 +84,12 @@ private slots:
     {
         const QString kind = QString::fromLatin1(QTest::currentDataTag());
         QFETCH(const Kind, status);
-        QVERIFY(!isSettled(kind, session(SessionState::Ready, status)));
+        QVERIFY(!isSettled(kind, session(SessionState::Finished, status)));
         // Still there beside the work, or behind a question.
         QVERIFY(!isSettled(kind, session(SessionState::Working, Kind::Working, status)));
         QVERIFY(!isSettled(kind, session(SessionState::NeedsInput, Kind::NeedsYou)));
-        QVERIFY(!isSettled(kind, session(SessionState::Ready))); // not known
-        QVERIFY(isSettled(kind, session(SessionState::Ready, Kind::Merged)));
+        QVERIFY(!isSettled(kind, session(SessionState::Finished))); // not known
+        QVERIFY(isSettled(kind, session(SessionState::Finished, Kind::Merged)));
         QVERIFY(isSettled(kind, session(SessionState::Working, Kind::Working)));
     }
 

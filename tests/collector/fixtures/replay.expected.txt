@@ -4,26 +4,26 @@ Activity
   03-02 09:08:00  cart  state working -> needs_input
   03-02 09:10:00  cart  state needs_input -> working
   03-02 09:13:00  cart  state working -> background, 1 subagents
-  03-02 09:18:00  cart  state background -> ready
+  03-02 09:18:00  cart  state background -> finished
   03-02 09:18:20  cart  summary "Looked at how the shop keeps its state"
   03-02 10:00:00  docs  start (startup)
   03-02 10:01:00  docs  state idle -> working
   03-02 10:35:00  docs  stuck
-  03-02 17:50:00  cart  state ready -> working
+  03-02 17:50:00  cart  state finished -> working
   03-02 18:00:00  cart  state working -> needs_input
   03-02 18:00:20  cart  summary "Cart written, one decision open"
   03-03 08:30:00  cart  state needs_input -> working
   03-03 08:41:00  cart  state working -> background, waits on CI
   03-03 08:41:15  cart  summary "Pull request open, waiting for its checks"
-  03-03 10:41:00  cart  state background -> ready (cap)
-  03-03 12:00:00  cart  state ready -> working
-  03-03 12:02:00  cart  state working -> ready
+  03-03 10:41:00  cart  state background -> finished (cap)
+  03-03 12:00:00  cart  state finished -> working
+  03-03 12:02:00  cart  state working -> finished
   03-03 12:05:00  cart  end (logout)
   03-03 23:30:00  night  start (startup)
   03-03 23:31:00  night  state idle -> working
   03-04 00:25:00  night  stuck
   03-04 00:50:00  night  state working -> working
-  03-04 00:55:00  night  state working -> ready
+  03-04 00:55:00  night  state working -> finished
   03-04 00:55:10  night  summary "Orders migrated, 3 rows by hand"
   03-04 14:00:00  docs  start (resume)
   03-04 14:02:00  docs  state idle -> working
@@ -31,9 +31,9 @@ Activity
   03-04 14:05:00  docs  state error -> working
   03-04 14:10:00  quick  start (startup)
   03-04 14:10:00  quick  state idle -> working
-  03-04 14:12:00  quick  state working -> ready
+  03-04 14:12:00  quick  state working -> finished
   03-04 14:12:00  quick  end (prompt_input_exit)
-  03-04 14:30:00  docs  state working -> ready
+  03-04 14:30:00  docs  state working -> finished
   03-04 14:30:10  docs  summary "Handbook rewritten up to chapter 3"
   03-04 15:00:00  wave  start (startup)
   03-04 15:01:00  wave  state idle -> working
@@ -42,17 +42,17 @@ Activity
   03-04 15:06:15  wave  state working -> background, 1 subagents
   03-04 15:06:30  wave  state background -> needs_input, guessed
   03-04 15:08:00  wave  state needs_input -> background, 1 subagents
-  03-04 15:09:00  wave  state background -> ready
-  03-04 15:10:00  wave  state ready -> working
-  03-04 15:12:00  wave  state working -> ready
+  03-04 15:09:00  wave  state background -> finished
+  03-04 15:10:00  wave  state finished -> working
+  03-04 15:12:00  wave  state working -> finished
   03-05 08:00:00  ghost  summary "Comparing two payment providers"
 
 Sessions
-  wave "draw the waves": ready, stale
+  wave "draw the waves": finished, stale
     worked 5:40, waiting 4:20, idle 1100:00
     2026-03-05: worked 0:00, waiting 0:00, idle 570:00
     2026-03-04: worked 5:40, waiting 4:20, idle 530:00
-  docs "rewrite the handbook": ready, stale
+  docs "rewrite the handbook": finished, stale
     worked 60:00, waiting 2:00, idle 4228:00
     2026-03-05: worked 0:00, waiting 0:00, idle 570:00
     2026-03-04: worked 26:00, waiting 2:00, idle 1412:00
@@ -61,7 +61,7 @@ Sessions
   quick "rename a flag": ended, archived
     worked 2:00, waiting 0:00, idle 0:00
     2026-03-04: worked 2:00, waiting 0:00, idle 0:00
-  night "migrate the orders": ready, stale
+  night "migrate the orders": finished, stale
     worked 59:00, waiting 0:00, idle 1981:00
     2026-03-05: worked 0:00, waiting 0:00, idle 570:00
     2026-03-04: worked 30:00, waiting 0:00, idle 1410:00
@@ -75,7 +75,7 @@ Sessions
 
 Hours
   03-02 09:00: worked 11 min, 0 need input, 0 stuck, 0 ended
-    laptop, example/shop: Looked at how the shop keeps its state (ready)
+    laptop, example/shop: Looked at how the shop keeps its state (finished)
   03-02 10:00: worked 34 min, 0 need input, 1 stuck, 0 ended
   03-02 17:00: worked 10 min, 0 need input, 1 stuck, 0 ended
   03-02 18:00: worked 0 min, 1 need input, 1 stuck, 0 ended
@@ -85,9 +85,9 @@ Hours
   03-03 12:00: worked 2 min, 0 need input, 0 stuck, 1 ended
   03-03 23:00: worked 29 min, 0 need input, 0 stuck, 0 ended
   03-04 00:00: worked 30 min, 0 need input, 0 stuck, 0 ended
-    laptop, example/shop: Orders migrated, 3 rows by hand (ready)
+    laptop, example/shop: Orders migrated, 3 rows by hand (finished)
   03-04 14:00: worked 28 min, 0 need input, 0 stuck, 1 ended
-    desktop, example/handbook: Handbook rewritten up to chapter 3 (ready)
+    desktop, example/handbook: Handbook rewritten up to chapter 3 (finished)
   03-04 15:00: worked 5 min, 0 need input, 0 stuck, 0 ended
   03-05 08:00: worked 0 min, 0 need input, 0 stuck, 0 ended
     laptop, example/shop: Comparing two payment providers (unknown)

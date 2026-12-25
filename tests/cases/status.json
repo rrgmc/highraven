@@ -11,7 +11,7 @@
       "input": {
         "session": {
           "id": "claude:s1",
-          "state": "ready",
+          "state": "finished",
           "status": {"kind": "pr_blocked", "reason": "conflict", "pull": "https://github.com/example/shop/pull/8"}
         }
       },
@@ -20,7 +20,7 @@
     {
       "name": "the collector says ready_to_merge",
       "input": {
-        "session": {"id": "claude:s1", "state": "ready", "status": {"kind": "ready_to_merge", "pull": "https://github.com/example/shop/pull/8"}}
+        "session": {"id": "claude:s1", "state": "finished", "status": {"kind": "ready_to_merge", "pull": "https://github.com/example/shop/pull/8"}}
       },
       "expected": {"status": {"kind": "ready_to_merge", "pull": "https://github.com/example/shop/pull/8"}, "depends_on_me": false}
     },
@@ -29,7 +29,7 @@
       "input": {
         "session": {
           "id": "claude:s1",
-          "state": "ready",
+          "state": "finished",
           "status": {"kind": "your_turn", "reason": "draft", "pull": "https://github.com/example/shop/pull/8"}
         }
       },
@@ -37,12 +37,12 @@
     },
     {
       "name": "the collector says not_landed",
-      "input": {"session": {"id": "claude:s1", "state": "ready", "status": {"kind": "not_landed", "reason": "no_pr", "branch": "cart"}}},
+      "input": {"session": {"id": "claude:s1", "state": "finished", "status": {"kind": "not_landed", "reason": "no_pr", "branch": "cart"}}},
       "expected": {"status": {"kind": "not_landed", "reason": "no_pr", "branch": "cart"}, "depends_on_me": false}
     },
     {
       "name": "the collector says merged",
-      "input": {"session": {"id": "claude:s1", "state": "ready", "status": {"kind": "merged", "pull": "https://github.com/example/shop/pull/8"}}},
+      "input": {"session": {"id": "claude:s1", "state": "finished", "status": {"kind": "merged", "pull": "https://github.com/example/shop/pull/8"}}},
       "expected": {"status": {"kind": "merged", "pull": "https://github.com/example/shop/pull/8"}, "depends_on_me": false}
     },
     {
@@ -50,7 +50,7 @@
       "input": {
         "session": {
           "id": "claude:s1",
-          "state": "ready",
+          "state": "finished",
           "status": {"kind": "waiting", "reason": "queue", "pull": "https://github.com/example/shop/pull/8"}
         }
       },
@@ -63,7 +63,7 @@
     },
     {
       "name": "the collector says idle",
-      "input": {"session": {"id": "claude:s1", "state": "ready", "status": {"kind": "idle"}}},
+      "input": {"session": {"id": "claude:s1", "state": "finished", "status": {"kind": "idle"}}},
       "expected": {"status": {"kind": "idle"}, "depends_on_me": false}
     },
     {
@@ -80,7 +80,7 @@
     {
       "name": "your_turn of an older collector",
       "why": "Until its M19 it said so of every finished turn.",
-      "input": {"session": {"id": "claude:s1", "state": "ready", "status": {"kind": "your_turn"}}},
+      "input": {"session": {"id": "claude:s1", "state": "finished", "status": {"kind": "your_turn"}}},
       "expected": {"status": {"kind": "your_turn"}, "depends_on_me": false}
     },
     {
@@ -88,7 +88,7 @@
       "input": {
         "session": {
           "id": "claude:s1",
-          "state": "ready",
+          "state": "finished",
           "status": {"kind": "waiting", "reason": "moon", "pull": "https://github.com/example/shop/pull/8"}
         }
       },
@@ -99,7 +99,7 @@
       "input": {
         "session": {
           "id": "claude:s1",
-          "state": "ready",
+          "state": "finished",
           "last_prompt_at": "2026-12-18T11:30:00.000Z",
           "repos": [
             {
@@ -170,7 +170,7 @@
     },
     {
       "name": "stale alone does not depend on me",
-      "input": {"session": {"id": "claude:s1", "state": "ready", "stale": true, "status": {"kind": "idle"}}},
+      "input": {"session": {"id": "claude:s1", "state": "finished", "stale": true, "status": {"kind": "idle"}}},
       "expected": {"status": {"kind": "idle"}, "depends_on_me": false}
     },
     {
@@ -194,7 +194,7 @@
       "input": {
         "session": {
           "id": "claude:s1",
-          "state": "ready",
+          "state": "finished",
           "status": {"kind": "idle"},
           "status_after_work": {"kind": "ready_to_merge", "pull": "https://github.com/example/shop/pull/8"}
         }
@@ -318,8 +318,8 @@
       "expected": {"status": {"kind": "working"}, "depends_on_me": false}
     },
     {
-      "name": "without a status: ready",
-      "input": {"session": {"id": "claude:s1", "state": "ready"}},
+      "name": "without a status: finished",
+      "input": {"session": {"id": "claude:s1", "state": "finished"}},
       "expected": {"status": {"kind": "idle"}, "depends_on_me": false}
     },
     {
@@ -458,7 +458,7 @@
       "input": {
         "session": {
           "id": "claude:s1",
-          "state": "ready",
+          "state": "finished",
           "last_prompt_at": "2026-12-18T11:30:00.000Z",
           "repos": [
             {
@@ -495,7 +495,7 @@
       "input": {
         "session": {
           "id": "claude:s1",
-          "state": "ready",
+          "state": "finished",
           "last_prompt_at": "2026-12-18T11:30:00.000Z",
           "repos": [
             {
@@ -533,7 +533,7 @@
       "input": {
         "session": {
           "id": "claude:s1",
-          "state": "ready",
+          "state": "finished",
           "last_prompt_at": "2026-12-18T11:30:00.000Z",
           "repos": [
             {
@@ -573,7 +573,7 @@
       "input": {
         "session": {
           "id": "claude:s1",
-          "state": "ready",
+          "state": "finished",
           "last_prompt_at": "2026-12-18T11:30:00.000Z",
           "repos": [
             {
@@ -610,7 +610,7 @@
       "input": {
         "session": {
           "id": "claude:s1",
-          "state": "ready",
+          "state": "finished",
           "last_prompt_at": "2026-12-18T11:30:00.000Z",
           "repos": [
             {
@@ -651,7 +651,7 @@
       "input": {
         "session": {
           "id": "claude:s1",
-          "state": "ready",
+          "state": "finished",
           "last_prompt_at": "2026-12-18T11:30:00.000Z",
           "repos": [
             {
@@ -689,7 +689,7 @@
       "input": {
         "session": {
           "id": "claude:s1",
-          "state": "ready",
+          "state": "finished",
           "last_prompt_at": "2026-12-18T11:30:00.000Z",
           "repos": [
             {
@@ -727,7 +727,7 @@
       "input": {
         "session": {
           "id": "claude:s1",
-          "state": "ready",
+          "state": "finished",
           "last_prompt_at": "2026-12-18T11:30:00.000Z",
           "repos": [
             {
@@ -764,7 +764,7 @@
       "input": {
         "session": {
           "id": "claude:s1",
-          "state": "ready",
+          "state": "finished",
           "last_prompt_at": "2026-12-18T11:30:00.000Z",
           "repos": [
             {
@@ -802,7 +802,7 @@
       "input": {
         "session": {
           "id": "claude:s1",
-          "state": "ready",
+          "state": "finished",
           "last_prompt_at": "2026-12-18T11:30:00.000Z",
           "repos": [
             {
@@ -839,7 +839,7 @@
       "input": {
         "session": {
           "id": "claude:s1",
-          "state": "ready",
+          "state": "finished",
           "last_prompt_at": "2026-12-18T11:30:00.000Z",
           "repos": [
             {
@@ -875,7 +875,7 @@
       "input": {
         "session": {
           "id": "claude:s1",
-          "state": "ready",
+          "state": "finished",
           "last_prompt_at": "2026-12-18T11:30:00.000Z",
           "repos": [
             {
@@ -913,7 +913,7 @@
       "input": {
         "session": {
           "id": "claude:s1",
-          "state": "ready",
+          "state": "finished",
           "last_prompt_at": "2026-12-18T11:30:00.000Z",
           "repos": [
             {
@@ -951,7 +951,7 @@
       "input": {
         "session": {
           "id": "claude:s1",
-          "state": "ready",
+          "state": "finished",
           "last_prompt_at": "2026-12-18T11:30:00.000Z",
           "repos": [
             {
@@ -980,7 +980,7 @@
       "input": {
         "session": {
           "id": "claude:s1",
-          "state": "ready",
+          "state": "finished",
           "last_prompt_at": "2026-12-18T11:30:00.000Z",
           "repos": [
             {
@@ -1018,7 +1018,7 @@
       "input": {
         "session": {
           "id": "claude:s1",
-          "state": "ready",
+          "state": "finished",
           "last_prompt_at": "2026-12-18T11:30:00.000Z",
           "repos": [
             {
@@ -1058,7 +1058,7 @@
       "input": {
         "session": {
           "id": "claude:s1",
-          "state": "ready",
+          "state": "finished",
           "last_prompt_at": "2026-12-18T11:30:00.000Z",
           "repos": [
             {
@@ -1097,7 +1097,7 @@
       "input": {
         "session": {
           "id": "claude:s1",
-          "state": "ready",
+          "state": "finished",
           "last_prompt_at": "2026-12-18T11:30:00.000Z",
           "repos": [
             {
@@ -1149,7 +1149,7 @@
       "input": {
         "session": {
           "id": "claude:s1",
-          "state": "ready",
+          "state": "finished",
           "last_prompt_at": "2026-12-18T11:30:00.000Z",
           "repos": [
             {
@@ -1194,7 +1194,7 @@
       "input": {
         "session": {
           "id": "claude:s1",
-          "state": "ready",
+          "state": "finished",
           "last_prompt_at": "2026-12-18T11:30:00.000Z",
           "repos": [
             {
@@ -1238,7 +1238,7 @@
       "input": {
         "session": {
           "id": "claude:s1",
-          "state": "ready",
+          "state": "finished",
           "last_prompt_at": "2026-12-18T11:30:00.000Z",
           "repos": [
             {
@@ -1282,7 +1282,7 @@
       "input": {
         "session": {
           "id": "claude:s1",
-          "state": "ready",
+          "state": "finished",
           "last_prompt_at": "2026-12-18T11:30:00.000Z",
           "repos": [
             {
@@ -1326,7 +1326,7 @@
       "input": {
         "session": {
           "id": "claude:s1",
-          "state": "ready",
+          "state": "finished",
           "last_prompt_at": "2026-12-18T11:30:00.000Z",
           "repos": [
             {
@@ -1363,7 +1363,7 @@
       "input": {
         "session": {
           "id": "claude:s1",
-          "state": "ready",
+          "state": "finished",
           "last_prompt_at": "2026-12-18T11:30:00.000Z",
           "repos": [
             {
@@ -1401,7 +1401,7 @@
       "input": {
         "session": {
           "id": "claude:s1",
-          "state": "ready",
+          "state": "finished",
           "last_prompt_at": "2026-12-18T11:30:00.000Z",
           "repos": [
             {
@@ -1439,7 +1439,7 @@
       "input": {
         "session": {
           "id": "claude:s1",
-          "state": "ready",
+          "state": "finished",
           "last_prompt_at": "2026-12-18T11:30:00.000Z",
           "repos": [
             {
@@ -1462,7 +1462,7 @@
       "input": {
         "session": {
           "id": "claude:s1",
-          "state": "ready",
+          "state": "finished",
           "last_prompt_at": "2026-12-18T11:30:00.000Z",
           "repos": [
             {
@@ -1485,7 +1485,7 @@
       "input": {
         "session": {
           "id": "claude:s1",
-          "state": "ready",
+          "state": "finished",
           "last_prompt_at": "2026-12-18T11:30:00.000Z",
           "repos": [
             {
@@ -1508,7 +1508,7 @@
       "input": {
         "session": {
           "id": "claude:s1",
-          "state": "ready",
+          "state": "finished",
           "last_prompt_at": "2026-12-18T11:30:00.000Z",
           "repos": [
             {
@@ -1531,7 +1531,7 @@
       "input": {
         "session": {
           "id": "claude:s1",
-          "state": "ready",
+          "state": "finished",
           "last_prompt_at": "2026-12-18T11:30:00.000Z",
           "repos": [
             {
@@ -1554,7 +1554,7 @@
       "input": {
         "session": {
           "id": "claude:s1",
-          "state": "ready",
+          "state": "finished",
           "last_prompt_at": "2026-12-18T11:30:00.000Z",
           "repos": [
             {
@@ -1577,7 +1577,7 @@
       "input": {
         "session": {
           "id": "claude:s1",
-          "state": "ready",
+          "state": "finished",
           "last_prompt_at": "2026-12-18T11:30:00.000Z",
           "repos": [
             {
@@ -1600,7 +1600,7 @@
       "input": {
         "session": {
           "id": "claude:s1",
-          "state": "ready",
+          "state": "finished",
           "last_prompt_at": "2026-12-18T11:30:00.000Z",
           "repos": [
             {"dir": "other", "repo": "github.com/example/shop", "branch": "main", "head_sha": "a1", "touched_at": "2026-12-18T11:30:00.000Z"},
@@ -1623,7 +1623,7 @@
       "input": {
         "session": {
           "id": "claude:s1",
-          "state": "ready",
+          "state": "finished",
           "last_prompt_at": "2026-12-18T11:30:00.000Z",
           "repos": [
             {"dir": "other", "repo": "github.com/example/shop", "branch": "main", "head_sha": "a1", "touched_at": "2026-12-18T11:30:00.000Z"},
@@ -1647,7 +1647,7 @@
       "input": {
         "session": {
           "id": "claude:s1",
-          "state": "ready",
+          "state": "finished",
           "last_prompt_at": "2026-12-18T11:30:00.000Z",
           "repos": [
             {"dir": "other", "repo": "github.com/example/shop", "branch": "main", "head_sha": "a1", "touched_at": "2026-12-18T11:30:00.000Z"},
@@ -1670,7 +1670,7 @@
       "input": {
         "session": {
           "id": "claude:s1",
-          "state": "ready",
+          "state": "finished",
           "last_prompt_at": "2026-12-18T11:30:00.000Z",
           "repos": [
             {"dir": "other", "repo": "github.com/example/shop", "branch": "main", "head_sha": "a1", "touched_at": "2026-12-18T11:30:00.000Z"},
@@ -1693,7 +1693,7 @@
       "input": {
         "session": {
           "id": "claude:s1",
-          "state": "ready",
+          "state": "finished",
           "last_prompt_at": "2026-12-18T11:30:00.000Z",
           "repos": [
             {

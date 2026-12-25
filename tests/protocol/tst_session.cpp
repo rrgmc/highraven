@@ -295,8 +295,8 @@ void SessionTest::filters_data()
     QTest::addColumn<bool>("matches");
     QTest::newRow("nothing said") << QByteArray("{}") << true;
     QTest::newRow("one of the states")
-        << QByteArray(R"({"state":{"include":["ready","working"]}})") << true;
-    QTest::newRow("another state") << QByteArray(R"({"state":{"include":["ready"]}})") << false;
+        << QByteArray(R"({"state":{"include":["finished","working"]}})") << true;
+    QTest::newRow("another state") << QByteArray(R"({"state":{"include":["finished"]}})") << false;
     QTest::newRow("excluded wins")
         << QByteArray(R"({"project":{"include":["example/shop"],"exclude":["example/shop"]}})")
         << false;
@@ -363,18 +363,18 @@ void SessionTest::narrowsAFilter()
     QTEST(a.narrowedBy(b).matches(session, session.state), "matches");
     QTEST(b.narrowedBy(a).matches(session, session.state), "matches");
 
-    // Idle and ready are one state, and the shorter age counts.
+    // Idle and finished are one state, and the shorter age counts.
     SessionFilter idle;
     idle.state.include = {u"idle"_s};
     idle.maxAge = 60s;
-    SessionFilter ready;
-    ready.state.include = {u"ready"_s};
-    QVERIFY(idle.narrowedBy(ready).matches(session, SessionState::Ready));
-    QVERIFY(ready.narrowedBy(idle).matches(session, SessionState::Idle));
-    QCOMPARE(ready.narrowedBy(idle).maxAge, 60s);
-    ready.maxAge = 90s;
-    QCOMPARE(ready.narrowedBy(idle).maxAge, 60s);
-    QCOMPARE(idle.narrowedBy(ready).maxAge, 60s);
+    SessionFilter finished;
+    finished.state.include = {u"finished"_s};
+    QVERIFY(idle.narrowedBy(finished).matches(session, SessionState::Finished));
+    QVERIFY(finished.narrowedBy(idle).matches(session, SessionState::Idle));
+    QCOMPARE(finished.narrowedBy(idle).maxAge, 60s);
+    finished.maxAge = 90s;
+    QCOMPARE(finished.narrowedBy(idle).maxAge, 60s);
+    QCOMPARE(idle.narrowedBy(finished).maxAge, 60s);
 }
 
 QTEST_GUILESS_MAIN(SessionTest)

@@ -16,7 +16,7 @@ enum class SessionState(override val wire: String) : Named {
     NeedsInput("needs_input"),
 
     /** The turn ended with nothing more to say. */
-    Ready("ready"),
+    Finished("finished"),
 
     /** The turn ended, and work goes on. */
     Background("background"),
@@ -28,7 +28,7 @@ enum class SessionState(override val wire: String) : Named {
     ;
 
     /** As it reads to me: a finished turn asked nothing, so it is idle too. */
-    val asSeen: SessionState get() = if (this == Ready) Idle else this
+    val asSeen: SessionState get() = if (this == Finished) Idle else this
 }
 
 enum class TitleSource(override val wire: String) : Named { None(""), Prompt("prompt"), Custom("custom") }
@@ -415,7 +415,7 @@ data class Session(
                 }
             SessionState.NeedsInput, SessionState.Error -> times.copy(waiting = times.waiting + since)
             // A finished turn asked nothing.
-            SessionState.Ready, SessionState.Idle, SessionState.Unknown -> times.copy(idle = times.idle + since)
+            SessionState.Finished, SessionState.Idle, SessionState.Unknown -> times.copy(idle = times.idle + since)
             SessionState.Ended -> times
         }
     }

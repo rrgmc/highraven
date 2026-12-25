@@ -118,6 +118,7 @@ struct SessionQueues::Work {
     std::optional<ProcessIdentity> gone = std::nullopt; // an end that the agent did not say
     QString brokenOffAfter = {};                        // the same for a turn, which was this
     std::optional<CachedSession::OpenTurn> openTurn = std::nullopt;
+    QString approvedAfter = {}; // the event whose approval was given
 };
 
 // What the files say of the repositories that an event touches, and of those known before.
@@ -223,6 +224,23 @@ void SessionQueues::breakOffTurn(const QString &key, const QString &lastEventId,
     advance(key);
 }
 
+void SessionQueues::approvalGiven(const QString &key, const QString &lastEventId,
+                                  const QString &subagentId, const QDateTime &at)
+{
+    const CachedSession *session = m_cache.find(key);
+    if (!session)
+        return;
+    AgentEvent read;
+    read.event.type = EventType::ToolEnd;
+    read.event.agent = session->agent;
+    read.event.sessionId = session->id;
+    read.event.subagentId = subagentId;
+    read.event.time = toTime(at);
+    m_queues[key].waiting.append(
+        {{}, std::move(read), m_clock.elapsed(), std::nullopt, {}, lastEventId});
+    advance(key);
+}
+
 bool SessionQueues::isIdle() const
 {
     return count() == 0;
@@ -280,6 +298,7 @@ void SessionQueues::advance(const QString &key)
     work->read = std::move(next.read);
     work->gone = next.gone;
     work->brokenOffAfter = next.brokenOffAfter;
+    work->approvedAfter = next.approvedAfter;
     findRepositories(work);
 }
 
@@ -396,9 +415,13 @@ void SessionQueues::record(const WorkPointer &work, const std::optional<Found> &
         }
         work->openTurn = m_cache.find(work->key)->openTurn;
     }
+    if (!work->approvedAfter.isEmpty() && !fillInApproval(read, work->approvedAfter)) {
+        end(work, true);
+        return;
+    }
     const bool isCommand =
         event.type == EventType::Summary || event.type == EventType::PullRequestLink;
-    addAccount(read, !isCommand && work->brokenOffAfter.isEmpty());
+    addAccount(read, !isCommand && work->brokenOffAfter.isEmpty() && work->approvedAfter.isEmpty());
 
     if (event.type == EventType::SessionEnd) {
         if (isAlreadyEnded(read)) {
@@ -664,6 +687,32 @@ bool SessionQueues::fillInBreak(AgentEvent &read, const QString &after) const
     event.time = std::max(event.time, session->newest);
     read.configFolder = session->configFolder;
     read.transcript = session->openTurn->transcript;
+    read.model = session->model;
+    return true;
+}
+
+// The same for the sign that the session works again. No tool has ended, but the protocol has no
+// other word for it.
+bool SessionQueues::fillInApproval(AgentEvent &read, const QString &after) const
+{
+    Event &event = read.event;
+    const CachedSession *session = m_cache.find(event.sessionKey());
+    if (!session || session->lastEventId != after)
+        return false;
+    const QString what = event.sessionKey() + u'\n' + after;
+    event.id =
+        QString::fromLatin1(
+            QCryptographicHash::hash(what.toUtf8(), QCryptographicHash::Sha256).toHex().first(32)) +
+        u"-approved"_s;
+    event.origin = EventOrigin::Protocol;
+    event.confidence = Confidence::Announced;
+    event.accountId = session->accountId;
+    event.accountPlace = session->accountPlace;
+    event.cwd = session->folder;
+    event.time = std::max(event.time, session->newest);
+    read.configFolder = session->configFolder;
+    if (session->openTurn)
+        read.transcript = session->openTurn->transcript;
     read.model = session->model;
     return true;
 }

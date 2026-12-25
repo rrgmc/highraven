@@ -78,6 +78,11 @@ public:
     // did not say. Nothing happens when the session has gone on since.
     void breakOffTurn(const QString &key, const QString &lastEventId, const QDateTime &at);
 
+    // I approved the tool that the session waited for after the event `lastEventId`, seen at `at`,
+    // so it works again, or its subagent does. Nothing happens when the session has gone on since.
+    void approvalGiven(const QString &key, const QString &lastEventId, const QString &subagentId,
+                       const QDateTime &at);
+
     // What could not be read of what the agents write.
     const FormatWatch &formats() const { return m_formats; }
     // The same of what was asked beside the events.
@@ -104,6 +109,7 @@ private:
         qint64 arrived = 0;                                 // m_clock's time
         std::optional<ProcessIdentity> gone = std::nullopt; // from endSession()
         QString brokenOffAfter = {};                        // from breakOffTurn()
+        QString approvedAfter = {};                         // from approvalGiven()
     };
     // How a session ended, for what still comes from it.
     struct End {
@@ -138,6 +144,7 @@ private:
                             bool wasInTerminal);
     bool fillInEnd(Event &event, const ProcessIdentity &gone) const;
     bool fillInBreak(AgentEvent &read, const QString &after) const;
+    bool fillInApproval(AgentEvent &read, const QString &after) const;
     void forget(const QString &key);
     static bool saysNothingOfAWait(const AgentEvent &read, CachedSession &session, bool hasGoneOn);
     bool goesOut(AgentEvent &read, CachedSession &session, bool hasGoneOn);

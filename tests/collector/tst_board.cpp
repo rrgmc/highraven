@@ -123,7 +123,7 @@ void BoardTest::aKnownEventMakesNoSession()
     board->apply({again, t.turn(kNoon + 1s)});
     QCOMPARE(board->session(t.key()).state, State::Working);
     board->apply({t.turnEnd(kNoon + 2s)});
-    QCOMPARE(board->session(t.key()).state, State::Ready);
+    QCOMPARE(board->session(t.key()).state, State::Finished);
     const QByteArray before = everything(board);
     board.reopen();
     QCOMPARE(everything(board), before);
@@ -170,7 +170,7 @@ void BoardTest::theFirstMachineGetsAnOldSession()
     QVERIFY(refused.first().contains(u"\"laptop\""_s));
     board.reopen();
     QCOMPARE(board->apply({s.turn(kNoon + 3s)}, desktop).size(), 1);
-    QCOMPARE(board->session(s.key()).state, State::Ready);
+    QCOMPARE(board->session(s.key()).state, State::Finished);
     // The collector's own end of a wait takes no session.
     board->apply({s.turnEnd(kNoon + 4s, u"https://github.com/example/shop/pull/1"_s)}, laptop);
     board->endCiWait(s.key(), {}, u"merged"_s);
@@ -215,7 +215,7 @@ void BoardTest::keepsTheOrderOfAClockAhead()
     board->apply({s.end(kNoon + 24h), s.start(kNoon + 25h), s.turn(kNoon + 26h)});
     QCOMPARE(board->session(s.key()).state, State::Working);
     board->apply({s.turnEnd(kNoon + 27h)});
-    QCOMPARE(board->session(s.key()).state, State::Ready);
+    QCOMPARE(board->session(s.key()).state, State::Finished);
     board->apply({s.turn(kNoon + 28h)});
     QCOMPARE(board->session(s.key()).state, State::Working);
     QCOMPARE(board->session(s.key()).lastEventAt, kNoon + 4ms);
@@ -498,14 +498,14 @@ void BoardTest::endsAWaitOnCi()
     board->endCiWait(s.key(), u"https://github.com/example/shop/pull/3"_s, u"merged"_s);
     QCOMPARE(board->session(s.key()).state, State::Background);
     board->endCiWait(s.key(), pull, u"merged"_s);
-    QCOMPARE(board->session(s.key()).state, State::Ready);
+    QCOMPARE(board->session(s.key()).state, State::Finished);
     QCOMPARE(board->activity({}, 1).entries.first().detail, u"merged"_s);
     const qint64 count = board.store().eventCount();
     board->endCiWait(s.key(), pull, u"merged"_s);
     QCOMPARE(board.store().eventCount(), count);
     // It is in the log, so a late event does not bring the wait back.
     board->apply({s.tool(kNoon + 30s)});
-    QCOMPARE(board->session(s.key()).state, State::Ready);
+    QCOMPARE(board->session(s.key()).state, State::Finished);
 }
 
 void BoardTest::pagesTheActivity()
@@ -658,7 +658,7 @@ void BoardTest::digestsAnHour()
     QCOMPARE(noon.lines.at(1).summary, u"Asking"_s);
     QCOMPARE(noon.lines.at(1).state, State::NeedsInput);
     QCOMPARE(noon.lines.at(2).summary, u"New"_s);
-    QCOMPARE(noon.lines.at(2).state, State::Ready);
+    QCOMPARE(noon.lines.at(2).state, State::Finished);
     QCOMPARE(noon.needsInput, 1);
     QCOMPARE(noon.stuck, 1); // d, since 12:50
     QCOMPARE(noon.ended, 1);

@@ -57,7 +57,7 @@ private slots:
         QVERIFY(symbols()[0].toolTip.startsWith("PR blocked\n#7 has a conflict."));
 
         // Once it is the status, both show, and the state is the round one.
-        session.state = SessionState::Ready;
+        session.state = SessionState::Finished;
         session.status = *session.statusAfterWork;
         session.statusAfterWork.reset();
         QCOMPARE(labels(), QStringList{"Idle"});
@@ -66,7 +66,7 @@ private slots:
         QCOMPARE(labels(), QStringList());
         QCOMPARE(symbols().size(), size_t(2));
         QCOMPARE(symbols()[0].symbol, Symbol::Circle);
-        QCOMPARE(symbols()[0].colour, colourOf(SessionState::Ready));
+        QCOMPARE(symbols()[0].colour, colourOf(SessionState::Finished));
         QCOMPARE(symbols()[1].symbol, Symbol::Square);
         QCOMPARE(symbols()[1].colour, colourOf(Kind::PullBlocked));
         QVERIFY(symbols()[1].toolTip.startsWith("PR blocked"));
@@ -78,12 +78,40 @@ private slots:
         QVERIFY(symbols()[0].toolTip.startsWith("Idle"));
     }
 
+    // One that needs me is in words too beside a trouble that is, which would else read as its
+    // status. Alone, its circle is enough.
+    void needsMeInWords()
+    {
+        start({{"group", QJsonArray()}});
+        session = live->data().find(two->key())->session;
+        session.state = SessionState::NeedsInput;
+        session.status = {Kind::NeedsYou, Reason::None, {}, {}};
+        useLook(live->data(), {.state = Mark::Symbol});
+        QCOMPARE(order(), QStringList{"circle"});
+        session.statusAfterWork = SessionStatus{
+            Kind::PullBlocked, Reason::Conflict, "https://github.com/example/shop/pull/7", {}};
+        QCOMPARE(order(), (QStringList{"circle", "Needs input", "PR blocked"}));
+        QCOMPARE(order(500), (QStringList{"circle", "square"})); // narrow: no trouble in words
+        QCOMPARE(symbols()[0].colour, colourOf(SessionState::NeedsInput));
+        session.state = SessionState::Error;
+        QCOMPARE(order(), (QStringList{"circle", "Error", "PR blocked"}));
+
+        // Not where the status is a symbol or hidden, nor twice where the state is in words.
+        session.state = SessionState::NeedsInput;
+        useLook(live->data(), {.state = Mark::Symbol, .status = Mark::Symbol});
+        QCOMPARE(order(), (QStringList{"circle", "square"}));
+        useLook(live->data(), {.state = Mark::Symbol, .status = Mark::Hidden});
+        QCOMPARE(order(), QStringList{"circle"});
+        useLook(live->data(), {});
+        QCOMPARE(order(), (QStringList{"Needs input", "PR blocked"}));
+    }
+
     // Either can be hidden. The status is then in the place of a state that says the same.
     void hidden()
     {
         start({{"group", QJsonArray()}});
         session = live->data().find(two->key())->session;
-        session.state = SessionState::Ready;
+        session.state = SessionState::Finished;
         session.status = {Kind::PullBlocked, Reason::Conflict, {}, {}};
         useLook(live->data(), {.state = Mark::Hidden});
         QCOMPARE(order(), QStringList{"PR blocked"});
@@ -119,7 +147,7 @@ private slots:
     {
         start({{"group", QJsonArray()}});
         session = live->data().find(two->key())->session;
-        session.state = SessionState::Ready;
+        session.state = SessionState::Finished;
         session.status = {Kind::PullBlocked, Reason::Conflict, {}, {}};
         QCOMPARE(order(), (QStringList{"PR blocked", "Idle"}));
         useLook(live->data(), {.state = Mark::Symbol});
@@ -149,7 +177,7 @@ private slots:
     {
         start({{"group", QJsonArray()}});
         session = live->data().find(two->key())->session;
-        session.state = SessionState::Ready;
+        session.state = SessionState::Finished;
         session.status = {Kind::PullBlocked, Reason::Conflict, {}, {}};
         SessionLayoutSet set;
         const QString calm = set.add("Calm", {.status = Mark::Symbol});
@@ -198,10 +226,17 @@ private slots:
         session.status = {Kind::NeedsYou, Reason::None, {}, {}};
         session.stateConfidence = Confidence::Inferred;
         useLook(live->data(), {.state = Mark::Symbol});
+        const auto checkCircle = [this] {
+            QCOMPARE(symbols()[0].symbol, Symbol::Circle);
+            QVERIFY(symbols()[0].isGuess && symbols()[0].isOutline);
+            QVERIFY(symbols()[0].toolTip.startsWith("May need you"));
+        };
         QCOMPARE(labels(), QStringList());
-        QCOMPARE(symbols()[0].symbol, Symbol::Circle);
-        QVERIFY(symbols()[0].isGuess && symbols()[0].isOutline);
-        QVERIFY(symbols()[0].toolTip.startsWith("May need you"));
+        checkCircle();
+        session.statusAfterWork = SessionStatus{
+            Kind::PullBlocked, Reason::Conflict, "https://github.com/example/shop/pull/7", {}};
+        QCOMPARE(labels(), (QStringList{"May need you", "PR blocked"}));
+        checkCircle();
     }
 
     // In a narrow list they are symbols anyway, and keep their shapes.
@@ -209,7 +244,7 @@ private slots:
     {
         start({{"group", QJsonArray()}});
         session = live->data().find(two->key())->session;
-        session.state = SessionState::Ready;
+        session.state = SessionState::Finished;
         session.status = {Kind::Merged, Reason::None, {}, {}};
         QCOMPARE(labels(500), QStringList{"Merged"});
         QCOMPARE(symbols(500)[0].symbol, Symbol::Circle);
@@ -423,7 +458,8 @@ private:
     // Of the state and the statuses, not of a pull request or a category.
     QStringList labels(int width = 1400)
     {
-        static const QStringList known{"Working", "Idle", "PR blocked", "Merged", "May need you"};
+        static const QStringList known{"Working",      "Idle",        "PR blocked", "Merged",
+                                       "May need you", "Needs input", "Error"};
         QStringList shown;
         for (const RowPart &part : partsAt(width, RowPart::Kind::Badge)) {
             if (known.contains(part.text))

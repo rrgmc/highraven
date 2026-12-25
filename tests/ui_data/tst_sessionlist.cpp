@@ -65,8 +65,8 @@ private slots:
         put(madeSession("a", SessionState::Working, "zoo"));
         put(madeSession("b", SessionState::Working, "Apple"));
         put(madeSession("c", SessionState::NeedsInput, "melon", "desktop"));
-        put(madeSession("d", SessionState::Ready, "melon"));
-        put(madeSession("e", SessionState::Ready, ""));
+        put(madeSession("d", SessionState::Finished, "melon"));
+        put(madeSession("e", SessionState::Finished, ""));
         show({});
         QCOMPARE(linesOf(*model), (QStringList{"[melon 2]", " c", " d", "[Apple 1]", " b",
                                                "[zoo 1]", " a", "[(no project) 1]", " e"}));
@@ -79,10 +79,10 @@ private slots:
     {
         using enum SessionState;
         // In a group the newest goes first, and a tie goes by id. They all have one time, so
-        // that "idle" and "ready", both Idle since M19, do not go by when each was made.
+        // that "idle" and "finished", both Idle since M19, do not go by when each was made.
         const Time at = currentTime() - 5min;
         for (const SessionState state :
-             {Ended, Idle, Unknown, Ready, Background, Working, Error, NeedsInput}) {
+             {Ended, Idle, Unknown, Finished, Background, Working, Error, NeedsInput}) {
             Session session = madeSession(toText(state), state);
             session.lastEventAt = session.stateSince = at;
             put(session);
@@ -91,8 +91,8 @@ private slots:
         QCOMPARE(
             linesOf(*model),
             (QStringList{"[Needs input 1]", " needs_input", "[Error 1]", " error", "[Working 1]",
-                         " working", "[Background 1]", " background", "[Idle 2]", " idle", " ready",
-                         "[Ended 1]", " ended", "[Unknown 1]", " unknown"}));
+                         " working", "[Background 1]", " background", "[Idle 2]", " finished",
+                         " idle", "[Ended 1]", " ended", "[Unknown 1]", " unknown"}));
     }
 
     // A finished turn asked nothing: it reads "Idle", as one with no prompt yet (M19).
@@ -104,7 +104,7 @@ private slots:
             session.status = statusOf(session);
             put(session);
         };
-        putWithStatus("finished", SessionState::Ready);
+        putWithStatus("finished", SessionState::Finished);
         putWithStatus("opened", SessionState::Idle);
         putWithStatus("working", SessionState::Working);
         putWithStatus("asks", SessionState::NeedsInput);
@@ -123,7 +123,7 @@ private slots:
         show(settings);
         QCOMPARE(linesOf(*model), (QStringList{"asks", "working"}));
         // A filter saved before, with the state of a finished turn, takes both too.
-        settings.filter.state = {{u"ready"_s}, {}};
+        settings.filter.state = {{u"finished"_s}, {}};
         show(settings);
         QCOMPARE(linesOf(*model), (QStringList{"finished", "opened"}));
         settings.filter.state = {};
@@ -141,7 +141,7 @@ private slots:
         for (const SessionStatus::Kind kind :
              {Unknown, Ended, Idle, Working, Waiting, Merged, NotLanded, YourTurn, ReadyToMerge,
               PullBlocked, NeedsYou}) {
-            Session session = madeSession(toText(kind), SessionState::Ready);
+            Session session = madeSession(toText(kind), SessionState::Finished);
             session.status.kind = kind;
             put(session);
         }
@@ -177,10 +177,10 @@ private slots:
         working.status = {Kind::Working, Reason::None, {}, {}};
         working.statusAfterWork = SessionStatus{Kind::PullBlocked, Reason::Conflict, url, {}};
         put(working);
-        Session left = madeSession("left", SessionState::Ready);
+        Session left = madeSession("left", SessionState::Finished);
         left.status = {Kind::PullBlocked, Reason::Conflict, url, {}};
         put(left);
-        Session idle = madeSession("idle", SessionState::Ready);
+        Session idle = madeSession("idle", SessionState::Finished);
         idle.status = {Kind::Idle, Reason::None, {}, {}};
         idle.statusAfterWork = SessionStatus{Kind::ReadyToMerge, Reason::None, url, {}};
         put(idle);
@@ -261,7 +261,7 @@ private slots:
         Session meanwhile = data->find("meanwhile")->session;
         meanwhile.needs.emplace().canWait = true;
         put(meanwhile);
-        add("new", SessionState::Ready, "Charlie", 30min, 2min);
+        add("new", SessionState::Finished, "Charlie", 30min, 2min);
         add("ended", SessionState::Ended, "bravo", 40min, 1min);
         SessionListSettings settings = groupedBy({});
         settings.needsInputFirst = needsInputFirst;
@@ -321,7 +321,7 @@ private slots:
         shop.pulls = {PullLink{
             u"https://github.com/example/shop/pull/123"_s, u"github.com/example/shop"_s, 123, {}}};
         put(shop);
-        Session site = madeSession("site", SessionState::Ready, "site");
+        Session site = madeSession("site", SessionState::Finished, "site");
         site.title = u"Write the docs"_s;
         Repo repo;
         repo.repo = u"gitlab.com/example/site"_s;
@@ -382,7 +382,7 @@ private slots:
         put(madeSession("a", SessionState::Working, "shop"));
         put(madeSession("b", SessionState::Working, "site"));
         put(madeSession("c", SessionState::Ended, "shop"));
-        Session old = madeSession("d", SessionState::Ready, "shop");
+        Session old = madeSession("d", SessionState::Finished, "shop");
         old.lastEventAt = currentTime() - 3h;
         put(old);
 

@@ -439,8 +439,8 @@ Session withForge(Session session, Time now)
 QList<Session> many(int count, Time now)
 {
     using enum SessionState;
-    constexpr SessionState states[] = {Working, Ready,   NeedsInput, Background,
-                                       Idle,    Working, Error,      Ended};
+    constexpr SessionState states[] = {Working, Finished, NeedsInput, Background,
+                                       Idle,    Working,  Error,      Ended};
     QList<Session> sessions;
     for (int i = 0; i < count; ++i) {
         Session session;

@@ -43,7 +43,7 @@ private const val SESSIONS = """
          {"url": "https://github.com/example/site/pull/18", "number": 18, "state": "open", "draft": true,
           "checks": {"state": "success", "total": 8, "passed": 8}}]}]},
       {"id": "preview:branches", "agent": "claude", "machine": "mini", "account": "work", "project": "shop",
-       "title": "Read the new tax rates", "state": "ready", "state_since": "2026-12-01T11:34:00Z",
+       "title": "Read the new tax rates", "state": "finished", "state_since": "2026-12-01T11:34:00Z",
        "status": {"kind": "pr_blocked", "reason": "conflict", "pull": "https://github.com/example/shop-cart/pull/41"},
        "last_event_at": "2026-12-01T11:34:00Z",
        "summary": "All seven repositories have the new rates now.", "summary_at": "2026-12-01T11:34:00Z",

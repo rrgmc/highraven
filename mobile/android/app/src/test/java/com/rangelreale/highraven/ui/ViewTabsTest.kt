@@ -495,7 +495,7 @@ class ViewTabsTest {
 
     @Test
     fun theArchivedOnesShowWhereTheyAreAskedFor() {
-        val old = Session.fromJson(checkNotNull(jsonObjectOf("""{"id": "old", "title": "Long ago", "state": "ready", "archived": true}""")))
+        val old = Session.fromJson(checkNotNull(jsonObjectOf("""{"id": "old", "title": "Long ago", "state": "finished", "archived": true}""")))
         views = Views(listOf(flat("a", "All", SessionListSettings(group = emptyList(), archived = true)), flat("b", "Open")))
         show()
         compose.onNodeWithText("The hidden sessions are not loaded yet.").assertIsDisplayed()

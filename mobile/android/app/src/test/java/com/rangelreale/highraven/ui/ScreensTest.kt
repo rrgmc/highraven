@@ -129,7 +129,7 @@ class ScreensTest {
     @Test
     fun nowIsWithoutWhatIsOver() {
         fun one(id: String, title: String, kind: String) =
-            session("""{"id": "$id", "title": "$title", "state": "ready", "status": {"kind": "$kind"}}""")
+            session("""{"id": "$id", "title": "$title", "state": "finished", "status": {"kind": "$kind"}}""")
         board = having(one("a", "One", "ready_to_merge"), one("b", "Two", "merged"), one("c", "Three", "ended"))
         showShell()
         text("One").assertIsDisplayed()
@@ -331,12 +331,12 @@ class ScreensTest {
         }
         assertTrue(left("0%") > left("search")) // behind the bar
         assertTrue(left("0/1 Draw it") > left("0%"))
-        shown = one(""""state": "ready", $step""")
+        shown = one(""""state": "finished", $step""")
         check("The field is there.")
         shown = one(""""state": "needs_input", "needs": {"kind": "question", "message": "Which one?"}, $step""")
         check("Which one?")
         val report = """"progress": {"percent": 40, "now": "Test it"}, "progress_at": "1970-01-01T00:00:00Z""""
-        shown = one(""""state": "ready", $report, $step""")
+        shown = one(""""state": "finished", $report, $step""")
         check("The field is there.")
         assertTrue(left("Test it") > left("40%"))
         assertTrue(left("40%") > left("search"))
@@ -348,7 +348,7 @@ class ScreensTest {
         val report = """{"percent": 65, "guess": true, "done": 13, "total": 20, "goal": "Move the pages", "now": "Accounts page",
             "next": "Notifications page", "steps": [{"text": "General page", "status": "completed"}]}"""
         fun one(progress: String) = session(
-            """{"id": "claude:1", "title": "One", "state": "ready", "progress": $progress, "progress_at": "2026-12-01T11:50:00Z",
+            """{"id": "claude:1", "title": "One", "state": "finished", "progress": $progress, "progress_at": "2026-12-01T11:50:00Z",
                 "last_prompt_at": "2026-12-01T11:55:00Z"}""",
         )
         var shown by mutableStateOf(one(report))
@@ -373,7 +373,7 @@ class ScreensTest {
     /** TalkBack says what the label would have said. */
     @Test
     fun aRowHasSymbolsInPlaceOfLabelsWhereItsViewOrTheAppSaysSo() {
-        val merged = session("""{"id": "claude:1", "title": "One", "state": "ready", "status": {"kind": "merged"}}""")
+        val merged = session("""{"id": "claude:1", "title": "One", "state": "finished", "status": {"kind": "merged"}}""")
         val working = session(
             """
             {"id": "claude:2", "title": "Two", "state": "working", "status": {"kind": "working"},
@@ -394,6 +394,31 @@ class ScreensTest {
         check("Merged", "PR blocked")
         look = look.copy(status = SessionLook.Mark.Symbol)
         check()
+    }
+
+    /** Which would else read as its status. Alone, its circle is enough. */
+    @Test
+    fun oneThatNeedsMeIsInWordsBesideATroubleThatIs() {
+        val asks = session(
+            """
+            {"id": "claude:1", "title": "One", "state": "needs_input", "status": {"kind": "needs_you"},
+             "status_after_work": {"kind": "pr_blocked", "reason": "conflict"}}
+            """,
+        )
+        var shown by mutableStateOf(asks)
+        var look by mutableStateOf(SessionLook(state = SessionLook.Mark.Symbol))
+        show { SessionRow(shown, ListLook(look), Instant.EPOCH, {}) }
+        fun left(of: String) = text(of).fetchSemanticsNode().boundsInRoot.left
+        fun checkSymbol() {
+            compose.onAllNodesWithText("Needs input", useUnmergedTree = true).assertCountEquals(0)
+            compose.onNodeWithContentDescription("Needs input", useUnmergedTree = true).assertIsDisplayed()
+        }
+        assertTrue(left("Needs input") < left("PR blocked"))
+        look = look.copy(status = SessionLook.Mark.Symbol)
+        checkSymbol()
+        look = look.copy(status = SessionLook.Mark.Label)
+        shown = asks.copy(statusAfterWork = null)
+        checkSymbol()
     }
 
     @Test
@@ -417,7 +442,7 @@ class ScreensTest {
 
     private val full = session(
         """
-        {"id": "claude:1", "agent": "claude", "title": "Add a search field", "state": "ready", "project": "example/shop",
+        {"id": "claude:1", "agent": "claude", "title": "Add a search field", "state": "finished", "project": "example/shop",
          "machine": "laptop", "account": "work", "state_since": "2026-12-01T11:52:00Z", "started_at": "2026-12-01T09:00:00Z",
          "status": {"kind": "pr_blocked", "reason": "checks_failed", "pull": "https://github.com/example/shop/pull/8"},
          "summary": "The field is there.", "summary_at": "2026-12-01T11:50:00Z", "worked_seconds": 3600,
@@ -436,7 +461,7 @@ class ScreensTest {
     fun theDetailsHaveEverything() {
         val history = checkNotNull(
             jsonObjectOf(
-                """{"entries": [{"cursor": "2", "time": "2026-12-01T11:52:00Z", "kind": "state", "state": "ready", "from": "working"},
+                """{"entries": [{"cursor": "2", "time": "2026-12-01T11:52:00Z", "kind": "state", "state": "finished", "from": "working"},
                     {"cursor": "1", "time": "2026-12-01T09:00:00Z", "kind": "start", "detail": "resume"}], "more": "1"}""",
             ),
         )
