@@ -24,9 +24,9 @@ import Testing
         #expect(
             StreamEvent(
                 event: "categories",
-                data: ##"{"categories": [{"id": 3, "name": "Work", "colour": "#0d6efd"}], "projects": {"shop": 3}}"##)
+                data: ##"{"categories": [{"id": 3, "name": "Work", "color": "#0d6efd"}], "projects": {"shop": 3}}"##)
                 == .categoriesChanged(
-                    Categories(categories: [OwnCategory(id: 3, name: "Work", colour: "#0d6efd")], projects: ["shop": 3])
+                    Categories(categories: [OwnCategory(id: 3, name: "Work", color: "#0d6efd")], projects: ["shop": 3])
                 ))
         #expect(
             StreamEvent(

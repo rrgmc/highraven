@@ -526,13 +526,13 @@ private struct ChecksInFull: View {
 private struct Number: View {
     let name: String
     let number: String
-    var colour: Color?
+    var color: Color?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             Text(number).font(.headline)
             HStack(spacing: 6) {
-                if let colour { Dot(colour) }
+                if let color { Dot(color) }
                 Text(name).quiet()
             }
         }
@@ -551,11 +551,11 @@ private struct WorkingTime: View {
     var body: some View {
         Part("Working time") {
             Flow(spacing: 24, lineSpacing: 8) {
-                Number(name: "Working", number: Texts.duration(seconds: times.worked), colour: Tone.busy.mark)
+                Number(name: "Working", number: Texts.duration(seconds: times.worked), color: Tone.busy.mark)
                 Number(
                     name: "Waiting for you", number: Texts.duration(seconds: times.waiting),
-                    colour: Tone.attention.mark)
-                Number(name: "Idle", number: Texts.duration(seconds: times.idle), colour: Tone.neutral.mark)
+                    color: Tone.attention.mark)
+                Number(name: "Idle", number: Texts.duration(seconds: times.idle), color: Tone.neutral.mark)
             }
             PartsBar(parts: [(.busy, times.worked), (.attention, times.waiting), (.neutral, times.idle)])
             // Of one day the total says the same.

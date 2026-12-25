@@ -98,7 +98,7 @@ private struct ByAddress: View {
     var body: some View {
         Heading("Or type its address")
         Explanation("For a collector that shows no code. Pairing has to be open there too.")
-        labelled("Address") {
+        labeled("Address") {
             TextField("192.0.2.10", text: $typed.host)
                 .keyboardType(.URL)
                 .textContentType(.URL)
@@ -108,7 +108,7 @@ private struct ByAddress: View {
                 .focused($field, equals: .host)
                 .onSubmit { field = .port }
         }
-        labelled("Port") {
+        labeled("Port") {
             TextField(String(usualPort), text: $typed.port)
                 .keyboardType(.numbersAndPunctuation)  // that of numbers alone has no key to go on
                 .submitLabel(.go)
@@ -124,7 +124,7 @@ private struct ByAddress: View {
             .onChange(of: typed.port) { typed.isWrong = false }
     }
 
-    private func labelled(_ name: String, @ViewBuilder _ field: () -> some View) -> some View {
+    private func labeled(_ name: String, @ViewBuilder _ field: () -> some View) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(name).font(.subheadline).accessibilityHidden(true)
             field()

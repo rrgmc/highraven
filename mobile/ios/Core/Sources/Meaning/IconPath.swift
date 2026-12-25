@@ -176,13 +176,13 @@ private struct PathReader {
         }
         let below = rx * rx * y * y + ry * ry * x * x
         let away = max(0, (rx * rx * ry * ry - below) / below).squareRoot() * (isLarge == isClockwise ? -1 : 1)
-        let (centreX, centreY) = (away * rx * y / ry, -away * ry * x / rx)
+        let (centerX, centerY) = (away * rx * y / ry, -away * ry * x / rx)
         let middle = (pen + end) * 0.5
         func place(_ x: Double, _ y: Double) -> PathPoint {
             PathPoint(middle.x + cosine * x - sine * y, middle.y + sine * x + cosine * y)
         }
-        let from = atan2((y - centreY) / ry, (x - centreX) / rx)
-        var sweep = atan2((-y - centreY) / ry, (-x - centreX) / rx) - from
+        let from = atan2((y - centerY) / ry, (x - centerX) / rx)
+        var sweep = atan2((-y - centerY) / ry, (-x - centerX) / rx) - from
         if isClockwise && sweep < 0 { sweep += 2 * .pi }
         if !isClockwise && sweep > 0 { sweep -= 2 * .pi }
 
@@ -191,10 +191,10 @@ private struct PathReader {
         let pull = 4 / 3 * tan(part / 4)
         for number in 0..<count {
             let (a, b) = (from + part * Double(number), from + part * Double(number + 1))
-            let first = place(centreX + rx * (cos(a) - pull * sin(a)), centreY + ry * (sin(a) + pull * cos(a)))
-            let second = place(centreX + rx * (cos(b) + pull * sin(b)), centreY + ry * (sin(b) - pull * cos(b)))
+            let first = place(centerX + rx * (cos(a) - pull * sin(a)), centerY + ry * (sin(a) + pull * cos(a)))
+            let second = place(centerX + rx * (cos(b) + pull * sin(b)), centerY + ry * (sin(b) - pull * cos(b)))
             // The last one ends exactly where it was said.
-            let to = number == count - 1 ? end : place(centreX + rx * cos(b), centreY + ry * sin(b))
+            let to = number == count - 1 ? end : place(centerX + rx * cos(b), centerY + ry * sin(b))
             curve(first, second, to: to)
         }
     }

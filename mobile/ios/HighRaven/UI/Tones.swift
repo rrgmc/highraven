@@ -147,13 +147,13 @@ extension RowGround {
     func fill(_ strength: Double = 1) -> some View {
         let share = isLatest ? strength : 0
         return ZStack {
-            if isStriped { Self.stripeColour.opacity(1 - share) }
-            if isLatest { Self.latestColour.opacity(share) }
+            if isStriped { Self.stripeColor.opacity(1 - share) }
+            if isLatest { Self.latestColor.opacity(share) }
         }
     }
 
-    private static let stripeColour = Color(light: 0x000000, 0.04, dark: 0xFFFFFF, 0.06)
-    private static let latestColour = Color(light: 0x06B6D4, 0.06, dark: 0x06B6D4, 0.09)
+    private static let stripeColor = Color(light: 0x000000, 0.04, dark: 0xFFFFFF, 0.06)
+    private static let latestColor = Color(light: 0x06B6D4, 0.06, dark: 0x06B6D4, 0.09)
 }
 
 extension Color {

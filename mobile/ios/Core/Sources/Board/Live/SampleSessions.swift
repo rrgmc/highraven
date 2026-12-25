@@ -193,7 +193,7 @@ extension SampleBoard {
            "title": "Draw the map with fewer tiles", "state": "working", "stuck": true,
            "state_since": "2026-12-01T10:40:00Z", "status": {"kind": "working"},
            "last_event_at": "2026-12-01T10:58:00Z", "open": {"web": "https://claude.ai/code/session_map"}},
-          {"id": "claude:colours", "agent": "claude", "machine": "studio", "project": "example/map",
+          {"id": "claude:colors", "agent": "claude", "machine": "studio", "project": "example/map",
            "title": "Colors that people with color blindness can tell apart", "state": "idle",
            "attention": {"level": "muted", "since": "2026-11-30T16:30:00Z", "counts": false, "dimmed": true},
            "state_since": "2026-11-30T16:20:00Z", "status": {"kind": "idle"}, "stale": true,
