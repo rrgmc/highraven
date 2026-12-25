@@ -818,7 +818,9 @@ HttpResponse Api::sessionRoute(const HttpRequest &request)
             request,
             {{"GET", [&] {
                   return json(
-                      m_board.history(*id, parameter(request, u"before"_s), pageSize(request))
+                      m_board
+                          .history(*id, parameter(request, u"before"_s), pageSize(request),
+                                   parameter(request, u"details"_s) == "1"_L1)
                           .toJson());
               }}});
     }
