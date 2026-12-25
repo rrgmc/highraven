@@ -175,6 +175,8 @@ private struct TurnRow: View {
 private struct TurnLine: View {
     let line: TimelineLine
     @Environment(\.parts) private var parts
+    /// The marks grow with the text.
+    @ScaledMetric(relativeTo: .caption) private var markWidth = 16.0
 
     var body: some View {
         if line.kind == .pull && mayOpen(.pullRequest, line.link) {
@@ -198,7 +200,7 @@ private struct TurnLine: View {
 
     private var content: some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
-            mark.frame(width: 16).alignmentGuide(.firstTextBaseline) { $0[.bottom] - 2 }
+            mark.frame(width: markWidth).alignmentGuide(.firstTextBaseline) { $0[.bottom] - 2 }
             Text(line.text)
                 .quiet(lines: 3)
                 .multilineTextAlignment(.leading)
