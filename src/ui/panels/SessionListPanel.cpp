@@ -119,6 +119,7 @@ SessionListPanel::SessionListPanel(const PanelServices &services, QWidget *paren
     connect(&services.data, &CollectorData::looksChanged, this, repaint);
     connect(&services.data, &CollectorData::attentionChanged, this, repaint);
     connect(&services.data, &CollectorData::groupColoursChanged, this, repaint);
+    connect(&services.data, &CollectorData::noticesChanged, this, repaint);
     // One row can make the columns of all wider.
     connect(m_model, &RowModel::updated, this, repaint);
 }

@@ -76,7 +76,7 @@ highraven_add_test(tst_settlednotices
     LIBRARIES highraven_ui highraven_collector_core highraven_secure_test_support)
 
 # One file for each topic of the session list. A test of something new gets its own.
-foreach(test tst_applinks tst_attentionpanel tst_detailsbeside tst_dockcounts tst_listcolours tst_paneldialogs tst_panelsettings tst_sessionchoices tst_sessionpanel tst_sessionrows)
+foreach(test tst_applinks tst_attentionpanel tst_detailsbeside tst_dockcounts tst_listcolours tst_noticebell tst_paneldialogs tst_panelsettings tst_sessionchoices tst_sessionpanel tst_sessionrows)
     highraven_add_test(${test}
         SOURCES ${test}.cpp SessionPanelFixture.h LivePanels.h RealPanels.h UrlSink.h
         LIBRARIES highraven_ui highraven_collector_core highraven_secure_test_support

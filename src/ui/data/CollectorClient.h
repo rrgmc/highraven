@@ -3,6 +3,7 @@
 #include "protocol/Category.h"
 #include "protocol/EventStreamParser.h"
 #include "protocol/ForgeTrouble.h"
+#include "protocol/Notice.h"
 #include "protocol/PillLook.h"
 #include "protocol/Session.h"
 #include "protocol/Usage.h"
@@ -94,6 +95,10 @@ signals:
     void forgeTroublesChanged(const QList<highraven::ForgeTrouble> &troubles);
     void usageChanged(const QList<UsageReading> &usage);
     void settingsChanged(); // ask for them again
+    // For what the windows show. The notifications come from Notices, which has a stream of its own
+    // to every collector.
+    void noticeSent(const highraven::Notice &notice);
+    void noticesHandled(const QList<qint64> &notices);
 
 private:
     PinnedReply *ask(const QByteArray &method, const QByteArray &path, const QJsonObject &body,
