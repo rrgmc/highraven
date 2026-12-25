@@ -171,17 +171,27 @@ std::vector<FieldPills::Column> FieldPills::fitted(const RowLine &line, std::vec
 }
 
 void FieldPills::addInColumns(RowLine &line, const std::vector<SessionField> &fields,
-                              const std::vector<Column> &columns, const PillLooks &looks)
+                              const std::vector<Column> &columns, const PillLooks &looks,
+                              SessionLook::Pills place)
 {
-    for (auto column = columns.rbegin(); column != columns.rend(); ++column) {
-        const auto field = std::ranges::find(fields, column->level, &SessionField::level);
+    const bool isLeft = place == SessionLook::Pills::Left;
+    const auto add = [&](const Column &column) {
+        const auto field = std::ranges::find(fields, column.level, &SessionField::level);
         if (field == fields.end()) {
-            line.reserve(column->width + RowLine::kGap);
-            continue;
+            if (isLeft)
+                line.skip(column.width + RowLine::kGap);
+            else
+                line.reserve(column.width + RowLine::kGap);
+            return;
         }
-        if (RowPart *pill = line.pillInColumn(faceOf(*field, looks), column->width))
+        if (RowPart *pill = line.pillInColumn(faceOf(*field, looks), column.width, !isLeft))
             pill->toolTip = lookOf(*field).toolTip;
-    }
+    };
+    // From the end where they start.
+    if (isLeft)
+        std::ranges::for_each(columns, add);
+    else
+        std::for_each(columns.rbegin(), columns.rend(), add);
 }
 
 } // namespace highraven

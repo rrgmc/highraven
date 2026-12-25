@@ -37,6 +37,12 @@ constexpr auto valuesOf(SessionLook::Field)
                       Named{Icon, "icon"_L1}, Named{Hidden, "hidden"_L1}};
 }
 
+constexpr auto valuesOf(SessionLook::Pills)
+{
+    using enum SessionLook::Pills;
+    return std::array{Named{Right, "right"_L1}, Named{Left, "left"_L1}};
+}
+
 constexpr auto valuesOf(SessionLook::Progress)
 {
     using enum SessionLook::Progress;
@@ -130,6 +136,7 @@ void forEachChoice(Look &look, Visit visit)
     visit("account"_L1, look.account);
     visit("agent"_L1, look.agent);
     visit("machine"_L1, look.machine);
+    visit("pills"_L1, look.pills);
     visit("progress"_L1, look.progress);
     visit("summary"_L1, look.summary);
     visit("repositories"_L1, look.repositories);

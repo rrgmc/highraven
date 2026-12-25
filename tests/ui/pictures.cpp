@@ -1068,6 +1068,17 @@ struct Pictures {
         take(window, "sessions-title-below");
         window.resize(560, 800);
         take(window, "sessions-title-below-narrow");
+        SessionLook left = testing::everyPart();
+        left.title = SessionLook::Title::Below;
+        left.pills = SessionLook::Pills::Left;
+        testing::useLook(panels.data, left);
+        take(window, "sessions-pills-left-narrow");
+        window.resize(1200, 760);
+        take(window, "sessions-pills-left");
+        left.title = SessionLook::Title::Beside;
+        testing::useLook(panels.data, left);
+        take(window, "sessions-pills-left-beside");
+        window.resize(560, 800);
         testing::useLook(panels.data, {.summary = false});
         take(window, "sessions-second-status-narrow");
         testing::useLook(panels.data,

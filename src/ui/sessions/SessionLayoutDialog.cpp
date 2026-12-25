@@ -151,6 +151,11 @@ QTabWidget *SessionLayoutDialog::makeChoices()
            fieldsWith(tr("With more than one account")));
     addBox(tr("Agent"), u"agentField"_s, &SessionLook::agent, fields);
     addBox(tr("Machine"), u"machineField"_s, &SessionLook::machine, fields);
+    addBox<SessionLook::Pills>(tr("Place"), u"pillsPlace"_s, &SessionLook::pills,
+                               {{tr("At the right"), SessionLook::Pills::Right},
+                                {tr("At the left"), SessionLook::Pills::Left}})
+        ->setToolTip(tr("At the left they follow the title, or the status where the title is on a "
+                        "line of its own. A narrow panel always has them at the left."));
     addGroup(tr("Numbers"));
     addBox<SessionLook::Context>(tr("Context size"), u"context"_s, &SessionLook::context,
                                  {{tr("Number and bar"), SessionLook::Context::Bar},

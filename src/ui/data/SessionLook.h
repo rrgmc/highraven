@@ -16,6 +16,9 @@ struct SessionLook {
     // Of what it belongs to: always, only when the sessions of the list differ in it, or without
     // its name.
     enum class Field { Always, WhenDifferent, Icon, Hidden };
+    // Where those pills are. At the left of a list whose titles have a line of their own, they
+    // start at one place in all rows.
+    enum class Pills { Right, Left };
     enum class Progress { Bar, Count, Hidden }; // a line, or only "4/6" beside the title
     enum class Repositories { All, AtMost, Hidden };
     // A problem is a conflict, a request for changes, or a failed check.
@@ -32,6 +35,7 @@ struct SessionLook {
     Field account = Field::WhenDifferent;
     Field agent = Field::WhenDifferent;
     Field machine = Field::WhenDifferent;
+    Pills pills = Pills::Right;
     Progress progress = Progress::Bar;
     bool summary = true;
     Repositories repositories = Repositories::All;

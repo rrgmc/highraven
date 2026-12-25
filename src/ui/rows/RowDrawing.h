@@ -206,8 +206,9 @@ public:
     // In a column of this width, so that they line up from row to row.
     RowPart *column(const QString &text, Look look, int width);
     RowPart *columnShape(RowPart::Kind kind, int width, int height);
-    // A pill that starts where its column does, and is cut to it.
-    RowPart *pillInColumn(const PillFace &face, int width);
+    // A pill that starts where its column does, and is cut to it. The column can be at the left
+    // too.
+    RowPart *pillInColumn(const PillFace &face, int width, bool fromRight = true);
 
     static constexpr int kGap = 8;
     static constexpr int kDot = 8;
