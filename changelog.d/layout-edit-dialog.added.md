@@ -1,2 +1,0 @@
-- A session layout can hide the state and the status.
-- A session list can show only archived sessions: **Archived** is now among the states in **Edit Panel…**, in place of the switch **Show archived sessions**.

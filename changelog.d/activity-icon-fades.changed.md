@@ -1,1 +1,0 @@
-- The small ring that turned on a session that works, and on the step it works on, is now a dot whose colour slowly fades down and up. It keeps its full colour when your system is set to less motion.

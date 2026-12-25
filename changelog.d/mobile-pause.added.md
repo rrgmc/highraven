@@ -1,1 +1,0 @@
-- **Pause button on Android and iOS.** One tap in the bar at the top stops updates and notifications, and another resumes them. The pause lasts until you resume, even after the app or the phone restarts.

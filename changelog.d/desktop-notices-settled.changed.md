@@ -1,1 +1,0 @@
-- On Windows, macOS and Linux, a notification goes away once its matter is settled: the question was answered, the error is over, or the pull request can go on. A second question of a session takes the place of its first one.

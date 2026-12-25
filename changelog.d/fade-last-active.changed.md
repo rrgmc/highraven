@@ -1,1 +1,0 @@
-- The highlight of the last active session in a list is fainter, and fades once the session was not active for 15 seconds. To keep it, turn off **Fade the highlight after 15 seconds** in the session layout.

@@ -1,2 +1,0 @@
-- **Phone and tablet apps:** Now is a view like any other, so you can change its filter, groups and order, move it, or delete it. It is the first tab, shows the sessions by status without the merged and ended ones, and takes the place of the page Now with its cards. The bar with Now and Views at the bottom is gone, and the app opens on the first tab. An app that you already use gets the view once.
-- **Phone and tablet apps:** a session that waits for your answer shows up to four lines of its question in the lists.

@@ -1,1 +1,0 @@
-- Clicking, closing or clearing a notification on one computer or phone takes it away on the others, and so does opening its session in High Raven. An open High Raven window never does, so a phone still tells you when you have left the desk. The session still shows as waiting for you until you answer. An iPhone or iPad catches up when its app is opened.

@@ -1,2 +1,0 @@
-- **Account usage** is a new panel. It shows how much of each account's plan is used, with a bar for each limit, and when each limit starts again. It works for Claude Code, Codex and Antigravity.
-- The collector reads the usage every 10 minutes from the agents' own programs, only for accounts that are at work on that computer. It uses none of the allowance. **Collector Settings > Account Usage** turns it off or sets how often.

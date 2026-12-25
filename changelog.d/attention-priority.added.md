@@ -1,1 +1,0 @@
-- **Priority:** a session that you wait for can get the level "Priority". Its questions, errors and silences always notify, also when these are off in the settings. High Raven tells you once when its turn has finished, and then the session is "Normal" again.
