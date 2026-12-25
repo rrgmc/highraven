@@ -15,8 +15,8 @@ namespace highraven
 struct Dashboard {
     QString id;
     QString name;
-    QString colour; // "#4a7bd0", or empty
-    int order = 0;  // of the tabs and of the list
+    QString color; // "#4a7bd0", or empty
+    int order = 0; // of the tabs and of the list
     // What narrows every panel on it that does not say otherwise, in the format of a panel's
     // filter. Only the panels know what is in it.
     QJsonObject filter;

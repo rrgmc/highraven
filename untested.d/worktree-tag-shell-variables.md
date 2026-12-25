@@ -1,0 +1,1 @@
+- windows: the folder of a pushed tag now goes through `nativePath()` in `ToolPaths_windows.cpp`, in place of code of its own. Look at `tst_pushedtags`, `tst_sessiontext` and `tst_repositories`.

@@ -49,7 +49,7 @@ QStringList cellItems(const LayoutNode &tree)
 // A preset tree is already normal: normalizing changes nothing.
 bool isNormal(const LayoutNode &tree)
 {
-    const LayoutNode normal = layout::normalise(tree);
+    const LayoutNode normal = layout::normalize(tree);
     return layout::sameShape(normal, tree) && layoutToJson(normal) == layoutToJson(tree);
 }
 

@@ -91,9 +91,9 @@ RowDrawing HoursDelegate::arrange(const QModelIndex &index, int width, int viewW
         if (row->isCurrent)
             line.text(tr("now"), Look::SmallDim);
         if (row->needsInput > 0)
-            line.badge(texts::needInput(row->needsInput), rowcolours::attention);
+            line.badge(texts::needInput(row->needsInput), rowcolors::attention);
         if (row->stuck > 0)
-            line.badge(tr("%1 possibly stuck").arg(row->stuck), rowcolours::neutral);
+            line.badge(tr("%1 possibly stuck").arg(row->stuck), rowcolors::neutral);
         if (row->ended > 0)
             line.text(tr("%1 ended").arg(row->ended), Look::SmallDim);
         return drawing;
@@ -110,7 +110,7 @@ RowDrawing HoursDelegate::arrange(const QModelIndex &index, int width, int viewW
                                            {GroupLevel::Machine, row->machine}};
     fieldcolumns::add(line, style, fieldcolumns::pick(fields, m_columns), kLettersLeft);
     if (row->state) {
-        if (RowPart *dot = line.dot(row->isStuck ? rowcolours::attention : colourOf(*row->state)))
+        if (RowPart *dot = line.dot(row->isStuck ? rowcolors::attention : colorOf(*row->state)))
             dot->toolTip = row->isStuck
                                ? tr("Possibly stuck at the end of the hour")
                                : tr("%1 at the end of the hour").arg(texts::state(*row->state));

@@ -126,7 +126,7 @@ ChildResult run(const ChildCommand &command, bool blocking)
 // All that is known of a run, for the message of a failed check.
 QByteArray describe(const ChildResult &result)
 {
-    constexpr const char *kEnds[] = {"exited", "crashed", "timed out", "cancelled", "not started"};
+    constexpr const char *kEnds[] = {"exited", "crashed", "timed out", "canceled", "not started"};
     return QByteArray(kEnds[static_cast<int>(result.end)]) + ", exit code " +
            QByteArray::number(result.exitCode) + ", output \"" + result.output.left(200) +
            "\", error output \"" + result.errorOutput.left(200) + '"';
@@ -311,7 +311,7 @@ void ChildProcessTest::cancels()
     process.cancel();
     QVERIFY(finished.isEmpty()); // never from inside the call
     QTRY_COMPARE_WITH_TIMEOUT(finished.size(), 1, 10000);
-    QCOMPARE(finished[0][0].value<ChildResult>().end, End::Cancelled);
+    QCOMPARE(finished[0][0].value<ChildResult>().end, End::Canceled);
     QVERIFY(!process.isRunning());
     QVERIFY(stopsGrowing(beat));
     process.cancel(); // nothing to end
@@ -339,7 +339,7 @@ void ChildProcessTest::cancelsBeforeItsStartIsSeen()
     QCOMPARE(QFile::exists(beat), running);
     process.cancel();
     QTRY_COMPARE_WITH_TIMEOUT(finished.size(), 1, 10000);
-    QCOMPARE(finished[0][0].value<ChildResult>().end, End::Cancelled);
+    QCOMPARE(finished[0][0].value<ChildResult>().end, End::Canceled);
     QVERIFY(stopsGrowing(beat));
 }
 

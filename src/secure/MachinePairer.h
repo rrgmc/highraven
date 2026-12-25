@@ -42,8 +42,8 @@ public:
         Refused,     // by the collector's user
         Expired,
         OtherVersion,
-        Failed,   // an answer that makes no sense, or somebody changes the messages on the way
-        Cancelled // from here
+        Failed,  // an answer that makes no sense, or somebody changes the messages on the way
+        Canceled // from here
     };
 
     explicit MachinePairer(const QString &machineName, QObject *parent = nullptr);

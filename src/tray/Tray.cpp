@@ -157,7 +157,7 @@ QIcon Tray::picture() const
 {
     const TrayView view = m_view.value_or(TrayView());
     return trayPicture(view.withCollector ? App::Collector : m_program.app, view.health,
-                       m_place.oneColour);
+                       m_place.oneColor);
 }
 
 void Tray::showLines(QList<QAction *> &shown, const QStringList &lines, QAction *before)

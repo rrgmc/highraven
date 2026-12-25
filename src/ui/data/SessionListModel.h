@@ -40,7 +40,7 @@ struct SessionRow {
     GroupLevel level = GroupLevel::Project;
     QString value; // what the level has for its sessions: "example/shop", "needs_input", …
     QString label;
-    QString colour; // of a category
+    QString color; // of a category
     // Of a group of a level: its icon, which this version may not know.
     std::optional<QString> icon;
     QString path; // of the groups down to it; stays the same from one start to the next
@@ -69,7 +69,9 @@ struct SessionRows {
     std::vector<SessionRow> rows;
     int sessionCount = 0;
     int needsInputCount = 0;
-    std::vector<GroupLevel> differing; // the kPillLevels in which these sessions are not all alike
+    // The kPillLevels in which these sessions are not all alike. Of the account: whether the
+    // collector has several, whichever these sessions have.
+    std::vector<GroupLevel> differing;
 };
 
 // The rule of the session list, for every app: which of the sessions show at `now`, in which groups
@@ -78,7 +80,8 @@ struct SessionRows {
 SessionRows rowsOf(const QHash<QString, SessionPointer> &sessions, const Categories &categories,
                    const SessionListSettings &settings, const SessionSearch &search, Time now,
                    const SessionFilter &outer = {}, // what is around the panel
-                   const AttentionChoices &attention = {});
+                   const AttentionChoices &attention = {},
+                   const QList<Account> &accounts = {}); // all that the collector has
 
 // Leaves the fields that the look shows, once rowsOf() has made the rows.
 void takeFields(SessionRows &built, const SessionLook &look);

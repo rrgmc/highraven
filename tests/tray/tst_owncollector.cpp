@@ -41,7 +41,7 @@ OwnCollector::Options quickOptions()
     options.starter.pauses = {200ms, 400ms, 800ms};
     options.starter.lookEvery = 20ms;
     options.starter.hasService = [] { return false; };
-    options.afterCancelledEnd = 200ms;
+    options.afterCanceledEnd = 200ms;
     return options;
 }
 

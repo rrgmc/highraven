@@ -27,7 +27,7 @@ const QString WindowsKey = QStringLiteral("windows");
 const QString LastKey = QStringLiteral("last"); // the setup a window was saved for last
 const QString SetupsKey = QStringLiteral("setups");
 const QString RectKey = QStringLiteral("rect");
-const QString MaximisedKey = QStringLiteral("maximised");
+const QString MaximizedKey = QStringLiteral("maximised");
 
 QStringList strings(const QJsonValue &value)
 {
@@ -100,7 +100,7 @@ std::optional<WindowPlace> UiState::place(const QString &window, const QString &
     const QRect geometry(rect[0].toInt(), rect[1].toInt(), rect[2].toInt(), rect[3].toInt());
     if (!geometry.isValid())
         return std::nullopt;
-    return WindowPlace{geometry, entry.value(MaximisedKey).toBool()};
+    return WindowPlace{geometry, entry.value(MaximizedKey).toBool()};
 }
 
 void UiState::setPlace(const QString &window, const QString &setup, const WindowPlace &place)
@@ -109,7 +109,7 @@ void UiState::setPlace(const QString &window, const QString &setup, const Window
     QJsonObject saved = m_windows.value(window).toObject();
     QJsonObject setups = saved.value(SetupsKey).toObject();
     setups.insert(setup, QJsonObject{{RectKey, QJsonArray{r.x(), r.y(), r.width(), r.height()}},
-                                     {MaximisedKey, place.maximised}});
+                                     {MaximizedKey, place.maximized}});
     saved.insert(SetupsKey, setups);
     saved.insert(LastKey, setup);
     m_windows.insert(window, saved);

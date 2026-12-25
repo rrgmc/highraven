@@ -37,7 +37,7 @@ QString wordsFor(MachinePairer::Failure why, const QString &error)
             "That collector has another version of High Raven that pairs in another way. Update "
             "both computers.");
     case MachinePairer::Failure::Failed:
-    case MachinePairer::Failure::Cancelled:
+    case MachinePairer::Failure::Canceled:
         break;
     }
     return CollectorPairer::tr("Pairing has failed: %1").arg(error);

@@ -56,7 +56,7 @@ private:
     void chooseNewPanel();
     void undo();
     void redo();
-    void toggleMaximised();
+    void toggleMaximized();
     void editDetails();
     void requestDuplicate();
     void editFilter();
@@ -70,7 +70,7 @@ private:
     QAction *m_addPanel = nullptr;
     QAction *m_undo = nullptr;
     QAction *m_redo = nullptr;
-    QAction *m_maximise = nullptr;
+    QAction *m_maximize = nullptr;
     QAction *m_filter = nullptr;
     QAction *m_details = nullptr;
     QAction *m_duplicate = nullptr;

@@ -25,9 +25,9 @@ namespace
 const QJsonObject kGitHub{
     {"host"_L1, "github.com"_L1}, {"kind"_L1, "github"_L1}, {"token"_L1, "SECRET-1"_L1}};
 
-QJsonObject category(qint64 id, const QString &name, const QString &colour = u"#0d6efd"_s)
+QJsonObject category(qint64 id, const QString &name, const QString &color = u"#0d6efd"_s)
 {
-    return {{"id"_L1, id}, {"name"_L1, name}, {"colour"_L1, colour}};
+    return {{"id"_L1, id}, {"name"_L1, name}, {"colour"_L1, color}};
 }
 
 // What a primary gives a secondary: two categories, of which "work" has the name of one here.

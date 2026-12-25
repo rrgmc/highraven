@@ -27,21 +27,21 @@ namespace
 
 constexpr int kWidestName = 140;
 
-QColor colourOf(CollectorClient::State state, bool isLive)
+QColor colorOf(CollectorClient::State state, bool isLive)
 {
     switch (state) {
     case CollectorClient::State::Connected:
-        return isLive ? rowcolours::good : rowcolours::attention;
+        return isLive ? rowcolors::good : rowcolors::attention;
     case CollectorClient::State::Connecting:
-        return rowcolours::attention;
+        return rowcolors::attention;
     case CollectorClient::State::Offline:
     case CollectorClient::State::Refused:
-        return rowcolours::bad;
+        return rowcolors::bad;
     case CollectorClient::State::Paused:
     case CollectorClient::State::NoCollector:
         break;
     }
-    return rowcolours::neutral;
+    return rowcolors::neutral;
 }
 
 } // namespace
@@ -90,7 +90,7 @@ void CollectorButton::refresh()
     const QString shown =
         fontMetrics().elidedText(name, Qt::ElideRight, kWidestName).replace(u'&', u"&&"_s);
     setText(m_data.isPaused() ? tr("%1 (paused)").arg(shown) : shown);
-    setIcon(icons::colourDot(colourOf(m_data.client().state(), m_data.isLive())));
+    setIcon(icons::colorDot(colorOf(m_data.client().state(), m_data.isLive())));
 
     QStringList lines{current ? tr("Collector: %1").arg(name) : name, stateText()};
     if (current) {

@@ -25,12 +25,12 @@ QPolygonF line(std::initializer_list<QPointF> points)
     return QPolygonF(QList<QPointF>(points));
 }
 
-void dot(QPainter *p, QPointF centre, qreal radius)
+void dot(QPainter *p, QPointF center, qreal radius)
 {
     p->save();
     p->setBrush(p->pen().color());
     p->setPen(Qt::NoPen);
-    p->drawEllipse(centre, radius, radius);
+    p->drawEllipse(center, radius, radius);
     p->restore();
 }
 
@@ -130,7 +130,7 @@ void draw(QPainter *p, Icon which)
         p->drawLine(QPointF(12, 10), QPointF(12, 15));
         p->drawLine(QPointF(9.5, 12.5), QPointF(14.5, 12.5));
         break;
-    case Icon::Maximise:
+    case Icon::Maximize:
         p->drawPolyline(line({{9.8, 2.5}, {13.5, 2.5}, {13.5, 6.2}}));
         p->drawLine(QPointF(13.5, 2.5), QPointF(9.2, 6.8));
         p->drawPolyline(line({{6.2, 13.5}, {2.5, 13.5}, {2.5, 9.8}}));
@@ -350,14 +350,14 @@ public:
         const auto group = mode == QIcon::Disabled ? QPalette::Disabled : QPalette::Active;
         const auto role =
             mode == QIcon::Selected ? QPalette::HighlightedText : QPalette::WindowText;
-        QColor colour = QGuiApplication::palette().color(group, role);
+        QColor color = QGuiApplication::palette().color(group, role);
         // A little softer than text, which is thinner.
         if (mode != QIcon::Selected)
-            colour.setAlphaF(colour.alphaF() * 0.85f);
+            color.setAlphaF(color.alphaF() * 0.85f);
 
-        if (!iconlibrary::paint(*painter, rect, m_chosen, colour,
+        if (!iconlibrary::paint(*painter, rect, m_chosen, color,
                                 QGuiApplication::palette().color(group, QPalette::Window)))
-            icons::paint(*painter, rect, m_which, colour);
+            icons::paint(*painter, rect, m_which, color);
     }
 
     QIconEngine *clone() const override { return new LineIcon(*this); }
@@ -392,14 +392,14 @@ QIcon chosenIcon(const QString &id, Icon plain)
     return QIcon(new LineIcon(plain, id));
 }
 
-void paint(QPainter &painter, const QRectF &rect, Icon which, const QColor &colour)
+void paint(QPainter &painter, const QRectF &rect, Icon which, const QColor &color)
 {
     const qreal side = std::min(rect.width(), rect.height());
     painter.save();
     painter.setRenderHint(QPainter::Antialiasing);
     painter.translate(rect.x() + (rect.width() - side) / 2, rect.y() + (rect.height() - side) / 2);
     painter.scale(side / grid, side / grid);
-    painter.setPen(QPen(colour, 1.25, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+    painter.setPen(QPen(color, 1.25, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
     painter.setBrush(Qt::NoBrush);
     draw(&painter, which);
     painter.restore();

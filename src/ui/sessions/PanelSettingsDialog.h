@@ -21,7 +21,7 @@ namespace highraven
 
 class CardForm;
 class CollectorData;
-class ColourChooser;
+class ColorChooser;
 class GroupEditor;
 class LayoutPreview;
 class PanelLookForm;
@@ -57,7 +57,7 @@ private:
     QVBoxLayout *addPage(const QString &name, const QString &title);
     FilterForm *addFilter(QVBoxLayout *column, FilterForm::Part part);
     void addView();
-    void addColours();
+    void addColors();
     void addLayout(CardForm *form);
     // The choice of a layout, with this one chosen.
     void showLayouts(const QString &chosen);
@@ -89,8 +89,8 @@ private:
     QComboBox *m_layout = nullptr;
     LayoutPreview *m_preview = nullptr;
     QCheckBox *m_detailsBeside = nullptr;
-    QComboBox *m_groupColouring = nullptr;
-    ColourChooser *m_groupColour = nullptr;
+    QComboBox *m_groupColoring = nullptr;
+    ColorChooser *m_groupColor = nullptr;
     QList<std::pair<GroupLevel, QCheckBox *>> m_columns;
     QComboBox *m_counts = nullptr;
     QSpinBox *m_longestWait = nullptr;

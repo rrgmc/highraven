@@ -346,7 +346,7 @@ void OwnCollector::sessionEnds()
 {
     qInfo("the session ends, and so does this computer's collector");
     stopNow();
-    m_afterEnd.start(m_options.afterCancelledEnd);
+    m_afterEnd.start(m_options.afterCanceledEnd);
 }
 
 bool OwnCollector::canPair() const

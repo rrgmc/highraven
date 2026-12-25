@@ -106,7 +106,7 @@ def path_of(shape, attributes):
 
 
 def convert(line):
-    icon_id, title, colour, keywords, markup = line.split("\t")
+    icon_id, title, color, keywords, markup = line.split("\t")
     if ELEMENT.sub("", markup).strip():
         raise ValueError("unexpected markup")
     rule, lines, fill = "", "", ""
@@ -116,11 +116,11 @@ def convert(line):
         if attributes.get("fill-rule") == "evenodd":
             rule = "evenodd"
         # A logo is filled. A line icon is drawn with a pen, and a few of its dots are filled too.
-        if not colour:
+        if not color:
             lines += path
-        if colour or attributes.get("fill", "none") != "none":
+        if color or attributes.get("fill", "none") != "none":
             fill += path
-    return "\t".join([icon_id, title, colour, keywords, rule, lines, fill])
+    return "\t".join([icon_id, title, color, keywords, rule, lines, fill])
 
 
 def main():

@@ -104,7 +104,7 @@ private struct CategoryPage: View {
             if let why = offer.whyNot(underWay: underWay) { Section { Text(why).foregroundStyle(.secondary) } }
             Section {
                 ForEach(categories.categories, id: \.id) { category in
-                    ChoiceRow(category.name, isChosen: chosen == category.id, dot: RGB(text: category.colour)) {
+                    ChoiceRow(category.name, isChosen: chosen == category.id, dot: RGB(text: category.color)) {
                         choose(category.id)
                     }
                 }

@@ -276,7 +276,7 @@ struct LayoutChoices: View {
         }
         Section("Pills") {
             choice("Project", $look.project, \.title)
-            choice("Account", $look.account, \.title)
+            choice("Account", $look.account, \.accountTitle)
             choice("Agent", $look.agent, \.title)
             choice("Machine", $look.machine, \.title)
         }

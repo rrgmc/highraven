@@ -333,13 +333,13 @@ void TrayTest::toolTipIsShort()
 // Also where the system gives them one color.
 void TrayTest::picturesDiffer()
 {
-    for (const bool oneColour : {false, true}) {
+    for (const bool oneColor : {false, true}) {
         QList<QImage> seen;
         for (const App app : {App::Watcher, App::Collector}) {
             for (const Health health :
                  {Health::Good, Health::Starting, Health::Waiting, Health::Trouble}) {
-                const QIcon icon = trayPicture(app, health, oneColour);
-                QCOMPARE(icon.isMask(), oneColour);
+                const QIcon icon = trayPicture(app, health, oneColor);
+                QCOMPARE(icon.isMask(), oneColor);
                 const QImage image = icon.pixmap(16, 16).toImage();
                 QVERIFY(!seen.contains(image));
                 seen << image;

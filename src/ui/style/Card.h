@@ -19,7 +19,7 @@ public:
     explicit Card(QWidget *parent = nullptr);
 
     // Tinted with a color, for what asks for attention. An invalid one takes it away.
-    void setTint(const QColor &colour);
+    void setTint(const QColor &color);
 
     // The surface, and a thin line on it.
     static QColor fillOf(const QPalette &palette);

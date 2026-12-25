@@ -68,7 +68,7 @@ DropZone edgeZone(Edge edge)
     return zone;
 }
 
-DropZone centreZone()
+DropZone centerZone()
 {
     return DropZone{};
 }
@@ -282,11 +282,11 @@ private slots:
         QCOMPARE(itemAt(r.tree, r.path), QStringLiteral("b"));
     }
 
-    void moveCentreFillsEmptyCell()
+    void moveCenterFillsEmptyCell()
     {
         LayoutNode tree = sample();
         tree.children[0].panel.reset();
-        const EditResult r = layout::moveNode(tree, {1, 1}, {0}, centreZone());
+        const EditResult r = layout::moveNode(tree, {1, 1}, {0}, centerZone());
         QVERIFY(r.path == NodePath({0}));
         QCOMPARE(itemAt(r.tree, {0}), QStringLiteral("c"));
         QCOMPARE(layout::nodeAt(r.tree, {1})->children.size(), std::size_t(1));
@@ -307,21 +307,21 @@ private slots:
         QVERIFY(refused.path.empty());
     }
 
-    void moveCentreAddsTab()
+    void moveCenterAddsTab()
     {
         // Into a cell that is not in a tab group: wraps it first.
-        EditResult r = layout::moveNode(sample(), {0}, {1, 0}, centreZone());
+        EditResult r = layout::moveNode(sample(), {0}, {1, 0}, centerZone());
         QVERIFY(r.path == NodePath({0, 0, 1}));
         QCOMPARE(itemAt(r.tree, r.path), QStringLiteral("a"));
         QCOMPARE(itemAt(r.tree, {0, 0, 0}), QStringLiteral("b"));
 
         // A tab moved out of a tab group keeps its title.
-        r = layout::moveNode(sample(), {2, 0}, {0}, centreZone());
+        r = layout::moveNode(sample(), {2, 0}, {0}, centerZone());
         QVERIFY(r.path == NodePath({0, 1}));
         QVERIFY(layout::nodeAt(r.tree, {0})->titles == std::vector<QString>({QString(), "D"}));
 
         // Into a cell in a tab group: after that cell.
-        r = layout::moveNode(sample(), {1, 1}, {2, 0}, centreZone());
+        r = layout::moveNode(sample(), {1, 1}, {2, 0}, centerZone());
         QVERIFY(r.path == NodePath({2, 1}));
         QVERIFY(layout::nodeAt(r.tree, {2})->titles == std::vector<QString>({"D", QString(), "E"}));
     }

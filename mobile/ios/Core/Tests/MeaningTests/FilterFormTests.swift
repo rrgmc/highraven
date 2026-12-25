@@ -12,7 +12,7 @@ import Testing
         #"{"id": "3", "state": "working", "machine": "laptop", "account": "home", "agent": "claude"}"#,
     ].map { Session(json: json($0)) }
     private let categories = Categories(categories: [
-        OwnCategory(id: 7, name: "Work", colour: "#4a7bd0"), OwnCategory(id: 2, name: "Home", colour: "#198754"),
+        OwnCategory(id: 7, name: "Work", color: "#4a7bd0"), OwnCategory(id: 2, name: "Home", color: "#198754"),
     ])
     /// Of names that no version knows.
     private let levels = AttentionChoices(

@@ -60,11 +60,11 @@ bool canReverse(SessionOrder order);
 QString directionName(SessionOrder order, bool reversed);
 
 // The color of the rows of groups: none, the same for all, or another for each. One that was
-// chosen for a group (GroupColours) goes before all of them.
-enum class GroupColouring { None, One, Each };
-inline constexpr GroupColouring kGroupColourings[] = {GroupColouring::None, GroupColouring::One,
-                                                      GroupColouring::Each};
-QString toText(GroupColouring colouring);
+// chosen for a group (GroupColors) goes before all of them.
+enum class GroupColoring { None, One, Each };
+inline constexpr GroupColoring kGroupColorings[] = {GroupColoring::None, GroupColoring::One,
+                                                    GroupColoring::Each};
+QString toText(GroupColoring coloring);
 
 // The type of the panels that are session lists, and the key of their layout.
 inline constexpr QLatin1StringView kSessionListType{"sessions"};
@@ -88,8 +88,8 @@ struct SessionListSettings {
     QString layout;
     // Written only when they are not as here: {"group_colouring": "one", "group_colour": "#3b82f6",
     // "details_beside": true}.
-    GroupColouring groupColouring = GroupColouring::None;
-    QString groupColour;        // with One
+    GroupColoring groupColoring = GroupColoring::None;
+    QString groupColor;         // with One
     bool detailsBeside = false; // a click on a session shows its details at the right of the list
     int detailsShare = 50;      // how much of the width they have there, in percent
     bool archived = false;      // whether they show

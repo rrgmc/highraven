@@ -40,10 +40,10 @@ void addParts(RowLine &line, const Notice &notice, const PillLooks &looks)
     using Kind = SessionStatus::Kind;
     const Kind kind = notice.status.kind;
     if (kind != Kind::Unknown) {
-        if (RowPart *badge = line.badge(texts::status(kind), colourOf(kind)))
+        if (RowPart *badge = line.badge(texts::status(kind), colorOf(kind)))
             badge->isGuess = notice.kind == "may_need_input"_L1;
     } else if (const QString heading = noticeHeading(notice.kind); !heading.isEmpty()) {
-        line.badge(heading, colourOf(Kind::Unknown));
+        line.badge(heading, colorOf(Kind::Unknown));
     }
     std::vector<SessionField> fields;
     if (!notice.project.isEmpty())

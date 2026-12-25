@@ -183,9 +183,9 @@
             case .turnFailed: details("claude:export")
             case .merged: details("claude:start")
             case .archived:
-                details("claude:colours") { parts in
+                details("claude:colors") { parts in
                     (parts.board as? SampleBoard)?.sessions = { _ in
-                        var session = SampleBoard.busy.data.session("claude:colours")
+                        var session = SampleBoard.busy.data.session("claude:colors")
                         session?.isArchived = true
                         return session.map(FoundSession.here)
                     }

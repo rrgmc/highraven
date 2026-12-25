@@ -103,6 +103,11 @@ CollectorClient::CollectorClient(CollectorChoice &choice, const Timing &timing, 
     });
 }
 
+CollectorClient::CollectorClient(CustomTransport, CollectorChoice &choice, QObject *parent)
+    : QObject(parent), m_choice(choice), m_timing(), m_wait(m_timing.firstRetry)
+{
+}
+
 CollectorClient::~CollectorClient()
 {
     closeStream();
@@ -205,6 +210,9 @@ void CollectorClient::take(const EventStreamParser::Message &message)
         emit categoriesChanged(Categories::fromJson(data));
     } else if (message.event == "looks") {
         emit looksChanged(PillLooks::fromJson(data.value(QLatin1StringView("looks")).toArray()));
+    } else if (message.event == "accounts") {
+        emit accountsChanged(
+            fromJsonArray<Account>(data.value(QLatin1StringView("accounts")).toArray()));
     } else if (message.event == "activity") {
         emit activityChanged();
     } else if (message.event == "forges") {

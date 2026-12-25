@@ -192,7 +192,7 @@ private fun Header(session: Session, now: Instant) {
             if (Texts.state(session) != Texts.badge(session)) Badge(Texts.state(session), if (session.isLeftOut) Tone.Neutral else toneOf(session.state))
             session.statusAfterWork?.let { AfterWorkBadge(it) }
             AttentionBadges(session)
-            if (session.category.id != 0L) CategoryMark(session.category.name, session.category.colour)
+            if (session.category.id != 0L) CategoryMark(session.category.name, session.category.color)
         }
         ChangeUnderWay(session)
         val background = Texts.background(session.subagents, session.waitPr, session.background)
@@ -512,11 +512,11 @@ private fun Numbers(numbers: List<Triple<String, String, Color?>>) = FlowRow(
     horizontalArrangement = Arrangement.spacedBy(24.dp),
     verticalArrangement = Arrangement.spacedBy(8.dp),
 ) {
-    numbers.forEach { (name, number, colour) ->
+    numbers.forEach { (name, number, color) ->
         Column(Modifier.semantics(mergeDescendants = true) {}) {
             Text(number, style = MaterialTheme.typography.titleMedium)
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                if (colour != null) Dot(colour)
+                if (color != null) Dot(color)
                 SmallText(name)
             }
         }
@@ -533,7 +533,7 @@ private fun WorkingTime(times: WorkTimes, timeline: Timeline?, now: Instant, zon
         Triple(R.string.time_waiting, times.waiting, Tone.Attention.shades.mark),
         Triple(R.string.time_idle, times.idle, Tone.Neutral.shades.mark),
     )
-    Numbers(parts.map { (name, seconds, colour) -> Triple(stringResource(name), Texts.duration(seconds), colour) })
+    Numbers(parts.map { (name, seconds, color) -> Triple(stringResource(name), Texts.duration(seconds), color) })
     PartsBar(parts.map { it.third to it.second }, Modifier.fillMaxWidth())
     val days = timeline?.history?.days.orEmpty()
     // Of one day the total says the same.

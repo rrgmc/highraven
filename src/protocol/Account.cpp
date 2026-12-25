@@ -2,6 +2,9 @@
 
 #include "protocol/Json.h"
 
+#include <algorithm>
+#include <functional>
+
 namespace highraven
 {
 
@@ -29,6 +32,12 @@ Account Account::fromJson(const QJsonObject &json)
     return {json.value("id"_L1).toString(), json.value("agent"_L1).toString(),
             json.value("name"_L1).toString(),
             fromJsonArray<Place>(json.value("places"_L1).toArray())};
+}
+
+bool areSeveral(const QList<Account> &accounts)
+{
+    return std::ranges::adjacent_find(accounts, std::ranges::not_equal_to(), &Account::name) !=
+           accounts.end();
 }
 
 } // namespace highraven
