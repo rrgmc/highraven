@@ -101,7 +101,7 @@ std::optional<Event> reportFrom(const Event &end, Report report, const QString &
     }
     event.id = id + u"-summary"_s;
     event.type = EventType::Summary;
-    event.summary = cleanLine(withoutSecrets(withoutLocalPaths(reply)));
+    event.summary = lineToSend(reply);
     event.summarySource = SummarySource::Manual;
     return event.summary.isEmpty() ? std::nullopt : std::optional(event);
 }

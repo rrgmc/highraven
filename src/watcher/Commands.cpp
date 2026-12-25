@@ -597,7 +597,7 @@ int summary(Command &command)
     if (!command.parse())
         return command.wrong();
     SessionCommand event;
-    event.summary = cleanLine(withoutSecrets(withoutLocalPaths(command.value(u"text"_s))));
+    event.summary = lineToSend(command.value(u"text"_s));
     if (event.summary.isEmpty())
         return command.wrong(u"--text is missing"_s);
     return sendForSession(command, event, u"summary"_s);

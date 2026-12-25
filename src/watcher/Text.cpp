@@ -46,8 +46,8 @@ QStringList optionNames(const QJsonValue &options)
     QStringList names;
     const QJsonArray given = options.toArray();
     for (const QJsonValue &option : given)
-        names.append(withoutLocalPaths(option.isString() ? option.toString()
-                                                         : option["label"_L1].toString()));
+        names.append(withoutLocalPaths(
+            withoutSecrets(option.isString() ? option.toString() : option["label"_L1].toString())));
     return cleanOptions(names);
 }
 
@@ -102,14 +102,35 @@ QString withoutSecrets(const QString &text)
                        R"(|A(?:KIA|SIA)[A-Z0-9]{16}(?![A-Z0-9]))"
                        R"(|AIza[A-Za-z0-9_-]{35})"
                        R"(|npm_[A-Za-z0-9]{36})"
+                       R"(|[sr]k_(?:live|test)_[A-Za-z0-9]{16,})"
+                       R"(|hf_[A-Za-z0-9]{30,})"
+                       R"(|GOCSPX-[A-Za-z0-9_-]{20,})"
+                       R"(|SG\.[A-Za-z0-9_-]{16,}\.[A-Za-z0-9_-]{16,})"
                        R"(|eyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]*))"));
     // https://user:password@host keeps its host.
     static const QRegularExpression password(
         QStringLiteral(R"((?<=://)[^\s/:@]{1,200}:[^\s/@]{1,200}(?=@))"));
+    // API_KEY=..., --password=... and ?token=... keep the name. Not a call, as in token=read(file).
+    static const QRegularExpression value(
+        QStringLiteral(R"(((?:password|passwd|secret|token|(?:api|access|account|private|secret))"
+                       R"([_-]?key)=["']?)[^\s"'`&;,<>(){}\[\]$]{8,}+(?![(\[{]))"),
+        QRegularExpression::CaseInsensitiveOption);
+    // With a digit, as "bearer authentication-scheme" is no token.
+    static const QRegularExpression bearer(
+        QStringLiteral(R"(\b(bearer\s+)(?=[^\s\d]*\d)[A-Za-z0-9._~+/-]{16,}=*)"),
+        QRegularExpression::CaseInsensitiveOption);
     QString result = text;
     result.replace(secret, kHidden);
     result.replace(password, kHidden);
+    result.replace(value, u"\\1"_s + kHidden);
+    result.replace(bearer, u"\\1"_s + kHidden);
     return result;
+}
+
+QString lineToSend(const QString &text, qsizetype maxLength)
+{
+    // Secrets first: one with a "/" in it would lose its first part as a path, and stay.
+    return cleanLine(withoutLocalPaths(withoutSecrets(text)), maxLength);
 }
 
 namespace
@@ -162,8 +183,8 @@ QString promptTitle(const QString &prompt)
     text.replace(wrapper, QStringLiteral(" "));
     for (const QStringView line : QStringTokenizer(text, u'\n')) {
         // More than a title takes, also once its paths are only names.
-        const QString title =
-            withoutLocalPaths(line.trimmed().left(kMaxTitleSource).toString(), UnixPaths::OfFiles);
+        const QString title = withoutLocalPaths(
+            withoutSecrets(line.trimmed().left(kMaxTitleSource).toString()), UnixPaths::OfFiles);
         if (!title.trimmed().isEmpty())
             return shortened(title, kMaxTitle);
     }
