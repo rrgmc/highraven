@@ -22,7 +22,6 @@
 #include <QRadioButton>
 #include <QSpinBox>
 #include <QTabWidget>
-#include <QTimer>
 #include <QWindow>
 
 #include <memory>
@@ -459,17 +458,21 @@ private slots:
         kept.setLists([mine] { return QStringList{mine}; });
         const auto run = [&](bool duplicates) {
             bool isRight = false;
-            QTimer::singleShot(0, [&, duplicates] {
-                auto *shown =
-                    qobject_cast<SessionLayoutsDialog *>(QApplication::activeModalWidget());
-                isRight = shown && shown->selected() == mine &&
-                          shown->findChild<QLabel *>("layoutUse")->text().startsWith("1 panel ") &&
-                          SessionLayoutsDialog::edit(kept, {}, "full", nullptr).isEmpty() &&
-                          QApplication::activeModalWidget() == shown && shown->selected() == mine;
-                if (duplicates)
-                    isRight &= inEditorOf(*shown, "duplicateLayout", QDialogButtonBox::Ok, {});
-                shown->close();
-            });
+            testing::onDialogShown(
+                [](QWidget *widget) {
+                    return qobject_cast<SessionLayoutsDialog *>(widget) != nullptr;
+                },
+                [&, duplicates](QWidget *widget) {
+                    auto *shown = qobject_cast<SessionLayoutsDialog *>(widget);
+                    isRight =
+                        shown && shown->selected() == mine &&
+                        shown->findChild<QLabel *>("layoutUse")->text().startsWith("1 panel ") &&
+                        SessionLayoutsDialog::edit(kept, {}, "full", nullptr).isEmpty() &&
+                        QApplication::activeModalWidget() == shown && shown->selected() == mine;
+                    if (duplicates)
+                        isRight &= inEditorOf(*shown, "duplicateLayout", QDialogButtonBox::Ok, {});
+                    shown->close();
+                });
             const QString made = SessionLayoutsDialog::edit(kept, {}, mine, nullptr);
             return std::pair{isRight, made};
         };
@@ -502,7 +505,7 @@ private:
     {
         dialog = std::move(next);
         dialog->show();
-        QVERIFY(QTest::qWaitForWindowExposed(dialog.get()));
+        QVERIFY(testing::waitForWindowExposed(dialog.get()));
     }
     // Runs the command, and in the dialog that it opens clicks the stripes, types the name if there
     // is one, and answers.
@@ -510,16 +513,18 @@ private:
                            const QString &typed)
     {
         bool isDone = false;
-        QTimer::singleShot(0, &in, [&, answer] {
-            auto *shown = qobject_cast<SessionLayoutDialog *>(QApplication::activeModalWidget());
-            if (!shown)
-                return;
-            if (!typed.isEmpty())
-                shown->findChild<QLineEdit *>("layoutName")->setText(typed);
-            shown->findChild<QCheckBox *>("stripes")->click();
-            shown->findChild<QDialogButtonBox *>()->button(answer)->click();
-            isDone = true;
-        });
+        testing::onDialogShown(
+            [](QWidget *widget) { return qobject_cast<SessionLayoutDialog *>(widget) != nullptr; },
+            [&, answer](QWidget *widget) {
+                auto *shown = qobject_cast<SessionLayoutDialog *>(widget);
+                if (!shown)
+                    return;
+                if (!typed.isEmpty())
+                    shown->findChild<QLineEdit *>("layoutName")->setText(typed);
+                shown->findChild<QCheckBox *>("stripes")->click();
+                shown->findChild<QDialogButtonBox *>()->button(answer)->click();
+                isDone = true;
+            });
         in.findChild<QAction *>(name)->trigger();
         return isDone;
     }

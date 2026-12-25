@@ -52,6 +52,12 @@ tasks:
     cmds:
       - ctest --preset {{.PRESET}} -j {{.HOST_JOBS}}
 
+  test-fast:
+    desc: Build and run the fast tests through CTest
+    deps: [build]
+    cmds:
+      - ctest --preset {{.PRESET}} -L fast -j {{.HOST_JOBS}}
+
   bench-hook:
     desc: 'Measure the hand-over from the hook to the watcher, on a quiet machine (task bench-hook -- 500 for more calls)'
     deps: [build]

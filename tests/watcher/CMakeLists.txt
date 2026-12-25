@@ -13,11 +13,11 @@ if(HIGHRAVEN_SANITIZE) # many times slower, so it gets shorter texts
 endif()
 # The summaries, with a program in the place of claude.
 highraven_add_program(fake_claude SOURCES fake_claude.cpp LIBRARIES Qt6::Core)
-highraven_add_test(tst_summaries SOURCES tst_summaries.cpp LIBRARIES highraven_watcher_core)
+highraven_add_test(tst_summaries LABELS slow SOURCES tst_summaries.cpp LIBRARIES highraven_watcher_core)
 add_dependencies(tst_summaries fake_claude)
-highraven_add_test(tst_accountids SOURCES tst_accountids.cpp LIBRARIES highraven_watcher_core)
+highraven_add_test(tst_accountids LABELS slow SOURCES tst_accountids.cpp LIBRARIES highraven_watcher_core)
 add_dependencies(tst_accountids fake_claude)
-highraven_add_test(tst_answeredapprovals
+highraven_add_test(tst_answeredapprovals LABELS slow
     SOURCES tst_answeredapprovals.cpp
     LIBRARIES highraven_watcher_core highraven_collector_core)
 add_dependencies(tst_answeredapprovals fake_claude)
@@ -29,12 +29,12 @@ foreach(test tst_antigravitysessions tst_claudesessions tst_codexsessions tst_li
 endforeach()
 # Codex's hooks, with a program in the place of codex.
 highraven_add_program(fake_codex SOURCES fake_codex.cpp LIBRARIES Qt6::Core)
-highraven_add_test(tst_codexhooks
+highraven_add_test(tst_codexhooks LABELS slow
     SOURCES tst_codexhooks.cpp
     LIBRARIES highraven_watcher_core highraven_test_support)
 add_dependencies(tst_codexhooks fake_codex)
 # The same program, for what the shell makes of a command.
-highraven_add_test(tst_antigravityhooks
+highraven_add_test(tst_antigravityhooks LABELS slow
     SOURCES tst_antigravityhooks.cpp
     LIBRARIES highraven_watcher_core)
 add_dependencies(tst_antigravityhooks fake_codex)
@@ -45,7 +45,7 @@ highraven_add_test(tst_collectorsender
     SOURCES tst_collectorsender.cpp FakeCollector.h
     LIBRARIES highraven_watcher_core highraven_secure_test_support)
 # The account's usage, with programs in the place of claude, codex and agy.
-highraven_add_test(tst_usagewatch
+highraven_add_test(tst_usagewatch LABELS slow
     SOURCES tst_usagewatch.cpp
     LIBRARIES highraven_watcher_core highraven_test_support highraven_virtual_time)
 add_dependencies(tst_usagewatch fake_claude fake_codex)
