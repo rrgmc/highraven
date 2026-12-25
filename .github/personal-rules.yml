@@ -28,6 +28,7 @@ build-queue:
   - '!task ios -- core'     # seconds
   - task ios-package
   - task clang-check
+  - task gcc-check
   - cmake --build
   - '!cmake --build*--target*'
   - ctest
