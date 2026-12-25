@@ -13,7 +13,7 @@ namespace highraven
 enum class ApiCaller {
     Anyone,         // no token at all: /healthz, /pair and /move
     EventSender,    // Watcher's, the UI's and the owner's
-    NoticeReader,   // the same
+    NoticeReader,   // the same, and a viewer's, which gets those that go to the phones
     NoticeClaimer,  // Watcher's and the UI's of a machine, which the collector must know
     StreamReader,   // every token, each getting its part of the stream
     SettingsReader, // the UI's and the owner's, and a secondary's with the tokens for the forges

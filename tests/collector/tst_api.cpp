@@ -86,6 +86,7 @@ private slots:
     void asksNobodyWhenAllShowThem();
     void claimsSayWhetherPhonesGetIt();
     void takesWhatWasHandled();
+    void givesAPhoneItsNotices();
     void setsASessionAside();
     void setsALevel();
     void setsSwitches();
@@ -1630,7 +1631,7 @@ const QMap<QString, int> &whoMayAsk()
         {u"POST /events"_s, Watcher | Ui | Owner},
         {u"GET /stream"_s, Watcher | Ui | Owner | Secondary | Viewer},
         {u"PUT /following"_s, Ui | Owner | Viewer},
-        {u"GET /notices"_s, Watcher | Ui | Owner},
+        {u"GET /notices"_s, Watcher | Ui | Owner | Viewer},
         {u"POST /notices/handled"_s, Ui | Owner | Viewer},
         {u"POST /notices/{id}/claim"_s, Watcher | Ui},
         {u"GET /activity"_s, Ui | Owner | Viewer},
@@ -2039,6 +2040,29 @@ void ApiTest::takesWhatWasHandled()
         many.append(id);
     QCOMPARE(post({{"notices"_L1, many}}), 400);
     QCOMPARE(handled.count(), 0);
+}
+
+// Those that its stream has (docs/collector.md, "Phones only when away"), and a computer all.
+void ApiTest::givesAPhoneItsNotices()
+{
+    NoticeRules away;
+    away.phones = NoticeRules::Phones::Away;
+    TestServer server({}, QTimeZone::UTC, {}, 0, TestServer::identity(), away);
+    server.machines.add(viewer(u"phone"_s, kViewerToken));
+    QList<qint64> ids;
+    for (int i = 0; i < 3; ++i)
+        ids.append(server.board->addNotice(question()).id);
+    server.board->decidePhones({{ids[0], true}, {ids[1], false}}); // and the last one not yet
+    const auto asked = [&server](const QByteArray &token) {
+        const QByteArray body = ask(server, "GET", u"/notices"_s, token, {}).body;
+        const QJsonObject answer = QJsonDocument::fromJson(body).object();
+        QList<qint64> notices;
+        for (const QJsonValue &notice : answer["notices"_L1].toArray())
+            notices.append(notice["id"_L1].toInteger());
+        return std::pair{notices, answer["newest"_L1].toInteger()};
+    };
+    QCOMPARE(asked(kViewerToken), std::pair(QList{ids[0]}, ids[1]));
+    QCOMPARE(asked(kToken.toUtf8()), std::pair(ids, ids[2]));
 }
 
 // docs/protocol.md, "Setting a session aside".
