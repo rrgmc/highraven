@@ -82,7 +82,7 @@ My own labels, such as "client work" or "side projects". Claude never sees them.
 - One category per session, so it works as a level of grouping.
 - **The effective one** is the session's own, else its project's default, else Uncategorized. A session can be put in Uncategorized by hand, which wins over the project's default.
 - Deleting a category removes it from projects and sessions; those sessions follow their project's default again.
-- Names are unique whatever their case, of at most 64 characters. They have a colour and an order.
+- Names are unique whatever their case, of at most 64 characters. They have a color and an order.
 - **They are managed at the collector:** on the page **Categories** of its settings, in the menu of the app's icon on its computer, and with `highraven-collector categories` where there is no screen. The UI only gives them to sessions and projects, from any computer. On a secondary the page shows the primary's, and changes nothing.
 
 ## Set aside
@@ -330,7 +330,7 @@ What it does not reach:
 - **ntfy's own notifications** stay as they are, and closing one tells the collector nothing. A tap that opens the app counts.
 - **An iPhone or iPad whose app is closed** takes its notifications away [once the app is open again](mobile.md#ios-only-while-the-app-is-open).
 - **Devices that follow another collector.** A [secondary](one-app.md#what-is-copied) does not copy it from its primary.
-- **A clear in the notification centre of Windows,** of which [Windows tells nothing](platforms.md#windows). A click there counts.
+- **A clear in the notification center of Windows,** of which [Windows tells nothing](platforms.md#windows). A click there counts.
 - **Notices from before the update** that brought this are not found by their session.
 
 ### ntfy

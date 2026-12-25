@@ -37,7 +37,7 @@ bool QrCode::isDark(int x, int y) const
 
 QStringList QrCode::terminalLines() const
 {
-    // Black on white, from the 256 colours: a theme changes the first 16.
+    // Black on white, from the 256 colors: a theme changes the first 16.
     const QString begin = u"\x1b[38;5;16;48;5;231m"_s;
     const QString end = u"\x1b[0m"_s;
     QStringList lines;

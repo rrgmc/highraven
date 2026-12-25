@@ -112,7 +112,7 @@ private slots:
         const SessionLook all = editor()->look();
         edit(all);
         QCOMPARE(editor()->look(), all);
-        for (const auto &[name, value] : {std::pair{"stateLook", "Coloured circle"},
+        for (const auto &[name, value] : {std::pair{"stateLook", "Colored circle"},
                                           std::pair{"machineField", "When the sessions differ"},
                                           std::pair{"spacing", "Medium"}})
             QCOMPARE(find<QComboBox>(name)->currentText(), value);

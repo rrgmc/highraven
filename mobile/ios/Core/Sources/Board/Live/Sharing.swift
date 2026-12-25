@@ -10,7 +10,7 @@ final class SharedWork {
 
     var isFollowed: Bool { followers > 0 }
 
-    /// Until its own task is cancelled. The first one starts the work, and the last one ends it.
+    /// Until its own task is canceled. The first one starts the work, and the last one ends it.
     func follow(_ start: () -> [Task<Void, Never>]) async {
         followers += 1
         if followers == 1 { tasks = start() }
@@ -22,7 +22,7 @@ final class SharedWork {
     }
 }
 
-/// Gives what `read` says now, and then each time that it says something else, until the task is cancelled.
+/// Gives what `read` says now, and then each time that it says something else, until the task is canceled.
 @MainActor
 func watch<Value: Equatable>(_ read: () -> Value, _ take: (Value) -> Void) async {
     let changed = Signal()

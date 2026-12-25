@@ -29,7 +29,7 @@ constexpr int kCell = 44;
 constexpr int kRadius = 6;
 constexpr int kIdRole = Qt::UserRole;
 
-// The icon in the middle of its cell, on a tint of the accent colour when it is chosen. The default
+// The icon in the middle of its cell, on a tint of the accent color when it is chosen. The default
 // delegate leaves room for a text under it.
 class IconDelegate : public QStyledItemDelegate
 {

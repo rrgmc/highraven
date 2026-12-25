@@ -7,7 +7,7 @@ import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalContext
 
-/** The system's own colours, light or dark as the system is. */
+/** The system's own colors, light or dark as the system is. */
 @Composable
 fun HighRavenTheme(content: @Composable () -> Unit) {
     val context = LocalContext.current

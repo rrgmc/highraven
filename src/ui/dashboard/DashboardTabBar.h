@@ -22,7 +22,7 @@ public:
     explicit DashboardTabBar(QWidget *parent = nullptr);
 
     int insertDashboard(int index, const Dashboard &dashboard);
-    void showDetails(int index, const Dashboard &dashboard); // the name and the colour
+    void showDetails(int index, const Dashboard &dashboard); // the name and the color
     QString dashboardAt(int index) const;                    // empty for no tab, or a page's
     int indexOf(const QString &dashboard) const;             // -1 for none
     QStringList dashboards() const;

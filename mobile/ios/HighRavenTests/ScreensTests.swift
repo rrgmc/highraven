@@ -24,7 +24,7 @@ extension WindowTests {
             window.isHidden = true
         }
 
-        /// Has more than one colour.
+        /// Has more than one color.
         private func isDrawn(_ window: UIWindow) -> Bool {
             func picture(_ draw: (CGRect) -> Void) -> Data {
                 let box = CGRect(origin: .zero, size: window.bounds.size)

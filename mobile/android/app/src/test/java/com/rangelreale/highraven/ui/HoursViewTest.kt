@@ -189,11 +189,11 @@ class HoursViewTest {
         compose.onNodeWithText("Yesterday").assertIsDisplayed()
         text("On 2026-11-30").assertIsDisplayed()
         button("The day before").performClick()
-        compose.onNodeWithText("Sunday 29 November").assertIsDisplayed()
+        compose.onNodeWithText("Sunday, November 29").assertIsDisplayed()
         // It is there when the device is turned.
         restoration.emulateSavedInstanceStateRestore()
-        compose.onNodeWithText("Sunday 29 November").performClick()
-        compose.onNodeWithText("Tuesday 24 November").performScrollTo().performClick()
+        compose.onNodeWithText("Sunday, November 29").performClick()
+        compose.onNodeWithText("Tuesday, November 24").performScrollTo().performClick()
         text("On 2026-11-24").assertIsDisplayed()
         button("The day before").assertIsNotEnabled()
         button("Back to today").performClick()
@@ -225,7 +225,7 @@ class HoursViewTest {
         sample.activity.tryEmit(Unit) // of the new hour
         compose.mainClock.advanceTimeBy(1_100)
         compose.waitForIdle()
-        compose.onNodeWithText("Tuesday 1 December").assertIsDisplayed()
+        compose.onNodeWithText("Tuesday, December 1").assertIsDisplayed()
         text("On 2026-12-01").assertIsDisplayed()
     }
 
@@ -297,7 +297,7 @@ class HoursViewTest {
         // By the next day, "Today" would be wrong.
         now = now.plus(Duration.ofDays(1))
         board = board.copy(dataAt = now)
-        compose.onNodeWithText("Tuesday 1 December").assertIsDisplayed()
+        compose.onNodeWithText("Tuesday, December 1").assertIsDisplayed()
         board = SampleBoard.connected.copy(dataAt = now)
         compose.waitForIdle()
         assertEquals(before + 1, asked.size)
@@ -406,7 +406,7 @@ class HoursViewTest {
         TimeZone.setDefault(TimeZone.getTimeZone("America/New_York"))
         answer = { HoursAnswer.Here(day("2026-12-01", at = 2)) }
         show()
-        text("30 Nov 21:00–22:00").assertIsDisplayed()
+        text("Nov 30 21:00–22:00").assertIsDisplayed()
         compose.onNodeWithText("Today").assertIsDisplayed()
     }
 
@@ -432,7 +432,7 @@ class HoursViewTest {
         button("The day before").assertIsDisplayed().performClick()
         button("Back to today").assertIsDisplayed()
         compose.onNodeWithText("Yesterday").performClick()
-        compose.onNodeWithText("Tuesday 24 November").performScrollTo().performClick()
+        compose.onNodeWithText("Tuesday, November 24").performScrollTo().performClick()
         compose.waitForIdle()
         assertEquals(LocalDate.of(2026, 11, 24), asked.last().day)
     }

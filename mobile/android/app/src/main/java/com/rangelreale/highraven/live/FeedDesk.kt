@@ -55,7 +55,7 @@ class FeedDesk(
     private val isAtTop get() = followers.all { it.value }
 
     /**
-     * Keeps it up to date until it is cancelled, so for as long as it can be seen. [atTop] says whether
+     * Keeps it up to date until it is canceled, so for as long as it can be seen. [atTop] says whether
      * its newest entry shows: then nobody needs the older pages, and they go. [wanted] is how many
      * entries there were when it was last seen, for a new process that goes back to the same place.
      */

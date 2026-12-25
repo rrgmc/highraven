@@ -178,7 +178,7 @@ public:
     QString categoriesFrom() const { return m_store.categoriesFrom(); }
 
     const Categories &categories() const { return m_categories; }
-    // An empty colour takes one that no category has.
+    // An empty color takes one that no category has.
     Category addCategory(const QString &name, const QString &colour);
     // What is not given stays as it is.
     Category updateCategory(qint64 id, const std::optional<QString> &name,

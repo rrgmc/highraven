@@ -53,7 +53,7 @@ public final class FeedDesk {
 
     private var isLive: Bool { Reach(board.state, collector).isLive }
 
-    /// Keeps it up to date until the task is cancelled, so for as long as it can be seen. `isAtTop` says
+    /// Keeps it up to date until the task is canceled, so for as long as it can be seen. `isAtTop` says
     /// whether the newest entry shows.
     public func follow(isAtTop: @escaping () -> Bool) async {
         count += 1

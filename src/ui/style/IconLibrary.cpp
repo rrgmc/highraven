@@ -32,7 +32,7 @@ namespace
 
 // Below this contrast with what is behind it, a logo takes the ink.
 constexpr double kLeastContrast = 1.8;
-constexpr int kKept = 256; // drawings, each for one colour
+constexpr int kKept = 256; // drawings, each for one color
 
 // Whether a word of `text` starts with `start`: "git" is in "Git branch", not in "digit".
 bool hasWordStart(const QString &text, const QString &start)
@@ -56,7 +56,7 @@ QList<Icon> read()
     for (qsizetype start = 0; start < data.size();) {
         const qsizetype newline = data.indexOf('\n', start);
         const qsizetype end = newline < 0 ? data.size() : newline;
-        // ID, title, colour, keywords, rule, lines, fill
+        // ID, title, color, keywords, rule, lines, fill
         std::array<QByteArrayView, 7> fields;
         qsizetype from = start;
         for (size_t i = 0; i < fields.size(); ++i) {

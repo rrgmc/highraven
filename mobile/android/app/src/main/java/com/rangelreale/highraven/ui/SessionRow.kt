@@ -208,7 +208,7 @@ private fun RowLines(
 }
 
 /**
- * A colour at the row's beginning, for what the badges say too. Not for what does not count as mine to
+ * A color at the row's beginning, for what the badges say too. Not for what does not count as mine to
  * do, nor for the pull requests of one that is out of my way.
  */
 @Composable
@@ -419,7 +419,7 @@ internal fun SmallText(
     overflow = TextOverflow.Ellipsis,
 )
 
-/** My own colour, which can be any, so the name stands beside it and not on it. */
+/** My own color, which can be any, so the name stands beside it and not on it. */
 @Composable
 internal fun CategoryMark(name: String, colour: String) =
     Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {

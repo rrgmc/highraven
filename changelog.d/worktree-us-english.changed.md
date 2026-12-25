@@ -1,0 +1,1 @@
+- The apps write US English: "Color", "Minimize" and "Maximize Panel" in place of "Colour", "Minimise" and "Maximise Panel", and dates such as "Sep 7" and "Monday, December 14" in place of "7 Sept" and "Monday 14 December".

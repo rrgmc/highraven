@@ -150,7 +150,7 @@ void settle()
         QCoreApplication::processEvents();
 }
 
-// The icons of the programs in every state, on a taskbar of this theme: in colour, then as macOS
+// The icons of the programs in every state, on a taskbar of this theme: in color, then as macOS
 // shows them, each at 16 and 32 pixels and large.
 void drawTrayIcons(const QString &file, bool dark)
 {

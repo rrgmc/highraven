@@ -1,7 +1,7 @@
 name: Release
 
 # Pushing a tag vX.Y.Z (or vX.Y.Z-rc.N, a prerelease) checks it, builds and tests every system, makes
-# the Windows setup, the signed and notarised macOS installer, the archives for Linux, the signed APK
+# the Windows setup, the signed and notarized macOS installer, the archives for Linux, the signed APK
 # for Android and the unsigned app for iOS, publishes the GitHub release with them, and then the
 # collector's container image.
 # Nothing is published unless all of it succeeds. To redo a failed run, re-run its failed jobs.
@@ -30,13 +30,13 @@ concurrency:
 
 jobs:
   check:
-    uses: RangelReale/personal-ai-rules/.github/workflows/release-check.yml@v1.9.1
+    uses: RangelReale/personal-ai-rules/.github/workflows/release-check.yml@v1.13.0
     with:
       version-files: CMakeLists.txt
 
   windows:
     needs: check
-    uses: RangelReale/personal-ai-rules/.github/workflows/cpp-release.yml@v1.9.1
+    uses: RangelReale/personal-ai-rules/.github/workflows/cpp-release.yml@v1.13.0
     with:
       version: ${{ needs.check.outputs.version }}
       # windows-2025, as in ci.yml: a promotion then tests on what the release runs on. The larger
@@ -190,7 +190,7 @@ jobs:
           tar -xf apps.tar -C "$APPS"
           for app in "$APPS"/*.app; do sh packaging/macos/sign.sh "$app" "$IDENTITY"; done
 
-      - name: Make and notarise the installer
+      - name: Make and notarize the installer
         env:
           APPS: ${{ runner.temp }}/apps
           NOTARY_API_KEY: ${{ secrets.NOTARY_API_KEY }}
@@ -332,7 +332,7 @@ jobs:
     needs: [check, windows, linux, macos-sign, android-sign, ios]
     permissions:
       contents: write
-    uses: RangelReale/personal-ai-rules/.github/workflows/release-publish.yml@v1.9.1
+    uses: RangelReale/personal-ai-rules/.github/workflows/release-publish.yml@v1.13.0
     with:
       tag: ${{ needs.check.outputs.tag }}
       version: ${{ needs.check.outputs.version }}

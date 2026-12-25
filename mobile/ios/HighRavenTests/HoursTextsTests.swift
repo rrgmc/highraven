@@ -66,9 +66,9 @@ import Testing
         #expect(text() == "Today", "nothing is known yet")
         #expect(text(nil, loaded, days) == "Today")
         #expect(text(today.adding(days: -1), LoadedHours(), days) == "Yesterday")
-        #expect(text(today.adding(days: -1)) == "Monday 30 November", "nobody said what today is")
+        #expect(text(today.adding(days: -1)) == "Monday, November 30", "nobody said what today is")
         let tomorrow = now.adding(seconds: 86_400)
         #expect(text(nil, loaded, days, isOld: true) == "Today")
-        #expect(text(nil, loaded, days, isOld: true, now: tomorrow) == "Tuesday 1 December")
+        #expect(text(nil, loaded, days, isOld: true, now: tomorrow) == "Tuesday, December 1")
     }
 }

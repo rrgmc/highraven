@@ -80,7 +80,7 @@ void CodexAdapterTest::types_data()
     row("a question in plan mode", "PreToolUse", tool("request_user_input"), "input.required");
     row("its answer", "PostToolUse", tool("request_user_input"), "tool.end");
     row("the turn is done", "Stop", {}, "turn.end");
-    row("the turn is cancelled", "Interrupt", {}, "turn.end");
+    row("the turn is canceled", "Interrupt", {}, "turn.end");
     row("a request failed", "PostModelRequest", {{"status"_L1, "failed"_L1}}, "turn.error");
     row("a subagent begins", "SubagentStart", {{"agent_id"_L1, "a1"_L1}}, "subagent.start");
     row("a subagent ends", "SubagentStop", {{"agent_id"_L1, "a1"_L1}}, "subagent.end");

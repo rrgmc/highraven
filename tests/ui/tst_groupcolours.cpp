@@ -1,4 +1,4 @@
-// The colours of the groups: chosen by hand, or given so that each has another one.
+// The colors of the groups: chosen by hand, or given so that each has another one.
 #include "ui/data/GroupColours.h"
 
 #include <QSet>
@@ -37,7 +37,7 @@ private slots:
         const QString first = colours.given(GroupLevel::Project, name(0));
         QVERIFY(!colours.give(GroupLevel::Project, name(0)));
         QCOMPARE(colours.given(GroupLevel::Project, name(0)), first);
-        // Another level starts anew, and more groups than colours share them.
+        // Another level starts anew, and more groups than colors share them.
         QVERIFY(colours.give(GroupLevel::Account, "work"));
         QCOMPARE(colours.given(GroupLevel::Account, "work"), first);
         QVERIFY(colours.give(GroupLevel::Project, "one-more"));

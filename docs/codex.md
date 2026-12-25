@@ -47,7 +47,7 @@ Every hook has `session_id`, `transcript_path`, `cwd` and `model`, and all but `
 | Approval given | nothing until the next call of the model or the command's end |
 | Several calls in one reply | they run at once, and more than one can wait on an approval (stand-in) |
 | Approval declined | no `PostToolUse`; the turn goes on and ends with `Stop` |
-| Turn cancelled, also from an approval | `Interrupt` |
+| Turn canceled, also from an approval | `Interrupt` |
 | Turn done | `Stop` with `last_assistant_message` |
 | A question | `PreToolUse` and at once `PostToolUse` for `request_user_input_async`, with the question and its options |
 | A question in plan mode | `PreToolUse` for `request_user_input`, and `PostToolUse` only with the answer (stand-in) |

@@ -581,7 +581,7 @@ private slots:
         QVERIFY(pillOf(arranged("Second", kWide), "Agent: ")->rect.left() < before);
     }
 
-    // A release: the tag, coloured by its checks, which take the place of its commit's.
+    // A release: the tag, colored by its checks, which take the place of its commit's.
     void showsATag()
     {
         using Repos = SessionParts::Repos;

@@ -40,7 +40,7 @@ signals:
 private:
     void fillEmptyCell(CellFrame *frame);
     void setFilters(PanelWidget *widget) const; // those around the panel
-    // The title and the colour.
+    // The title and the color.
     static void showLook(CellFrame *frame, PanelWidget *widget, const Panel &panel);
 
     DashboardStore &m_store;

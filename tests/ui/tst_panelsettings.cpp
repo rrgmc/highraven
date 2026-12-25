@@ -113,7 +113,7 @@ private slots:
         }
     }
 
-    // The title and the colour are in the same dialog. A panel on no dashboard has neither.
+    // The title and the color are in the same dialog. A panel on no dashboard has neither.
     void titleAndColour()
     {
         QVERIFY(live->connect());
@@ -447,7 +447,7 @@ private slots:
             return marked;
         };
         QCOMPARE(names(pages), (QStringList{"Agent and work", "Project and machine", "View",
-                                            "Colours and details"}));
+                                            "Colors and details"}));
         QCOMPARE(pages->currentIndex(), 0);
         QCOMPARE(marks(), (QList<bool>{false, true, false, false}));
         chipOf(dialog, "filterState", "ended")->click();

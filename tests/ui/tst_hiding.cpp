@@ -193,7 +193,7 @@ private slots:
         QTRY_COMPARE(window->geometry(), mainPlace);
         QTRY_COMPARE(other->geometry(), otherPlace);
 
-        // Minimised to the tray, alone.
+        // Minimized to the tray, alone.
         window->showMinimized();
         QTRY_VERIFY(!window->isVisible());
         QVERIFY(other->isVisible());
@@ -242,7 +242,7 @@ private slots:
         window->detach(window->current());
         window->showMinimized();
         QTRY_VERIFY(!window->isVisible());
-        QVERIFY(detached()->isVisible()); // it has a minimise button of its own
+        QVERIFY(detached()->isVisible()); // it has a minimize button of its own
         window->showInFront();
         QVERIFY(window->isVisible());
         QVERIFY(!window->isMinimized());

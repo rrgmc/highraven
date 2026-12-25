@@ -1,4 +1,4 @@
-/* The colours are the app icon's: a night sky, the moon and the summit. The states have the app's own. */
+/* The colors are the app icon's: a night sky, the moon and the summit. The states have the app's own. */
 :root {
   color-scheme: light dark;
   --bg: light-dark(#ffffff, #171b33);

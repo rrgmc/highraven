@@ -86,7 +86,7 @@ public:
     // Whether a middle click takes the account's custom link, where it has both. From there too.
     void setMiddleClickCustom(bool isCustom) { m_middleClickCustom = isCustom; }
     bool isMiddleClickCustom() const { return m_middleClickCustom; }
-    // The colours of the groups, in every session list. From there too, and the lists change them.
+    // The colors of the groups, in every session list. From there too, and the lists change them.
     void setGroupColours(const GroupColours &colours);
     const GroupColours &groupColours() const override { return m_groupColours; }
     void chooseGroupColour(GroupLevel level, const QString &value, const QString &colour);

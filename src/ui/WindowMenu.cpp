@@ -27,7 +27,7 @@ void addMacWindowMenu(QMainWindow *window)
         return;
     QMenu *menu = window->menuBar()->addMenu(tr("&Window"));
     menu->setObjectName(QStringLiteral("windowMenu"));
-    QAction *minimise = menu->addAction(tr("Minimise"), window, &QWidget::showMinimized);
+    QAction *minimise = menu->addAction(tr("Minimize"), window, &QWidget::showMinimized);
     minimise->setShortcut(Qt::CTRL | Qt::Key_M); // Qt's Ctrl is the Command key
     menu->addAction(tr("Zoom"), window, [window] { desktop::zoom(window); });
     menu->addSeparator();

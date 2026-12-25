@@ -2,7 +2,7 @@ import Meaning
 import Observation
 import SwiftUI
 
-/// The shapes of an icon, ready to be drawn in any size and colour.
+/// The shapes of an icon, ready to be drawn in any size and color.
 struct DrawnIcon {
     let fill: Path
     let isEvenOdd: Bool
@@ -96,7 +96,7 @@ enum OwnIcon: String, CaseIterable {
 }
 
 extension DrawnIcon {
-    /// For a menu, which takes no view. In the colour of its line.
+    /// For a menu, which takes no view. In the color of its line.
     @MainActor
     var menuImage: Image {
         let side = 20.0

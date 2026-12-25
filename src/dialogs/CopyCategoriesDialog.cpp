@@ -61,7 +61,7 @@ CopyCategoriesDialog::CopyCategoriesDialog(PinnedClient *client, const AppPaths 
     auto *layout = new QVBoxLayout(this);
     layout->addWidget(dialogs::makeText(
         this, u"intro"_s,
-        tr("Copies the names and colours to \"%1\", once. The two stay apart after that.")
+        tr("Copies the names and colors to \"%1\", once. The two stay apart after that.")
             .arg(dialogs::shortName(this, name))));
     layout->addLayout(form);
     layout->addWidget(m_list, 1);

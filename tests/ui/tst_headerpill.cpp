@@ -112,7 +112,7 @@ void TestHeaderPill::typeHues()
     QVERIFY(other >= 0 && other < 360);
     QCOMPARE(HeaderPill::typeHue(QStringLiteral("timetrack")), other);
 
-    // A pill's colour differs from the header, and plain text has none.
+    // A pill's color differs from the header, and plain text has none.
     HeaderPill pill;
     QVERIFY(!pill.fillColour(pill.palette()).isValid());
     pill.setFill(HeaderPill::Fill::Type, QStringLiteral("hours"));

@@ -40,7 +40,7 @@ public struct IconLibrary: Sendable {
         places = Dictionary(icons.enumerated().map { ($1.id, $0) }, uniquingKeysWith: { $1 })
     }
 
-    /// Reads `icons.tsv`: a line for each, with its ID, title, colour, keywords, rule, lines and fill.
+    /// Reads `icons.tsv`: a line for each, with its ID, title, color, keywords, rule, lines and fill.
     public init(tsv: Data) {
         // Of the memory itself, as the file has megabytes and a `Data` is slow byte by byte.
         let icons = tsv.withUnsafeBytes { bytes in

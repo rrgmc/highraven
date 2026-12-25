@@ -35,7 +35,7 @@ import com.rangelreale.highraven.meaning.PillLook
 import com.rangelreale.highraven.meaning.PillLooks
 import com.rangelreale.highraven.meaning.Texts
 
-/** What a session belongs to, in the desktop's colours (`rowcolours` in src/ui/rows/RowDrawing.h). */
+/** What a session belongs to, in the desktop's colors (`rowcolours` in src/ui/rows/RowDrawing.h). */
 internal enum class Field(
     /** What the collector calls it. */
     val wire: String,

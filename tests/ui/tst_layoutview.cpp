@@ -654,7 +654,7 @@ void TestLayoutView::frameHeaderWidget()
     QVERIFY(frame.isAncestorOf(toolbar.get()));
     QVERIFY(toolbar->isVisible());
 
-    // Between the name and the menu button, which comes before the maximise button.
+    // Between the name and the menu button, which comes before the maximize button.
     QWidget *name = frame.findChild<QWidget *>(QStringLiteral("cellTitle"));
     QToolButton *menu = toolButton(&frame, QStringLiteral("Panel menu"));
     QToolButton *maximise = frame.findChild<QToolButton *>(QStringLiteral("maximiseButton"));
@@ -693,7 +693,7 @@ void TestLayoutView::maximiseButton()
     QVERIFY(button->isVisibleTo(&frame));
     const QString shortcut =
         QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_M).toString(QKeySequence::NativeText);
-    QVERIFY(button->toolTip().startsWith(QStringLiteral("Maximise")));
+    QVERIFY(button->toolTip().startsWith(QStringLiteral("Maximize")));
     QVERIFY(button->toolTip().contains(shortcut));
     QVERIFY(!button->icon().isNull());
 
@@ -705,7 +705,7 @@ void TestLayoutView::maximiseButton()
     QVERIFY(button->toolTip().startsWith(QStringLiteral("Restore")));
     QVERIFY(button->toolTip().contains(shortcut));
     frame.setMaximised(false);
-    QVERIFY(button->toolTip().startsWith(QStringLiteral("Maximise")));
+    QVERIFY(button->toolTip().startsWith(QStringLiteral("Maximize")));
 
     frame.setMaximiseButtonVisible(false);
     QVERIFY(!button->isVisibleTo(&frame));

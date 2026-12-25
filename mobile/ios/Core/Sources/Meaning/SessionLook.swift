@@ -9,7 +9,7 @@ import Foundation
 public struct SessionLook: Hashable, Sendable {
     public enum Mark: String, CaseIterable, Sendable {
         case label
-        /// Only the coloured shape.
+        /// Only the colored shape.
         case symbol
         case hidden
     }

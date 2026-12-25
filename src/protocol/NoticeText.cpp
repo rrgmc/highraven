@@ -101,7 +101,7 @@ QString failureText(const Failure &failure, Time now)
                 .arg(limit, clock);
         // The words around the month are English.
         const QString day =
-            QLocale(QLocale::English, QLocale::UnitedKingdom).toString(until.date(), u"d MMM"_s);
+            QLocale(QLocale::English, QLocale::UnitedStates).toString(until.date(), u"MMM d"_s);
         return (isOver ? words("%1, over since %2 %3") : words("%1, resets on %2 at %3"))
             .arg(limit, day, clock);
     }

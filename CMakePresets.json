@@ -50,7 +50,7 @@
     {
       "name": "macos-asan",
       "inherits": "macos",
-      "displayName": "macOS, address and undefined behaviour sanitizers",
+      "displayName": "macOS, address and undefined behavior sanitizers",
       "cacheVariables": { "CMAKE_OSX_ARCHITECTURES": "", "HIGHRAVEN_SANITIZE": "address,undefined" }
     },
     {
@@ -75,7 +75,7 @@
     {
       "name": "linux-asan",
       "inherits": "linux",
-      "displayName": "Linux, address and undefined behaviour sanitizers",
+      "displayName": "Linux, address and undefined behavior sanitizers",
       "cacheVariables": { "HIGHRAVEN_SANITIZE": "address,undefined" }
     },
     {

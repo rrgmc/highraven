@@ -41,7 +41,7 @@ QString timeLeft(int seconds);    // "<1 min", "~3 min", "~1 h 5 min"
 QDate dayOf(Time time);
 QString clock(Time time);            // "14:32"
 QString moment(Time time, Time now); // "14:32", or with its day when that is another one
-QString day(QDate day, QDate today); // "Today", "Yesterday", "Monday 14 December"
+QString day(QDate day, QDate today); // "Today", "Yesterday", "Monday, December 14"
 QString fullMoment(Time time);       // for a tooltip
 
 // Of a time to come: "14:00", "Sat 15:00", or with its date when that is further away.

@@ -67,7 +67,7 @@ public:
     // A small widget for the header, such as a filter button. The panel keeps it.
     virtual QWidget *headerWidget() { return nullptr; }
 
-    // The title and the colour that its cell shows. Called before the first show, and when they
+    // The title and the color that its cell shows. Called before the first show, and when they
     // changed. Not for a panel that is on no dashboard, which so has neither.
     void setLook(const PanelLook &look) { m_look = look; }
     const std::optional<PanelLook> &look() const { return m_look; }
@@ -80,7 +80,7 @@ public:
 
     // Opens the dialog with all that can be set: "Edit Panel..." in the cell's menu. Offered while
     // the dashboard is locked too: the lock protects only the layout. A panel with settings puts
-    // them in it, beside the title and the colour. By itself it has only those two.
+    // them in it, beside the title and the color. By itself it has only those two.
     virtual void edit();
     // Adds what can be changed without that dialog to the cell's menu, under "Edit Panel...". The
     // menu is gone soon after: what opens a dialog is connected with Qt::QueuedConnection.
@@ -90,7 +90,7 @@ signals:
     // The user changed something that settings() holds. It is written within a second.
     void settingsChanged();
     void countsChanged();
-    // The user gave it another title or colour.
+    // The user gave it another title or color.
     void lookChanged(const PanelLook &look);
 
 protected:

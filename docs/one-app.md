@@ -66,7 +66,7 @@ A server that stores the board may have no agents, and a computer with agents ma
 - **A headless watcher starts the storing part too,** when [both are wanted](#the-two-parts). When the hook started it first, the app [takes over](design.md#the-watcher), and starts the collector then.
 - **Stopping the app stops both.** With computers that report to this one, it asks first and says how many.
 - **At a sign-out the app stops the collector** before it ends itself. On Windows nothing else tells the collector: it has no window, and is [ended without a word](platforms.md#ending-with-the-app-and-at-a-sign-out-windows). Ended so it loses nothing, but leaves its database to be tidied at the next start.
-  - At the end of the session (`commitDataRequest`), and at any end of the app, it asks the collector to stop again and again until it answers, as one that is still starting does not listen yet, for 5 s at most, and never with a question. Past that, one that the app started is ended the hard way. On macOS an ordinary quit arrives as `commitDataRequest` too ([seen](platforms.md#macos-quitting)), so the app cannot tell the two apart, and does the same for both. When the app still runs a minute later, the sign-out was cancelled, and it starts the collector again.
+  - At the end of the session (`commitDataRequest`), and at any end of the app, it asks the collector to stop again and again until it answers, as one that is still starting does not listen yet, for 5 s at most, and never with a question. Past that, one that the app started is ended the hard way. On macOS an ordinary quit arrives as `commitDataRequest` too ([seen](platforms.md#macos-quitting)), so the app cannot tell the two apart, and does the same for both. When the app still runs a minute later, the sign-out was canceled, and it starts the collector again.
 - **A collector that runs as a service** belongs to administrators. The app shows that it is there, leaves it alone, and starts none of its own.
 
 ### The icon and the settings
@@ -75,7 +75,7 @@ A server that stores the board may have no agents, and a computer with agents ma
 - The menu: the app's name and version, those lines, High Raven, **Connect to a Collector…**, **Pair a Machine…** while the collector runs and listens beyond loopback (its `status` says `local_only`), **Pause tracking**, **Settings…** and **Stop Collector**, which stops both parts. While the UI runs, [its part](design.md#one-icon-for-both) comes first, with High Raven in it.
 - One settings window, **Collector Settings**. The watcher's pages come first: General, Coding Agents, Summaries, Account Usage. Then **Role**, and while it is not Off: Paired Machines, Categories, GitHub and GitLab, Notifications, Time Limits.
 - The page **Role** has the role, Primary, Secondary or Sends only, the collector's state, and its name, address and port. On a secondary also the primary it copies from and how the copying goes, the switch [for other computers](#a-secondary-for-other-computers), and [**Make This the Primary…**](#when-the-primary-is-gone-for-good). Changing the role starts or stops the collector at **OK**, and a change that needs a restart restarts it.
-- On a secondary the copied pages are shown in grey, with the name of the primary and when they were last copied.
+- On a secondary the copied pages are shown in gray, with the name of the primary and when they were last copied.
 
 ### Settings through the API
 
@@ -133,7 +133,7 @@ The watcher was Reporter: `highraven-reporter`, `highraven-reporter-tray`, "High
 
 | Copied, read-only on a secondary | This computer's own |
 |---|---|
-| categories with their order and colours, and the projects' defaults | role, and which collector is the primary |
+| categories with their order and colors, and the projects' defaults | role, and which collector is the primary |
 | names of accounts, and the looks of pills | name, address, port |
 | time limits (`rules`) | whether it takes other computers, and the ones paired with it |
 | which notifications there are, and when phones get them (`notify`) | its key |
@@ -184,7 +184,7 @@ The wire, and what a secondary keeps for it, are in [protocol.md](protocol.md#ma
 
 - **The yes is the primary's owner's alone,** as for pairing. The UI's token of a paired machine does everything else, and gets the tokens for GitHub and GitLab from a primary, but not from a secondary. Where there is no screen, `highraven-collector machines allow-secondary <number or name>` gives it.
 - **Without the yes,** a computer that asked when pairing is paired all the same, and the dialog says so and where to ask again. From the page **Role**, **OK** asks every 3 s, with the window open and saying that it waits for the yes; Cancel stops asking, and the question stays on the primary.
-- **What cannot be copied from is greyed:** **Copies from:** asks each collector `GET /settings`, and greys a secondary, one too old for `/settings`, and one that refuses this computer, with the reason.
+- **What cannot be copied from is grayed:** **Copies from:** asks each collector `GET /settings`, and grays a secondary, one too old for `/settings`, and one that refuses this computer, with the reason.
 - **A collector that was used before** has settings of its own. The question says that the primary's take their place. Sessions keep their category where the primary has one of the same name.
 - **Taking it back,** or removing the machine: the owner of the primary chooses **Take Back Secondary…** in **Paired Machines…**, or gives `machines deny-secondary`. The secondary is told, deletes the copied tokens, and keeps the rest. **One that is lost or offline keeps them,** so the question on the primary says to revoke them at GitHub and GitLab too.
 - **Taken back, it stays a secondary,** with its settings read-only, and copies nothing more until its computer has a new token. The page **Collector** and the icon's menu say why, and that Off or **Make This the Primary…** is what can be done. It also deletes [the list of the primary's machines](protocol.md#what-the-old-primary-prepares).
@@ -248,8 +248,8 @@ For a second home, or a trip with two laptops. **Let other computers report to t
 | Other computers' tokens | refused with 503 `others_off` | as on a primary |
 
 - **Its list of machines is its own.** Being paired with the primary gives nothing here, and the other way round. Turned off, the list stays and those computers find nobody. 503 `others_off` is for something that still reaches it, such as a forwarded port: it is not 401 or 403, so they stay paired, and their events wait, 30 days at most, until it is on again.
-- **The list of collectors to pair with** names it "Laptop, secondary of Home", in **Connect to a Collector…** of the collector's app and of the UI, and in `highraven-collector connect`. Picked there, **Work without it too** is off and greyed, with a line that says why and to connect to its primary for that.
-- **They are ordinary computers:** it is the main collector in their list, or stands in for theirs. They see and mark sessions on it, but its settings are read-only for them too, and they never get its tokens. What they may change is what the computer's own UI may: the copied settings nobody (409 `read_only`), ntfy, its own settings and pairing only its owner, on its own computer, and the marks of any session everybody. The UI shows the copied settings in grey with the name of the primary.
+- **The list of collectors to pair with** names it "Laptop, secondary of Home", in **Connect to a Collector…** of the collector's app and of the UI, and in `highraven-collector connect`. Picked there, **Work without it too** is off and grayed, with a line that says why and to connect to its primary for that.
+- **They are ordinary computers:** it is the main collector in their list, or stands in for theirs. They see and mark sessions on it, but its settings are read-only for them too, and they never get its tokens. What they may change is what the computer's own UI may: the copied settings nobody (409 `read_only`), ntfy, its own settings and pairing only its owner, on its own computer, and the marks of any session everybody. The UI shows the copied settings in gray with the name of the primary.
 - **Their sessions and marks stay there,** and never reach the primary. A secondary sends its primary nothing of sessions, only its own computer's [marks](#sessions-marks), so the others' events reach the primary only from their own watcher, when they are paired with it too. A computer that should show on both is paired with both.
 - **Two computers can have the same name,** so the name that the secondary's computer was paired with is not enough to keep their marks apart: each session keeps whether an event of it came with another computer's token, and a secondary never sends the marks of those sessions, nor takes the primary's for them, whatever their name. One such event is enough, also for a session of this computer.
 - **It cannot be copied from,** and gives no secondary's token, however it is asked. So **Paired Machines…** has no **Allow as Secondary…** on it. **They can have a secondary of their own** only from the primary, so only when they are paired with that one.
@@ -263,7 +263,7 @@ For a second home, or a trip with two laptops. **Let other computers report to t
 What leaves a machine for secondaries is listed in [Security and privacy](design.md#security-and-privacy). What else changes:
 
 - A collector gives its tokens for GitHub and GitLab to one kind of caller, a secondary that its owner has allowed, over the connection that is checked by fingerprint. They are then on that computer too, readable by its owner only.
-- A secondary has the names of the computers that are paired with the primary and the hashes of their tokens. A hash lets it recognise a computer, not act as one.
+- A secondary has the names of the computers that are paired with the primary and the hashes of their tokens. A hash lets it recognize a computer, not act as one.
 - A computer that moves ([M17](milestones.md#m17-moving-to-a-new-primary)) shows its old tokens to the new primary alone, over the connection that is checked by fingerprint. [protocol.md](protocol.md#moving-to-a-new-primary) has the wire and [what could go wrong](protocol.md#what-could-go-wrong).
 - A secondary that takes no other computers listens on loopback alone. A collector that is not a secondary listens on every address, unless its `listen` says otherwise.
 

@@ -1,7 +1,7 @@
 import Meaning
 import SwiftUI
 
-/// What a session belongs to, in the desktop's colours (`rowcolours` in src/ui/rows/RowDrawing.h).
+/// What a session belongs to, in the desktop's colors (`rowcolours` in src/ui/rows/RowDrawing.h).
 extension PillField {
     var colour: RGB {
         switch self {

@@ -158,7 +158,7 @@ void StateRulesTest::leadsTo_data()
     row("a turn ends with subagents", an(TurnEnd), in(State::Working, 1), State::Background);
     row("a turn ends with a wait on ci", an(TurnEnd), in(State::Working, 0, true),
         State::Background);
-    row("a turn is cancelled", endedWith(u"cancelled"_s), in(State::Working), State::Finished);
+    row("a turn is canceled", endedWith(u"cancelled"_s), in(State::Working), State::Finished);
     row("a turn ends in an error", endedWith(u"error"_s), in(State::Working, 1), State::Error);
     row("a turn fails", an(TurnError), in(State::Working), State::Error);
     row("idle after a lost end", an(TurnIdle), in(State::Working), State::Finished);

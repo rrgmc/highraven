@@ -262,18 +262,18 @@ void PanelSettingsDialog::addView()
 // The backgrounds of the rows, and where the details show.
 void PanelSettingsDialog::addColours()
 {
-    QVBoxLayout *column = addPage(u"coloursPage"_s, tr("Colours and details"));
+    QVBoxLayout *column = addPage(u"coloursPage"_s, tr("Colors and details"));
     QWidget *content = column->parentWidget();
     auto *form = new CardForm(content);
     m_groupColouring = new QComboBox(content);
     m_groupColouring->setObjectName(u"groupColouring"_s);
     m_groupColouring->setAttribute(Qt::WA_LayoutUsesWidgetRect);
-    m_groupColouring->addItem(tr("No colour"), int(GroupColouring::None));
-    m_groupColouring->addItem(tr("The same colour for all"), int(GroupColouring::One));
-    m_groupColouring->addItem(tr("Another colour for each"), int(GroupColouring::Each));
+    m_groupColouring->addItem(tr("No color"), int(GroupColouring::None));
+    m_groupColouring->addItem(tr("The same color for all"), int(GroupColouring::One));
+    m_groupColouring->addItem(tr("Another color for each"), int(GroupColouring::Each));
     m_groupColouring->setCurrentIndex(m_groupColouring->findData(int(m_settings.groupColouring)));
     m_groupColouring->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
-    m_groupColouring->setToolTip(tr("A group can also have a colour of its own, from its menu. "
+    m_groupColouring->setToolTip(tr("A group can also have a color of its own, from its menu. "
                                     "That one goes before what is chosen here."));
     m_groupColour = new ColourChooser(content);
     m_groupColour->setObjectName(u"groupColour"_s);

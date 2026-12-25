@@ -121,7 +121,7 @@ void moveTo(IVirtualDesktopManager *manager, QWidget *window, const GUID &target
 // Marks a dialog this filter placed, until it hides.
 constexpr char placedProperty[] = "highraven_placedOnWindowScreen";
 
-// Qt centres a dialog on its parent window, then keeps it inside the screen it has on record for
+// Qt centers a dialog on its parent window, then keeps it inside the screen it has on record for
 // that window. That record can be stale: a window created while Windows reported one screen, as
 // at sign-in before a monitor wakes, keeps the wrong one, and the dialog opens on another
 // monitor. Placed here on the Show event, before Qt's own placement and before the native window
