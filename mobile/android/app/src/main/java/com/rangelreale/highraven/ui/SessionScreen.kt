@@ -209,6 +209,7 @@ private fun Header(session: Session, now: Instant) {
                     session.status.kind == StatusKind.NeedsYou || session.isSetAside -> stringResource(R.string.after_work_waits, it)
                     // It asks for nothing, so it is not said to need me.
                     after.kind == StatusKind.YourTurn -> it
+                    after.kind == StatusKind.NotLanded -> stringResource(R.string.after_work_not_landed, it)
                     else -> stringResource(R.string.after_work_text, it)
                 }
                 SmallText(text, maxLines = Int.MAX_VALUE)

@@ -932,8 +932,11 @@ QString SessionParts::afterWorkToolTip(const Session &session, Time now)
                                 ? tr("The session is still at work and may fix it.")
                                 : tr("The session is still at work and may see to it.");
         return what + u' ' + may + u' ' +
-               tr("If it is still there a minute after the session stops, it becomes "
-                  "the session's status.");
+               (trouble.kind == SessionStatus::Kind::NotLanded
+                    ? tr("If it is still there 30 minutes after the session stops, it becomes "
+                         "the session's status.")
+                    : tr("If it is still there a minute after the session stops, it becomes "
+                         "the session's status."));
     }
     // Within a minute of its stop, as the collector counts it.
     return what + u' ' +

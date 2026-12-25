@@ -70,13 +70,18 @@ struct SessionStatuses {
     std::optional<SessionStatus> afterWork;
 };
 
+// How long a session rests before its work without a pull request is its status: a session commits
+// as it goes, and opens the pull request at the end.
+inline constexpr std::chrono::minutes kNotLandedAfter{30};
+
 // Whether the session works on by itself: a turn runs, or a subagent, a task of its own, or a wait
 // on CI that it armed itself goes on after it.
 bool isAtWork(const Session &session);
 
 // From the session's state, repositories and `forge`, at `now`: a trouble that its pull requests
 // have is the status only once the session has stopped for `grace`. A session that stopped before
-// `now - grace` has its trouble as the status.
+// `now - grace` has its trouble as the status. Work without a pull request has kNotLandedAfter in
+// place of `grace`, and nothing is said of it meanwhile.
 SessionStatuses statusesOf(const Session &session, Time now, std::chrono::milliseconds grace);
 // The same with no grace: as long after the session stopped as it takes.
 SessionStatus statusOf(const Session &session);

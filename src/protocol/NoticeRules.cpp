@@ -1,6 +1,7 @@
 #include "protocol/NoticeRules.h"
 
 #include "protocol/Rules.h"
+#include "protocol/SessionStatus.h"
 
 #include <QJsonObject>
 
@@ -20,8 +21,6 @@ struct NamedKind {
 };
 
 constexpr auto kGuess = "may_need_input"_L1;
-// Work often rests for a while before it goes on.
-constexpr auto kNotLandedAfter = std::chrono::minutes(30);
 // An agent often goes on by itself right after its turn.
 constexpr auto kSettled = std::chrono::seconds(15);
 

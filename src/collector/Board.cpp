@@ -644,22 +644,25 @@ void Board::addShownStatus(Session &session, const Member &member) const
         session.status = statusWithNewMerges(session);
 }
 
-// A trouble of its pull requests, which waited beside the session's status since it stopped, is the
+// A trouble of its pull requests or its branch, which waited since the session stopped, is the
 // status from then on. Nothing is logged for it: it is read from the clock, as a stuck spell is.
 bool Board::isGraceOver(const Session &session, Time from, Time to) const
 {
-    const auto grace = m_settings.rules.prAfterWork;
-    if (grace <= 0ms || !isSet(from) ||
+    if (!isSet(from) ||
         (session.state != SessionState::Finished && session.state != SessionState::Idle))
         return false;
-    const Time end = session.stateSince + grace;
-    if (!(from < end && end <= to))
+    const std::chrono::milliseconds grace = m_settings.rules.prAfterWork;
+    const auto isOver = [&](std::chrono::milliseconds time) {
+        const Time end = session.stateSince + time;
+        return time > 0ms && from < end && end <= to;
+    };
+    if (!isOver(grace) && !isOver(kNotLandedAfter))
         return false;
     // Only one that left a trouble waits for its end.
     Session withForge = session;
     if (m_forges)
         withForge.forge = m_forges->statusOf(withForge);
-    return statusesOf(withForge, end - 1ms, grace).afterWork.has_value();
+    return statusesOf(withForge, from, grace).status != statusesOf(withForge, to, grace).status;
 }
 
 Session Board::filterable(const Member &member, const SessionFilter &filter) const
@@ -2145,9 +2148,14 @@ bool Board::isDue(Member &member, const Session &session, Time now)
     const Time polledAt = lastPolled(session);
     std::optional<Standing> &standing = member.standing;
     if (!standing || standing->news != news) {
+        // Work without a pull request is the status only after a rest, which counts as a part of
+        // its delay.
+        const bool hasRested = session.status.kind == SessionStatus::Kind::NotLanded &&
+                               session.state != SessionState::Ended;
+        const std::chrono::milliseconds rest = hasRested ? kNotLandedAfter : 0min;
         const bool isNews =
-            isFresh(session.lastEventAt) || (standing && isFresh(standing->polledAt));
-        standing = Standing{news, now, polledAt, news && isNews, false};
+            isFresh(session.lastEventAt + rest) || (standing && isFresh(standing->polledAt));
+        standing = Standing{news, now - rest, polledAt, news && isNews, false};
     }
     standing->polledAt = polledAt;
     if (!standing->isToTell)

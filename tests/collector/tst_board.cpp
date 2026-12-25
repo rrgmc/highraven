@@ -57,6 +57,7 @@ private slots:
     void lateEventsTakeTheirPlace();
     void survivesARestart();
     void tellsWhatChanged();
+    void restsBeforeItIsNotLanded();
     void endsTheGraceByTheClock();
     void archivesAndBringsBack();
     void hidesWhatEndedEmpty();
@@ -299,6 +300,48 @@ void BoardTest::tellsWhatChanged()
     board.setTime(kNoon + 1h);
     board->tick();
     QCOMPARE(activity.count(), 3);
+}
+
+// Work without a pull request is the status only after 30 minutes, whatever the minute of the pull
+// requests is set to.
+void BoardTest::restsBeforeItIsNotLanded()
+{
+    Script s(u"s1"_s);
+    RepoStatus known;
+    known.dir = u"."_s;
+    known.repo = u"github.com/example/shop"_s;
+    known.commit.emplace().status = u"not_pushed"_s;
+    FakeForges forges;
+    forges.statuses.insert(s.key(), {known});
+    Event turn = s.turn(kNoon);
+    Repo repo;
+    repo.dir = known.dir;
+    repo.repo = known.repo;
+    repo.branch = u"cart"_s;
+    repo.headSha = u"a1"_s;
+    repo.isWorktree = true;
+    turn.repos = {repo};
+    Rules rules;
+    rules.prAfterWork = 0ms;
+    TestBoard board(rules);
+    board->setForges(&forges);
+    using Kind = SessionStatus::Kind;
+
+    board->apply({turn, s.turnEnd(kNoon + 1min)});
+    board.setTime(kNoon + 30min + 59s);
+    board->tick();
+    Session session = board->session(s.key());
+    QCOMPARE(session.status.kind, Kind::Idle);
+    QVERIFY(!session.statusAfterWork);
+    QSignalSpy sessions(&*board, &Board::sessionsChanged);
+    board.setTime(kNoon + 31min);
+    board->tick();
+    QCOMPARE(sessions.count(), 1);
+    QCOMPARE(sessions.takeFirst().first().value<QSet<QString>>(), QSet<QString>{s.key()});
+    QCOMPARE(board->session(s.key()).status.kind, Kind::NotLanded);
+    board.setTime(kNoon + 32min);
+    board->tick();
+    QCOMPARE(sessions.count(), 0);
 }
 
 // M20: a trouble of its pull requests waits beside the work, and a minute after the session

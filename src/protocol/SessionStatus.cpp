@@ -260,9 +260,14 @@ SessionStatuses statusesOf(const Session &session, Time now, std::chrono::millis
     }
     // The session may go on with it by itself, as it often does: the trouble becomes the status a
     // while after it stopped. One that ended goes on with nothing.
-    const bool isInGrace = hasTrouble && session.state != SessionState::Ended && isSet(now) &&
-                           grace.count() > 0 && now < session.stateSince + grace;
-    if (isInGrace)
+    const auto isWithin = [&session, now](std::chrono::milliseconds time) {
+        return session.state != SessionState::Ended && isSet(now) &&
+               now < session.stateSince + time;
+    };
+    // A branch waits for its pull request most of the time, so that is no trouble yet.
+    if (work && work->kind == Kind::NotLanded && isWithin(kNotLandedAfter))
+        return {idle, std::nullopt};
+    if (hasTrouble && work->kind != Kind::NotLanded && isWithin(grace))
         return withTrouble(idle);
     // A finished turn asked nothing, and may never get another prompt.
     return {work.value_or(idle), std::nullopt};
