@@ -1,5 +1,7 @@
 // Titles, questions and other texts that leave the machine.
+#include "watcher/AntigravityTools.h"
 #include "watcher/ClaudeTools.h"
+#include "watcher/CodexTools.h"
 #include "watcher/Questions.h"
 #include "watcher/ShellCommand.h"
 #include "watcher/Text.h"
@@ -28,6 +30,7 @@ private slots:
     void longPromptsAreQuick();
     void hidesSecrets_data();
     void hidesSecrets();
+    void noTextLeavesWithASecret();
     void findsWhatIsAsked_data();
     void findsWhatIsAsked();
     void findsTheQuestionOfAReply_data();
@@ -138,6 +141,8 @@ void SessionTextTest::makesTitles_data()
     row("a route", "GET /api/users fails", "GET /api/users fails");
     row("a page", "see https://example.com/home/me", "see https://example.com/home/me");
     row("HTML stays", "why does <div> collapse?", "why does <div> collapse?");
+    row("a password", "log in with PASSWORD=hunter2hunter2 please",
+        "log in with PASSWORD=[secret] please");
     row("only tags", "<pasted_content id=\"c1\">\n</pasted_content>", "");
     row("empty", "  \n ", "");
 }
@@ -154,7 +159,8 @@ void SessionTextTest::aTitleGivesItself()
     const QString title = promptTitle(QStringLiteral("word ").repeated(50));
     QCOMPARE(title.size(), kMaxTitle);
     QVERIFY(title.endsWith(u'…'));
-    for (const QString &text : {title, QStringLiteral("a <div> b")})
+    for (const QString &text : {title, QStringLiteral("a <div> b"), u"use [secret] now"_s,
+                                u"with TOKEN=[secret] and Bearer [secret]"_s})
         QCOMPARE(promptTitle(text), text);
 }
 
@@ -190,12 +196,30 @@ void SessionTextTest::hidesSecrets_data()
     hidden("GitLab", u"glpat-"_s + filler.first(20));
     hidden("Slack", u"xoxb-"_s + filler.first(20));
     hidden("AWS", u"AKIA"_s + u"ABCDEFGH01234567"_s);
+    hidden("Stripe", u"sk_"_s + u"live_"_s + filler.first(24));
+    hidden("Hugging Face", u"hf_"_s + filler.first(34));
+    hidden("Google, of a client", u"GOCSPX-"_s + filler.first(28));
+    hidden("SendGrid", u"SG."_s + filler.first(22) + u'.' + filler);
     hidden("a JWT", u"eyJ"_s + filler + u".eyJ"_s + filler + u'.' + filler);
     hidden("a private key",
            u"-----BEGIN RSA PRIVATE KEY-----\nabc\n-----END RSA PRIVATE KEY-----"_s);
     const auto stays = [](const char *text) { QTest::newRow(text) << text << text; };
     QTest::newRow("a password in a URL") << "clone https://me:pass@git.example/shop"
                                          << "clone https://[secret]@git.example/shop";
+    const auto named = [](const char *text, const char *result) {
+        QTest::newRow(text) << text << result;
+    };
+    named("run with API_KEY=abc/def+0123 now", "run with API_KEY=[secret] now");
+    named("--password='hunter2hunter2' fails", "--password='[secret]' fails");
+    named("open https://shop.example/a?token=abcd1234&page=2",
+          "open https://shop.example/a?token=[secret]&page=2");
+    named("curl -H 'Authorization: Bearer abcdefgh12345678'",
+          "curl -H 'Authorization: Bearer [secret]'");
+    stays("why does token=readToken(file) fail?");
+    stays("PASSWORD=$DB_PASSWORD and token=<your token>");
+    stays("max_tokens=100000000 is too much");
+    stays("add bearer authentication-scheme to the API");
+    stays("fix the password: reset does nothing");
     stays("see https://example.com:8443/a@b");
     stays("commit 0123456789abcdef0123456789abcdef01234567");
     stays("the task-sk-list and risk-based-approach-to-everything-we-do");
@@ -206,6 +230,34 @@ void SessionTextTest::hidesSecrets()
 {
     QFETCH(QString, text);
     QTEST(withoutSecrets(text), "result");
+}
+
+// Each kind of text that a session sends, made from the agent's own input.
+void SessionTextTest::noTextLeavesWithASecret()
+{
+    const QString key = u"sk-ant-api03-"_s + u"abcdefghijklmnopqrstuvwxyz0123456789"_s;
+    const QString said = u"Use "_s + key + u" for it?"_s;
+    const QString clean = u"Use [secret] for it?"_s;
+
+    QCOMPARE(promptTitle(said), clean);
+    QCOMPARE(replyQuestion(u"Done.\n"_s + said), clean);
+    QCOMPARE(optionNames(QJsonArray{said, QJsonObject{{"label"_L1, said}}}),
+             QStringList({clean, clean}));
+
+    const QJsonObject asked{{"questions"_L1, QJsonArray{QJsonObject{{"question"_L1, said}}}}};
+    QCOMPARE(askedQuestion(claudeCall(u"AskUserQuestion"_s, asked, {})), clean);
+    QCOMPARE(codexQuestion(ToolCall{.tool = {}, .input = asked}), clean);
+    QCOMPARE(antigravityQuestion(ToolCall{.tool = {}, .input = asked}), clean);
+
+    const QJsonObject step{{"content"_L1, said}, {"status"_L1, "pending"_L1}};
+    const ToolCall plan =
+        claudeCall(u"mcp__ccd_turn__update_plan"_s, {{"items"_L1, QJsonArray{step}}}, {});
+    QVERIFY(plan.tasks && plan.tasks->all);
+    QCOMPARE(plan.tasks->all->value(0).text, clean);
+
+    // One with a "/" is no path.
+    QCOMPARE(lineToSend(u"set SECRET=/home/abc/def0123456 first"_s),
+             u"set SECRET=[secret] first"_s);
 }
 
 void SessionTextTest::findsWhatIsAsked_data()

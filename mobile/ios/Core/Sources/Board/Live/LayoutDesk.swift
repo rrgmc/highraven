@@ -52,6 +52,8 @@ public final class LayoutDesk {
     }
 
     public func setLook(_ id: String, _ look: SessionLook) { change { $0.setLook(id, look) } }
+    /// After a yes. A built-in one looks again as it came.
+    public func reset(_ id: String) { change { $0.reset(id) } }
     public func setDefault(_ id: String) { change { $0.setDefault(id) } }
 
     /// After a yes. Its views follow the default then.

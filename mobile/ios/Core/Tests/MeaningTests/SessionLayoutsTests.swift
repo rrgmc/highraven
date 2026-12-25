@@ -9,20 +9,46 @@ import Testing
 
     private func names(_ layouts: SessionLayouts) -> [String] { layouts.own.map(\.name) }
 
-    @Test func theBuiltInOnesCannotBeChanged() {
+    @Test func theBuiltInOnesKeepTheirNamesAndStay() {
         let layouts = SessionLayouts()
         #expect(layouts.all.map(\.id) == ["full", "compact", "calm", "pull_requests"])
         #expect(Set(layouts.all.map(\.look)).count == 4)
         for id in layouts.all.map(\.id) {
             let same = changed(layouts) {
                 $0.rename(id, "Mine")
-                $0.setLook(id, striped)
                 $0.remove(id)
+                $0.reset(id)
             }
             #expect(same == layouts)
         }
         #expect(layouts.standard.look == SessionLook())
         #expect(layouts.json == json(#"{"version": 1, "default": "full", "layouts": []}"#))
+    }
+
+    @Test func aBuiltInOneIsChangedAndReset() throws {
+        let came = SessionLayouts()
+        let ids = ["full", "compact", "calm", "pull_requests"]
+        let layouts = changed(came) { $0.setLook("calm", noSummary) }
+        #expect(layouts.all.map(\.id) == ids && ids.filter(layouts.isChanged) == ["calm"])
+        let calm = try #require(layouts["calm"])
+        #expect(calm.look == noSummary && calm.name == "Calm" && calm.isBuiltIn && layouts.own.isEmpty)
+        // It alone is written, as the others follow the version.
+        #expect(layouts.json.objects("layouts").map { $0.text("id") } == ["calm"])
+        let read = SessionLayouts(json: layouts.json)
+        #expect(read.all.map(\.look) == layouts.all.map(\.look) && read.all.map(\.name) == layouts.all.map(\.name))
+        #expect(read.json == layouts.json)
+        // As it came, by itself or by hand.
+        #expect(changed(layouts) { $0.reset("calm") } == came)
+        let look = try #require(came["calm"]).look
+        #expect(changed(layouts) { $0.setLook("calm", look) } == came)
+        // A copy has the change, and stays.
+        let copied = changed(layouts) {
+            $0.duplicate("calm", newId: "b")
+            $0.reset("calm")
+        }
+        #expect(names(copied) == ["Calm 2"] && copied["b"]?.look == noSummary && !copied.isChanged("b"))
+        // Full is still what a view gets whose layout is gone.
+        #expect(changed(came) { $0.setLook("full", noSummary) }.used("gone").look == noSummary)
     }
 
     @Test func eachNameIsThereOnce() {

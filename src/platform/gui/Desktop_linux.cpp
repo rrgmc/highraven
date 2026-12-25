@@ -54,6 +54,9 @@ void whenAppHides(QObject * /*context*/, std::function<void(bool isHidden)> /*ch
 
 void whenReopened(std::function<void()> /*show*/) {}
 
+// The window manager draws it.
+void setTitleBarColor(QWidget * /*window*/, const QColor & /*color*/, const QColor & /*text*/) {}
+
 bool macLook()
 {
     return false;

@@ -350,7 +350,7 @@ HTTPS with JSON bodies, checked against the collector's [fingerprint](design.md#
 | `POST /events` | `{"events": […]}`, oldest first, applied in one transaction; answers which were refused, such as those for [another machine's session](#whose-a-session-is), and why: `{"refused": [{"index", "id", "error"}]}` |
 | `GET /sessions` | every session with all its fields, as a flat list: the UI groups it. Archived ones too with `?archived=1` |
 | `GET /sessions/{id}` | one session, for the details window |
-| `GET /sessions/{id}/history?before=…&limit=…` | its timeline, in pages, and how it spent each day |
+| `GET /sessions/{id}/history?before=…&limit=…&details=1` | its timeline, in pages, and how it spent each day. With `details=1` it has [its details](#the-details-of-a-timeline) too |
 | `PUT /sessions/{id}/archived`, `PUT /sessions/{id}/category` | `{"archived": true}`; `{"category": id}`, with `0` for Uncategorized and `null` for the project's default |
 | `PUT /sessions/{id}/aside` | `{"wait": "<id>"}` [sets it aside](#setting-a-session-aside), and `{"wait": null}` takes it back |
 | `GET /attention` | [the levels and switches](#attention) that the collector has |
@@ -397,6 +397,22 @@ HTTPS with JSON bodies, checked against the collector's [fingerprint](design.md#
 - **A page goes on** from the `cursor` of its last entry, in `before`. `log_start` says how far back the log reaches, and `start_is_cut` that a session began before it.
 - **The filter** is JSON in the query: `state`, `status`, `project`, `machine`, `account`, `category` and `agent`, each `{"include": […], "exclude": […]}`, and `max_age_seconds`. `status` is the one that the session has now, also for an entry of the feed and for the hours.
 - **Times** are UTC with milliseconds, and durations are whole seconds (`worked_seconds`, `waiting_seconds`, `idle_seconds`). `worked_seconds` holds `background_seconds`: the time while only subagents, a task of the agent's own or a wait on CI went on.
+
+#### The details of a timeline
+
+With `details=1`, a session's history also has entries of these kinds, each after the change of state that came with it:
+
+| `kind` | When | Fields |
+|---|---|---|
+| `need` | the session asked me something else than before, or its turn failed and it is known why | `question`, `reason` and `tool`, as in [`needs`](#fields-by-type); `failure` |
+| `steps` | steps of its list of tasks are done that were not before | `steps`, their texts |
+| `pull` | it linked a pull request for the first time | `pull`, the URL |
+| `tag` | it pushed a tag | `repo`, `tag` |
+| `compact` | its own context was compacted; a second word of it within 10 minutes is of the same one | |
+
+- **Only for who asks:** the feed never has them, and an app that does not know them would show each as a change of state. `kind=` of `GET /activity` can name one of them.
+- They come from the event log like every other entry, so they reach back as far, also for what happened before the collector knew them. They hold nothing that `GET /sessions` does not give of a session as it is now.
+- **`my_prompt`** is `true` on the entry of a change of state that a prompt of mine made, by the rule of `my_prompt_at` ([fields by type](#fields-by-type)), with the details or without. The UI begins [a turn](design.md#the-timeline) there.
 
 #### What an hour counts
 

@@ -41,7 +41,6 @@ SessionLook compactLook()
     SessionLook look;
     look.state = SessionLook::Mark::Symbol;
     look.status = SessionLook::Mark::Symbol;
-    look.project = look.account = look.agent = look.machine = SessionLook::Field::WhenDifferent;
     look.progress = SessionLook::Progress::Count;
     look.summary = false;
     look.repositories = SessionLook::Repositories::AtMost;
@@ -63,7 +62,6 @@ SessionLook calmLook()
     look.repositories = SessionLook::Repositories::Hidden;
     look.pulls = SessionLook::Pulls::Hidden;
     look.context = SessionLook::Context::From80;
-    look.workingTime = false;
     look.spacing = SessionLook::Spacing::Medium;
     look.highlightsLatest = false;
     return look;
@@ -81,9 +79,33 @@ SessionLook pullRequestsLook()
     look.repositories = SessionLook::Repositories::AtMost;
     look.mostRepositories = 5;
     look.context = SessionLook::Context::Hidden;
-    look.workingTime = false;
     look.highlightsLatest = false;
     return look;
+}
+
+struct BuiltIn {
+    QLatin1StringView id;
+    const char *name;
+    SessionLook look;
+};
+
+const std::vector<BuiltIn> &builtIn()
+{
+    static const std::vector<BuiltIn> all{
+        {SessionLayoutSet::kFull, QT_TR_NOOP("Full"), {}},
+        {SessionLayoutSet::kCompact, QT_TR_NOOP("Compact"), compactLook()},
+        {SessionLayoutSet::kCalm, QT_TR_NOOP("Calm"), calmLook()},
+        {SessionLayoutSet::kPullRequests, QT_TR_NOOP("Pull requests"), pullRequestsLook()},
+    };
+    return all;
+}
+
+// Null for a layout that is not built in.
+const BuiltIn *builtInWith(const QString &id)
+{
+    const auto found =
+        std::ranges::find_if(builtIn(), [&id](const BuiltIn &one) { return one.id == id; });
+    return found == builtIn().end() ? nullptr : &*found;
 }
 
 QString newLayoutId()
@@ -96,6 +118,12 @@ QString newLayoutId()
 QJsonObject SessionLayout::choices() const
 {
     return look.toJson(stored.value("choices"_L1).toObject());
+}
+
+bool SessionLayout::isChanged() const
+{
+    const BuiltIn *original = isBuiltIn ? builtInWith(id) : nullptr;
+    return original && choices() != original->look.toJson();
 }
 
 SessionLayout SessionLayout::fromJson(const QJsonObject &json)
@@ -121,13 +149,8 @@ QJsonObject SessionLayout::toJson() const
 
 SessionLayoutSet::SessionLayoutSet()
 {
-    const auto add = [this](QLatin1StringView id, const QString &name, const SessionLook &look) {
-        m_layouts.push_back({id, name, look, true, {}});
-    };
-    add(kFull, SessionLayouts::tr("Full"), {});
-    add(kCompact, SessionLayouts::tr("Compact"), compactLook());
-    add(kCalm, SessionLayouts::tr("Calm"), calmLook());
-    add(kPullRequests, SessionLayouts::tr("Pull requests"), pullRequestsLook());
+    for (const BuiltIn &one : builtIn())
+        m_layouts.push_back({one.id, SessionLayouts::tr(one.name), one.look, true, {}});
 }
 
 const SessionLayout *SessionLayoutSet::find(const QString &id) const
@@ -139,7 +162,7 @@ const SessionLayout *SessionLayoutSet::find(const QString &id) const
 SessionLayout *SessionLayoutSet::findForChange(const QString &id)
 {
     const auto found = std::ranges::find(m_layouts, id, &SessionLayout::id);
-    return found == m_layouts.end() || found->isBuiltIn ? nullptr : &*found;
+    return found == m_layouts.end() ? nullptr : &*found;
 }
 
 const SessionLayout &SessionLayoutSet::standard() const
@@ -201,7 +224,7 @@ void SessionLayoutSet::rename(const QString &id, const QString &name)
 {
     SessionLayout *layout = findForChange(id);
     const QString clean = cleanName(name);
-    if (!layout || clean.isEmpty() || clean == layout->name)
+    if (!layout || layout->isBuiltIn || clean.isEmpty() || clean == layout->name)
         return;
     layout->name = freeName(clean, id);
 }
@@ -212,9 +235,19 @@ void SessionLayoutSet::setLook(const QString &id, const SessionLook &look)
         layout->look = look;
 }
 
+void SessionLayoutSet::reset(const QString &id)
+{
+    SessionLayout *layout = findForChange(id);
+    const BuiltIn *original = builtInWith(id);
+    if (!layout || !original)
+        return;
+    layout->look = original->look;
+    layout->stored = {};
+}
+
 void SessionLayoutSet::remove(const QString &id)
 {
-    if (!findForChange(id))
+    if (const SessionLayout *layout = find(id); !layout || layout->isBuiltIn)
         return;
     const QString gone = id; // id may be the one that goes
     std::erase_if(m_layouts, [&gone](const SessionLayout &layout) { return layout.id == gone; });
@@ -244,16 +277,19 @@ QString SessionLayoutSet::take(const QJsonObject &exported)
     if (given.id.isEmpty())
         return {};
     const QJsonObject choices = given.choices();
+    // The ID of one that is built into a newer version stays free for that.
+    const bool isBuiltInThere = given.stored.take("built_in"_L1).toBool();
+    const bool isAsItCame = isBuiltInThere && !given.stored.take("changed"_L1).toBool();
     const SessionLayout *here = find(given.id);
-    if (here && (here->isBuiltIn || here->choices() == choices))
+    if (here &&
+        (here->choices() == choices || (isAsItCame && here->isBuiltIn && !here->isChanged())))
         return here->id;
     // It can have got a number when it was added before.
     for (const SessionLayout &layout : m_layouts) {
         if (baseOf(layout.name) == baseOf(given.name) && layout.choices() == choices)
             return layout.id;
     }
-    // The ID of one that is built into a newer version stays free for that.
-    if (here || given.stored.take("built_in"_L1).toBool())
+    if (here || isBuiltInThere)
         given.id = newLayoutId();
     return insert(std::move(given));
 }
@@ -263,6 +299,8 @@ QJsonObject SessionLayoutSet::toExport(const SessionLayout &layout)
     QJsonObject json = layout.toJson();
     if (layout.isBuiltIn)
         json.insert("built_in"_L1, true);
+    if (layout.isChanged())
+        json.insert("changed"_L1, true);
     return json;
 }
 
@@ -274,7 +312,13 @@ SessionLayoutSet SessionLayoutSet::fromJson(const QJsonObject &json)
     const QJsonArray layouts = json.value("layouts"_L1).toArray();
     for (const auto &value : layouts) {
         SessionLayout layout = SessionLayout::fromJson(value.toObject());
-        if (!layout.id.isEmpty() && !set.find(layout.id)) {
+        if (SessionLayout *known = set.findForChange(layout.id)) {
+            // A built-in one that was changed. The first counts, as with the others.
+            if (known->isBuiltIn && known->stored.isEmpty()) {
+                known->look = layout.look;
+                known->stored = layout.stored;
+            }
+        } else if (!layout.id.isEmpty()) {
             // One that was made before a built-in one had that name.
             layout.name = set.freeName(layout.name, {});
             set.m_layouts.push_back(std::move(layout));
@@ -290,7 +334,8 @@ QJsonObject SessionLayoutSet::toJson() const
     json.insert("default"_L1, m_default);
     QJsonArray layouts;
     for (const SessionLayout &layout : m_layouts) {
-        if (!layout.isBuiltIn)
+        // The other built-in ones look as the version has them.
+        if (!layout.isBuiltIn || layout.isChanged())
             layouts.append(layout.toJson());
     }
     json.insert("layouts"_L1, layouts);

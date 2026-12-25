@@ -67,7 +67,7 @@ QString codexQuestion(const ToolCall &call)
     QString question = first["question"_L1].toString();
     if (question.isEmpty())
         question = first["title"_L1].toString();
-    return cleanLine(withoutLocalPaths(question));
+    return lineToSend(question);
 }
 
 } // namespace highraven

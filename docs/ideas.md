@@ -145,3 +145,42 @@ Coral has [notes, tags and a search](https://github.com/subgentic/coral/blob/mai
 - **To decide:** whether the search should offer the archived ones by itself when nothing else fits, and whether it should also look in older summaries.
 - **To decide:** whether a note is a [mark](protocol.md#marks), which a secondary trades with its primary, as the archive and the category are.
 - **To keep in mind:** the collector can search only what it has. Prompts, replies and transcripts stay on their machine, so Coral's search in the text of the conversations is not possible here.
+
+## Failed tool calls as a sign of life
+
+A Claude Code session whose commands fail one after the other sends nothing, and after 20 minutes reads "Possibly stuck". A hook for a failed call would keep it "Working".
+
+Seen in [ActraDeck](https://github.com/actradeck/actradeck), a local web dashboard for Claude Code and Codex, which installs `PostToolUseFailure` beside `PostToolUse`.
+
+- **What is there already:** the watcher installs only [`PostToolUse`](claude-code.md#events-used), which comes for a call that succeeded. By the [documentation](https://code.claude.com/docs/en/hooks), read in December 2026, `PostToolUseFailure` comes after one that failed.
+- **A first version** could send it as a `tool.end`, under the same [throttle](watcher.md#the-heartbeat-throttle). Then the protocol stays as it is, and nothing new leaves the machine.
+- **It would also end a wait sooner:** an approval that I gave, for a command that then fails, without asking Claude Code's [list of sessions](watcher.md#an-approval-that-was-given).
+- **To check:** whether a shell command that ends with an error comes as a failure, and what comes when I interrupt a call: the input has `is_interrupt`.
+- **To keep in mind:** a hook that is new needs the hooks installed again in every config folder.
+
+## Local checks that passed, and changes since
+
+A session could say that its tests passed, and take it back once the code changed: "Tests passed", then "Changed since the tests". It would help most where a pull request runs no CI, as in our own branch `next`.
+
+Seen in ActraDeck too. It knows test, lint, type check, build and format commands, and compares the state of the repository after the check with the one now. Its [design record](https://github.com/actradeck/actradeck/blob/main/docs/adr/0015-evidence-based-completion.md) has the rules.
+
+- **What is there already:** the watcher sees the command line of each call that succeeded, and reads each repository's branch and commit without running git.
+- **It needs** the [failed calls](#failed-tool-calls-as-a-sign-of-life) first, or a check that failed is not seen and an older "passed" stays.
+- **To decide:** how a change is noticed. A new commit and an edit with the agent's own tools are seen now. A file that a shell command changed is not, unless git is asked.
+- **To decide:** which commands count. Known programs such as `ctest` and `pytest` are simple. `task test` or `npm test` is a guess from a name, so a list of my own for each project may be better.
+- **To decide:** the kind of check, its result and its time would leave the machine, so the list in [Security and privacy](design.md#security-and-privacy) would change. The command would stay.
+- **To keep in mind:** it is easy to say "passed" wrongly: `pytest | tee log`, `npm test || true` and a command in the background all end well after a failure. When in doubt it has to say nothing.
+- **To keep in mind:** it says what ran, and not that the work is right.
+
+## Why a session is possibly stuck
+
+"Possibly stuck" means 20 minutes without an event, and one long command looks the same as a crash. The session could say what is still seen of it: "Claude Code runs, its transcript grew 2 min ago".
+
+Seen in ActraDeck too, which lists the signs of life of a session, each with its age, and never says that it has stopped.
+
+- **What is there already:** the watcher knows [the agent's process](watcher.md#when-the-process-ends) of most sessions, and where the transcript is. For a guessed wait, the [details window](design.md#session-details) already says what the guess is made from.
+- **A first version** could show the signs in the details window alone.
+- **It could also save notifications:** a session with a new sign of life could wait longer before it counts as stuck.
+- **To check:** whether the transcript grows during a long command, and whether `claude agents --json` still says `busy` then. If neither tells a long command from a hang, only the text is worth having.
+- **To decide:** how the signs reach the collector, as a silent session sends no events. The watcher would have to look at it by itself shortly before the limit.
+- **To decide:** that the process runs and when the transcript grew would leave the machine, so the list in [Security and privacy](design.md#security-and-privacy) would change.

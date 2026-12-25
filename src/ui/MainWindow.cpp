@@ -15,6 +15,7 @@
 #include "ui/OfferBanner.h"
 #include "ui/SettingsDialog.h"
 #include "ui/UiSettings.h"
+#include "ui/WindowColor.h"
 #include "ui/WindowMenu.h"
 #include "ui/dashboard/DashboardActions.h"
 #include "ui/dashboard/DashboardDialog.h"
@@ -175,6 +176,7 @@ struct MainWindow::Private {
     DashboardTabBar *tabs = nullptr;
     QStackedWidget *stack = nullptr;
     PageTabs *pageTabs = nullptr;
+    WindowColor *windowColor = nullptr;
     QWidget *nothingOpen = nullptr;
     Banner *banner = nullptr;
     AppToolBar *appBar = nullptr;     // with a collector
@@ -273,6 +275,7 @@ void MainWindow::Private::load()
     if (onTopAction)
         onTopAction->setChecked(state.onTop.contains(mainWindow));
     settings = UiSettings::load(settingsFile());
+    windowColor->setColor(settings.windowColor);
     if (services.data) {
         services.data->setGroupColors(settings.groupColors);
         connect(services.data, &CollectorData::groupColorsChanged, q, [this] { saveSoon.start(); });
@@ -327,7 +330,7 @@ void MainWindow::Private::buildWindow()
         settingsAction->setIconVisibleInMenu(false);
         appBar->addCommand(settingsAction); // shown with the tray, as in the menu
         if (onTopAction)
-            appBar->addCommand(onTopAction);
+            appBar->addSwitch(onTopAction);
     }
     button(q->findChild<QAction *>(QStringLiteral("allDashboards")),
            QStringLiteral("dashboardsButton"), icons::Icon::Dashboards);
@@ -472,6 +475,13 @@ void MainWindow::Private::buildMenus()
             pause->setText(CollectorCommands::pauseText(known->isPaused()));
         });
         view->addAction(pause);
+        if (appBar) {
+            view->addAction(appBar->foldAction());
+            view->addSeparator();
+            view->addAction(appBar->accountsAction());
+            if (QAction *usage = appBar->usageAction())
+                view->addAction(usage);
+        }
         QAction *looks =
             action(MainWindow::tr("Session Layouts..."), {}, [this] { q->showSessionLayouts(); });
         looks->setObjectName(QStringLiteral("sessionLayouts"));
@@ -624,6 +634,7 @@ DashboardPage *MainWindow::Private::pageOf(const QString &id)
     DashboardPage *&slot = pages[id];
     if (!slot) {
         slot = new DashboardPage(services, id);
+        windowColor->add(slot);
         stack->addWidget(slot);
     }
     return slot;
@@ -739,6 +750,8 @@ MainWindow::MainWindow(const AppPaths &paths, const PanelRegistry &registry, Col
     connect(&d->saveSoon, &QTimer::timeout, this, [this] { d->saveState(); });
 
     d->buildWindow();
+    d->windowColor = new WindowColor(this);
+    d->windowColor->add(this);
     d->keeper = d->keep(this, mainWindow);
 
     connect(&d->store, &DashboardStore::failed, this,
@@ -1058,6 +1071,7 @@ void MainWindow::detach(const QString &id)
     }
     if (desktop::canStayOnTop())
         window->addStayOnTop(d->stayOnTopAction(window, windowOf(id)));
+    d->windowColor->add(window);
     Private::Detached &detached = d->windows[id];
     detached = {window, d->keep(window, windowOf(id))};
     connect(window, &DetachedWindow::duplicateRequested, this, [this](const QString &original) {
@@ -1139,6 +1153,7 @@ void MainWindow::showSettings()
             }
             d->settings = settings;
             d->pageTabs->setLimits(settings.pages);
+            d->windowColor->setColor(settings.windowColor);
             if (d->services.data) // the lists set them
                 d->settings.groupColors = d->services.data->groupColors();
             if (d->services.data) {

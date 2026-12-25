@@ -32,9 +32,19 @@ public:
     AppToolBar(CollectorData &data, const PanelRegistry &registry, QMainWindow *window,
                ToolBarLook look = systemToolBarLook());
 
-    // Another command, after those it has and before the quick filters.
+    // Another command, after those it has and before the switches.
     void addCommand(QAction *action);
+    // Another switch, which acts at once and stays down while it is on. They have a section of
+    // their own, between the commands and the quick filters.
+    void addSwitch(QAction *action);
+    // For the menu too. Their texts there end with dots where a dialog opens; the row leaves the
+    // dots out.
+    QAction *accountsAction() const { return m_accounts; }
+    QAction *usageAction() const { return m_usageAction; } // null without a panel for it
+    QAction *foldAction() const { return m_fold; }
     QLineEdit *searchField() const { return m_field; }
+    // Of the search on a window color, or of the system when it is not valid.
+    void setFieldColor(const QColor &color);
     QSize sizeHint() const override; // with every name, whatever it shows now
     // "Search Sessions", with the key for finding: shows the row and puts the cursor in the field.
     QAction *searchAction() const { return m_find; }
@@ -48,12 +58,12 @@ protected:
     void hideEvent(QHideEvent *event) override;
 
 private:
-    void insert(QAction *action);
+    void insert(QAction *before, QAction *action);
     void fit();
     // Of everything but the search.
     int widthWith(bool hasCommandNames, QuickFilters::Names names) const;
     QAction *command(const QString &text, const QString &name, icons::Icon icon);
-    void showUsage(QAction *action);
+    void showUsage();
     void search();
     void showSearch();
 
@@ -62,7 +72,12 @@ private:
     const ToolBarLook m_look;
     QuickFilters *m_filters = nullptr;
     QLineEdit *m_field = nullptr;
-    QAction *m_end = nullptr; // where the commands end
+    QAction *m_searchIcon = nullptr;
+    QAction *m_accounts = nullptr;
+    QAction *m_usageAction = nullptr;
+    QAction *m_fold = nullptr;
+    QAction *m_switches = nullptr; // where the commands end, and the switches start
+    QAction *m_end = nullptr;      // where the switches end
     QAction *m_find = nullptr;
     QTimer *m_typing = nullptr;
     QPointer<UsagePopup> m_usage; // made at the first click

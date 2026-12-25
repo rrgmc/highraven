@@ -12,6 +12,11 @@
 #include <QString>
 
 // How the UI writes what the collector says: short, and the same in every panel.
+namespace highraven
+{
+struct SessionTurn;
+}
+
 namespace highraven::texts
 {
 
@@ -81,12 +86,25 @@ QString needInput(int count);
 QString forgeTrouble(const ForgeTrouble &trouble, Time now);
 // "May need you", for an entry whose state is a guess.
 QString state(const Activity &entry);
-// What happened, in a few words: "Started", "was working".
+// What happened, in a few words: "Started", "was working", "Asked: Which one?".
 QString activity(const Activity &entry);
 // What a notice was about, where everything is a notice: "Needs input".
 QString notice(const Activity &entry);
 // Of a change of state, what there is to say besides the two states: "waits on CI". Mostly empty.
 QString reason(const Activity &entry);
+// "Worked 35 s", or for one that goes on what it does now: "Working for 3 min".
+QString turn(const SessionTurn &turn, Time now);
+// How long a turn waited for me: "waited 26 s". Empty when it did not. A wait that goes on is not
+// in it: turn() says that one.
+QString waited(const SessionTurn &turn);
+// "Idle for 57 min".
+QString idleFor(qint64 seconds);
+// "5 turns, waited for you 3 times".
+QString turnsOfDay(int turns, int waits);
+// "Asked for approval: Bash (3 times)".
+QString times(const QString &text, int count);
+// "and 3 more".
+QString more(int count);
 
 } // namespace highraven::texts
 

@@ -71,11 +71,17 @@ extension WindowTests {
             #expect(less.contains("Should I change it?") && less.contains("5-hour limit, resets at 13:35"), "\(less)")
         }
 
-        @Test func aBuiltInOneOffersToBeDuplicated() async throws {
+        @Test func aBuiltInOneIsChangedAndReset() async throws {
             let text = try await page("compact")
-            #expect(text.contains("As many sessions as fit. It is built in. To change it, duplicate it."), "\(text)")
+            #expect(text.contains("As many sessions as fit. It is built in, so it keeps its name."), "\(text)")
             #expect(text.contains("Duplicate") && text.contains("Make it the default"))
-            #expect(!text.contains("Delete…"))
+            #expect(!text.contains("Delete…") && !text.contains("Reset…"))
+            desk.setLook("compact", SessionLook())
+            #expect(try await page("compact").contains("Reset…"))
+            let changed = try await Spoken.text(of: NavigationStack { LayoutsPage(desk: desk) }, height: 1400)
+            #expect(changed.contains("Compact, As many sessions as fit · not used · changed"), "\(changed)")
+            desk.reset("compact")
+            #expect(try await !page("compact").contains("Reset…"))
             #expect(try await page("full").contains("This is the default"))
         }
 

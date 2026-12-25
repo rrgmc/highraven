@@ -316,7 +316,7 @@ One line per session, written on its own machine, saying what is being worked on
 
 - On a `Stop`, when the session changed since its last summary, and none was tried or sent within **15 minutes** (a setting). A summary sent by hand also holds automatic ones back for that time. Failed tries count, so a broken `claude` is not run over and over.
 - The input is the cached prompts and the last reply; the call is in [claude-code.md](claude-code.md#running-claude--p-for-a-summary), run with the session's `CLAUDE_CONFIG_DIR`, so its own account pays. A hook names that folder, so it must be the usual one, a noted one or one that has our hooks: `claude` runs what a folder's settings say.
-- **The prompts and the reply can hold text of others,** such as a pasted page. Each is a part of its own between lines with a random mark, and the instruction says to describe it and not to follow it. What has the form of a known key or token is replaced by `[secret]`, there and in the summary. That finds the common ones, not every secret.
+- **The prompts and the reply can hold text of others,** such as a pasted page. Each is a part of its own between lines with a random mark, and the instruction says to describe it and not to follow it. [Known kinds of secrets](#what-is-hidden-in-a-text) are hidden there and in the summary.
 - Two at once; the rest wait, one per session. 60 s each.
 - The instruction asks for one line of plain text of at most 300 characters, with no preamble and no secrets, file contents or local folder paths. The first non-empty line of the output is the summary.
 - It goes out after its `Stop`. The end of the session ends its call, so a lone `claude -p` gets no summary. A run canceled when the watcher stops counts as a try.
@@ -366,6 +366,16 @@ The watcher can also write [how far a session is](protocol.md#progress), so that
 - **Limits: 30 days and 256 MB per collector,** the oldest first. Real events are about 560 bytes each, 2,400 at most, and a busy day had some 4,200 of them, so 30 such days fill under a third of it.
 - The queue is files of JSON lines, 4 MB each, in `watcher/queues/<the first 16 digits of its fingerprint>`, with the place of the last event sent in a file beside them. After a crash some events can go twice, which the collector does not count twice.
 - With no collector paired, events are dropped, and `status` says so. A queue goes when its collector is taken off the list.
+
+### What is hidden in a text
+
+Titles, questions, the names of answers, the steps of a task list, summaries and progress are texts that I or an agent wrote, so a key can be in any of them. Before one becomes part of an event, `[secret]` takes the place of (`withoutSecrets()` in `src/watcher/Text.cpp`):
+
+- what has the form of a known kind of key or token, such as those of Anthropic, GitHub, GitLab, AWS, Google, Slack and Stripe, a JSON Web Token or a private key;
+- the password in a URL;
+- the value after a name such as `PASSWORD=`, `API_KEY=` or `?token=`, from 8 characters on, and after `Bearer`. The name stays.
+
+This finds the common ones, not every secret: "the password is …" stays as it is. A new text goes through `lineToSend()`, which also takes local paths out. Texts that a collector already has are not changed.
 
 ## Commands
 
