@@ -226,7 +226,7 @@ import Testing
 
     @Test func aCopyStandsBesideItsViewWithAllThatItHas() {
         let stored = json(
-            #"{"id": "a", "name": "Mine", "type": "weather", "color": "blue", "settings": {"days": [1]}}"#)
+            #"{"id": "a", "name": "Mine", "type": "weather", "colour": "blue", "settings": {"days": [1]}}"#)
         var views = SavedViews([SavedView(json: stored), SavedView(id: "b", name: "Other", type: SavedView.sessions)])
         views.duplicate("a", newId: "new")
         #expect(names(views) == ["Mine", "Mine 2", "Other"])

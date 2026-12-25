@@ -134,7 +134,7 @@ final class FakeCollector {
         case (_, "/hours"): return hours
         case (_, "/categories"):
             return .text(
-                200, ##"{"categories": [{"id": 3, "name": "Client work", "color": "#aa0000"}], "projects": {}}"##)
+                200, ##"{"categories": [{"id": 3, "name": "Client work", "colour": "#aa0000"}], "projects": {}}"##)
         case (_, "/accounts"):
             return .text(200, #"{"accounts": [{"id": "a1", "agent": "claude", "name": "work", "places": []}]}"#)
         case (_, "/attention"): return attention

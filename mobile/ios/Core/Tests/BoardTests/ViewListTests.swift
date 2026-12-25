@@ -108,7 +108,7 @@ import Testing
         #expect(try fold(loaded(), "machine=desk"))
         let text = try written()
         for kept in [
-            #""more":1"#, #""version":2"#, #""color":"red""#, #""wide":true"#, #""something""#, #""x":1"#,
+            #""more":1"#, #""version":2"#, #""colour":"red""#, #""wide":true"#, #""something""#, #""x":1"#,
             "machine=desk",
         ] {
             #expect(text.contains(kept), "\(kept)")
