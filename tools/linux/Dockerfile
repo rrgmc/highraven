@@ -15,7 +15,7 @@ FROM debian:trixie-slim
 RUN apt-get update && apt-get install -y --no-install-recommends \
         binutils ca-certificates ccache cmake g++ libbrotli1 libglib2.0-0t64 libgssapi-krb5-2 \
         libssl-dev ninja-build python3-venv zlib1g-dev \
-        libdbus-1-3 libegl-dev libfontconfig1 libfreetype6 libgl-dev libopengl-dev libxkbcommon0 \
+        libdbus-1-3 libegl-dev libfontconfig1 libfreetype6 libgl-dev libopengl-dev libxkbcommon-dev \
         fonts-dejavu-core \
         libfontconfig-dev libfreetype-dev libicu-dev perl \
     && rm -rf /var/lib/apt/lists/*
