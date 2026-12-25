@@ -1,6 +1,6 @@
 - manual: the Windows setup with Qt WebEngine was built for 1.4.0 (96 MB, before 15 MB), but nobody installed it. Run `packaging/windows/check-setup.ps1` on it, which the release does not.
 - manual: on Windows, start the installed app from the end of the setup, whose working folder can be System32, and open a session's page: the app must not end (`WorkingFolder_windows.cpp`).
 - manual: with the notarised macOS installer of 1.4.0, open a session's page: with the hardened runtime `QtWebEngineProcess` needs `packaging/macos/webengine.entitlements`. Only a copy signed ad hoc was tried.
-- sanitizers: did not run, and `Desktop_mac.mm` changed too (`task sanitize`). `HIGHRAVEN_WEB` is off with them on macOS; the tabs are in `tst_mainwindow`.
 - manual: sign in to claude.ai in a session's page, with the email code and with Google, and close and start the app: the page is still signed in.
 - manual: on Windows, pin the main window and open the first page: the window blinks once, and stays on top.
+- sanitizers: did not run on macOS, where `Desktop_mac.mm` changed too (`task sanitize`). The Linux ones passed.
