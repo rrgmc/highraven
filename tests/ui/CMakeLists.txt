@@ -23,7 +23,7 @@ highraven_add_test(tst_branchcases
 
 # The registry, and the real panels of the hours over the real collector library.
 highraven_add_test(tst_panels
-    SOURCES tst_panels.cpp FakePanels.h LivePanels.h RealPanels.h UrlSink.h
+    SOURCES tst_panels.cpp FakePanels.h LivePanels.h PanelTestHelpers.h RealPanels.h UrlSink.h
     LIBRARIES highraven_ui highraven_collector_core highraven_secure_test_support
         highraven_test_samples)
 
@@ -86,17 +86,26 @@ highraven_add_test(tst_settlednotices LABELS slow
     LIBRARIES highraven_ui highraven_collector_core highraven_secure_test_support)
 
 # One file for each topic of the session list. A test of something new gets its own.
-foreach(test tst_applinks tst_attentionpanel tst_detailsbeside tst_dockcounts tst_noticebell tst_paneldialogs tst_panelsettings tst_sessionchoices tst_sessionpanel tst_sessionrows)
+foreach(test tst_attentionpanel tst_sessionpanel)
     highraven_add_test(${test}
-        SOURCES ${test}.cpp SessionPanelFixture.h LivePanels.h RealPanels.h UrlSink.h
+        SOURCES ${test}.cpp InMemorySessionPanelFixture.h InMemoryPanels.h PanelTestHelpers.h
+            UrlSink.h
+        LIBRARIES highraven_ui highraven_collector_core highraven_test_samples)
+endforeach()
+
+foreach(test tst_applinks tst_detailsbeside tst_dockcounts tst_noticebell tst_paneldialogs tst_panelsettings tst_sessionchoices tst_sessionrows)
+    highraven_add_test(${test}
+        SOURCES ${test}.cpp SessionPanelFixture.h LivePanels.h PanelTestHelpers.h RealPanels.h
+            UrlSink.h
         LIBRARIES highraven_ui highraven_collector_core highraven_secure_test_support
             highraven_test_samples)
 endforeach()
 
 highraven_add_test(tst_listcolours
-    SOURCES tst_listcolours.cpp SessionPanelFixture.h LivePanels.h RealPanels.h UrlSink.h
-    LIBRARIES highraven_ui highraven_collector_core highraven_secure_test_support
-        highraven_test_samples highraven_gui_virtual_time)
+    SOURCES tst_listcolours.cpp InMemorySessionPanelFixture.h InMemoryPanels.h PanelTestHelpers.h
+        UrlSink.h
+    LIBRARIES highraven_ui highraven_collector_core highraven_test_samples
+        highraven_gui_virtual_time)
 
 highraven_add_test(tst_sessionsymbols
     SOURCES tst_sessionsymbols.cpp SessionPanelFixture.h LivePanels.h RealPanels.h UrlSink.h
