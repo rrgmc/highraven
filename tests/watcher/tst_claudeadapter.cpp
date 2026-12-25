@@ -228,6 +228,10 @@ void ClaudeAdapterTest::titles()
         1, u"UserPromptSubmit"_s, {{"prompt"_L1, "Fix it"_L1}, {"session_title"_L1, "Login"_L1}}));
     QCOMPARE(named->event.title, u"Login"_s);
     QCOMPARE(named->event.titleSource, TitleSource::Custom);
+    // One that I chose is no place for a key either, but keeps its paths.
+    const auto secret = readAgentEvent(
+        hook(1, u"Stop"_s, {{"session_title"_L1, "/home/me/shop TOKEN=abcd1234"_L1}}));
+    QCOMPARE(secret->event.title, u"/home/me/shop TOKEN=[secret]"_s);
 
     QCOMPARE(readAgentEvent(hook(1, u"Stop"_s))->event.titleSource, TitleSource::None);
 }
