@@ -188,7 +188,7 @@ Their values were chosen on pictures of a busy day on a phone and a tablet, and 
 |---|---|---|
 | **Full** | everything | the row as it always was |
 | **Compact** | as many sessions as fit | The state and the status are symbols, and the progress is a count. There is no summary and no branch, but for a pull request with a problem. Of the pills, the project and the machine show when they differ. The context size shows from 80%. |
-| **Calm** | what matters now | The status is in words, but a state alone is a symbol. The summary stays. There are no branches, pull requests or progress, and the context size shows from 80%. The only pill is the project, when it differs. The rows have more space. |
+| **Calm** | what matters now | The status is in words, but a state alone is a symbol. "Needs input" is in words too beside a trouble of its pull request. The summary stays. There are no branches, pull requests or progress, and the context size shows from 80%. The only pill is the project, when it differs. The rows have more space. |
 | **Pull requests** | how the branches stand | At most five branches have a line each, those with a problem first, with all their checks. There is no summary, progress or context size. The only pill is the project, when it differs. |
 
 - **Compact has fewer pills than the desktop's.** With all four, most rows needed a line for the pills alone, and Compact was hardly shorter than Full. With two, they fit beside the symbols, so most sessions have two lines.
