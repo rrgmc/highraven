@@ -1,1 +1,0 @@
-- A session that needs you and also has a problem with its pull request now shows both in words, such as "Needs input" and then "PR blocked", in a session list that shows the state as a circle and the status as a label. Before, "PR blocked" was the only label there and looked like the session's status. The same goes for phones and tablets.

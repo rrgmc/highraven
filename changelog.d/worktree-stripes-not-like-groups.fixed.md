@@ -1,1 +1,0 @@
-- A shaded row in a list of sessions no longer looks like the row of a group: the shade of the groups is stronger, and that of every other row is fainter.

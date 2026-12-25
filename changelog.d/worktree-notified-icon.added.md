@@ -1,1 +1,0 @@
-- A session that sent a notification has a yellow bell beside its title for 5 minutes, on the desktop and in the phone apps. It goes earlier when you dismiss the notification, open the session, or answer what it asked.

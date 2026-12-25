@@ -1,2 +1,0 @@
-- `/highraven-progress every 10 minutes` and `/highraven-summary every 10 minutes` now end by themselves when the session's work is done, after a last report. Add `forever` to have one go on until you type it with `stop`. Press **Update Hooks** in the collector's settings to get the new commands.
-- Both commands take a duration, as in `/highraven-progress every 10 minutes for 2 hours`. It ends after that time, or before it when the work is done.

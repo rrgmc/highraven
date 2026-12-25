@@ -523,8 +523,9 @@ private slots:
         // From wide to less so: the meter goes, the context, the time, and only then the pills.
         const auto stepAt = [&](int width) {
             const std::vector<RowPart> parts = arranged("Second", width);
+            const auto machine = pillOf(parts, "Machine: "); // the first pill to go
             const bool isWhole =
-                pillOf(parts, "Account: ") && pillOf(parts, "Machine: ")->rect.width() == whole;
+                pillOf(parts, "Account: ") && machine && machine->rect.width() == whole;
             const bool meter = hasMeter(parts);
             const bool context = hasToolTip(parts, contextToolTip(two->key()));
             const bool worked = hasToolTip(parts, workedToolTip(two->key()));
@@ -541,12 +542,6 @@ private slots:
         QList<int> steps{0};
         for (int width = kWide; width >= 600; width -= 4) {
             const int step = stepAt(width);
-            if (step < steps.last()) { // seen once, under the address sanitizer: say what it was
-                for (const RowPart &part : arranged("Second", width))
-                    qWarning() << int(part.kind) << part.text << part.rect << part.toolTip;
-                qWarning() << "expected" << contextToolTip(two->key()) << workedToolTip(two->key())
-                           << "whole" << whole << "font" << QApplication::font();
-            }
             QVERIFY2(step >= steps.last(),
                      qPrintable(QString("width %1: step %2 after %3")
                                     .arg(QString::number(width), QString::number(step),

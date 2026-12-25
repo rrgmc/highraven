@@ -79,6 +79,7 @@ void AntigravityStatusLineTest::besideOtherSettings()
     QFile backup(change.backup);
     QVERIFY(backup.open(QIODevice::ReadOnly));
     QCOMPARE(backup.readAll(), kTheirs);
+    backup.close(); // uninstall() can write one of the same name, which Windows refuses while open
     QVERIFY(read().contains("\"scale\": 1.50"));
     QCOMPARE(line()["type"_L1].toString(), u"command"_s);
     QVERIFY(line()["stack_with_default"_L1].toBool()); // the built-in one stays
