@@ -37,7 +37,7 @@ Where a fix differs from the remediation that the review proposes, it is because
 | M-10 | Fixed | A title is made in one pass. |
 | M-11 | Fixed | An event that is known already makes no session, and a row that was left without one is passed over. |
 | M-12 | Fixed | An event more than 10 minutes ahead counts with the time it arrived. A session's history looks only at the days that can have something, 1000 at most. |
-| M-13 | Fixed | Streams, connections, tokens, calls to forges at once, and an agent's data and subagents have limits. Nothing that is stored is deleted. |
+| M-13 | Fixed | Streams, connections, tokens, calls to forges at once, and an agent's data and subagents have limits. Archived sessions are deleted a year after their last event, with what belongs to them (`keep_sessions`). |
 | M-14 | Fixed | A token for ntfy counts as one, a notice is looked up by its ID, and a computer that was told to show one keeps it. Who may change `owners` stays as it was, see [the decision](#design-decisions). |
 | M-15 | Fixed | A made-up answer can only add: a way to reach a collector, that it is open, or a row of its own. |
 | M-16 | Fixed | The installer pins its `PATH` and deletes nothing through a link. |

@@ -297,6 +297,7 @@ void StateRulesTest::readsRules()
     QVERIFY(rules);
     QVERIFY(rules->stuck == 90s);
     QVERIFY(rules->keepEvents == 0s);
+    QVERIFY(rules->keepSessions == std::chrono::days(365));
     QVERIFY(rules->stale == 48h);
     QVERIFY(rules->ciWait == 2h);
     QVERIFY(rules->prAfterWork == 1min);

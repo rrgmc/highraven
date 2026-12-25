@@ -28,6 +28,8 @@ constexpr qsizetype kMaxAccountName = 64;
 // How many sessions one step of the pruning goes through, so that it never holds the event loop for
 // long.
 constexpr int kPruneSessions = 20;
+// The same for the sessions that it deletes, which takes far less for each.
+constexpr qsizetype kDeleteSessions = 100;
 constexpr auto kNoticesFor = 1h;
 // A device keeps no more notifications than this (NoticeState), and most far fewer.
 constexpr int kHandledTold = 200;
@@ -2209,9 +2211,64 @@ void Board::archiveWhatIsDue(Time now)
     emit sessionsChanged(due);
 }
 
+bool Board::prune()
+{
+    // First the events: a session that is old enough has none left then.
+    return pruneEvents() || deleteOldSessions();
+}
+
+bool Board::hasMarkToSend(const Member &member, Time now)
+{
+    const Time oldest = now - kMarkWait;
+    const Store::Marks &marks = member.marks;
+    return ((marks.unsent & Store::Marks::Archive) != 0 && marks.archivedAt >= oldest) ||
+           ((marks.unsent & Store::Marks::Category) != 0 && marks.categoryAt >= oldest) ||
+           std::ranges::any_of(member.attention, [oldest](const Store::Attention &said) {
+               return said.isUnsent && said.setAt >= oldest;
+           });
+}
+
+bool Board::isToDelete(const Member &member, Time now) const
+{
+    const auto keep = m_settings.rules.sessionsKeptFor();
+    // Bringing it back by hand starts its clock again, as it does for the archive.
+    const Time last = std::max({member.timeline.session().lastEventAt,
+                                member.timeline.newestEventAt(), member.unarchivedAt});
+    return keep > 0ms && isSet(last) && now - last >= keep && isArchived(member) &&
+           !isKept(member) && !hasMarkToSend(member, now);
+}
+
+// Nothing is remembered of them. An event of one that is sent again is older than the log, which
+// refuses it; a new one makes the session anew.
+bool Board::deleteOldSessions()
+{
+    const Time time = now();
+    QStringList due;
+    for (const auto &[id, member] : m_members) {
+        if (due.size() == kDeleteSessions)
+            break;
+        if (isToDelete(member, time))
+            due.append(id);
+    }
+    if (!due.isEmpty()) {
+        Store::Transaction transaction(m_store);
+        for (const QString &id : std::as_const(due))
+            m_store.deleteSession(id);
+        transaction.commit();
+        for (const QString &id : std::as_const(due))
+            m_members.erase(id);
+        m_hasDeleted = true;
+    }
+    if (due.size() == kDeleteSessions)
+        return true;
+    if (std::exchange(m_hasDeleted, false))
+        emit sessionsDeleted();
+    return false;
+}
+
 // What the deleted events said stays in the session's base, so that it goes on as if they were
 // still there.
-bool Board::prune()
+bool Board::pruneEvents()
 {
     const auto keep = m_settings.rules.keepEvents;
     if (keep <= 0ms)

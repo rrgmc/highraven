@@ -38,16 +38,29 @@ The sessions are kept in memory. A start goes through the log once: 4.3 s for 18
 | Archive ended | 1 h | after a session's end |
 | Archive idle | 7 days | after any session's last event |
 | Keep events | 35 days | older events and notices are deleted, once an hour, in small batches. What they made of a session goes into its base in the same transaction |
+| Keep sessions | 365 days | an archived session with no event for that long [is deleted](#old-sessions), after its events |
 
 - `0` turns a rule off.
 - Changed [while it runs](#configuration-and-commands), they count as after a restart: the sessions are made anew from the log, at once.
 - A stuck spell, the end of a CI wait and the end of the minute after work are read from the clock, so nothing is logged for them, and a collector that was off at that moment still gives them their right time. The tick that sees the minute after work end sends the session on [the stream](protocol.md#the-live-stream).
 - A tick applies them: every tenth of the stuck limit, between 1 and 30 s, and at least every quarter of the notification delay and of the minute after work. For a silent tool there is a timer of its own, so that it shows in time and nothing ticks faster without one.
-- In `config.json` they are `rules`: `stuck`, `background_stuck`, `subagent_quiet`, `silent_tool`, `ci_wait`, `pr_after_work`, `stale`, `archive_ended`, `archive_idle` and `keep_events`, each a text such as `"20s"`, `"2h"` or `"35d"`.
+- In `config.json` they are `rules`: `stuck`, `background_stuck`, `subagent_quiet`, `silent_tool`, `ci_wait`, `pr_after_work`, `stale`, `archive_ended`, `archive_idle`, `keep_events` and `keep_sessions`, each a text such as `"20s"`, `"2h"` or `"35d"`.
 - Any event newer than a session's last one brings it back from the archive; a late one does not. Bringing it back by hand restarts its clock, so the next tick does not archive it again.
 - **Archive and stale leave out a session that is [kept on the board](#attention).** It still goes stale when it was at work and went silent. When I end the level myself, the clocks of the archive start again. When the archive was mine, a level does not bring the session back. When it was the clocks', a level that comes [from the other collector](protocol.md#a-level-as-a-mark) does, if it was set before they were due.
 - **A session that ended without a prompt counts as archived** at once, and leaves the feed: an agent opened and closed again, such as a new session in the Claude Desktop app that was left before anything was typed. This is worked out, not stored, so a prompt that comes late brings it back. Its history keeps its start and end, and bringing it back by hand shows it, with the clock of an ended session.
-- Sessions are never deleted.
+
+### Old sessions
+
+The clean-up that deletes old events, once an hour, then deletes the sessions that are too old by `keep_sessions`, in small batches.
+
+- **Which:** those that are archived, whose last event of any kind is that old, and that nothing [keeps on the board](#attention): neither On Hold, Muted nor Ongoing. Bringing one back from the archive by hand starts this clock again too, and so does ending such a level.
+- **Never before its events.** With a `keep_sessions` below `keep_events`, `keep_events` counts. With `keep_events` at `0` no session is deleted.
+- **What goes:** all that is stored of it, with its title, category, level, note and switches, and what it was told of. Its notices go by their own age. My names for accounts, the categories and the looks of pills stay.
+- **What the panels lose:** the session itself, among the archived ones. The feed, the hours and the working times reach only as far back as the log, which had nothing of it any more. An account that no other session has leaves the list of accounts, and gets its name back with its next session.
+- **An old event of it that comes late** is older than the log, so it changes nothing, as below.
+- **A session that is resumed after that** begins anew with its next event, with none of the above. It belongs to the first machine that sends for it.
+- **Between a primary and a secondary,** each deletes its own, by the same rule, which the secondary copies. A mark made here that the primary has not taken yet keeps the session until it is taken, for 30 days at most. A mark for a session that is gone changes nothing: a primary answers that it does not know it, as [for any such session](protocol.md#marks), and a secondary passes over it. With a primary that is too old to have this rule, a secondary uses the default.
+- **The apps** are told to [load everything again](protocol.md#the-live-stream), once for all the batches.
 
 ### Late events
 
@@ -452,7 +465,7 @@ So that a machine whose address changes is still found. Watchers and the UI send
 - `listen` is `"*"` for every address, which is the default, `"localhost"` for a collector that only serves its own computer, or one address. It always listens on loopback as well, for the programs beside it. A test copy (`--data`) keeps to loopback unless the file says otherwise. A secondary listens on loopback alone whatever it says, and discovery answers only its own computer, until `"other_computers": true` lets [other computers report to it](one-app.md#a-secondary-for-other-computers): then it listens as `listen` says, as a primary does. While it is off, the machines paired with it stay paired and their tokens are refused (503 `others_off`), and nobody else can pair. On or off, it is never copied from, and gives nobody [a secondary's token](protocol.md#a-secondarys-token).
 - Its key is in `identity.pem`, readable by its owner only. Losing it makes it another collector, and every machine has to be paired again. `pairing.json` is for [the programs beside it](protocol.md#the-collectors-own-machine).
 - `notify` and `ntfy` are described under [Notifications](#notifications).
-- `rules` has the limits of [Clocks](#clocks): `stuck`, `background_stuck`, `subagent_quiet`, `silent_tool`, `ci_wait`, `pr_after_work`, `stale`, `archive_ended`, `archive_idle`, `keep_events`. A wrong value stops the start with a message.
+- `rules` has the limits of [Clocks](#clocks): `stuck`, `background_stuck`, `subagent_quiet`, `silent_tool`, `ci_wait`, `pr_after_work`, `stale`, `archive_ended`, `archive_idle`, `keep_events`, `keep_sessions`. A wrong value stops the start with a message.
 - A name that this version does not know, at the top or in `rules` or `notify`, is not used, and the log says so at the start, with the one that it looks like. So neither a typo nor going back to an older version stops the collector. In `ntfy` and `forges` it does, since what is wrong there can be a token.
 - `forges` has the [tokens](#tokens-and-forges) for GitHub and GitLab, which the UI can change.
 - `ecapplog` sends the collector's logs to an [ECAppLog](https://github.com/RangelReale/ecapplog) viewer. Off by default (`false`). Accepts `true` (`127.0.0.1:13991`), `"host"` or `"host:port"`, or `{"enabled": true, "address": "127.0.0.1", "port": 13991, "app": "highraven-collector"}`.

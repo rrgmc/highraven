@@ -176,6 +176,7 @@ private slots:
     void tellsManyClients();
     void foldsABurstIntoOneWrite();
     void resetsInsteadOfTellingTooMuch();
+    void resetsWhenSessionsAreDeleted();
     void tellsWhatTheClockChanges();
     void dropsAClientThatDoesNotRead();
     void forgetsClientsThatVanish();
@@ -300,6 +301,29 @@ void LiveStreamTest::resetsInsteadOfTellingTooMuch()
     server.board->apply(events);
     QTRY_COMPARE(reader.count("reset"), 2);
     QCOMPARE(reader.count("session"), 0);
+}
+
+// Also with a change of one of them that was not written yet.
+void LiveStreamTest::resetsWhenSessionsAreDeleted()
+{
+    Script s(u"s1"_s);
+    TestServer server(kQuick);
+    server.board->apply({s.turn(kNoon)});
+    Reader reader(server);
+    Reader notices(server, {}, kToken, u"?only=notices"_s);
+    QTRY_COMPARE(reader.count("reset"), 1);
+    QTRY_COMPARE(notices.count("reset"), 1);
+    server.board.setTime(kNoon + std::chrono::days(366));
+    server.board->tick(); // archives it
+    while (server.board->prune()) {
+    }
+    QTRY_COMPARE(reader.count("reset"), 2);
+    QCOMPARE(reader.count("session"), 0);
+    QCOMPARE(server.get(u"/sessions/claude:s1"_s).status, 404);
+    QCOMPARE(notices.count("reset"), 1);
+    // It goes on.
+    server.board->apply({s.turn(kNoon + std::chrono::days(366))});
+    QTRY_COMPARE(reader.stateOf(s.key()), u"working"_s);
 }
 
 void LiveStreamTest::tellsWhatTheClockChanges()

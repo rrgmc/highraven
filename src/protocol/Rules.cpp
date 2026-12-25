@@ -27,6 +27,7 @@ constexpr NamedRule kRules[] = {
     {"archive_ended"_L1, &Rules::archiveEnded},
     {"archive_idle"_L1, &Rules::archiveIdle},
     {"keep_events"_L1, &Rules::keepEvents},
+    {"keep_sessions"_L1, &Rules::keepSessions},
 };
 
 } // namespace
@@ -78,6 +79,13 @@ Rules::Duration Rules::tickInterval() const
             interval = std::min(interval, limit / 10);
     }
     return std::max<Duration>(interval, 1s);
+}
+
+Rules::Duration Rules::sessionsKeptFor() const
+{
+    if (keepSessions <= 0ms || keepEvents <= 0ms)
+        return 0ms;
+    return std::max(keepSessions, keepEvents);
 }
 
 std::optional<Rules> Rules::fromJson(const QJsonObject &json, QString &error, Unknown unknown)

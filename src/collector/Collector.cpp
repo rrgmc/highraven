@@ -502,7 +502,7 @@ void Collector::prune()
     try {
         hasMore = m_board->prune();
     } catch (const StoreError &error) {
-        qWarning("cannot delete old events: %s", qPrintable(error.message()));
+        qWarning("cannot delete old events and sessions: %s", qPrintable(error.message()));
     }
     if (hasMore)
         m_prune.start(kPruneStep);
