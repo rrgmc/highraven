@@ -13,7 +13,9 @@ if(HIGHRAVEN_SANITIZE) # many times slower, so it gets shorter texts
 endif()
 # The summaries, with a program in the place of claude.
 highraven_add_program(fake_claude SOURCES fake_claude.cpp LIBRARIES Qt6::Core)
-highraven_add_test(tst_summaries LABELS slow SOURCES tst_summaries.cpp LIBRARIES highraven_watcher_core)
+highraven_add_test(tst_summaries COST 30 LABELS slow
+    SOURCES tst_summaries.cpp
+    LIBRARIES highraven_watcher_core)
 add_dependencies(tst_summaries fake_claude)
 highraven_add_test(tst_accountids LABELS slow SOURCES tst_accountids.cpp LIBRARIES highraven_watcher_core)
 add_dependencies(tst_accountids fake_claude)

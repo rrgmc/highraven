@@ -229,8 +229,9 @@ endfunction()
 # (platform/core/Pace.h). COST is about how long a slow one takes: a new build folder has no times
 # yet, so ctest would start it among the last ones, and then wait for it alone. PARTS runs its
 # functions as that many tests side by side, <test>_1 and so on (support/TestParts.h). PROCESSORS
-# reserves that many slots in parallel ctest runs. LABELS tags the test for ctest -L (defaults to
-# "fast").
+# reserves that many slots in parallel ctest runs. Only for a test that is much faster alone: slots
+# become free one at a time and go to other tests, so ctest starts it among the last ones, unless its
+# COST puts it at the very start. LABELS tags the test for ctest -L (defaults to "fast").
 function(highraven_add_test test)
     cmake_parse_arguments(PARSE_ARGV 1 arg "" "LIMIT;PACE;COST;PARTS;PROCESSORS"
         "LABELS;SOURCES;LIBRARIES")

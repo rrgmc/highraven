@@ -3,7 +3,7 @@ highraven_add_test(tst_tray
     LIBRARIES highraven_tray highraven_gui_virtual_time)
 highraven_add_test(tst_sharedtray SOURCES tst_sharedtray.cpp FakeTrayPlace.h LIBRARIES highraven_tray)
 # Many functions with the real programs: on macOS the whole takes up to 100 s on a quiet runner.
-highraven_add_test(tst_programtrays LIMIT 300 PACE 10 COST 20 PARTS 3 PROCESSORS 2 LABELS slow
+highraven_add_test(tst_programtrays LIMIT 300 PACE 10 COST 20 PARTS 3 LABELS slow
     SOURCES tst_programtrays.cpp FakeTrayPlace.h TestCollector.h TestOwnCollector.h
     LIBRARIES highraven_watcher_tray_core highraven_collector_core highraven_fake_forges
         highraven_test_support)
