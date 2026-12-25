@@ -69,6 +69,8 @@ struct CachedSession {
     // first, which the skill of older versions runs.
     Report reportAsked = Report::None;
     bool reportTurn = false; // the turn of that prompt, whose reply is no work of the session
+    QString reportTurnId;    // empty for an agent that names no turns
+    QString turn;            // the last one that it named
 
     QString question;    // asked through a tool, for the turn's end
     QStringList options; // as AgentEvent has it, and so the next two
@@ -116,9 +118,15 @@ struct CachedSession {
     // What was and what was not as it is known to be.
     void note(const FormatCheck &check);
     // The whole last reply of a turn, when it came from the transcript.
-    void noteReply(const QString &text);
+    void noteReply(const Event &event, const QString &text);
     // Whether the turn that seems to begin is the last one, which goes on by itself.
     bool goesOn(const AgentEvent &event) const;
+    // Whether it is of the turn that reports. An agent that works towards a goal begins the next
+    // turns with no prompt, and those are work.
+    bool isOfReport(const Event &event) const { return reportTurn && event.turnId == reportTurnId; }
+    // Whether one of our skills was typed into a turn that works on something else, so that its
+    // reply is that work's.
+    bool isInOtherTurn(const AgentEvent &event) const;
     // The session worked in these repositories, the most important one first.
     void touch(const QStringList &touched, const QDateTime &at);
     // These repositories are no longer there.

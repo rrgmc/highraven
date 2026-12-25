@@ -534,8 +534,10 @@ void SessionQueues::record(const WorkPointer &work, const std::optional<Found> &
 
     const QString id = work->id.isEmpty() ? event.id : work->id;
     if (session->lastEventId != id) {
-        if (event.type == EventType::TurnStart && session->goesOn(read)) {
-            event.type = EventType::ToolEnd; // the work that it waited for is over
+        const bool goesOn = event.type == EventType::TurnStart && session->goesOn(read);
+        if (goesOn || (event.type == EventType::TurnStart && session->isInOtherTurn(read))) {
+            // The work that it waited for is over, or the skill was typed into other work.
+            event.type = EventType::ToolEnd;
             event.title.clear();
             event.titleSource = TitleSource::None;
             read.prompt.clear();
@@ -543,7 +545,8 @@ void SessionQueues::record(const WorkPointer &work, const std::optional<Found> &
             event.forReport = false;
             read.isForReport = false;
             read.report = Report::None;
-            session->reportTurn = false;
+            if (goesOn)
+                session->reportTurn = false;
         }
         session->agent = event.agent;
         session->id = event.sessionId;
@@ -738,7 +741,7 @@ void SessionQueues::addTurnEnd(Event &event, const CachedSession &session,
 void SessionQueues::addReplyQuestion(Event &event, const CachedSession &session,
                                      const QString &reply) const
 {
-    if (event.type != EventType::TurnEnd || event.needs || session.reportTurn)
+    if (event.type != EventType::TurnEnd || event.needs || session.isOfReport(event))
         return;
     const QString question = replyQuestion(reply);
     if (question.isEmpty())
@@ -994,7 +997,7 @@ void SessionQueues::readTokensAgain(const WorkPointer &work, const QElapsedTimer
             const bool isOut = !noFailure && !isReviewed &&
                                (!work->looksOn || goesOut(work->read, *session, found));
             if (event.replyInTranscript) {
-                session->noteReply(event.reply);
+                session->noteReply(event.event, event.reply);
                 addReplyQuestion(work->read.event, *session, event.reply);
             }
             m_cache.save(work->key);
@@ -1083,7 +1086,9 @@ void SessionQueues::finish(const WorkPointer &work)
     CachedSession *session = m_cache.find(work->key);
     bool safe = send(event, session);
     if (event.type == EventType::TurnEnd && session) {
-        if (session->reportAsked != Report::None) {
+        // A turn without a prompt can end while that of the skill is still to end.
+        const bool ofReport = session->isOfReport(event);
+        if (session->reportAsked != Report::None && (ofReport || !session->reportTurn)) {
             if (const auto report = reportFrom(event, session->reportAsked, read.reply)) {
                 safe = m_sink.send(*report) && safe;
                 if (report->progress)
@@ -1093,7 +1098,7 @@ void SessionQueues::finish(const WorkPointer &work)
                 session->summarizedByHand(QDateTime::currentDateTimeUtc());
             session->reportAsked = Report::None;
             m_cache.save(work->key);
-        } else if (m_summaries && !session->reportTurn) {
+        } else if (m_summaries && !ofReport) {
             m_summaries->consider(work->key, event);
         }
     }

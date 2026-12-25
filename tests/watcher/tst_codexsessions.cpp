@@ -75,6 +75,10 @@ private slots:
     void aDeclinedApproval();
     void approvalsOfSubagents();
     void repeats();
+    void ourSkills();
+    void ourSkillInARunningTurn();
+    void aGoalAfterOurSkill();
+    void ourSkillAgain();
     void saysWhatCodexCanReport();
     void linksBesideAQuestion();
     void aQuestionAcrossARestart();
@@ -88,6 +92,19 @@ private slots:
     void compacting();
 
 private:
+    static QJsonObject in(const char *turn, const char *name = "", const char *text = "")
+    {
+        QJsonObject input{{"turn_id"_L1, QLatin1StringView(turn)}};
+        if (*name)
+            input.insert(QLatin1StringView(name), QLatin1StringView(text));
+        return input;
+    }
+    static QJsonObject asks(const char *turn, const char *text) { return in(turn, "prompt", text); }
+    static QJsonObject says(const char *turn, const char *text)
+    {
+        return in(turn, "last_assistant_message", text);
+    }
+    const CachedSession *cached() const { return m_fixture->cache.find(u"codex:s1"_s); }
     void start();
     void take(int number, const char *name, QJsonObject input = {})
     {
@@ -340,6 +357,88 @@ void CodexSessionsTest::repeats()
     QCOMPARE(state(), u"working"_s);
     take(5, "Stop", in({}, "t2"));
     QTRY_VERIFY(m_queues->isIdle());
+    QCOMPARE(state(), u"finished"_s);
+}
+
+void CodexSessionsTest::ourSkills()
+{
+    transcript(turn("user"));
+    take(1, "UserPromptSubmit", asks("t1", "Fix it"));
+    take(2, "Stop", says("t1", "Done."));
+    take(3, "UserPromptSubmit", asks("t2", "$highraven-summary"));
+    take(4, "Stop", says("t2", "The cart works.\nTests next."));
+    QTRY_VERIFY(m_queues->isIdle());
+    QCOMPARE(sent(), u"turn.start turn.end turn.start turn.end summary"_s);
+    QCOMPARE(last().summary, u"The cart works. Tests next."_s);
+    QVERIFY(last().summarySource == SummarySource::Manual);
+    QCOMPARE(state(), u"finished"_s);
+    QCOMPARE(cached()->prompts, QStringList(u"Fix it"_s));
+    QCOMPARE(cached()->reply, u"Done."_s);
+    take(5, "UserPromptSubmit", asks("t3", "$highraven-progress"));
+    take(6, "Stop", says("t3", "Steps: 3/4  \nNow: Tests"));
+    // Another tool's hook had the turn go on, so it ends twice.
+    take(7, "Stop", says("t3", "Steps: 4/4"));
+    QTRY_VERIFY(m_queues->isIdle());
+    QVERIFY(sent().endsWith(u"summary turn.start turn.end progress turn.end"_s));
+    QCOMPARE(cached()->progress->percent.value_or(-1), 75);
+}
+
+// Codex puts it into the turn that runs, whose reply is then that of the work.
+void CodexSessionsTest::ourSkillInARunningTurn()
+{
+    transcript(turn("user"));
+    take(1, "UserPromptSubmit", asks("t1", "Fix it"));
+    take(20, "UserPromptSubmit", asks("t1", "$highraven-summary"));
+    take(40, "Stop", says("t1", "It is fixed."));
+    QTRY_VERIFY(m_queues->isIdle());
+    QCOMPARE(sent(), u"turn.start turn.end"_s); // so soon it is no news that it works
+    for (const Event &event : std::as_const(m_fixture->sink.events))
+        QVERIFY(!event.forReport); // all of it is work
+    QCOMPARE(state(), u"finished"_s);
+    QCOMPARE(cached()->prompts, QStringList(u"Fix it"_s));
+    QCOMPARE(cached()->reply, u"It is fixed."_s);
+    // A question that is still open stays so.
+    take(41, "UserPromptSubmit", asks("t2", "Go on"));
+    QJsonObject question = kQuestion;
+    question.insert("turn_id"_L1, "t2"_L1);
+    take(42, "PreToolUse", question);
+    take(43, "UserPromptSubmit", asks("t2", "$highraven-progress"));
+    QTRY_VERIFY(m_queues->isIdle());
+    QCOMPARE(asksMe(), u"Merge it now?"_s);
+}
+
+// Its turns begin without a prompt.
+void CodexSessionsTest::aGoalAfterOurSkill()
+{
+    transcript(turn("user"));
+    take(1, "UserPromptSubmit", asks("t1", "$highraven-summary"));
+    take(2, "Stop", says("t1", "The cart works."));
+    take(3, "Stop", says("t2", "The tests work too. Shall I push?"));
+    QTRY_VERIFY(m_queues->isIdle());
+    QCOMPARE(sent(), u"turn.start turn.end summary turn.end"_s);
+    QCOMPARE(cached()->reply, u"The tests work too. Shall I push?"_s);
+    QCOMPARE(asksMe(), u"Shall I push?"_s);
+    // Typed into such a turn it is no report either.
+    QJsonObject call = tool("Bash");
+    call.insert("turn_id"_L1, "t3"_L1);
+    take(20, "PostToolUse", call);
+    take(21, "UserPromptSubmit", asks("t3", "$highraven-summary"));
+    take(22, "Stop", says("t3", "Pushed."));
+    QTRY_VERIFY(m_queues->isIdle());
+    QCOMPARE(sent().count("summary"_L1), 1);
+    QCOMPARE(cached()->reply, u"Pushed."_s);
+}
+
+// The desktop app can send an old prompt again, and its end.
+void CodexSessionsTest::ourSkillAgain()
+{
+    transcript(turn("user"));
+    take(1, "UserPromptSubmit", asks("t1", "$highraven-summary"));
+    take(2, "Stop", says("t1", "The cart works."));
+    take(3, "UserPromptSubmit", asks("t1", "$highraven-summary"));
+    take(4, "Stop", says("t1", "The cart works."));
+    QTRY_VERIFY(m_queues->isIdle());
+    QCOMPARE(sent().count("summary"_L1), 1);
     QCOMPARE(state(), u"finished"_s);
 }
 

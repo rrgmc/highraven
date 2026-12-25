@@ -260,12 +260,14 @@ void AgentsDialogTest::bothAgents()
     QCOMPARE(list->topLevelItemCount(), 2);
     QCOMPARE(textOf(dialog, 0, 0), u"Claude Code"_s);
     QCOMPARE(textOf(dialog, 1, 0), u"Codex"_s);
-    QVERIFY(skill->isVisible());
+    QVERIFY(skill->isVisible() && skill->text().contains("/highraven-summary"_L1));
     // However long the folders' names are, what is said of them shows.
     QVERIFY(list->columnViewportPosition(2) + list->columnWidth(2) <= list->viewport()->width());
 
     list->setCurrentItem(list->topLevelItem(1));
-    QVERIFY(!skill->isVisible()); // Codex has no such skill
+    QVERIFY(skill->isVisible() && skill->isChecked());
+    QVERIFY(skill->text().contains("$highraven-summary and $highraven-progress"_L1));
+    QVERIFY(!skill->toolTip().contains("every 10 minutes"_L1)); // it has no intervals
     part<QPushButton>(dialog, "setUp")->click();
     QTRY_COMPARE(textOf(dialog, 1, 2), u"installed"_s);
     QVERIFY(hint->isVisible() && hint->text().contains("/hooks"_L1)); // to trust them
@@ -274,7 +276,7 @@ void AgentsDialogTest::bothAgents()
     const QByteArray text = hooks.readAll();
     hooks.close();
     QVERIFY(text.contains("--agent codex"));
-    QVERIFY(!QFile::exists(skillFile(codex, kSummarySkill)));
+    QVERIFY(QFile::exists(skillFile(codex, kSummarySkill)));
     QCOMPARE(settings(claude), QByteArray());
     QCOMPARE(agentFolders(*m_paths), QList<AgentFolder>({{kCodex, codex}}));
 
