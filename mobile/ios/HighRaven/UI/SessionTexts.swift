@@ -119,7 +119,7 @@ extension ShownProgress {
         return isOld && !isReport ? "\(text) (out of date?)" : joined(text, moment.age(since))
     }
 
-    /// The same for VoiceOver, which would read "2/4" as a fraction, and does not see that the bar is grey.
+    /// The same for VoiceOver, which would read "2/4" as a fraction, and does not see that the bar is gray.
     func spoken(_ moment: Moment) -> String {
         let age = since.map { moment.isJustNow($0) ? "just now" : isReport ? "\(moment.age($0)) ago" : moment.age($0) }
         let when = isReport ? age.map { "reported \($0)" } : isOld ? "maybe out of date" : age.map { "for \($0)" }

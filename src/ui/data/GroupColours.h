@@ -31,7 +31,7 @@ inline constexpr std::array kGroupPalette{
     NamedColour{"#84cc16", QT_TRANSLATE_NOOP("SessionCommands", "Lime")},
     NamedColour{"#64748b", QT_TRANSLATE_NOOP("SessionCommands", "Slate")}};
 
-// The colours that groups have in every session list of this computer, by what they are the group
+// The colors that groups have in every session list of this computer, by what they are the group
 // of: those that the user chose, and those that a list gave them so that each has another one.
 class GroupColours
 {
@@ -40,9 +40,9 @@ public:
     QString chosen(GroupLevel level, const QString &value) const;
     QString given(GroupLevel level, const QString &value) const;
 
-    // An empty colour takes it away.
+    // An empty color takes it away.
     void choose(GroupLevel level, const QString &value, const QString &colour);
-    // Gives the group the colour that the fewest others of its level have. It keeps that one from
+    // Gives the group the color that the fewest others of its level have. It keeps that one from
     // then on, so that it is known by it. False when it has one already.
     bool give(GroupLevel level, const QString &value);
 

@@ -404,7 +404,7 @@ void paintText(QPainter &painter, const RowPart &part, const QRect &rect, const 
                      style.metrics(part.look).elidedText(part.text, Qt::ElideRight, rect.width()));
 }
 
-// A dot whose colour fades down and up.
+// A dot whose color fades down and up.
 void paintBusy(QPainter &painter, const QRectF &rect, QColor colour)
 {
     colour.setAlphaF(float(colour.alphaF() * busymotion::strength()));

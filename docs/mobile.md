@@ -158,7 +158,7 @@ Built on iOS:
 - **At first the columns are the first three views.** A header can also add a column, up to three, and remove one. What a header chooses that another column shows changes places with it, so no two columns show the same. A column goes when its view is deleted.
 - **A column is at least 300 points wide,** and more with a larger text: then fewer of them fit, and each still holds whole words. The other columns are reached by a swipe or with two buttons in the bar. One that is not seen does no work.
 - **The details** are on the right, over the board. A tap beside them closes them. A tap on a notification opens them there too.
-- **From afar:** without a connection the words that say why are large, on a coloured ground, and the columns lose their colours. The first try of a connection says so in small words only.
+- **From afar:** without a connection the words that say why are large, on a colored ground, and the columns lose their colors. The first try of a connection says so in small words only.
 - **The search is not on the board,** and what was typed in browse does not count there: a session that it leaves out would be missed.
 - **Keep the screen on** is behind the gear, in browse too, with what it costs. It holds only in a wide window and while the app is in front.
 - **Nothing moves or ticks without a reason:** the times change once a minute, so an age can be a minute late, and a change draws only the session that it is about.
@@ -169,7 +169,7 @@ What the [desktop's row](design.md#a-sessions-line) has, in the order of its nar
 
 1. the status and the age, with [the second one](design.md#a-sessions-line) as a badge with an outline beside it, and below them the title, which so has the whole width. A guessed wait has a broken outline;
 2. [why it failed](design.md#a-sessions-line), when its agent says so, or the question, when the session waits on one, else [how far it is](protocol.md#progress) with a bar, the count, the time left ("~45 min left") and the step, else the summary, at most two lines, but up to four for a question that waits for me. The summary stays under what the session reported. This line and the last ones start with [the desktop's icon](design.md#a-sessions-line) for what they are about, but those of a question and of a failure are rings, not filled. A failure is red. No layout hides a failure or a question;
-3. the project, account and machine that the groups don't name, in this order, as pills in the desktop's colours and with its icons, the category, and the context size. A [layout](#what-the-built-in-layouts-show) can add the agent, whose pill says its short name, such as "claude";
+3. the project, account and machine that the groups don't name, in this order, as pills in the desktop's colors and with its icons, the category, and the context size. A [layout](#what-the-built-in-layouts-show) can add the agent, whose pill says its short name, such as "claude";
 4. the most recent repository's pull request and checks, with "+2" for the others, or a line for each branch, up to a number of them. Then those with a problem come first, each with what is wrong ("#21 conflict"), and the last line ends with "+5 more", or in red "+5 more, 2 with a problem". [Old pull requests](design.md#a-sessions-line) are left out as they are there.
 
 - **What a row has comes from a [session layout](milestones.md#what-a-layout-says-there),** the one of [its view](#session-layouts). Its list works it out once (`ListLook`), and not each row.
@@ -226,7 +226,7 @@ The [levels and the switches](design.md#setting-a-session-aside) of a session wo
 - **In the menu,** **Attention** has the levels in the collector's order, with a tick at the current one, what each does below its name, and **Note…** under them, which is off for the default level. Each switch, such as **Ongoing**, is a line of its own with a tick. A choice counts at once and closes the menu. The current level again changes nothing. On Android **Attention…** is a page of the menu, and the switches are on it too. On iOS it is a submenu, where the system cuts a long sentence after three lines. The details have all of it.
 - **The note** has a page or a dialog of its own, with a count up to 200 characters. An empty note is removed. If the level ends while one writes, it says so and saves nothing.
 - **A message after a change of the level offers no Undo,** as the former level would begin anew: it would leave out what the session asks now. iOS offers it when the session had the default level before, which has nothing to begin anew.
-- **A row** has the icon of the level, but for the default one, and of each switch that is on, after the badges. The note has the place of the summary, with the age of the level, also below a question or a progress, where the [layout](#session-layouts) shows summaries. A row that the level dims is grey, and what the level leaves out has no edge and no strong colour. An icon that the app does not have shows as a flag.
+- **A row** has the icon of the level, but for the default one, and of each switch that is on, after the badges. The note has the place of the summary, with the age of the level, also below a question or a progress, where the [layout](#session-layouts) shows summaries. A row that the level dims is gray, and what the level leaves out has no edge and no strong color. An icon that the app does not have shows as a flag.
 - **The details** say it in words below the title: "On Hold for 12 days: waits for the design team", with what the level does, and the same for the switches. On Android **Attention…** is there too, and on iOS it is in the menu of the page.
 - **TalkBack and VoiceOver** say "Attention: On Hold for 12 days" and "Marked as Ongoing" for a row, with the note, also where the layout shows none. VoiceOver has each other level, the note and the switches as actions of the row, such as "Attention: Muted" and "Turn on Ongoing".
 - **In the form of a view,** "Attention" and "Marked as" are under **Agent and work**, and "Attention" is among the groups.
@@ -473,7 +473,7 @@ What other work leaves for the app is in the bullets `- ios:` of `untested.d/`.
 |---|---|
 | Rules and connection | A Swift package, `mobile/ios/Core`, without UIKit and SwiftUI. Its tests run on the Mac with `swift test`, so they need no simulator |
 | Its parts | `Meaning`, which needs only Foundation and CryptoKit, and `Board`, with the connection, the live board and what is stored. They follow the Android packages of the same work, name by name, so that a change is easy to carry over |
-| Screens | `mobile/ios/HighRaven`, in SwiftUI. The Xcode project is in git and has synchronised folders, so a new file does not change it |
+| Screens | `mobile/ios/HighRaven`, in SwiftUI. The Xcode project is in git and has synchronized folders, so a new file does not change it |
 | Libraries of others | None. The system has TLS, the Keychain, the camera and the hashes |
 | Language | Swift 6 with its checks for data races. Warnings are errors |
 | Bundle ID | `com.rangelreale.highraven`, as on Android and macOS. It cannot change later without losing what is paired |

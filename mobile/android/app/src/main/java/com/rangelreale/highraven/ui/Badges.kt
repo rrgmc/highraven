@@ -83,7 +83,7 @@ internal fun Badge(text: String, tone: Tone, modifier: Modifier = Modifier, form
     }
     Text(
         text,
-        // On the screen's own colour the words need no more than the usual ink.
+        // On the screen's own color the words need no more than the usual ink.
         color = if (form == BadgeForm.Filled) shades.ink else MaterialTheme.colorScheme.onSurface,
         style = MaterialTheme.typography.labelMedium,
         maxLines = 1,

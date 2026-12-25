@@ -46,7 +46,7 @@ constexpr int kMostDays = 14;
 constexpr int kMargin = 16;
 constexpr int kBarHeight = 6;
 
-// What a session spends its time on, in the colours of its states: working, waiting, idle.
+// What a session spends its time on, in the colors of its states: working, waiting, idle.
 const std::array<QColor, 3> &timeColours()
 {
     static const std::array<QColor, 3> colours{rowcolours::busy, rowcolours::attention,
@@ -107,7 +107,7 @@ void showBar(PartsWidget *widget, const RowPart &part)
 struct StepsLook {
     bool isBusy = false;    // a dot fades before the step in progress
     bool isWorking = false; // the step in progress goes on
-    bool mayBeOver = false; // greyed, ticks and dots too
+    bool mayBeOver = false; // grayed, ticks and dots too
     Time now{};
 };
 
@@ -915,7 +915,7 @@ void SessionView::showTasks()
     const Session &session = m_known->session;
     const Time asOf = m_data.asOf();
     const bool isWorking = session.state == SessionState::Working;
-    // Greyed, ticks and dots too: the agent may have lost it with its context.
+    // Grayed, ticks and dots too: the agent may have lost it with its context.
     const bool mayBeOver = session.tasksMayBeOutOfDate();
     showSteps(m_tasks, tasks, tr("Tasks"),
               {.isBusy = isBusy(), .isWorking = isWorking, .mayBeOver = mayBeOver, .now = asOf});

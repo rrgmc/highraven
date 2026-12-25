@@ -67,7 +67,7 @@ bool isNoticeForMe(const QString &kind)
            kind == "ready_to_merge"_L1;
 }
 
-// The colour of a notice among notices: how the session was that it told about.
+// The color of a notice among notices: how the session was that it told about.
 QColor markOfNotice(const QString &kind)
 {
     if (kind == "needs_input"_L1 || kind == "may_need_input"_L1 || kind == "stuck"_L1)
@@ -160,7 +160,7 @@ RowDrawing ActivityDelegate::arrange(const QModelIndex &index, int width, int vi
                                            {GroupLevel::Account, entry.account}};
     fieldcolumns::add(line, style, fieldcolumns::pick(fields, m_columns), kLettersLeft);
 
-    // The title keeps at least half of what is left. Then the colour of the dot says the rest.
+    // The title keeps at least half of what is left. Then the color of the dot says the rest.
     const int most = line.room() / 2;
     // How long it took can be left to the tooltip, where the title needs the room.
     if (row->workedSeconds >= 0 && entry.kind == ActivityKind::State &&

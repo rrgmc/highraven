@@ -43,13 +43,13 @@ void RowDelegate::paint(QPainter *painter, const QStyleOptionViewItem &option,
     const QColor text = palette.color(QPalette::Text);
     const QRect rect = option.rect;
 
-    // Pale fills, so that the colours in the row stay readable on them.
+    // Pale fills, so that the colors in the row stay readable on them.
     QColor fill = drawing.fill.isValid() ? drawing.fill
                   : drawing.isHeading
                       ? colours::mix(base, text, rowcolours::headingShade(colours::isDark(palette)))
                       : base;
     if (option.state & QStyle::State_Selected) {
-        // Over what is there, so that a coloured group is still told by its colour.
+        // Over what is there, so that a colored group is still told by its color.
         fill = colours::mix(drawing.fill.isValid() ? fill : base,
                             palette.color(QPalette::Active, QPalette::Highlight),
                             option.state & QStyle::State_Active ? 0.24 : 0.14);

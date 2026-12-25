@@ -7,7 +7,7 @@ class QHBoxLayout;
 namespace highraven
 {
 
-// The bar above a dashboard whose layout is being edited, in the accent colour, so that nobody
+// The bar above a dashboard whose layout is being edited, in the accent color, so that nobody
 // has to wonder. It says so, and has the buttons for it.
 class EditBar : public QWidget
 {

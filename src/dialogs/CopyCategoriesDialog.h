@@ -16,7 +16,7 @@ namespace highraven
 {
 
 // Copies the categories of another paired collector to the one of this computer: their names and
-// colours, once. Those whose name is there already stay as they are (docs/design.md, "What
+// colors, once. Those whose name is there already stay as they are (docs/design.md, "What
 // "separate" means in use").
 class CopyCategoriesDialog : public QDialog
 {

@@ -163,7 +163,7 @@ public struct Hour: Hashable, Sendable {
     }
 
     /// "14:00–15:00" in the zone, this device's. When that is another one than the collector's, an hour
-    /// of its `day` can begin on another day here, which it then says: "30 Nov 23:00–00:00".
+    /// of its `day` can begin on another day here, which it then says: "Nov 30 23:00–00:00".
     public func span(of day: LocalDate?, in zone: TimeZone, to: String = "–") -> String {
         let times = Texts.clock(start, in: zone) + to + Texts.clock(end, in: zone)
         guard let day, let here = start.map({ LocalDate($0, in: zone) }), here != day else { return times }

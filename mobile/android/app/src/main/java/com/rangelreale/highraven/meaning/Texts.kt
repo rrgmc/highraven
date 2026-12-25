@@ -255,22 +255,22 @@ object Texts {
         return twoDigits(local.hour) + ":" + twoDigits(local.minute)
     }
 
-    /** The same, with its day when that is another one than today: "7 Sept 10:00". */
+    /** The same, with its day when that is another one than today: "Sep 7 10:00". */
     fun moment(time: Instant?, now: Instant, zone: ZoneId): String {
         val day = time?.atZone(zone)?.toLocalDate() ?: return ""
         if (day == now.atZone(zone).toLocalDate()) return clock(time, zone)
         return "${shortDay(day)} ${clock(time, zone)}"
     }
 
-    /** "7 Sept" */
-    fun shortDay(day: LocalDate): String = "${day.dayOfMonth} ${ShortMonths[day.monthValue - 1]}"
+    /** "Sep 7" */
+    fun shortDay(day: LocalDate): String = "${ShortMonths[day.monthValue - 1]} ${day.dayOfMonth}"
 
-    /** A heading: "Today", "Yesterday", "Monday 14 December". */
+    /** A heading: "Today", "Yesterday", "Monday, December 14". */
     fun day(day: LocalDate, today: LocalDate): String {
         if (day == today) return "Today"
         if (day.plusDays(1) == today) return "Yesterday"
-        val name = "${Days[day.dayOfWeek.value - 1]} ${day.dayOfMonth} ${Months[day.monthValue - 1]}"
-        return if (day.year == today.year) name else "$name ${day.year}"
+        val name = "${Days[day.dayOfWeek.value - 1]}, ${Months[day.monthValue - 1]} ${day.dayOfMonth}"
+        return if (day.year == today.year) name else "$name, ${day.year}"
     }
 
     /** The name of a level by its ID, where "" is the default one. One that is not in the list goes by its ID. */
@@ -319,7 +319,7 @@ object Texts {
         "November", "December",
     )
     private val ShortMonths =
-        listOf("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sept", "Oct", "Nov", "Dec")
+        listOf("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
 
     // Kotlin's own does not ask the system for its language.
     private fun lowerCase(text: String) = text.lowercase()

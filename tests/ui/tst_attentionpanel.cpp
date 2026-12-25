@@ -48,7 +48,7 @@ AttentionTable ownTable()
          .isDimmed = true}};
     table.switches = {
         {.choice = {
-             .id = "starred", .name = "Starred", .about = "A favourite.", .icon = "lucide:star"}}};
+             .id = "starred", .name = "Starred", .about = "A favorite.", .icon = "lucide:star"}}};
     return table;
 }
 
@@ -313,7 +313,7 @@ private slots:
                  choices.switches.size());
     }
 
-    // What does not count is not to stand out, and has its colours again when it does.
+    // What does not count is not to stand out, and has its colors again when it does.
     void quietWhileItDoesNotCount()
     {
         startWithLevels({{"group", QJsonArray()}});

@@ -61,7 +61,7 @@ QByteArray ico(App app)
         header.append(side);
         header.append(side);
         header.append(2, char(0));         // no palette, reserved
-        appendLittle<quint16>(header, 1);  // colour planes
+        appendLittle<quint16>(header, 1);  // color planes
         appendLittle<quint16>(header, 32); // bits for a pixel
         appendLittle<quint32>(header, quint32(data.size()));
         appendLittle<quint32>(header, quint32(6 + 16 * count + images.size()));

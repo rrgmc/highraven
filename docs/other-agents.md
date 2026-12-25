@@ -21,7 +21,7 @@ All four have hooks shaped like Claude's: a command per event, JSON on stdin wit
 | Session ID | `session_id` | `session_id` (changes on model fallback) | `conversationId`; a subagent's `rootConversationId` is its parent's | `conversation_id`; TUI `sessionId` (camelCase) |
 | Waiting on approval | `PermissionRequest`, also when a model reviews it instead of me | `Notification` type `ToolPermission` | none: `PreToolUse`, then silence | none (TUI `Notification`, meaning undocumented) |
 | Waiting on an answer | `request_user_input_async` tool through `PreToolUse` | `ask_user` tool through `BeforeTool` (unverified) | `ask_question` tool through `PreToolUse`; a plan to review through `write_file` | none (AskQuestion fires no hook) |
-| Turn done | `Stop` (`last_assistant_message`); `Interrupt` when cancelled | `AfterAgent` | `Stop` (`terminationReason`, `fullyIdle`); nothing when cancelled | `stop` (`status`) |
+| Turn done | `Stop` (`last_assistant_message`); `Interrupt` when canceled | `AfterAgent` | `Stop` (`terminationReason`, `fullyIdle`); nothing when canceled | `stop` (`status`) |
 | Error | per request only | `AfterTool` errors only | `Stop` reason `ERROR` | `stop` status `error`, `postToolUseFailure` |
 | Session end | `SessionEnd` (1 s timeout); nothing when the app closes | `SessionEnd` (best effort) | none | `sessionEnd` (with reason) |
 | Subagents | `SubagentStart`/`Stop` | none | their own `SessionStart` and `Stop`, told by `rootConversationId` | `subagentStart`/`Stop` |
@@ -50,7 +50,7 @@ No existing tool watched several agents' sessions, started anywhere, across mach
 - **Codex's questions** stay open after the tool's `PostToolUse` and even after `Stop`. The answer comes as a `UserPromptSubmit` that begins with `<send_user_message_question_reply>`, which ends the wait and is no new turn.
 - **Repeats.** The collector drops a `turn.end` or `input.required` that is sent again with the same `turn_id` ([the rule](protocol.md#repeats)): Codex Desktop was reported to send old ones again, with new hook calls and so new event IDs. This was not seen.
 - **`fullyIdle` false** on Antigravity's `Stop` is a `turn.end` with [`background`](protocol.md#background). When that work is over, the agent goes on by itself, which is a `tool.end`. `continuationActive` is something else: a `Stop` hook made the agent go on.
-- **A cancelled turn** of Antigravity sends nothing, so the session would stay `working`. While a turn is open and silent, the watcher [looks at the end of its transcript](watcher.md#turns-that-end-without-a-word): a last step with the status `CANCELED`, or the open call with the status `ERROR`, is a `turn.end` with `cancelled`.
+- **A canceled turn** of Antigravity sends nothing, so the session would stay `working`. While a turn is open and silent, the watcher [looks at the end of its transcript](watcher.md#turns-that-end-without-a-word): a last step with the status `CANCELED`, or the open call with the status `ERROR`, is a `turn.end` with `cancelled`.
 
 The names of events, states and fields were chosen to line up with CESP, AG-UI, ACP, A2A and MCP Tasks where those have one.
 
@@ -86,7 +86,7 @@ Every agent stops at the first rung it has:
 |---|---|---|
 | 1 | a hook that announces the wait | Claude `PermissionRequest`, Gemini `ToolPermission`, Antigravity `ask_question`, Codex `request_user_input_async` |
 | 2 | the vendor's protocol, as a side source | Antigravity's status line, Codex app-server `waitingOnApproval` |
-| 3 | a hook before the tool and a timer, cancelled by the next event | `PreToolUse` with no `PostToolUse` after 20 s |
+| 3 | a hook before the tool and a timer, canceled by the next event | `PreToolUse` with no `PostToolUse` after 20 s |
 | 4 | reading the last reply at the turn's end | "does this reply ask me something?" |
 | 5 | plain `finished` | |
 
@@ -139,13 +139,13 @@ Codex comes first, since it announces nearly everything and so shapes the adapte
   - Seen with sessions of Codex 0.179.0 and a stand-in for the model. Sessions with OpenAI's models, and a question over `request_user_input_async`, are still to be seen with these hooks.
   - It sends `origin`, `confidence`, `turn_id`, and the capabilities: everything but work that goes on after a turn. That its app sends no end of a session when it closes is not among them, as its command line does: there [the process is the end](watcher.md#when-the-process-ends).
   - After a declined approval, a second one for the same tool with nothing in between counts as a repeat, and does not notify again.
-- [x] **A4 Antigravity.** Hooks, the approval timer, `fullyIdle`, cancelled turns from the transcript.
+- [x] **A4 Antigravity.** Hooks, the approval timer, `fullyIdle`, canceled turns from the transcript.
 
   **As built** (seen with real sessions of `agy` 1.6.1 over ACP on Windows 11):
   - Our hook stays silent for this agent too: printing nothing [lets the tool go on](antigravity.md#what-printing-nothing-does), and my approval still comes.
   - `turn.end` has a new field, [`background`](protocol.md#background), for work that has no events of its own.
   - A `tool.start` [waits 1 s in the watcher](watcher.md#a-tool-that-is-about-to-run), so quick tools send none. A command's `WaitMsBeforeAsync` and 5 s more is the time for which its silence means nothing.
-  - Cancelled turns and approvals declined over ACP are [found in the transcript](watcher.md#turns-that-end-without-a-word), 3 to 10 s later.
+  - Canceled turns and approvals declined over ACP are [found in the transcript](watcher.md#turns-that-end-without-a-word), 3 to 10 s later.
   - A plan to review shows as a question, "Please review implementation_plan.md".
   - The hooks are a group of their own in `hooks.json`, so there is one set for the app and the command line.
   - Not seen: the desktop app, the IDE, the terminal UI and `agy server` with these hooks, macOS, Linux, and versions that refuse a tool when a hook gives no decision.

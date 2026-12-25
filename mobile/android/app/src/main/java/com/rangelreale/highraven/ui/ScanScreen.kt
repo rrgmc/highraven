@@ -136,7 +136,7 @@ private fun analyzer(scope: CoroutineScope, onText: (String) -> Unit): ImageAnal
     val reader = QrReader()
     return ImageAnalysis.Analyzer { picture: ImageProxy ->
         picture.use {
-            val plane = it.planes[0] // the light, without the colours
+            val plane = it.planes[0] // the light, without the colors
             val light = ByteArray(plane.buffer.remaining()).also(plane.buffer::get)
             // The last row can end early.
             val whole = if (light.size < plane.rowStride * it.height) light.copyOf(plane.rowStride * it.height) else light

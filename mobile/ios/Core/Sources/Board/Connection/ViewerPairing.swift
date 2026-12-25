@@ -222,7 +222,7 @@ final class ViewerPairing {
         if end == nil {
             step = .finishing
             // From here on the collector may have this device in its list, so it is seen to the end: a
-            // task of its own goes on when this one is cancelled.
+            // task of its own goes on when this one is canceled.
             end = await Task { await collect(address, key, started, addresses) }.value
         } else if Task.isCancelled || end == .failed(.numbersDiffer) {
             // For the collector it is not over yet.

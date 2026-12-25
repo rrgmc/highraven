@@ -74,7 +74,7 @@ public final class HoursDesk {
 
     private var isLive: Bool { Reach(board.state, collector).isLive }
 
-    /// Asks now, and then again and again, until the task is cancelled, so for as long as it can be seen.
+    /// Asks now, and then again and again, until the task is canceled, so for as long as it can be seen.
     public func follow() async { await work.follow(start) }
 
     private func start() -> [Task<Void, Never>] {

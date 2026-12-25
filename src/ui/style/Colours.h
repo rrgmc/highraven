@@ -14,7 +14,7 @@ inline QColor mix(const QColor &a, const QColor &b, qreal amount)
                             part(a.blueF(), b.blueF()));
 }
 
-// Black or white, for a text or a mark on a fill of this colour.
+// Black or white, for a text or a mark on a fill of this color.
 inline QColor inkOn(const QColor &fill)
 {
     const float light = 0.299f * fill.redF() + 0.587f * fill.greenF() + 0.114f * fill.blueF();

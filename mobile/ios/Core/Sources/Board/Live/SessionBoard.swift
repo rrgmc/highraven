@@ -34,7 +34,7 @@ public protocol SessionBoard: AnyObject, Observable {
     /// One session as the collector has it now, also an archived one, which `state` does not have.
     func session(_ sessionId: String) async -> FoundSession
 
-    /// Until its task is cancelled, the collector is asked for the archived sessions too
+    /// Until its task is canceled, the collector is asked for the archived sessions too
     /// (`BoardData.archived`).
     func keepArchived() async
 

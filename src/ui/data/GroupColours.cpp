@@ -12,7 +12,7 @@ using namespace Qt::StringLiterals;
 namespace
 {
 
-// Projects come and go, and their colours would pile up.
+// Projects come and go, and their colors would pile up.
 constexpr qsizetype kMaxGiven = 500;
 
 QString keyOf(GroupLevel level, const QString &value)

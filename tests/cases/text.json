@@ -98,7 +98,7 @@
     {
       "name": "moment: the day before",
       "input": {"text": "moment", "time": "2026-12-17T23:59:00.000Z", "now": "2026-12-18T12:00:00.000Z", "utc_offset": "+00:00"},
-      "expected": "17 Dec 23:59"
+      "expected": "Dec 17 23:59"
     },
     {
       "name": "moment: another day in UTC, the same here",
@@ -108,17 +108,17 @@
     {
       "name": "moment: the same day in UTC, another here",
       "input": {"text": "moment", "time": "2026-12-18T01:30:00.000Z", "now": "2026-12-18T12:00:00.000Z", "utc_offset": "-03:00"},
-      "expected": "17 Dec 22:30"
+      "expected": "Dec 17 22:30"
     },
     {
       "name": "moment: another year",
       "input": {"text": "moment", "time": "2025-01-02T03:04:00.000Z", "now": "2026-12-18T12:00:00.000Z", "utc_offset": "+00:00"},
-      "expected": "2 Jan 03:04"
+      "expected": "Jan 2 03:04"
     },
     {
       "name": "moment: in September",
       "input": {"text": "moment", "time": "2026-09-07T10:00:00.000Z", "now": "2026-12-18T12:00:00.000Z", "utc_offset": "+00:00"},
-      "expected": "7 Sept 10:00"
+      "expected": "Sep 7 10:00"
     },
     {
       "name": "moment: not known",
@@ -128,10 +128,10 @@
     {"name": "day: today", "input": {"text": "day", "day": "2026-12-18", "today": "2026-12-18"}, "expected": "Today"},
     {"name": "day: yesterday", "input": {"text": "day", "day": "2026-12-17", "today": "2026-12-18"}, "expected": "Yesterday"},
     {"name": "day: yesterday in another year", "input": {"text": "day", "day": "2026-12-31", "today": "2027-01-01"}, "expected": "Yesterday"},
-    {"name": "day: two days ago", "input": {"text": "day", "day": "2026-12-16", "today": "2026-12-18"}, "expected": "Wednesday 16 December"},
-    {"name": "day: a day of one digit", "input": {"text": "day", "day": "2026-09-07", "today": "2026-12-18"}, "expected": "Monday 7 September"},
-    {"name": "day: in another year", "input": {"text": "day", "day": "2025-12-31", "today": "2026-12-18"}, "expected": "Wednesday 31 December 2025"},
-    {"name": "day: tomorrow", "input": {"text": "day", "day": "2026-12-19", "today": "2026-12-18"}, "expected": "Saturday 19 December"},
+    {"name": "day: two days ago", "input": {"text": "day", "day": "2026-12-16", "today": "2026-12-18"}, "expected": "Wednesday, December 16"},
+    {"name": "day: a day of one digit", "input": {"text": "day", "day": "2026-09-07", "today": "2026-12-18"}, "expected": "Monday, September 7"},
+    {"name": "day: in another year", "input": {"text": "day", "day": "2025-12-31", "today": "2026-12-18"}, "expected": "Wednesday, December 31, 2025"},
+    {"name": "day: tomorrow", "input": {"text": "day", "day": "2026-12-19", "today": "2026-12-18"}, "expected": "Saturday, December 19"},
     {"name": "state: idle", "input": {"text": "state", "state": "idle"}, "expected": "Idle"},
     {"name": "state: working", "input": {"text": "state", "state": "working"}, "expected": "Working"},
     {"name": "state: needs_input", "input": {"text": "state", "state": "needs_input"}, "expected": "Needs input"},

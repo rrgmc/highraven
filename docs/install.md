@@ -1,6 +1,6 @@
 # Installing High Raven
 
-The installers for Windows and macOS and the archives for Linux are the files of a [release](https://github.com/rrgmc/highraven/releases). The installer for macOS is signed and notarised, the one for Windows is not signed yet. For Linux there are [two archives](#linux-and-wsl), and the collector also comes as a [container](#the-collector-in-a-container). For a phone or tablet there is an [app for Android](#android) and [one for iPhone and iPad](#iphone-and-ipad), which you sign yourself.
+The installers for Windows and macOS and the archives for Linux are the files of a [release](https://github.com/rrgmc/highraven/releases). The installer for macOS is signed and notarized, the one for Windows is not signed yet. For Linux there are [two archives](#linux-and-wsl), and the collector also comes as a [container](#the-collector-in-a-container). For a phone or tablet there is an [app for Android](#android) and [one for iPhone and iPad](#iphone-and-ipad), which you sign yourself.
 
 ## Windows
 
@@ -366,7 +366,7 @@ A laptop that leaves the network of the collector can have a collector of its ow
 
 1. On the laptop, choose **Connect to a Collector…**, tick **Work without it too**, and pick the primary. A laptop that is paired already chooses **Secondary** on the page **Role** of the collector's settings instead, picks the primary under **Copies from:**, and presses **OK**: the window waits for the yes.
 2. On the primary's computer, tick **Let "Laptop" work as a secondary** beside **Allow** while pairing, or later choose the laptop in **Paired Machines…** and **Allow as Secondary…**. Without a desktop, `highraven-collector machines allow-secondary <number or name>`.
-3. The laptop's collector starts as a secondary. Its page **Role** says when it last copied, and the copied pages are grey: change them on the primary.
+3. The laptop's collector starts as a secondary. Its page **Role** says when it last copied, and the copied pages are gray: change them on the primary.
 
 - **Going over** to the laptop's collector needs a yes, and coming back happens by itself, as for [any other collector](design.md#the-main-collector).
 - **Its pull requests and checks** are asked of GitHub and GitLab only while High Raven shows that collector, so the tokens are not used twice at home.

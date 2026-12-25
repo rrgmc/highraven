@@ -1444,7 +1444,7 @@ void ApiTest::refusesChangesOfACopy_data()
         << QByteArray("POST") << u"/categories"_s << QJsonObject{{"name"_L1, "Garden"_L1}};
     QTest::newRow("a category's name")
         << QByteArray("PATCH") << u"/categories/1"_s << QJsonObject{{"name"_L1, "Job"_L1}};
-    QTest::newRow("a category's colour")
+    QTest::newRow("a category's color")
         << QByteArray("PATCH") << u"/categories/1"_s << QJsonObject{{"colour"_L1, "#123456"_L1}};
     QTest::newRow("deleting a category")
         << QByteArray("DELETE") << u"/categories/1"_s << QJsonObject();

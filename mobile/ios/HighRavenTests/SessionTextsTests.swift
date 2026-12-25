@@ -115,7 +115,7 @@ import Testing
         #expect(unknown.spoken(moment) == "Progress: Ship it, reported 10 min ago")
     }
 
-    /// The grey of the bar is in the words too.
+    /// The gray of the bar is in the words too.
     @Test func saysWhatMayNotBeSoAnyMore() throws {
         var lost = try session("claude:tests")
         lost.compactedAt = SampleBoard.now

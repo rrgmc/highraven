@@ -39,7 +39,7 @@ public:
     };
 
     // `window` owns the notices, and must outlive this. A notice that is found while it is hidden
-    // or minimised waits until it shows.
+    // or minimized waits until it shows.
     UpdateNotifier(Options options, QWidget *window, QObject *parent = nullptr);
 
     // The automatic checks, from now on.

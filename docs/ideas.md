@@ -4,7 +4,7 @@ What could be worth building one day, and is not planned. Each idea says what it
 
 ## Subagents in the details window
 
-The [details window](design.md#session-details) says how many subagents run ("2 subagents"), and not which. A section **Subagents** could list them, each under the one that started it, with its type, its state and how long it has worked. Those that ended could stay for some minutes, greyed.
+The [details window](design.md#session-details) says how many subagents run ("2 subagents"), and not which. A section **Subagents** could list them, each under the one that started it, with its type, its state and how long it has worked. Those that ended could stay for some minutes, grayed.
 
 Seen in [ClaudeSessionMonitor](https://github.com/avatorl/ClaudeSessionMonitor), which lists each one with its task, its type, its current step and its state: running, silent for 15 minutes, failed, stopped or finished.
 
@@ -16,7 +16,7 @@ Seen in [ClaudeSessionMonitor](https://github.com/avatorl/ClaudeSessionMonitor),
 
 ## A narrow strip that stays on top
 
-A small window over all others, at the top of the screen: a count for each state in its colour, and a button for the session that needs me, which goes to it. A click on the rest opens the main window. It is for a computer with one screen, where a dashboard is not in sight.
+A small window over all others, at the top of the screen: a count for each state in its color, and a button for the session that needs me, which goes to it. A click on the rest opens the main window. It is for a computer with one screen, where a dashboard is not in sight.
 
 Seen in the same program, as its collapsed window.
 

@@ -476,7 +476,7 @@ class LiveBoard(
             return client.send("GET", address, listOf(what), query, token = token, limit = timing.answer)
         }
 
-        /** Again after a pause when there was no answer or a failure, until it is cancelled. */
+        /** Again after a pause when there was no answer or a failure, until it is canceled. */
         private suspend fun sayItFollows() {
             while (true) {
                 when (val answer = follow(true, timing.answer)) {

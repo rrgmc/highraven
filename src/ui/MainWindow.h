@@ -45,7 +45,7 @@ public:
     void start(bool hidden = false);
     // For a second start of the program, or a click on the icon. What hid with it comes back too.
     void showInFront();
-    // Hides every window of the app, or only minimises this one while there is no icon to hide to.
+    // Hides every window of the app, or only minimizes this one while there is no icon to hide to.
     void hideApp();
     // The key: hides the app when the user works in it, and shows it otherwise.
     void toggleApp();

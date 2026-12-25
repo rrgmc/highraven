@@ -9,7 +9,7 @@ namespace highraven
 
 class PanelLookForm;
 
-// The title and the colour of a panel that has nothing else to set.
+// The title and the color of a panel that has nothing else to set.
 class PanelDialog : public QDialog
 {
     Q_OBJECT

@@ -129,7 +129,7 @@ State runState(const QString &status, const QString &conclusion)
         return State::Passed;
     if (conclusion == "SKIPPED"_L1 || conclusion == "STALE"_L1)
         return State::Skipped;
-    return State::Failed; // FAILURE, TIMED_OUT, CANCELLED, ACTION_REQUIRED, STARTUP_FAILURE
+    return State::Failed; // FAILURE, TIMED_OUT, CANCELED, ACTION_REQUIRED, STARTUP_FAILURE
 }
 
 State statusState(const QString &state)

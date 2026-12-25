@@ -40,7 +40,7 @@ QRect placed(const QRect &saved, const QList<QRect> &available, const QMargins &
     if (available.isEmpty() || !saved.isValid())
         return saved;
 
-    // The screen that holds the centre, else the one the window overlaps most.
+    // The screen that holds the center, else the one the window overlaps most.
     const QRect *screen = nullptr;
     for (const QRect &a : available) {
         if (a.contains(saved.center())) {

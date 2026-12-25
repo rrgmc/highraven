@@ -21,7 +21,7 @@ namespace
 constexpr int kMargin = 2; // around the parts, so that no edge is cut
 
 // What the parts are painted against. The fills of the badges are mixed with the base, so it is
-// near the colour of the notification itself.
+// near the color of the notification itself.
 QPalette paletteOf(bool dark)
 {
     const QColor base = dark ? QColor(0x2c, 0x2c, 0x2c) : QColor(0xf9, 0xf9, 0xf9);

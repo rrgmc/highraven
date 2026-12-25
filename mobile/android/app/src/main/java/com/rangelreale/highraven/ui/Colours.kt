@@ -22,8 +22,8 @@ import com.rangelreale.highraven.meaning.isLeftOut
 import com.rangelreale.highraven.meaning.isRunning
 
 /**
- * What a colour says. The same kinds as on the desktop, whatever the system's own colours are, and
- * always beside a word: no state is told by its colour alone.
+ * What a color says. The same kinds as on the desktop, whatever the system's own colors are, and
+ * always beside a word: no state is told by its color alone.
  */
 internal enum class Tone(private val light: Shades, private val dark: Shades) {
     /** Waits for me. */
@@ -42,7 +42,7 @@ internal enum class Tone(private val light: Shades, private val dark: Shades) {
     ;
 
     class Shades(mark: Long, fill: Long, ink: Long) {
-        /** Of a dot, a bar, an outline or an icon on the screen's own colour. */
+        /** Of a dot, a bar, an outline or an icon on the screen's own color. */
         val mark = Color(mark)
 
         /** Behind a word in [ink]. */
@@ -136,7 +136,7 @@ internal val notifiedColour: Color
 internal fun colourFrom(text: String): Color? =
     text.takeIf { it.length == 7 && it[0] == '#' }?.drop(1)?.toLongOrNull(16)?.takeIf { it >= 0 }?.let { Color(0xFF000000 or it) }
 
-/** Behind the heading of a group, a day or an hour, as on the desktop: a little of the text's own colour. */
+/** Behind the heading of a group, a day or an hour, as on the desktop: a little of the text's own color. */
 @Composable
 internal fun Modifier.headingBand(): Modifier = background(MaterialTheme.colorScheme.onSurface.copy(alpha = HEADING_BAND))
 

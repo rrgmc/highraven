@@ -51,7 +51,7 @@ public:
     // "Customize Pills...", which begins with these (docs/pills.md): fields that have a pill, of a
     // session or a group. Adds nothing for a collector that is too old to keep looks.
     static void addLooks(QMenu *menu, CollectorData &data, const std::vector<SessionField> &fields);
-    // "Group Colour", for the row of this group in every session list.
+    // "Group Color", for the row of this group in every session list.
     static void addGroupColour(QMenu *menu, CollectorData &data, GroupLevel level,
                                const QString &value);
     // "Open in Claude", where the session's question can be answered, once with the custom link and

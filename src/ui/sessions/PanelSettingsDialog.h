@@ -27,9 +27,9 @@ class LayoutPreview;
 class PanelLookForm;
 class SessionLayouts;
 
-// All that can be set of a panel over sessions: its title and its colour, its filter and what its
+// All that can be set of a panel over sessions: its title and its color, its filter and what its
 // lines say, for a session list its groups, its order and its layout, and for the hours what they
-// count as time. Under the title and the colour, each kind has a tab of its own, and one of the
+// count as time. Under the title and the color, each kind has a tab of its own, and one of the
 // filter is marked while something is chosen in it.
 class PanelSettingsDialog : public QDialog
 {
@@ -37,7 +37,7 @@ class PanelSettingsDialog : public QDialog
 
 public:
     // The filter, and which of these columns show. With a count, the tab Time too. Without a look
-    // there is no title or colour to set, as for a panel that is on no dashboard.
+    // there is no title or color to set, as for a panel that is on no dashboard.
     PanelSettingsDialog(const CollectorData &collector, const FilterSettings &settings,
                         const QList<GroupLevel> &columns, QWidget *parent,
                         const std::optional<PanelLook> &look = {});
