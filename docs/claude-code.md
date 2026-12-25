@@ -150,7 +150,7 @@ The app's box wins when both are there.
 - **`session_crons`:** what is scheduled, also as a wakeup. Not used: it can be hours away.
 - A server that was left running is a `shell` like any other, so an entry does not say that it will ever end.
 - **What the documentation says, not seen** (read 2026-12; not checked, won't do as a check, 2026-12-21): an entry can also have `agent_type` (a subagent's only), `server`, `tool` and `name`. Both arrays are there when the task registry can be reached, and empty when nothing is in flight. `SubagentStop` has `background_tasks` too, of what its parent runs. The watcher (M20) counts the `subagent` entries that are not over (`completed`, `failed`, `killed`, `cancelled` or `stopped`) as `running_subagents`, and sends `background` for any other that is `running`, with a question or without one.
-- **When the work ends,** the harness wakes the session with a prompt of its own, which begins with `<task-notification>`: seen in a session of the Desktop app in 12/2026, for commands and subagents run in the background (version not noted), not with the probe, which was not run. The watcher takes such a prompt for the agent's own (no title, its CI waits go on).
+- **When the work ends,** the harness wakes the session with a prompt of its own, which begins with `<task-notification>` ([prompts that nobody typed](#prompts-that-nobody-typed)): seen in a session of the Desktop app in 12/2026, for commands and subagents run in the background, not with the probe, which was not run. The watcher takes such a prompt for the agent's own (no title, its CI waits go on).
 - **Not checked: M20 step 1,** with [`probes/m20`](../probes/m20/README.md), in the Desktop app and in a terminal: not checked, won't do as a check (2026-12-21): the user tests in daily use instead. Whether `Stop` lists running subagents as `subagent`, and whether their `id` is the `agent_id` of their hooks; whether both `SubagentStart` come before that `Stop`; what wakes the session when a subagent or a monitor ends, how long after, and with what tag; whether a subagent in a worktree of its own reports under its parent's `session_id`; and what a turn broken off while a subagent runs sends. So the watcher follows the documentation: `kStopCountsSubagents` and `kOwnPromptTags` in `src/watcher/ClaudeAdapter.cpp` say what to change.
 
 ## The list of tasks
@@ -170,6 +170,7 @@ So the watcher has to keep the list itself. A list that it never saw whole stays
 
 - Each account has a config folder of its own, with its own `settings.json`, so the hook is installed once per folder. The folder's name says nothing: `.claude` can be one account on one computer and another on the next.
 - **`claude auth status --json` says whose a folder is** (2.1.353, Windows 11): `loggedIn`, `authMethod`, `email`, `orgId` and more, for the folder in `CLAUDE_CONFIG_DIR`, or the usual one without it. It takes 0.2 to 0.5 s and no tokens, and follows the folder whatever account variables it is given. A folder that nobody is signed in to has `"loggedIn": false` and no `email`; asking about an empty one creates `.claude.json` and `backups` in it.
+- **The usual folder must not be named.** On macOS (2.1.358), `CLAUDE_CONFIG_DIR` set to `~/.claude` gave `"loggedIn": false`, and without the variable the same folder was signed in. A second folder, named by the variable, had its own account.
 - Do not read the account from Claude Code's own files. They are internal.
 
 **The Desktop app signs its sessions in itself,** with an account that can differ from the folder's. What tells (2.1.352 in the app, Windows 11):
@@ -198,6 +199,7 @@ The docs call its format internal and changing. Use it only for token counts, wh
 
 - One JSON object per line. Replies have `"type": "assistant"`, with `message.id`, `message.model` and `message.usage` (`input_tokens`, `cache_creation_input_tokens`, `cache_read_input_tokens`, `output_tokens`).
 - **One reply spans several lines** with the same `message.id` and the same usage. Count it once.
+- **A forked session's file begins with a copy of the other one's replies** (2.1.358, macOS, `--resume <id> --fork-session`). They have the new `sessionId`, and keep their `message.id` and `timestamp`. `SessionStart` has `source` `fork` and comes after all of them.
 - **Context size** is the last reply's input plus cache writes plus cache reads. After a compaction it is small again.
 - **Subagents** write files of their own, `<session id>/subagents/agent-<id>.jsonl`, named by `SubagentStop`.
 - Lines can be 150 KB and files over 100 MB. A whole read took 0.1 to 0.4 s: fine once per session, not at every turn.
@@ -220,6 +222,26 @@ Seen in 22 breaks in the transcripts of one Mac, 17 of the Desktop app and 5 of 
 - **The transcript** has a line of the type `assistant` in place of the reply, with `isApiErrorMessage` `true`, the same `error`, and `apiErrorStatus`. Its model is `<synthetic>` and its tokens are 0, so it does not count as a reply. Seen 16 times on one Mac, up to 2.1.355: `server_error` (12, 8 of them with the status 529), `rate_limit` (3) and `authentication_failed` (1).
 - **A limit of the plan** is a `rate_limit` with `quotaLimits` in that line: `rateLimitType` and `resetsAt`, in seconds since 1970. Seen: `five_hour`. The names `seven_day` and `seven_day_…`, for one model, are from another program that reads them.
 
+## Prompts that nobody typed
+
+Claude Code writes them into the transcript as lines of the type `user`, like mine. `origin.kind` and `promptSource` tell most of them apart. Seen on one Mac in December 2026, in the main thread of transcripts from 2.1.197 to 2.1.356, looking only at these fields, the versions and how a prompt begins:
+
+| `origin.kind` | `promptSource` | How the prompt begins | Versions | Whose |
+|---|---|---|---|---|
+| `task-notification` | `system`, seldom `sdk` | `<task-notification>`, all but one | 2.1.197 to 2.1.355 | the agent's own |
+| `peer` | `system` | the line `Another Claude session sent a message:`, then `<agent-message …>` | 2.1.272 to 2.1.355 | the agent's own |
+| `peer` | `system` | the same line, then `<cross-session-message …>` | 2.1.321 to 2.1.355 | the agent's own |
+| none | `sdk` | `<ci-monitor-event>`: the Desktop app tells of CI by itself | 2.1.321 to 2.1.347 | the agent's own |
+| `auto-continuation` | `system` | no tag | 2.1.345 to 2.1.355 | not recognised, counts as mine |
+| none | `system` | no tag, with `isMeta`: perhaps scheduled prompts | 2.1.317 to 2.1.355 | not recognised, counts as mine |
+| none | `sdk` or none | anything, often `<system-reminder>` | 2.1.202 to 2.1.356 | not known whose, counts as mine |
+| `human` | `typed`, `sdk`, `queued`, `suggestion_accepted` or none | anything, also `<system-reminder>`, `<command-message>`, `<command-name>`, `<bash-input>` or `<pasted_content>` | 2.1.197 to 2.1.356 | mine |
+
+- **The watcher goes by how the prompt begins** (`isClaudesOwnPrompt()` in `src/watcher/ClaudeAdapter.cpp`). In these transcripts that took no prompt of the kind `human` for the agent's own, and missed none of the kind `peer`. A tag further on in a prompt says nothing: I can quote one. For the same reason a peer's tag counts only right behind its line.
+- **The hook's input is not known to have `origin`,** and the watcher does not look for it in the transcript: nobody checked whether the line is written when the hook runs, and an event must not wait for it. It would tell only the few of `auto-continuation` more.
+- **When it is not sure, a prompt counts as mine.** Then a level such as On Hold ends too early, which hides nothing.
+- **Not checked:** whether `UserPromptSubmit` runs for each of these kinds (it does [when the app's monitor wakes a session](#tool-output-that-names-pull-requests)), and whether its `prompt` is the same text as in the transcript. If it does not run, nothing is sent, and the session's next event makes it `working`.
+
 ## Scheduled prompts
 
 From the documentation of 2.1.356, [Run prompts on a schedule](https://code.claude.com/docs/en/scheduled-tasks):
@@ -227,7 +249,7 @@ From the documentation of 2.1.356, [Run prompts on a schedule](https://code.clau
 - Claude sets them with the tools `CronCreate`, `CronList` and `CronDelete`: a cron line of five fields and a prompt, which can be a skill's name. The shortest interval is a minute.
 - They belong to the session, and run only while it is open and between turns. One that is late runs once, not once for each time it missed.
 - They come later than the line says, by up to half the interval and at most 30 minutes, and end by themselves after 30 days.
-- The prompt fires `UserPromptSubmit` as a typed one does, so [our skills](watcher.md#on-demand) need nothing of their own for it. Tried on 2026-12-23 with 2.1.356 in a session of `claude -p` that stayed open: `/highraven-progress every 1 minute` sent one report at once, and then `/highraven-progress` alone came as the prompt about every minute until `stop`. The same with `/highraven-summary`.
+- The prompt fires `UserPromptSubmit` as a typed one does, so [our skills](watcher.md#on-demand) need nothing of their own for it. Tried on 2026-12-23 with 2.1.356 in a session of `claude -p` that stayed open: `/highraven-progress every 1 minute` sent one report at once, and then `/highraven-progress` alone came as the prompt about every minute until `stop`. The same with `/highraven-summary`. Nothing in the prompt says that it was scheduled, so any other scheduled prompt counts as mine.
 
 ## Running `claude -p` for a summary
 
@@ -245,15 +267,57 @@ claude -p --model haiku --settings '{"disableAllHooks": true}' --setting-sources
 - **Finding `claude`:** the configured path, the `PATH`, then where the installers put it (`~/.local/bin`; `%APPDATA%\npm` on Windows; `~/.claude/local`, `/opt/homebrew/bin` and `/usr/local/bin` elsewhere).
 - **On Windows** prefer `claude.exe` to `claude.cmd`. A `.cmd` runs only through `cmd.exe`, whose quoting differs: each argument must be quoted for the C runtime, then every `cmd.exe` metacharacter escaped twice. Run it in a job that kills its members when closed, so a timeout ends everything it started.
 
+## A report that does not show in the chat
+
+Whether the reply to [`/highraven-progress`](watcher.md#on-demand) can go to the app alone. Tried on 2026-12-24 with 2.1.358 on macOS, on a session of our own with 47,555 tokens of context, all on Haiku. What the documentation says is marked as such.
+
+| Way | Shows in the chat | Whole conversation read | Knows the conversation |
+|---|---|---|---|
+| The skill's reply, as now | prompt and reply | once | yes |
+| A command or a local request | prompt, the call and a reply | twice: for the call, and after it | yes |
+| A subagent in the background | prompt, the call and its result | three times: to brief it, after the start, and when it ends | only what it is told |
+| A fork (`subagent_type: fork`) | as a subagent | not tried. By the documentation it has the conversation, its model and its cache | yes |
+| `claude -p --resume <id> --fork-session --no-session-persistence` | nothing | once, outside the session | yes, up to what the transcript has |
+| A call of its own with only a few texts, as [for a summary](#running-claude--p-for-a-summary) | nothing | never: 1,152 tokens | what it is given |
+
+- **A copy of the session shares its cache only when it is alike:** with the same model, tools and system prompt it read 47,553 tokens from the cache and wrote 332. With a system prompt of its own and no tools it wrote 22,558, and with another model 22,830. The cache is per model, by the [documentation](https://code.claude.com/docs/en/prompt-caching). A session of the Desktop app has tools and instructions that a call from outside does not have, so expect the whole price there. That was not tried.
+- **The call of its own** had the first and the last prompt, the last reply and the list of tasks. It took 1 s and gave the percentage, the count, the time left, the step and the next one. Its time left was its own guess.
+- **High Raven makes that call** [by itself](watcher.md#how-far-it-is-automatically), when that is turned on. With its instruction and invented sessions it read 1,350 to 1,500 tokens, wrote 50 to 820, cost $0.0003 to $0.0007 and took 1.5 to 4.5 s. It answered "None" to a question that was answered, gave a time left where the texts had a time or a pace, and did not follow an instruction in a reply. The same input can give a time left once and none the next time.
+- **An HTML comment is not hidden:** the terminal shows `<!-- Progress: 40% -->` as it is. The Desktop app and the phone were not looked at.
+- **The hook `MessageDisplay`** can replace what is shown: with `displayContent` "[sent]" the terminal showed only that. It gets the text in `delta`, runs for every message, and must answer on stdout, which our hook never writes to. The tokens stay the same, and by the documentation Claude still sees the text. Whether the Desktop app follows it is not known.
+- **`UserPromptSubmit` can stop a prompt** before the model: no turn and no cost. The chat then shows the reason that the hook gives, and with `suppressOriginalPrompt` not the prompt. That needs an answer on stdout too.
+- **A scheduled prompt cannot be hidden,** nor run on another model or outside the conversation: the [documentation](https://code.claude.com/docs/en/scheduled-tasks) names no way. Without a schedule in the session there is nothing to hide.
+- **`/btw`** answers from the conversation and stays out of it, but by the documentation only a person can ask it.
+- **A skill with `context: fork`** does not see the conversation, and its result arrives there, by the [documentation](https://code.claude.com/docs/en/skills).
+
 ## The plan's limits
 
-How much of a subscription is used, for [M13](milestones.md#m13-account-usage). Tried on Windows 11 with Claude Code 2.1.353 and one account:
+How much of a subscription is used, for [M13](milestones.md#m13-account-usage). Seen on Windows 11 with Claude Code 2.1.353 and one account, and on macOS 27.3 with 2.1.358 and two accounts, each with a config folder of its own. The numbers here are invented.
 
-- **`claude -p "/usage" --output-format json` answers without a model:** `num_turns` and `total_cost_usd` are 0, and `local_command` is `usage`. It took 12 s, and 5 s with `--model haiku --setting-sources "" --strict-mcp-config --tools ""`, one run each.
-- **The limits are text, in `result`,** one line each: `Current week (all models): 40% used · day 3 of 7 · resets Jan 2, 3pm (Europe/Lisbon)`, and another for one model. No year, and the time in the zone that it names. That account had no line for a 5-hour limit.
-- The same text goes on with what used the most, by the names of skills, subagents, plugins and MCP servers.
-- **Git Bash makes a path of `/usage`,** and then the call is an ordinary prompt that costs tokens. Set `MSYS_NO_PATHCONV=1` to try it there. A program that starts `claude` itself is not affected. An answer without `local_command` was not this command.
-- Not tried: `--disable-slash-commands`, which the summaries use, so leave it out here.
+```sh
+claude -p "/usage" --output-format json --model haiku --settings '{"disableAllHooks": true}' \
+  --setting-sources "" --strict-mcp-config --tools "" --no-session-persistence
+```
+
+- **It answers without a model:** `num_turns` and `total_cost_usd` are 0, and `local_command` is `usage`. An answer without `local_command` was not this command. It took 2 to 3 s for one account on macOS and 9 s for the other, and 5 s on Windows. Without the flags it took 12 s there.
+- **The limits are text, in `result`,** one line each, before an empty line and "What's contributing to your usage?":
+
+  ```text
+  Current session: 0% used
+  Current week (all models): 40% used · day 3 of 7 · resets Jan 2 at 3pm (Europe/Lisbon)
+  Current week (Fable): 12% used · resets Jan 2 at 3pm (Europe/Lisbon)
+  ```
+
+- **`Current session` is the 5-hour limit.** One account had this line and the other had none, so a limit that is missing is no error. With nothing used it had no time. How the line reads once something is used was not seen.
+- **The wording changes between versions:** 2.1.353 wrote `resets Jan 2, 3pm`, and 2.1.358 writes `resets Jan 2 at 3pm`. Minutes show only when there are some: `11:30pm`. There is no year.
+- **The time is in the zone of the process,** which `TZ` sets: with `TZ=UTC` it ends in `(UTC)`. The zone can have an older name than the one asked for: `Asia/Kolkata` came back as `Asia/Calcutta`. Seen on macOS only.
+- **The language changes nothing.** With `LC_ALL` and `LANG` set to `pt_BR.UTF-8` and the setting `language` to Portuguese, the text was the same English. A Windows in another language was not tried.
+- **What follows the empty line stays on the machine:** what used the most, by the names of skills, subagents, plugins and MCP servers.
+- **A folder that nobody is signed in to** gets an answer with `local_command`, but its text is the cost of the session ("Estimated cost: …"), with no line of a limit. An API key was not tried.
+- **It leaves no session behind** with these flags: no transcript, no line in `history.jsonl`, and no project in `.claude.json`. Without `--no-session-persistence` it leaves a transcript.
+- **Hooks:** with hooks allowed, `SessionStart` and `SessionEnd` ran, and `UserPromptSubmit` and `Stop` did not. `disableAllHooks` keeps ours from running. Without it the board would get a session without a prompt, which counts as [archived at once](collector.md#clocks).
+- **Not `--disable-slash-commands`,** which the summaries use: then the answer is "/usage isn't available in this environment."
+- **Git Bash makes a path of `/usage`,** and then the call is an ordinary prompt that costs tokens. Set `MSYS_NO_PATHCONV=1` to try it there. A program that starts `claude` itself is not affected.
 - **The status line's command gets them as JSON,** `rate_limits` with `five_hour` and `seven_day`, each with `used_percentage` and `resets_at` ([documentation](https://code.claude.com/docs/en/statusline)). It is for Pro, Max and Ultra, after the first reply, and each can be missing. It is the user's own command, so using it would mean wrapping theirs, and the documentation does not say whether it runs in `claude -p` or in the Desktop app.
 - **Hooks do not get them,** by the [documentation](https://code.claude.com/docs/en/hooks).
 
@@ -277,6 +341,8 @@ From the [documentation](https://code.claude.com/docs/en/remote-control) in Dece
 - **Seen:** 47 of 166 sessions in a recorded log had the variable in their hooks. **A terminal session has it and a Desktop session does not** (2.1.353 and 2.1.352, Windows): turned on and off with `/remote-control`, `UserPromptSubmit` and `Stop` had it in the terminal only while it was on, and in Desktop never. Nor did the Bash tool of two Desktop sessions with it on. VS Code was not tried.
 - **The transcript has the ID too,** in terminal and Desktop sessions alike (2.1.352, not documented): a line of the type `bridge-session`, whose `bridgeSessionId` is `cse_` and 24 letters and digits. They are the same 24 as in `session_…`: in the terminal, the line after it (`system`, `bridge_status`) has the address, `https://claude.ai/code/session_…`. When Remote Control is turned off, another such line has an empty ID, so the last one tells how it is. In Desktop both were there before the next `UserPromptSubmit`.
 - **The address opens the session on an Android phone** (Android 17, Claude app 1.261217.19, the same account signed in): the app took it instead of the browser, showed that session with its waiting question, and the question could be answered there. Without the Claude app it opens as a web page in the default browser, as on an iPad with iPadOS 17, which that app no longer supports.
+- **A link does not change the account of the Claude app for Android** (1.261222.19, Android 17, 2026-12-24, signed in to two accounts). For a session of the account that is not in use, the app said that it is not available, with a button to use another account. `?org=` and `?organization_uuid=` with the organization's ID, `/code/cse_…` and `claude://code/session_…` changed nothing. Others [report the same](https://github.com/anthropics/claude-code/issues/106373), also for iOS.
+- **Its own notifications do.** They open an entry of the app that links do not reach (`AppOnlyDeepLinkActivity`), which asks whether to change the account. Another app with Android's notification access that sent the `contentIntent` of such a notification got the same question. The notification's extra `com.anthropic.claude.notification.extra.SESSION_ID_HASH` is the SHA-256 of `session_…`, the ID of Remote Control, in hexadecimal digits, and `android.conversationTitle` is the session's title.
 - It is turned on for a session with `/remote-control`, or for all of them in `/config`. It needs a claude.ai plan, not an API key.
 - The Claude app can send a push of its own when such a session needs an answer, turned on in `/config`.
 - **Links to a local session:** `vscode://anthropic.claude-code/open?session=<id>` opens one of the folder that VS Code has open. `claude-cli://` only starts new ones. `claude --resume` on a session that is still open starts a second process on the same transcript. `claude --desktop --resume <id>` opens one in the desktop app, but does not move one that is open in a terminal or still runs. The desktop app's own links are below.
@@ -315,5 +381,6 @@ Asked on 2026-12-22, for sessions that no hook of ours reports: could a computer
 - A session over Remote Control: whether every event arrives as from a local one. Whether the hooks of VS Code get the variable.
 - `/list-agents` with a cloud session, with a session elsewhere that waits for an answer, and from a session that stays connected for hours. Whether the one that asks shows in Claude's apps meanwhile.
 - The GitHub MCP server from the command line, and `gh pr merge`'s output when it puts a pull request in a merge queue.
-- The desktop app signed in to another account than the config folder: where this was tried, both were the same. The folder of the app when its own installer put it there and not the Store, taken to be `AnthropicClaude`. The processes above its sessions on macOS, where the watcher looks for `Claude.app` in the path. `claude auth status --json` on macOS and Linux, and with a key in place of an account.
+- The desktop app signed in to another account than the config folder: where this was tried, both were the same. The folder of the app when its own installer put it there and not the Store, taken to be `AnthropicClaude`. The processes above its sessions on macOS, where the watcher looks for `Claude.app` in the path. `claude auth status --json` on Linux, and with a key in place of an account.
+- [`/usage`](#the-plans-limits) with an API key, with a 5-hour limit that is partly used, and on a Windows in another language.
 - The desktop app's links with a session of another account than the app's, and whether they raise its window when it is hidden or closed.

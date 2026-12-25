@@ -11,7 +11,7 @@ import Testing
     private var file: URL { folder.url.appending(path: "views.json") }
 
     private func loaded(_ file: URL? = nil) -> ViewList {
-        let list = ViewList(file: file ?? self.file, firstName: "By project")
+        let list = ViewList(file: file ?? self.file, nowName: "Now", byProjectName: "By project")
         list.load()
         return list
     }
@@ -36,39 +36,65 @@ import Testing
         }
     }
 
-    /// The one of docs/mobile.md, "Views".
-    @Test func theFirstStartMakesByProject() throws {
+    /// Those of docs/mobile.md, "Views".
+    @Test func theFirstStartMakesNowAndByProject() throws {
         let list = loaded()
-        #expect(list.views.views.map(\.name) == ["By project"])
-        #expect(list.views.views.map(\.type) == ["sessions"])
-        #expect(try settings(list).filter.state.exclude == ["ended"])
-        #expect(try settings(list).group == [.project])
-        #expect(try settings(list).needsInputFirst)
-        #expect(try settings(list).order == .lastActivity)
+        #expect(list.views.views.map(\.name) == ["Now", "By project"])
+        #expect(list.views.views.map(\.type) == ["sessions", "sessions"])
+        #expect(try settings(list).filter.status.exclude == ["merged", "ended"])
+        #expect(try settings(list).group == [.status] && settings(list).collapsed == ["status=idle"])
+        let second = SessionListSettings(json: list.views.views[1].settings)
+        #expect(second.filter.state.exclude == ["ended"] && second.group == [.project])
+        #expect(second.needsInputFirst && second.order == .lastActivity)
         #expect(!FileManager.default.fileExists(atPath: file.path))
+    }
+
+    /// It took the place of a page of the app. Who deletes it does not get it again.
+    @Test func whoHadViewsBeforeGetsNowOnce() throws {
+        try write(#"{"version": 1, "views": [{"id": "a", "name": "Mine", "type": "sessions"}, {"id": "b"}]}"#)
+        #expect(loaded().views.views.map(\.id) == ["now", "a", "b"])
+        let list = loaded()
+        #expect(list.views.views.map(\.id) == ["now", "a", "b"])
+        #expect(list.change { $0.remove("now") })
+        #expect(loaded().views.views.map(\.id) == ["a", "b"])
     }
 
     /// It stays without the second one when that one is deleted, or when the app is older than it.
     @Test func onlyANewInstallationHasTheActivityToo() throws {
         func names(also: SavedView? = ViewList.activityView("Activity")) -> [String] {
-            let list = ViewList(file: file, firstName: "By project")
+            let list = ViewList(file: file, nowName: "Now", byProjectName: "By project")
             list.load(also: also)
             return list.views.views.map { "\($0.name): \($0.type)" }
         }
-        let both = ["By project: sessions", "Activity: activity"]
-        #expect(names() == both)
-        #expect(names(also: nil) == both, "the next start is not the first, and has paired by then")
+        let all = ["Now: sessions", "By project: sessions", "Activity: activity"]
+        #expect(names() == all)
+        #expect(names(also: nil) == all, "the next start is not the first, and has paired by then")
         loaded().change { $0.remove("activity") }
-        #expect(names() == ["By project: sessions"])
+        #expect(names() == ["Now: sessions", "By project: sessions"])
         try write("no JSON")
-        #expect(names() == ["By project: sessions"])
+        #expect(names() == ["Now: sessions", "By project: sessions"])
         #expect(try written() == "no JSON")
     }
 
     @Test func keepsWhatIsCollapsed() throws {
         #expect(try fold(loaded(), "project=a"))
-        #expect(try settings(loaded()).collapsed == ["project=a"])
-        #expect(loaded().views.views.first?.name == "By project")
+        #expect(try settings(loaded()).collapsed == ["status=idle", "project=a"])
+        #expect(loaded().views.views.first?.name == "Now")
+    }
+
+    /// Another device can have written them, or an older version that did not know them has kept them.
+    @Test func keepsTheLevelsAndSwitchesOfAFilter() throws {
+        try write(
+            """
+            {"version": 1, "views": [{"id": "now", "name": "Mine", "type": "sessions", "settings":
+              {"filter": {"attention": {"exclude": ["asleep"]}, "switches": {"include": ["starred"]}},
+               "group": ["attention"]}}]}
+            """)
+        #expect(try settings(loaded()).group == [.attention])
+        #expect(try fold(loaded(), "attention=asleep"))
+        let again = try settings(loaded())
+        #expect(again.filter.attention.exclude == ["asleep"] && again.filter.switches.include == ["starred"])
+        #expect(again.group == [.attention] && again.collapsed == ["attention=asleep"])
     }
 
     @Test func keepsWhatOnlyANewerVersionKnows() throws {
@@ -94,9 +120,9 @@ import Testing
         let newer = #"{"version": 3, "tabs": {"a": {"name": "Mine"}}}"#
         try write(newer)
         let list = loaded()
-        #expect(list.views.views.first?.name == "By project")
+        #expect(list.views.views.first?.name == "Now")
         #expect(try !fold(list, "project=a"))
-        #expect(try settings(list).collapsed == ["project=a"])
+        #expect(try settings(list).collapsed == ["status=idle", "project=a"])
         #expect(try written() == newer)
     }
 
@@ -109,10 +135,10 @@ import Testing
         try FileManager.default.moveItem(at: file, to: file.appendingPathExtension("broken"))
         try write(broken)
         let list = loaded()
-        #expect(list.views.views.first?.name == "By project")
+        #expect(list.views.views.first?.name == "Now")
         #expect(try written() == broken, "only looking changes nothing")
         #expect(try fold(list, "project=a"))
-        #expect(try settings(loaded()).collapsed == ["project=a"])
+        #expect(try settings(loaded()).collapsed == ["status=idle", "project=a"])
         #expect(try String(contentsOf: file.appendingPathExtension("broken"), encoding: .utf8) == broken)
     }
 
@@ -122,25 +148,25 @@ import Testing
             #"{"version": 1, "views": [{"id": "a", "name": "1"}, {"id": "a", "name": "2"}, {"name": "3"}, {}]}"#)
         let list = loaded()
         let views = list.views.views
-        #expect(views.map(\.name) == ["1", "2", "3", ""])
-        #expect(views.first?.id == "a")
-        #expect(Set(views.map(\.id)).subtracting([""]).count == 4)
+        #expect(views.map(\.name) == ["Now", "1", "2", "3", ""])
+        #expect(views[1].id == "a")
+        #expect(Set(views.map(\.id)).subtracting([""]).count == 5)
         #expect(list.change { $0.remove("a") })
-        #expect(loaded().views.views.map(\.id) == views.dropFirst().map(\.id))
+        #expect(loaded().views.views.map(\.id) == views.map(\.id).filter { $0 != "a" })
     }
 
     @Test func theLastViewStays() {
         let list = loaded()
         #expect(list.change { $0 = SavedViews() })
-        #expect(list.views.views.first?.name == "By project")
-        #expect(loaded().views.views.first?.name == "By project")
+        #expect(list.views.views.first?.name == "Now")
+        #expect(loaded().views.views.first?.name == "Now")
     }
 
     @Test func saysWhenItCannotBeStored() throws {
         try write("no folder")
         let list = loaded(file.appending(path: "views.json"))
         #expect(try !fold(list, "project=a"))
-        #expect(try settings(list).collapsed == ["project=a"])
+        #expect(try settings(list).collapsed == ["status=idle", "project=a"])
     }
 }
 
@@ -160,22 +186,26 @@ import Testing
         try Data(text.utf8).write(to: file)
     }
 
-    @Test func aChangeIsThereAtTheNextStart() {
-        let settings = loaded()
-        #expect(settings.symbols == SymbolLook())
-        #expect(settings.change(symbols: SymbolLook(state: true, status: true)))
-        #expect(loaded().symbols == SymbolLook(state: true, status: true))
-        #expect(settings.change(symbols: SymbolLook(state: true)))
+    private let onBoard = changed(BoardChoice()) { $0.isOn = true }
+
+    /// Once they were chosen on a page. They are read for the layouts that take their place.
+    @Test func readsTheSymbolsOfAnOlderVersion() throws {
+        #expect(loaded().symbols == SymbolLook())
+        try write(#"{"version": 1, "state_as_circle": true, "status_as_square": false}"#)
         #expect(loaded().symbols == SymbolLook(state: true))
     }
 
     @Test func whatIsNotKnownIsKept() throws {
-        try write(#"{"version": 2, "later": {"a": 1}, "state_as_circle": true}"#)
-        loaded().change(symbols: SymbolLook())
+        try write(#"{"version": 2, "later": {"a": 1}, "state_as_circle": true, "board": {"wide": 1}}"#)
+        #expect(loaded().change(board: onBoard))
+        #expect(loaded().board == onBoard)
         #expect(
             jsonObject(of: try Data(contentsOf: file))
                 == json(
-                    #"{"version": 2, "later": {"a": 1}, "state_as_circle": false, "status_as_square": false}"#))
+                    """
+                    {"version": 2, "later": {"a": 1}, "state_as_circle": true,
+                     "board": {"wide": 1, "on": true, "keep_screen_on": false}}
+                    """))
     }
 
     @Test func aDamagedFileIsAsNone() throws {
@@ -186,8 +216,8 @@ import Testing
     @Test func aChangeThatCannotBeWrittenLastsUntilTheEnd() throws {
         try write("no folder")
         let settings = loaded(file.appending(path: "settings.json"))
-        #expect(!settings.change(symbols: SymbolLook(state: true)))
-        #expect(settings.symbols == SymbolLook(state: true))
+        #expect(!settings.change(board: onBoard))
+        #expect(settings.board == onBoard)
     }
 }
 
@@ -200,9 +230,9 @@ import Testing
     @Test func whereOneWasIsKept() {
         #expect(LastLook(file: file) == nil)
         for look in [
-            LastLook(at: at, place: .now),
-            LastLook(at: at, place: .views, view: "by-project", session: SessionTarget("claude:1")),
-            LastLook(at: at, place: .views, session: SessionTarget("claude:1", of: fingerprint("3"))),
+            LastLook(at: at),
+            LastLook(at: at, view: "by-project", session: SessionTarget("claude:1")),
+            LastLook(at: at, session: SessionTarget("claude:1", of: fingerprint("3"))),
         ] {
             look.write(to: file)
             #expect(LastLook(file: file) == look)
@@ -210,7 +240,7 @@ import Testing
     }
 
     @Test func itIsForgottenAfterTenMinutes() {
-        let look = LastLook(at: at, place: .views)
+        let look = LastLook(at: at)
         #expect(look.isRecent(at))
         #expect(look.isRecent(at.adding(seconds: 600)))
         #expect(!look.isRecent(at.adding(seconds: 601)))
@@ -219,12 +249,15 @@ import Testing
     }
 
     @Test func aViewThatIsGoneGivesWayToTheFirst() {
-        let views = SavedViews([ViewList.firstView("By project"), SavedView(id: "b", name: "B", type: "sessions")])
+        let views = SavedViews([ViewList.byProjectView("By project"), SavedView(id: "b", name: "B", type: "sessions")])
         let look = BoardLook()
         #expect(look.shownView(of: views)?.name == "By project")
         look.view = "b"
         #expect(look.shownView(of: views)?.name == "B")
         look.view = "gone"
+        #expect(look.shownView(of: views)?.name == "By project")
+        look.view = "b"
+        look.reset()
         #expect(look.shownView(of: views)?.name == "By project")
     }
 }

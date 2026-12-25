@@ -72,8 +72,8 @@ A server that stores the board may have no agents, and a computer with agents ma
 ### The icon and the settings
 
 - One icon, the watcher's, with a server under the raven while the collector's role is not Off. It shows the worse state of the two, and the first lines of the menu tell of each.
-- The menu: the app's name and version, those lines, High Raven, **Connect to a Collector…**, **Pair a Machine…** while the collector runs and listens beyond loopback (its `status` says `local_only`), **Pause tracking**, **Settings…** and **Stop Collector**, which stops both parts.
-- One settings window, **Collector Settings**. The watcher's pages come first: General, Coding Agents, Summaries. Then **Role**, and while it is not Off: Paired Machines, Categories, GitHub and GitLab, Notifications, Time Limits.
+- The menu: the app's name and version, those lines, High Raven, **Connect to a Collector…**, **Pair a Machine…** while the collector runs and listens beyond loopback (its `status` says `local_only`), **Pause tracking**, **Settings…** and **Stop Collector**, which stops both parts. While the UI runs, [its entries](design.md#one-icon-for-both) are under High Raven.
+- One settings window, **Collector Settings**. The watcher's pages come first: General, Coding Agents, Summaries, Account Usage. Then **Role**, and while it is not Off: Paired Machines, Categories, GitHub and GitLab, Notifications, Time Limits.
 - The page **Role** has the role, Primary, Secondary or Sends only, the collector's state, and its name, address and port. On a secondary also the primary it copies from and how the copying goes, the switch [for other computers](#a-secondary-for-other-computers), and [**Make This the Primary…**](#when-the-primary-is-gone-for-good). Changing the role starts or stops the collector at **OK**, and a change that needs a restart restarts it.
 - On a secondary the copied pages are shown in grey, with the name of the primary and when they were last copied.
 
@@ -158,19 +158,21 @@ The wire is in [protocol.md](protocol.md#how-a-secondary-copies).
 
 ### Sessions' marks
 
-Archiving a session or giving it a category is not a setting, and I want to tidy the board on a trip too. So these marks can be changed on a secondary:
+Archiving a session, giving it a category, or saying [how much it may disturb me](protocol.md#attention) is not a setting, and I want to tidy the board on a trip too. So these marks can be changed on a secondary:
 
 - Each mark made by hand has its time. A secondary sends its own when the primary is back, and takes the primary's for the sessions it has. **The latest one counts,** of each kind for itself, and a tie goes to the primary's. A primary whose mark wins over one that a secondary sent gives its own again, so that both end the same.
 - Only for sessions of its own computer: those whose machine has the name that the computer was paired with, and never one that had an event with another computer's token ([why](#a-secondary-for-other-computers)).
 - A mark for a session that the primary does not know yet waits until its events have arrived, 30 days at most.
-- What the clocks archive is never sent: each collector does that by itself.
+- What the clocks archive is never sent: each collector does that by itself. Nor is it sent that a level ended, which each works out from the session's prompts.
+- A level does on the other collector what it does where I set it: [what it silences goes away there too](protocol.md#a-level-as-a-mark).
+- An older primary takes fewer kinds of marks. The others wait on the secondary [until it is updated](protocol.md#which-kinds-of-marks-a-collector-takes).
 - They go over the connection that it copies on: when the stream opens, after the settings, 2 s after a mark made on the secondary, and every 5 minutes.
-- A category given by hand before this version has the time of the session's last event. An archive from before is no mark, as it cannot be told from one of the clocks.
+- A category given by hand before there were marks has the time of the session's last event. An archive from before is no mark, as it cannot be told from one of the clocks.
 
 | Request, on the primary, for a secondary only | What |
 |---|---|
 | `GET /marks?since=…` | the marks of the sessions of its computer that changed since then |
-| `POST /marks` | `{"marks": [{"session", "archived", "category", "at"}]}`, answers which sessions it does not know |
+| `POST /marks` | `{"marks": [{"session", "at", "archived", "category", "attention", "switch"}]}`, answers which sessions it does not know |
 
 The wire, and what a secondary keeps for it, are in [protocol.md](protocol.md#marks).
 

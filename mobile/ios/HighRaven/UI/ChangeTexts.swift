@@ -18,23 +18,37 @@ extension SessionChange {
         case .archive(true): "Archiving…"
         case .archive(false): "Unarchiving…"
         case .setCategory: "Setting the category…"
+        case .setAside(.some): "Setting aside…"
+        case .setAside(nil): "Taking back…"
+        case .setLevel(_, nil): "Setting the level…"
+        case .setLevel(_, .some): "Changing the note…"
+        case .setSwitch(_, true): "Marking the session…"
+        case .setSwitch(_, false): "Removing the mark…"
         }
     }
 }
 
 extension ChangeResult {
-    func text(_ categories: Categories) -> String {
+    /// With the categories, the levels and the switches of the board that shows.
+    func text(_ data: BoardData) -> String {
         let title = shortened(asked.title).nonEmpty ?? "(no title)"
         switch (answer, asked.change) {
         case (.noAnswer, _): return "\(asked.collectorName) did not answer, so the change may not have been made."
+        case (.outdated, _): return "It waits for something else by now: \(title)"
         case (.refused, _): return "\(asked.collectorName) did not take the change."
         case (.unknown, .setCategory):
             return "\(asked.collectorName) does not know this session or this category any more."
-        case (.unknown, .archive): return "\(asked.collectorName) does not know this session any more."
+        case (.unknown, _): return "\(asked.collectorName) does not know this session any more."
         case (.done, .archive(let isArchived)): return "\(isArchived ? "Archived" : "Unarchived"): \(title)"
+        case (.done, .setAside(let wait)): return "\(wait == nil ? "Taken back" : "Set aside"): \(title)"
         case (.done, .setCategory(nil)): return "The project’s category: \(title)"
         case (.done, .setCategory(0)): return "No category: \(title)"
-        case (.done, .setCategory(let id?)): return "Category \(categories.name(of: id)): \(title)"
+        case (.done, .setCategory(let id?)): return "Category \(data.categories.name(of: id)): \(title)"
+        case (.done, .setLevel(let level, nil)): return "\(Texts.level(data.attention, level)): \(title)"
+        case (.done, .setLevel(_, "")): return "Note removed: \(title)"
+        case (.done, .setLevel): return "Note saved: \(title)"
+        case (.done, .setSwitch(let id, let isOn)):
+            return "\(isOn ? "Marked" : "No longer marked") as \(Texts.switchName(data.attention, id)): \(title)"
         }
     }
 
@@ -59,7 +73,7 @@ extension LookAnswer {
 
 extension PillOwner {
     /// "Machine: laptop"
-    var text: String { "\(field.spoken): \(name)" }
+    var text: String { field.spoken(name) }
 }
 
 extension PillLook.Shows {

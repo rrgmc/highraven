@@ -5,6 +5,7 @@ import Testing
 
 @Suite struct TextCases: CasesSuite {
     static let file = "text.json"
+    static let attentionFile: String? = "attention/text.json"
 
     /// One of the texts: the keys that it is made from, and how.
     private struct Text: Sendable {
@@ -44,6 +45,13 @@ import Testing
         "asked": Text("reason", "question") { Texts.asked(reason: $0.text("reason"), question: $0.text("question")) },
         "agent": Text("agent") { Texts.agent($0.text("agent")) },
         "app": Text("agent") { Texts.app($0.text("agent")) },
+        "lasting": Text("since", "now") { Texts.lasting($0.time("since"), now: try now($0)) },
+        // Before the list is loaded there are no choices.
+        "level": Text("session", "now") {
+            Texts.attention(
+                AttentionChoices(json: $0.object("attention")),
+                try #require(Session(json: $0.object("session")).attention), now: try now($0))
+        },
         "counted": Text("count") { Texts.counted(HoursCount(json: $0.object("count"))) },
     ]
 
@@ -51,7 +59,9 @@ import Testing
 
     /// A text that is not in the list above fails, by its name.
     static func cases() throws -> [SharedCase] {
-        try SharedCases.of(file, by: "text", keys: written.mapValues(\.keys))
+        try files.flatMap {
+            try SharedCases.of($0, by: "text", keys: written.mapValues(\.keys), optional: ["level": ["attention"]])
+        }
     }
 
     @Test(arguments: try cases())

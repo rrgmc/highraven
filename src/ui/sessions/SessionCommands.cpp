@@ -1,10 +1,12 @@
 #include "ui/sessions/SessionCommands.h"
 
+#include "dialogs/PlainText.h"
 #include "platform/gui/Desktop.h"
 #include "protocol/PullRequestUrl.h"
 #include "ui/data/CollectorChoice.h"
 #include "ui/data/Texts.h"
 #include "ui/sessions/AccountsDialog.h"
+#include "ui/sessions/AttentionNoteDialog.h"
 #include "ui/sessions/PillsDialog.h"
 #include "ui/style/Icons.h"
 
@@ -79,6 +81,143 @@ void SessionCommands::addArchive(QMenu *menu, CollectorData &data,
     };
     add(tr("Archive"), open, true);
     add(tr("Bring Back from the Archive"), archived, false);
+}
+
+bool SessionCommands::canSetAside(const Session &session)
+{
+    return !session.wait.isEmpty() && dependsOnMe(session);
+}
+
+QString SessionCommands::asideText()
+{
+    return tr("Set Aside");
+}
+
+QString SessionCommands::takeBackText()
+{
+    return tr("Take Back");
+}
+
+QString SessionCommands::asideToolTip(bool isSetAside)
+{
+    return isSetAside
+               ? tr("The session counts again as one that needs you.")
+               : tr("For later: the session no longer counts as one that needs you, until it asks "
+                    "something new. Nothing is sent to its agent, so you can still answer.");
+}
+
+void SessionCommands::addAside(QMenu *menu, CollectorData &data,
+                               const QList<SessionPointer> &sessions)
+{
+    QList<SessionPointer> open;
+    QList<SessionPointer> aside;
+    for (const SessionPointer &known : sessions) {
+        if (known->session.isSetAside())
+            aside << known;
+        else if (canSetAside(known->session))
+            open << known;
+    }
+    const auto add = [&](const QString &text, const QList<SessionPointer> &of, bool isAside) {
+        if (of.isEmpty())
+            return;
+        QAction *action = menu->addAction(text, &data, [&data, of, isAside] {
+            for (const SessionPointer &known : of)
+                data.setAside(known->session.id, isAside ? known->session.wait : QString());
+        });
+        action->setObjectName(isAside ? u"setAside"_s : u"takeBack"_s);
+        action->setEnabled(data.isLive());
+    };
+    add(asideText(), open, true);
+    add(takeBackText(), aside, false);
+}
+
+QString SessionCommands::attentionText()
+{
+    return tr("Attention");
+}
+
+void SessionCommands::addAttention(QMenu *menu, CollectorData &data,
+                                   const QList<SessionPointer> &sessions)
+{
+    if (sessions.isEmpty())
+        return;
+    if (!data.attention().levels.isEmpty()) {
+        QMenu *levels = menu->addMenu(attentionText());
+        levels->setObjectName(u"attentionMenu"_s);
+        levels->setEnabled(data.isLive());
+        addLevels(levels, data, sessions);
+    }
+    addSwitches(menu, data, sessions);
+}
+
+void SessionCommands::addLevels(QMenu *menu, CollectorData &data,
+                                const QList<SessionPointer> &sessions)
+{
+    const AttentionChoices &choices = data.attention();
+    if (choices.levels.isEmpty())
+        return;
+    menu->setToolTipsVisible(true); // what each does
+    auto *group = new QActionGroup(menu);
+    for (const AttentionChoice &level : choices.levels) {
+        // Those that have it already keep their note and their time.
+        QStringList others;
+        for (const SessionPointer &known : sessions) {
+            if (choices.levelOf(known->session.attention) != &level)
+                others << known->session.id;
+        }
+        const QString id = level.isDefault ? QString() : level.id;
+        QAction *action = addChoice(menu, group, texts::level(choices, id), others.isEmpty());
+        action->setObjectName(u"level-"_s + level.id);
+        action->setIcon(icons::chosenIcon(level.icon, icons::Icon::Level));
+        action->setToolTip(dialogs::plainToolTip(level.about));
+        action->setEnabled(data.isLive());
+        QObject::connect(action, &QAction::triggered, &data, [&data, others, id = level.id] {
+            for (const QString &session : others)
+                data.setAttention(session, id);
+        });
+    }
+    menu->addSeparator();
+    const QPointer<QWidget> parent = menu->parentWidget();
+    QAction *note = menu->addAction(tr("Note..."), &data, [&data, sessions, parent] {
+        AttentionNoteDialog::edit(data, sessions, parent ? parent->window() : nullptr);
+    });
+    note->setObjectName(u"attentionNote"_s);
+    note->setMenuRole(QAction::NoRole);
+    note->setToolTip(tr("One line on why, which shows in the session's line."));
+    // The default level has none.
+    note->setEnabled(data.isLive() &&
+                     std::ranges::all_of(sessions, [](const SessionPointer &known) {
+                         return known->session.attention.has_value();
+                     }));
+}
+
+void SessionCommands::addSwitches(QMenu *menu, CollectorData &data,
+                                  const QList<SessionPointer> &sessions)
+{
+    const AttentionChoices &choices = data.attention();
+    if (choices.switches.isEmpty())
+        return;
+    menu->setToolTipsVisible(true);
+    for (const AttentionChoice &one : choices.switches) {
+        QStringList off;
+        QStringList on;
+        for (const SessionPointer &known : sessions)
+            (known->session.switches.contains(one.id) ? on : off) << known->session.id;
+        // Where only some have it, a click gives it to all.
+        const bool turnsOn = !off.isEmpty();
+        QAction *action = menu->addAction(asItem(texts::switchName(choices, one.id)));
+        action->setObjectName(u"switch-"_s + one.id);
+        action->setCheckable(true);
+        action->setChecked(!turnsOn);
+        action->setIcon(icons::chosenIcon(one.icon, icons::Icon::Level));
+        action->setToolTip(dialogs::plainToolTip(one.about));
+        action->setEnabled(data.isLive());
+        QObject::connect(action, &QAction::triggered, &data,
+                         [&data, ids = turnsOn ? off : on, turnsOn, id = one.id] {
+                             for (const QString &session : ids)
+                                 data.setSwitch(session, id, turnsOn);
+                         });
+    }
 }
 
 void SessionCommands::addCategory(QMenu *menu, CollectorData &data,
@@ -207,17 +346,22 @@ OpenPlan SessionCommands::openPlan(CollectorData &data, const Session &session)
                         desktop::hasProgramFor);
 }
 
+QString SessionCommands::openShortText(const Session &session)
+{
+    return tr("Open in %1").arg(texts::app(session.agent));
+}
+
 QString SessionCommands::openText(CollectorData &data, const Session &session)
 {
-    const QString app = texts::app(session.agent);
     const bool hasOthers =
         std::ranges::any_of(data.sessions(), [&session](const SessionPointer &known) {
             const Session &other = known->session;
             return other.agent == session.agent && !other.account.isEmpty() &&
                    other.account != session.account;
         });
-    return hasOthers && !session.account.isEmpty() ? tr("Open in %1 (%2)").arg(app, session.account)
-                                                   : tr("Open in %1").arg(app);
+    return hasOthers && !session.account.isEmpty()
+               ? tr("Open in %1 (%2)").arg(texts::app(session.agent), session.account)
+               : openShortText(session);
 }
 
 QString SessionCommands::openCustomText(CollectorData &data, const Session &session)
@@ -232,7 +376,7 @@ QString SessionCommands::openPageText()
 
 QString SessionCommands::openHereText()
 {
-    return tr("Open in High Raven");
+    return tr("Open in the Built-in Browser");
 }
 
 bool SessionCommands::canOpenHere(const CollectorData &data, const Session &session)
@@ -245,9 +389,11 @@ QString SessionCommands::terminalText()
     return tr("Show the Terminal");
 }
 
-void SessionCommands::openLink(CollectorData &data, const QString &link)
+void SessionCommands::openLink(CollectorData &data, const QString &session, const QString &link)
 {
-    if (!QDesktopServices::openUrl(QUrl(link, QUrl::StrictMode)))
+    if (QDesktopServices::openUrl(QUrl(link, QUrl::StrictMode)))
+        emit data.sessionOpened(session);
+    else
         emit data.commandFailed(tr("This computer could not open %1").arg(link));
 }
 
@@ -255,8 +401,8 @@ void SessionCommands::addOpen(QMenu *menu, CollectorData &data, const Session &s
 {
     const OpenPlan plan = openPlan(data, session);
     const auto add = [&](const QString &text, const QString &name, const QString &link) {
-        QAction *action =
-            menu->addAction(asItem(text), &data, [&data, link] { openLink(data, link); });
+        QAction *action = menu->addAction(
+            asItem(text), &data, [&data, id = session.id, link] { openLink(data, id, link); });
         action->setObjectName(name);
     };
     const bool hasBoth = !plan.defaultLink.isEmpty();
@@ -301,7 +447,7 @@ bool SessionCommands::openAtMiddleClick(CollectorData &data, const QString &sess
     }
     if (link.isEmpty())
         return false;
-    openLink(data, link);
+    openLink(data, session, link);
     return true;
 }
 

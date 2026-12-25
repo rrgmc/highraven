@@ -9,6 +9,8 @@ data class SessionList(
     /** How many sessions there are, also in the collapsed groups. */
     val count: Int,
     val needsInput: Int,
+    /** The [PILL_LEVELS] in which these sessions, also those in the collapsed groups, are not all alike. */
+    val differing: Set<GroupLevel>,
 ) {
     sealed interface Row {
         /** The same for as long as the row stands for the same thing, and no other row has it. */
@@ -25,7 +27,10 @@ data class SessionList(
     data class GroupRow(
         override val depth: Int,
         val level: GroupLevel,
-        /** What the level has for its sessions: "example/shop", "needs_input". */
+        /**
+         * What the level has for its sessions: "example/shop", "needs_input". By status, those that are
+         * out of my way have "attention:" and the ID of their level.
+         */
         val value: String,
         val label: String,
         /** Of a category; empty otherwise. */
@@ -45,7 +50,8 @@ data class SessionList(
 
 /**
  * Which of the sessions show at [now], in which groups and in which order. The same rule as on the
- * desktop, which `tests/cases/view.json` compares. [categories] give the groups my own order.
+ * desktop, which `tests/cases/view.json` compares. [categories] give the groups my own order, and
+ * [attention] their names and order by the level.
  */
 fun sessionListOf(
     sessions: Collection<Session>,
@@ -54,11 +60,10 @@ fun sessionListOf(
     now: Instant,
     /** After the filter, and never saved with a view. */
     search: SessionSearch = SessionSearch(),
+    attention: AttentionChoices = AttentionChoices(),
 ): SessionList {
     val shown = sessions
-        .filter {
-            (settings.archived || !it.isArchived) && settings.filter.matches(it, now) && search.matches(it)
-        }
+        .filter { settings.letsIn(it, now) && search.matches(it) }
         .sortedWith(orderOf(settings, now))
     val categoryRanks = categories.categories.withIndex().associate { (index, category) -> category.id to index }
 
@@ -66,13 +71,21 @@ fun sessionListOf(
         val level = settings.group.getOrNull(depth) ?: return sessions.map { SessionList.SessionRow(it, depth) }
         return sessions
             .groupBy { valueOf(level, it) }
-            .map { (value, members) -> groupOf(level, value, members, depth, path, settings) to members }
-            .sortedWith(groupOrder(level, categoryRanks))
+            .map { (value, members) -> groupOf(level, value, members, depth, path, settings, attention) to members }
+            .sortedWith(groupOrder(level, categoryRanks, attention))
             .flatMap { (row, members) ->
                 listOf(row) + if (row.isCollapsed) emptyList() else rowsOf(members, depth + 1, row.path)
             }
     }
-    return SessionList(rowsOf(shown, 0, ""), shown.size, shown.count { it.state == SessionState.NeedsInput })
+    return SessionList(rowsOf(shown, 0, ""), shown.size, shown.count { it.countsAsNeedingInput }, differingIn(shown))
+}
+
+private fun SessionListSettings.letsIn(session: Session, now: Instant): Boolean {
+    val isOnly = archived && onlyArchived
+    if (!session.isArchived) return !(isOnly && filter.state.include.isEmpty()) && filter.matches(session, now)
+    // Asked for alone, "archived" is one of the states that the filter wants.
+    val ofArchived = if (isOnly) filter.copy(state = filter.state.copy(include = emptyList())) else filter
+    return archived && ofArchived.matches(session, now)
 }
 
 // In lower case by the code of each letter, so the same in every language of the system.
@@ -88,37 +101,47 @@ private fun orderOf(settings: SessionListSettings, now: Instant): Comparator<Ses
         SessionOrder.Start -> compareByDescending { it.startedAt.orOldest() }
         SessionOrder.Title -> compareBy(ByLetters) { it.title }
     }
+    // Those that are out of my way are after the others in any order.
     // Only the order itself is turned round, never its parts nor what decides between two that are alike.
-    return part.then(if (settings.isReversed) chosen.reversed() else chosen)
+    val isApart: Comparator<Session> = compareBy { it.isApart }
+    return part.then(isApart).then(if (settings.isReversed) chosen.reversed() else chosen)
         .thenByDescending { it.lastEventAt.orOldest() }
         .thenBy { it.id }
 }
 
+/** Not one that I set aside, or whose level leaves it out. */
+private val Session.countsAsNeedingInput: Boolean get() = state == SessionState.NeedsInput && !isLeftOut
+
 private fun needsInputRank(session: Session): Int = when {
+    session.state == SessionState.Ended -> 5
+    session.isApart -> 4
+    session.state == SessionState.NeedsInput && session.isLeftOut -> 2 // as a question that can wait
     session.mayNeedInput -> 1 // after what is certain
     session.state == SessionState.NeedsInput -> 0
     session.asksMeanwhile -> 2
-    session.state == SessionState.Ended -> 4
     else -> 3
 }
 
-private fun valueOf(level: GroupLevel, session: Session): String = when (level) {
+internal fun valueOf(level: GroupLevel, session: Session): String = when (level) {
     GroupLevel.Category -> session.category.name
     GroupLevel.Project -> session.project
     GroupLevel.Machine -> session.machine
     GroupLevel.Account -> session.account
-    GroupLevel.Status -> session.status.kind.wire
+    GroupLevel.Status -> if (session.isApart) "attention:" + session.attention?.level else session.status.kind.wire
     GroupLevel.State -> session.state.asSeen.wire
+    GroupLevel.Attention -> session.attention?.level.orEmpty()
     GroupLevel.Agent -> session.agent
 }
 
-private fun labelOf(level: GroupLevel, value: String, session: Session): String = when (level) {
+private fun labelOf(level: GroupLevel, value: String, session: Session, attention: AttentionChoices): String = when (level) {
     GroupLevel.Category -> value.ifEmpty { Texts.UNCATEGORIZED }
     GroupLevel.Project -> value.ifEmpty { "(no project)" }
     GroupLevel.Machine -> value.ifEmpty { "(no machine)" }
     GroupLevel.Account -> value.ifEmpty { "(no account)" }
-    GroupLevel.Status -> Texts.status(session.status.kind)
+    GroupLevel.Status ->
+        if (session.isApart) Texts.level(attention, session.attention?.level.orEmpty()) else Texts.status(session.status.kind)
     GroupLevel.State -> Texts.state(session.state)
+    GroupLevel.Attention -> Texts.level(attention, value)
     GroupLevel.Agent -> Texts.agent(value)
 }
 
@@ -129,6 +152,7 @@ private fun groupOf(
     depth: Int,
     outer: String,
     settings: SessionListSettings,
+    attention: AttentionChoices,
 ): SessionList.GroupRow {
     // "project=example%2Fshop/machine=laptop"
     val path = (if (outer.isEmpty()) "" else "$outer/") + level.wire + "=" + percentEncoded(value)
@@ -136,12 +160,12 @@ private fun groupOf(
         depth = depth,
         level = level,
         value = value,
-        label = labelOf(level, value, members.first()),
+        label = labelOf(level, value, members.first(), attention),
         colour = if (level == GroupLevel.Category) members.first().category.colour else "",
         path = path,
         count = members.size,
-        needsInput = members.count { it.state == SessionState.NeedsInput },
-        stuck = members.count { it.isStuck },
+        needsInput = members.count { it.countsAsNeedingInput },
+        stuck = members.count { it.isStuck && !it.isLeftOut },
         isCollapsed = path in settings.collapsed,
         isPinned = path in settings.pinned,
     )
@@ -149,15 +173,24 @@ private fun groupOf(
 
 private typealias Group = Pair<SessionList.GroupRow, List<Session>>
 
-private fun groupOrder(level: GroupLevel, categoryRanks: Map<Long, Int>): Comparator<Group> {
+private fun groupOrder(level: GroupLevel, categoryRanks: Map<Long, Int>, attention: AttentionChoices): Comparator<Group> {
     val ofLevel: Comparator<Group> = when (level) {
         // Mine, then those that are not in my list, and Uncategorized last.
         GroupLevel.Category -> compareBy { (_, members) ->
             val id = members.first().category.id
             if (id == 0L) Int.MAX_VALUE else categoryRanks[id] ?: (Int.MAX_VALUE - 1)
         }
-        GroupLevel.Status -> compareBy { (_, members) -> members.first().status.kind }
+        GroupLevel.Status -> compareBy(
+            // What is out of my way has its place after what I set aside.
+            { (_, members) -> members.first().let { if (it.isApart) StatusKind.SetAside else it.status.kind } },
+            { (_, members) -> members.first().isApart },
+        )
         GroupLevel.State -> compareBy { (_, members) -> stateRank(members.first().state.asSeen) }
+        // In the order of the menu, and one that is not in it last.
+        GroupLevel.Attention -> compareBy { (_, members) ->
+            val at = attention.levels.indexOf(attention.levelOf(members.first().attention))
+            if (at < 0) Int.MAX_VALUE else at
+        }
         // One that needs input goes first, and the one without a name last.
         GroupLevel.Project, GroupLevel.Machine, GroupLevel.Account, GroupLevel.Agent ->
             compareBy({ (row, _) -> row.needsInput == 0 }, { (row, _) -> row.value.isEmpty() })

@@ -10,7 +10,8 @@ highraven_add_test(tst_watchercommands
 add_dependencies(tst_watchercommands fake_codex)
 highraven_add_test(tst_scriptedday
     SOURCES tst_scriptedday.cpp
-    LIBRARIES highraven_test_support highraven_watcher_core highraven_secure Qt6::Sql)
+    LIBRARIES highraven_test_support highraven_watcher_core highraven_secure highraven_fake_forges
+        Qt6::Sql)
 highraven_add_test(tst_severalcollectors PACE 10
     SOURCES tst_severalcollectors.cpp CollectorPrograms.h
     LIBRARIES highraven_test_support highraven_watcher_core highraven_secure Qt6::Sql)

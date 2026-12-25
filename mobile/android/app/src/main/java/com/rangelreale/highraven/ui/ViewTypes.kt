@@ -47,6 +47,14 @@ internal interface ViewType {
     /** Its settings, over the whole page. Each change counts at once. */
     @Composable
     fun Form(form: ShownForm)
+
+    /** One choice of the [Form] that the menu of the tab offers too: "Session layout…". Null for none. */
+    @get:StringRes
+    val menuChoice: Int? get() = null
+
+    /** Asks for the [menuChoice]. */
+    @Composable
+    fun MenuChoice(settings: JsonObject, onChange: ((JsonObject) -> JsonObject) -> Unit, onDismiss: () -> Unit) = Unit
 }
 
 /** A view on the screen. */

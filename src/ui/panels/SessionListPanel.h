@@ -25,6 +25,7 @@ public:
     QJsonObject settings() const override { return m_model->settings().toJson(); }
     QString counts() const override;
     void edit() override;
+    void fillCellMenu(QMenu *menu) override; // the layouts
     bool hasSession(const QString &session) const override { return m_model->letsIn(session); }
     void showSession(const QString &session) override;
 
@@ -33,6 +34,7 @@ public:
 
 protected:
     SessionFilter filter() const override { return m_model->settings().filter; }
+    QString filterText() const override;
     bool usesDashboardFilter() const override { return m_model->settings().usesDashboardFilter; }
     void applyFilter() override { m_model->setOuterFilter(outerFilter()); }
     void setActive(bool active) override { m_model->setActive(active); }
@@ -43,6 +45,7 @@ protected:
     bool eventFilter(QObject *watched, QEvent *event) override;
 
 private:
+    void chooseLayout(const QString &id); // empty for the default
     void collapse(const QString &path, bool isCollapsed);
     void pin(const QString &path, bool isPinned);
     void toggle(const QModelIndex &index);

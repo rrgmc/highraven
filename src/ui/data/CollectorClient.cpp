@@ -82,6 +82,12 @@ CollectorClient::CollectorClient(CollectorChoice &choice, const Timing &timing, 
         if (m_stream)
             m_stream->abort(); // then streamEnded()
     });
+    m_tellAgain.setSingleShot(true);
+    connect(&m_tellAgain, &QTimer::timeout, this, [this] {
+        // Otherwise the next stream says it.
+        if (m_state == State::Connected && !m_followed.isEmpty())
+            tellFollowing(m_followed, true);
+    });
     connect(&choice, &CollectorChoice::currentChanged, this, [this] {
         if (!m_started || m_paused)
             return;
@@ -187,8 +193,9 @@ void CollectorClient::take(const EventStreamParser::Message &message)
         m_wait = m_timing.firstRetry;
         // With each stream, as it counts for as long as that is open.
         if (const auto now = m_choice.current()) {
-            tellFollowing(now->id, true);
+            m_tellAgain.stop();
             m_followed = now->id;
+            tellFollowing(now->id, true);
         }
         setState(State::Connected);
         emit reset();
@@ -203,6 +210,9 @@ void CollectorClient::take(const EventStreamParser::Message &message)
     } else if (message.event == "forges") {
         emit forgeTroublesChanged(
             fromJsonArray<ForgeTrouble>(data.value(QLatin1StringView("troubles")).toArray()));
+    } else if (message.event == "usage") {
+        emit usageChanged(
+            fromJsonArray<UsageReading>(data.value(QLatin1StringView("usage")).toArray()));
     } else if (message.event == "settings") {
         emit settingsChanged();
     } else if (message.event == "removed") {
@@ -239,12 +249,33 @@ void CollectorClient::streamEnded(const PinnedAnswer &answer)
 
 void CollectorClient::tellFollowing(const QString &id, bool following)
 {
+    m_toTell.insert(id, following); // in place of what still waits
+    tellNext(id);
+}
+
+// One request at a time to each collector: two on their way at once can overtake each other, and
+// the collector keeps the last one that it gets.
+void CollectorClient::tellNext(const QString &id)
+{
+    if (m_telling.contains(id) || !m_toTell.contains(id))
+        return;
+    const bool following = m_toTell.take(id);
     PinnedClient *client = m_choice.client(id);
     if (!client)
         return;
-    // An older collector answers 404, and one that has lost the stream meanwhile 409: then the
-    // next stream says it again. The reply deletes itself.
-    client->send("PUT", "/following", {{"following"_L1, following}}, m_timing.request);
+    m_telling.insert(id);
+    PinnedReply *reply =
+        client->send("PUT", "/following", {{"following"_L1, following}}, m_timing.request);
+    connect(reply, &PinnedReply::finished, this, [this, id, following](const PinnedAnswer &answer) {
+        m_telling.remove(id);
+        // An older collector answers 404, and one that has lost the stream meanwhile 409: then the
+        // next stream says it again. After no answer or a failure this stream has to.
+        const bool failed = answer.result != PinnedAnswer::Result::Answered || answer.status >= 500;
+        if (following && failed && id == m_followed)
+            m_tellAgain.start(m_timing.lastRetry);
+        // Later, as the client may be on its way out.
+        QMetaObject::invokeMethod(this, [this, id] { tellNext(id); }, Qt::QueuedConnection);
+    });
 }
 
 void CollectorClient::stopFollowing(const QString &except)

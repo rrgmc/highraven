@@ -39,6 +39,9 @@ class FakeCollector(val key: HeldCertificate = newKey(), port: Int = 0, tls: Lis
     val following = CopyOnWriteArrayList<String>()
     val sessionQueries = CopyOnWriteArrayList<String>()
 
+    /** What the next words that somebody follows are answered, one for each. Without one it takes them. */
+    val followingAnswers = LinkedBlockingQueue<MockResponse>()
+
     /** What was asked for with each day of hours. */
     val hourQueries = CopyOnWriteArrayList<Map<String, String>>()
     @Volatile var hours: () -> MockResponse = { json(200, """{"day": "2026-12-18", "today": "2026-12-18", "hours": []}""") }
@@ -50,8 +53,17 @@ class FakeCollector(val key: HeldCertificate = newKey(), port: Int = 0, tls: Lis
     @Volatile var changed: () -> MockResponse = { MockResponse(204) }
     val lastEventIds = CopyOnWriteArrayList<String?>()
 
+    /** What was said to be handled. */
+    val handled = CopyOnWriteArrayList<String>()
+
     /** Null for a collector that is too old for them. */
     @Volatile var looks: String? = """{"looks": [{"field": "machine", "value": "laptop", "icon": "lucide:laptop", "shows": "icon"}]}"""
+
+    /** Null for a collector from before there were levels. */
+    @Volatile var attention: String? = SAMPLE_ATTENTION
+
+    /** In place of it. */
+    @Volatile var attentionAnswer: (() -> MockResponse)? = null
 
     /** What was asked for with each stream: "only=notices", or null for all of it. */
     val streamQueries = CopyOnWriteArrayList<String?>()
@@ -120,9 +132,14 @@ class FakeCollector(val key: HeldCertificate = newKey(), port: Int = 0, tls: Lis
                 MockResponse.Builder().addHeader("Content-Type", "text/event-stream").body(stream)
                     .onResponseEnd(SocketEffect.ShutdownConnection).build()
             }
+            "/notices/handled" -> {
+                check(request.method == "POST") { asked.last() }
+                handled += body.toString()
+                MockResponse(204)
+            }
             "/following" -> {
                 following += body["following"].toString()
-                MockResponse(204)
+                followingAnswers.poll() ?: MockResponse(204)
             }
             "/sessions" -> {
                 sessionQueries += request.url.query.orEmpty()
@@ -130,7 +147,8 @@ class FakeCollector(val key: HeldCertificate = newKey(), port: Int = 0, tls: Lis
                 beforeSessions()
                 json(200, now)
             }
-            "/sessions/claude:1/archived", "/sessions/claude:1/category" -> {
+            "/sessions/claude:1/archived", "/sessions/claude:1/category", "/sessions/claude:1/aside",
+            "/sessions/claude:1/attention", "/sessions/claude:1/switches" -> {
                 check(request.method == "PUT") { asked.last() }
                 changes += "${path.substringAfterLast('/')} $body"
                 changed()
@@ -147,6 +165,7 @@ class FakeCollector(val key: HeldCertificate = newKey(), port: Int = 0, tls: Lis
             }
             "/categories" -> json(200, """{"categories": [{"id": 3, "name": "Client work", "colour": "#aa0000"}], "projects": {}}""")
             "/accounts" -> json(200, """{"accounts": [{"id": "a1", "agent": "claude", "name": "work", "places": []}]}""")
+            "/attention" -> attentionAnswer?.let { it() } ?: attention?.let { json(200, it) } ?: refusal(404, "not_found")
             "/looks" -> when {
                 request.method == "PUT" -> {
                     changes += "looks $body"

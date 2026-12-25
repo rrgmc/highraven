@@ -63,6 +63,8 @@ bool SessionSearch::hasText(const Session &session, const QString &text)
         has(session.account) || has(session.agent) || has(session.category.name) ||
         has(session.summary) || has(session.cwd) || has(texts::status(session)))
         return true;
+    if (session.attention && has(session.attention->note))
+        return true;
     if (session.needs && has(session.needs->message))
         return true;
     if (session.failure && has(failureText(*session.failure, currentTime())))

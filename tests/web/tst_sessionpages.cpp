@@ -245,6 +245,7 @@ private slots:
         QVERIFY(isPrivate(paths.webCacheFolder() + u'/' + first));
 
         stop();
+        QVERIFY(waitUntil([&] { return isLeftAlone(paths.webFolder() + u'/' + first); }));
         start();
         QCOMPARE(titleOf(sessionAt(u"claude:4"_s, site->address(), u"a1"_s)), u"hello me"_s);
         QCOMPARE(titleOf(sessionAt(u"claude:5"_s, site->address(), u"a2"_s)), u"hello stranger"_s);
@@ -285,6 +286,24 @@ private slots:
         QCOMPARE(sink.opened, QUrl(u"https://example.com/last"_s));
     }
 
+    // Qt WebEngine would take Google Chrome's module for copy-protected video, and macOS tells the
+    // user that the program looked into another app's folder. It says something only where Chrome
+    // is installed.
+    void chromesVideoModuleIsNotUsed()
+    {
+#ifndef Q_OS_MACOS
+        QSKIP("only macOS guards the folders of other apps");
+#endif
+        SessionPage *page = pages->open(sessionAt(u"claude:1"_s, site->address(), {}));
+        QTRY_COMPARE(page->windowTitle(), u"hello stranger"_s);
+        run(page, uR"(navigator.requestMediaKeySystemAccess('com.widevine.alpha',
+                          [{videoCapabilities: [{contentType: 'video/webm; codecs="vp8"'}]}])
+                          .then(() => document.title = 'module',
+                                error => document.title = error.name); 0)"_s);
+        QTRY_VERIFY(page->windowTitle() != u"hello stranger"_s);
+        QCOMPARE(page->windowTitle(), u"NotSupportedError"_s);
+    }
+
     void aPageThatDoesNotCome()
     {
         const QString address = site->address();
@@ -307,6 +326,18 @@ private:
     {
         pages.reset();
         window.reset();
+    }
+    // Chromium writes the cookies in a thread of its own, also after its profile is gone. A new
+    // profile cannot read them on Windows while the file is open. The end of a program closes it.
+    static bool isLeftAlone([[maybe_unused]] const QString &folder)
+    {
+#ifdef Q_OS_WIN
+        // Which Windows refuses while a file in it is open.
+        const QString aside = folder + u"-aside"_s;
+        return QDir().rename(folder, aside) && QDir().rename(aside, folder);
+#else
+        return true;
+#endif
     }
 
     // What the session's page calls itself, once it is there.

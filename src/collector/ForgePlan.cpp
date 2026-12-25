@@ -13,6 +13,7 @@ namespace
 
 constexpr auto kActive = 1min; // something goes on there
 constexpr auto kQuiet = 5min;
+constexpr auto kLongOver = 15min; // see ForgeSession::isLongOver
 constexpr auto kDefaultBranch = 24h;
 // A tag is polled for so long after it was pushed, and as often as an active one while it is
 // young, since its runs can take a while to start.
@@ -69,6 +70,8 @@ private:
     // `waitSince` is set when a session waits on it, `stoppedAt` when the session has stopped.
     void addPull(const ForgeTables::PullKey &key, const QString &name, int entry, Time waitSince,
                  Time stoppedAt);
+    // `since` is when it was last asked about.
+    void askPull(const ForgeTables::PullKey &key, const QString &name, int entry, Time since);
     std::chrono::milliseconds interval(int entry, bool isActive) const
     {
         return isActive && !m_low.contains(entry) ? std::chrono::milliseconds(kActive)
@@ -83,6 +86,14 @@ private:
 
 void Planner::add(const ForgeSession &session)
 {
+    if (session.isLongOver) {
+        for (const ForgeSession::Link &open : session.openPulls(m_tables)) {
+            const Time last = m_tables.pulls.value(open.pull).status.polledAt;
+            if (isDue(last, kLongOver, m_now))
+                askPull(open.pull, open.name, open.entry, last);
+        }
+        return;
+    }
     const auto waited = session.waitedPull(m_tables);
     const auto waitSince = [&](const ForgeTables::PullKey &key) {
         return waited == key ? session.waitSince : kNoTime;
@@ -171,6 +182,11 @@ void Planner::addPull(const ForgeTables::PullKey &key, const QString &name, int 
                       !isDue(since, interval(entry, isWaitedFor || isMoving(status)), m_now))
             return;
     }
+    askPull(key, name, entry, since);
+}
+
+void Planner::askPull(const ForgeTables::PullKey &key, const QString &name, int entry, Time since)
+{
     const QString id = u"%1#%2"_s.arg(key.first).arg(key.second);
     Place place;
     place.entry = entry;

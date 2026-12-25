@@ -143,6 +143,22 @@
       "expected": {"status": {"kind": "working"}, "depends_on_me": true}
     },
     {
+      "name": "one that is set aside does not depend on me",
+      "why": "It still waits, and I said that I see to it later.",
+      "input": {"session": {"id": "claude:s1", "state": "needs_input", "wait": "e1", "status": {"kind": "set_aside"}}},
+      "expected": {"status": {"kind": "set_aside"}, "depends_on_me": false}
+    },
+    {
+      "name": "one that failed and is set aside does not depend on me",
+      "input": {"session": {"id": "claude:s1", "state": "error", "wait": "e1", "status": {"kind": "set_aside"}}},
+      "expected": {"status": {"kind": "set_aside"}, "depends_on_me": false}
+    },
+    {
+      "name": "possibly stuck and set aside does not depend on me",
+      "input": {"session": {"id": "claude:s1", "state": "working", "stuck": true, "wait": "e1", "status": {"kind": "set_aside"}}},
+      "expected": {"status": {"kind": "set_aside"}, "depends_on_me": false}
+    },
+    {
       "name": "an ended session is not stuck",
       "input": {"session": {"id": "claude:s1", "state": "ended", "stuck": true, "status": {"kind": "ended"}}},
       "expected": {"status": {"kind": "ended"}, "depends_on_me": false}

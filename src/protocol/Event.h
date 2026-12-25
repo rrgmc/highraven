@@ -136,6 +136,8 @@ inline constexpr char kWaitOnRun[] = "run";
 
 // Event::source of a session that only goes on after a compaction.
 inline constexpr char kSourceCompact[] = "compact";
+// Event::source of a session that begins as a copy of another one.
+inline constexpr char kSourceFork[] = "fork";
 
 // The limits of Event::worryAfter.
 inline constexpr std::chrono::milliseconds kLeastWorryAfter = std::chrono::seconds(1);
@@ -204,6 +206,9 @@ struct Event {
     std::optional<Progress> progress; // ProgressReport
     // TurnStart: it only asks for one of our reports, and is no prompt about the work.
     bool forReport = false;
+    // TurnStart: the agent's own prompt, not mine, such as the one with which it goes on after work
+    // in the background. An older watcher does not say so, and then it counts as mine.
+    bool isOwnPrompt = false;
     QJsonObject agentData; // the agent's own data, written under the agent's name
 
     // "claude:<id>", the session's key in the API.

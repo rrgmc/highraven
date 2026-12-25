@@ -32,11 +32,14 @@ class NoticeService : Service() {
     /** Whether the lasting notification is to stay. */
     private var isGoingOn = false
 
+    /** The user wiped it away. A change would bring it back. */
+    private var isWiped = false
+
     private val signals = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             when {
                 intent.action == DevicePower.WAKE -> watch?.woken()
-                intent.action == SystemNotices.GONE -> notices.system.lookAgain()
+                intent.action == SystemNotices.WIPED -> isWiped = true
                 // The user turned the notifications off in the system's settings, so nobody would see any.
                 !notices.system.mayShow() -> stopSelf()
                 // Somebody is here, and the device is awake anyway.
@@ -48,11 +51,6 @@ class NoticeService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        if (intent?.action == TURN_OFF) {
-            notices.setInBackground(false)
-            stopSelf()
-            return START_NOT_STICKY
-        }
         // At once, whatever comes after it: the system ends an app that waits with this.
         // The system starts it again also after the user took the permission away, and nobody would see any.
         if (!goToForeground() || !notices.system.mayShow()) {
@@ -66,7 +64,7 @@ class NoticeService : Service() {
     private fun goToForeground(): Boolean = try {
         startForeground(
             SystemNotices.LASTING,
-            notices.system.lasting(watch?.state?.value ?: WatchState.Starting, watch?.waiting?.value),
+            notices.system.lasting(watch?.state?.value ?: WatchState.Starting),
             ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE,
         )
         true
@@ -79,22 +77,27 @@ class NoticeService : Service() {
         // Not ACTION_USER_PRESENT, which comes from the system's UI: only an exported receiver gets it.
         val filter = IntentFilter(DevicePower.WAKE).apply {
             addAction(Intent.ACTION_SCREEN_ON)
-            addAction(SystemNotices.GONE)
+            addAction(SystemNotices.WIPED)
         }
         registerReceiver(signals, filter, RECEIVER_NOT_EXPORTED)
         val watch = notices.newWatch(DevicePower(this)).also { this.watch = it }
         scope.launch {
             notices.load()
+            // The system can start it again by itself.
+            if (notices.isPaused()) return@launch stopSelf()
             launch { watch.run() }
+            launch {
+                combine(watch.silent, notices.memory.warnAfter) { silence, limit -> silence.takeIf { limit != null } }
+                    .distinctUntilChanged()
+                    .collect { if (it == null) notices.system.takeBackSilence() else notices.system.tellSilence(it) }
+            }
             // This is first: a start by the system can come after it was turned off.
-            combine(notices.memory.inBackground, watch.state) { isWanted, state -> isWanted to state }
+            combine(notices.memory.inBackground, notices.pausedSince, watch.state) { isWanted, paused, state -> (isWanted && paused == null) to state }
                 .distinctUntilChanged()
                 .onEach { (isWanted, state) -> tell(isWanted, state) }
-                // Once it is quiet: what shows is not up to date at once after a change.
-                .combine(combine(watch.waiting, notices.system.changes) { heard, _ -> heard }) { (_, state), heard -> state to heard }
-                .collectLatest { (state, heard) ->
+                .collectLatest { (_, state) ->
                     delay(QUIET)
-                    if (isGoingOn) notices.system.changeLasting(state, heard)
+                    if (isGoingOn && !isWiped) notices.system.changeLasting(state)
                 }
         }
     }
@@ -117,17 +120,14 @@ class NoticeService : Service() {
         scope.cancel()
         if (watch != null) unregisterReceiver(signals)
         notices.watching.value = null
+        notices.system.takeBackSilence()
         super.onDestroy()
     }
 
     companion object {
         private val QUIET = 300.milliseconds
-        private const val TURN_OFF = "com.rangelreale.highraven.TURN_OFF"
 
         fun start(context: Context) = Intent(context, NoticeService::class.java)
-
-        /** Ends it, and the wish for it. */
-        fun turnOff(context: Context): Intent = start(context).setAction(TURN_OFF)
     }
 }
 

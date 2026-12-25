@@ -1,6 +1,7 @@
 import Board
 import Foundation
 import Meaning
+import SwiftUI
 import Testing
 
 @testable import HighRaven
@@ -21,39 +22,68 @@ import Testing
     }
 
     @Test func saysWhatASessionAsks() {
-        #expect(Session(id: "a").askText == nil)
-        #expect(waiting { $0.message = "Which one?" }.askText == "Which one?")
+        #expect(Session(id: "a").askText(moment) == nil)
+        #expect(waiting { $0.message = "Which one?" }.askText(moment) == "Which one?")
         let several = waiting {
             $0.message = "Which one?"
             $0.questions = 3
         }
-        #expect(several.askText == "Which one? (1 of 3)")
-        #expect(waiting { $0.reason = "plan" }.askText == "Plan to approve")
-        #expect(waiting { $0.tool = "Bash" }.askText == "It wants to use Bash.")
-        #expect(waiting { _ in }.askText == "It does not say for what.")
+        #expect(several.askText(moment) == "Which one? (1 of 3)")
+        #expect(waiting { $0.reason = "plan" }.askText(moment) == "Plan to approve")
+        #expect(waiting { $0.tool = "Bash" }.askText(moment) == "It wants to use Bash.")
+        #expect(waiting { _ in }.askText(moment) == "It does not say for what.")
         var guess = waiting { $0.tool = "Bash" }
         guess.stateConfidence = .inferred
-        #expect(guess.askText == "It may wait for a yes to use Bash.")
+        #expect(guess.askText(moment) == "It may wait for a yes to use Bash.")
         var failed = Session(id: "a")
         failed.state = .error
-        #expect(failed.askText == "Its last turn failed.")
+        #expect(failed.askText(moment) == "Its last turn failed.")
     }
 
-    @Test func saysWhyACardIsThere() throws {
-        #expect(try session("claude:map").cardText(moment) == "Nothing has come from it since 10:58.")
-        #expect(try session("claude:search").cardText(moment).hasSuffix("older than a year? (1 of 2)"))
+    @Test func saysWhyItFailed() throws {
+        let limited = try session("claude:export")
+        #expect(limited.askText(moment) == "5-hour limit, resets at 13:30")
+        let later = Moment(now: SampleBoard.now.adding(seconds: 90 * 60), zone: .gmt)
+        #expect(limited.askText(later) == "5-hour limit, over since 13:30")
+        var unknown = limited
+        unknown.failure?.reason = "tired"
+        #expect(unknown.failureText(moment) == nil)
+        #expect(unknown.askText(moment) == "Its last turn failed.")
+        var working = limited
+        working.state = .working
+        #expect(working.failureText(moment) == nil)
     }
 
-    @Test func saysWhatIsLeftToFinish() throws {
-        #expect(try session("claude:invoice").finishText(moment) == "#38 is ready to merge. · 1 h")
-        #expect(try session("codex:docs").finishText(moment) == "install-steps has work that is not pushed. · 2 h")
+    /// The row has it as a line of its own, also in a view that shows as little as it can.
+    @MainActor
+    @Test func aRowSaysWhyItFailedWhateverItsViewLeavesOut() throws {
+        var bare = SessionListSettings()
+        bare.tasks = false
+        bare.summaries = false
+        bare.repositories = false
+        bare.pulls = false
+        bare.context = false
+        bare.times = false
+        bare.symbols = SymbolChoice(state: true, status: true)
+        func height(_ session: Session, _ settings: SessionListSettings) throws -> Double {
+            let list = ListLook(SessionLook(switches: settings, inAll: SymbolLook()), group: settings.group)
+            let row = SessionRow(session: session, list: list, moment: moment).frame(width: 380)
+            return try #require(ImageRenderer(content: row).uiImage).size.height
+        }
+        let limited = try session("claude:export")
+        var unknown = limited
+        unknown.failure = nil
+        for settings in [SessionListSettings(), bare] {
+            #expect(try height(limited, settings) > height(unknown, settings) + 10)
+        }
+        // It takes the place of the summary, as a question does.
+        var summed = limited
+        summed.summary = "The picture has the size of the screen."
+        #expect(try height(summed, SessionListSettings()) == height(limited, SessionListSettings()))
     }
 
-    @Test func saysWhatASessionDoes() throws {
-        #expect(try session("claude:tests").workingText(moment) == "33% 1/3 Share the database · 5 min")
-        #expect(try session("claude:links").workingText(moment).hasSuffix(" · 16 min"))
-        #expect(try session("claude:style").workingText(moment).hasPrefix("#7"))
-        #expect(try session("claude:draft").idleText(moment) == "Draft PR · 3 h")
+    @Test func saysSinceWhenNothingCame() throws {
+        #expect(try session("claude:map").stuckText(moment) == "Nothing has come from it since 10:58.")
     }
 
     private func reporting(_ change: (inout SessionProgress) -> Void, minutesAgo: Int = 10) -> Session {
@@ -69,18 +99,18 @@ import Testing
     }
 
     @Test func saysHowFarItIs() throws {
-        let list = try #require(try session("claude:tests").shownProgress)
+        let list = try #require(try session("claude:tests").shownProgress(now: moment.now))
         #expect(list.text(moment) == "33% 1/3 Share the database · 5 min")
         #expect(list.spoken(moment) == "Progress: 33%, 1 of 3 done, Share the database, for 5 min")
-        let report = try #require(try session("claude:links").shownProgress)
-        #expect(report.text(moment) == "~65% 13/20 The pages about maps · 10 min")
+        let report = try #require(try session("claude:links").shownProgress(now: moment.now))
+        #expect(report.text(moment) == "~65% 13/20 · ~30 min left · The pages about maps · 10 min")
         #expect(
             report.spoken(moment)
-                == "Progress: about 65%, 13 of 20 done, The pages about maps, reported 10 min ago")
-        let bare = try #require(reporting({ $0.percent = 100 }, minutesAgo: 0).shownProgress)
+                == "Progress: about 65%, 13 of 20 done, about 30 min left, The pages about maps, reported 10 min ago")
+        let bare = try #require(reporting({ $0.percent = 100 }, minutesAgo: 0).shownProgress(now: moment.now))
         #expect(bare.text(moment) == "100% · now")
         #expect(bare.spoken(moment) == "Progress: 100%, reported just now")
-        let unknown = try #require(reporting { $0.goal = "Ship it" }.shownProgress)
+        let unknown = try #require(reporting { $0.goal = "Ship it" }.shownProgress(now: moment.now))
         #expect(unknown.text(moment) == "Ship it · 10 min")
         #expect(unknown.spoken(moment) == "Progress: Ship it, reported 10 min ago")
     }
@@ -89,45 +119,40 @@ import Testing
     @Test func saysWhatMayNotBeSoAnyMore() throws {
         var lost = try session("claude:tests")
         lost.compactedAt = SampleBoard.now
-        let list = try #require(lost.shownProgress)
+        let list = try #require(lost.shownProgress(now: moment.now))
         #expect(list.text(moment) == "33% 1/3 Share the database (out of date?)")
         #expect(list.spoken(moment) == "Progress: 33%, 1 of 3 done, Share the database, maybe out of date")
-        let report = try #require(try session("claude:draft").shownProgress)
+        let report = try #require(try session("claude:draft").shownProgress(now: moment.now))
         #expect(report.text(moment) == "40% 2/5 Read the old headers · 3 h")
         #expect(
             report.spoken(moment)
                 == "Progress: 40%, 2 of 5 done, Read the old headers, reported 3 h ago, before your last prompt")
     }
 
-    @Test func nowHasTheReportOfASessionAtWork() {
-        var session = reporting { $0.percent = 60 }
-        #expect(session.workingText(moment) == "60% · 10 min")
-        session.lastPromptAt = SampleBoard.now
-        #expect(session.workingText(moment) == "Working · 3 min", "it was asked something else since")
-        #expect(session.progressAtWork == nil)
-        session.lastPromptAt = nil
-        session.state = .background
-        #expect(session.progressAtWork == nil)
-    }
-
     @Test func theDetailsHaveAllThatWasReported() throws {
         let session = try session("claude:links")
         let progress = try #require(session.progress)
-        #expect(progress.title == "Progress: ~65%, 13 of 20 done")
-        #expect(progress.spokenTitle == "Progress: about 65%, 13 of 20 done")
+        #expect(progress.title() == "Progress: ~65%, 13 of 20 done")
+        #expect(progress.spokenTitle() == "Progress: about 65%, 13 of 20 done")
+        #expect(progress.title(left: 1800) == "Progress: ~65%, 13 of 20 done, ~30 min left")
+        #expect(progress.spokenTitle(left: 59) == "Progress: about 65%, 13 of 20 done, less than a minute left")
         #expect(
             progress.lines == [
                 "Goal: Every link of the guide leads somewhere", "Now: The pages about maps",
                 "Next: Mend the links that are left",
             ])
-        #expect(session.reportText(moment) == "Reported 10 min ago. The percentage is its own guess.")
+        #expect(session.reportText(moment) == "Reported 10 min ago. The percentage is its own guess. The next report is due in ~5 min.")
         #expect(
             try self.session("claude:draft").reportText(moment)
                 == "Reported 3 h ago. It was asked something else since.")
         let bare = reporting({ $0.goal = "Ship it" }, minutesAgo: 0)
-        #expect(bare.progress?.title == "Progress")
+        #expect(bare.progress?.title() == "Progress")
         #expect(bare.progress?.lines == ["Goal: Ship it"])
         #expect(bare.reportText(moment) == "Reported just now.")
+        // One that comes late, and one that was left out.
+        #expect(
+            reporting({ $0.everySeconds = 540 }).reportText(moment) == "Reported 10 min ago. The next report is due.")
+        #expect(reporting({ $0.everySeconds = 300 }).reportText(moment) == "Reported 10 min ago.")
     }
 
     @Test func explainsAGuess() throws {

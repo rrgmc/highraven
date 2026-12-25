@@ -189,6 +189,27 @@ QList<Event> events(Time now)
         made.pull(now - 60min, pullUrl(u"example/shop"_s, 131));
     }
     {
+        // One change in many repositories, whose branches fill a row.
+        Maker made(events, u"taxes"_s, u"example/shop"_s, u"desktop"_s, u"work"_s,
+                   u"Charge the new tax rates everywhere"_s);
+        made.start(now - 7h);
+        made.work(now - 7h, now - 3min);
+        made.tokens(112000);
+        made.tasks({u"Find what knows the old rates"_s, u"Read the rates from one place"_s,
+                    u"Open a pull request for each repository"_s,
+                    u"Get their checks green, one after the other"_s, u"Merge them in order"_s},
+                   3, now - 26min);
+        QList<Repo> repos;
+        for (const QString &name :
+             {u"shop"_s, u"shop-api"_s, u"shop-cart"_s, u"shop-invoices"_s, u"shop-reports"_s,
+              u"shop-admin"_s, u"shop-mail"_s, u"shop-search"_s, u"shop-docs"_s}) {
+            repos.append(repo(u"example/"_s + name, u"new-tax-rates"_s,
+                              now - 4min - std::chrono::minutes(repos.size()), name));
+        }
+        made.repos(repos);
+        made.summary(now - 40min, u"Eight of nine repositories read the rates from one place."_s);
+    }
+    {
         Maker made(events, u"search"_s, u"example/shop"_s, u"laptop"_s, u"work"_s,
                    u"Try the new search index"_s);
         made.start(now - 5h);
@@ -213,6 +234,8 @@ QList<Event> events(Time now)
         report.percent = 65;
         report.done = 13;
         report.total = 20;
+        report.etaSeconds = 45 * 60;
+        report.everySeconds = 15 * 60;
         report.goal = u"Release 4.2 is out"_s;
         report.now = u"The checks of the release branch"_s;
         report.next = u"Tag it, then write the notes"_s;
@@ -384,6 +407,24 @@ Session withForge(Session session, Time now)
         tag.checks = checks(4, 0, 2, 3);
         tag.polledAt = now - 20s;
         session.forge.last().tags = {tag};
+    } else if (id == "taxes"_L1) {
+        const auto one = [&](const QString &dir, int number, const Checks &its) -> PullStatus & {
+            PullStatus open = pull(u"example/"_s + dir, number, u"Read the tax rates"_s);
+            open.mergeable = u"mergeable"_s;
+            open.checks = its;
+            add(u"example/"_s + dir, dir, {open});
+            return session.forge.last().pulls.last();
+        };
+        one(u"shop"_s, 150, checks(16, 0, 0, 0)).review = u"approved"_s;
+        one(u"shop-api"_s, 88, checks(9, 0, 2, 1));
+        one(u"shop-cart"_s, 41, checks(7, 0, 0, 0)).review = u"approved"_s;
+        one(u"shop-invoices"_s, 63, checks(12, 0, 0, 0));
+        one(u"shop-reports"_s, 27, checks(5, 0, 0, 0));
+        one(u"shop-admin"_s, 35, checks(8, 0, 0, 0)).mergeable = u"conflicting"_s;
+        one(u"shop-mail"_s, 12, checks(4, 1, 0, 0));
+        one(u"shop-search"_s, 19, checks(6, 0, 0, 0)).review = u"changes_requested"_s;
+        add(u"example/shop-docs"_s, u"shop-docs"_s, {});
+        session.forge.last().status = u"not_pushed"_s;
     } else if (id == "search"_L1) {
         add(u"example/shop"_s, u"."_s, {});
         session.forge.last().status = u"not_pushed"_s;

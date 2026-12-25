@@ -38,6 +38,7 @@ FieldLook lookOf(const SessionField &field)
     case GroupLevel::Category:
     case GroupLevel::Status:
     case GroupLevel::State:
+    case GroupLevel::Attention:
         break;
     }
     return {icons::Icon::Project, rowcolours::project,
@@ -78,9 +79,8 @@ PillFace FieldPills::faceOf(const SessionField &field, const PillLooks &looks)
 {
     const PillLook chosen = looks.of(toText(field.level), field.text);
     const FieldLook own = lookOf(field);
-    return {
-        chosen.labelFor(field.level == GroupLevel::Agent ? texts::agent(field.text) : field.text),
-        own.icon, chosen.icon, own.colour};
+    const QString name = field.level == GroupLevel::Agent ? texts::agent(field.text) : field.text;
+    return {field.isIcon ? QString() : chosen.labelFor(name), own.icon, chosen.icon, own.colour};
 }
 
 int FieldPills::width(const RowLine &line, const std::vector<SessionField> &fields,

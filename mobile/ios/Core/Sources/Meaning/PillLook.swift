@@ -44,6 +44,7 @@ public enum PillField: String, CaseIterable, Sendable {
     case project
     case machine
     case account
+    case agent
 }
 
 /// Whose look is changed: that of the machine "laptop".
@@ -58,10 +59,12 @@ public struct PillOwner: Hashable, Sendable {
 }
 
 extension Session {
-    /// The pills that a row of it can have, in the order of the desktop.
+    /// The pills whose looks can be changed here, in the order of the desktop.
     public var pillOwners: [PillOwner] {
-        [PillOwner(.project, project), PillOwner(.account, account), PillOwner(.machine, machine)]
-            .filter { !$0.name.isEmpty }
+        [
+            PillOwner(.project, project), PillOwner(.account, account), PillOwner(.agent, agent),
+            PillOwner(.machine, machine),
+        ].filter { !$0.name.isEmpty }
     }
 }
 
@@ -99,7 +102,7 @@ public struct PillForm: Hashable, Sendable {
 
 /// The look of one pill, as `PUT /looks` takes it and `GET /looks` gives it (docs/protocol.md, "Looks").
 public struct ChosenLook: Hashable, Sendable {
-    /// "project", "machine" or "account", and "agent", which has no pill here.
+    /// "project", "machine", "account" or "agent".
     public var field: String
     /// "laptop"
     public var value: String

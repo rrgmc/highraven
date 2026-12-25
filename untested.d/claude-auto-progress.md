@@ -1,0 +1,3 @@
+- sanitizers: `tst_summaries`, for the timer and the queue that both kinds share.
+- manual: automatic progress reports over a day of real sessions: whether the figures are of use, and how much of the allowance they take.
+- manual: on Windows, how the page **Summaries** of the collector's settings looks with its two more rows.

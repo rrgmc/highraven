@@ -20,6 +20,8 @@ final class FakeCollector {
     /// What was asked to change, as "archived {"archived":true}".
     var changes: [String] = []
     var lastEventIds: [String?] = []
+    /// What was said to be handled.
+    var handled: [String] = []
     var removals = 0
     /// The number that it shows.
     var number = ""
@@ -39,11 +41,22 @@ final class FakeCollector {
     var beforeSessions: () async -> Void = {}
     var activity = #"{"entries": [], "more": ""}"#
     var hours: Reply = .text(200, #"{"day": "2026-12-18", "today": "2026-12-18", "hours": []}"#)
+    /// Of the next words that somebody follows, one for each. Without one it takes them.
+    var followingAnswers: [Reply] = []
     /// Of a change.
     var changed: Reply = .text(204, "")
     /// Nil for a collector that is too old for them.
     var looks: String? =
         #"{"looks": [{"field": "machine", "value": "laptop", "icon": "lucide:laptop", "shows": "icon"}]}"#
+
+    /// The levels and the switches. Refused with 404 by a collector that is too old for them.
+    var attention: Reply = .text(200, FakeCollector.levels)
+    /// Of names that no app knows.
+    static let levels = """
+        {"levels": [{"id": "usual", "name": "Usual", "default": true},
+                    {"id": "asleep", "name": "Asleep", "about": "Tells of nothing.", "icon": "lucide:moon"}],
+         "switches": [{"id": "starred", "name": "Starred"}]}
+        """
 
     /// The streams that were opened, in order. A test takes them.
     private var streams: [FakeStream] = []
@@ -98,12 +111,17 @@ final class FakeCollector {
             return .stream(stream)
         case ("PUT", "/following"):
             following.append(body.flag("following"))
+            return followingAnswers.isEmpty ? .text(204, "") : followingAnswers.removeFirst()
+        case ("POST", "/notices/handled"):
+            handled.append(body.jsonText)
             return .text(204, "")
         case (_, "/sessions"):
             let now = sessions
             await beforeSessions()
             return .text(200, now)
-        case ("PUT", "/sessions/claude:1/archived"), ("PUT", "/sessions/claude:1/category"), ("PUT", "/looks"):
+        case ("PUT", "/sessions/claude:1/archived"), ("PUT", "/sessions/claude:1/category"),
+            ("PUT", "/sessions/claude:1/aside"), ("PUT", "/sessions/claude:1/attention"),
+            ("PUT", "/sessions/claude:1/switches"), ("PUT", "/looks"):
             changes.append("\(request.path.split(separator: "/").last ?? "") \(body.jsonText)")
             return changed
         case (_, "/sessions/claude:1"):
@@ -117,6 +135,7 @@ final class FakeCollector {
                 200, ##"{"categories": [{"id": 3, "name": "Client work", "colour": "#aa0000"}], "projects": {}}"##)
         case (_, "/accounts"):
             return .text(200, #"{"accounts": [{"id": "a1", "agent": "claude", "name": "work", "places": []}]}"#)
+        case (_, "/attention"): return attention
         case (_, "/looks"): return looks.map { .text(200, $0) } ?? refusal(404, "not_found")
         case (_, "/forges"):
             return .text(200, #"{"troubles": [{"host": "github.com", "kind": "github", "trouble": "rejected"}]}"#)

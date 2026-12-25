@@ -3,11 +3,17 @@
 #include "platform/core/Programs.h"
 #include "platform/notify/ToastSetup.h"
 
+#include <QMutex>
+
 #include <windows.h>
 
 #include <winrt/Windows.Data.Xml.Dom.h>
 #include <winrt/Windows.Foundation.h>
 #include <winrt/Windows.UI.Notifications.h>
+
+#include <deque>
+#include <functional>
+#include <memory>
 
 namespace highraven
 {
@@ -22,7 +28,19 @@ namespace
 class ToastNotifications : public Notifier
 {
 public:
-    bool show(const Notice &notice, QString *error) override
+    ToastNotifications()
+    {
+        m_told->tell = [this](const QString &name) { dismissed(name); };
+    }
+
+    ~ToastNotifications() override
+    {
+        const QMutexLocker lock(&m_told->mutex);
+        m_told->tell = nullptr;
+    }
+
+    bool show(const Notice &notice, const NoticeAction &action, const QString &name,
+              QString *error) override
     {
         enterApartment();
         if (!m_registered &&
@@ -31,13 +49,43 @@ public:
         m_registered = true;
         try {
             winrt::Windows::Data::Xml::Dom::XmlDocument xml;
-            xml.LoadXml(toast::xml(notice, picture(notice)).toStdWString());
-            notifier().Show(ToastNotification(xml));
+            xml.LoadXml(toast::xml(notice, action, picture(notice)).toStdWString());
+            const ToastNotification shown(xml);
+            shown.Tag(toast::tag(name).toStdWString());
+            shown.Group(toast::kGroup.toStdWString());
+            // In a thread of Windows' own, and maybe after this object is gone.
+            shown.Dismissed(
+                [told = m_told, name](const auto &, const ToastDismissedEventArgs &why) {
+                    if (why.Reason() != ToastDismissalReason::UserCanceled)
+                        return; // its time was over, and it is in the notification centre now
+                    const QMutexLocker lock(&told->mutex);
+                    if (told->tell)
+                        told->tell(name);
+                });
+            notifier().Show(shown);
+            // Without the object there may be no event. It comes while the toast is on the screen.
+            m_shown.push_back(shown);
+            if (m_shown.size() > kMaxShown)
+                m_shown.pop_front();
             return true;
         } catch (const winrt::hresult_error &e) {
             if (error)
                 *error = QString::fromWCharArray(e.message().c_str());
             return false;
+        }
+    }
+
+    // Each by itself: Windows may throw for one that is not there any more.
+    void withdraw(const QStringList &names) override
+    {
+        enterApartment();
+        for (const QString &name : names) {
+            try {
+                ToastNotificationManager::History().Remove(toast::tag(name).toStdWString(),
+                                                           toast::kGroup.toStdWString(),
+                                                           toast::kAppId.toStdWString());
+            } catch (const winrt::hresult_error &) {
+            }
         }
     }
 
@@ -53,6 +101,12 @@ public:
     }
 
 private:
+    static constexpr std::size_t kMaxShown = 20;
+    struct Told {
+        QMutex mutex;
+        std::function<void(const QString &)> tell; // null once the notifier is gone
+    };
+
     static winrt::Windows::UI::Notifications::ToastNotifier notifier()
     {
         return ToastNotificationManager::CreateToastNotifier(toast::kAppId.toStdWString());
@@ -71,6 +125,8 @@ private:
     }
 
     const std::unique_ptr<UserRegistry> m_registry = systemRegistry();
+    const std::shared_ptr<Told> m_told = std::make_shared<Told>();
+    std::deque<ToastNotification> m_shown; // the last ones
     bool m_registered = false;
     bool m_entered = false;
 };

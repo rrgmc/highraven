@@ -9,6 +9,7 @@
 #include <QObject>
 
 #include <optional>
+#include <utility>
 
 namespace highraven
 {
@@ -20,7 +21,12 @@ namespace
 
 const QString kService = u"org.freedesktop.Notifications"_s;
 const QString kPath = u"/org/freedesktop/Notifications"_s;
+// Of what the notification can do: its click, which has this name in the specification, and ours.
+const QString kDefault = u"default"_s;
+const QString kOpen = u"open"_s;
 constexpr int kAnswerMs = 5000;
+// Why NotificationClosed came: the user did it. 1 is that its time was over, and 3 our own call.
+constexpr uint kDismissed = 2;
 
 // freedesktop.org's Desktop Notifications. The server gives each notice a number, and names the one
 // that was clicked by it.
@@ -38,13 +44,16 @@ public:
                     SLOT(closed(uint, uint)));
     }
 
-    bool show(const Notice &notice, QString *error) override
+    bool show(const Notice &notice, const NoticeAction &action, const QString &name,
+              QString *error) override
     {
+        QStringList actions{kDefault, u"Open"_s};
+        if (!action.isEmpty())
+            actions << kOpen << action.text;
         QDBusMessage call = QDBusMessage::createMethodCall(kService, kPath, kService, u"Notify"_s);
         // The body may hold markup, so what looks like it is escaped.
         call << u"High Raven"_s << 0U << u""_s << noticeTitle(notice)
-             << noticeBody(notice).toHtmlEscaped() << QStringList{u"default"_s, u"Open"_s}
-             << QVariantMap() << -1;
+             << noticeBody(notice).toHtmlEscaped() << actions << QVariantMap() << -1;
         const QDBusMessage answer =
             QDBusConnection::sessionBus().call(call, QDBus::Block, kAnswerMs);
         const bool shown =
@@ -56,35 +65,71 @@ public:
             return false;
         }
         const QMutexLocker lock(&m_mutex);
-        m_sessions.insert(answer.arguments().constFirst().toUInt(), notice.sessionId);
+        m_showing.insert(answer.arguments().constFirst().toUInt(),
+                         {name, notice.sessionId, action.link});
         return true;
+    }
+
+    // The server's numbers are not kept, so not those of an earlier run. It answers with
+    // NotificationClosed.
+    void withdraw(const QStringList &names) override
+    {
+        QList<uint> numbers;
+        {
+            const QMutexLocker lock(&m_mutex);
+            for (auto it = m_showing.cbegin(); it != m_showing.cend(); ++it) {
+                if (names.contains(it->name))
+                    numbers.append(it.key());
+            }
+        }
+        for (const uint number : std::as_const(numbers)) {
+            QDBusMessage call =
+                QDBusMessage::createMethodCall(kService, kPath, kService, u"CloseNotification"_s);
+            call << number;
+            QDBusConnection::sessionBus().call(call, QDBus::NoBlock);
+        }
     }
 
     // It has no such setting to ask for.
     Setting setting() override { return m_reached ? Setting::On : Setting::Unknown; }
 
 private slots:
-    void invoked(uint number, const QString & /*action*/)
+    void invoked(uint number, const QString &action)
     {
-        std::optional<QString> session; // empty for a notice without one
+        std::optional<Showing> chosen; // whose session is empty for a notice without one
         {
             const QMutexLocker lock(&m_mutex);
-            if (const auto it = m_sessions.constFind(number); it != m_sessions.constEnd())
-                session = *it;
+            if (const auto it = m_showing.constFind(number); it != m_showing.constEnd())
+                chosen = *it;
         }
-        if (session)
-            clicked(*session);
+        if (!chosen)
+            return;
+        if (action == kOpen)
+            acted(chosen->session, chosen->link);
+        else
+            clicked(chosen->session);
     }
-    void closed(uint number, uint /*reason*/)
+    void closed(uint number, uint reason)
     {
-        const QMutexLocker lock(&m_mutex);
-        m_sessions.remove(number);
+        QString name;
+        {
+            const QMutexLocker lock(&m_mutex);
+            name = m_showing.take(number).name;
+        }
+        if (reason == kDismissed && !name.isEmpty())
+            dismissed(name);
     }
 
 private:
+    struct Showing {
+        QString name;
+        QString session;
+        QString link; // of its action
+    };
+
     QMutex m_mutex;
-    QHash<uint, QString> m_sessions; // of the notices that still show
-    bool m_reached = false;          // only used in the thread that shows
+    QHash<uint, Showing> m_showing; // the notices that still show
+    bool m_reached = false;         // only used in the thread that shows
 };
 
 } // namespace

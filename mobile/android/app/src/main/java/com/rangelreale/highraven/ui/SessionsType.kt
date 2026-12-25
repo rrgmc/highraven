@@ -26,9 +26,12 @@ import com.rangelreale.highraven.meaning.Session
 import com.rangelreale.highraven.meaning.SessionListSettings
 import com.rangelreale.highraven.meaning.SessionOrder
 import com.rangelreale.highraven.meaning.View
+import com.rangelreale.highraven.meaning.archivedChoice
 import com.rangelreale.highraven.meaning.levelsAt
 import com.rangelreale.highraven.meaning.sessionListOf
+import com.rangelreale.highraven.meaning.withArchived
 import com.rangelreale.highraven.meaning.withLevel
+import com.rangelreale.highraven.meaning.withoutFilter
 import kotlinx.serialization.json.JsonObject
 
 /** The sessions, in groups: the desktop's session list. */
@@ -61,6 +64,15 @@ internal class SessionsType(private val board: Board) : ViewType {
         SessionsForm(form.state, settings) { how -> form.onChange { how(SessionListSettings.fromJson(it)).toJson() } }
     }
 
+    override val menuChoice = R.string.layout_choose
+
+    @Composable
+    override fun MenuChoice(settings: JsonObject, onChange: ((JsonObject) -> JsonObject) -> Unit, onDismiss: () -> Unit) =
+        LayoutDialog(SessionListSettings.fromJson(settings).layout, onDismiss) { id ->
+            onChange { SessionListSettings.fromJson(it).copy(layout = id).toJson() }
+            onDismiss()
+        }
+
     @Composable
     private fun KeepArchived(settings: SessionListSettings) {
         if (settings.archived) LaunchedEffect(board) { board.keepArchived() }
@@ -78,12 +90,17 @@ private fun SessionsForm(
     settings: SessionListSettings,
     onChange: ((SessionListSettings) -> SessionListSettings) -> Unit,
 ) = Column(Modifier.fillMaxSize()) {
-    val filters = filterTabs(state, settings.filter, { how -> onChange { it.copy(filter = how(it.filter)) } }) {
-        SwitchRow(stringResource(R.string.form_archived), settings.archived) { isOn -> onChange { it.copy(archived = isOn) } }
-    }
+    val filters = filterTabs(
+        state,
+        settings.filter,
+        { how -> onChange { it.copy(filter = how(it.filter)) } },
+        archived = settings.archivedChoice,
+        onArchived = { onChange { it.withArchived(it.archivedChoice.next) } },
+        onClear = { onChange { it.withoutFilter() } },
+    )
     val view = FormTab(R.string.form_view) {
         Column {
-            GroupLevels(settings.group) { depth, level -> onChange { it.copy(group = withLevel(it.group, depth, level)) } }
+            GroupLevels(settings.group, state.data.attention.levels.isNotEmpty()) { depth, level -> onChange { it.copy(group = withLevel(it.group, depth, level)) } }
             ChoiceRow(stringResource(R.string.form_order), SessionOrder.entries, settings.order, { stringResource(nameOf(it)) }) { order ->
                 onChange { it.copy(order = order) }
             }
@@ -98,43 +115,11 @@ private fun SessionsForm(
             SwitchRow(stringResource(R.string.form_needs_input_first), settings.needsInputFirst) { isOn ->
                 onChange { it.copy(needsInputFirst = isOn) }
             }
-            val inAll = LocalSymbolLook.current
-            SymbolRow(R.string.form_state_as, R.string.form_as_circle, inAll.state, settings.symbols.state) { choice ->
-                onChange { it.copy(symbols = it.symbols.copy(state = choice)) }
-            }
-            SymbolRow(R.string.form_status_as, R.string.form_as_square, inAll.status, settings.symbols.status) { choice ->
-                onChange { it.copy(symbols = it.symbols.copy(status = choice)) }
-            }
-            SwitchRow(stringResource(R.string.form_tasks), settings.tasks) { isOn -> onChange { it.copy(tasks = isOn) } }
-            SwitchRow(stringResource(R.string.form_summaries), settings.summaries) { isOn -> onChange { it.copy(summaries = isOn) } }
-            SwitchRow(stringResource(R.string.form_repositories), settings.repositories) { isOn -> onChange { it.copy(repositories = isOn) } }
-            SwitchRow(stringResource(R.string.form_pulls), settings.pulls) { isOn -> onChange { it.copy(pulls = isOn) } }
-            SwitchRow(stringResource(R.string.form_context), settings.context) { isOn -> onChange { it.copy(context = isOn) } }
-            SwitchRow(stringResource(R.string.form_times), settings.times) { isOn -> onChange { it.copy(times = isOn) } }
+            LayoutChoice(settings.layout) { id -> onChange { it.copy(layout = id) } }
         }
     }
     FormTabs(filters + view, Modifier.weight(1f))
     WhatShows(state, settings)
-}
-
-/** As in the whole app, as a label, or as a symbol. */
-@Composable
-private fun SymbolRow(
-    @StringRes title: Int,
-    @StringRes symbol: Int,
-    isSymbolInAll: Boolean,
-    chosen: Boolean?,
-    onChoose: (Boolean?) -> Unit,
-) {
-    @Composable
-    fun nameOf(isSymbol: Boolean) = stringResource(if (isSymbol) symbol else R.string.form_as_label)
-    ChoiceRow(
-        stringResource(title),
-        listOf(null, false, true),
-        chosen,
-        { if (it == null) stringResource(R.string.form_as_in_app, nameOf(isSymbolInAll)) else nameOf(it) },
-        onChoose = onChoose,
-    )
 }
 
 /** What came of it, while the list itself is behind the form. */
@@ -142,7 +127,7 @@ private fun SymbolRow(
 private fun WhatShows(state: BoardState, settings: SessionListSettings) {
     val now = momentOf(state)
     val count = remember(state.data, settings, now) {
-        sessionListOf(state.sessionsFor(settings), state.data.categories, settings.copy(group = emptyList()), now).count
+        sessionListOf(state.sessionsFor(settings), state.data.categories, settings.copy(group = emptyList()), now, attention = state.data.attention).count
     }
     Surface(color = MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
         Text(
@@ -155,11 +140,11 @@ private fun WhatShows(state: BoardState, settings: SessionListSettings) {
 
 /** A row for each level, and one more for the next. */
 @Composable
-private fun GroupLevels(group: List<GroupLevel>, onChoose: (depth: Int, GroupLevel?) -> Unit) {
-    for (depth in 0..minOf(group.size, GroupLevel.entries.lastIndex)) {
+private fun GroupLevels(group: List<GroupLevel>, hasAttention: Boolean, onChoose: (depth: Int, GroupLevel?) -> Unit) {
+    for (depth in 0..minOf(group.size, levelsAt(group, 0, hasAttention).lastIndex)) {
         ChoiceRow(
             if (depth == 0) stringResource(R.string.form_group) else stringResource(R.string.form_group_level, depth + 1),
-            listOf<GroupLevel?>(null) + levelsAt(group, depth),
+            listOf<GroupLevel?>(null) + levelsAt(group, depth, hasAttention),
             group.getOrNull(depth),
             { level ->
                 when {
@@ -181,6 +166,7 @@ private fun nameOf(level: GroupLevel): Int = when (level) {
     GroupLevel.Account -> R.string.field_account
     GroupLevel.Status -> R.string.field_status
     GroupLevel.State -> R.string.field_state
+    GroupLevel.Attention -> R.string.field_attention
     GroupLevel.Agent -> R.string.field_agent
 }
 

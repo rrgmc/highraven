@@ -37,7 +37,7 @@ You can also make layouts of your own, in **View > Session Layouts…**. Each pa
 
 ![The settings of a session layout, with the choices above and a preview of four sessions below](docs/images/layout-settings.png)
 
-Session layouts come with the next release, after 1.4.0. Every session list can have a different layout. A question that waits for you, and the reason why a session failed, show in all of them.
+Every session list can have a different layout. A question that waits for you, and the reason why a session failed, show in all of them.
 
 ## Screenshots
 
@@ -99,7 +99,7 @@ The [changelog](CHANGELOG.md) says what each release brought. Found a problem, o
 
 ## License
 
-[GPLv3](LICENSE).
+The source code is under the [MIT License](LICENSE). One of the programs, `highraven-collector`, is linked with Qt HTTP Server, which is under the GPLv3. So that program, as built, is [distributed under the GPLv3](licenses/highraven-collector.txt).
 
 ## Author
 

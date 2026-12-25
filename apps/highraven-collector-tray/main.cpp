@@ -1,4 +1,5 @@
 #include "dialogs/AppStyle.h"
+#include "platform/channel/SharedIcon.h"
 #include "platform/channel/TakeOver.h"
 #include "platform/core/Autostart.h"
 #include "platform/core/Console.h"
@@ -46,6 +47,7 @@ int main(int argc, char *argv[])
     // The one app: it starts this computer's collector, unless its role is Off. A headless
     // Watcher starts none, so it comes only with the lock (docs/one-app.md).
     std::unique_ptr<OwnCollector> collector;
+    std::unique_ptr<IconHost> host; // goes after the icon, and before Watcher
     std::unique_ptr<Tray> tray;
     if (started == InstanceLock::Result::Taken) {
         OwnCollector::Options own;
@@ -57,8 +59,11 @@ int main(int argc, char *argv[])
         };
         collector = std::make_unique<OwnCollector>(paths, std::move(own));
         watcher.takeOldSignIn(); // after the first start, which looks at the entry too
-        tray = std::make_unique<Tray>(watcherTray(watcher, paths, collector.get()), systemTray(),
-                                      Tray::Timing());
+        // The UI of this computer puts its menu into this icon, and shows none itself.
+        host = std::make_unique<IconHost>(watcher.channel());
+        Tray::Program icon = watcherTray(watcher, paths, collector.get());
+        icon.host = host.get();
+        tray = std::make_unique<Tray>(std::move(icon), systemTray(), Tray::Timing());
         // On Windows nothing else tells the collector of a sign-out. On macOS a quit comes this
         // way too, so it asks nothing here.
         QObject::connect(&application, &QGuiApplication::commitDataRequest, collector.get(),

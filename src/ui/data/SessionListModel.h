@@ -3,6 +3,7 @@
 #include "ui/data/CollectorData.h"
 #include "ui/data/PanelSettings.h"
 #include "ui/data/RowModel.h"
+#include "ui/data/SessionLook.h"
 
 #include <array>
 #include <optional>
@@ -16,6 +17,7 @@ struct SessionField {
     GroupLevel level = GroupLevel::Project;
     QString text;         // of an agent, its name in the protocol
     QString version = {}; // of an agent
+    bool isIcon = false;  // it shows without its name
 
     bool operator==(const SessionField &) const = default;
 };
@@ -39,7 +41,9 @@ struct SessionRow {
     QString value; // what the level has for its sessions: "example/shop", "needs_input", …
     QString label;
     QString colour; // of a category
-    QString path;   // of the groups down to it; stays the same from one start to the next
+    // Of a group of a level: its icon, which this version may not know.
+    std::optional<QString> icon;
+    QString path; // of the groups down to it; stays the same from one start to the next
     int count = 0;
     int needsInput = 0;
     int stuck = 0;
@@ -48,18 +52,14 @@ struct SessionRow {
 
     // Of a session.
     SessionPointer session;
-    bool isLatest = false;            // the last active one of its group, where the list shows that
-    std::vector<SessionField> fields; // in the order of kPillLevels
+    bool isLatest = false;            // the last active one of its group, unless its place says it
+    std::vector<SessionField> fields; // those that show, in the order of kPillLevels
     bool showsCategory = true;
-    bool showsTasks = true;
-    bool showsSummary = true;
-    bool showsRepositories = true;
-    bool showsPulls = true;
-    bool showsContext = true;
-    bool showsTimes = true;
 
     // The category of the group that it is in, or is: what a session dropped here gets.
     std::optional<qint64> category;
+
+    bool showsCategoryBadge() const { return showsCategory && session->session.category.id != 0; }
 
     bool operator==(const SessionRow &) const = default;
 };
@@ -69,24 +69,53 @@ struct SessionRows {
     std::vector<SessionRow> rows;
     int sessionCount = 0;
     int needsInputCount = 0;
+    std::vector<GroupLevel> differing; // the kPillLevels in which these sessions are not all alike
 };
 
 // The rule of the session list, for every app: which of the sessions show at `now`, in which groups
 // and in which order. The phone apps have their own version of it, and tests/cases/view.json
 // compares them.
 SessionRows rowsOf(const QHash<QString, SessionPointer> &sessions, const Categories &categories,
-                   const SessionListSettings &settings, const SessionSearch &search, Time now);
+                   const SessionListSettings &settings, const SessionSearch &search, Time now,
+                   const SessionFilter &outer = {}, // what is around the panel
+                   const AttentionChoices &attention = {});
+
+// Leaves the fields that the look shows, once rowsOf() has made the rows.
+void takeFields(SessionRows &built, const SessionLook &look);
+
+// The rows of a session list, and what their drawing goes by, wherever the sessions are from.
+class SessionRowModel : public RowModelOf<SessionRow>
+{
+    Q_OBJECT
+
+public:
+    using RowModelOf<SessionRow>::RowModelOf;
+
+    const SessionListSettings &settings() const { return m_settings; }
+    // How its sessions look: its layout, with what the whole program folds left out.
+    const SessionLook &look() const { return m_look; }
+
+    QVariant data(const QModelIndex &index, int role = Qt::DisplayRole) const override;
+
+signals:
+    // The rows can have another height now.
+    void lookChanged();
+
+protected:
+    SessionListSettings m_settings;
+    SessionLook m_look;
+    AttentionChoices m_attention; // what the collector of these sessions has
+};
 
 // The sessions of a panel: filtered, grouped and ordered from the one copy that all panels share.
 // The groups are rows too, and what is in a collapsed one is left out.
-class SessionListModel : public RowModelOf<SessionRow>
+class SessionListModel : public SessionRowModel
 {
     Q_OBJECT
 
 public:
     explicit SessionListModel(CollectorData &data, QObject *parent = nullptr);
 
-    const SessionListSettings &settings() const { return m_settings; }
     void setSettings(const SessionListSettings &settings);
     // Narrows the list on top of the settings' own filter, and is no part of them.
     void setOuterFilter(const SessionFilter &filter);
@@ -106,7 +135,6 @@ public:
     int sessionCount() const { return m_sessionCount; } // also in collapsed groups
     int needsInputCount() const { return m_needsInputCount; }
 
-    QVariant data(const QModelIndex &index, int role = Qt::DisplayRole) const override;
     Qt::ItemFlags flags(const QModelIndex &index) const override;
 
     // Sessions are dragged to the group of another category.
@@ -123,12 +151,12 @@ signals:
 
 private:
     void refresh();
-    SessionListSettings settingsNow() const; // with what is around the panel
+    void refreshLook();
+    bool takeLook(); // false when it is as before
     std::vector<SessionRow> build();
     std::optional<qint64> categoryToDrop(int row, const QModelIndex &parent) const;
 
     CollectorData &m_data;
-    SessionListSettings m_settings;
     SessionFilter m_outerFilter;
     std::shared_ptr<void> m_archived;
     int m_sessionCount = 0;

@@ -38,6 +38,8 @@ namespace
 
 constexpr int kPageSize = 100;
 constexpr int kMaxPageSize = 1000;
+// Of the notices that one request says were handled.
+constexpr int kMaxHandled = 200;
 // Longer than that nobody has used a machine anyway, and it is far from what a clock can count.
 constexpr std::chrono::milliseconds kLongestIdle = std::chrono::hours(10 * 365 * 24);
 // Far more than a machine's queue sends at once.
@@ -544,6 +546,8 @@ HttpResponse Api::route(const HttpRequest &request, const Access &access)
                                            {"newest"_L1, m_board.newestNoticeId()}});
                           }}});
     }
+    if (path == "/notices/handled"_L1)
+        return byMethod(request, {{"POST", [&] { return handleNotices(request); }}});
     if (isOfANotice)
         return noticeRoute(request, access);
     if (path == "/activity"_L1) {
@@ -575,12 +579,18 @@ HttpResponse Api::route(const HttpRequest &request, const Access &access)
     }
     if (path.startsWith("/sessions/"_L1))
         return sessionRoute(request);
+    if (path == "/attention"_L1) {
+        return byMethod(
+            request, {{"GET", [&] { return json(m_board.attentionTable().choices().toJson()); }}});
+    }
     if (path == "/categories"_L1 || path.startsWith("/categories/"_L1))
         return categoryRoute(request);
     if (path == "/accounts"_L1 || path.startsWith("/accounts/"_L1))
         return accountRoute(request);
     if (path == "/looks"_L1)
         return looksRoute(request);
+    if (path == "/usage"_L1)
+        return usageRoute(request, access);
     if (path.startsWith("/projects/"_L1))
         return projectRoute(request);
     if (path == "/machines"_L1 || path.startsWith("/machines/"_L1))
@@ -716,6 +726,9 @@ HttpResponse Api::noticeRoute(const HttpRequest &request, const Access &access)
                            throw RequestError(RequestError::Kind::NotFound,
                                               u"there is no such notice"_s);
                        }
+                       // Somebody has dealt with it on another device meanwhile.
+                       if (m_board.isNoticeHandled(id))
+                           return json({{"show"_L1, false}});
                        // The setting has changed since the machine got it.
                        if (!notice->mustClaim)
                            return json({{"show"_L1, !claim.shown}});
@@ -725,6 +738,34 @@ HttpResponse Api::noticeRoute(const HttpRequest &request, const Access &access)
                            return json({{"wait_ms"_L1, qint64(verdict.wait->count())}});
                        return json({{"show"_L1, verdict.show}});
                    }}});
+}
+
+// The user has dealt with some notices on the device that asks, or with a session. One that is not
+// there any more is no error: the device cannot know.
+HttpResponse Api::handleNotices(const HttpRequest &request)
+{
+    const QJsonObject body = bodyOf(request);
+    const QJsonValue notices = body.value("notices"_L1);
+    const QJsonValue session = body.value("session"_L1);
+    if (notices.isUndefined() == session.isUndefined())
+        refuse(u"the body has not one of \"notices\" and \"session\""_s);
+    if (session.isUndefined()) {
+        const QJsonArray sent = notices.toArray();
+        if (!notices.isArray() || sent.size() > kMaxHandled)
+            refuse(u"\"notices\" is not a list of at most %1"_s.arg(kMaxHandled));
+        QList<qint64> ids;
+        for (const QJsonValue &id : sent) {
+            if (id.toInteger() <= 0)
+                refuse(u"\"notices\" has something that is no ID"_s);
+            ids.append(id.toInteger());
+        }
+        m_board.handleNotices(ids);
+    } else {
+        if (session.toString().isEmpty())
+            refuse(u"\"session\" is not the ID of a session"_s);
+        m_board.handleNoticesOf(session.toString());
+    }
+    return nothing();
 }
 
 HttpResponse Api::openStream(const HttpRequest &request, const Access &access)
@@ -786,6 +827,41 @@ HttpResponse Api::sessionRoute(const HttpRequest &request)
                                        return nothing();
                                    }}});
     }
+    if (const auto id = between(request.path, kSessions, "/aside"_L1)) {
+        return byMethod(request, {{"PUT", [&] {
+                                       // null takes it back.
+                                       const QJsonValue wait = bodyOf(request).value("wait"_L1);
+                                       if (!wait.isNull() && wait.toString().isEmpty())
+                                           refuse(u"\"wait\" is not what a session waits for"_s);
+                                       m_board.setAside(*id, wait.toString());
+                                       return nothing();
+                                   }}});
+    }
+    if (const auto id = between(request.path, kSessions, "/attention"_L1)) {
+        return byMethod(request, {{"PUT", [&] {
+                                       const QJsonObject body = bodyOf(request);
+                                       const auto level = textIn(body, "level"_L1);
+                                       if (!level)
+                                           refuse(u"\"level\" is missing"_s);
+                                       m_board.setAttention(*id, *level, textIn(body, "note"_L1));
+                                       return nothing();
+                                   }}});
+    }
+    if (const auto id = between(request.path, kSessions, "/switches"_L1)) {
+        return byMethod(request,
+                        {{"PUT", [&] {
+                              const QJsonObject body = bodyOf(request);
+                              QMap<QString, bool> switches;
+                              for (auto it = body.begin(); it != body.end(); ++it) {
+                                  if (!it.value().isBool()) {
+                                      refuse(u"\"%1\" is not true or false"_s.arg(it.key()));
+                                  }
+                                  switches.insert(it.key(), it.value().toBool());
+                              }
+                              m_board.setSwitches(*id, switches);
+                              return nothing();
+                          }}});
+    }
     if (const auto id = between(request.path, kSessions, "/category"_L1)) {
         return byMethod(request, {{"PUT", [&] {
                                        // null follows the project again, 0 is Uncategorized.
@@ -822,8 +898,17 @@ HttpResponse Api::marksRoute(const HttpRequest &request, const Access &access)
               const qint64 since = isNumber ? 0 : text.toLongLong(&isNumber);
               if (!isNumber || since < 0)
                   refuse(u"\"since\" is not the number of a change"_s);
-              const Board::MarksPage page = m_board.marksAfter(since, machine);
-              return json({{"marks"_L1, toJsonArray(page.marks)}, {"newest"_L1, page.newest}});
+              // A secondary that does not say which kinds it takes refuses those that it does not
+              // know, and with them all the others.
+              const QString kinds = parameter(request, u"kinds"_s);
+              const Board::MarksPage page =
+                  m_board.marksAfter(since, machine,
+                                     kinds.isEmpty() ? SessionMark::firstKinds()
+                                                     : SessionMark::kindsOf(kinds.split(u',')));
+              return json({{"marks"_L1, toJsonArray(page.marks)},
+                           {"newest"_L1, page.newest},
+                           {"kinds"_L1, QJsonArray::fromStringList(
+                                            SessionMark::namesOf(SessionMark::allKinds()))}});
           }},
          {"POST", [&] {
               const QJsonValue value = bodyOf(request).value("marks"_L1);
@@ -917,6 +1002,33 @@ HttpResponse Api::looksRoute(const HttpRequest &request)
                           m_board.setLook(*chosen);
                           return nothing();
                       }}});
+}
+
+// docs/protocol.md, "Account usage".
+HttpResponse Api::usageRoute(const HttpRequest &request, const Access &access)
+{
+    return byMethod(
+        request,
+        {{"GET", [&] { return json({{"usage"_L1, toJsonArray(m_board.usage().current())}}); }},
+         {"POST", [&] {
+              const QJsonValue value = bodyOf(request).value("readings"_L1);
+              const QJsonArray sent = value.toArray();
+              if (!value.isArray() || sent.size() > UsageReading::kMostInRequest) {
+                  refuse(u"\"readings\" is not a list of at most %1"_s.arg(
+                      UsageReading::kMostInRequest));
+              }
+              QList<UsageReading> readings;
+              for (const auto &one : sent) {
+                  QString error;
+                  const auto reading = UsageReading::checked(one.toObject(), error);
+                  if (!reading)
+                      refuse(error);
+                  readings.append(*reading);
+              }
+              m_board.usage().take(readings, access.machine,
+                                   senderOf(access, m_machines.list()).name);
+              return nothing();
+          }}});
 }
 
 HttpResponse Api::projectRoute(const HttpRequest &request)

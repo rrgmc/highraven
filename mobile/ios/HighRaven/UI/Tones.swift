@@ -82,17 +82,22 @@ extension Tone {
             case .merged: .merged
             case .waiting: .elsewhere
             case .working: .busy
-            case .idle, .ended, .unknown: .neutral
+            // One that is set aside is not to stand out.
+            case .setAside, .idle, .ended, .unknown: .neutral
             }
     }
 
     /// Of its status, or of its state where the status has several.
     init(_ session: Session) {
         switch session.status.kind {
+        // What does not count is not to stand out.
+        case .needsYou where session.isLeftOut: self = .neutral
         case .needsYou, .working: self.init(session.state)
         default: self.init(session.status.kind)
         }
     }
+
+    init(_ problem: PullStatus.Problem) { self = problem == .changesRequested ? .attention : .bad }
 
     init(_ pull: PullStatus) {
         if pull.isOpen {
@@ -130,14 +135,33 @@ extension Tone {
     }
 }
 
+extension RowGround {
+    /// Faint enough for the text and the badges on it, and see-through. The last active one has the
+    /// desktop's cyan (`kLatest` in src/ui/rows/SessionDelegate.cpp), as much of it as `strength` says.
+    func fill(_ strength: Double = 1) -> some View {
+        let share = isLatest ? strength : 0
+        return ZStack {
+            if isStriped { Self.stripeColour.opacity(1 - share) }
+            if isLatest { Self.latestColour.opacity(share) }
+        }
+    }
+
+    private static let stripeColour = Color(light: 0x000000, 0.04, dark: 0xFFFFFF, 0.06)
+    private static let latestColour = Color(light: 0x06B6D4, 0.06, dark: 0x06B6D4, 0.09)
+}
+
 extension Color {
     init(_ rgb: RGB) {
         self.init(.sRGB, red: rgb.red, green: rgb.green, blue: rgb.blue)
     }
 
     /// 0xRRGGBB, for each look of the system.
-    init(light: Int, dark: Int) {
-        let (light, dark) = (UIColor(Color(RGB(light))), UIColor(Color(RGB(dark))))
+    init(light: Int, dark: Int) { self.init(light: light, 1, dark: dark, 1) }
+
+    /// Each with how much of it covers what is behind.
+    init(light: Int, _ lightShare: Double, dark: Int, _ darkShare: Double) {
+        let light = UIColor(Color(RGB(light)).opacity(lightShare))
+        let dark = UIColor(Color(RGB(dark)).opacity(darkShare))
         self.init(uiColor: UIColor { $0.userInterfaceStyle == .dark ? dark : light })
     }
 }

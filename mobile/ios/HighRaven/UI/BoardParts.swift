@@ -14,6 +14,8 @@ final class BoardParts {
     let views: ViewList
     /// Every change of my views goes through it.
     let viewDesk: ViewDesk
+    /// How the sessions look in the views.
+    let layouts: LayoutDesk
     let settings: AppSettings
     /// What the views of the activity and of the notifications show.
     let feeds: FeedDesks
@@ -21,30 +23,42 @@ final class BoardParts {
     let links: Links
     /// Says something once.
     let say: (String) -> Void
+    /// Told of each session that the user opens, also when its details were open already.
+    private let opened: (SessionTarget) -> Void
 
     init(
-        board: any SessionBoard, views: ViewList, settings: AppSettings, look: BoardLook = BoardLook(),
-        say: @escaping (String) -> Void = { _ in }
+        board: any SessionBoard, views: ViewList, layouts: LayoutList, settings: AppSettings,
+        look: BoardLook = BoardLook(),
+        say: @escaping (String) -> Void = { _ in }, opened: @escaping (SessionTarget) -> Void = { _ in }
     ) {
         self.board = board
         self.views = views
         self.settings = settings
         self.look = look
         self.say = say
+        self.opened = opened
         feeds = FeedDesks(board)
         hours = HoursDesks(board)
         let desk = SessionDesk(board)
         self.desk = desk
         marks = SessionMarks(board) { desk.tryAgain() }
         menu = MenuDesk(board, details: desk)
-        viewDesk = ViewDesk(views, look: look) {
+        let viewDesk = ViewDesk(views, look: look) {
             say("The change to your views could not be stored on this device. It lasts until the app ends.")
         }
+        self.viewDesk = viewDesk
+        self.layouts = LayoutDesk(layouts, views: views, notStored: viewDesk.sayNotStored)
         links = Links(say: say)
     }
 
     /// The details of a session, over the list or beside it.
     func open(_ target: SessionTarget) {
+        opened(target)
+        show(target)
+    }
+
+    /// The same by the app's own wish, as when it comes back to where one was.
+    func show(_ target: SessionTarget) {
         // A tap on a notice comes also while a page is open.
         closePages()
         if desk.open?.target == target { return }
@@ -70,25 +84,25 @@ final class BoardParts {
         look.showsBoardSettings = false
     }
 
-    func change(symbols: SymbolLook) { sayUnless(isStored: settings.change(symbols: symbols)) }
-
     /// Each change starts from what is stored by then.
     func changeBoard(_ how: (inout BoardChoice) -> Void) {
         var board = settings.board
         how(&board)
-        if board != settings.board { sayUnless(isStored: settings.change(board: board)) }
+        if board != settings.board && !settings.change(board: board) { sayNotStored() }
     }
 
-    private func sayUnless(isStored: Bool) {
-        if !isStored { say("The change could not be stored on this device. It lasts until the app ends.") }
+    func setDetailsBeside(_ isBeside: Bool) {
+        if !settings.change(hasDetailsBeside: isBeside) { sayNotStored() }
+    }
+
+    private func sayNotStored() {
+        say("The change could not be stored on this device. It lasts until the app ends.")
     }
 }
 
 extension EnvironmentValues {
     /// Nil only in a view that is looked at alone.
     @Entry var parts: BoardParts?
-    /// How the lists of sessions show the state and the status, where a view does not say it.
-    @Entry var symbolLook = SymbolLook()
 }
 
 /// Opens a link of another computer, once it was looked at.

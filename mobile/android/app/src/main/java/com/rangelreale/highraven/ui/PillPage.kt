@@ -67,7 +67,7 @@ import kotlinx.coroutines.withContext
 /** Whose look is changed: that of the machine "laptop". */
 internal data class PillOwner(val field: Field, val name: String) : Serializable
 
-/** Gives one project, machine or account another icon, and a short text or none (docs/pills.md). */
+/** Gives one project, account, agent or machine another icon, and a short text or none (docs/pills.md). */
 @Composable
 internal fun PillPage(owner: PillOwner, board: BoardState, onSave: suspend (ChosenLook) -> LookAnswer, onBack: () -> Unit) {
     val before = remember(owner) { board.data.looks?.of(owner.field.wire, owner.name) ?: PillLook() }
@@ -105,7 +105,7 @@ internal fun PillPage(owner: PillOwner, board: BoardState, onSave: suspend (Chos
         stringResource(R.string.pill_title),
         onBack,
         actions = { TextButton(::save, enabled = canSave) { Text(stringResource(R.string.pill_save)) } },
-        subject = stringResource(owner.field.spoken, owner.name),
+        subject = owner.field.spoken(owner.name),
     ) { modifier ->
         Reading(modifier) {
             val trouble = when {
@@ -125,7 +125,7 @@ internal fun PillPage(owner: PillOwner, board: BoardState, onSave: suspend (Chos
                 if (isSaving) CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp)
             }
             SmallText(stringResource(R.string.pill_scope, name), maxLines = Int.MAX_VALUE)
-            IconChoice(owner.field, icon, onChoose = { isChoosing = true }, onOwn = { icon = "" })
+            IconChoice(owner, icon, onChoose = { isChoosing = true }, onOwn = { icon = "" })
             Column {
                 Text(stringResource(R.string.pill_shows), Modifier.semantics { heading() }, style = MaterialTheme.typography.titleSmall)
                 Column(Modifier.selectableGroup()) {
@@ -156,7 +156,7 @@ private fun textOf(failure: LookAnswer): Int = when (failure) {
 }
 
 @Composable
-private fun IconChoice(field: Field, icon: String, onChoose: () -> Unit, onOwn: () -> Unit) = Column {
+private fun IconChoice(owner: PillOwner, icon: String, onChoose: () -> Unit, onOwn: () -> Unit) = Column {
     val chosen = iconLibrary(icon.isNotEmpty())?.find(icon)
     Row(
         Modifier
@@ -171,7 +171,7 @@ private fun IconChoice(field: Field, icon: String, onChoose: () -> Unit, onOwn: 
         if (chosen != null) {
             PillIcon(chosen, colourOf(chosen, ink, MaterialTheme.colorScheme.surface), Modifier.size(24.dp))
         } else {
-            Icon(painterResource(field.icon), contentDescription = null, Modifier.size(24.dp), tint = ink)
+            Icon(painterResource(owner.field.iconOf(owner.name)), contentDescription = null, Modifier.size(24.dp), tint = ink)
         }
         Column {
             Text(stringResource(R.string.pill_icon), style = MaterialTheme.typography.bodyLarge)

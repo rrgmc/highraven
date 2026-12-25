@@ -30,20 +30,45 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.rangelreale.highraven.R
+import com.rangelreale.highraven.meaning.GroupLevel
 import com.rangelreale.highraven.meaning.PillLook
 import com.rangelreale.highraven.meaning.PillLooks
+import com.rangelreale.highraven.meaning.Texts
 
 /** What a session belongs to, in the desktop's colours (`rowcolours` in src/ui/rows/RowDrawing.h). */
 internal enum class Field(
     /** What the collector calls it. */
     val wire: String,
     val colour: Color,
-    @param:DrawableRes val icon: Int,
-    @param:StringRes val spoken: Int,
+    @param:DrawableRes private val icon: Int,
+    @param:StringRes private val spoken: Int,
 ) {
     Project("project", Color(0xFF3B82F6), R.drawable.ic_project, R.string.project_spoken),
     Machine("machine", Color(0xFF14A092), R.drawable.ic_machine, R.string.machine_spoken),
     Account("account", Color(0xFFA855F7), R.drawable.ic_account, R.string.account_spoken),
+    Agent("agent", Color(0xFF64748B), R.drawable.ic_agent, R.string.agent_spoken),
+    ;
+
+    /** Its own one, for what has no other. Each agent that the desktop has a drawing for has it here too. */
+    @DrawableRes
+    fun iconOf(name: String): Int = if (this != Agent) icon else when (name) {
+        "claude" -> R.drawable.ic_agent_claude
+        "codex" -> R.drawable.ic_agent_codex
+        "gemini" -> R.drawable.ic_agent_gemini
+        "antigravity" -> R.drawable.ic_agent_antigravity
+        "cursor" -> R.drawable.ic_agent_cursor
+        "grok" -> R.drawable.ic_agent_grok
+        else -> icon
+    }
+
+    /** "Project: example/shop" */
+    @Composable
+    fun spoken(name: String): String = stringResource(spoken, if (this == Agent) Texts.agent(name) else name)
+
+    companion object {
+        /** Null for a level that has no pill. */
+        fun of(level: GroupLevel): Field? = entries.find { it.wire == level.wire }
+    }
 }
 
 /** How the pills below look, as the shown collector has it (docs/pills.md). */
@@ -51,15 +76,20 @@ internal val LocalPillLooks = compositionLocalOf { PillLooks() }
 
 /**
  * Quieter than a badge: it names something, and says nothing of how it goes. Nothing for an empty
- * [text]. TalkBack says the full name, whatever the [look] shows.
+ * [text]. With [isIcon] it has no name, whatever the [look] shows. TalkBack says the full one always.
  */
 @Composable
-internal fun FieldPill(field: Field, text: String, look: PillLook = LocalPillLooks.current.of(field.wire, text)) {
+internal fun FieldPill(
+    field: Field,
+    text: String,
+    look: PillLook = LocalPillLooks.current.of(field.wire, text),
+    isIcon: Boolean = false,
+) {
     if (text.isEmpty()) return
     val isDark = isSystemInDarkTheme()
     val ink = MaterialTheme.colorScheme.onSurface
-    val spoken = stringResource(field.spoken, text)
-    val label = look.labelFor(text)
+    val spoken = field.spoken(text)
+    val label = if (isIcon) "" else look.labelFor(text)
     val fill = field.colour.copy(alpha = if (isDark) 0.16f else 0.08f)
     val shape = Modifier
         .background(fill, CircleShape)
@@ -78,7 +108,7 @@ internal fun FieldPill(field: Field, text: String, look: PillLook = LocalPillLoo
         if (chosen != null) {
             PillIcon(chosen, colourOf(chosen, tint, fill.compositeOver(MaterialTheme.colorScheme.surface)), size)
         } else {
-            Icon(painterResource(field.icon), contentDescription = null, size, tint = tint)
+            Icon(painterResource(field.iconOf(text)), contentDescription = null, size, tint = tint)
         }
         // Without a name it is as high as the others.
         Text(

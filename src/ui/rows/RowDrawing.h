@@ -12,6 +12,7 @@
 #include <QString>
 #include <QUrl>
 
+#include <chrono>
 #include <utility>
 #include <vector>
 
@@ -91,7 +92,7 @@ struct RowPart {
         Segments, // a bar made of `segments`, by their sizes
         Question, // the mark before one
         Failure,  // the mark before why a turn failed
-        Busy      // a ring that turns: it is at work (BusyMotion.h)
+        Busy      // a dot that fades down and up: it is at work (BusyMotion.h)
     };
 
     Kind kind = Kind::Text;
@@ -107,7 +108,7 @@ struct RowPart {
     bool isOutline = false; // a badge or a dot that is only a whole outline: it does not count yet
                             // (a dot that is a guess too has a broken one)
     bool isRight = false;   // the text ends at the right edge
-    bool isBusy = false;    // a badge with such a ring before its text
+    bool isBusy = false;    // a badge with such a dot before its text
     qreal share = 0;
     std::vector<std::pair<QColor, int>> segments;
     QString toolTip;
@@ -122,6 +123,8 @@ struct RowDrawing {
     bool isFaded = false;   // it is over
     bool isHeading = false; // of a group, a day or an hour
     bool hasLine = true;    // under it
+    // How long it looks like this, when it changes with time alone; 0 for until something happens.
+    std::chrono::milliseconds lasts{0};
 
     const RowPart *partAt(const QPoint &position) const; // relative to the row
 };

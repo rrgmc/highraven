@@ -8,15 +8,34 @@ public struct AskedChange: Hashable, Sendable {
     public var sessionId: String
     public var title: String
     public var change: SessionChange
+    /// What takes it back. Only for what can take the session out of the view, as by accident.
+    public var undo: SessionChange?
 
     public init(
-        collector: Fingerprint, collectorName: String, sessionId: String, title: String, change: SessionChange
+        collector: Fingerprint, collectorName: String, sessionId: String, title: String, change: SessionChange,
+        undo: SessionChange? = nil
     ) {
         self.collector = collector
         self.collectorName = collectorName
         self.sessionId = sessionId
         self.title = title
         self.change = change
+        self.undo = undo
+    }
+}
+
+extension SessionChange {
+    /// What takes it back from `session`, which it is made of.
+    fileprivate func undo(of session: Session, _ choices: AttentionChoices) -> SessionChange? {
+        switch self {
+        case .archive(true): return .archive(false)
+        case .setAside(.some): return .setAside(nil)
+        // Another level would begin anew, so it would not be as before.
+        case .setLevel(let level, _):
+            guard session.attention == nil, let usual = choices.level(""), usual.id != level else { return nil }
+            return .setLevel(usual.id)
+        default: return nil
+        }
     }
 }
 
@@ -27,12 +46,10 @@ public struct ChangeResult: Hashable, Sendable, Identifiable {
     public let asked: AskedChange
     public let answer: ChangeAnswer
 
-    /// What takes it back. Only for the archive, which is quickly done by accident.
-    public var undo: SessionChange? {
-        answer == .done && asked.change == .archive(true) ? .archive(false) : nil
-    }
+    /// What takes it back, once it was made.
+    public var undo: SessionChange? { answer == .done ? asked.undo : nil }
 
-    /// Whether it can be offered: only on the collector where the session was archived.
+    /// Whether it can be offered: only on the collector where the session was changed.
     public func canUndo(on board: BoardState) -> Bool {
         undo != nil && board.collector?.fingerprint == asked.collector
     }
@@ -49,8 +66,8 @@ public struct MarksState: Hashable, Sendable {
     }
 }
 
-/// Archives sessions and sets their categories. It changes nothing by itself: the board does when the
-/// collector says so. Nothing is tried again or kept for later.
+/// Archives sessions, sets them aside, and sets their categories, levels and switches. It changes nothing by itself: the board
+/// does when the collector says so. Nothing is tried again or kept for later.
 @MainActor
 @Observable
 public final class SessionMarks {
@@ -81,17 +98,18 @@ public final class SessionMarks {
 
     /// Without a connection it says so at once.
     public func change(_ session: Session, _ change: SessionChange) {
-        guard let collector = board.state.collector else { return }
+        let state = board.state
+        guard let collector = state.collector else { return }
         start(
             AskedChange(
                 collector: collector.fingerprint, collectorName: collector.name, sessionId: session.id,
-                title: session.title, change: change))
+                title: session.title, change: change, undo: change.undo(of: session, state.data.attention)))
     }
 
     public func undo(_ result: ChangeResult) {
         guard let undo = result.undo else { return }
         var asked = result.asked
-        asked.change = undo
+        (asked.change, asked.undo) = (undo, nil)
         start(asked)
     }
 
@@ -131,6 +149,17 @@ extension AskedChange {
                 return true
             }
             return session.category.chosen == category
+        case .setAside(let wait):
+            return state.data.session(sessionId).map { $0.isSetAside == (wait != nil) } ?? true
+        case .setLevel(let level, let note):
+            guard let session = state.data.session(sessionId) else { return true }
+            // One with the default level says none.
+            let isDefault = state.data.attention.level("")?.id == level
+            return isDefault
+                ? session.attention == nil
+                : session.level == level && (note == nil || session.attention?.note == note)
+        case .setSwitch(let id, let isOn):
+            return state.data.session(sessionId).map { $0.switches.contains(id) == isOn } ?? true
         }
     }
 }

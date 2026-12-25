@@ -1,25 +1,28 @@
 #include "ui/rows/SessionDelegate.h"
 
 #include "ui/data/Texts.h"
+#include "ui/rows/BusyMotion.h"
+#include "ui/rows/SessionLines.h"
 #include "ui/rows/SessionParts.h"
 #include "ui/style/Colours.h"
 
 #include <algorithm>
+#include <chrono>
 #include <cstddef>
 
 namespace highraven
 {
 
 using namespace Qt::StringLiterals;
+using namespace std::chrono_literals;
+using sessionlines::kPadding;
 
 namespace
 {
 
-constexpr int kPadding = 4; // above and below the lines
 constexpr int kLeft = 11;
 constexpr int kRight = 10;
 constexpr int kIndent = 14;
-constexpr int kNarrow = 600;
 constexpr int kTiny = 280;        // the state is only a dot
 constexpr int kLeastOptions = 60; // for the answers after a question
 constexpr int kMeterWidth = 34;
@@ -29,53 +32,15 @@ constexpr int kStatusLetters = 26; // that the status keeps when the title is be
 
 // Under the session that was active last. No state has this colour.
 const QColor kLatest{0x06, 0xb6, 0xd4};
-
-bool hasQuestion(const Session &session)
-{
-    return (session.state == SessionState::NeedsInput || session.asksMeanwhile()) &&
-           session.needs && !SessionParts::askedLine(*session.needs).isEmpty();
-}
-
-// Its line of progress, unless the list hides it.
-std::optional<ShownProgress> progressOf(const SessionRow &row)
-{
-    return row.showsTasks ? row.session->session.shownProgress() : std::nullopt;
-}
-
-// What its list says it does now says more than what it had done.
-bool hasSummary(const SessionRow &row, const std::optional<ShownProgress> &progress)
-{
-    return row.showsSummary && !row.session->session.summary.isEmpty() &&
-           (!progress || progress->isReport);
-}
-
-SessionParts::Repos reposOf(const SessionRow &row)
-{
-    return row.showsPulls ? SessionParts::Repos::Active : SessionParts::Repos::Places;
-}
-
-// The lines of its repositories and branches, unless the list hides them.
-int repoLines(const SessionRow &row, Time now)
-{
-    return row.showsRepositories ? SessionParts::repoLines(row.session->session, reposOf(row), now)
-                                 : 0;
-}
-
-// Its pull requests are beside the title when they have no line to be in.
-bool hasPullsBeside(const SessionRow &row)
-{
-    return row.showsPulls && !row.showsRepositories;
-}
+// After its last activity it stays for this long, and then fades.
+constexpr std::chrono::milliseconds kHighlighted = 15s;
+constexpr std::chrono::milliseconds kFade = 2s;
+constexpr std::chrono::milliseconds kFadeStep = 80ms;
 
 // Under the title, so that the titles and what belongs to them are one block.
 int textLeft(const SessionRow &row)
 {
     return kLeft + row.depth * kIndent;
-}
-
-bool isContextHigh(const Session &session)
-{
-    return session.tokens && SessionParts::contextColour(*session.tokens) != rowcolours::neutral;
 }
 
 // The columns of the numbers, by their width: 0 for one that is left out.
@@ -107,15 +72,22 @@ struct NumberColumns {
 
 } // namespace
 
-SessionDelegate::SessionDelegate(const SessionListModel &model, const CollectorData &data,
+SessionDelegate::SessionDelegate(const SessionRowModel &model, const SessionContext &context,
                                  QObject *parent)
-    : RowDelegate(parent), m_model(model), m_data(data)
+    : RowDelegate(parent), m_model(model), m_context(context)
 {
     connect(&model, &RowModel::updated, this, [this] {
         m_widest.reset();
         m_stripes.clear();
+        m_lines.clear();
     });
-    connect(&data, &CollectorData::looksChanged, this, [this] { m_widest.reset(); });
+    // A view can ask for a height while the rows change.
+    const auto forgetLines = [this] { m_lines.clear(); };
+    connect(&model, &RowModel::aboutToUpdate, this, forgetLines);
+    connect(&model, &SessionRowModel::lookChanged, this, forgetLines);
+    connect(&context, &SessionContext::clockTicked, this, forgetLines);
+    connect(&context, &SessionContext::stateChanged, this, forgetLines);
+    connect(&context, &SessionContext::looksChanged, this, [this] { m_widest.reset(); });
 }
 
 const SessionDelegate::Widest &SessionDelegate::widest(const RowLine &line,
@@ -124,22 +96,17 @@ const SessionDelegate::Widest &SessionDelegate::widest(const RowLine &line,
     const QFont &font = style.font(Look::Small);
     if (!m_widest || m_widest->font != font) {
         const std::vector<SessionRow> &rows = m_model.rows();
-        m_widest = {font, FieldPills::columnsOf(line, rows, m_data.looks()),
+        m_widest = {font, FieldPills::columnsOf(line, rows, m_context.looks()),
                     std::ranges::any_of(rows, [](const SessionRow &row) {
-                        return row.session && isContextHigh(row.session->session);
+                        return row.session && SessionParts::isContextHigh(row.session->session);
                     })};
     }
     return *m_widest;
 }
 
-bool SessionDelegate::isTitleBelow() const
-{
-    return m_model.settings().titlesBelow.value_or(m_data.areTitlesBelow());
-}
-
 QColor SessionDelegate::tintOf(const SessionRow &row) const
 {
-    const GroupColours &colours = m_data.groupColours();
+    const GroupColours &colours = m_context.groupColours();
     if (const QString chosen = colours.chosen(row.level, row.value); !chosen.isEmpty())
         return QColor(chosen);
     const SessionListSettings &settings = m_model.settings();
@@ -158,6 +125,23 @@ QColor SessionDelegate::tintOf(const SessionRow &row) const
     default:
         return QColor(colours.given(row.level, row.value));
     }
+}
+
+SessionDelegate::Highlight SessionDelegate::highlightOf(const SessionRow &row) const
+{
+    if (!row.isLatest || !m_model.look().highlightsLatest)
+        return {};
+    if (!fadesHighlight())
+        return {1, 0ms};
+    const auto age = std::chrono::duration_cast<std::chrono::milliseconds>(
+        m_context.asOf() - row.session->session.lastEventAt);
+    const bool goesOn = m_context.isLive(); // else the time stands still
+    if (age < kHighlighted)
+        return {1, goesOn ? kHighlighted - age : 0ms};
+    if (age >= kHighlighted + kFade || !busymotion::isOn())
+        return {};
+    return {1 - qreal((age - kHighlighted).count()) / qreal(kFade.count()),
+            goesOn ? kFadeStep : 0ms};
 }
 
 bool SessionDelegate::isStriped(int row) const
@@ -179,13 +163,17 @@ int SessionDelegate::heightOf(const QModelIndex &index, int viewWidth, const Row
         return 0;
     if (row->isGroup)
         return style.lineHeight() + 2 * kPadding;
-    const Session &session = row->session->session;
-    const auto progress = progressOf(*row);
-    const int small =
-        (viewWidth < kNarrow || isTitleBelow() ? 1 : 0) + (hasQuestion(session) ? 1 : 0) +
-        (SessionParts::failureLine(session, m_data.asOf()).isEmpty() ? 0 : 1) + (progress ? 1 : 0) +
-        (hasSummary(*row, progress) ? 1 : 0) + repoLines(*row, m_data.asOf());
-    return 2 * kPadding + style.lineHeight() + small * style.smallLineHeight();
+    return sessionlines::heightOf(linesOf(*row, viewWidth < kWideFrom), m_model.look(), style);
+}
+
+const std::vector<SessionLine> &SessionDelegate::linesOf(const SessionRow &row, bool isNarrow) const
+{
+    Lines &known = m_lines[row.key];
+    if (known.session != row.session || known.isNarrow != isNarrow) {
+        known = {row.session, isNarrow,
+                 sessionlines::linesOf(row, m_model.look(), isNarrow, m_context.asOf())};
+    }
+    return known.lines;
 }
 
 RowDrawing SessionDelegate::arrange(const QModelIndex &index, int width, int viewWidth,
@@ -195,7 +183,6 @@ RowDrawing SessionDelegate::arrange(const QModelIndex &index, int width, int vie
     const SessionRow *row = m_model.at(index);
     if (!row)
         return drawing;
-    drawing.height = heightOf(index, viewWidth, style);
     const QColor base = style.palette().color(QPalette::Base);
     const bool isDark = colours::isDark(style.palette());
     if (row->isGroup) {
@@ -206,12 +193,16 @@ RowDrawing SessionDelegate::arrange(const QModelIndex &index, int width, int vie
         }
         return drawing;
     }
-    arrangeSession(drawing, *row, width, viewWidth < kNarrow, style);
-    if (row->isLatest)
-        drawing.fill = colours::mix(base, kLatest, isDark ? 0.15 : 0.1);
-    else if (m_model.settings().stripes && isStriped(index.row()))
+    arrangeSession(drawing, *row, width, viewWidth < kWideFrom, style);
+    if (m_model.look().stripes && isStriped(index.row()))
         drawing.fill =
             colours::mix(base, style.palette().color(QPalette::Text), isDark ? 0.06 : 0.04);
+    if (const Highlight highlight = highlightOf(*row); highlight.strength > 0) {
+        const QColor full = colours::mix(base, kLatest, isDark ? 0.09 : 0.06);
+        const QColor without = drawing.fill.isValid() ? drawing.fill : base;
+        drawing.fill = colours::mix(without, full, highlight.strength);
+        drawing.lasts = highlight.lasts;
+    }
     return drawing;
 }
 
@@ -219,12 +210,17 @@ void SessionDelegate::arrangeGroup(RowDrawing &drawing, const SessionRow &row, i
                                    const RowStyle &style) const
 {
     drawing.isHeading = true;
+    drawing.height = style.lineHeight() + 2 * kPadding;
     RowLine line(drawing, style, kLeft + row.depth * kIndent - 3, width - kRight, kPadding,
                  style.lineHeight());
     if (RowPart *arrow = line.shape(RowPart::Kind::Arrow, 10, 10))
         arrow->share = row.isCollapsed ? 0 : 1;
     if (!row.colour.isEmpty())
         line.dot(QColor(row.colour));
+    if (row.icon) {
+        if (RowPart *icon = line.icon(icons::Icon::Level, Look::Dim))
+            icon->chosenIcon = *row.icon;
+    }
     if (row.isPinned) {
         if (RowPart *pin = line.icon(icons::Icon::Pin, Look::Dim))
             pin->toolTip = tr("Pinned to the top");
@@ -251,46 +247,72 @@ void SessionDelegate::arrangeGroup(RowDrawing &drawing, const SessionRow &row, i
 void SessionDelegate::arrangeSession(RowDrawing &drawing, const SessionRow &row, int width,
                                      bool isNarrow, const RowStyle &style) const
 {
-    const KnownSession &known = *row.session;
-    const Session &session = known.session;
-    const Time now = m_data.asOf();
-    const bool isBusy = m_data.isLive() && SessionParts::isBusy(session);
-    drawing.isFaded = session.stale || session.state == SessionState::Ended;
-    if (session.state == SessionState::Error || SessionParts::isBlocked(session))
+    const Session &session = row.session->session;
+    const bool isDimmed = session.attention && session.attention->dimmed;
+    drawing.isFaded = isDimmed || session.stale || session.state == SessionState::Ended;
+    // One that is set aside, or left out by its level, has no edge of its own: it is not to stand
+    // out. Nor does a pull request, of one that is dimmed.
+    const bool needsMe = !session.isLeftOut();
+    if ((session.state == SessionState::Error && needsMe) ||
+        (SessionParts::isBlocked(session) && !session.isApart()))
         drawing.edge = rowcolours::bad;
-    else if (session.state == SessionState::NeedsInput)
+    else if (session.state == SessionState::NeedsInput && needsMe)
         drawing.edge = session.mayNeedInput() ? rowcolours::guess : rowcolours::attention;
 
-    const int left = textLeft(row);
-    const int right = width - kRight;
-    int top = kPadding;
-    const auto lineOf = [&](int height) {
-        RowLine next(drawing, style, left, right, top, height);
+    const std::vector<SessionLine> &lines = linesOf(row, isNarrow);
+    drawing.height = sessionlines::heightOf(lines, m_model.look(), style);
+    int top = sessionlines::paddingOf(m_model.look());
+    const auto next = [&](const SessionLine &line) {
+        const int height = sessionlines::heightOf(line, style);
+        RowLine place(drawing, style, textLeft(row), width - kRight, top, height);
         top += height;
-        return next;
+        return place;
     };
-    // Those that say what happens have an icon first, in one column, as their texts are of the same
-    // size and as dim.
-    const auto nextLine = [&] { return lineOf(style.smallLineHeight()); };
-    // With the title below, all that is on the first line is small.
-    const bool isBelow = isTitleBelow();
-    RowLine line = isBelow ? nextLine() : lineOf(style.lineHeight());
+    // The first two can share what they show, so they are arranged together.
+    const bool hasSecond = lines.size() > 1 && (lines[1].kind == SessionLine::Kind::Title ||
+                                                lines[1].kind == SessionLine::Kind::Details);
+    const RowLine first = next(lines[0]);
+    arrangeHead(first, hasSecond ? std::optional(next(lines[1])) : std::nullopt, lines[0].kind, row,
+                width, isNarrow, style);
+    for (size_t i = hasSecond ? 2 : 1; i < lines.size(); ++i)
+        arrangeLine(next(lines[i]), lines[i], row, style);
+}
 
-    if (row.showsTimes) {
+void SessionDelegate::arrangeHead(RowLine line, std::optional<RowLine> second,
+                                  SessionLine::Kind first, const SessionRow &row, int width,
+                                  bool isNarrow, const RowStyle &style) const
+{
+    const KnownSession &known = *row.session;
+    const Session &session = known.session;
+    const Time now = m_context.asOf();
+    const bool isBusy = m_context.isLive() && SessionParts::isBusy(session);
+    const SessionLook &look = m_model.look();
+    const SessionParts::RepoLook repos(look);
+    const bool isBelow = first == SessionLine::Kind::Status;
+    const bool hasDetails = isNarrow && (isBelow || second); // on another line than the title
+
+    if (look.lastActivity) {
         if (RowPart *age = line.column(texts::age(session.lastEventAt, now), Look::SmallDim,
                                        style.width(u"59 min"_s, Look::SmallDim)))
             age->toolTip =
                 tr("Last activity: %1").arg(texts::fullMoment(session.lastEventAt)) +
-                (row.isLatest ? u'\n' + tr("The last one that was active here") : QString());
+                (highlightOf(row).strength > 0 ? u'\n' + tr("The last one that was active here")
+                                               : QString());
     }
 
     // Working time and the context, at the right of the first line, or of the second. Those that
     // the list hides leave no gap.
     NumberColumns columns{kMeterWidth, style.width(u"999k"_s, Look::SmallDim),
                           style.width(u"23 h 59 min"_s, Look::SmallDim)};
-    if (!row.showsContext)
-        columns.meter = columns.count = 0;
-    if (!row.showsTimes)
+    using Context = SessionLook::Context;
+    const bool isHigh = SessionParts::isContextHigh(session);
+    if (look.context != Context::Bar)
+        columns.meter = 0;
+    if (look.context == Context::Hidden ||
+        (look.context == Context::From80 &&
+         !(isNarrow ? isHigh : widest(line, style).isContextHigh)))
+        columns.count = 0;
+    if (!look.workingTime)
         columns.worked = 0;
     const bool hasContext = session.tokens && session.tokens->context > 0;
     const bool hasWindow = hasContext && session.tokens->window > 0;
@@ -306,6 +328,10 @@ void SessionDelegate::arrangeSession(RowDrawing &drawing, const SessionRow &row,
             if (part)
                 part->toolTip = why;
         };
+        if (look.context == Context::From80 && !isHigh) {
+            missing({}, columns.count);
+            return;
+        }
         if (!hasContext) {
             missing(SessionParts::noTokens(session), columns.count);
             missing({}, columns.meter);
@@ -341,134 +367,175 @@ void SessionDelegate::arrangeSession(RowDrawing &drawing, const SessionRow &row,
         const int forFields = std::max(line.room() / 3, forRight - columns.width() - RowLine::kGap);
         numbers(line);
         FieldPills::addInColumns(line, row.fields, FieldPills::fitted(line, all.fields, forFields),
-                                 m_data.looks());
+                                 m_context.looks());
+    } else if (!hasDetails) {
+        columns.fitInto(line.room() / 2, isHigh);
+        numbers(line);
     }
 
+    const SymbolLook symbols{look.state, look.status};
     if (width >= kTiny)
         SessionParts::addStatus(line, session, now,
                                 isNarrow ? SessionParts::AgentState::Dot
                                          : SessionParts::AgentState::Badge,
-                                m_model.settings().symbols.over(m_data.symbolLook()), isBusy);
-    else {
+                                symbols, isBusy);
+    else if (look.hasMarks()) {
         const QColor colour = SessionParts::statusColour(session);
         const Symbol symbol = SessionParts::statusSymbol(session);
-        if (RowPart *dot = isBusy && symbol == Symbol::Circle ? line.busy(colour, RowLine::kDot + 2)
-                                                              : line.dot(colour, symbol))
+        if (RowPart *dot =
+                isBusy && symbol == Symbol::Circle ? line.busy(colour) : line.dot(colour, symbol))
             dot->toolTip = SessionParts::statusToolTip(session, now);
-        SessionParts::addAfterWork(line, session, now, SessionParts::AgentState::Dot);
+        if (look.status != SessionLook::Mark::Hidden)
+            SessionParts::addAfterWork(line, session, now, SessionParts::AgentState::Dot);
     }
 
-    RowLine titled = isBelow ? lineOf(style.lineHeight()) : line;
+    RowLine titled = isBelow ? *second : line;
     // The title gives way to what stands after it, as far as a third of the room.
     std::vector<SessionParts::Tag> tags = SessionParts::tagsOf(session);
-    if (const auto unfinished = SessionParts::unfinishedTag(session, now);
-        unfinished && row.showsTasks)
-        tags.push_back(*unfinished);
-    const bool showsCategory = row.showsCategory && session.category.id != 0;
-    if (showsCategory && !isNarrow)
+    using Progress = SessionLook::Progress;
+    if (const auto count =
+            look.progress == Progress::Bar     ? SessionParts::unfinishedTag(session, now)
+            : look.progress == Progress::Count ? SessionParts::progressTag(session, now)
+                                               : std::nullopt)
+        tags.push_back(*count);
+    const bool showsCategory = row.showsCategoryBadge();
+    if (showsCategory && !hasDetails)
         tags.push_back(SessionParts::categoryTag(session.category));
 
-    int needed = 0;
+    int needed = SessionParts::attentionWidth(titled, session);
     for (const SessionParts::Tag &tag : tags)
         needed += titled.badgeWidth(tag.text) + RowLine::kGap;
-    const int pulls =
-        !isNarrow && hasPullsBeside(row) ? SessionParts::pullsWidth(session, now, style) : 0;
+    const int pulls = !isNarrow && sessionlines::hasPullsBeside(look)
+                          ? SessionParts::pullsWidth(session, repos, now, style)
+                          : 0;
     needed += pulls;
     const QString title = session.title.isEmpty() ? tr("(no title)") : session.title;
     if (RowPart *text =
             titled.text(title, Look::Strong, std::max(titled.room() / 3, titled.room() - needed)))
         text->toolTip = title;
+    SessionParts::addAttention(titled, session, m_context.attention(), now);
     for (const SessionParts::Tag &tag : tags)
         SessionParts::addTag(titled, tag);
     if (pulls > 0)
-        SessionParts::addPulls(titled, session, now);
+        SessionParts::addPulls(titled, session, repos, now);
 
-    if (isNarrow) {
-        RowLine second = isBelow ? line : nextLine();
+    if (hasDetails) {
+        RowLine details = isBelow ? line : *second;
         // The numbers are for what the rest leaves. Here a missing one needs no place.
         if (!hasContext)
             columns.count = 0;
         if (!hasWindow)
             columns.meter = 0;
-        int others = FieldPills::width(second, row.fields, m_data.looks());
+        int others = FieldPills::width(details, row.fields, m_context.looks());
         if (showsCategory)
-            others += second.badgeWidth(session.category.name) + RowLine::kGap;
-        if (hasPullsBeside(row))
-            others += SessionParts::pullsWidth(session, now, style);
-        columns.fitInto(second.room() - others, isContextHigh(session));
-        numbers(second);
+            others += details.badgeWidth(session.category.name) + RowLine::kGap;
+        if (sessionlines::hasPullsBeside(look))
+            others += SessionParts::pullsWidth(session, repos, now, style);
+        columns.fitInto(details.room() - others, isHigh);
+        numbers(details);
         if (showsCategory)
-            SessionParts::addTag(second, SessionParts::categoryTag(session.category));
-        if (hasPullsBeside(row))
-            SessionParts::addPulls(second, session, now);
-        FieldPills::add(second, row.fields, m_data.looks());
+            SessionParts::addTag(details, SessionParts::categoryTag(session.category));
+        if (sessionlines::hasPullsBeside(look))
+            SessionParts::addPulls(details, session, repos, now);
+        FieldPills::add(details, row.fields, m_context.looks());
     }
-    if (hasQuestion(session)) {
-        RowLine question = nextLine();
+}
+
+// Those that say what happens have an icon first, in one column, as their texts are of the same
+// size and as dim.
+void SessionDelegate::arrangeLine(RowLine line, const SessionLine &what, const SessionRow &row,
+                                  const RowStyle &style) const
+{
+    const Session &session = row.session->session;
+    const Time now = m_context.asOf();
+    switch (what.kind) {
+    case SessionLine::Kind::Question: {
         const int side = style.metrics(Look::Small).height();
-        // One that can wait does not stand out.
+        // One that can wait, or that does not count, does not stand out.
         const bool canWait = session.asksMeanwhile();
-        if (RowPart *mark = question.shape(RowPart::Kind::Question, side, side))
-            mark->colour = canWait ? rowcolours::neutral : rowcolours::attention;
-        if (RowPart *text = question.text(SessionParts::askedLine(*session.needs),
-                                          canWait ? Look::SmallDim : Look::Small)) {
+        const bool isQuiet = canWait || session.isLeftOut();
+        if (RowPart *mark = line.shape(RowPart::Kind::Question, side, side))
+            mark->colour = isQuiet ? rowcolours::neutral : rowcolours::attention;
+        if (RowPart *text = line.text(SessionParts::askedLine(*session.needs),
+                                      isQuiet ? Look::SmallDim : Look::Small)) {
             text->toolTip = SessionParts::askedInFull(*session.needs);
             if (canWait)
                 text->toolTip += "\n\n"_L1 + SessionParts::whyItCanWait();
-            else
+            else if (!isQuiet)
                 text->colour = rowcolours::attention;
         }
         // The question goes first, so they get only the room that it leaves.
         const QStringList &options = session.needs->options;
-        if (!options.isEmpty() && question.room() > kLeastOptions) {
-            if (RowPart *text = question.text(options.join(u" · "_s), Look::SmallDim))
+        if (!options.isEmpty() && line.room() > kLeastOptions) {
+            if (RowPart *text = line.text(options.join(u" · "_s), Look::SmallDim))
                 text->toolTip = SessionParts::askedInFull(*session.needs);
         }
+        break;
     }
-    if (const QString why = SessionParts::failureLine(session, now); !why.isEmpty()) {
-        RowLine failure = nextLine();
+    case SessionLine::Kind::Failure: {
+        const QString why = SessionParts::failureLine(session, now);
+        const bool isQuiet = session.isLeftOut();
         const int side = style.metrics(Look::Small).height();
-        if (RowPart *mark = failure.shape(RowPart::Kind::Failure, side, side))
-            mark->colour = rowcolours::bad;
-        if (RowPart *text = failure.text(why, Look::Small)) {
+        if (RowPart *mark = line.shape(RowPart::Kind::Failure, side, side))
+            mark->colour = isQuiet ? rowcolours::neutral : rowcolours::bad;
+        if (RowPart *text = line.text(why, isQuiet ? Look::SmallDim : Look::Small)) {
             text->toolTip = why;
-            text->colour = rowcolours::bad;
+            if (!isQuiet)
+                text->colour = rowcolours::bad;
         }
+        break;
     }
-    const auto progress = progressOf(row);
-    if (progress) {
-        RowLine bar = nextLine();
-        SessionParts::addProgress(bar, session, *progress, now, isBusy);
+    case SessionLine::Kind::Progress:
+        if (const auto progress = sessionlines::progressOf(session, m_model.look(), now))
+            SessionParts::addProgress(line, session, *progress, now,
+                                      m_context.isLive() && SessionParts::isBusy(session));
+        break;
+    case SessionLine::Kind::Note: {
+        const QString toolTip = SessionParts::attentionToolTip(session, m_context.attention(), now);
+        const QString age = texts::age(session.attention->since, now);
+        const int beside = style.width(age, Look::SmallFaint) + RowLine::kGap;
+        line.icon(icons::Icon::Note, Look::SmallFaint);
+        if (RowPart *text = line.text(session.attention->note.simplified(), Look::SmallDim,
+                                      line.room() - beside))
+            text->toolTip = toolTip;
+        if (RowPart *text = line.text(age, Look::SmallFaint))
+            text->toolTip = toolTip;
+        break;
     }
-    if (hasSummary(row, progress)) {
-        RowLine summary = nextLine();
+    case SessionLine::Kind::Summary: {
         const bool isOld = session.isSummaryOutdated();
         const QString age = texts::age(session.summaryAt, now);
         const QString manual =
             session.summarySource == SummarySource::Manual ? tr("manual") : QString();
         int beside = style.width(age, Look::SmallFaint) + RowLine::kGap;
         if (!manual.isEmpty())
-            beside += summary.badgeWidth(manual) + RowLine::kGap;
-        summary.icon(icons::Icon::Summary, Look::SmallFaint);
+            beside += line.badgeWidth(manual) + RowLine::kGap;
+        line.icon(icons::Icon::Summary, Look::SmallFaint);
         if (RowPart *text =
-                summary.text(session.summary.simplified(),
-                             isOld ? Look::SmallFaint : Look::SmallDim, summary.room() - beside)) {
+                line.text(session.summary.simplified(), isOld ? Look::SmallFaint : Look::SmallDim,
+                          line.room() - beside)) {
             text->toolTip = session.summary;
             if (isOld)
                 text->toolTip += "\n\n"_L1 + tr("It was asked something else since.");
         }
-        if (RowPart *text = summary.text(age, Look::SmallFaint))
+        if (RowPart *text = line.text(age, Look::SmallFaint))
             text->toolTip = tr("Summary of %1").arg(texts::fullMoment(session.summaryAt));
         if (!manual.isEmpty()) {
-            if (RowPart *badge = summary.badge(manual, rowcolours::neutral))
+            if (RowPart *badge = line.badge(manual, rowcolours::neutral))
                 badge->toolTip = tr("This summary was asked for");
         }
+        break;
     }
-    const int repos = repoLines(row, now);
-    for (int i = 0; i < repos; ++i) {
-        RowLine repo = nextLine();
-        repo.icon(icons::Icon::Branch, Look::SmallFaint);
-        SessionParts::addRepoLine(repo, session, reposOf(row), i, now);
+    case SessionLine::Kind::Repository:
+        line.icon(icons::Icon::Branch, Look::SmallFaint);
+        SessionParts::addRepoLine(line, session, SessionParts::RepoLook(m_model.look()), what.index,
+                                  now, what.rest);
+        break;
+    case SessionLine::Kind::Head:
+    case SessionLine::Kind::Status:
+    case SessionLine::Kind::Title:
+    case SessionLine::Kind::Details:
+        break; // arrangeHead()
     }
 }
 

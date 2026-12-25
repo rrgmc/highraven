@@ -30,7 +30,7 @@ In the tables and lists, **Decided** was chosen on purpose. **Proposed** is a de
 |---|---|---|
 | Language | All C++ (C++20), with Qt 6 | Decided |
 | Qt version | 6.10.3, the one my other Qt apps use. All of them move to a newer one together, never this one alone ([what that needs](platforms.md#qt)) | Decided |
-| License | GPLv3 | Decided |
+| License | MIT for all of the source code. The built `highraven-collector` is distributed under the GPLv3, because it links Qt HTTP Server ([why](#the-license)) | Decided |
 | Main UI | Qt Widgets | Decided |
 | Apps | The watcher and the collector are [one app](one-app.md), in two processes. The UI and a small hook are apart | Decided |
 | Tray | One icon for the watcher and the collector, on every platform. Both also run without it, in one command-line program | Decided |
@@ -39,7 +39,7 @@ In the tables and lists, **Decided** was chosen on purpose. **Proposed** is a de
 | Web page | None in the first version; the phone gets ntfy notifications, and the JSON API stays complete | Decided |
 | Several collectors | Each has a fixed ID, and each machine has a main one. Another one is used only after a yes, until the main one is back ([how](#the-main-collector)). One is the [primary](one-app.md#primary-and-secondary), and the others can be its secondaries | Decided |
 | Phone and tablet | Two native apps that only view, after the first version ([mobile.md](mobile.md)). They have saved views, not dashboards | Decided |
-| Categories and archive | A secondary [copies the settings](one-app.md#what-is-copied), the categories among them, from its primary, and the two trade [the marks](one-app.md#sessions-marks) of its own computer's sessions: archived, and the category given by hand. Other collectors are separate, never synced | Decided |
+| Categories and archive | A secondary [copies the settings](one-app.md#what-is-copied), the categories among them, from its primary, and the two trade [the marks](one-app.md#sessions-marks) of its own computer's sessions: archived, and the category, the level of attention and the switches given by hand. Other collectors are separate, never synced | Decided |
 | Dashboards | Several, as tabs along the top; panels laid out as in Mirante | Decided |
 | Dashboard storage | On each computer, with export and import | Decided |
 | Collector shown | One for the whole UI | Decided |
@@ -189,8 +189,8 @@ Keys and tokens are the programs' business. Nobody sees one, copies one, or open
 - **On the collector's own machine there are no steps:** the watcher and the UI pair over loopback, through a file that only their user can read, whichever comes first. It takes the last place in the list, behind the collectors that were picked by hand. One that the user takes off the list is not paired by itself again.
 - **When discovery cannot find it** (Tailscale, another subnet, a container), the list has a field for a name or address. The rest is the same.
 - **With no display,** `highraven-collector pair` and `highraven-collector connect` do the same in a terminal: a list, the number, and a yes or no.
-- **A phone or tablet pairs in the same way,** with the same number and the same two yeses, as a **viewer**: the collector's question says so, and it gets [a token](protocol.md#a-viewers-token) that shows the board and changes only a session's archive and category. Its app is [still to come](mobile.md).
-- **Paired machines** are listed by name in the collector's settings and in the UI, with when each was last heard from and a **Remove** button. A removed machine is refused at once, its open connections end, and it is told why. It keeps the collector in its list, with what waits for it, until it is paired again or the user takes it off.
+- **A phone or tablet pairs in the same way,** with the same number and the same two yeses, as a **viewer**: the collector's question says so, and it gets [a token](protocol.md#a-viewers-token) that shows the board and changes only a session's archive and category, whether it is set aside, and the look of a pill. Its app is [still to come](mobile.md).
+- **Paired machines** are listed by name in the collector's settings and in the UI, with when each was last heard from and a **Remove** button. It is disabled for the collector's own computer. Another entry can have the same name, and that computer does not pair again by itself, so only the command `machines remove` takes it off. A removed machine is refused at once, its open connections end, and it is told why. It keeps the collector in its list, with what waits for it, until it is paired again or the user takes it off.
 - **The watcher, the UI and the commands share one list** of collectors (`watcher/collectors.json`), so pairing in one of them is pairing for all, and the collector lists the computer once. Pairing again takes the place of the old entry on both sides.
 
 ### The main collector
@@ -247,7 +247,7 @@ Both may decide that the same session needs me.
 
 ### The toolbar
 
-Over the tabs, every window has a row for the whole program: **Pause Updates** (or Resume), **Accounts**, **Fold Branches**, while the tray is used, **Settings**, and **Stay on Top**, then the [quick filters](#quick-filters), and the search at its end. **View > Toolbar** hides it in every window, and `ui/state.json` keeps the choice. Its buttons have a border and a face, also without the mouse over them, and one with a filter chosen stays down in the highlight colour. On macOS they look as the title bar's do and show only their icons; the names are their tooltips.
+Over the tabs, every window has a row for the whole program: **Pause Updates** (or Resume), **Accounts**, **Fold Branches**, [**Session Layouts**](#the-window-session-layouts), while the tray is used, **Settings**, and **Stay on Top**, then the [quick filters](#quick-filters), and the search at its end. **View > Toolbar** hides it in every window, and `ui/state.json` keeps the choice. Its buttons have a border and a face, also without the mouse over them, and one with a filter chosen stays down in the highlight colour. On macOS they look as the title bar's do and show only their icons; the names are their tooltips.
 
 **Stay on Top**, the pin, keeps its window above those of the other programs. The main window and each detached dashboard have one of their own, also in the menu (**View**, and **File** of a detached one), and `ui/state.json` keeps them.
 
@@ -269,12 +269,12 @@ Over the tabs, every window has a row for the whole program: **Pause Updates** (
 
 - **A dashboard can have a filter of its own,** for all of its panels: the funnel beside the pencil, **Dashboard > Dashboard Filter…**, or the menu of any dashboard's tab, opens the same fields on one page. It is saved with the dashboard at once, and an export has it.
 - **It adds to each panel's filter,** as the quick filters do: fields narrow each other, and where both ask for values of one field, only those of both show.
-- **A panel can do without it:** "Follow the dashboard's filter too", in the panel's form, is on at first. Off, only the panel's own filter and the quick filters count.
+- **A panel can do without it:** "Ignore the dashboard's filter", in the panel's form, is off at first. On, only the panel's own filter and the quick filters count.
 - The tooltip of a panel's filter button names the panel's own filter and the dashboard's. The tooltip of the funnel names the dashboard's.
 
 ### Searching
 
-- **The search narrows every session list,** in every window, to the sessions that have each of its words, in any case: in the title, project, machine, account, agent, category, status, summary, question, folder, a repository or branch, or a pull request's address, title or branch. It is for the program, as there is one copy of the sessions: what is typed in one window shows in the others.
+- **The search narrows every session list,** in every window, to the sessions that have each of its words, in any case: in the title, project, machine, account, agent, category, status, summary, [my note](#setting-a-session-aside), question, folder, a repository or branch, or a pull request's address, title or branch. It is for the program, as there is one copy of the sessions: what is typed in one window shows in the others.
 - **`#123` finds a pull or merge request by its number** (GitLab's `!123` too), and only that. A bare `123` finds the number or any text with it.
 - It applies after a panel's filter, and is never saved: it ends with the program. A list that it empties says so, with the words.
 - `Ctrl+F` (`Cmd+F`) puts the cursor in it, showing the row first when it is hidden. Escape empties it.
@@ -286,7 +286,7 @@ One UI runs per user and data folder. A second start asks the first one to show 
 
 ### Hiding to the tray
 
-**File > Settings…** has four choices for this, beside [a key of its own](#the-next-session-that-needs-you) and [the symbols of the lists](#a-sessions-line). Only the first is on at first, as [the notifications](#notifications) need the program to run. The first three, and the two for the symbols, are kept in `ui/config.json`, and starting at sign-in is kept by the system (the per-user `Run` key on Windows, a LaunchAgent on macOS, an XDG autostart file on Linux), so changes made in the system's settings show here (`ui/config.json` also takes an optional `"ecapplog"` setting — off by default; `true`, `"host:port"`, or `{"enabled": true, "address": "127.0.0.1", "port": 13991, "app": "highraven"}` — which **Settings…** preserves):
+**File > Settings…** has four choices for this, beside [a key of its own](#the-next-session-that-needs-you). Only the first is on at first, as [the notifications](#notifications) need the program to run. The first three are kept in `ui/config.json`, and starting at sign-in is kept by the system (the per-user `Run` key on Windows, a LaunchAgent on macOS, an XDG autostart file on Linux), so changes made in the system's settings show here (`ui/config.json` also takes an optional `"ecapplog"` setting — off by default; `true`, `"host:port"`, or `{"enabled": true, "address": "127.0.0.1", "port": 13991, "app": "highraven"}` — which **Settings…** preserves):
 
 - **Closing the window keeps High Raven in the tray.** The detached dashboards and the details windows hide with it, and come back with it. Quit still ends the program.
 - **Minimising the window moves it to the tray.** Only that window: a detached dashboard may be there to stay in sight on another monitor. On Windows it hides instead of being minimised ([why](platforms.md#from-the-qt-6-guide)), so minimising all windows at once (Win+D, Win+M) leaves it in the taskbar.
@@ -295,30 +295,64 @@ One UI runs per user and data folder. A second start asks the first one to show 
 
 And what follows from them:
 
-- **The icon is there only while one of the three tray options is on.** It shows the raven on its summit. A click opens the window, and the menu has the settings, **Show notifications**, **Start when I sign in**, and Quit.
+- **The icon is there only while one of the three tray options is on,** and while the collector's app shows none ([one icon for both](#one-icon-for-both)). It shows the raven on its summit. A click opens the window, and the menu has the settings, **Show notifications**, **Start when I sign in**, and Quit.
 - **Without a place for the icon nothing hides:** closing ends the program, and the notifications with it, and the key minimises the window.
 - **The windows come back where they hid,** on the same monitor if it is there. A monitor switched off or taken by a KVM switch leaves Windows, which pushes a window that no longer overlaps any screen onto the ones left. When the monitor returns, Windows moves back the shown windows but not the hidden ones ([more](platforms.md#from-the-qt-6-guide)). With other monitors than at the hiding, the place kept for those monitors counts instead.
 - **A dialog that waits for an answer never hides.** The key and the icon bring it to the front, and Quit in the icon's menu does not end the program under it.
 - **On macOS the app leaves the Dock** while everything is hidden. Opening it again from the Finder shows it.
 - **On macOS the main window comes to the Space that the user looks at** whenever the app is activated, also by a click on its Dock icon. macOS would otherwise switch to the window's Space. It is so from the start of the app.
 
+### One icon for both
+
+A computer with the UI and the [collector's app](watcher.md#the-tray) shows one icon, the collector's. While it shows, the UI has none of its own, and its entries are in the collector's menu, under **Open High Raven**: **High Raven Settings…**, **Show notifications**, **Start High Raven when I sign in** and **Quit High Raven**. The collector's own entries follow, under their usual names.
+
+- **For the UI it counts as its own icon:** closing or minimising the window hides it as before.
+- **When the collector's icon goes, the UI shows its own at once,** as a hidden window would be lost without one. That is so when the collector is stopped, crashes or is upgraded. The UI asks again every 5 s, and its own icon goes when the other is back. If the desktop has no place for its own icon, a hidden window shows again.
+- **The UI adds nothing while no tray option is on.** Then it needs no icon, and the collector's menu is as it is without the UI.
+- **How they talk:** the UI asks the collector's app over its [local socket](watcher.md#commands), and the connection stays open (`src/platform/channel/SharedIcon.h`). The end of the connection tells each side that the other is gone. The collector asks for the entries again each time the menu opens, and waits 200 ms at most.
+- **Each data folder has its own.** A test copy (`--data`) uses the icon of its own collector, or else one of its own. It never uses the installed collector's, so one icon never has the menus of two UIs.
+- A headless watcher, or a collector's app of before, refuses, and the UI shows its own icon.
+
 ### The next session that needs you
 
 **File > Settings…** can also have a key that goes to the next session that needs you, from any program (Windows and macOS). There is no default, and the rules for the key are those of [the one that shows or hides the app](#hiding-to-the-tray). It is kept as `nextKey` in `ui/config.json`.
 
-- **Which:** the sessions that [depend on me](milestones.md#depends-on-me-or-not): those that need input or failed, and possibly stuck ones. Not archived or stale ones.
+- **Which:** the sessions that [depend on me](milestones.md#depends-on-me-or-not): those that need input or failed, and possibly stuck ones. Not archived or stale ones, nor one that is [set aside](#setting-a-session-aside) or whose level leaves it out.
 - **The order:** the longest wait first. Each press goes to the next one, and after the last it starts again. A session that was answered and asks again comes once more, in its turn. One with [a limit](protocol.md#why-a-turn-failed) that is not over yet comes last, as there is nothing to do there.
 - **Where it opens:** as with [a middle click](#opening-a-session-in-its-own-app): in its agent's app, else its terminal, and never the browser. With neither, its details window opens.
 - **When none waits** it shows High Raven.
 - **It needs no icon in the tray,** as it hides nothing. While the app is hidden, it stays so when the session opens somewhere else.
 
+### Setting a session aside
+
+For a question that I have read and will answer later. **Set Aside** is in the menu of a session that needs me and in its details, and **Take Back** takes its place. [The collector keeps it](collector.md#set-aside), so every computer and phone shows the same.
+
+- **The session stays in its lists** with the status "Set aside", in grey. Its question is still there, in grey too, and can be answered as before. The row has no coloured edge.
+- **It leaves what counts or lists only what needs me:** the tray, the Dock icon, the key above, the counts of the groups, and a panel whose filter asks only for "Needs input" or "Error", or only for "Needs you".
+- **When it asks something new, it counts again.** So it does when a new question came just before the click: then nothing is set aside, and the list shows the new question.
+- **With several sessions selected,** the menu has both commands, each for those that it fits.
+- With an older collector there is no such command.
+
+Set Aside puts off one question. A **level** is about the session, and lasts: **On Hold** for one that waits for something outside, and **Muted** for one that I want nothing of now. [The collector](collector.md#attention) decides what each does, and ends both at my next prompt.
+
+**Priority** is the level for a session that I wait for. Its questions, errors and silences always notify, also when these are off in the settings. It tells once when [its turn finished](collector.md#a-finished-turn), as "Turn finished: Fix the tray icon", and then the session is Normal again. It changes neither the order nor a count.
+
+**Ongoing** is a switch beside the level, for a session whose work has no end, such as one that coordinates a project. The session stays on the board, and it reads "Merged" [only until my next prompt](collector.md#ongoing), then "Idle". It changes no notification and no count, and never ends by itself.
+
+- **In the menu of a session and in its details:** **Attention** has the levels, with a tick at the current one, and **Note…** under them, one line of at most 200 characters on why. The default level has no note. Each switch is a command of its own with a tick. A click counts at once.
+- **With several sessions selected** a click counts for all of them. What only some of them have shows no tick. Those that have the level already keep their note and their time. The window for the note is empty when their notes differ, and changes nothing until something is written.
+- **All of it is [the collector's list](protocol.md#attention):** the names, the explanations, the icons and the order. The app names no level and no switch itself, so one that a newer collector adds can be chosen, shows and counts with no new app. A plain flag stands for an icon that this version does not have.
+- **An older collector** has no such list. Then the menu, the details, the filter and the groups offer none of it.
+- **What is out of my way:** a session that is dimmed and does not count, as a muted one, goes [after the others](#a-sessions-line), and into a group of its own where the groups are by status. The app reads that from the session's `dimmed` and `counts`, not from the level.
+- **It leaves what counts or lists only what needs me** while its level leaves out what it waits for, in the same places as a session that is set aside.
+
 ### The numbers on the Dock icon
 
 On macOS the icon in the Dock can have two numbers, one at each upper corner. **File > Settings… > Dock Icon** turns each on or off, and gives each a [filter](#panel-settings) of its own.
 
-- **At first there is one:** at the right, in red, the sessions that need input. The left one, in blue, is off, and set to the sessions whose pull request waits for me: blocked, ready to merge, or a draft or without checks.
+- **At first there is one:** at the right, in red, the sessions that need input and are neither [set aside](#setting-a-session-aside) nor left out by their level. The left one, in blue, is off, and set to the sessions whose pull request waits for me: blocked, ready to merge, or a draft or without checks.
 - **A number that is zero does not show,** and one above 99 shows as "99+".
-- **They count what their own filter lets in,** whatever the quick filters, the search and the dashboards say. Archived sessions never count.
+- **They count what their own filter lets in,** whatever the quick filters, the search and the dashboards say. Archived sessions never count. Nor does one that is [out of my way](#setting-a-session-aside), as a muted one, unless the filter asks for a level.
 - **With no collector reachable they stay as they were,** as the panels do.
 - They are kept in `ui/config.json`, under `dock`. While the app is hidden it has no icon in the Dock, and so no numbers.
 - Both are drawn by us, and look like the system's badge ([why](platforms.md#macos-numbers-on-the-dock-icon)).
@@ -342,7 +376,7 @@ A dashboard's layout is a tree of three kinds of node, nested in any combination
 - **Locked by default.** The pencil or `F2` turns editing on for the current dashboard. A bar in the accent colour above it says so, and has the buttons for it: **Add Panel**, the starting layouts, undo, redo and **Done**. Splits can be resized while locked.
 - **One dashboard at a time.** Going to another tab ends editing, and so does starting it in another window. Going to another window does not, as the dashboard stays in sight.
 - **Dragging.** A cell is dragged by its header, a tab by its tab, a tab group by the empty part of its bar. Five zones show on the cell under the cursor: an edge splits it on that side, and the centre makes a tab, or fills an empty cell. Holding `Ctrl` replaces the cell's content. Dropping on a tab bar inserts a tab there, and holding over a tab opens it; holding over a dashboard's tab opens that dashboard, so a panel can move there. Editing goes with the panel, to a dashboard in a window of its own too.
-- **Menus.** Split right, split down, wrap in tabs, add tab, duplicate panel, clear cell and remove cell; on a tab, rename, move, delete and ungroup. The menu of a panel also has **Edit Panel…**, for [all its settings](#panel-settings), and **Maximise**, locked or not.
+- **Menus.** Split right, split down, wrap in tabs, add tab, duplicate panel, clear cell and remove cell; on a tab, rename, move, delete and ungroup. The menu of a panel also has **Edit Panel…**, for [all its settings](#panel-settings), for a session list **[Session Layout](#session-layouts)**, and **Maximise**, locked or not.
 - **Maximise** shows one cell over the whole dashboard, and back.
 - **Starting layouts:** full, two side by side, two stacked, grid of four, one large with two small, tabs.
 
@@ -359,17 +393,20 @@ The lock protects only the layout: a panel's filter, grouping and order can be c
 - **Title:** optional. Without one, the header shows only the type and the counts. The tooltip of the filter button names the filter.
 - **Colour:** optional, to make a panel stand out: its border is drawn wider in it and its header is tinted with it, in light and dark. Focus and edit mode still draw their own border over it.
 - **Filter:** a form. State, project, machine, account, category and age, plus the agent kind once there is more than one. Each field can include or exclude values. Values of one field are alternatives, fields narrow each other, and an exclusion always wins.
+- **Attention and "Marked as"** are for [what I say of a session](#setting-a-session-aside): its level, and the switches that are on. Their values are the collector's list. In the file they are `attention` and `switches`, with the IDs, and an empty text for the default level.
 - **Categories are matched by name,** because each collector has its own. When the current collector has no category of that name, the panel says so instead of looking empty.
 - **A value that no longer exists,** such as a project with no sessions left, stays in the filter and is marked in the form.
 - **In the form,** each field shows its values as buttons. A click goes from "any" to "only this" to "not this". They are drawn by us: no native control has three such states, and Qt's check boxes in lists are misplaced on macOS 27. A state and a category have a dot of their colour, and a status has a square, which the tick or the cross of a choice replaces.
 - **The form has tabs,** under the title and the colour, as one page of it all was too much to look through:
-  - **State:** state, status and age, the switch for archived sessions, and "Follow the dashboard's filter too".
+  - **Agent and work:** the state of the agent, the status of its work, attention, the switches, age, and "Ignore the dashboard's filter".
   - **Project and machine:** category, project, machine, account and agent.
-  - **View:** the groups, the order and what a line shows. The other panels have their columns there.
+  - **View:** the groups, the order and the [session layout](#session-layouts), with its preview and a button to edit the layouts. The other panels have their columns there.
   - **Colours and details:** the [colours of the rows](#the-colours-of-the-rows), and the switch for [the details beside the list](#the-details-beside-the-list). Only the session list has it.
   - **Time:** what the hours count, in their panel alone.
 - **The row of tabs is a tinted track** as wide as the cards, shared by all tabs (`AppStyle::setFormTabs`). Without it the tabs that are not in front read as plain text. The Settings windows of both apps have the same, and so do the tab groups in a dashboard, whose tabs keep their own width: the empty part of the bar drags the group. The dashboards' own tabs have none.
 - **A tab of the filter is marked** with a funnel while something is chosen in it. **Clear Filter** clears both. The window is as high as its highest tab needs, so it keeps its size from one to the other.
+- **"State" and "status" alone are easily confused,** so what the user reads is **Agent state** (what the agent is doing) and **Work status** (where its work stands), in the forms, the groups and the order.
+- **"Archived" is among the states** of a session list, and left out at first. One click shows archived sessions with the others, the next only them and those in the other states that are asked for. It is no state of its own: an archived session keeps the one it has, and the settings have it apart from the filter (`archived`, `archived_only`).
 - **Ended sessions have no switch:** "Ended" among the states, left out, hides them. A panel saved with the old switch off is read as one with that filter.
 - **The tabs are made of cards** (`src/ui/style/Card.h`), as the details window is.
 
@@ -381,11 +418,12 @@ The lock protects only the layout: a panel's filter, grouping and order can be c
 | **Activity** | the [activity feed](collector.md#activity): starts, turns, summaries, notices and ends | yes | none | newest first |
 | **Notifications** | the last [notices](collector.md#notifications), with their question: what the collector sent, whichever computer showed it, and not what the watcher says by itself | yes | none | newest first |
 | **Hours** | the [hourly digests](collector.md#hours-and-the-digest) with each session's time, and a day picker. Its tab **Time** says what it counts and which sessions an hour lists ([M19](milestones.md#hours-settings)) | yes | by hour | newest first |
+| [**Account usage**](#account-usage) | how much of each account's plan is used, and when each limit starts again | agent, account | by account | fullest limit first, or by name |
 
-- The session list can have [its state and its status as labels or symbols](#a-sessions-line), and its titles beside them or below, whatever File > Settings says. It also has its own switches for the progress, summaries, repositories and branches, pull requests and checks, the context size, the times (how long it worked, and its last activity) and archived sessions, and remembers which groups are collapsed.
-- It changes things too: archive, set a category, drag a session to another category group, set a project's default category.
+- The session list has a [session layout](#session-layouts), which says how its sessions look and which parts they have. It also has its own choice for archived sessions, and remembers which groups are collapsed.
+- It changes things too: archive, [set aside](#setting-a-session-aside), set a category, drag a session to another category group, set a project's default category.
 - **A row's menu opens a repository's home page** in the browser: "Open example/shop in the Browser", or a menu of them when the session has several, from the repositories it works in and those of its pull requests. Only a host with plain names after it is opened (`OpenLinks.cpp` is as strict with the agents' links), over `https` unless the repository's pull requests are on plain `http`.
-- **Needs input first is a switch beside the order,** on at first. It parts the list, or each innermost group: those that need input, those that may, those that ask something while they work, the others, and the ended ones last. The order and its direction hold within each part, so turning it round never puts what is mine to do last. Once it was an order of its own: a list saved with it has the switch on and goes by last activity, and one saved with another order has it off.
+- **Needs input first is a switch beside the order,** on at first. It parts the list, or each innermost group: those that need input, those that may, those that ask something while they work or are [set aside](#setting-a-session-aside), the others, and the ended ones last. The order and its direction hold within each part, so turning it round never puts what is mine to do last. Once it was an order of its own: a list saved with it has the switch on and goes by last activity, and one saved with another order has it off.
 - **Status goes one way only,** for the same reason. A direction chosen for another order is kept, and counts again with it.
 - **Finishes soonest** puts first the session whose [list of tasks](protocol.md#when-a-list-of-tasks-may-end) may end soonest, at the pace of the steps that it finished, and after them those that it cannot tell of (no list, nothing done yet, a list that is over or may be out of date), by last activity. It goes one way only: the longest first is of no use. The estimate is in the steps' tooltip and the details window ("Its steps may end in about 20 min, at the pace so far"). It counts the time on the clock, waits for me included, since the agent's list does not say what each step spent.
 - **A group can be pinned to the top** from its menu (**Pin to Top**): it goes before the others at its level, whatever their order, with a pin beside its name. An inner group is pinned within the group that holds it. Pinned groups keep the level's order among themselves.
@@ -396,12 +434,35 @@ The lock protects only the layout: a panel's filter, grouping and order can be c
 
 **Name Accounts…**, in the menu of the collector, or **Accounts** in the toolbar, lists the accounts of the collector's sessions, each with its agent and where it is signed in, to give them names. The names are the collector's, so nothing is set on the machines that run the sessions ([how an account is known](watcher.md#accounts)).
 
+### Account usage
+
+A panel of its own (`UsagePanel`), to stand beside a session list. The phone apps do not have it yet ([M13](milestones.md#m13-account-usage)).
+
+```text
+work   Claude Code                  2 sessions · read 4 min ago
+  5 hours        ███░░░░░░░░░   24%   starts again at 14:00, in 2 h
+  Week           █████░░░░░░░   40%   starts again on Sat 15:00
+  Week · Fable   ░░░░░░░░░░░░    3%   starts again on Sat 15:00
+```
+
+- **An entry for each account:** its name, or its folder and machine while it has none, the agent, how many of its sessions are neither ended nor archived, and the age of the reading.
+- **A line for each limit:** how long it lasts and what it is for, a bar, the percentage, and when it starts again in this computer's zone. A narrow panel has only the time ("14:00"), then none, and a shorter bar. The tooltip always has all of it.
+- **From 80% the bar is amber, and from 95% red,** and the percentage is bold then, so that the colour alone says nothing.
+- **What is not known is said in words, without a bar:** "unknown", or "started again at 14:00, not read since".
+- **An old reading,** of more than 30 minutes ago, has its limits dimmed. The heading says how old it is, as always.
+- **An account with a trouble** says it in one line: "No plan with limits", "Claude Code's answer cannot be read" or "No answer".
+- **Its settings:** the filter by agent and account, the order, and a switch for the limits of single models, on at first. An account that has only such limits, as with Antigravity, shows them either way. The filters of the dashboard and of the toolbar count for the agent and the account alone.
+- **Nothing to show** says why: the collector is too old, or no reading came yet.
+- **The bar is blue** below 80%. The colours are those that the session lists use for what is at work, what needs attention and what is wrong.
+
 ### A session's line
+
+This is the line with the [layout](#session-layouts) Full, which has every part.
 
 - **Always:** the badge of [its status](protocol.md#status), the title, the category's badge in its colour (italic when it comes from the project's default), the project, account, agent and machine that its groups don't already name, and the age.
 - **The status** is what I look for: "PR blocked", "Ready to merge", "Merged", "Draft PR", "PR has no checks". Its names say how things stand: none but "Needs you" may sound as if I had to do something now. Its tooltip gives the reason, and the state. A finished turn reads "Idle", as a session with no prompt yet ([M19](milestones.md#idle)). Its tooltip says for how long and since when: "Idle for 25 min, since its last reply at 14:02 (worked 40 min)", or "Opened 5 min ago, no prompt yet". The state that the agent reported follows in a badge of its own where it says something else. In a narrow panel it is a dot before the status. "Needs you" and "Working" are not used there, as the state says more.
-- **As symbols alone,** for shorter lines: **File > Settings…** has a switch for the state and one for the status, both off at first, for the lists of every dashboard. A list can have its own choice for each, in the tab **View** of its settings: as in Settings, a label, or the symbol. A state is a circle and a status a square, here and in the filter, so that the two are told apart where both show. The text is in the tooltip. Symbols go before labels, and the state's circle before all, so that the circles are in one column. Where both say the same, such as "Idle", it is the state's circle. A guess is a broken ring, and a trouble beside the work an outlined square. Several share a colour, such as "Draft PR" and "Ready to merge", so only the tooltip tells those apart.
-- **The title on a line of its own,** so that all titles start in the same place: a switch in **File > Settings…**, off at first, and a choice of each list in its tab **View**, as for the symbols. The status, and what waits beside it, stay on the first line with the pills, the numbers and the age. The title is under them, with what stands after it: the badges, the category and the pull requests. In a wide panel each session is one line higher. In a narrow one the two lines change places, so the category and the pull requests are on the first, and the height stays.
+- **As symbols alone,** for shorter lines: a [layout](#session-layouts) has a choice for the state and one for the status. A state is a circle and a status a square, here and in the filter, so that the two are told apart where both show. The text is in the tooltip. Symbols go before labels, and the state's circle before all, so that the circles are in one column. Where both say the same, such as "Idle", it is the state's circle. A guess is a broken ring, and a trouble beside the work an outlined square. Several share a colour, such as "Draft PR" and "Ready to merge", so only the tooltip tells those apart.
+- **The title on a line of its own,** so that all titles start in the same place: another choice of the layout. The status, and what waits beside it, stay on the first line with the pills, the numbers and the age. The title is under them, with what stands after it: the badges, the category and the pull requests. In a wide panel each session is one line higher. In a narrow one the two lines change places, so the category and the pull requests are on the first, and the height stays.
 - **A trouble beside the work** ([the second status](protocol.md#at-work-and-a-second-status), M20): while the session is at work, beside a question, and for a minute after it stopped, a blocked or ready pull request, a draft, or work without one follows the status's badge, with the same words, smaller, in an outline of its colour with no fill. Its outline is whole, as a broken one is "May need you". In a narrow panel it is an outlined square in its colour, before the status's badge and after the state's dot. Its tooltip says what it is and why it waits: "#123 has a conflict. The session is still at work and may fix it. If it is still there a minute after the session stops, it becomes the session's status." Once it is the status, the status's tooltip says since when: "#123 has a conflict. The session stopped 3 min ago and left it." The filter, groups, order and the tray go by the status alone: a session at work with a blocked pull request is in "Working".
 - **The project, account, agent and machine** are pills, in this order: an outline and a pale tint in the field's colour, with its icon, and its name in the tooltip. The tint is half as strong as a badge's fill, because filled badges say how a session is doing, in colours much like these. With no tint and dimmed text, the pills were hard to read. When room is short the longest are cut first, then the last are left out, and at the least the icon of the first stays. The agent's is slate: in the pink that it had before, it looked like an error.
 - **The pills are in columns at the right,** before the numbers, one for each field that a session of the list has, as wide as its widest pill, so that a machine or an account is found by looking down the list. A field that a session has nothing for leaves its place empty. The status and the title keep room for about 40 letters before them. What says how the session is doing (the badges, the category, the pull requests) stays beside the title.
@@ -413,20 +474,116 @@ The lock protects only the layout: a panel's filter, grouping and order can be c
 - **The question,** under the title, when the session waits on one, then the names of its answers where there is room. "(1 of 3)" says that more are asked at once. The tooltip and the details list every answer. A plan reads "Plan to approve".
 - **Why it failed,** in the same place, with a "!" in a red circle, when [the agent says](protocol.md#why-a-turn-failed): "5-hour limit, resets at 07:00", and "over since 07:00" once it can go on.
 - **How far it is,** under the title, while it works and its agent keeps a [list of tasks](protocol.md#fields-by-type): a bar with the share that is done ("66%"), how many are done ("4/6"), the step in progress, and for how long. The whole list is in the tooltip, with how long ago the agent last changed it ("Updated 3 h ago"): the line has no room for it, and the step's own time says much the same. It takes the place of the summary, since it says more of a session at work. One that stopped before its list was done, or with steps that failed, has "2/4" beside its title instead.
-- **What it says of its progress,** in the same place, when it was asked with [`/highraven-progress`](watcher.md#on-demand): the bar, the count, what it works on and how old the report is, each only when the session said it. [The newer of the two](protocol.md#progress) shows. "~60%" is the agent's own guess. The tooltip has the goal, the next step and the checklist. The summary stays under it. A report from before the last prompt is greyed.
+- **What it says of its progress,** in the same place, when it was asked with [`/highraven-progress`](watcher.md#on-demand), or what High Raven [had written about it](watcher.md#how-far-it-is-automatically): the bar, the count, the time left ("~45 min"), what it works on and how old the report is, each only when the session said it. [The time left](protocol.md#progress) goes down as the checks' does, and is gone when it has run out. [The newer of the two](protocol.md#progress) shows. "~60%" is the agent's own guess. The tooltip has the goal, the next step, the checklist, and when the next report is due, for a session that reports at an interval. The summary stays under it. A report from before my last prompt is greyed, unless the next one is about to come.
 - **A list that [may be out of date](protocol.md#how-old-a-list-of-tasks-is),** as the context was compacted after its last change, has the bar, the count and the step greyed, and "out of date?" in place of how long the step goes on, with the reason in the tooltip. The "2/4" beside the title says it in its tooltip. The list is not hidden: most of it is still true, and the agent may go on with it.
+- **What I said of it by hand** is in small dim icons beside the title: [its level](#setting-a-session-aside), unless that is the default one, and each switch that is on. The tooltip of a level says how long I have held it so, so that a hold is not forgotten, and what the level does: "On Hold for 12 days: waits for the design team". One that is dimmed is faded as an ended one is. While its level leaves out what it waits for, the row has no edge for that, and the badge and the question are grey, as in one that is set aside.
+- **My note** has the place of the summary, dim, with a sheet as its icon and the age of the level behind it. It shows where the layout shows summaries.
 - **The summary,** under the title, cut to the row's width with the full text in the tooltip, then its age and a **manual** badge for an on-demand one. A summary older than the session's last prompt is dimmed: the session has moved on.
 - **Context size** ("252k"), with a bar against the window when it is known: amber from 80%, red from 90%. The tooltip has the totals and the model.
 - **Working time** beside the age, with the waiting and idle times in its tooltip.
 - **One line per active repository,** most recently touched first. Active are those that the session worked in since its last prompt, else the one that it worked in last, and any with a pull request that is not merged or closed. A repository's main checkout is left out while the session or its subagents work in a worktree of the same repository: it is only where the work starts from. The [details window](#session-details) has them all. The line: `shop · fix-login`, the pull request's chip (`#123` in its state's colour, with "approved" or "changes requested", "conflict", "queue 2"), and for an open one a thin bar of its checks, sized by count (passed, failed, running, queued), with "~3 min" when the time left is known. Skipped checks get no segment. Pull requests that do not fit are counted at the end ("+2"), with their names in the tooltip.
 - **Old pull requests leave the list,** or a session that goes on for weeks would fill its row with them: a merged or closed one a day after the session last linked it, and one that no forge told of after three days, as it can still be open. An open one always stays, and the [details window](#session-details) has them all. Without the repositories and branches the same ones are left out.
-- **Without the repositories and branches,** the pull requests and checks have a switch of their own, and go beside the title, before the pills, so that a session can still be one line: the chips of those that are not over, or else of one that is, with "+2" for the others. A tag or a branch with no pull request shows only while its checks run or when one failed. With the repositories but without the pull requests, the lines have only the names. A list saved before there were two switches, with the repositories off, has both off.
+- **Without the repositories and branches,** the pull requests and checks are a choice of their own, and go beside the title, before the pills, so that a session can still be one line: the chips of those that are not over, or else of one that is, with "+2" for the others. A tag or a branch with no pull request shows only while its checks run or when one failed. With the repositories but without the pull requests, the lines have only the names.
 - **Attention:** a blocked pull request gives the row the same edge as an error, and a failing check on an open one also a "checks failing" badge, without changing the state. Not while the trouble is only beside the work: then neither the edge, nor the badge where the second badge says the same. The exception is a head commit on the default branch: that failure is the branch's, and would mark every session whose checkout sits on it. A tag that the session pushed, such as a release, counts on any branch, and shows as a chip with its own checks.
 - **Possibly stuck** and **stale** badges; stale and ended rows are faded.
 - **When room is short** the numbers go before the pills are cut: first the context's bar, then its number, then the working time. The age always stays. From 80% of the window the context's number stays too, and the working time goes in its place. In a wide panel all rows leave out the same ones, so that the columns line up, and one such context keeps the number in all of them.
 - **In a narrow panel** (below 600 pixels) the category, the pills and the numbers go to a line of their own, so that the title keeps its room. There the pills start at the left, under the title, and each row leaves out the numbers that it has no room for.
 
-Default grouping: by project alone. Groups holding a session that needs input come first, then by name; status groups go needs you, PR blocked, ready to merge, draft or no checks, not landed, merged, waiting, working, idle, ended; state groups go needs input, error, working, background, idle (a finished turn with it), ended; category groups follow my own order, with Uncategorized last. Group headers count their sessions, and those needing input or possibly stuck.
+Default grouping: by project alone. Groups holding a session that needs input come first, then by name; status groups go needs you, PR blocked, ready to merge, draft or no checks, not landed, set aside, merged, waiting, working, idle, ended; state groups go needs input, error, working, background, idle (a finished turn with it), ended; category groups follow my own order, with Uncategorized last. Groups by attention are in the order of the collector's list. Group headers count their sessions, and those needing input or possibly stuck, without the ones that are set aside or that their level leaves out.
+
+A session that is [out of my way](#setting-a-session-aside) comes after the others of its group in any order, and before the ended ones where what needs input is first. By status, it is in a group with the name of its level, after "Set aside", whatever its status is.
+
+### Session layouts
+
+A **session layout** says how [a session's line](#a-sessions-line) looks in a list: which parts it has, and how each one shows ([M23](milestones.md#m23-session-layouts)). Layouts have names and belong to the program, not to a panel.
+
+- **Each session list chooses one,** in the tab **View** of its settings, or under **Session Layout** in the panel's menu. A change of a layout shows at once in every list that uses it.
+- **No layout hides** the title, a question, why a session failed, the badges such as "possibly stuck", or the edge of a row. What a layout hides is still in the [details window](#session-details).
+- **Four layouts are built in,** and cannot be changed, renamed or deleted, only duplicated. [What they choose](#the-built-in-layouts) is below.
+- **One layout is the default,** at first Full. A list that has chosen none follows it, as a new one does, and so does a list whose layout is gone.
+- **[Fold Branches](#the-toolbar)** stays on top of any layout. The filter, groups, order, group colours, archived sessions and the details beside the list are the panel's own.
+- **One list of lines** (`SessionLines`) says which lines a row has, for the layout and the width. Both the height of the row and its drawing come from it. The delegate keeps it until the session, the layout or the time changes.
+
+#### The window Session Layouts
+
+It opens from **Edit…** beside the choice in a panel's settings and from **Edit Layouts…** in the panel's menu, with the layout of that panel selected, and from **Session Layouts** in the toolbar and **View > Session Layouts…**, with the default selected. It opens only once.
+
+- **At the left** are the layouts, and at the right the preview of the selected one. A toolbar above them has the commands: add, edit, duplicate, delete and make default. Each counts at once, and deleting asks first.
+- **Adding, editing and duplicating open a dialog of their own** for one layout, with its name, every choice, and the preview below them. The choices are in three tabs with two groups each (title and rows, pills and numbers, work and branches), as all of them at once were too much. No tab scrolls, and the preview is in sight in each, also on a small screen (1000 by 600). **OK** applies the changes to every list that uses the layout, and **Cancel** drops them.
+- **Both say how many panels use the layout:** those of all dashboards of this computer, open, closed or in windows of their own. Panels that follow the default count for the default, as do those whose layout is gone.
+- **A built-in layout** cannot be edited or deleted. The window says so, and that a duplicate can be changed.
+- **A choice without effect** is disabled: the number of branches unless there are "at most" so many, the checks when the pull requests are hidden, and the place of the title when the state and the status are both hidden.
+- **The preview** has the rows of the real list, drawn by the same code, and follows each choice at once, before **OK**. The tab **View** of a panel's settings has it too, for the layout chosen there. A switch shows its wide or its narrow form. Where the window has no room for the wide form (600 pixels), the preview scrolls sideways.
+- **The sessions of the preview are invented** and are part of the program (`PreviewSessions.cpp`), so that every part shows: one asks something, one works through a list of tasks, one has seven branches, four of them with a problem, and one failed. They differ in project and machine, and agree in account and agent. The pills have the looks that you chose for the agent. Nothing in the preview can be clicked, and its times stand still.
+- **It needs no collector.** The delegate takes the time, whether it is live, the looks of the pills and the colours of the groups from a `SessionContext`. `CollectorData` is one for the real lists, and the preview has its own.
+
+#### The choices
+
+| Part | Choices |
+|---|---|
+| Agent state, and work status | a label, a symbol, or hidden, for each |
+| Title | beside the status, or on a line of its own |
+| Project, account, agent, machine | for each: always, only when the sessions differ in it, as an icon, or hidden |
+| Progress | bar and step, only the count beside the title, or hidden |
+| Summary | shown or hidden |
+| Repositories and branches | all, at most a number of them (1 to 20), or hidden |
+| Pull requests | all, only those with a problem, or hidden |
+| Checks | always, unless all passed, or hidden |
+| Context size | number and bar, number, only from 80%, or hidden |
+| Working time, and last activity | shown or hidden, for each |
+| Rows | the space between them (three sizes), stripes, the highlight of the last active session, and whether it fades |
+
+- **A hidden state or status** leaves the coloured edge of the row, and the details window has both.
+- **With a limit on the branches,** those with a problem come first, then the usual order. In a line with several pull requests, too. The last line ends with "+5 more", with their names in the tooltip. When some of those have a problem it is red and says "+7 more, 1 with a problem", and the tooltip says which. Where room is short, only "+7 more" or "+7" is left, still in red.
+- **A problem** is an open pull request with a conflict, a request for changes or a failed check, or a failed check of a tag or of a branch with no pull request. The default branch does not count, as for the badge "checks failing".
+- **Only with a problem:** the other pull requests and tags have no chip. The repositories that the session works in keep their lines.
+- **Hidden checks** leave out the bars. A failed check is then in the tooltip of its pull request's chip. "Unless all passed" shows those that run or failed.
+- **"Only when the sessions differ"** looks at all sessions that the list lets in, also those in closed groups, so that a pill does not come and go with a click. `rowsOf()` works it out once for the list. A session with no account differs from one with an account. A field that the groups name stays hidden.
+- **As an icon,** a pill has no name. Its tooltip has it.
+- **Only the count** is the "4/6" beside the title that a session with an unfinished list has anyway, or "~60%". The summary then shows, unless it is hidden too.
+- **A hidden column takes no room.** With "only from 80%" the context has a column only while a session of the list is that full.
+- **A narrow panel** has the line of the pills and the numbers only when it has something to show there. Otherwise the category, and a context that is nearly full, stand beside the title.
+
+#### The built-in layouts
+
+- **All four shade every other row,** as a new layout does.
+- **Full** has every part, as before there were layouts.
+- **Compact** has the most in the fewest lines. The state and the status are symbols. The progress is a count beside the title, and the context a number. The pills show when the sessions differ in them. There is no summary. At most two branches show, and no checks that all passed, so a session with nine branches takes three lines.
+- **Calm** is a dot and the title, the last activity at the right, and one dim line with the summary. A status that says more than the state stays in words, such as "PR blocked", as the branches and pull requests are hidden. The context shows from 80%. There is more space between the rows.
+- **Pull requests** is for following branches and checks: at most five branches, those with a problem first, with all their pull requests and checks. There are no pills but the project, no progress, summary, context or working time.
+
+#### The file
+
+The layouts are in `ui/layouts.json`, one file for the program. Choices are saved as texts, so that they can get more values. A value or a key that a version does not know shows as in Full, and is written back. A file that cannot be read, or that a newer version made in a way this one could damage, is left alone, and every list then looks as in Full.
+
+```jsonc
+{
+  "version": 1, "default": "…", // the ID of a layout; built in are "full", "compact", "calm" and "pull_requests"
+  "converted": true, // the lists of an older version have their layouts
+  "layouts": [ // without the built-in ones
+    { "id": "…", "name": "Mine", "choices": {
+        "state": "symbol", "status": "label", // or "hidden"
+        "title": "beside", // or "below"
+        "project": "when_different", "account": "always", "agent": "icon", "machine": "hidden", // each: one of these
+        "progress": "bar", // or "count", "hidden"
+        "summary": false,
+        "repositories": "at_most", // or "all", "hidden"
+        "most_repositories": 3, // for "at_most"
+        "pulls": "all", // or "problems", "hidden"
+        "checks": "always", // or "unless_passed", "hidden"
+        "context": "bar", // or "number", "from_80", "hidden"
+        "working_time": true, "last_activity": true,
+        "spacing": "tight", // or "medium", "wide"
+        "highlight_latest": true, "highlight_fades": true, "stripes": true } }
+  ]
+}
+```
+
+- **An older `times`** stood for the working time and the last activity together. It is read as both, and goes when the layout is changed.
+- **Names are unique.** A layout of mine that is named like a built-in one, as "Calm" from before there was one, becomes "Calm 2" when it is read or imported. Its ID stays, so the lists keep it. An imported layout that has the name and the choices of a built-in one is that one.
+- **An exported dashboard** has the layouts that its lists use, under `layouts`. A list that follows the default names it there, so that it looks the same on the other computer. An import adds the layouts that are missing, and uses the one that is there when it has the same choices, and the same ID or name. When only the ID is the same, both stay.
+- **Before there were layouts,** each list had switches of its own, and File > Settings had three choices for all. The first start of a version with layouts gives each list a layout that looks the same, so without stripes where it had none: Full, or one named after the first panel that has it, or after the dashboard when the panel has no title. Equal choices share a layout. Those of File > Settings become the default. A dashboard exported by such a version is converted when it is imported. What it does not say then comes from the default layout here.
+- **The old keys stay** in the settings of the panels and in `ui/config.json`, for an older version.
 
 ### A line of Activity, Notifications and Hours
 
@@ -438,14 +595,14 @@ These lists have a line for everything that happened, so each line is quiet: pil
 - **The project** is a dim text in a column, without its owner. The machine and the account are in the title's tooltip, and have a column when the panel's settings say so (**Show the machine**, **Show the account**; the digest behind Hours has no account).
 - **One line high at every width**, and one more for a summary, or for the question or the reason of a notice. A narrow panel leaves out the last column first and the project last, then how long the turn took, and then cuts the title.
 
-- **What is at work turns.** While a session works, the dot of its state is a small ring that turns, and so is the icon of the step it works on, in the list and in its details. A turn takes 1.6 s, and all rings turn together, so that several are as calm as one. A session that may be stuck, or that nothing was heard of for long, has the dot, and so has every session while the collector does not answer. Where the system is set to less motion, the rings stand still. Only the rows whose rings are in sight are drawn again: with two such rows that takes about 2 ms, 12 times a second.
+- **What is at work fades down and up.** While a session works, the colour of its state's dot fades to pale and back, and so does a dot in the place of the icon of the step it works on, in the list and in its details. Down and up takes 2.4 s, and all dots fade together, so that several are as calm as one. Nothing turns: a turning ring distracted. The dot of a session that may be stuck, or that nothing was heard of for long, does not fade, and neither does any while the collector does not answer. Where the system is set to less motion, the dots keep their full colour. Only the rows whose fading dots are in sight are drawn again: with two such rows that takes about 2 ms, 12 times a second.
 
 ### The colours of the rows
 
 All of these are backgrounds, faint enough for the text and the badges on them:
 
-- **The last active session of each group** has a pale cyan background, on at first. It shows only in a list that is not sorted by last activity, where it would always be the first, and in groups of two or more. The tooltip of its age says what the colour means.
-- **Stripes** shade every other session, off at first. They start again in each group. The highlight goes before them.
+- **The last active session of each group** has a pale cyan background, unless the [layout](#session-layouts) leaves it out. It shows only in a list that is not sorted by last activity, where it would always be the first, and in groups of two or more. The tooltip of its age says what the colour means. It fades within 2 s once the session's last event is 15 s old, and comes back with the next one. Where the system is set to less motion, it goes at once. A layout can keep it (`highlight_fades`). The preview of a layout always shows it.
+- **Stripes** shade every other session, when the layout has them. They start again in each group. The highlight goes before them.
 - **Group rows** have no colour at first. A list can give all of them one, or another one to each. A category, a status and a state then have their own colour. The other groups get the one of twelve that the fewest have, and keep it.
 - **A group's own colour** is in its menu, under **Group Colour**. It goes before what the list says, and shows in every list of this computer. Both kinds are in `ui/config.json`, not in the dashboard and not on the collector, so an exported dashboard has none of them.
 
@@ -466,11 +623,11 @@ It selects the session in a session list, and brings that list to the front. It 
 
 A double click on a session opens its **details window**: the timeline, the list of tasks, the summary, repositories, pull requests and checks, tokens, and working time. There is one window per session; opening it again brings it to the front. No dashboard changes.
 
-- **The header** has the title, the status with its reason, the state and since when, the category, the project, machine and account as pills, and the commands: open it, set its category, archive it.
+- **The header** has the title, the status with its reason, the state and since when, the category, the project, machine and account as pills, and the commands: open it, set its category, set its [level of attention, its note and its switches](#setting-a-session-aside), [set it aside](#setting-a-session-aside), archive it. The level and the switches show in words in a line of their own, and the whole note is among the facts at the end.
 - **Under it** are cards on the left, and the timeline on the right. A section with nothing to say is left out. In a narrow window the timeline goes below.
 - **The timeline** is newest first, with a dot in the state's colour for each change and how long that state lasted. An outlined dot is a guess, or something that changed no state, such as a notice. It leaves out what the state was before, which the line below says; that stays in the tooltip.
-- **The progress** is all that the session [reported last](protocol.md#progress): a bar, the count, the goal, what it works on, what comes next and its checklist, with how old it is, and whether it was asked something else since.
-- **The tasks** are those that the agent lists itself, as they stand: a tick for each that is done, a [turning ring](#a-sessions-line) in the colour of "working" for the step in progress, a dot while the session does not work, with how long it goes on, a red cross for one that failed, and a ring for what is still to do. Under them is how long ago the agent last changed the list, "Updated 3 h ago", with the moment in the tooltip. A list that [may be out of date](protocol.md#how-old-a-list-of-tasks-is) is greyed, ticks and dots too, and the line under it says why: "Out of date? It was not updated after the context was compacted at 14:02. Updated 3 h ago." It stays so for a session that ended.
+- **The progress** is all that the session [reported last](protocol.md#progress): a bar, the count, the time left, the goal, what it works on, what comes next and its checklist, with how old it is, whether it was asked something else since, and when the next report is due.
+- **The tasks** are those that the agent lists itself, as they stand: a tick for each that is done, a dot in the colour of "working" for the step in progress, which [fades down and up](#a-sessions-line) while the session works, with how long it goes on, a red cross for one that failed, and a ring for what is still to do. Under them is how long ago the agent last changed the list, "Updated 3 h ago", with the moment in the tooltip. A list that [may be out of date](protocol.md#how-old-a-list-of-tasks-is) is greyed, ticks and dots too, and the line under it says why: "Out of date? It was not updated after the context was compacted at 14:02. Updated 3 h ago." It stays so for a session that ended.
 - **Cannot be read** names what the agent writes in another way than the watcher knows ([watcher.md](watcher.md#when-a-format-changes)), such as "the task list". What is missing then is explained, and not just gone.
 
 For a guessed wait it says what the guess is made from: "PreToolUse run_command at 14:02, and nothing after it for 20 s". The names are the agent's own, and only shown. **Not reported** lists what the agent's [capabilities](protocol.md#capabilities) lack. Neither is there for an agent that never said them, which counts as reporting everything.
@@ -483,6 +640,9 @@ When the current collector does not know the session, as with a notification fro
 
 It follows the live stream of one collector ([which one](#the-main-collector)) and shows its notices natively ([platforms.md](platforms.md#notifications)). A click [goes to the session](#a-click-on-a-notification).
 
+- **Open in Claude** goes to the session in its agent's own app, without a stop at High Raven. It opens [what the button in the details opens](#opening-a-session-in-its-own-app), the [custom link](#another-program-for-an-accounts-links) of an account too. A notification is large enough, so the action takes no room of its own where the system has a place for it: on macOS it shows while the pointer is on the notification, and on Windows it is in the menu of a right click. On Linux the desktop decides how it shows.
+  - It is there when the UI knows the session and a link that opens on this computer, at the moment when the notification shows.
+  - It counts as opening the session, so the notification goes, on the other devices too. Not on Windows, which opens the link itself and does not tell the UI: there it goes once its matter is settled.
 - It shows what it receives and decides nothing, except to skip a wait it has already shown, and a notice that is over 10 minutes old: after a sleep the collector tells of the last hour, and by then most waits are over.
 - **Only the computer in use shows it.** When a notice says so, the UI asks the collector first, and says how long ago this computer was used ([how it is decided](collector.md#the-computer-in-use)). That takes about 1.5 s. Without an answer within 5 s, or with an error, it shows the notice: better twice than never. With `"computers": "all"` in the collector's `notify`, every computer shows it at once.
 - **Only when I use this computer**, in its settings, is on at first. Off, this computer shows every notice at once, also while another computer is in use. It sends no claim and does not tell the collector that it showed it, so the choice among the others stays as it was. It is for one computer, while `"computers": "all"` is for all of them.
@@ -492,9 +652,15 @@ It follows the live stream of one collector ([which one](#the-main-collector)) a
 - **How long ago a computer was used** comes from the system ([platforms.md](platforms.md#the-last-input)), only at that moment. On Linux it cannot be told, so a Linux desktop always shows the notice too.
 - **Only of sessions on** limits them to some machines, by their names, and **Show notifications**, in the settings and in the menu of the icon, turns all of them off. Notifications that are turned on again start from then on.
 - **It listens to every paired collector, and shows what the followed one says.** So after a move nothing has to be connected first. What the next one said in the 2 minutes before the move is shown then, unless it was shown already.
-- **It says once that the main collector is away,** when another one has been on offer for a minute. A restart, or a network that comes back after a sleep, takes less. A click brings the window, which asks. This notice is the UI's own (`main_away`), and no collector sends it.
+- **It says once that the main collector is away,** when another one has been on offer for a minute. A restart, or a network that comes back after a sleep, takes less. A click brings the window, which asks. It goes when the main one is back, or the user has agreed to the other one. This notice is the UI's own (`main_away`), and no collector sends it.
+- **A notification goes once its matter is settled:** the question was answered, the error or the stuck spell is over, the session was [set aside](#setting-a-session-aside), the pull request can go on or is merged, or the session is archived or gone. One that only tells of something that happened, such as `pr_merged` or `turn_finished`, stays. It is the rule of [the phones](mobile.md#notifications) (`ShownNotice::isSettled`).
+  - **The sessions of the windows say so,** since the notices' streams do not. So it takes about a second, and only the collector that told of a notice can settle it: while the windows show another one, or it does not answer, its notifications stay.
+  - **A second question of a session** takes the place of its first one. Other kinds stay beside each other.
+  - **Failed checks that no status told of,** such as those of a tag, stay until the session is archived: no status says when they pass.
+  - **After a restart too:** `ui/notices.json` keeps which ones may still show. Not on Linux, whose notifications have numbers that only count while the program runs.
+- **It also goes once I acted on it at another device,** and a click, a close or an opened session here [does the same there](collector.md#handled-on-one-device). An open window is none of these.
 - The streams go over the same connections as the rest, with the paired key and the UI's token, and the same `CollectorWatch` says which one is followed. A collector that is paired, removed or put in another order counts at once, with no restart.
-- `ui/notices.json` keeps the switches, the last 1,000 waits shown, and the last notice of each collector, by its fingerprint. So a restart repeats nothing, and loses nothing of the last 10 minutes. Without it, what the watcher kept up to version 0.3, when it showed the notifications, is taken over once.
+- `ui/notices.json` keeps the switches, the last 1,000 waits shown, the notifications that may still show, and the last notice of each collector, by its fingerprint. So a restart repeats nothing, and loses nothing of the last 10 minutes. Without it, what the watcher kept up to version 0.3, when it showed the notifications, is taken over once.
 - **A test copy shows none,** and registers nothing with the system.
 - Notices go through a short queue to one thread, so a slow system call never holds the stream.
 
@@ -537,7 +703,7 @@ An agent's app is signed in to one account. A program such as [AI Account Switch
 
 ### The page in a tab
 
-**Open in High Raven**, in the same menus, shows the session's page in a tab of the main window, with Qt WebEngine (`src/web`). It is there whenever the session has a page, on Windows and macOS.
+**Open in the Built-in Browser**, in the same menus, shows the session's page in a tab of the main window, with Qt WebEngine (`src/web`). It is there whenever the session has a page, on Windows and macOS.
 
 - **The tabs come after the dashboards',** behind a thin line, as the temporary tabs of Mirante Pages do. They can be dragged among themselves. Each has the title and the icon of its page.
 - **A session has one tab.** Opening it again goes to that tab, also from a details window or a detached dashboard: then the main window comes to the front.
@@ -554,6 +720,7 @@ An agent's app is signed in to one account. A program such as [AI Account Switch
 - **High Raven reads nothing of the page.** What is typed there goes to its site, as in a browser.
 - **Nothing of it runs before the first page is opened.** Closing the tab ends its page.
 - **What it costs:** Qt WebEngine holds Chromium, and makes the installed app about 500 MB larger on macOS.
+- **No copy-protected video.** On macOS Qt WebEngine would look for the module for it in Google Chrome's folders, and macOS would [say that High Raven was blocked](platforms.md#qt-webengine).
 - **Not on Linux.** Chromium's sandbox needs a right that Ubuntu 24.04 and others give only to programs that an administrator allowed, and the archives are installed without one. There is only the browser. `HIGHRAVEN_WEB` builds it there too, untested.
 
 The tabs and the web folders follow [Mirante Pages](https://github.com/rrgmc/mirantepages), which has a folder for each of its profiles.
@@ -583,7 +750,7 @@ The tabs and the web folders follow [Mirante Pages](https://github.com/rrgmc/mir
 
 ### Storage
 
-Each dashboard is a JSON file in the app's own folder, `ui/dashboards/<id>.json`: ID, name, colour, order, filter and layout. Open tabs, detached dashboards, window positions (one set per monitor setup) and the current dashboard are kept apart from it, in `ui/state.json`, so an exported dashboard is only the dashboard. Importing gives it new IDs. Panel settings that are not saved are in neither file, nor in an export. Keys that a version does not know are written back, and a file that it cannot read is left alone and mentioned in the window.
+Each dashboard is a JSON file in the app's own folder, `ui/dashboards/<id>.json`: ID, name, colour, order, filter and layout. Open tabs, detached dashboards, window positions (one set per monitor setup) and the current dashboard are kept apart from it, in `ui/state.json`, so an exported dashboard is only the dashboard, and the [session layouts](#session-layouts) that its lists use. Importing gives it new IDs. Panel settings that are not saved are in neither file, nor in an export. Keys that a version does not know are written back, and a file that it cannot read is left alone and mentioned in the window.
 
 ```jsonc
 {
@@ -597,12 +764,10 @@ Each dashboard is a JSON file in the app's own folder, `ui/dashboards/<id>.json`
           "settings": {
             "filter": { "state": { "exclude": ["ended"] }, "category": { "include": ["Work"] } },
             "dashboard_filter": false, // only in a panel that does without the dashboard's
-            "state_as_circle": true, "status_as_square": false, // only when chosen for this list
-            "title_below": true, // so too
-            "highlight_latest": false, "stripes": true, // only when not as at first, as all below
-            "group_colouring": "one", "group_colour": "#3b82f6", // or "each", without a colour
+            "layout": "…", // the ID of a session layout; left out when it follows the default
+            "group_colouring": "one", "group_colour": "#3b82f6", // or "each", without a colour; only when not as at first, as all below
             "details_beside": true, "details_share": 40, // percent of the panel's width
-            "group": ["project"], "order": "needs_input", "summaries": true } } },
+            "group": ["project"], "order": "needs_input" } } },
       { "type": "tabs", "current": 0, "tabs": [
           { "title": "Activity", "node": { "type": "cell", "panel": { "id": "…", "type": "activity", "settings": {} } } },
           { "title": "Hours", "node": { "type": "cell", "panel": { "id": "…", "type": "hours", "settings": {} } } }
@@ -612,9 +777,17 @@ Each dashboard is a JSON file in the app's own folder, `ui/dashboards/<id>.json`
 }
 ```
 
+### The license
+
+- **All of the source code is under the MIT License** (`LICENSE`), since December 2026. Versions up to 1.4.0 were released under the GPLv3.
+- **Qt HTTP Server is under the GPLv3 or a commercial license,** unlike the rest of Qt that we ship, which is also under the LGPLv3 (Qt 6.10.3). A program that links it can only be distributed under the GPLv3 as a whole. The MIT License allows that.
+- **Only `highraven-collector` links it.** `tests/links` checks that the UI, the collector's app and the hook do not. The phone and tablet apps have no Qt.
+- **With another HTTP server** behind `src/collector/HttpServer.h`, the built collector could be under the MIT License too. Boost.Beast would fit, but Boost was too large a dependency (December 2026).
+- `licenses/` goes into every package. `highraven-collector.txt` in it says which program is under which license.
+
 ### What is copied from Mirante
 
-The code is in [`mirante-core`](https://github.com/rrgmc/mirante-core), under the MIT license, which GPLv3 accepts. Each copied file starts with a comment naming its source.
+The code is in [`mirante-core`](https://github.com/rrgmc/mirante-core), under the MIT license. Each copied file starts with a comment naming its source.
 
 | Mirante | Here |
 |---|---|
@@ -644,10 +817,11 @@ The code is in [`mirante-core`](https://github.com/rrgmc/mirante-core), under th
 
 ## Security and privacy
 
-- **What leaves a machine:** titles, states, project and machine names, [an ID for the account](watcher.md#accounts) that is a hash of its email address and not the address, with the name of its config folder, the session's folder, repository names, branches, the tags a session pushes, commits and pull request links, one-line summaries, [why a turn failed](protocol.md#why-a-turn-failed) as one of a few words with the time when a limit is over, the question a session asks with the names of the answers it offers (not what they mean), that it has a plan to approve (not the plan), the steps of the task list that an agent keeps, what a session replies when it is asked for its progress (the goal, the steps and a percentage), token counts, and the [address](#opening-a-session-in-its-own-app) of a session that can be opened remotely, which should be of use only to someone signed in to its account, or that it runs [in a terminal](#showing-the-terminal), without which or its process. Also how long ago the computer was used, only while [a notice is being decided](collector.md#the-computer-in-use), and only to the user's own collector, which neither stores nor logs it. Never a transcript, a prompt beyond the title taken from the first one, a reply, or tool output.
-- **What goes between a primary and its secondaries** ([one-app.md](one-app.md#primary-and-secondary)), over the connection that is checked by fingerprint, with the token of a secondary that the primary's owner allowed. A secondary gets the primary's settings: the categories with their order and colours, the projects' defaults, the names of accounts, the time limits and which notifications there are, and the tokens for GitHub and GitLab (below). The two trade the marks of the secondary's own computer's sessions: the session's ID, whether it is archived, the category given by hand, and when. A secondary names its collector's name and fingerprint to the primary. For [moving to a new primary](protocol.md#what-the-old-primary-prepares), the primary tells every computer paired with it the names and fingerprints of its secondaries, and gives each secondary the names of the computers, the hashes of their tokens, which may be secondaries, and the names and fingerprints of their collectors. Sessions and events never go between collectors, and nothing of prompts, replies, transcripts or tool output does: those never leave the computer at all.
+- **What leaves a machine:** titles, states, project and machine names, [an ID for the account](watcher.md#accounts) that is a hash of its email address and not the address, with the name of its config folder, the session's folder, repository names, branches, the tags a session pushes, commits and pull request links, one-line summaries, [why a turn failed](protocol.md#why-a-turn-failed) as one of a few words with the time when a limit is over, the question a session asks with the names of the answers it offers (not what they mean), that it has a plan to approve (not the plan), the steps of the task list that an agent keeps, what a session replies when it is asked for its progress, or what is written of it automatically (the goal, the steps, a percentage, the time left and how often it reports), token counts, and the [address](#opening-a-session-in-its-own-app) of a session that can be opened remotely, which should be of use only to someone signed in to its account, or that it runs [in a terminal](#showing-the-terminal), without which or its process. Also how long ago the computer was used, only while [a notice is being decided](collector.md#the-computer-in-use), and only to the user's own collector, which neither stores nor logs it. Never a transcript, a prompt beyond the title taken from the first one, a reply, or tool output.
+- **[Account usage](watcher.md#account-usage):** how much of its plan each account in use has used leaves the machine too. That is a percentage for each limit, how long the limit lasts, the model or group of models that it is for, when it starts again, and when that was read ([the reading](protocol.md#account-usage)). Not the plan's name, no address, and nothing of what used it: Claude Code's answer also names skills, subagents, plugins and MCP servers, and those stay. The watcher runs the agents' own programs for it, which ask their own servers. High Raven neither reads nor uses their saved sign-ins.
+- **What goes between a primary and its secondaries** ([one-app.md](one-app.md#primary-and-secondary)), over the connection that is checked by fingerprint, with the token of a secondary that the primary's owner allowed. A secondary gets the primary's settings: the categories with their order and colours, the projects' defaults, the names of accounts, the time limits and which notifications there are, and the tokens for GitHub and GitLab (below). The two trade the marks of the secondary's own computer's sessions: the session's ID, whether it is archived, the category given by hand, [the level of attention](protocol.md#a-level-as-a-mark) with the note that I wrote for it and the ID of the event that it waited for, the switches, and when. A secondary names its collector's name and fingerprint to the primary. For [moving to a new primary](protocol.md#what-the-old-primary-prepares), the primary tells every computer paired with it the names and fingerprints of its secondaries, and gives each secondary the names of the computers, the hashes of their tokens, which may be secondaries, and the names and fingerprints of their collectors. Sessions and events never go between collectors, and nothing of prompts, replies, transcripts or tool output does: those never leave the computer at all.
 - **What leaves the network:** what the collector asks GitHub and GitLab about repositories they already hold, and ntfy notices when turned on, which also hold a link with the session's ID while a phone or tablet is paired. A question never goes to ntfy. High Raven and the apps for phones and tablets also ask GitHub once a day for the [latest version](#updates), unless that is turned off, and name only their own version.
-- **Tokens:** a forge's token is read-only and stays in the collector's config file. The UI of a paired machine can add, replace and remove one, and gets them itself, to ask the forges directly ([protocol.md](protocol.md#the-tokens-for-a-paired-computer)): it keeps them in memory alone, and pairing says so. A phone or tablet gets them under the same rules, read only, and the question before removing it says to revoke them if it is lost. The collector of [a secondary](one-app.md#becoming-a-secondary) that the collector's owner has allowed gets a copy, over the connection that is checked by fingerprint, in `GET /settings` alone. A lost or offline secondary keeps that copy when it is taken back, so the forges' tokens are then revoked there too. A machine's tokens open one collector and are revoked when it is removed. The watcher's sends events, and reads and claims notices, the UI's does everything, and a secondary's, the third, reads only what a secondary copies ([the table](protocol.md#a-secondarys-token)). A phone or tablet has one token of another kind, which reads the board, archives a session, sets its category, and nothing else is open to it ([its table](protocol.md#a-viewers-token)). The collector keeps only their hashes.
+- **Tokens:** a forge's token is read-only and stays in the collector's config file. The UI of a paired machine can add, replace and remove one, and gets them itself, to ask the forges directly ([protocol.md](protocol.md#the-tokens-for-a-paired-computer)): it keeps them in memory alone, and pairing says so. A phone or tablet gets them under the same rules, read only, and the question before removing it says to revoke them if it is lost. The collector of [a secondary](one-app.md#becoming-a-secondary) that the collector's owner has allowed gets a copy, over the connection that is checked by fingerprint, in `GET /settings` alone. A lost or offline secondary keeps that copy when it is taken back, so the forges' tokens are then revoked there too. A machine's tokens open one collector and are revoked when it is removed. The watcher's sends events, and reads and claims notices, the UI's does everything, and a secondary's, the third, reads only what a secondary copies ([the table](protocol.md#a-secondarys-token)). A phone or tablet has one token of another kind, which reads the board, archives a session, sets it aside, sets its level, switches and category, and nothing else is open to it ([its table](protocol.md#a-viewers-token)). The collector keeps only their hashes.
 - **Moving to a new primary** ([M17](protocol.md#moving-to-a-new-primary)): a hash of a computer's token lets a secondary recognise that computer, not act as one. A computer that moves shows its old tokens to the new primary alone, once, over the connection that is checked by fingerprint, and gets new ones.
 - **A secondary listens on loopback alone** until it is let [take other computers](one-app.md#a-secondary-for-other-computers), and refuses their tokens while that is off.
 - **The watcher listens on loopback only,** and asks for a local token that is readable by its owner. That keeps other users of the machine out, not the same user's own programs.

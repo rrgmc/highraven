@@ -1,5 +1,6 @@
 package com.rangelreale.highraven.live
 
+import com.rangelreale.highraven.meaning.AttentionChoice
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -20,6 +21,33 @@ sealed interface SessionChange {
         override val path get() = "category"
         override val body get() = JsonObject(mapOf("category" to (category?.let(::JsonPrimitive) ?: JsonNull)))
     }
+
+    /** For later: it no longer counts as one that needs me. [wait] is what it waits for, and null takes it back. */
+    data class SetAside(val wait: String?) : SessionChange {
+        override val path get() = "aside"
+        override val body get() = JsonObject(mapOf("wait" to (wait?.let(::JsonPrimitive) ?: JsonNull)))
+    }
+
+    /**
+     * How much it may disturb me, by one of the collector's levels. Without a [note] the one that it
+     * has at this level stays, and an empty one goes.
+     */
+    data class SetLevel(val level: AttentionChoice, val note: String? = null) : SessionChange {
+        override val path get() = "attention"
+        override val body
+            get() = JsonObject(
+                buildMap {
+                    put("level", JsonPrimitive(level.id))
+                    if (note != null) put("note", JsonPrimitive(note))
+                },
+            )
+    }
+
+    /** One of the collector's switches. The others stay as they are. */
+    data class SetSwitch(val choice: AttentionChoice, val isOn: Boolean) : SessionChange {
+        override val path get() = "switches"
+        override val body get() = JsonObject(mapOf(choice.id to JsonPrimitive(isOn)))
+    }
 }
 
 enum class ChangeAnswer {
@@ -28,6 +56,9 @@ enum class ChangeAnswer {
 
     /** The collector does not know the session, or the category, any more. */
     Unknown,
+
+    /** The session waits for something else by now, which I have not seen. */
+    Outdated,
 
     /** It answered with another error. */
     Refused,

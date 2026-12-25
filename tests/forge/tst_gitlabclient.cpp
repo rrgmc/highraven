@@ -55,6 +55,7 @@ class GitLabClientTest : public QObject
 private slots:
     void init();
     void readsAMergeRequest();
+    void readsWhenItWasMerged();
     void readsTheStatesOfJobs_data();
     void readsTheStatesOfJobs();
     void readsWhatHoldsItUp_data();
@@ -140,6 +141,25 @@ void GitLabClientTest::readsAMergeRequest()
     const QList<FakeGitLab::Request> requests = m_forge->takeRequests();
     QCOMPARE(requests.size(), 2);
     QCOMPARE(requests.first().token, "SECRET"_ba);
+}
+
+void GitLabClientTest::readsWhenItWasMerged()
+{
+    const auto timeOf = [this](const ForgeItem &item) {
+        const ForgeResult result = askOne(item);
+        return result.pull ? result.pull->mergedAt : kNoon;
+    };
+    QCOMPARE(timeOf(pullItem(kPath, 7)), kNoTime); // still open
+    const qsizetype requests = m_forge->takeRequests().size();
+
+    FakeGitLab::MergeRequest &request = m_forge->projects[kPath].mergeRequests[7];
+    request.state = u"merged"_s;
+    QCOMPARE(timeOf(pullItem(kPath, 7)), kNoTime); // merged, and GitLab does not say when
+    m_forge->takeRequests();
+    request.mergedAt = kNoon + 5min;
+    QCOMPARE(timeOf(pullItem(kPath, 7)), kNoon + 5min);
+    QCOMPARE(m_forge->takeRequests().size(), requests);
+    QCOMPARE(timeOf(branchItem(kPath, u"cart"_s, kSha)), kNoon + 5min);
 }
 
 void GitLabClientTest::readsTheStatesOfJobs_data()

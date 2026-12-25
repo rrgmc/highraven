@@ -45,7 +45,9 @@ struct PullStatus {
     QString url;
     int number = 0;
     QString title;
-    QString state; // "open", "merged" or "closed"; empty when it was never read
+    QString state;      // "open", "merged" or "closed"; empty when it was never read
+    Time mergedAt{};    // the forge's own time; not set for a merged one whose time is not known
+    Time mergeSeenAt{}; // the first poll that found it merged; not set when that was not kept
     bool draft = false;
     QString headBranch;
     QString headSha;

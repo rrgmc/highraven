@@ -266,6 +266,55 @@ const QList<QStringList> &migrations()
         {
             u"ALTER TABLE sessions ADD COLUMN owner INTEGER NOT NULL DEFAULT 0"_s,
         },
+        // 15 (M13). How much of each account's plan is used: the newest reading of each account
+        // from each machine, as POST /usage had it, with the machine's name.
+        {
+            u"CREATE TABLE usage_readings ("
+            "    agent      TEXT NOT NULL,"
+            "    account_id TEXT NOT NULL,"
+            "    machine    INTEGER NOT NULL," // its ID in `machines`, or 0 for the owner
+            "    taken_at   TEXT NOT NULL,"
+            "    payload    TEXT NOT NULL,"
+            "    PRIMARY KEY (agent, account_id, machine)"
+            ")"_s,
+        },
+        // 16. Whether the user has dealt with a notice on one device, so that the others take it
+        // away (docs/collector.md, "Handled on one device"), and the session that it is about,
+        // which is empty for the ones of before.
+        {
+            u"ALTER TABLE notices ADD COLUMN handled INTEGER NOT NULL DEFAULT 0"_s,
+            u"ALTER TABLE notices ADD COLUMN session TEXT NOT NULL DEFAULT ''"_s,
+        },
+        // 17. What a session needed me for when I set it aside (docs/collector.md, "Set aside"):
+        // the ID of the event that asked. It counts for as long as the session waits for that.
+        {
+            u"ALTER TABLE sessions ADD COLUMN aside_wait TEXT NOT NULL DEFAULT ''"_s,
+        },
+        // 18 (M25). What I said of a session by hand (docs/collector.md, "Attention"): its level,
+        // and each switch, in a row of its own, so that a new one needs no column.
+        {
+            u"CREATE TABLE session_attention ("
+            "    session_id TEXT NOT NULL REFERENCES sessions(id),"
+            "    name       TEXT NOT NULL," // 'level', or the ID of a switch
+            "    value      TEXT NOT NULL," // the ID of the level, or '1' or '0' of a switch
+            "    note       TEXT NOT NULL,"
+            "    since      TEXT NOT NULL," // what ends it comes after this
+            "    set_at     TEXT NOT NULL," // the last change by hand, also of the note alone
+            "    wait       TEXT NOT NULL," // what the session waited for when it was set
+            "    PRIMARY KEY (session_id, name)"
+            ")"_s,
+        },
+        // 19. Those are marks too (docs/protocol.md, "Marks"): how far the session had come when I
+        // set the level, the number of the row's last change, and whether the primary has not taken
+        // it yet. A secondary asks for all of its primary's marks again, as the primary left out
+        // the kinds that this one did not know.
+        {
+            u"ALTER TABLE session_attention ADD COLUMN known_until TEXT NOT NULL DEFAULT ''"_s,
+            u"ALTER TABLE session_attention ADD COLUMN changed INTEGER NOT NULL DEFAULT 1"_s,
+            u"ALTER TABLE session_attention ADD COLUMN unsent INTEGER NOT NULL DEFAULT 1"_s,
+            u"UPDATE session_attention SET known_until = since"_s,
+            u"DELETE FROM settings WHERE name = 'marks_fetched'"_s,
+        },
     };
     return steps;
 }

@@ -11,12 +11,15 @@ import com.rangelreale.highraven.connection.removeThisDevice
 import com.rangelreale.highraven.live.LiveBoard
 import com.rangelreale.highraven.meaning.Fingerprint
 import com.rangelreale.highraven.notices.Notices
-import com.rangelreale.highraven.store.AppSettings
 import com.rangelreale.highraven.store.CollectorList
 import com.rangelreale.highraven.store.KeystoreKeys
 import com.rangelreale.highraven.store.LastCopies
+import com.rangelreale.highraven.store.LayoutList
+import com.rangelreale.highraven.store.Pause
 import com.rangelreale.highraven.store.TokenSeal
 import com.rangelreale.highraven.store.ViewList
+import com.rangelreale.highraven.store.loadViews
+import com.rangelreale.highraven.system.AgentNotices
 import com.rangelreale.highraven.system.LocalNetwork
 import com.rangelreale.highraven.system.hasNetwork
 import com.rangelreale.highraven.system.networkChanges
@@ -29,6 +32,7 @@ import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -57,15 +61,19 @@ class HighRaven : Application() {
         private set
     lateinit var notices: Notices
         private set
+    lateinit var agentNotices: AgentNotices
+        private set
     lateinit var views: ViewList
         private set
-    lateinit var settings: AppSettings
+    lateinit var layouts: LayoutList
         private set
     lateinit var updates: Updates
         private set
     lateinit var session: SessionDesk
         private set
     lateinit var marks: SessionMarks
+        private set
+    lateinit var pause: Pause
         private set
     private lateinit var copies: LastCopies
 
@@ -76,26 +84,33 @@ class HighRaven : Application() {
         localNetwork = LocalNetwork(this)
         collectors = CollectorList(folder.resolve("collectors.json"), TokenSeal(KeystoreKeys()))
         copies = LastCopies(folder.resolve("copies")) { collectors.state.value[it] != null }
-        board = LiveBoard(scope, collectors, copies, networkChanges(this), localNetwork::mayReach)
+        pause = Pause(folder.resolve("pause.json"))
+        board = LiveBoard(scope, collectors, copies, networkChanges(this), localNetwork::mayReach, pausedSince = pause.since)
         pairing = PairingDesk(scope, collectors, localNetwork::mayReach, ::deviceName)
         notices = Notices(
             this, scope, folder.resolve("notices.json"), collectors, board, networkChanges(this), { hasNetwork(this) }, localNetwork::mayReach,
+            pause.since,
         )
         notices.follow()
-        views = ViewList(folder.resolve("views.json"), getString(R.string.view_by_project)) {
+        agentNotices = AgentNotices(this)
+        views = ViewList(
+            folder.resolve("views.json"),
+            now = ViewList.nowView(getString(R.string.view_now)),
+            first = ViewList.byProjectView(getString(R.string.view_by_project)),
+        ) {
             // Who has paired before has an app of their own by now, so a new tab would be in their way.
             if (folder.resolve("collectors.json").exists()) null else ViewList.activityView(getString(R.string.type_activity))
         }
-        settings = AppSettings(folder.resolve("settings.json"))
+        // Of an older version, which had the symbols of every list there.
+        val settings = folder.resolve("settings.json")
+        layouts = LayoutList(folder.resolve("layouts.json")) { !folder.resolve("views.json").exists() && !settings.exists() }
         val version = packageManager.getPackageInfo(packageName, 0).versionName ?: Updates.UNVERSIONED
         updates = Updates(scope, folder.resolve("updates.json"), version, fetch = ManifestSource(version)::fetch)
         session = SessionDesk(scope, board)
         marks = SessionMarks(scope, board, session::tryAgain)
+        scope.launch { loadViews(settings, layouts, views) }
         scope.launch {
-            settings.load() // first, so that no view shows without them
-            views.load()
-        }
-        scope.launch {
+            withContext(Dispatchers.IO) { pause.load() }
             collectors.load()
             withContext(Dispatchers.IO) { copies.sweep() }
         }
@@ -103,7 +118,10 @@ class HighRaven : Application() {
             object : DefaultLifecycleObserver {
                 override fun onStart(owner: LifecycleOwner) {
                     show(true)
-                    updates.appOpened()
+                    scope.launch {
+                        collectors.state.first { it.isLoaded } // and with it the pause
+                        if (pause.since.value == null) updates.appOpened()
+                    }
                 }
 
                 // The system ends the connections of an app some seconds after one leaves it.
@@ -112,6 +130,7 @@ class HighRaven : Application() {
                 private fun show(isOpen: Boolean) {
                     board.setLookedAt(isOpen)
                     notices.setOpen(isOpen)
+                    agentNotices.setOpen(isOpen)
                 }
             },
         )

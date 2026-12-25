@@ -27,6 +27,7 @@ private slots:
     void questions();
     void theTurnsEnd();
     void whatRunsAfterTheTurn();
+    void theAgentsOwnPrompt_data();
     void theAgentsOwnPrompt();
     void subagents();
     void ourSkill_data();
@@ -389,23 +390,59 @@ void ClaudeAdapterTest::whatRunsAfterTheTurn()
                  ->event.runningSubagents);
 }
 
-// M20: when its work in the background ends, the agent goes on by itself with a prompt of its own.
+void ClaudeAdapterTest::theAgentsOwnPrompt_data()
+{
+    QTest::addColumn<QString>("prompt");
+    QTest::addColumn<bool>("isOwn");
+    const auto add = [](const char *name, const QString &prompt, bool isOwn) {
+        QTest::newRow(name) << prompt << isOwn;
+    };
+    const QString peer = u"Another Claude session sent a message:\n"_s;
+    add("work in the background ended",
+        u"<task-notification>\n<task-id>b1</task-id>\n<status>completed</status>"_s, true);
+    add("CI told by the app", u"<ci-monitor-event>\nA check failed."_s, true);
+    add("another agent", peer + u"<agent-message from=\"a1\">\nDone.\n</agent-message>"_s, true);
+    add("another session",
+        peer + u"<cross-session-message from=\"s2\">\nDone.\n</cross-session-message>"_s, true);
+    add("a tag in the middle", u"Look at <task-notification> here"_s, false);
+    add("CI in the middle", u"What is <ci-monitor-event>?"_s, false);
+    add("a peer's tag at the start", u"<agent-message from=\"a1\"> is what I see"_s, false);
+    add("a peer's tag in the middle", u"What does <cross-session-message from=\"s2\"> say?"_s,
+        false);
+    add("a peer's first line alone", peer, false);
+    add("a peer's first line with my words", peer + u"what is <agent-message from=\"a1\">?"_s,
+        false);
+    add("a tag cut short", peer + u"<agent-message"_s, false);
+    add("a longer tag", peer + u"<agent-messages from=\"a1\">"_s, false);
+    add("a peer's message in the middle",
+        u"I got this. "_s + peer + u"<agent-message from=\"a1\">\nDone.\n</agent-message>"_s,
+        false);
+    // These begin prompts of mine too.
+    add("a reminder", u"<system-reminder>\nA note.\n</system-reminder>\nAdd a cart"_s, false);
+    add("a command", u"<command-name>/deploy</command-name>"_s, false);
+    add("a command's message", u"<command-message>deploy</command-message>"_s, false);
+    add("a shell command", u"<bash-input>ls</bash-input>"_s, false);
+    add("pasted text", u"<pasted_content>a</pasted_content>"_s, false);
+    add("nothing", QString(), false);
+}
+
+// M20 and M25: the agent goes on by itself with a prompt of its own, or another session wrote it.
 void ClaudeAdapterTest::theAgentsOwnPrompt()
 {
-    const auto own = readAgentEvent(
-        hook(1, u"UserPromptSubmit"_s,
-             {{"prompt"_L1,
-               "<task-notification>\n<task-id>b1</task-id>\n<status>completed</status>"_L1}}));
-    QCOMPARE(own->event.type, EventType::TurnStart);
-    QVERIFY(own->isOwnPrompt);
-    QCOMPARE(own->event.titleSource, TitleSource::None);
-    QCOMPARE(own->event.title, QString());
-    QCOMPARE(own->prompt, QString());
-
-    const auto mine = readAgentEvent(
-        hook(1, u"UserPromptSubmit"_s, {{"prompt"_L1, "Look at <task-notification> here"_L1}}));
-    QVERIFY(!mine->isOwnPrompt);
-    QCOMPARE(mine->event.titleSource, TitleSource::Prompt);
+    QFETCH(QString, prompt);
+    QFETCH(bool, isOwn);
+    const auto read = readAgentEvent(hook(1, u"UserPromptSubmit"_s, {{"prompt"_L1, prompt}}));
+    QCOMPARE(read->event.type, EventType::TurnStart);
+    QCOMPARE(read->isOwnPrompt, isOwn);
+    QCOMPARE(read->event.toJson().value("own"_L1).toBool(), isOwn);
+    if (isOwn) {
+        QCOMPARE(read->event.titleSource, TitleSource::None);
+        QCOMPARE(read->event.title, QString());
+        QCOMPARE(read->prompt, QString());
+    } else {
+        QCOMPARE(read->event.titleSource, TitleSource::Prompt);
+        QCOMPARE(read->prompt, prompt);
+    }
 }
 
 void ClaudeAdapterTest::subagents()

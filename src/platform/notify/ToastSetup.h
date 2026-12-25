@@ -1,6 +1,7 @@
 #pragma once
 
 #include "platform/core/UserRegistry.h"
+#include "platform/notify/Notifier.h"
 #include "protocol/Notice.h"
 
 #include <QString>
@@ -14,6 +15,12 @@ namespace toast
 
 // Our app ID, which names the notifications in the notification centre and in the settings.
 extern const QString kAppId;
+// The group of all our toasts, which Windows wants beside the tag to take one away.
+extern const QString kGroup;
+
+// What Windows knows a notification by: `name` can be longer than the 16 characters that every
+// Windows 10 takes.
+QString tag(const QString &name);
 
 // Registers the app ID, and the program that opens our addresses (SessionLink.h). To be done before
 // the first toast: Windows remembers the name from that one for good.
@@ -21,7 +28,9 @@ bool registerApp(UserRegistry &registry, const QString &uiProgram, QString *erro
 
 // The toast as XML. A click opens the session's address. `strip`, a picture of the session's
 // status and place, shows below the text; without it the place goes to the small line at the foot.
-QString xml(const Notice &notice, const QString &strip = {});
+// The action is in the menu of a right click, as a button would make the toast higher. Windows
+// opens its link itself.
+QString xml(const Notice &notice, const NoticeAction &action = {}, const QString &strip = {});
 
 } // namespace toast
 

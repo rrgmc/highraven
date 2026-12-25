@@ -42,7 +42,7 @@ extension Session {
     fileprivate func has(_ text: Letters) -> Bool {
         func isIn(_ field: String) -> Bool { Letters(ignoringCase: field).contains(text) }
         return isIn(title) || isIn(project) || isIn(machine) || isIn(account) || isIn(agent) || isIn(category.name)
-            || isIn(summary) || isIn(cwd) || isIn(Texts.badge(self)) || isIn(needs?.message ?? "")
+            || isIn(summary) || isIn(attention?.note ?? "") || isIn(cwd) || isIn(Texts.badge(self)) || isIn(needs?.message ?? "")
             || repos.contains { isIn($0.repo) || isIn($0.branch) }
             || pulls.contains { isIn($0.url) }
             || forge.contains { $0.pulls.contains { isIn($0.url) || isIn($0.title) || isIn($0.headBranch) } }

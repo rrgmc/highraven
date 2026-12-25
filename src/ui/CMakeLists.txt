@@ -14,6 +14,7 @@ highraven_add_library(highraven_ui
     PageLimits.h
     QuickFilters.cpp QuickFilters.h
     SettingsDialog.cpp SettingsDialog.h
+    SettledNotices.cpp SettledNotices.h
     UiSettings.cpp UiSettings.h
     UpdateNotifier.cpp UpdateNotifier.h
     WindowMenu.cpp WindowMenu.h
@@ -29,6 +30,7 @@ highraven_add_library(highraven_ui
     dashboard/DetachedWindow.cpp dashboard/DetachedWindow.h
     dashboard/EditBar.cpp dashboard/EditBar.h
     dashboard/LayoutEditor.cpp dashboard/LayoutEditor.h
+    dashboard/ListLayouts.cpp dashboard/ListLayouts.h
     dashboard/PageTabs.cpp dashboard/PageTabs.h
     dashboard/PanelCellFactory.cpp dashboard/PanelCellFactory.h
     dashboard/PanelTypeList.cpp dashboard/PanelTypeList.h
@@ -58,6 +60,7 @@ highraven_add_library(highraven_ui
     panels/PanelType.cpp panels/PanelType.h
     panels/SessionListPanel.cpp panels/SessionListPanel.h
     panels/UnknownPanel.cpp panels/UnknownPanel.h
+    panels/UsagePanel.cpp panels/UsagePanel.h
     rows/ActivityDelegate.cpp rows/ActivityDelegate.h
     rows/BusyMotion.cpp rows/BusyMotion.h
     rows/FieldColumns.cpp rows/FieldColumns.h
@@ -69,24 +72,32 @@ highraven_add_library(highraven_ui
     rows/RowDrawing.cpp rows/RowDrawing.h
     rows/RowListView.cpp rows/RowListView.h
     rows/SessionDelegate.cpp rows/SessionDelegate.h
+    rows/SessionLines.cpp rows/SessionLines.h
     rows/SessionParts.cpp rows/SessionParts.h
     rows/TimelineDelegate.cpp rows/TimelineDelegate.h
+    rows/UsageDelegate.cpp rows/UsageDelegate.h
     sessions/AccountsDialog.cpp sessions/AccountsDialog.h
+    sessions/AttentionNoteDialog.cpp sessions/AttentionNoteDialog.h
     sessions/FilterDialog.cpp sessions/FilterDialog.h
     sessions/FilterForm.cpp sessions/FilterForm.h
     sessions/GroupEditor.cpp sessions/GroupEditor.h
     sessions/IconPicker.cpp sessions/IconPicker.h
+    sessions/LayoutPreview.cpp sessions/LayoutPreview.h
     sessions/NextSession.cpp sessions/NextSession.h
     sessions/OpenPlan.cpp sessions/OpenPlan.h
     sessions/PanelSettingsDialog.cpp sessions/PanelSettingsDialog.h
     sessions/PillLookEditor.cpp sessions/PillLookEditor.h
     sessions/PillsDialog.cpp sessions/PillsDialog.h
+    sessions/PreviewSessions.cpp sessions/PreviewSessions.h
     sessions/SessionCommands.cpp sessions/SessionCommands.h
     sessions/SessionDetails.cpp sessions/SessionDetails.h
+    sessions/SessionLayoutDialog.cpp sessions/SessionLayoutDialog.h
+    sessions/SessionLayoutsDialog.cpp sessions/SessionLayoutsDialog.h
     sessions/SessionSide.cpp sessions/SessionSide.h
     sessions/SessionView.cpp sessions/SessionView.h
     sessions/SessionWindows.cpp sessions/SessionWindows.h
     sessions/TerminalShower.cpp sessions/TerminalShower.h
+    sessions/UsageSettingsDialog.cpp sessions/UsageSettingsDialog.h
     sessions/ValueChip.cpp sessions/ValueChip.h
     style/Card.cpp style/Card.h
     style/Colours.h

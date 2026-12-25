@@ -2,6 +2,7 @@
 highraven_add_library(highraven_protocol
     Account.cpp Account.h
     Activity.cpp Activity.h
+    Attention.cpp Attention.h
     Capabilities.cpp Capabilities.h
     Category.cpp Category.h
     CollectorSettings.cpp CollectorSettings.h
@@ -33,5 +34,6 @@ highraven_add_library(highraven_protocol
     TagLink.cpp TagLink.h
     Task.cpp Task.h
     Text.cpp Text.h
-    Time.cpp Time.h)
+    Time.cpp Time.h
+    Usage.cpp Usage.h)
 target_link_libraries(highraven_protocol PUBLIC Qt6::Core)

@@ -64,6 +64,23 @@
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="Keeps a connection to the user's own computer, which the user turns on, to show its notices of coding sessions that wait for an answer. There is no push service between the two." />
         </service>
+        <!-- For the notifications of the agents' own apps, once the user allows it in the system's
+             settings. The app connects it while it is open: always connected, it would keep the app
+             running for nothing. -->
+        <service
+            android:name=".system.AgentNoticeListener"
+            android:exported="true"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.service.notification.default_autobind_listenerservice"
+                android:value="false" />
+        </service>
+        <receiver
+            android:name=".notices.NoticeCleared"
+            android:exported="false" />
         <receiver
             android:name=".notices.StartWithDevice"
             android:exported="false">

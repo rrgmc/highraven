@@ -9,7 +9,10 @@ import com.rangelreale.highraven.live.ShownCollector
 import com.rangelreale.highraven.meaning.CategorySource
 import com.rangelreale.highraven.meaning.Fingerprint
 import com.rangelreale.highraven.meaning.Session
+import com.rangelreale.highraven.meaning.SessionAttention
 import com.rangelreale.highraven.meaning.SessionCategory
+import com.rangelreale.highraven.meaning.SessionStatus
+import com.rangelreale.highraven.meaning.StatusKind
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.time.Duration
@@ -121,6 +124,54 @@ class SessionMarksTest {
         with(SessionCategory(3, "Client work", source = CategorySource.Project))
         marks.state.waitFor { it.result?.asked?.change == SessionChange.SetCategory(null) }
         Unit
+    }
+
+    @Test
+    fun settingAsideIsTakenBack() = test {
+        fun with(kind: StatusKind) {
+            board.state.value = board.state.value.having(listOf(session.copy(status = SessionStatus(kind))))
+        }
+        answer { ChangeAnswer.Done }
+        val marks = marks()
+        marks.change(session, SessionChange.SetAside("e1"))
+        waitUntil("it is asked for") { asked.size == 1 }
+        delay(50)
+        assertNotNull(marks.state.value.of(home, session.id))
+        with(StatusKind.SetAside)
+        marks.undo(marks.result())
+        with(StatusKind.NeedsYou)
+        val undone = checkNotNull(marks.state.waitFor { it.result?.asked?.change == SessionChange.SetAside(null) }.result)
+        assertNull(undone.undo)
+    }
+
+    @Test
+    fun aLevelItsNoteAndASwitchShowWhenTheBoardHasThem() = test {
+        val (_, usual, held) = sampleAttention.levels
+        val endless = sampleAttention.switches.first()
+        fun with(attention: SessionAttention?, vararg switches: String) {
+            board.state.value = board.state.value.having(listOf(session.copy(attention = attention, switches = switches.toList())))
+        }
+        answer { ChangeAnswer.Done }
+        val marks = marks()
+        val steps: List<Pair<SessionChange, () -> Unit>> = listOf(
+            SessionChange.SetLevel(held) to { with(SessionAttention("held")) },
+            SessionChange.SetLevel(held, "The vendor") to { with(SessionAttention("held", "The vendor")) },
+            SessionChange.SetLevel(held, "") to { with(SessionAttention("held")) },
+            SessionChange.SetSwitch(endless, true) to { with(SessionAttention("held"), "endless") },
+            SessionChange.SetSwitch(endless, false) to { with(SessionAttention("held")) },
+            SessionChange.SetLevel(usual) to { with(null) },
+        )
+        for ((at, step) in steps.withIndex()) {
+            val (change, happens) = step
+            marks.change(session, change)
+            waitUntil("$change is asked for") { asked.size == at + 1 }
+            delay(50)
+            assertEquals(change, marks.state.value.of(home, session.id))
+            happens()
+            val result = checkNotNull(marks.state.waitFor { it.result?.asked?.change == change }.result)
+            assertEquals(ChangeAnswer.Done, result.answer)
+            assertNull("the menu has the way back", result.undo)
+        }
     }
 
     /** A new event can have brought the session back before the board could show that it was gone. */

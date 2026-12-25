@@ -6,6 +6,7 @@ import com.rangelreale.highraven.meaning.SessionState
 import com.rangelreale.highraven.meaning.StatusKind
 import com.rangelreale.highraven.meaning.Texts
 import com.rangelreale.highraven.meaning.Waiting
+import com.rangelreale.highraven.meaning.isLeftOut
 
 /**
  * A notice as text, as the desktop has it (docs/collector.md, "Notifications"):
@@ -26,6 +27,7 @@ object NoticeText {
         "ready_to_merge" -> "Ready to merge"
         "all_merged" -> "All merged"
         "not_landed" -> "Not landed"
+        "turn_finished" -> "Turn finished"
         else -> ""
     }
 
@@ -67,9 +69,12 @@ fun isSettled(kind: String, session: Session?): Boolean {
     if (session == null) return true
     fun isNoMore(what: StatusKind) = when (session.status.kind) {
         // A question comes before a pull request, which may be as it was behind it.
-        what, StatusKind.NeedsYou, StatusKind.Unknown -> false
+        what, StatusKind.NeedsYou, StatusKind.SetAside, StatusKind.Unknown -> false
         else -> session.statusAfterWork?.kind != what
     }
+    // I put off what it waits for, or its level leaves it out: it notifies again when it may need me
+    // for something else.
+    if (session.isLeftOut && (isQuestion(kind) || kind == "error" || kind == "stuck")) return true
     return when (kind) {
         "needs_input", "may_need_input" -> session.state != SessionState.NeedsInput && !session.asksMeanwhile
         "error" -> session.state != SessionState.Error

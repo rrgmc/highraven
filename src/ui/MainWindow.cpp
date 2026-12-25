@@ -24,12 +24,14 @@
 #include "ui/dashboard/DashboardsDialog.h"
 #include "ui/dashboard/DetachedWindow.h"
 #include "ui/dashboard/LayoutEditor.h"
+#include "ui/dashboard/ListLayouts.h"
 #include "ui/dashboard/PageTabs.h"
 #include "ui/dashboard/ToolRow.h"
 #include "ui/dashboard/UiState.h"
 #include "ui/data/CollectorData.h"
 #include "ui/layout/LockState.h"
 #include "ui/panels/PanelRegistry.h"
+#include "ui/sessions/SessionLayoutsDialog.h"
 #include "ui/sessions/TerminalShower.h"
 #include "ui/style/Icons.h"
 #include "ui/style/MessageView.h"
@@ -198,6 +200,9 @@ struct MainWindow::Private {
     }
 
     void load();
+    void loadLayouts();
+    // Null without a collector's data.
+    SessionLayouts *layouts() const { return services.data ? &services.data->layouts() : nullptr; }
     void buildWindow();
     void buildMenus();
     WindowKeeper *keep(QWidget *window, const QString &name);
@@ -229,6 +234,21 @@ struct MainWindow::Private {
     void about();
 };
 
+// Before any list shows, and before a first dashboard is made: that one follows the default.
+void MainWindow::Private::loadLayouts()
+{
+    SessionLayouts *all = layouts();
+    if (!all)
+        return;
+    const QString problem = all->load(paths.dataFolder(App::Ui) + QStringLiteral("/layouts.json"));
+    if (!problem.isEmpty())
+        banner->say(MainWindow::tr("The session layouts could not be read, so every list looks as "
+                                   "in the layout Full. The file is still there."),
+                    problem);
+    else if (!all->isConverted())
+        listlayouts::convert(store, *all, UiSettings::oldSessionLook(settingsFile()));
+}
+
 void MainWindow::Private::load()
 {
     store.load();
@@ -236,6 +256,7 @@ void MainWindow::Private::load()
         banner->say(MainWindow::tr("%n dashboard(s) could not be read. The files are still there.",
                                    nullptr, int(store.unreadable().size())),
                     store.unreadable().join(QLatin1Char('\n')));
+    loadLayouts();
     const bool known = state.load();
     if (store.dashboards().empty()) {
         state.open = {store.add(standardDashboard(registry, editor))};
@@ -368,8 +389,9 @@ void MainWindow::Private::buildWindow()
     connect(tabs, &DashboardTabBar::filterRequested, q, [this](int index) {
         DashboardFilterDialog::edit(store, tabs->dashboardAt(index), *services.data, q);
     });
-    connect(tabs, &DashboardTabBar::exportRequested, q,
-            [this](int index) { dashboardfiles::exportTo(store, tabs->dashboardAt(index), q); });
+    connect(tabs, &DashboardTabBar::exportRequested, q, [this](int index) {
+        dashboardfiles::exportTo(store, layouts(), tabs->dashboardAt(index), q);
+    });
 }
 
 QAction *MainWindow::Private::action(const QString &text, const QKeySequence &key,
@@ -389,8 +411,9 @@ void MainWindow::Private::buildMenus()
     add->setObjectName(QStringLiteral("newDashboard"));
     file->addAction(add);
     file->addSeparator();
-    file->addAction(action(MainWindow::tr("Import..."), {},
-                           [this] { q->openDashboard(dashboardfiles::importFrom(store, q)); }));
+    file->addAction(action(MainWindow::tr("Import..."), {}, [this] {
+        q->openDashboard(dashboardfiles::importFrom(store, layouts(), q));
+    }));
     file->addAction(actions->exportFile());
     file->addSeparator();
     closeTabAction = action(MainWindow::tr("Close Tab"), QKeySequence::Close,
@@ -448,6 +471,10 @@ void MainWindow::Private::buildMenus()
             pause->setText(CollectorCommands::pauseText(known->isPaused()));
         });
         view->addAction(pause);
+        QAction *looks =
+            action(MainWindow::tr("Session Layouts..."), {}, [this] { q->showSessionLayouts(); });
+        looks->setObjectName(QStringLiteral("sessionLayouts"));
+        view->addAction(looks);
         view->addSeparator();
     }
     if (appBar) {
@@ -695,8 +722,8 @@ void MainWindow::Private::about()
     QMessageBox::about(
         q, MainWindow::tr("About High Raven"),
         MainWindow::tr("<b>High Raven</b> %1<p>The AI coding sessions of all your computers.</p>"
-                       "<p>Free software under the GNU General Public License, version 3. It uses "
-                       "Qt %2, and code of mirante-core under the MIT License.</p>")
+                       "<p>Free software under the MIT License. It uses Qt %2 under the GNU Lesser "
+                       "General Public License, version 3.</p>")
             .arg(QLatin1String(kVersion), QLatin1String(qVersion())));
 }
 
@@ -715,11 +742,13 @@ MainWindow::MainWindow(const AppPaths &paths, const PanelRegistry &registry, Col
 
     connect(&d->store, &DashboardStore::failed, this,
             [this](const QString &message) { d->banner->say(message); });
-    if (data)
+    if (data) {
+        connect(&data->layouts(), &SessionLayouts::failed, this,
+                [this](const QString &message) { d->banner->say(message); });
+        data->layouts().setLists([this] { return listlayouts::chosenIn(d->store); });
         connect(data, &CollectorData::commandFailed, this, [this](const QString &message) {
             d->banner->say(tr("The collector did not do that: %1").arg(message));
         });
-    if (data) {
         new TerminalShower(paths, *data, this);
         connect(data, &CollectorData::terminalAnswered, this,
                 [this](const QString & /*session*/, const QString &message) {
@@ -757,6 +786,8 @@ MainWindow::MainWindow(const AppPaths &paths, const PanelRegistry &registry, Col
 MainWindow::~MainWindow()
 {
     qApp->removeEventFilter(this); // the windows below hide as they go
+    if (SessionLayouts *layouts = d->layouts())
+        layouts->setLists({});
     // The pages use the store and the editor, and the children of this window outlive both.
     for (const auto &[id, detached] : d->windows)
         delete detached.window;
@@ -768,7 +799,8 @@ MainWindow::~MainWindow()
 
 void MainWindow::useTray(TrayPlace place, std::unique_ptr<GlobalHotkey> key,
                          std::unique_ptr<GlobalHotkey> nextKey,
-                         std::unique_ptr<Autostart> autostart, Notices *notices)
+                         std::unique_ptr<Autostart> autostart, Notices *notices,
+                         const Tray::Timing &timing)
 {
     d->autostart = std::move(autostart);
     d->notices = notices;
@@ -794,19 +826,21 @@ void MainWindow::useTray(TrayPlace place, std::unique_ptr<GlobalHotkey> key,
         else
             QApplication::quit();
     };
-    d->tray =
-        std::make_unique<AppTray>(windowTitle(), std::move(commands), std::move(place),
-                                  std::move(key), std::move(nextKey), d->autostart.get(), notices);
+    d->tray = std::make_unique<AppTray>(d->paths, windowTitle(), std::move(commands),
+                                        std::move(place), std::move(key), std::move(nextKey),
+                                        d->autostart.get(), notices, timing);
     connect(d->tray.get(), &AppTray::gaveUp, this, [this] {
-        if (!std::exchange(d->pendingStart, false))
+        if (!std::exchange(d->pendingStart, false)) {
+            // The collector's icon went while this was hidden, and there is no place for its own.
+            if (!isVisible())
+                showInFront();
             return;
+        }
         d->keeper->restore();
         showMinimized();
     });
     d->settings = UiSettings::load(d->settingsFile());
     if (d->services.data) {
-        d->services.data->setSymbolLook(d->settings.symbols);
-        d->services.data->setTitlesBelow(d->settings.titlesBelow);
         d->services.data->setLinkTemplates(d->settings.linkTemplates);
         d->services.data->setMiddleClickCustom(d->settings.middleClickCustom);
     }
@@ -1062,7 +1096,7 @@ void MainWindow::showDashboards()
     if (d->list)
         return;
     DashboardsDialog dialog(
-        d->store,
+        d->store, d->layouts(),
         [this](const QString &id) { return d->tabs->indexOf(id) >= 0 || d->windows.contains(id); },
         this);
     d->list = &dialog;
@@ -1072,6 +1106,13 @@ void MainWindow::showDashboards()
     });
     dialog.exec();
     d->list = nullptr;
+}
+
+void MainWindow::showSessionLayouts()
+{
+    if (SessionLayouts *layouts = d->layouts())
+        SessionLayoutsDialog::edit(*layouts, d->services.data->looks(),
+                                   layouts->set().standard().id, this);
 }
 
 void MainWindow::showSettings()
@@ -1100,8 +1141,6 @@ void MainWindow::showSettings()
             if (d->services.data) // the lists set them
                 d->settings.groupColours = d->services.data->groupColours();
             if (d->services.data) {
-                d->services.data->setSymbolLook(settings.symbols);
-                d->services.data->setTitlesBelow(settings.titlesBelow);
                 d->services.data->setLinkTemplates(settings.linkTemplates);
                 d->services.data->setMiddleClickCustom(settings.middleClickCustom);
             }

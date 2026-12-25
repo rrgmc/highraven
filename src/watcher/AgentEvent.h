@@ -49,7 +49,8 @@ struct AgentEvent {
     // always says when it goes on, so a tool that ends before that is one that was left.
     bool mayGoOnByItself = false;
     // TurnStart: the prompt is the agent's own, not mine: it goes on by itself, as work that its
-    // last turn left in the background has ended. It gives no title, and leaves the waits on CI.
+    // last turn left in the background has ended, or another session wrote to it. It gives no
+    // title, and leaves the waits on CI. Event::isOwnPrompt says it to the collector.
     bool isOwnPrompt = false;
     // The prompt runs one of our own skills, or the agent itself did (ToolEnd), so the turn's reply
     // is that report (docs/watcher.md, "On demand").

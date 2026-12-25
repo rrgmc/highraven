@@ -1,6 +1,7 @@
 // Draws the windows to picture files, to look at them without taking the screen or the keyboard.
 // Not a test: build the target highraven_pictures and run it with a folder for the pictures. It
 // uses the real platform, whose fonts and style the offscreen one does not have, but shows nothing.
+// After the folder come the parts to draw, such as "layouts", or none for all of them.
 #include "../collector/FakeForges.h"
 #include "../collector/TestServer.h"
 #include "../notices/FakeNotifier.h"
@@ -61,11 +62,15 @@
 #include "ui/rows/RowListView.h"
 #include "ui/rows/SessionParts.h"
 #include "ui/sessions/AccountsDialog.h"
+#include "ui/sessions/AttentionNoteDialog.h"
 #include "ui/sessions/IconPicker.h"
 #include "ui/sessions/PanelSettingsDialog.h"
 #include "ui/sessions/PillsDialog.h"
 #include "ui/sessions/SessionCommands.h"
 #include "ui/sessions/SessionDetails.h"
+#include "ui/sessions/SessionLayoutDialog.h"
+#include "ui/sessions/SessionLayoutsDialog.h"
+#include "ui/sessions/UsageSettingsDialog.h"
 #include "watcher/ClaudeHooks.h"
 #include "watcher/Watcher.h"
 
@@ -87,6 +92,8 @@
 #include <QPainter>
 #include <QPushButton>
 #include <QRadioButton>
+#include <QScrollArea>
+#include <QScrollBar>
 #include <QStyleHints>
 #include <QTabWidget>
 #include <QTemporaryDir>
@@ -225,6 +232,7 @@ void drawNoticeStrips(const QString &file)
         notice("ready_to_merge", Kind::ReadyToMerge, "example/web"),
         notice("pr_merged", Kind::Merged, "example/a-project-with-a-long-name"),
         notice("not_landed", Kind::NotLanded, "example/shop"),
+        notice("turn_finished", Kind::Unknown, "example/shop"),
         notice("main_away", Kind::Unknown, ""),
     };
     NoticeStrip::Look look;
@@ -471,7 +479,9 @@ struct Pictures {
         }
         window.putBack(second);
 
-        DashboardsDialog dialog(store, [&](const QString &id) { return id != second; }, &window);
+        DashboardsDialog dialog(
+            store, &panels.data.layouts(), [&](const QString &id) { return id != second; },
+            &window);
         dialog.show();
         take(dialog, "all-dashboards");
         dialog.hide();
@@ -527,7 +537,7 @@ struct Pictures {
             return feed && feed->model()->rowCount() > 10;
         });
         take(window, "sessions");
-        coloursAndDetails(window);
+        coloursAndDetails(window, panels);
         PillLooks looks;
         for (const SessionPointer &known : panels.data.sessions().values()) {
             const Session &of = known->session;
@@ -601,12 +611,12 @@ struct Pictures {
             popup->close();
         }
         auto *panel = window.findChild<SessionListPanel *>();
-        panel->setSettings({{"group", QJsonArray{"category", "state"}}, {"summaries", false}});
+        testing::useLook(panels.data, {.summary = false});
+        panel->setSettings({{"group", QJsonArray{"category", "state"}}});
         take(window, "sessions-by-category");
-        panel->setSettings({{"group", QJsonArray()},
-                            {"summaries", false},
-                            {"repositories", false},
-                            {"pulls", true}});
+        testing::useLook(panels.data,
+                         {.summary = false, .repositories = SessionLook::Repositories::Hidden});
+        panel->setSettings({{"group", QJsonArray()}});
         take(window, "sessions-pulls-beside");
         // Less and less room for the numbers, and then for the pills.
         for (const int width : {1220, 1070, 950}) {
@@ -616,9 +626,10 @@ struct Pictures {
         window.resize(560, 800);
         take(window, "sessions-pulls-beside-narrow");
         window.resize(1500, 900);
-        panel->setSettings(
-            {{"group", QJsonArray{"status"}}, {"order", "status"}, {"summaries", false}});
+        testing::useLook(panels.data, {.summary = false});
+        panel->setSettings({{"group", QJsonArray{"status"}}, {"order", "status"}});
         take(window, "sessions-by-status");
+        testing::useLook(panels.data, {});
         panel->setSettings(
             {{"group", QJsonArray()},
              {"order", "title"},
@@ -677,6 +688,7 @@ struct Pictures {
         }
         tasks(window, panels);
         secondStatus(window, panels);
+        setAside(window, panels);
 
         SessionListSettings settings;
         settings.filter.state.exclude = {"ended"};
@@ -771,6 +783,65 @@ struct Pictures {
         wait([&] { return !panels.data.isLive(); });
         take(window, "offline");
         window.close();
+    }
+
+    // The usage of the accounts (M13), wide and narrow, and why there is none.
+    void usage() const
+    {
+        testing::RealPanels panels;
+        const Time now = currentTime();
+        Session session;
+        session.id = "claude:shop";
+        session.agent = "claude";
+        session.account = "work";
+        session.accountId = "a1";
+        session.state = SessionState::Working;
+        panels.data.put(session);
+        const auto reading = [now](const char *agent, const char *id, const char *place) {
+            UsageReading reading;
+            reading.agent = QLatin1String(agent);
+            reading.accountId = QLatin1String(id);
+            reading.accountPlace = QLatin1String(place);
+            reading.machine = "laptop";
+            reading.takenAt = now - std::chrono::minutes(4);
+            return reading;
+        };
+        const Time soon = now + std::chrono::minutes(130);
+        const Time later = now + std::chrono::hours(75);
+        UsageReading work = reading("claude", "a1", "~/.claude-work");
+        work.limits = {{.minutes = 300, .used = 84, .resetsAt = soon},
+                       {.minutes = 10080, .used = 40, .resetsAt = later},
+                       {.minutes = 10080, .scope = "Fable", .used = 97, .resetsAt = later}};
+        UsageReading home = reading("claude", "a2", "~/.claude");
+        home.takenAt = now - std::chrono::minutes(45);
+        home.limits = {{.minutes = 300, .used = 24, .resetsAt = now - std::chrono::minutes(5)},
+                       {.minutes = 10080, .used = 60, .resetsAt = later}};
+        UsageReading codex = reading("codex", "b1", "~/.codex");
+        codex.limits = {{.minutes = 43200, .used = 12, .resetsAt = now + std::chrono::days(20)}};
+        UsageReading agy = reading("antigravity", "c1", "~/.gemini");
+        agy.limits = {{.minutes = 300, .scope = "Gemini Models", .used = 0},
+                      {.minutes = 10080, .scope = "Gemini Models"}};
+        UsageReading key = reading("claude", "a3", "~/.claude-key");
+        key.trouble = UsageReading::Trouble::NoPlan;
+        panels.data.setUsage(CollectorData::UsageState::Loaded, {work, home, codex, agy, key});
+        const std::unique_ptr<PanelWidget> panel(
+            panels.registry.type("usage").createWidget(nullptr));
+        panel->setSettings({});
+        if (QWidget *button = panel->headerWidget()) // it is the frame's, and there is none here
+            button->hide();
+        panel->resize(760, 460);
+        panel->show();
+        take(*panel, "usage");
+        panel->resize(380, 460);
+        take(*panel, "usage-narrow");
+        panel->resize(240, 460);
+        take(*panel, "usage-very-narrow");
+        panel->hide();
+
+        UsageSettingsDialog dialog(panels.data, {}, nullptr, PanelLook{"Accounts", "#3b82f6"});
+        dialog.show();
+        take(dialog, "usage-settings");
+        dialog.hide();
     }
 
     // The quick filters of the toolbar, and the filter of a dashboard.
@@ -882,7 +953,7 @@ struct Pictures {
     // A list of tasks that is fresh, old, and may be out of date after a compaction, in the details
     // window and in the session list.
     // The backgrounds of the rows, and the details beside the list and over it.
-    void coloursAndDetails(MainWindow &window) const
+    void coloursAndDetails(MainWindow &window, testing::RealPanels &panels) const
     {
         auto *panel = window.findChild<SessionListPanel *>();
         const QJsonObject original = panel->settings();
@@ -895,12 +966,13 @@ struct Pictures {
                             {"order", "title"},
                             {"group_colouring", "one"},
                             {"group_colour", "#8b5cf6"},
-                            {"stripes", true},
                             {"details_beside", true}});
+        testing::useLook(panels.data, {.stripes = true});
         panel->showSession("claude:checkout");
         take(window, "sessions-details-beside");
         window.resize(900, 700);
         take(window, "sessions-details-over");
+        testing::useLook(panels.data, {});
         panel->setSettings(original);
         window.resize(size);
         settle();
@@ -974,22 +1046,27 @@ struct Pictures {
             session.statusAfterWork.reset();
         });
         auto *panel = window.findChild<SessionListPanel *>();
-        panel->setSettings({{"group", QJsonArray()}, {"summaries", false}});
+        using Mark = SessionLook::Mark;
+        panel->setSettings({{"group", QJsonArray()}});
+        testing::useLook(panels.data, {.summary = false});
         take(window, "sessions-second-status");
-        panels.data.setTitlesBelow(true);
+        testing::useLook(panels.data, {.title = SessionLook::Title::Below, .summary = false});
         take(window, "sessions-title-below");
         window.resize(560, 800);
         take(window, "sessions-title-below-narrow");
-        panels.data.setTitlesBelow(false);
+        testing::useLook(panels.data, {.summary = false});
         take(window, "sessions-second-status-narrow");
-        panels.data.setSymbolLook({.state = true, .status = true});
+        testing::useLook(panels.data,
+                         {.state = Mark::Symbol, .status = Mark::Symbol, .summary = false});
         take(window, "sessions-symbols-narrow");
         window.resize(1200, 760);
         take(window, "sessions-symbols");
-        panels.data.setSymbolLook({.state = true});
-        panel->setSettings({{"group", QJsonArray()}, {"context", false}, {"times", false}});
+        testing::useLook(panels.data, {.state = Mark::Symbol,
+                                       .context = SessionLook::Context::Hidden,
+                                       .workingTime = false,
+                                       .lastActivity = false});
         take(window, "sessions-state-symbols-no-numbers");
-        panels.data.setSymbolLook({});
+        testing::useLook(panels.data, {});
         SessionDetails *details = panels.windows.open("claude:prices");
         wait(
             [&] { return details->findChild<RowListView *>("timeline")->model()->rowCount() > 1; });
@@ -998,6 +1075,207 @@ struct Pictures {
         panel->setSettings({});
         for (const Session &session : std::as_const(originals))
             panels.data.put(session);
+    }
+
+    // A question that is set aside, in the list and in the details.
+    void setAside(MainWindow &window, testing::RealPanels &panels) const
+    {
+        const QString id = QStringLiteral("claude:checkout");
+        const Session original = panels.data.find(id)->session;
+        SessionDetails *details = panels.windows.open(id);
+        auto *button = details->findChild<QToolButton *>("asideButton");
+        Session session = original;
+        session.wait = QStringLiteral("question");
+        panels.data.put(session);
+        wait([&] { return button->text() == SessionCommands::asideText(); });
+        take(*details, "details-can-be-set-aside");
+        session.status = {SessionStatus::Kind::SetAside, SessionStatus::Reason::None, {}, {}};
+        panels.data.put(session);
+        wait([&] { return button->text() == SessionCommands::takeBackText(); });
+        take(*details, "details-set-aside");
+        take(window, "sessions-set-aside");
+        details->close();
+        panels.data.put(original);
+    }
+
+    // What I say of sessions by hand: the levels and switches of the collector, and one of each
+    // that this version does not know.
+    void attention() const
+    {
+        testing::TestServer server(LiveStream::Timing(), QTimeZone::systemTimeZone());
+        const Time now = currentTime();
+        server.board.setTime(now);
+        server.board->apply(samples::events(now));
+        server.board->tick();
+        testing::RealPanels panels(server.place(), testing::kToken,
+                                   testing::TestServer::identity().fingerprint());
+        panels.data.start();
+        wait([&] {
+            return panels.data.isLive() && !panels.data.sessions().isEmpty() &&
+                   !panels.data.attention().isEmpty();
+        });
+        AttentionChoices choices = panels.data.attention();
+        choices.levels.append({.id = "later",
+                               .name = "Later",
+                               .about = "A level of a newer collector.",
+                               .icon = "lucide:no-such-icon"});
+        choices.switches.append({.id = "starred",
+                                 .name = "Starred",
+                                 .about = "A switch of a newer collector.",
+                                 .icon = "lucide:star"});
+        panels.data.setAttentionChoices(choices);
+        for (const SessionPointer &known : panels.data.sessions().values())
+            panels.data.put(samples::withForge(known->session, now));
+        const auto say = [&](const QString &id, const QString &level, const QString &note,
+                             std::chrono::hours ago, const QStringList &switches = {}) {
+            Session session = panels.data.find("claude:" + id)->session;
+            const bool isMuted = level == "muted";
+            if (!level.isEmpty()) {
+                session.attention = SessionAttention{.level = level,
+                                                     .note = note,
+                                                     .since = now - ago,
+                                                     .counts = false,
+                                                     .dimmed = isMuted};
+            }
+            // As the collector does with what On Hold leaves out.
+            if (level == "on_hold" && session.state == SessionState::NeedsInput)
+                session.status = {
+                    SessionStatus::Kind::SetAside, SessionStatus::Reason::None, {}, {}};
+            session.switches = switches;
+            panels.data.put(session);
+        };
+        using std::chrono::hours;
+        say("checkout", "on_hold", "waits for the design team", hours(12 * 24));
+        say("taxes", "on_hold", {}, hours(3), {"ongoing"});
+        say("prices", "priority", {}, hours(1));
+        say("feeds", "muted", "after the holidays", hours(50));
+        say("notes", "muted", {}, hours(1));
+        say("release", {}, {}, hours(0), {"ongoing", "starred"});
+        say("search", "later", "a level that the app does not know", hours(26));
+
+        const std::unique_ptr<PanelWidget> panel(
+            panels.registry.type("sessions").createWidget(nullptr));
+        panel->show();
+        for (QToolButton *button : panel->findChildren<QToolButton *>(Qt::FindDirectChildrenOnly))
+            button->hide(); // it belongs in the header of a cell
+        for (const SessionLayout &layout : panels.data.layouts().set().layouts()) {
+            QString id = layout.id;
+            id.replace(u'_', u'-');
+            panel->setSettings({{"layout", layout.id}, {"group", QJsonArray()}});
+            panel->resize(1100, 820);
+            take(*panel, "attention-" + id);
+            panel->resize(420, 900);
+            take(*panel, "attention-" + id + "-narrow");
+        }
+        panel->resize(1100, 900);
+        panel->setSettings({{"group", QJsonArray{"status"}}});
+        take(*panel, "attention-by-status");
+        panel->setSettings({{"group", QJsonArray{"attention"}}});
+        take(*panel, "attention-by-attention");
+
+        QMenu menu;
+        SessionCommands::addCategory(&menu, panels.data, {panels.data.find("claude:taxes")});
+        SessionCommands::addAttention(&menu, panels.data, {panels.data.find("claude:taxes")});
+        SessionCommands::addArchive(&menu, panels.data, {panels.data.find("claude:taxes")});
+        take(menu, "attention-menu");
+        take(*menu.findChild<QMenu *>("attentionMenu"), "attention-submenu");
+
+        AttentionNoteDialog note("waits for the design team", false);
+        note.show();
+        take(note, "attention-note");
+        note.hide();
+
+        SessionDetails *details = panels.windows.open("claude:checkout");
+        wait([&] { return details->findChild<QToolButton *>("attentionButton")->isVisible(); });
+        take(*details, "attention-details");
+        details->resize(520, 760);
+        take(*details, "attention-details-narrow");
+        details->close();
+
+        SessionListSettings settings;
+        settings.filter.attention.include = {"on_hold"};
+        settings.filter.switches.exclude = {"ongoing"};
+        PanelSettingsDialog form(panels.data, settings, nullptr);
+        form.show();
+        take(form, "attention-filter");
+        form.hide();
+    }
+
+    // Each built-in session layout, over the same sessions. "Shop" is a list whose sessions are of
+    // one project.
+    void layouts() const
+    {
+        testing::TestServer server(LiveStream::Timing(), QTimeZone::systemTimeZone());
+        const Time now = currentTime();
+        server.board.setTime(now);
+        server.board->addCategory("Client work", "#3b82f6");
+        server.board->setProjectCategory("example/shop", 1);
+        server.board->apply(samples::events(now));
+        server.board->tick();
+        testing::RealPanels panels(server.place(), testing::kToken,
+                                   testing::TestServer::identity().fingerprint());
+        panels.data.start();
+        wait([&] { return panels.data.isLive() && !panels.data.sessions().isEmpty(); });
+        for (const SessionPointer &known : panels.data.sessions().values())
+            panels.data.put(samples::withForge(known->session, now));
+        const std::unique_ptr<PanelWidget> panel(
+            panels.registry.type("sessions").createWidget(nullptr));
+        panel->show();
+        // Its button for the filter belongs in the header of a cell.
+        for (QToolButton *button : panel->findChildren<QToolButton *>(Qt::FindDirectChildrenOnly))
+            button->hide();
+        for (const SessionLayout &layout : panels.data.layouts().set().layouts()) {
+            QString id = layout.id;
+            id.replace(u'_', u'-');
+            panel->setSettings({{"layout", layout.id}});
+            panel->resize(1100, 900);
+            take(*panel, "layout-" + id);
+            panel->resize(420, 900);
+            take(*panel, "layout-" + id + "-narrow");
+            panel->setSettings(
+                {{"layout", layout.id},
+                 {"group", QJsonArray()},
+                 {"filter",
+                  QJsonObject{{"project", QJsonObject{{"include", QJsonArray{"example/shop"}}}}}}});
+            panel->resize(1100, 420);
+            take(*panel, "layout-" + id + "-shop");
+        }
+    }
+
+    // The window for them, with a built-in one and with one of the user's own.
+    void layoutsWindow() const
+    {
+        SessionLayoutSet set;
+        const QString own = set.add("Quiet", {.account = SessionLook::Field::WhenDifferent,
+                                              .agent = SessionLook::Field::Icon,
+                                              .repositories = SessionLook::Repositories::AtMost,
+                                              .checks = SessionLook::Checks::UnlessPassed,
+                                              .spacing = SessionLook::Spacing::Medium});
+        SessionLayouts layouts;
+        layouts.change(set);
+        layouts.setLists([own] { return QStringList{{}, own, own, SessionLayoutSet::kCalm}; });
+        for (const auto &[id, name] :
+             {std::pair{QString(SessionLayoutSet::kFull), "full"},
+              std::pair{QString(SessionLayoutSet::kCompact), "compact"}, std::pair{own, "own"}}) {
+            SessionLayoutsDialog window(layouts, id, {}, nullptr);
+            window.show();
+            take(window, QStringLiteral("session-layouts-") + name);
+        }
+        SessionLayoutDialog dialog(*set.find(own), {}, 2, nullptr);
+        dialog.show();
+        auto *pages = dialog.findChild<QTabWidget *>("layoutChoices");
+        for (int page = pages->count() - 1; page >= 0; --page) {
+            pages->setCurrentIndex(page);
+            take(dialog, page == 0 ? QStringLiteral("session-layout")
+                                   : QStringLiteral("session-layout-%1").arg(page + 1));
+        }
+        dialog.findChild<QRadioButton *>("previewNarrow")->click();
+        take(dialog, "session-layout-narrow");
+        dialog.findChild<QRadioButton *>("previewWide")->click();
+        for (const char *name : {"stateLook", "statusLook"}) // hidden
+            dialog.findChild<QComboBox *>(name)->setCurrentIndex(2);
+        dialog.resize(1000, 600); // of a small laptop
+        take(dialog, "session-layout-small");
     }
 
     // Connecting to collectors and pairing machines, with short names and with the longest.
@@ -1491,8 +1769,20 @@ int main(int argc, char *argv[])
     // On macOS: stay in the background, so that the user's program keeps the keyboard.
     qputenv("QT_MAC_DISABLE_FOREGROUND_APPLICATION_TRANSFORM", "1");
     QApplication application(argc, argv);
-    if (argc != 2) {
-        qWarning("usage: highraven_pictures <folder>");
+    const std::vector<std::pair<QString, void (Pictures::*)() const>> parts{
+        {"windows", &Pictures::all},           {"sessions", &Pictures::sessions},
+        {"layouts", &Pictures::layouts},       {"layouts-window", &Pictures::layoutsWindow},
+        {"collectors", &Pictures::collectors}, {"usage", &Pictures::usage},
+        {"accounts", &Pictures::accounts},     {"settings", &Pictures::settings},
+        {"attention", &Pictures::attention}};
+    const QStringList wanted = application.arguments().sliced(1);
+    const bool isKnown = std::ranges::all_of(wanted.mid(1), [&parts](const QString &name) {
+        return std::ranges::any_of(parts, [&name](const auto &part) { return part.first == name; });
+    });
+    if (wanted.isEmpty() || !isKnown) {
+        qWarning(
+            "usage: highraven_pictures <folder> [windows] [sessions] [layouts] [layouts-window] "
+            "[collectors] [usage] [accounts] [settings] [attention]");
         return 2;
     }
     if (!useSystemTls())
@@ -1501,18 +1791,17 @@ int main(int argc, char *argv[])
     QApplication::setQuitOnLastWindowClosed(false);
     OffScreen offScreen;
     application.installEventFilter(&offScreen);
-    const QDir folder(application.arguments().at(1));
+    const QDir folder(wanted.first());
     folder.mkpath(QStringLiteral("."));
     for (const auto &[scheme, theme] :
          {std::pair{Qt::ColorScheme::Light, "light"}, std::pair{Qt::ColorScheme::Dark, "dark"}}) {
         QApplication::styleHints()->setColorScheme(scheme);
         settle();
         const Pictures pictures{folder, QLatin1String(theme)};
-        pictures.all();
-        pictures.sessions();
-        pictures.collectors();
-        pictures.accounts();
-        pictures.settings();
+        for (const auto &[name, draw] : parts) {
+            if (wanted.size() == 1 || wanted.contains(name))
+                (pictures.*draw)();
+        }
     }
     return 0;
 }

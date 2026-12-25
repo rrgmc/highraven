@@ -14,6 +14,7 @@
 #include <QFileInfo>
 
 #include <algorithm>
+#include <utility>
 
 namespace highraven
 {
@@ -94,6 +95,37 @@ AccountIds::Known AccountIds::of(const AgentEvent &read)
     return {folder.id, folder.id.isEmpty() ? QString() : folder.place, folder.check};
 }
 
+QList<AccountIds::Place> AccountIds::places() const
+{
+    QList<Place> places;
+    for (const auto &[key, folder] : m_folders) {
+        if (folder.isOurs && !folder.id.isEmpty())
+            places.append({folder.agent, folder.given, folder.id});
+    }
+    // The same one each time, when two of them have one account.
+    std::ranges::sort(places, {}, [](const Place &place) { return place.given; });
+    return places;
+}
+
+void AccountIds::renew(const QString &agent, const QString &given, Done done)
+{
+    Folder &folder = folderOf(agent, given);
+    if (!folder.isAsked) {
+        done({folder.id, folder.place});
+        return;
+    }
+    folder.waiting.push_back(std::move(done));
+    if (!folder.call)
+        ask(folder);
+}
+
+void AccountIds::tell(Folder &folder, const QString &id)
+{
+    const std::vector<Done> waiting = std::exchange(folder.waiting, {});
+    for (const Done &done : waiting)
+        done({id, folder.place});
+}
+
 AccountIds::Folder &AccountIds::folderOf(const QString &agent, const QString &configFolder)
 {
     const QString given = cleanPath(configFolder);
@@ -105,18 +137,16 @@ AccountIds::Folder &AccountIds::folderOf(const QString &agent, const QString &co
     folder.path = given.isEmpty() ? usual : given;
     folder.given = given;
     folder.place = shownFolder(folder.path);
+    folder.agent = agent;
     // A hook's word is not enough to run a program on a folder: what it names must have been
     // chosen here, or be the usual one.
-    if (agent == claudeAgent().name()) {
-        const QList<AgentFolder> noted = agentFolders(m_paths);
-        folder.isAsked =
-            QFileInfo(folder.path) == QFileInfo(usual) ||
-            std::any_of(noted.begin(), noted.end(), [&](const AgentFolder &one) {
-                return one.agent == agent && QFileInfo(one.path) == QFileInfo(folder.path);
-            });
-        folder.isAsked =
-            folder.isAsked && (m_options.mayLookForClaude || !m_config.summaries.claude.isEmpty());
-    }
+    const QList<AgentFolder> noted = agentFolders(m_paths);
+    folder.isOurs = (!usual.isEmpty() && QFileInfo(folder.path) == QFileInfo(usual)) ||
+                    std::any_of(noted.begin(), noted.end(), [&](const AgentFolder &one) {
+                        return one.agent == agent && QFileInfo(one.path) == QFileInfo(folder.path);
+                    });
+    folder.isAsked = folder.isOurs && agent == claudeAgent().name() &&
+                     (m_options.mayLookForClaude || !m_config.summaries.claude.isEmpty());
     if (!folder.isAsked)
         folder.id = hashOf({u"folder"_s, agent, m_config.machine, folder.path});
     return folder;
@@ -140,6 +170,7 @@ void AccountIds::ask(Folder &folder)
                                         << "- its folder stands for it:" << error;
         if (folder.id.isEmpty())
             folder.id = hashOf({u"folder"_s, claudeAgent().name(), m_config.machine, folder.path});
+        tell(folder, {});
         return;
     }
     command->folder = m_paths.dataFolder(App::Watcher); // no project's settings are there
@@ -170,6 +201,7 @@ void AccountIds::take(Folder &folder, const ChildResult &result)
         // A key, or nobody just now: then what was known still counts.
         folder.id = hashOf({u"folder"_s, claudeAgent().name(), m_config.machine, folder.path});
     }
+    tell(folder, account && account->isSignedIn ? folder.id : QString());
     emit answered();
 }
 

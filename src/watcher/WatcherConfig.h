@@ -18,7 +18,9 @@ namespace highraven
 //     "machine": "laptop",
 //     "heartbeat_seconds": 30,
 //     "summaries": {"automatic": true, "interval_minutes": 15, "model": "haiku", "claude": "",
-//                   "prompts": 5}
+//                   "prompts": 5},
+//     "progress": {"automatic": true, "interval_minutes": 10},
+//     "usage": {"read": true, "interval_minutes": 10}
 //   }
 //
 // The collectors are not in it: pairing puts them into a file of their own (paired/PairedList.h).
@@ -33,9 +35,32 @@ struct WatcherConfig {
         bool operator==(const Summaries &) const = default;
     };
 
+    // How far the sessions are, written the same way and with the same model and program.
+    struct ProgressReports {
+        static constexpr int kLeastMinutes = 1;
+
+        bool automatic = false;
+        std::chrono::minutes interval{10}; // between two of a session
+
+        bool operator==(const ProgressReports &) const = default;
+    };
+
+    // Asking the agents how much of the accounts' plans is used.
+    struct Usage {
+        static constexpr int kLeastMinutes = 5;
+        static constexpr int kMostMinutes = 60;
+
+        bool read = true; // it uses no tokens
+        std::chrono::minutes interval{10};
+
+        bool operator==(const Usage &) const = default;
+    };
+
     QString machine;                    // the same that pairing tells the collector
     std::chrono::seconds heartbeat{30}; // between two tool events of a session; 0 sends all
     Summaries summaries;
+    ProgressReports progress;
+    Usage usage;
     EcAppLogSettings ecapplog; // off by default
 
     // Without a file, what it would say by default. Gives nothing for one that cannot be read or

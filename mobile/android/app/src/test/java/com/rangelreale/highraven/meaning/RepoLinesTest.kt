@@ -129,6 +129,16 @@ class RepoLinesTest {
         assertEquals(0, left.activeRepoLines(noon.plusSeconds(72 * 3600)).size)
     }
 
+    /** The collector says when it was merged, which this app does not show. */
+    @Test
+    fun theTimeOfTheMergeChangesNothing() {
+        fun pulls(more: String) = session(
+            """{"id": "a", "forge": [{"dir": ".", "pulls": [{"number": 4, "state": "merged"$more}]}]}""",
+        ).forge.single().pulls
+        assertEquals("merged", pulls("").single().state)
+        assertEquals(pulls(""), pulls(""", "merged_at": "2026-12-01T12:00:00.000Z""""))
+    }
+
     @Test
     fun aFolderWithoutARepositoryHasTheNameOfTheProject() {
         val session = session("""{"id": "a", "project": "me/notes", "repos": [{"dir": "."}, {"dir": "sub/tools"}]}""")

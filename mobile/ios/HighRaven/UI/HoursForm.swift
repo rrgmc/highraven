@@ -17,7 +17,6 @@ struct HoursForm: View {
             counted
             listed
             Section { Toggle("Show the machine", isOn: $settings.showsMachine) }
-        } more: {
         }
         .toolbar {
             // The keyboard for numbers has no key that ends it.

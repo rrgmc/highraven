@@ -27,6 +27,9 @@ The order of work for the first version of [the design](design.md). Tick a miles
 | [x] | [M20 A second status, and work after a turn](#m20-a-second-status-and-work-after-a-turn) | M19 |
 | [ ] | [M21 Sessions elsewhere](#m21-sessions-elsewhere) | M3, M6; optional, not planned |
 | [ ] | [M22 Keeping the screen on](#m22-keeping-the-screen-on) | M5 |
+| [x] | [M23 Session layouts](#m23-session-layouts) | M6 |
+| [x] | [M24 Session layouts on phones and tablets](#m24-session-layouts-on-phones-and-tablets) | M12 (V3, V4), M23 |
+| [x] | [M25 Attention and ongoing sessions](#m25-attention-and-ongoing-sessions) | M15, M19, M20; M12 (V3, V4) for the phones |
 
 No milestone is tested on a Linux desktop ([decision](design.md#decisions)): there, code only has to build. The headless collector is tested on Linux, in a container.
 
@@ -53,7 +56,7 @@ Done when each check has its answer written down, in [claude-code.md](claude-cod
 
 ## M1 Skeleton
 
-- The repository: CMake with presets, the Qt setup scripts, the GPLv3 `LICENSE`, formatting, and the commands in `CLAUDE.md`.
+- The repository: CMake with presets, the Qt setup scripts, the `LICENSE` (the GPLv3 then, [now MIT](design.md#the-license)), formatting, and the commands in `CLAUDE.md`.
 - The libraries, split so that headless code never sees the GUI: the protocol, the watcher, the collector, the UI, and the platform code behind its own headers.
 - All six executables, each starting and printing its version, with the `--data <folder>` test mode.
 - Qt pinned at 6.10.3, as in the other apps.
@@ -219,7 +222,7 @@ Done when a question left unanswered for a minute shows one notification on the 
 
 - [The rules](collector.md#notifications) are decided from the events and a clock that is passed in. [ntfy](collector.md#ntfy) was tested against a fake server only.
 - **Only the machine in use shows the notification** ([how it is chosen](collector.md#the-computer-in-use)), and each wait shows once. A setting makes every machine show it. Tested with two watchers on one real collector in one process. How long ago a machine was used was passed in by the tests; the real time was not tried on two machines.
-- A notice stays when its wait ends; taking it back is for [M11](#m11-custom-notifications).
+- A notice stayed when its wait ended. Since December 2026 [it goes](design.md#notifications).
 - [After a move](design.md#notifications) nothing has to be connected first, since the UI listens to every collector. Tested between two real collectors in one process, over the paired connections of M4.
 - [The tray version takes over](design.md#the-watcher) from a headless one while hooks call, and loses no event (`tst_scriptedday`). On macOS it was also tried with the real programs, while 1,519 hooks ran: both changes took under a second, and no event was lost.
 - [Starting at logon](platforms.md#starting-at-logon) uses a LaunchAgent on macOS, not `SMAppService`, which needs a signed app.
@@ -295,31 +298,65 @@ Looks and behaviour of my own, beyond what M7 shows, on code made to be customiz
 
 - **Styles** turn a notice into what to show: lines, icon, colour, image, sound, buttons, how long it stays, what it replaces. Rules on the notice's fields (kind, project, category, machine) choose one. Both are settings, not code, with an editor in the UI.
 - **Presenters** show it, one per system behind M7's interface, and leave out what that system cannot do. Windows of our own, drawn with Qt, can be one more.
-- **Buttons** name an action from one list (open the session, snooze, mute the session).
-- A notice is replaced when its session moves on, and withdrawn when the question is answered.
+- **Buttons** name an action from one list (open the session, snooze, mute the session). A snooze would be an end time for [setting a session aside](collector.md#set-aside), which has none now.
+- A notice is replaced when its session moves on. That it goes when the question is answered is [built](design.md#notifications).
 
 ## M12 Phone and tablet apps
 
-Native viewers for Android and iOS. The design and its steps, V0 to V5, are in [mobile.md](mobile.md#steps). Most of V0, the checks on real devices, is done. V1, the collector's part, is built: a phone or tablet pairs as [a viewer](protocol.md#a-viewers-token). V2, the first Android APK for daily use, is built too, with the sessions, their details and the notifications. V3, the rest of the phone app, is built: changing a session, views of one's own, and a view of each type that the desktop has. Pairing worked on a real phone, with the question for the local network that Android 17 asks. The rest has yet to be tried on one. Of V4, the app for iPhone and iPad, the project, the meaning, the connection with pairing, the first screens, the notifications, changing a session, views of one's own, a view of each type that the desktop has, and the board of an iPad are built. The app pairs with a collector, follows it, and shows Now, "By project" and the details of a session, side by side in a wide window. While it is open it shows the collector's notices, and it opens the link in ntfy's message. It archives a session, sets its category, and changes the look of its pills. Its views are one's own, of every type, with every setting of the desktop's panels. Its rules pass every shared case. Pairing by scanning the code worked on a real iPad. A release makes its file, unsigned, which no release has done yet.
+Native viewers for Android and iOS. The design and its steps, V0 to V5, are in [mobile.md](mobile.md#steps). Most of V0, the checks on real devices, is done. V1, the collector's part, is built: a phone or tablet pairs as [a viewer](protocol.md#a-viewers-token). V2, the first Android APK for daily use, is built too, with the sessions, their details and the notifications. V3, the rest of the phone app, is built: changing a session, views of one's own, and a view of each type that the desktop has. Pairing worked on a real phone, with the question for the local network that Android 17 asks. The rest has yet to be tried on one. Of V4, the app for iPhone and iPad, the project, the meaning, the connection with pairing, the first screens, the notifications, changing a session, views of one's own, a view of each type that the desktop has, and the board of an iPad are built. The app pairs with a collector, follows it, and shows Now, "By project" and the details of a session, side by side in a wide window. While it is open it shows the collector's notices, and it opens the link in ntfy's message. It archives a session, sets its category, and changes the look of its pills. Its views are one's own, of every type, with every setting of the desktop's panels. Its rules pass every shared case. Pairing by scanning the code worked on a real iPad. A release makes its file, unsigned, first in 1.4.0.
 
 ## M13 Account usage
 
-How much of each account's plan is used, and when each limit starts again, beside the sessions that use it. A proposal, to design when its turn comes:
+How much of each account's plan is used, and when each limit starts again, beside the sessions that use it. All steps are built, on 2026-12-24. **Left:** a day of use on a Mac with real accounts, and the checks that are open below. Decided that day: Codex is asked through its app server, reading is on from the start with 10 minutes between two calls, and the phone apps come [later](#later). The parts:
 
-- **Claude:** the watcher asks `claude -p "/usage"` for each config folder that has our hooks ([what it answers](claude-code.md#the-plans-limits)). It costs no tokens, but takes seconds, so it runs in the background, on a timer and only while that account has sessions. The answer is text for people: what cannot be read is shown as unknown, never as 0 or as the last value.
-- **Codex:** the limits are in the [transcript](codex.md#tokens) that the watcher reads already, so they are as old as the last reply. When no session of Codex runs, the newest session files on disk still have the last reading.
-- **Antigravity:** its command line answers `agy usage --json`, with groups of models that each have a 5-hour and a weekly limit, what is left of it and when it starts again. Not tried here: it is what [Coral](https://github.com/subgentic/coral/blob/main/coral-go/internal/quota/agy.go) reads (December 2026). By its notes each call asks Antigravity's servers, so it reads every 5 minutes at most, and a limit of which nothing is used can come without a time.
-- **Other agents** show nothing until their adapter finds a source.
-- **Neutral, like the events:** a reading has the agent, the account, the time it was taken, and a list of limits, each with a name, the percentage used and when it starts again. Agents and plans differ in how many limits they have and how long those last, so none is built in.
-- **An old reading is never shown as the present one.** Once a limit's time to start again has passed, its percentage belongs to the time before, and is left out. A reading older than 30 minutes is marked as old. Both are Coral's rules.
-- **What leaves the machine** is that and nothing else. Claude's answer also names skills, subagents, plugins and MCP servers: those stay. The list in [Security and privacy](design.md#security-and-privacy) changes with it.
-- **One account on several machines** is one entry, with the newest reading. [The account's ID](watcher.md#accounts) says that it is the same one, for Claude.
-- **The UI:** a panel with a bar for each limit, when it starts again, and the age of the reading.
-- **Not the saved login.** Asking Anthropic directly with Claude Code's own token is ruled out: its [terms](https://code.claude.com/docs/en/legal-and-compliance) do not let other programs handle those credentials.
+| Part | Where |
+|---|---|
+| The reading, the requests and the stream | [protocol.md](protocol.md#account-usage) |
+| Asking the agents, and when | [watcher.md](watcher.md#account-usage) |
+| What is kept, and one account on several machines | [collector.md](collector.md#account-usage) |
+| The panel | [design.md](design.md#account-usage) |
+| What leaves the machine | [design.md](design.md#security-and-privacy) |
 
-To check first: what `agy usage --json` answers, an account with a 5-hour limit, a second config folder, an API key instead of a plan, macOS, how the text changes with the system's language, and that the call leaves no session behind.
+What it rests on:
 
-Later, perhaps: a notice when a limit is nearly used up, and [one when it is over](ideas.md#a-notice-when-a-limit-is-over).
+- **Neutral, like the events.** Agents and plans differ in how many limits they have and how long those last, so none is built in.
+- **An old reading is never shown as the present one,** and what cannot be read is unknown, never 0 or the last value. The rules for age are those of [Coral](https://github.com/subgentic/coral/blob/main/coral-go/internal/quota/agy.go), which reads the same limits.
+- **Not the saved login.** Asking Anthropic directly with Claude Code's own token is ruled out: its [terms](https://code.claude.com/docs/en/legal-and-compliance) do not let other programs handle those credentials. The watcher runs the agents' own programs.
+- **Codex is asked through its app server,** and not read from the transcript as first proposed. The transcript is as old as the last reply, and a Mac that is signed in had none at all. The app server answers in 1.4 s, without a session or tokens, and the watcher asks it about hooks already.
+
+### What was checked
+
+On macOS 27.3, on 2026-12-24. The answers are in the agents' documents:
+
+| Check | |
+|---|---|
+| what `agy usage --json` answers | [done](antigravity.md#the-plans-limits) |
+| an account with a 5-hour limit | [done](claude-code.md#the-plans-limits) with nothing used. Open: how the line reads when some of it is used. It shows by itself once that account works, so step 3 looks at it |
+| a second config folder | [done](claude-code.md#accounts): each has its own account, and the usual folder must not be named |
+| macOS | done for all three agents |
+| the system's language | [done](claude-code.md#the-plans-limits) with the variables and Claude Code's own setting, which change nothing. Open: a Windows in another language |
+| that no session is left behind | [done](claude-code.md#the-plans-limits), in Claude's own files and by which hooks run |
+| an API key instead of a plan | open. A folder that nobody is signed in to has no line of a limit, and a key is expected to read the same. To check it, sign in a new config folder with a key (`CLAUDE_CONFIG_DIR=<new folder> claude`, then `/login`) and run the call for that folder |
+| a paid plan of Codex, with two limits | open: it needs such an account |
+| Windows, for Codex and Antigravity | open: it needs a Windows computer |
+
+### Steps
+
+Each is a pull request into `next`, and the apps work after each.
+
+1. [x] **The reading:** `src/protocol/Usage`, with the rules for what is shown. Its cases are in the C++ test, since the phone apps have to run every file of `tests/cases`. Tests: a round trip, wrong and unknown fields, a limit whose time has passed, a reading that is old, one without a percentage, and each trouble.
+2. [x] **The collector:** the table, `POST` and `GET /usage`, and `usage` on the stream. Tests: a database of before is upgraded, each token gets what it may, the newest reading of two machines counts, a trouble does not hide a fresh reading of another machine, a clock that is ahead, a removed machine, and the limits on sizes.
+3. [x] **The watcher:** the call and the reader of each agent, the timer, the sender, the setting with its place in the window, and `status`. Tests with invented answers: both wordings of Claude's time, no year around New Year, minutes, a zone, a line that is not known, no plan, an answer that is another command's, and that nothing after the limits is sent or logged. With a stand-in for the programs and [time that the test moves](../CLAUDE.md): only accounts in use are asked, one call at a time, one that hangs is ended, the pause after a failure doubles, an account that changed gets no reading of the one before, and an older collector's 404. A day by hand is still left.
+4. [x] **The panel,** with its settings, its samples for `highraven_pictures`, and the changelog. Tests: wide and narrow, light and dark, an old reading, one whose time has passed while the panel is open, each trouble, an older collector, and the filters.
+5. [x] **The documents** say what there is, without "planned", and `untested.d/` what Windows and Linux should look at.
+
+Done when the panel shows the accounts of the sessions that work now with the same numbers as the agents' own programs, no session comes of it on the board or in Claude Code's list, and a computer that nobody uses starts no agent's program.
+
+### Later
+
+- **The phone apps:** a view of this type on both. The cases of `tst_usage` then move to `tests/cases`.
+- **A notice** when a limit is nearly used up, and [one when it is over](ideas.md#a-notice-when-a-limit-is-over).
+- **One entry for a Codex or Antigravity account on several machines.** Codex's answer has an account ID that could say so.
 
 ## M14 One app
 
@@ -441,11 +478,12 @@ Every session reads as one or the other: in the list, the panels, the counts of 
 | a question or a permission prompt (`needs_input`, and a guessed wait) | working, `background` included |
 | an error | a turn that ended waiting on CI, and `waiting`: a merge queue, running checks, the forge still working it out |
 | possibly stuck: only I can look | a missing review (`waiting`, `review`): mostly someone else's, and the tool cannot tell that it is mine |
+| | one of these three that I [set aside](design.md#setting-a-session-aside), until it asks something new |
 | | `merged`, and an ended session |
 | | a finished turn with none of the above (`ready`): it asked nothing |
 | | a session open with no prompt yet (`idle`) |
 | | a draft, or an open one with no check that passed (`your_turn`): it says how the pull request stands, and nothing has to be done now. It counted until December 2026 |
-| | a pull request that is blocked (`pr_blocked`) or ready to merge (`ready_to_merge`), and work left on a branch without one (`not_landed`): they ask for no decision, and can wait for as long as I like. They counted until December 2026. The phone apps list them as [Left to finish](mobile.md#now) |
+| | a pull request that is blocked (`pr_blocked`) or ready to merge (`ready_to_merge`), and work left on a branch without one (`not_landed`): they ask for no decision, and can wait for as long as I like. They counted until December 2026. The lists have them under their status |
 
 **Only what waits for a decision of mine depends on me.** The status still says how a pull request or a branch stands, and its notices, colours, filters and groups are not changed by this. The rest of M19 and M20 was written while such a trouble still counted.
 
@@ -584,7 +622,7 @@ Done when a session that coordinates subagents while it resolves a conflict on i
 - **The UI:** the second badge and ring are `SessionParts::addAfterWork()`; the edge goes by `SessionParts::isBlocked()`. The collector's settings window has "A pull request needs you, after its session stops".
 - `tst_sessionstatus` (`waitsBesideTheWork`: each row of the table, at work in each way, beside a question, both edges of the grace, an ended session; `aMergeItArmedHidesNothing`, `goesOverTheWire`), `tst_event`, `tst_claudeadapter` (`whatRunsAfterTheTurn`, `theAgentsOwnPrompt`), `tst_sessionqueues` (`saysWhatRunsWithoutAQuestion`), `tst_sessioncache` (`theAgentGoesOnByItself`), `tst_staterules` (`followsWorkAfterTheTurn`), `tst_sessiontimeline` (`otherWorkGoesQuiet`, `otherWorkWakesItBeforeTheLimit`, `otherWorkWithASubagentCanBeStuck`, `theAgentCountsItsSubagents`), `tst_forgenews` (`endsAWait`), `tst_forgepoller` (`pollsAtTheNextTickAfterAStop`), `tst_statusnews` (`tellsNothingOfATroubleMendedAtWork`, `tellsOfATroubleLeftOnce`), `tst_board` (`endsTheGraceByTheClock`), `tst_notices`, `tst_api` (`givesTheStatusAfterWork`), `tst_scriptedday` (a turn that leaves a subagent and a command, through the real programs), `tst_sessionrows` (`secondStatus`), `tst_sessionwindows` (`detailsOfASecondStatus`), `tst_sessionlist` (`goByTheStatusAlone`) and `tst_programtrays` (`countsWhatDependsOnMe` with a fake GitHub, and the settings window). `tst_replay`'s board did not change. `highraven_pictures` has `sessions-second-status`, `sessions-second-status-narrow` and `details-second-status`, and the samples work out the second status as the collector does.
 
-**Not checked, 2026-12-21 (v0.5.0):** built and released in v0.5.0. Step 1, the probe in `probes/m20` on a real Claude Code session, was not run, and neither were the checks of "Done when" with real sessions: the user tests in daily use instead. So the watcher keeps the fallback built in step 2: `Stop` counts running subagents (`kStopCountsSubagents`), and a prompt with the `task-notification` tag is the agent waking itself (`kOwnPromptTags`), both switches in `src/watcher/ClaudeAdapter.cpp`, to revisit if real sessions show them wrong.
+**Not checked, 2026-12-21 (v0.5.0):** built and released in v0.5.0. Step 1, the probe in `probes/m20` on a real Claude Code session, was not run, and neither were the checks of "Done when" with real sessions: the user tests in daily use instead. So the watcher keeps the fallback built in step 2: `Stop` counts running subagents (`kStopCountsSubagents`), and a prompt with the `task-notification` tag is the agent waking itself (`kOwnPromptTags`), both switches in `src/watcher/ClaudeAdapter.cpp`, to revisit if real sessions show them wrong. Since then the tag was seen in the transcripts of real sessions ([M25](#m25-attention-and-ongoing-sessions), step 1); the count of subagents was not.
 
 ## M21 Sessions elsewhere
 
@@ -607,3 +645,250 @@ A setting in the desktop UI on macOS that keeps the screen on, so that a board s
 - While it is on, macOS neither dims the screen nor turns it off for being idle. Without it, the system's own settings hold.
 
 To decide when its turn comes: whether it counts only while the main window shows, and whether it also counts on battery. To check first: what it does to the screen saver and to the lock after idle time.
+
+## M23 Session layouts
+
+A **session layout** says how a session looks in a list: which parts it has, and how each one shows. Layouts have names and belong to the program, not to a panel. Each session list chooses one. This replaces the switches that every panel, **File > Settings…** and the tab **View** have for it today.
+
+[A session's line](design.md#a-sessions-line) holds much, and today's switches cannot make it calm:
+
+- **The lines of the branches have no limit.** A session with nine branches takes eleven lines, and the only choices are all of them or none.
+- **What is well takes as much room as what is not.** Checks that all passed have the same bar as those that failed, so a conflict is hard to find among them.
+- **Some pills say the same on every row,** such as the agent and the machine, and go only when the list is grouped by them.
+- **The choices are in three places,** and each panel has to be set by itself. Their effect shows only after **OK**.
+
+ClaudeSessionMonitor shows how little can be enough: a dot and the title, the state and the time at the right, and one dim line under them.
+
+### What a layout says
+
+| Part | Choices | In **Full** |
+|---|---|---|
+| State, and status | a label or a symbol, for each | labels |
+| Title | beside the status, or on a line of its own | beside |
+| Project, account, agent, machine | for each: always, only when the sessions differ in it, as an icon, or hidden | always |
+| Working time, and last activity | shown or hidden, for each | shown |
+| Context size | number and bar, number, only from 80%, or hidden | number and bar |
+| Progress | bar and step, only the count beside the title, or hidden | bar and step |
+| Summary | shown or hidden | shown |
+| Repositories and branches | all, at most a number of them, or hidden | all |
+| Pull requests | all, only those with a problem, or hidden | all |
+| Checks | always, unless all passed, or hidden | always |
+| Rows | the space between them, stripes, and the highlight of the last active session | tight, no stripes, highlight |
+
+- **Always there:** the title, a question that waits for me, why a session failed, the badges such as "possibly stuck", and the coloured edge of a row. No layout can hide what needs me. The state must not be told by its colour alone, so a symbol keeps its shape and its tooltip.
+- **With a limit on the branches,** those with a problem come first, then the order of today. The last line ends with "+5 more", which has their names in its tooltip, and says so when one of them has a problem.
+- **A problem** of a pull request is a conflict, a request for changes, or a failed check.
+- **"Only when the sessions differ"** looks at all sessions of the list, also those in collapsed groups, so that a pill does not come and go with a click. A field that the list is grouped by stays hidden, as today.
+- **What a layout hides** is still in the [details window](design.md#session-details).
+- **Narrow panels keep their own form** of the line, with the same layout.
+- **The order of the parts is fixed.** The columns and the narrow form depend on it, so parts cannot be dragged to other places.
+
+### Layouts and panels
+
+- **Built-in layouts** cannot be changed or deleted, only duplicated: **Full**, which looks as the list does before this milestone, **Compact**, **Calm** and **Pull requests**. What the last three choose was decided on pictures, in step 2: [the built-in layouts](design.md#the-built-in-layouts).
+- **One layout is the default.** New lists follow it, and so does a list whose layout is gone. At first it is **Full**.
+- **A list keeps** its filter, groups, order, group colours, archived sessions, and the details beside the list. In its settings, one choice **Layout** with a button **Edit…** takes the place of the switches. Its menu has the layouts too, to change them without a dialog.
+- **Fold Branches** stays, on top of every layout.
+- **The window Session Layouts…** has the list of layouts, a preview, and the choices of the one that is selected. It can add, duplicate, rename and delete, and set the default. It says how many panels use a layout, as a change shows in all of them. **Cancel** drops every change.
+- **The preview** is drawn by the code of the real list, wide or narrow, and follows each choice at once. Its sessions are invented, so that every part shows: one that asks something, one at work with a list of tasks, one with many branches and a conflict, and one that failed.
+
+### Where they are kept
+
+- **On each computer,** in `ui/layouts.json`, as the dashboards are. A list refers to a layout by its ID. What a newer version wrote is kept.
+- **An exported dashboard has the layouts that its lists use.** An import adds those that this computer lacks, and uses the one that is there when both are the same.
+- **What was chosen before is converted once.** A list with no layout in its settings gets one that looks the same, with "As in Settings" resolved. Equal choices share a layout: **Full** when it is that, or else one named after the first panel that has it. A dashboard imported from an older version is converted in the same way. The choices in **File > Settings…** become the default layout, and then leave the window.
+- **The old keys stay in the panel's settings,** unused, so that an older version still finds them.
+- **The phone apps do not change.** They have switches of their own.
+
+### How it is built
+
+- **One list of lines for a row.** `SessionDelegate` works out the height and the drawing of a row apart from each other. With more choices the two could disagree, so both have to come from one list of the lines that the row has. This comes before any new choice, and changes no picture.
+- **The preview needs no collector.** `rowsOf()` already makes rows from any sessions. The delegate takes little from `CollectorData`: the time, whether it is live, the looks of the pills, and the colours of the groups. It gets these through a small interface, which the preview fills by itself. The sessions in `tests/samples` are not part of the program, so the preview brings its own few.
+- **The speed test holds.** The limit and the check for sessions that differ are worked out once for a list, not for each drawing.
+
+### Steps
+
+1. [x] **Layouts, with today's look:** the one list of lines, the layouts and their file, the conversion, export and import, and the choice in the panel's settings and menu. The switches that exist today are the only choices, in a plain form.
+2. [x] **The new choices:** the limit on branches, problems first, checks unless all passed, pull requests with a problem, pills when the sessions differ or as icons, the parts of the times and the context, and the space between rows. Then the built-in layouts, decided on pictures (`highraven_pictures`).
+3. [x] **The window with the preview:** [the window Session Layouts](design.md#the-window-session-layouts).
+
+Each step brings [the design](design.md#a-sessions-line) up to date, and its tests: the conversion of every old choice, a round trip of the file with keys of a newer version, export and import, and that the height of a row is that of its lines for each choice, wide and narrow.
+
+Done when the lists look the same after the update as before it, one change of a layout shows in every list that uses it, and a session with nine branches can take three lines without hiding a question or a conflict.
+
+Decided: the preview shows only invented sessions, with no switch for my own.
+
+Changed after trying it: one layout is edited in a dialog of its own, the state and the status can be hidden, new and built-in layouts have stripes, and a panel's settings show the preview. [The design](design.md#session-layouts) has how it is now.
+
+## M24 Session layouts on phones and tablets
+
+The Android and iOS apps get [session layouts](design.md#session-layouts) too: named ones, in the desktop's format, which the views of the sessions share. They replace the switches in each view's form and the page **Agent state and work status**.
+
+Today a view can only switch parts on or off: the progress, the summary, the repository, the pull requests with their checks, the context size and the last activity. The state and the status can be symbols. The pills have no choice at all, and each view has to be set by itself.
+
+### What a layout says there
+
+The keys and values are [the desktop's](design.md#the-file), with one value more, `one_line`. Some choices do not fit a small screen. A layout keeps them in its file as they were, and its page does not offer them.
+
+| Part | Choices | In **Full** |
+|---|---|---|
+| Agent state, and work status | a label, a symbol, or hidden, for each | labels |
+| Project, account, machine | for each: always, only when the sessions differ in it, as an icon, or hidden | always |
+| Agent | the same; its pill is new in the apps | hidden |
+| Progress | bar and step, only the count, or hidden | bar and step |
+| Summary | shown or hidden | shown |
+| Branches | one line, at most a number of them (1 to 5), or hidden | one line |
+| Pull requests | all, only those with a problem, or hidden | all |
+| Checks | always, unless all passed, or hidden | always |
+| Context size | number, only from 80%, or hidden | number |
+| Last activity | shown or hidden | shown |
+| Rows | the space between them, shading of every other row, and the highlight of the last active session | small, no shading, no highlight |
+
+- **One line** is the line of today: one repository with one pull request, and "+2" for the others. It is saved as `"repositories": "one_line"`, which the desktop does not know and shows as in its Full.
+- **With "at most",** those with a problem come first, and the last line says how many more there are, as on the desktop.
+- **Not offered:** the place of the title, which always has a line of its own; the working time, which is in the details; the bar of the context size; and all branches, as one session could then fill the screen. A layout of a file that has them shows what comes nearest: the context as a number, and at most five branches for "all" or for a larger number.
+- **Always there,** as on the desktop: the title, a question that waits for me, why a session failed, the badges such as "possibly stuck", and the coloured edge of a row.
+- **A symbol, an icon and what is hidden** have no tooltip here. TalkBack and VoiceOver say the full name of a symbol or an icon, and the details have everything.
+- **Without the state and the status,** what is left of the first line stays there. When nothing is left, the line goes.
+- **A tablet** has the same choices, as its columns are about as wide as a phone.
+
+### Layouts and views
+
+- **Built-in layouts** are the desktop's four, with the same IDs, names and purposes: **Full**, **Compact**, **Calm** and **Pull requests**. Their values suit a small screen. Full looks as the row did before this milestone, so it differs from the desktop's. The values of the other three [were decided on pictures](mobile.md#what-the-built-in-layouts-show), in step 4.
+- **One layout is the default,** at first Full. A view that has chosen none follows it, and so does one whose layout is gone.
+- **A view chooses its layout** in its form, where one row **Layout** takes the place of the switches, and in the menu of its tab.
+- **The page Session layouts** takes the place of **Agent state and work status** in the settings. It adds, duplicates, renames and deletes layouts, and sets the default. Deleting asks first.
+- **A layout has a page of its own,** with its name, a preview and every choice. The preview stays at the top, in about a third of the height, and the choices scroll below it. In a wide window of the iPad they are side by side. With large text, or on a phone held sideways, the preview scrolls with the choices.
+- **The preview** has the rows of the real list, drawn by the same code, with invented sessions alone: one that asks something, one at work with a list of tasks, one with many branches and a conflict, and one that failed.
+- **A change counts at once,** as everywhere in the apps. The page says how many views use the layout. A built-in one cannot be changed, and offers to be duplicated.
+
+### Where they are kept
+
+- **On each device,** in `layouts.json` beside `views.json`, with no sync. A view names its layout under `layout`, as the desktop's lists do.
+- **What was chosen before is converted once.** Each view of the sessions gets a layout that looks the same: Full, or one named after the first view that has it. Equal choices share a layout. The choices of the page **Agent state and work status** become the default layout, which is named "From Settings", as on the desktop, when no view looks so.
+- **The old keys stay** in the views and in the app's settings, unused. An older version still finds them, and keeps `layout`, which it does not know. What is changed there does not come back into the layouts.
+- **A value or a key of a newer version** shows as in Full and is written back. A file that cannot be read, or that a newer version made, is not written over, and the lists then look as in Full.
+- **Not from the desktop.** A layout made for a wide window seldom suits a phone. The collector does not know the layouts, so sending them would need a new request, and a new right for [viewers](mobile.md#what-a-viewer-may-do). If it is wanted later, the first way to try is the file of an exported dashboard, from which the app takes only the layouts.
+
+### Steps
+
+Each step is a pull request. Steps 2 to 6 wait until the desktop has its changes after M23 in `next`, which touch the same format and the same tests: "Hidden" for the state and the status, shading that is on at first, and the archived sessions as a choice in the filter of the state.
+
+1. [x] **Why a session failed,** in the row and in the details, in both apps: the [`failure`](protocol.md#why-a-turn-failed) of a session. Tests: new cases in `tests/cases/session.json`, and the row.
+2. [x] **The desktop's names and archived sessions,** in both apps: "Agent state" and "Work status" in place of "State" and "Status", and **Archived** among the states of the filter in place of its switch, with "only the archived ones" (`archived_only`). Tests: new cases in `tests/cases/view.json`, and the form.
+3. [x] **The rules, without any screen,** in both apps: reading and writing a layout, the conversion of the old switches, when the sessions differ in a field, and which branches show. Tests: `look.json`, `pills.json` and `branches.json` in `tests/cases` for what the desktop does in the same way, which the C++ tests run too, and `mobile/layouts.json` for the rest.
+4. [x] **The row from a layout,** in both apps, worked out from the old switches, so that every list looks as before. The agent's pill comes here too. Then the values of Compact, Calm and Pull requests, on pictures. Tests: the row for each choice, pictures from before and after, and how smoothly a long list scrolls.
+5. [x] **Android:** the file, the conversion, the choice in a view, the page of the layouts and that of one, with the preview. Tests: the conversion of every old choice, a file that is damaged or newer, a round trip with keys of a newer version, the pages, and TalkBack by hand.
+6. [x] **iOS:** the same, with the wide form on the iPad. Tests: the same, on a phone and an iPad in the simulator, and VoiceOver by hand.
+
+Each step brings [mobile.md](mobile.md#views) up to date.
+
+Done when every view looks the same after the update as before it, one change of a layout shows in every view that uses it, and no layout can hide a question, a failure or its reason.
+
+## M25 Attention and ongoing sessions
+
+The app works out [a session's status](protocol.md#status) from what the agent and the forges say. Some things only I know: that a session waits for something outside, that I want nothing of it now, that I wait for it, or that its work has no end. M25 lets me say so by hand.
+
+**What I say never changes a fact.** The status and the state stay what they are. Only what the app does with them changes: what notifies, what counts, how the line looks, and when the session leaves the board.
+
+**Why not statuses that I define with conditions:** they would need AND, OR and an order in which they win, and a wrong rule could hide a session that needs me. The app cannot know these things anyway, so no condition would find them.
+
+### What I can say
+
+**Attention** says how much a session may disturb me. Each session has exactly one level.
+
+| Level | What it says |
+|---|---|
+| **Priority** | I am waiting for this one |
+| **Normal** | nothing: as before M25 |
+| **On Hold** | it is stuck on something outside, and I know |
+| **Muted** | not now |
+
+**Ongoing** is on or off, beside any level. It says that the work has no end, as in a session that coordinates a project, so a merge does not finish it.
+
+A level other than Normal can have a **note**, one line of at most 200 characters, such as "waits for the design team".
+
+[Set Aside](design.md#setting-a-session-aside) stays as it is. It puts off one question. On Hold and Muted are about the session, and last.
+
+### What each level does
+
+| | Priority | Normal | On Hold | Muted |
+|---|---|---|---|---|
+| A question (`needs_input`, `may_need_input`) | always notifies | as set | as set | silent |
+| A failed turn (`error`) | always notifies | as set | as set | silent |
+| Possibly stuck (`stuck`) | always notifies | as set | silent | silent |
+| Trouble (`pr_blocked`, `ci_failed`, `not_landed`) | as set | as set | silent | silent |
+| Good news (`ready_to_merge`, `pr_merged`, `all_merged`) | as set | as set | as set | silent |
+| The turn finished (`turn_finished`, new) | always notifies | never | never | never |
+| What it already waits for when I set the level | counts | counts | is set aside | does not count |
+| [Depends on me](#depends-on-me-or-not) | as today | as today | only with a new question or error | never |
+| Its line | the level's icon | as today | the level's icon and the note | the same, dimmed, after the active ones |
+| Kept on the board | no | no | yes | yes |
+| Ends by itself | when it has told that a turn finished | | at my next prompt | at my next prompt |
+
+- **"As set"** is what the settings of the notifications say. "Always" also counts for a kind that is off there. [Phones only when away](collector.md#phones-only-when-away) and [the computer in use](collector.md#the-computer-in-use) go on as before.
+- **On Hold lets good news through,** as it may be what I was waiting for, such as someone else's review.
+- **Kept on the board:** the clocks do not archive the session, also after it ended, and it does not go stale while it is idle or waits for my answer. One that was working and went silent still goes stale, as it has probably crashed. I can archive any of them by hand.
+- **When I set a level,** the notifications that it silences go away on every device, as when a session is [set aside](collector.md#handled-on-one-device).
+- **When On Hold or Muted ends,** nothing from before notifies. A question that is still open counts again at once.
+- **My next prompt** is a prompt of mine from after I set the level. The agent's own prompt is none, nor is one that only asks for a summary or for the progress. An answer to a question or to a permission prompt does not end a level.
+- **A finished turn** is one after which nothing goes on (`ready`), or the session's end, that I did not know of yet when I set the level. It notifies when it has held for the usual 15 seconds. A turn that only gave a summary or the progress does not count, nor does one that I broke off, as I was there ([each case](collector.md#a-finished-turn)).
+
+### What Ongoing does
+
+- **The session is kept on the board,** as above.
+- **"Merged" is news, not its last word.** It shows until my next prompt, and then the session reads "Idle", until another pull request is merged. For all other sessions "Merged" stays as it is: a last prompt such as "clean up the worktree" would otherwise turn a finished session into an idle one.
+- **It changes no notification and no count.** It never ends by itself.
+
+### Made for more
+
+More levels and more switches like Ongoing will come. So the collector has **one table** of them, in which each row says what it does, and no other code asks for a level by its name.
+
+- **A level is a row** of the effects above: what each group of notifications does (`as_set`, `always` or `silent`), what counts (`all`, `new` or `none`), what happens to a question that is already open, whether the line is dimmed, whether the session is kept, and what ends it (`never`, `prompt` or `finished`). A switch is a row of the effects that it adds. Where a level and a switch say different things of keeping, the session is kept.
+- **The collector works out the effects** and sends them with the session. So an app that does not know a level still counts and draws the session rightly.
+- **The apps make their menus from the collector's list.** For a level that an app does not know, it shows the name, the explanation and the icon that the collector sent, and a plain icon when it does not have that one.
+- **A new level with these effects** is one row, its texts, its icon and its cases in the tests. It needs no migration, no new request and no new app. **A new kind of effect,** such as an end at a date, does need code.
+- **Levels of my own** could later be rows that I make, with a name and these few effects. They would have no conditions, as I say by hand when they apply. Not part of M25.
+
+### On the wire
+
+- **`GET /attention`** gives what there is: `{"levels": [{"id": "on_hold", "name": "On Hold", "about": "…", "icon": "…"}, …], "switches": [{"id": "ongoing", …}]}`, in the order of the menu. The level of a session without `attention` has `"default": true`, so that no app needs to know Normal by its ID.
+- **`PUT /sessions/{id}/attention`** takes `{"level": "on_hold", "note": "…"}`, and `{"level": "normal"}` takes it back. **`PUT /sessions/{id}/switches`** takes `{"ongoing": true}`, and leaves those that are not named. Both answer 204, and 400 for one that the collector does not have. [A viewer](protocol.md#a-viewers-token) may send all three requests.
+- **A session** has `"attention": {"level", "note", "since", "counts", "dimmed"}`, left out for Normal, and `"switches": ["ongoing"]`, left out when there is none. `counts` says whether what it waits for now depends on me.
+- **`turn.start` has `own`,** `true` when the prompt is the agent's own, such as the one with which Claude Code goes on after work in the background. Without the field, as from an older watcher, the prompt counts as mine: a level then ends too early, which hides nothing.
+- **A pull request has `merged_at`,** the forge's time of the merge, so that a merge from before my last prompt can be told from a new one. Its `merge_seen_at` is when the collector found the merge, as I can prompt between the two without having seen it ([the rule](collector.md#ongoing)).
+- **An older collector** answers 404 to `GET /attention`, and then the apps offer none of this. An older app ignores the new fields: it still shows and counts the session as before, but gets no notification that the collector silences. What On Hold sets aside it does not count, as it knows that status. It shows a `turn_finished` notification with the session's title alone.
+
+### In the collector
+
+- **Stored** in a table of its own, with a row for each session and level or switch: the value, the note and when I set it. So a new one needs no migration. Whether a level has ended is worked out from the session's events after that time, as other things are. The time of my last prompt (`my_prompt_at`) goes into the session's base, as the log is deleted after 35 days.
+- **They are [marks](protocol.md#marks),** which a secondary trades with its primary. Today a collector refuses a whole `POST /marks` with a mark that it does not know. So `GET /marks` says which kinds the primary takes, a secondary asks before it sends, and it keeps the others until the primary is updated. The secondary says the same of itself, as an older one refuses a whole answer in the same way. A level that a collector does not have is kept and passed on, and counts as Normal there. That a level ended is no mark, as each collector works it out.
+- **The poller goes on for a session that is kept,** every 15 minutes from an hour after its end, while a pull request of it is open. Today it stops an hour after a session ends, and the merge that an ended session on hold waits for would never be seen.
+
+### In the apps
+
+- **The menu of a session and its details** have a submenu **Attention** with the levels, a tick at the current one, and **Note…** under them. A level counts at once, with no question. **Ongoing** is a command of its own with a tick. With several sessions selected they count for all.
+- **The line** has the level's icon beside the title, with its name, the note and its age in the tooltip: "On Hold for 12 days: waits for the design team". The age is there so that a hold is not forgotten. The note is also in the line, dim, in place of the summary. Ongoing has a small icon of its own.
+- **The filter** gets the fields **Attention** and **Ongoing**, and **Attention** is also a choice for the groups. A panel that asks only for what needs me leaves out what does not count, as with Set Aside.
+- **Grouped by status,** the muted sessions have a group of their own, after "Set aside". On Hold stays in the group of its status.
+- **The search** finds the note.
+- **On a phone or tablet** the same is in the session's menu and page, without tooltips: the page says it in words.
+
+### Steps
+
+Each step is a pull request with its tests, and brings the documents that it changes up to date.
+
+1. [x] **My prompts and the agent's own:** `own` on `turn.start`, and the time of my last prompt with the session (`my_prompt_at`), also in its base. Tests: `tst_claudeadapter`, `tst_event`, and a base made after the log was deleted.
+2. [x] **The table, On Hold and Muted, in the collector:** the table of effects, storage, the requests, the count, the notifications, the clocks and the poller. Tests: every row against every kind of notification, each end, an open question when the level is set and when it ends, a late event, a restart, a viewer, and a row that only the test has, which must work with no other change.
+3. [x] **On Hold and Muted on the desktop:** the submenu, the note, the line, the filter, the groups and the search. Tests: new cases in `tests/cases` for the filter, the order and the count, a level that the app does not know, an older collector, and pictures in both themes.
+4. [x] **Between a primary and its secondary.** Tests: the later of two counts, a primary that does not know the marks, and a level that only one of them has.
+5. [x] **Ongoing,** in the collector and on the desktop, with `merged_at` from GitHub and GitLab. Tests: a merge before and after my prompt, the agent's own prompt after a merge, and a week without an event.
+6. [x] **Priority,** in the collector and on the desktop, with `turn_finished`. Tests: a turn that ends with work in the background, one that asks something, one that only gives a summary, a kind that is turned off in the settings, and its own end.
+7. [x] **Android:** all of it, from the same cases, which are in `tests/cases/attention`. Tests: the menu and the page, and TalkBack by hand.
+8. [x] **iOS:** the same, from the same cases. Tests: the same, and VoiceOver by hand.
+
+**To see on real sessions:** whether every prompt with which an agent goes on by itself is told from mine. Known from Claude Code's transcripts are the end of work in the background, messages of other sessions and agents, and the Desktop app's word of CI ([claude-code.md](claude-code.md#prompts-that-nobody-typed)). It was not checked, also not with [the probe of M20](#what-is-known-of-work-after-a-turn), whether the hook gets each of them with the same text. A prompt that comes at an interval and Claude Code's `auto-continuation` have nothing that tells them, so they count as mine and end a level.
+
+**Left out:** an end at a date, as the age already shows a forgotten hold; "Done", as archiving does that; and a session pinned to the top, which is about the order.
+
+Done when a session on hold with a blocked pull request notifies nothing, and tells once when that pull request is ready to merge; when a muted one that asks something is in no count and on no phone until I prompt it; when an ongoing one is still on the board after a quiet week and reads "Idle" after my next prompt; when a priority one tells once that its turn finished and is Normal again; and when a level that only the collector has shows, counts and can be chosen in an app that does not know it.

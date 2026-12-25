@@ -1,0 +1,1 @@
+- manual: the first start with the dashboards of an older version, whose lists have different switches: each list looks as before. Then the window **Session Layouts** on macOS and Windows, and the menu **Session Layout** of a panel.

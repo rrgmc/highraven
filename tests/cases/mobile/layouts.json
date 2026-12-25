@@ -1,0 +1,998 @@
+{
+  "about": "Session layouts, where a phone has rules of its own: what it reads in another way, the built-in ones, one line of branches, and the layouts made from the old switches.",
+  "cases": [
+    {
+      "name": "the bar of the context",
+      "why": "Not offered here, so it shows as in Full.",
+      "input": {"rule": "choices", "choices": {"context": "bar"}},
+      "expected": {"shown": {"context": "number"}, "written": {"context": "bar"}}
+    },
+    {
+      "name": "one line of branches",
+      "input": {"rule": "choices", "choices": {"repositories": "one_line"}},
+      "expected": {"shown": {"repositories": "one_line"}, "written": {"repositories": "one_line"}}
+    },
+    {
+      "name": "nothing is said",
+      "input": {"rule": "choices", "choices": {}},
+      "expected": {
+        "shown": {
+          "state": "label",
+          "status": "label",
+          "project": "always",
+          "account": "always",
+          "agent": "hidden",
+          "machine": "always",
+          "progress": "bar",
+          "summary": true,
+          "repositories": "one_line",
+          "most_repositories": 3,
+          "pulls": "all",
+          "checks": "always",
+          "context": "number",
+          "last_activity": true,
+          "spacing": "tight",
+          "highlight_latest": false,
+          "highlight_fades": true,
+          "stripes": false
+        },
+        "written": {
+          "state": "label",
+          "status": "label",
+          "project": "always",
+          "account": "always",
+          "agent": "hidden",
+          "machine": "always",
+          "progress": "bar",
+          "summary": true,
+          "repositories": "one_line",
+          "most_repositories": 3,
+          "pulls": "all",
+          "checks": "always",
+          "context": "number",
+          "last_activity": true,
+          "spacing": "tight",
+          "highlight_latest": false,
+          "highlight_fades": true,
+          "stripes": false
+        }
+      }
+    },
+    {"name": "Full", "input": {"rule": "built_in", "id": "full"}, "expected": {"name": "Full", "choices": {}}},
+    {
+      "name": "Compact",
+      "input": {"rule": "built_in", "id": "compact"},
+      "expected": {
+        "name": "Compact",
+        "choices": {
+          "state": "symbol",
+          "status": "symbol",
+          "project": "when_different",
+          "account": "hidden",
+          "machine": "when_different",
+          "progress": "count",
+          "summary": false,
+          "repositories": "hidden",
+          "pulls": "problems",
+          "checks": "unless_passed",
+          "context": "from_80"
+        }
+      }
+    },
+    {
+      "name": "Calm",
+      "why": "The agent is hidden in Full too.",
+      "input": {"rule": "built_in", "id": "calm"},
+      "expected": {
+        "name": "Calm",
+        "choices": {
+          "state": "symbol",
+          "project": "when_different",
+          "account": "hidden",
+          "machine": "hidden",
+          "progress": "hidden",
+          "repositories": "hidden",
+          "pulls": "hidden",
+          "context": "from_80",
+          "spacing": "medium"
+        }
+      }
+    },
+    {
+      "name": "Pull requests",
+      "input": {"rule": "built_in", "id": "pull_requests"},
+      "expected": {
+        "name": "Pull requests",
+        "choices": {
+          "state": "symbol",
+          "project": "when_different",
+          "account": "hidden",
+          "machine": "hidden",
+          "progress": "hidden",
+          "summary": false,
+          "repositories": "at_most",
+          "most_repositories": 5,
+          "context": "hidden"
+        }
+      }
+    },
+    {
+      "name": "all branches are at most five here",
+      "input": {
+        "rule": "branches",
+        "now": "2026-12-18T12:00:00.000Z",
+        "choices": {"repositories": "all"},
+        "session": {
+          "id": "a",
+          "last_prompt_at": "2026-12-18T11:00:00.000Z",
+          "repos": [
+            {"dir": "../shop", "repo": "github.com/example/shop", "branch": "main", "touched_at": "2026-12-18T11:50:00.000Z"},
+            {"dir": "../docs", "repo": "github.com/example/docs", "branch": "main", "touched_at": "2026-12-18T11:49:00.000Z"},
+            {"dir": "../api", "repo": "github.com/example/api", "branch": "main", "touched_at": "2026-12-18T11:48:00.000Z"},
+            {"dir": "../site", "repo": "github.com/example/site", "branch": "main", "touched_at": "2026-12-18T11:47:00.000Z"},
+            {"dir": "../tools", "repo": "github.com/example/tools", "branch": "main", "touched_at": "2026-12-18T11:46:00.000Z"},
+            {"dir": "../game", "repo": "github.com/example/game", "branch": "main", "touched_at": "2026-12-18T11:45:00.000Z"}
+          ],
+          "forge": [
+            {
+              "dir": "../game",
+              "repo": "github.com/example/game",
+              "pulls": [{"url": "https://github.com/example/game/pull/6", "number": 6, "state": "open", "mergeable": "conflicting"}]
+            }
+          ]
+        }
+      },
+      "expected": {
+        "lines": [
+          {"name": "game", "branch": "main", "pulls": [6]},
+          {"name": "shop", "branch": "main"},
+          {"name": "docs", "branch": "main"},
+          {"name": "api", "branch": "main"},
+          {"name": "site", "branch": "main"}
+        ],
+        "more": 1,
+        "problems": 0
+      }
+    },
+    {
+      "name": "all branches, whatever number is kept",
+      "input": {
+        "rule": "branches",
+        "now": "2026-12-18T12:00:00.000Z",
+        "choices": {"repositories": "all", "most_repositories": 2},
+        "session": {
+          "id": "a",
+          "last_prompt_at": "2026-12-18T11:00:00.000Z",
+          "repos": [
+            {"dir": "../shop", "repo": "github.com/example/shop", "branch": "main", "touched_at": "2026-12-18T11:50:00.000Z"},
+            {"dir": "../docs", "repo": "github.com/example/docs", "branch": "main", "touched_at": "2026-12-18T11:49:00.000Z"},
+            {"dir": "../api", "repo": "github.com/example/api", "branch": "main", "touched_at": "2026-12-18T11:48:00.000Z"},
+            {"dir": "../site", "repo": "github.com/example/site", "branch": "main", "touched_at": "2026-12-18T11:47:00.000Z"},
+            {"dir": "../tools", "repo": "github.com/example/tools", "branch": "main", "touched_at": "2026-12-18T11:46:00.000Z"},
+            {"dir": "../game", "repo": "github.com/example/game", "branch": "main", "touched_at": "2026-12-18T11:45:00.000Z"}
+          ],
+          "forge": [
+            {
+              "dir": "../game",
+              "repo": "github.com/example/game",
+              "pulls": [{"url": "https://github.com/example/game/pull/6", "number": 6, "state": "open", "mergeable": "conflicting"}]
+            }
+          ]
+        }
+      },
+      "expected": {
+        "lines": [
+          {"name": "game", "branch": "main", "pulls": [6]},
+          {"name": "shop", "branch": "main"},
+          {"name": "docs", "branch": "main"},
+          {"name": "api", "branch": "main"},
+          {"name": "site", "branch": "main"}
+        ],
+        "more": 1,
+        "problems": 0
+      }
+    },
+    {
+      "name": "a larger number of the desktop is five here",
+      "input": {
+        "rule": "branches",
+        "now": "2026-12-18T12:00:00.000Z",
+        "choices": {"repositories": "at_most", "most_repositories": 20},
+        "session": {
+          "id": "a",
+          "last_prompt_at": "2026-12-18T11:00:00.000Z",
+          "repos": [
+            {"dir": "../shop", "repo": "github.com/example/shop", "branch": "main", "touched_at": "2026-12-18T11:50:00.000Z"},
+            {"dir": "../docs", "repo": "github.com/example/docs", "branch": "main", "touched_at": "2026-12-18T11:49:00.000Z"},
+            {"dir": "../api", "repo": "github.com/example/api", "branch": "main", "touched_at": "2026-12-18T11:48:00.000Z"},
+            {"dir": "../site", "repo": "github.com/example/site", "branch": "main", "touched_at": "2026-12-18T11:47:00.000Z"},
+            {"dir": "../tools", "repo": "github.com/example/tools", "branch": "main", "touched_at": "2026-12-18T11:46:00.000Z"},
+            {"dir": "../game", "repo": "github.com/example/game", "branch": "main", "touched_at": "2026-12-18T11:45:00.000Z"}
+          ],
+          "forge": [
+            {
+              "dir": "../game",
+              "repo": "github.com/example/game",
+              "pulls": [{"url": "https://github.com/example/game/pull/6", "number": 6, "state": "open", "mergeable": "conflicting"}]
+            }
+          ]
+        }
+      },
+      "expected": {
+        "lines": [
+          {"name": "game", "branch": "main", "pulls": [6]},
+          {"name": "shop", "branch": "main"},
+          {"name": "docs", "branch": "main"},
+          {"name": "api", "branch": "main"},
+          {"name": "site", "branch": "main"}
+        ],
+        "more": 1,
+        "problems": 0
+      }
+    },
+    {
+      "name": "the first pull request, and how many others",
+      "input": {
+        "rule": "one_line",
+        "now": "2026-12-18T12:00:00.000Z",
+        "choices": {},
+        "session": {
+          "id": "a",
+          "last_prompt_at": "2026-12-18T11:00:00.000Z",
+          "repos": [
+            {"dir": "../shop", "repo": "github.com/example/shop", "branch": "search", "touched_at": "2026-12-18T11:50:00.000Z"},
+            {"dir": "../docs", "repo": "github.com/example/docs", "branch": "guide", "touched_at": "2026-12-18T11:40:00.000Z"},
+            {"dir": "../api", "repo": "github.com/example/api", "branch": "limits", "touched_at": "2026-12-18T11:30:00.000Z"},
+            {"dir": "../site", "repo": "github.com/example/site", "branch": "home", "touched_at": "2026-12-18T11:20:00.000Z"},
+            {"dir": "../tools", "repo": "github.com/example/tools", "branch": "lint", "touched_at": "2026-12-18T11:10:00.000Z"}
+          ],
+          "forge": [
+            {
+              "dir": "../shop",
+              "repo": "github.com/example/shop",
+              "pulls": [{"url": "https://github.com/example/shop/pull/1", "number": 1, "state": "open"}]
+            },
+            {
+              "dir": "../docs",
+              "repo": "github.com/example/docs",
+              "pulls": [{"url": "https://github.com/example/docs/pull/2", "number": 2, "state": "open", "mergeable": "conflicting"}]
+            },
+            {
+              "dir": "../api",
+              "repo": "github.com/example/api",
+              "pulls": [{"url": "https://github.com/example/api/pull/3", "number": 3, "state": "open"}]
+            },
+            {
+              "dir": "../site",
+              "repo": "github.com/example/site",
+              "pulls": [{"url": "https://github.com/example/site/pull/4", "number": 4, "state": "open", "review": "changes_requested"}]
+            },
+            {
+              "dir": "../tools",
+              "repo": "github.com/example/tools",
+              "pulls": [
+                {
+                  "url": "https://github.com/example/tools/pull/5",
+                  "number": 5,
+                  "state": "open",
+                  "checks": {"state": "failed", "total": 2, "passed": 1, "failed": 1}
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "expected": {"name": "shop", "branch": "search", "pull": 1, "others": 4}
+    },
+    {
+      "name": "nothing",
+      "input": {
+        "rule": "one_line",
+        "now": "2026-12-18T12:00:00.000Z",
+        "choices": {},
+        "session": {"id": "a", "last_prompt_at": "2026-12-18T11:00:00.000Z"}
+      },
+      "expected": null
+    },
+    {
+      "name": "a repository without a pull request gives way to one with it",
+      "input": {
+        "rule": "one_line",
+        "now": "2026-12-18T12:00:00.000Z",
+        "choices": {},
+        "session": {
+          "id": "a",
+          "last_prompt_at": "2026-12-18T11:00:00.000Z",
+          "repos": [
+            {"dir": "../shop", "repo": "github.com/example/shop", "branch": "search", "touched_at": "2026-12-18T11:50:00.000Z"},
+            {"dir": "../docs", "repo": "github.com/example/docs", "branch": "guide", "touched_at": "2026-12-18T11:40:00.000Z"}
+          ],
+          "forge": [
+            {
+              "dir": "../docs",
+              "repo": "github.com/example/docs",
+              "pulls": [{"url": "https://github.com/example/docs/pull/2", "number": 2, "state": "open"}]
+            }
+          ]
+        }
+      },
+      "expected": {"name": "docs", "branch": "guide", "pull": 2, "others": 0}
+    },
+    {
+      "name": "no pull request at all",
+      "input": {
+        "rule": "one_line",
+        "now": "2026-12-18T12:00:00.000Z",
+        "choices": {},
+        "session": {
+          "id": "a",
+          "last_prompt_at": "2026-12-18T11:00:00.000Z",
+          "repos": [
+            {"dir": "../shop", "repo": "github.com/example/shop", "branch": "search", "touched_at": "2026-12-18T11:50:00.000Z"},
+            {"dir": "../docs", "repo": "github.com/example/docs", "branch": "guide", "touched_at": "2026-12-18T11:40:00.000Z"},
+            {"dir": "../api", "repo": "github.com/example/api", "branch": "limits", "touched_at": "2026-12-18T11:30:00.000Z"}
+          ]
+        }
+      },
+      "expected": {"name": "shop", "branch": "search", "pull": null, "others": 0}
+    },
+    {
+      "name": "only the repository",
+      "input": {
+        "rule": "one_line",
+        "now": "2026-12-18T12:00:00.000Z",
+        "choices": {"pulls": "hidden"},
+        "session": {
+          "id": "a",
+          "last_prompt_at": "2026-12-18T11:00:00.000Z",
+          "repos": [
+            {"dir": "../shop", "repo": "github.com/example/shop", "branch": "search", "touched_at": "2026-12-18T11:50:00.000Z"},
+            {"dir": "../docs", "repo": "github.com/example/docs", "branch": "guide", "touched_at": "2026-12-18T11:40:00.000Z"},
+            {"dir": "../api", "repo": "github.com/example/api", "branch": "limits", "touched_at": "2026-12-18T11:30:00.000Z"},
+            {"dir": "../site", "repo": "github.com/example/site", "branch": "home", "touched_at": "2026-12-18T11:20:00.000Z"},
+            {"dir": "../tools", "repo": "github.com/example/tools", "branch": "lint", "touched_at": "2026-12-18T11:10:00.000Z"}
+          ],
+          "forge": [
+            {
+              "dir": "../shop",
+              "repo": "github.com/example/shop",
+              "pulls": [{"url": "https://github.com/example/shop/pull/1", "number": 1, "state": "open"}]
+            },
+            {
+              "dir": "../docs",
+              "repo": "github.com/example/docs",
+              "pulls": [{"url": "https://github.com/example/docs/pull/2", "number": 2, "state": "open", "mergeable": "conflicting"}]
+            },
+            {
+              "dir": "../api",
+              "repo": "github.com/example/api",
+              "pulls": [{"url": "https://github.com/example/api/pull/3", "number": 3, "state": "open"}]
+            },
+            {
+              "dir": "../site",
+              "repo": "github.com/example/site",
+              "pulls": [{"url": "https://github.com/example/site/pull/4", "number": 4, "state": "open", "review": "changes_requested"}]
+            },
+            {
+              "dir": "../tools",
+              "repo": "github.com/example/tools",
+              "pulls": [
+                {
+                  "url": "https://github.com/example/tools/pull/5",
+                  "number": 5,
+                  "state": "open",
+                  "checks": {"state": "failed", "total": 2, "passed": 1, "failed": 1}
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "expected": {"name": "shop", "branch": "search", "pull": null, "others": 0}
+    },
+    {
+      "name": "only the pull request",
+      "why": "Without its branches a layout can still show the pull requests, as the old switches could.",
+      "input": {
+        "rule": "one_line",
+        "now": "2026-12-18T12:00:00.000Z",
+        "choices": {"repositories": "hidden"},
+        "session": {
+          "id": "a",
+          "last_prompt_at": "2026-12-18T11:00:00.000Z",
+          "repos": [
+            {"dir": "../shop", "repo": "github.com/example/shop", "branch": "search", "touched_at": "2026-12-18T11:50:00.000Z"},
+            {"dir": "../docs", "repo": "github.com/example/docs", "branch": "guide", "touched_at": "2026-12-18T11:40:00.000Z"},
+            {"dir": "../api", "repo": "github.com/example/api", "branch": "limits", "touched_at": "2026-12-18T11:30:00.000Z"},
+            {"dir": "../site", "repo": "github.com/example/site", "branch": "home", "touched_at": "2026-12-18T11:20:00.000Z"},
+            {"dir": "../tools", "repo": "github.com/example/tools", "branch": "lint", "touched_at": "2026-12-18T11:10:00.000Z"}
+          ],
+          "forge": [
+            {
+              "dir": "../shop",
+              "repo": "github.com/example/shop",
+              "pulls": [{"url": "https://github.com/example/shop/pull/1", "number": 1, "state": "open"}]
+            },
+            {
+              "dir": "../docs",
+              "repo": "github.com/example/docs",
+              "pulls": [{"url": "https://github.com/example/docs/pull/2", "number": 2, "state": "open", "mergeable": "conflicting"}]
+            },
+            {
+              "dir": "../api",
+              "repo": "github.com/example/api",
+              "pulls": [{"url": "https://github.com/example/api/pull/3", "number": 3, "state": "open"}]
+            },
+            {
+              "dir": "../site",
+              "repo": "github.com/example/site",
+              "pulls": [{"url": "https://github.com/example/site/pull/4", "number": 4, "state": "open", "review": "changes_requested"}]
+            },
+            {
+              "dir": "../tools",
+              "repo": "github.com/example/tools",
+              "pulls": [
+                {
+                  "url": "https://github.com/example/tools/pull/5",
+                  "number": 5,
+                  "state": "open",
+                  "checks": {"state": "failed", "total": 2, "passed": 1, "failed": 1}
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "expected": {"name": "shop", "branch": "search", "pull": 1, "others": 4}
+    },
+    {
+      "name": "only the pull request: a branch whose checks run",
+      "input": {
+        "rule": "one_line",
+        "now": "2026-12-18T12:00:00.000Z",
+        "choices": {"repositories": "hidden"},
+        "session": {
+          "id": "a",
+          "last_prompt_at": "2026-12-18T11:00:00.000Z",
+          "repos": [
+            {"dir": "../shop", "repo": "github.com/example/shop", "branch": "search", "touched_at": "2026-12-18T11:50:00.000Z"},
+            {"dir": "../docs", "repo": "github.com/example/docs", "branch": "guide", "touched_at": "2026-12-18T11:40:00.000Z"}
+          ],
+          "forge": [
+            {
+              "dir": "../docs",
+              "repo": "github.com/example/docs",
+              "commit": {"sha": "a1", "checks": {"state": "running", "total": 2, "passed": 1, "running": 1}}
+            }
+          ]
+        }
+      },
+      "expected": {"name": "docs", "branch": "guide", "pull": null, "others": 0}
+    },
+    {
+      "name": "only the pull request: a branch whose checks passed is no news",
+      "input": {
+        "rule": "one_line",
+        "now": "2026-12-18T12:00:00.000Z",
+        "choices": {"repositories": "hidden"},
+        "session": {
+          "id": "a",
+          "last_prompt_at": "2026-12-18T11:00:00.000Z",
+          "repos": [
+            {"dir": "../shop", "repo": "github.com/example/shop", "branch": "search", "touched_at": "2026-12-18T11:50:00.000Z"},
+            {"dir": "../docs", "repo": "github.com/example/docs", "branch": "guide", "touched_at": "2026-12-18T11:40:00.000Z"}
+          ],
+          "forge": [
+            {
+              "dir": "../docs",
+              "repo": "github.com/example/docs",
+              "commit": {"sha": "a1", "checks": {"state": "passed", "total": 2, "passed": 2}}
+            }
+          ]
+        }
+      },
+      "expected": null
+    },
+    {
+      "name": "neither",
+      "input": {
+        "rule": "one_line",
+        "now": "2026-12-18T12:00:00.000Z",
+        "choices": {"repositories": "hidden", "pulls": "hidden"},
+        "session": {
+          "id": "a",
+          "last_prompt_at": "2026-12-18T11:00:00.000Z",
+          "repos": [
+            {"dir": "../shop", "repo": "github.com/example/shop", "branch": "search", "touched_at": "2026-12-18T11:50:00.000Z"},
+            {"dir": "../docs", "repo": "github.com/example/docs", "branch": "guide", "touched_at": "2026-12-18T11:40:00.000Z"},
+            {"dir": "../api", "repo": "github.com/example/api", "branch": "limits", "touched_at": "2026-12-18T11:30:00.000Z"},
+            {"dir": "../site", "repo": "github.com/example/site", "branch": "home", "touched_at": "2026-12-18T11:20:00.000Z"},
+            {"dir": "../tools", "repo": "github.com/example/tools", "branch": "lint", "touched_at": "2026-12-18T11:10:00.000Z"}
+          ],
+          "forge": [
+            {
+              "dir": "../shop",
+              "repo": "github.com/example/shop",
+              "pulls": [{"url": "https://github.com/example/shop/pull/1", "number": 1, "state": "open"}]
+            },
+            {
+              "dir": "../docs",
+              "repo": "github.com/example/docs",
+              "pulls": [{"url": "https://github.com/example/docs/pull/2", "number": 2, "state": "open", "mergeable": "conflicting"}]
+            },
+            {
+              "dir": "../api",
+              "repo": "github.com/example/api",
+              "pulls": [{"url": "https://github.com/example/api/pull/3", "number": 3, "state": "open"}]
+            },
+            {
+              "dir": "../site",
+              "repo": "github.com/example/site",
+              "pulls": [{"url": "https://github.com/example/site/pull/4", "number": 4, "state": "open", "review": "changes_requested"}]
+            },
+            {
+              "dir": "../tools",
+              "repo": "github.com/example/tools",
+              "pulls": [
+                {
+                  "url": "https://github.com/example/tools/pull/5",
+                  "number": 5,
+                  "state": "open",
+                  "checks": {"state": "failed", "total": 2, "passed": 1, "failed": 1}
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "expected": null
+    },
+    {
+      "name": "only with a problem",
+      "input": {
+        "rule": "one_line",
+        "now": "2026-12-18T12:00:00.000Z",
+        "choices": {"pulls": "problems"},
+        "session": {
+          "id": "a",
+          "last_prompt_at": "2026-12-18T11:00:00.000Z",
+          "repos": [
+            {"dir": "../shop", "repo": "github.com/example/shop", "branch": "search", "touched_at": "2026-12-18T11:50:00.000Z"},
+            {"dir": "../docs", "repo": "github.com/example/docs", "branch": "guide", "touched_at": "2026-12-18T11:40:00.000Z"},
+            {"dir": "../api", "repo": "github.com/example/api", "branch": "limits", "touched_at": "2026-12-18T11:30:00.000Z"},
+            {"dir": "../site", "repo": "github.com/example/site", "branch": "home", "touched_at": "2026-12-18T11:20:00.000Z"},
+            {"dir": "../tools", "repo": "github.com/example/tools", "branch": "lint", "touched_at": "2026-12-18T11:10:00.000Z"}
+          ],
+          "forge": [
+            {
+              "dir": "../shop",
+              "repo": "github.com/example/shop",
+              "pulls": [{"url": "https://github.com/example/shop/pull/1", "number": 1, "state": "open"}]
+            },
+            {
+              "dir": "../docs",
+              "repo": "github.com/example/docs",
+              "pulls": [{"url": "https://github.com/example/docs/pull/2", "number": 2, "state": "open", "mergeable": "conflicting"}]
+            },
+            {
+              "dir": "../api",
+              "repo": "github.com/example/api",
+              "pulls": [{"url": "https://github.com/example/api/pull/3", "number": 3, "state": "open"}]
+            },
+            {
+              "dir": "../site",
+              "repo": "github.com/example/site",
+              "pulls": [{"url": "https://github.com/example/site/pull/4", "number": 4, "state": "open", "review": "changes_requested"}]
+            },
+            {
+              "dir": "../tools",
+              "repo": "github.com/example/tools",
+              "pulls": [
+                {
+                  "url": "https://github.com/example/tools/pull/5",
+                  "number": 5,
+                  "state": "open",
+                  "checks": {"state": "failed", "total": 2, "passed": 1, "failed": 1}
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "expected": {"name": "docs", "branch": "guide", "pull": 2, "others": 2}
+    },
+    {
+      "name": "only with a problem: a failed check of a branch",
+      "input": {
+        "rule": "one_line",
+        "now": "2026-12-18T12:00:00.000Z",
+        "choices": {"pulls": "problems"},
+        "session": {
+          "id": "a",
+          "last_prompt_at": "2026-12-18T11:00:00.000Z",
+          "repos": [
+            {"dir": "../shop", "repo": "github.com/example/shop", "branch": "search", "touched_at": "2026-12-18T11:50:00.000Z"},
+            {"dir": "../docs", "repo": "github.com/example/docs", "branch": "guide", "touched_at": "2026-12-18T11:40:00.000Z"}
+          ],
+          "forge": [
+            {
+              "dir": "../shop",
+              "repo": "github.com/example/shop",
+              "pulls": [{"url": "https://github.com/example/shop/pull/1", "number": 1, "state": "open"}]
+            },
+            {
+              "dir": "../docs",
+              "repo": "github.com/example/docs",
+              "commit": {"sha": "a1", "checks": {"state": "failed", "total": 2, "passed": 1, "failed": 1}}
+            }
+          ]
+        }
+      },
+      "expected": {"name": "docs", "branch": "guide", "pull": null, "others": 0}
+    },
+    {
+      "name": "only with a problem, and there is none",
+      "input": {
+        "rule": "one_line",
+        "now": "2026-12-18T12:00:00.000Z",
+        "choices": {"pulls": "problems"},
+        "session": {
+          "id": "a",
+          "last_prompt_at": "2026-12-18T11:00:00.000Z",
+          "repos": [
+            {"dir": "../shop", "repo": "github.com/example/shop", "branch": "search", "touched_at": "2026-12-18T11:50:00.000Z"},
+            {"dir": "../docs", "repo": "github.com/example/docs", "branch": "guide", "touched_at": "2026-12-18T11:40:00.000Z"}
+          ],
+          "forge": [
+            {
+              "dir": "../docs",
+              "repo": "github.com/example/docs",
+              "pulls": [{"url": "https://github.com/example/docs/pull/2", "number": 2, "state": "open"}]
+            }
+          ]
+        }
+      },
+      "expected": {"name": "shop", "branch": "search", "pull": null, "others": 0}
+    },
+    {
+      "name": "only with a problem, without the repositories",
+      "input": {
+        "rule": "one_line",
+        "now": "2026-12-18T12:00:00.000Z",
+        "choices": {"repositories": "hidden", "pulls": "problems"},
+        "session": {
+          "id": "a",
+          "last_prompt_at": "2026-12-18T11:00:00.000Z",
+          "repos": [
+            {"dir": "../shop", "repo": "github.com/example/shop", "branch": "search", "touched_at": "2026-12-18T11:50:00.000Z"},
+            {"dir": "../docs", "repo": "github.com/example/docs", "branch": "guide", "touched_at": "2026-12-18T11:40:00.000Z"},
+            {"dir": "../api", "repo": "github.com/example/api", "branch": "limits", "touched_at": "2026-12-18T11:30:00.000Z"},
+            {"dir": "../site", "repo": "github.com/example/site", "branch": "home", "touched_at": "2026-12-18T11:20:00.000Z"},
+            {"dir": "../tools", "repo": "github.com/example/tools", "branch": "lint", "touched_at": "2026-12-18T11:10:00.000Z"}
+          ],
+          "forge": [
+            {
+              "dir": "../shop",
+              "repo": "github.com/example/shop",
+              "pulls": [{"url": "https://github.com/example/shop/pull/1", "number": 1, "state": "open"}]
+            },
+            {
+              "dir": "../docs",
+              "repo": "github.com/example/docs",
+              "pulls": [{"url": "https://github.com/example/docs/pull/2", "number": 2, "state": "open", "mergeable": "conflicting"}]
+            },
+            {
+              "dir": "../api",
+              "repo": "github.com/example/api",
+              "pulls": [{"url": "https://github.com/example/api/pull/3", "number": 3, "state": "open"}]
+            },
+            {
+              "dir": "../site",
+              "repo": "github.com/example/site",
+              "pulls": [{"url": "https://github.com/example/site/pull/4", "number": 4, "state": "open", "review": "changes_requested"}]
+            },
+            {
+              "dir": "../tools",
+              "repo": "github.com/example/tools",
+              "pulls": [
+                {
+                  "url": "https://github.com/example/tools/pull/5",
+                  "number": 5,
+                  "state": "open",
+                  "checks": {"state": "failed", "total": 2, "passed": 1, "failed": 1}
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "expected": {"name": "docs", "branch": "guide", "pull": 2, "others": 2}
+    },
+    {
+      "name": "only with a problem, without the repositories, and there is none",
+      "input": {
+        "rule": "one_line",
+        "now": "2026-12-18T12:00:00.000Z",
+        "choices": {"repositories": "hidden", "pulls": "problems"},
+        "session": {
+          "id": "a",
+          "last_prompt_at": "2026-12-18T11:00:00.000Z",
+          "repos": [
+            {"dir": "../shop", "repo": "github.com/example/shop", "branch": "search", "touched_at": "2026-12-18T11:50:00.000Z"},
+            {"dir": "../docs", "repo": "github.com/example/docs", "branch": "guide", "touched_at": "2026-12-18T11:40:00.000Z"}
+          ],
+          "forge": [
+            {
+              "dir": "../docs",
+              "repo": "github.com/example/docs",
+              "pulls": [{"url": "https://github.com/example/docs/pull/2", "number": 2, "state": "open"}]
+            }
+          ]
+        }
+      },
+      "expected": null
+    },
+    {
+      "name": "nothing was chosen",
+      "input": {
+        "rule": "conversion",
+        "symbols": {"state": false, "status": false},
+        "layouts": {},
+        "views": [
+          {"id": "a", "name": "Now", "type": "sessions", "settings": {}},
+          {"id": "b", "name": "By project", "type": "sessions", "settings": {"group": ["project"], "tasks": true, "times": true}}
+        ]
+      },
+      "expected": {"default": "full", "layouts": [], "views": {"a": "full", "b": "full"}}
+    },
+    {
+      "name": "each switch alone",
+      "why": "Before the switch for the pull requests, a view without the repositories had none of them either.",
+      "input": {
+        "rule": "conversion",
+        "symbols": {"state": false, "status": false},
+        "layouts": {},
+        "views": [
+          {"id": "tasks", "name": "tasks", "type": "sessions", "settings": {"tasks": false}},
+          {"id": "summaries", "name": "summaries", "type": "sessions", "settings": {"summaries": false}},
+          {"id": "repositories", "name": "repositories", "type": "sessions", "settings": {"repositories": false}},
+          {"id": "pulls", "name": "pulls", "type": "sessions", "settings": {"pulls": false}},
+          {"id": "context", "name": "context", "type": "sessions", "settings": {"context": false}},
+          {"id": "times", "name": "times", "type": "sessions", "settings": {"times": false}}
+        ]
+      },
+      "expected": {
+        "default": "full",
+        "layouts": [
+          {"id": "new-1", "name": "tasks", "choices": {"progress": "hidden"}},
+          {"id": "new-2", "name": "summaries", "choices": {"summary": false}},
+          {"id": "new-3", "name": "repositories", "choices": {"repositories": "hidden", "pulls": "hidden"}},
+          {"id": "new-4", "name": "pulls", "choices": {"pulls": "hidden"}},
+          {"id": "new-5", "name": "context", "choices": {"context": "hidden"}},
+          {"id": "new-6", "name": "times", "choices": {"last_activity": false}}
+        ],
+        "views": {"tasks": "new-1", "summaries": "new-2", "repositories": "new-3", "pulls": "new-4", "context": "new-5", "times": "new-6"}
+      }
+    },
+    {
+      "name": "no repositories, but their pull requests",
+      "input": {
+        "rule": "conversion",
+        "symbols": {"state": false, "status": false},
+        "layouts": {},
+        "views": [{"id": "a", "name": "Mine", "type": "sessions", "settings": {"repositories": false, "pulls": true}}]
+      },
+      "expected": {
+        "default": "full",
+        "layouts": [{"id": "new-1", "name": "Mine", "choices": {"repositories": "hidden"}}],
+        "views": {"a": "new-1"}
+      }
+    },
+    {
+      "name": "all off",
+      "input": {
+        "rule": "conversion",
+        "symbols": {"state": false, "status": false},
+        "layouts": {},
+        "views": [
+          {
+            "id": "a",
+            "name": "Bare",
+            "type": "sessions",
+            "settings": {"tasks": false, "summaries": false, "repositories": false, "pulls": false, "context": false, "times": false}
+          }
+        ]
+      },
+      "expected": {
+        "default": "full",
+        "layouts": [
+          {
+            "id": "new-1",
+            "name": "Bare",
+            "choices": {
+              "progress": "hidden",
+              "summary": false,
+              "repositories": "hidden",
+              "pulls": "hidden",
+              "context": "hidden",
+              "last_activity": false
+            }
+          }
+        ],
+        "views": {"a": "new-1"}
+      }
+    },
+    {
+      "name": "equal looks share one",
+      "input": {
+        "rule": "conversion",
+        "symbols": {"state": false, "status": false},
+        "layouts": {},
+        "views": [
+          {"id": "a", "name": "Work", "type": "sessions", "settings": {"times": false}},
+          {"id": "b", "name": "Home", "type": "sessions", "settings": {"times": false, "group": ["machine"]}},
+          {"id": "c", "name": "Rest", "type": "sessions", "settings": {"times": true}}
+        ]
+      },
+      "expected": {
+        "default": "full",
+        "layouts": [{"id": "new-1", "name": "Work", "choices": {"last_activity": false}}],
+        "views": {"a": "new-1", "b": "new-1", "c": "full"}
+      }
+    },
+    {
+      "name": "the symbols of the app",
+      "why": "The default is the one of the first view that looks so.",
+      "input": {
+        "rule": "conversion",
+        "symbols": {"state": true, "status": true},
+        "layouts": {},
+        "views": [
+          {"id": "a", "name": "Now", "type": "sessions", "settings": {}},
+          {"id": "b", "name": "Short", "type": "sessions", "settings": {"summaries": false}}
+        ]
+      },
+      "expected": {
+        "default": "new-1",
+        "layouts": [
+          {"id": "new-1", "name": "Now", "choices": {"state": "symbol", "status": "symbol"}},
+          {"id": "new-2", "name": "Short", "choices": {"state": "symbol", "status": "symbol", "summary": false}}
+        ],
+        "views": {"a": "new-1", "b": "new-2"}
+      }
+    },
+    {
+      "name": "the symbols of the app, and no view that looks so",
+      "input": {
+        "rule": "conversion",
+        "symbols": {"state": false, "status": true},
+        "layouts": {},
+        "views": [{"id": "a", "name": "Feed", "type": "activity", "settings": {"tasks": false}}]
+      },
+      "expected": {
+        "default": "new-1",
+        "layouts": [{"id": "new-1", "name": "From Settings", "choices": {"status": "symbol"}}],
+        "views": {"a": null}
+      }
+    },
+    {
+      "name": "a view that chose its own symbols",
+      "input": {
+        "rule": "conversion",
+        "symbols": {"state": true, "status": false},
+        "layouts": {},
+        "views": [
+          {"id": "a", "name": "Words", "type": "sessions", "settings": {"state_as_circle": false}},
+          {"id": "b", "name": "Shapes", "type": "sessions", "settings": {"status_as_square": true}}
+        ]
+      },
+      "expected": {
+        "default": "new-2",
+        "layouts": [
+          {"id": "new-1", "name": "Shapes", "choices": {"state": "symbol", "status": "symbol"}},
+          {"id": "new-2", "name": "From Settings", "choices": {"state": "symbol"}}
+        ],
+        "views": {"a": "full", "b": "new-1"}
+      }
+    },
+    {
+      "name": "names that are taken",
+      "input": {
+        "rule": "conversion",
+        "symbols": {"state": false, "status": false},
+        "layouts": {},
+        "views": [
+          {"id": "a", "name": "Full", "type": "sessions", "settings": {"times": false}},
+          {"id": "b", "name": "Work", "type": "sessions", "settings": {"tasks": false}},
+          {"id": "c", "name": "Work", "type": "sessions", "settings": {"context": false}},
+          {"id": "d", "name": " ", "type": "sessions", "settings": {"summaries": false}}
+        ]
+      },
+      "expected": {
+        "default": "full",
+        "layouts": [
+          {"id": "new-1", "name": "Full 2", "choices": {"last_activity": false}},
+          {"id": "new-2", "name": "Work", "choices": {"progress": "hidden"}},
+          {"id": "new-3", "name": "Work 2", "choices": {"context": "hidden"}},
+          {"id": "new-4", "name": "Layout", "choices": {"summary": false}}
+        ],
+        "views": {"a": "new-1", "b": "new-2", "c": "new-3", "d": "new-4"}
+      }
+    },
+    {
+      "name": "other types, and views that name a layout",
+      "input": {
+        "rule": "conversion",
+        "symbols": {"state": false, "status": false},
+        "layouts": {},
+        "views": [
+          {"id": "a", "name": "Feed", "type": "activity", "settings": {"tasks": false}},
+          {"id": "b", "name": "Later", "type": "weather", "settings": {"tasks": false}},
+          {"id": "c", "name": "Mine", "type": "sessions", "settings": {"layout": "calm", "tasks": false}},
+          {"id": "d", "name": "Gone", "type": "sessions", "settings": {"layout": "gone", "tasks": false}}
+        ]
+      },
+      "expected": {"default": "full", "layouts": [], "views": {"a": null, "b": null, "c": "calm", "d": "gone"}}
+    },
+    {
+      "name": "layouts that are there",
+      "why": "An app that ended before it had written the views begins again, and finds the layouts of the first time.",
+      "input": {
+        "rule": "conversion",
+        "symbols": {"state": false, "status": false},
+        "layouts": {
+          "version": 1,
+          "default": "full",
+          "layouts": [
+            {
+              "id": "mine",
+              "name": "Work",
+              "choices": {
+                "state": "label",
+                "status": "label",
+                "project": "always",
+                "account": "always",
+                "agent": "hidden",
+                "machine": "always",
+                "progress": "hidden",
+                "summary": true,
+                "repositories": "one_line",
+                "most_repositories": 3,
+                "pulls": "all",
+                "checks": "always",
+                "context": "number",
+                "last_activity": false,
+                "spacing": "tight",
+                "highlight_latest": false,
+                "highlight_fades": true,
+                "stripes": false
+              }
+            }
+          ]
+        },
+        "views": [
+          {"id": "a", "name": "Work", "type": "sessions", "settings": {"times": false}},
+          {"id": "b", "name": "Home", "type": "sessions", "settings": {"times": false, "tasks": false}}
+        ]
+      },
+      "expected": {
+        "default": "full",
+        "layouts": [
+          {"id": "mine", "name": "Work", "choices": {"progress": "hidden", "last_activity": false}},
+          {"id": "new-1", "name": "Work 2", "choices": {"last_activity": false}}
+        ],
+        "views": {"a": "new-1", "b": "mine"}
+      }
+    },
+    {
+      "name": "converted already",
+      "input": {
+        "rule": "conversion",
+        "symbols": {"state": true, "status": true},
+        "layouts": {"version": 1, "default": "calm", "converted": true, "layouts": []},
+        "views": [{"id": "a", "name": "Work", "type": "sessions", "settings": {"times": false}}]
+      },
+      "expected": {"default": "calm", "layouts": [], "views": {"a": null}}
+    }
+  ]
+}

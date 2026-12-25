@@ -21,10 +21,13 @@ import os
         collector = try await FakeCollector()
     }
 
-    private func board(wait: Duration = .milliseconds(20), silence: Duration = .seconds(40)) -> LiveBoard {
+    private func board(
+        wait: Duration = .milliseconds(20), silence: Duration = .seconds(40), followAgain: Duration = .seconds(15)
+    ) -> LiveBoard {
         LiveBoard(
             collectors: list, copies: copies,
-            timing: LiveBoard.Timing(firstWait: wait, lastWait: wait, goodbye: .seconds(20), silence: silence))
+            timing: LiveBoard.Timing(
+                firstWait: wait, lastWait: wait, goodbye: .seconds(20), followAgain: followAgain, silence: silence))
     }
 
     private func pair(_ with: FakeCollector? = nil, addresses: [Address]? = nil) throws {
@@ -224,13 +227,23 @@ import os
         #expect(board.state.data.sessions.count == 2)
         stream.event("session", session(1, "One", #","archived": true"#))
         try await shows(board, "Two")
-        for change in [SessionChange.archive(false), .setCategory(3), .setCategory(0), .setCategory(nil)] {
+        let others: [SessionChange] = [
+            .archive(false), .setCategory(3), .setCategory(0), .setCategory(nil), .setAside("e1"), .setAside(nil),
+            .setLevel("asleep"), .setLevel("asleep", note: "The vendor"), .setLevel("asleep", note: ""),
+            .setSwitch("starred", true), .setSwitch("starred", false),
+        ]
+        for change in others {
             #expect(await board.change("claude:1", of: collector.fingerprint, change) == .done)
         }
         #expect(
             collector.changes == [
                 #"archived {"archived":true}"#, #"archived {"archived":false}"#, #"category {"category":3}"#,
                 #"category {"category":0}"#, #"category {"category":null}"#,
+                #"aside {"wait":"e1"}"#, #"aside {"wait":null}"#,
+                // Without a note, the session keeps the one that it has.
+                #"attention {"level":"asleep"}"#, #"attention {"level":"asleep","note":"The vendor"}"#,
+                #"attention {"level":"asleep","note":""}"#,
+                #"switches {"starred":true}"#, #"switches {"starred":false}"#,
             ])
         await end(board)
     }
@@ -243,12 +256,14 @@ import os
         #expect(await board.change("claude:9", of: collector.fingerprint, archive) == .unknown)
         collector.changed = refusal(500, "store")
         #expect(await board.change("claude:1", of: collector.fingerprint, archive) == .refused)
+        collector.changed = refusal(409, "conflict")
+        #expect(await board.change("claude:1", of: collector.fingerprint, .setAside("e1")) == .outdated)
         // It takes the request, and then the connection breaks.
         collector.changed = .broken
         #expect(await board.change("claude:1", of: collector.fingerprint, archive) == .noAnswer)
         // The same ID can be another session on another collector.
         #expect(await board.change("claude:1", of: fingerprint("9"), archive) == .noAnswer)
-        #expect(collector.changes.count == 2)
+        #expect(collector.changes.count == 3)
         await end(board)
     }
 
@@ -282,6 +297,49 @@ import os
         await end(board)
     }
 
+    @Test func theLevelsAndSwitchesAreLoadedAndASessionComesWithItsOwn() async throws {
+        try pair()
+        collector.sessions = list(session(1, "One"))
+        let board = board()
+        board.setLookedAt(true)
+        let stream = try await connected(board)
+        #expect(board.state.data.attention == AttentionChoices(json: json(FakeCollector.levels)))
+        #expect(MenuOffer(board.state).attention.levels.map(\.name) == ["Usual", "Asleep"])
+        stream.event(
+            "session",
+            session(1, "One", #","attention": {"level": "asleep", "note": "The vendor"}, "switches": ["starred"]"#))
+        try await waitUntil("it has its level") { board.state.data.sessions.first?.level == "asleep" }
+        #expect(board.state.data.sessions.first?.switches == ["starred"])
+
+        // A failure says nothing of them, and an update of the collector can bring others.
+        collector.attention = refusal(500, "store")
+        collector.sessions = list(session(2, "Two"))
+        stream.event("reset")
+        try await shows(board, "Two")
+        #expect(board.state.data.attention.levels.count == 2)
+        collector.attention = .text(200, #"{"levels": [{"id": "new", "name": "New"}], "switches": []}"#)
+        collector.sessions = list(session(3, "Three"))
+        stream.event("reset")
+        try await shows(board, "Three")
+        #expect(board.state.data.attention.levels.map(\.name) == ["New"])
+        await end(board)
+    }
+
+    @Test func aCollectorWithoutLevelsIsFollowedToo() async throws {
+        try pair()
+        collector.attention = refusal(404, "not_found")
+        collector.sessions = list(session(1, "One"))
+        // What a newer one, or this one before, has left in the copy.
+        let known = BoardData(attention: AttentionChoices(json: json(FakeCollector.levels)))
+        await copies.write(LastCopy(at: time("2026-12-01T12:00:00Z"), data: known), of: collector.fingerprint)
+        let board = board()
+        board.setLookedAt(true)
+        try await connected(board)
+        try await shows(board, "One")
+        #expect(board.state.data.attention.isEmpty)
+        await end(board)
+    }
+
     @Test func aCollectorWithoutLooksIsFollowedToo() async throws {
         try pair()
         collector.looks = nil
@@ -307,10 +365,19 @@ import os
         stream.event("session", session(1, "New"))
         // What comes after it has arrived, so it has too.
         stream.event("notice", #"{"id": 1, "kind": "ready"}"#, id: "1")
-        for await notice in news {
-            #expect(notice.collector == collector.fingerprint)
-            break
+        stream.event("handled", #"{"notices": [1]}"#)
+        var told: [CollectorNews] = []
+        for await one in news {
+            told.append(one)
+            if told.count == 2 { break }
         }
+        #expect(
+            told == [
+                .notice(
+                    CollectorNotice(
+                        collector: collector.fingerprint, notice: Notice(id: 1, kind: "ready", sessionId: ""))),
+                .handled([1], of: collector.fingerprint),
+            ])
         #expect(!board.state.isLive)
         mayAnswer.set()
         try await shows(board, "New")
@@ -329,6 +396,40 @@ import os
         #expect(asked() == 1)
         stream.event("session", session(2, "Two", #","account_id": "b2""#))
         try await waitUntil("the accounts are asked for") { asked() == 2 }
+        await end(board)
+    }
+
+    @Test func aPauseClosesTheStreamAndAsksNobodyUntilItEnds() async throws {
+        try pair()
+        collector.sessions = list(session(1, "One"))
+        let board = board()
+        let since = Instant(milliseconds: 1_796_126_400_000)
+        board.setLookedAt(true)
+        try await connected(board)
+        try await waitUntil("it follows") { collector.following.count == 1 }
+        board.setPaused(since: since)
+        await board.settle()
+        #expect(board.state.link == .paused(since: since))
+        #expect(board.state.data.sessions.map(\.title) == ["One"] && board.state.dataAt != nil)
+        #expect(collector.following == [true, false])
+
+        // Neither another network nor a look at the app ends it.
+        let before = collector.asked.count
+        board.networkChanged()
+        board.tryNow()
+        board.setLookedAt(false)
+        board.setLookedAt(true)
+        await board.settle()
+        #expect(board.state.link == .paused(since: since))
+        for change in [.setAside("e1"), .setLevel("asleep"), .setSwitch("starred", true)] as [SessionChange] {
+            #expect(await board.change("claude:1", of: collector.fingerprint, change) == .noAnswer)
+        }
+        #expect(!MenuOffer(board.state).canChange(underWay: nil))
+        #expect(collector.asked.count == before)
+
+        board.setPaused(since: nil)
+        try await connected(board)
+        try await shows(board, "One")
         await end(board)
     }
 
@@ -364,6 +465,53 @@ import os
         next.setLookedAt(false)
         await next.settle()
         try await connected(board)
+        await end(board)
+    }
+
+    @Test func saysAgainThatItFollowsUntilThereIsAnAnswer() async throws {
+        try pair()
+        collector.followingAnswers = [.broken, refusal(503, "stopping")]
+        let board = board(followAgain: .milliseconds(20))
+        board.setLookedAt(true)
+        try await connected(board)
+        try await waitUntil("it is told a third time") { collector.following.count == 3 }
+        #expect(await staysFalse { collector.following.count > 3 })
+        await end(board)
+        #expect(collector.following == [true, true, true, false])
+    }
+
+    @Test(arguments: [400, 403, 404, 409])
+    func aRefusalToBeFollowedIsNotAskedAgain(_ status: Int) async throws {
+        try pair()
+        collector.followingAnswers = [refusal(status, "no")]
+        let board = board(followAgain: .milliseconds(20))
+        board.setLookedAt(true)
+        try await connected(board)
+        try await waitUntil("it follows") { collector.following == [true] }
+        #expect(await staysFalse { collector.following.count > 1 })
+        await end(board)
+    }
+
+    @Test func saysItNoMoreOnceTheStreamOrTheLookIsOver() async throws {
+        try pair()
+        collector.followingAnswers = Array(repeating: refusal(503, "stopping"), count: 100)
+        let board = board(followAgain: .milliseconds(500))
+        board.setLookedAt(true)
+        let first = try await connected(board)
+        try await waitUntil("it follows") { !collector.following.isEmpty }
+        first.end()
+        let second = try await collector.nextStream()
+        let before = collector.following.count
+        #expect(await staysFalse(for: .milliseconds(800)) { collector.following.count > before })
+
+        second.event("reset")
+        try await waitUntil("it is connected again") { board.state.isLive }
+        try await waitUntil("it follows again") { collector.following.count > before }
+        board.setLookedAt(false)
+        await board.settle()
+        #expect(collector.following.last == false)
+        let after = collector.following.count
+        #expect(await staysFalse(for: .milliseconds(800)) { collector.following.count > after })
         await end(board)
     }
 

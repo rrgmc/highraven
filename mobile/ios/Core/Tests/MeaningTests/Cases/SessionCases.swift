@@ -27,8 +27,9 @@ import Testing
 
 @Suite struct StatusCases: CasesSuite {
     static let file = "status.json"
+    static let attentionFile: String? = "attention/status.json"
 
-    static func cases() throws -> [SharedCase] { try SharedCases.of(file, keys: ["session"]) }
+    static func cases() throws -> [SharedCase] { try files.flatMap { try SharedCases.of($0, keys: ["session"]) } }
 
     @Test(arguments: try cases())
     func saysWhoseMoveItIs(_ one: SharedCase) {
@@ -61,11 +62,14 @@ import Testing
 @Suite struct ProgressCases: CasesSuite {
     static let file = "progress.json"
 
-    static func cases() throws -> [SharedCase] { try SharedCases.of(file, keys: ["session"]) }
+    static func cases() throws -> [SharedCase] { try SharedCases.of(file, keys: ["session", "now"]) }
 
     @Test(arguments: try cases())
-    func showsTheProgress(_ one: SharedCase) {
-        guard let shown = Session(json: one.input.object("session")).shownProgress else { return one.expect(.null) }
+    func showsTheProgress(_ one: SharedCase) throws {
+        let now = try #require(one.input.time("now"))
+        guard let shown = Session(json: one.input.object("session")).shownProgress(now: now) else {
+            return one.expect(.null)
+        }
         one.expect(
             .object([
                 "source": .text(shown.isReport ? "report" : "tasks"),
@@ -75,6 +79,7 @@ import Testing
                 "total": .integer(shown.total),
                 "step": .text(shown.step),
                 "old": .bool(shown.isOld),
+                "left_s": shown.secondsLeft.map(JSON.integer) ?? .null,
             ]))
     }
 }
@@ -98,11 +103,27 @@ import Testing
 
 @Suite struct SearchCases: CasesSuite {
     static let file = "search.json"
+    static let attentionFile: String? = "attention/search.json"
 
-    static func cases() throws -> [SharedCase] { try SharedCases.of(file, keys: ["search", "session"]) }
+    static func cases() throws -> [SharedCase] {
+        try files.flatMap { try SharedCases.of($0, keys: ["search", "session"]) }
+    }
 
     @Test(arguments: try cases())
     func finds(_ one: SharedCase) {
         one.expect(.bool(SessionSearch(one.input.text("search")).matches(Session(json: one.input.object("session")))))
+    }
+}
+
+@Suite struct FailureCases: CasesSuite {
+    static let file = "mobile/failure.json"
+
+    static func cases() throws -> [SharedCase] { try SharedCases.of(file, keys: ["session", "now", "utc_offset"]) }
+
+    @Test(arguments: try cases())
+    func saysWhyItFailed(_ one: SharedCase) throws {
+        let session = Session(json: one.input.object("session"))
+        let now = try #require(one.input.time("now"))
+        one.expect(.text(Texts.failure(session, now: now, in: zone(one.input.text("utc_offset")))))
     }
 }

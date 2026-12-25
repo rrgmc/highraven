@@ -1,5 +1,7 @@
 #pragma once
 
+#include "collector/AccountUsage.h"
+#include "collector/AttentionTable.h"
 #include "collector/ForgeStore.h"
 #include "collector/ForgeView.h"
 #include "collector/SessionTimeline.h"
@@ -75,6 +77,7 @@ public:
         std::function<Time()> clock; // what time it is now
         QTimeZone timeZone;          // of the days and the hours
         NoticeRules notices = {};
+        AttentionTable attention = AttentionTable::builtIn();
     };
 
     // The system's clock and time zone.
@@ -99,7 +102,8 @@ public:
 
     // The most recently active first.
     QList<Session> sessions(bool withArchived);
-    // The IDs of the sessions that wait for me, in a fixed order. No archived ones.
+    // The IDs of the sessions that wait for me, in a fixed order. None that is archived, set aside,
+    // or whose level leaves it out.
     struct WaitingSessions {
         QStringList needInput; // those that the state needs_input is for
         QStringList meanwhile; // asked something, and go on without the answer for now
@@ -111,6 +115,31 @@ public:
     void setArchived(const QString &id, bool archived);
     // Nothing clears it, so that the project's default counts again; 0 is Uncategorized.
     void setSessionCategory(const QString &id, std::optional<qint64> categoryId);
+
+    // Sets the session aside: it no longer counts as one that needs me, for as long as it waits for
+    // `wait` (Session::wait), and its notices are handled. A Conflict when it waits for something
+    // else by now, which I may not have seen. An empty `wait` takes it back.
+    void setAside(const QString &id, const QString &wait);
+
+    // How much sessions may disturb me (docs/collector.md, "Attention").
+    const AttentionTable &attentionTable() const { return m_settings.attention; }
+    // Gives the session that level until it ends, and handles the notices that the level silences.
+    // Without `note` one that it has stays as long as the level does. The level that it has already
+    // only gets the note, and goes on from when it was set. Invalid for a level that there is not,
+    // and for a note that is too long or with the default level.
+    void setAttention(const QString &id, const QString &level, const std::optional<QString> &note);
+    // Turns these switches on or off, by their IDs, and leaves the others. All of them or none.
+    void setSwitches(const QString &id, const QMap<QString, bool> &switches);
+    // The clocks do not archive it. Not for a session that there is not.
+    bool isKept(const QString &id) const;
+
+    // What becomes of news of a kind (Notice::kind) about a session.
+    enum class NoticeWay {
+        Tell,
+        Off,   // the kind is off in the settings
+        Silent // its level silences it, and it counts as told
+    };
+    NoticeWay noticeWay(const QString &id, const QString &kind) const;
 
     // The marks made by hand, between a primary and its secondary (docs/protocol.md, "Marks"). Only
     // those of the sessions of one computer, by its `machine` name, as it was paired: what the
@@ -124,15 +153,19 @@ public:
         qint64 newest = 0; // the number of the last change here: `since` for the next page
     };
     // On a primary, for GET /marks: the marks of `machine`'s sessions that changed here after the
-    // change numbered `since`.
-    MarksPage marksAfter(qint64 since, const QString &machine) const;
+    // change numbered `since`, of the kinds that the secondary takes.
+    MarksPage marksAfter(qint64 since, const QString &machine,
+                         SessionMark::Kinds kinds = SessionMark::allKinds()) const;
     // On a primary, for POST /marks: takes a secondary's marks that are later than those here.
     // Gives the sessions that are not here, whose marks the secondary keeps and sends again.
     QStringList takeSecondaryMarks(const QList<SessionMark> &marks, const QString &machine);
 
     // On a secondary, whose computer is `machine`: its marks made by hand that the primary has not
-    // taken yet, none older than kMarkWait. For POST /marks.
-    QList<SessionMark> pendingMarks(const QString &machine);
+    // taken yet, of the kinds that it takes. For POST /marks. No archive and no category that is
+    // older than kMarkWait. A level and a switch can have waited longer for a primary that takes
+    // them, so they are sent once at least.
+    QList<SessionMark> pendingMarks(const QString &machine,
+                                    SessionMark::Kinds kinds = SessionMark::allKinds());
     // The primary took what was sent, but for the sessions that it does not know yet: those are
     // sent again until they are older than kMarkWait. A mark made meanwhile is sent too.
     void acknowledgeMarks(const QList<SessionMark> &sent, const QStringList &unknown);
@@ -193,6 +226,10 @@ public:
     // A plain look takes away what was chosen. Of any name, also one that no session has.
     void setLook(const ChosenLook &chosen);
 
+    // How much of the accounts' plans is used.
+    AccountUsage &usage() { return m_usage; }
+    const AccountUsage &usage() const { return m_usage; }
+
     // The entries older than the one that the cursor `before` names; empty starts at the newest.
     // Of one kind, or of all.
     ActivityPage activity(const QString &before, int limit, const SessionFilter &filter = {},
@@ -211,17 +248,26 @@ public:
     // that is committed, so that nobody hears of a notice that is not kept.
     Notice storeNotice(Notice notice);
     void tellNotice(const Notice &notice);
-    // The notices after `id` of the last hour, oldest first.
+    // The notices after `id` of the last hour that nobody has handled, oldest first.
     QList<Notice> noticesAfter(qint64 id) const;
     // That one, if it is of the last hour.
     std::optional<Notice> notice(qint64 id) const;
     qint64 newestNoticeId() const { return m_store.newestNoticeId(); }
 
+    // The user has dealt with these notices on one device, or with all that a session has, so the
+    // others take them away (docs/collector.md, "Handled on one device"). Nothing for a notice that
+    // is not there any more. It changes nothing of the session.
+    void handleNotices(const QList<qint64> &ids);
+    void handleNoticesOf(const QString &sessionId);
+    bool isNoticeHandled(qint64 id) const { return m_store.isNoticeHandled(id); }
+    // The newest ones, oldest first, for a device that was away.
+    QList<qint64> handledNotices() const;
+
     // For the phones, which are the viewers and ntfy (docs/collector.md, "Phones only when away").
     // With NoticeRules::Phones::Away a new notice is undecided, until PhoneDesk decides it.
 
     // The notices after `id` of the last hour that go to them, oldest first: none that was held
-    // back, and only up to the first undecided one.
+    // back or handled, and only up to the first undecided one.
     QList<Notice> phoneNoticesAfter(qint64 id) const;
     // Where one begins that has none yet: the newest, or the last before the first undecided one.
     qint64 newestPhoneNoticeId() const;
@@ -253,18 +299,23 @@ signals:
     void looksChanged();
     void activityChanged();
     void noticeAdded();
+    void noticesHandled(const QList<qint64> &ids); // each once
     void phonesDecided(); // after noticeAdded(), and only for notices that were undecided
     void forgeTroublesChanged();
-    // A mark made by hand here, by setArchived() or setSessionCategory(), after sessionsChanged().
+    // A mark made by hand here, such as by setArchived() or setAttention(), after
+    // sessionsChanged().
     void markMade();
 
 private:
+    using AttentionRows = QMap<QString, Store::Attention>; // by their name
+
     // What there is to tell of a session's status, and since when it has been so.
     struct Standing {
         std::optional<StatusNews> news;
         Time since{};
-        Time polledAt{};       // the latest word of a forge on it
-        bool isToTell = false; // it was seen to happen, and nobody was told
+        Time polledAt{};        // the latest word of a forge on it
+        bool isToTell = false;  // it was seen to happen, and nobody was told
+        bool isSettled = false; // it was told, or counts as such for good
     };
     struct Member {
         SessionTimeline timeline;
@@ -275,6 +326,8 @@ private:
         Store::Marks marks;
         bool isOtherComputers = false;               // had an event from another computer's token
         qint64 owner = 0;                            // the machine that it belongs to; 0 for none
+        QString asideWait;                           // what it needed me for when I set it aside
+        AttentionRows attention;                     // what I said of it
         bool stale = false;                          // as it was last told
         QHash<QString, Time> told;                   // by kind, when the last wait told of began
         std::vector<SessionTimeline::Entry> notices; // for the feed
@@ -295,6 +348,10 @@ private:
     void tellStatuses(Time now);
     bool isDue(Member &member, const Session &session, Time now);
     static Notice noticeOf(const Session &session, const QString &kind, Time now);
+    // What it waits for and nobody was told, whichever kinds are on. That its turn finished is one
+    // too, for as long as it stays so.
+    QList<Wait> openUntold(const Member &member, Time now) const;
+    // Those of them that are to be told.
     QList<Wait> untoldWaits(const Member &member, Time now) const;
     void storeTold(const QString &id, const QList<Wait> &waits);
     static void countAsTold(Member &member, const QList<Wait> &waits);
@@ -305,16 +362,38 @@ private:
     void setMustClaim(QList<Notice> &notices) const;
     Session described(const Member &member, Time now) const;
     // Archived by hand or by a clock, or it ended empty.
-    static bool isArchived(const Member &member);
+    bool isArchived(const Member &member) const;
+    // The level that counts for it now: the default one also once another has ended.
+    const AttentionLevel &levelOf(const Member &member) const;
+    bool isKept(const Member &member) const;
+    NoticeWay noticeWay(const Member &member, const QString &kind) const;
+    // The first turn that finished after I set its level, and held until the next one began.
+    std::optional<Wait> pastFinish(const Member &member) const;
+    // It waited for `wait`, as it does now, already when I set its level, which leaves that out.
+    bool isLeftOut(const Member &member, const QString &wait) const;
+    // What it waits for now depends on me.
+    bool counts(const Member &member, Time now) const;
+    // `at` is when I said it, which is earlier than now for a mark from another collector.
+    void changeAttention(const QString &id, Member &found, const AttentionRows &next, Time now,
+                         Time at);
+    // Whether the rules of the archive are due, by the last sign of life or bringing back.
+    bool isToArchive(const Member &member, Time now) const;
     // labelled(), with its status when `filter` asks for that.
     Session filterable(const Member &member, const SessionFilter &filter) const;
-    void addStatus(Session &session) const;
+    // What it needs me for now. A stale one that may be stuck is old news.
+    QString waitOf(const Member &member, Time now) const;
+    // With its status goes what it waits for.
+    void addStatus(Session &session, const Member &member) const;
+    // The same as the board shows it: a switch can end "Merged", which changes no notice.
+    void addShownStatus(Session &session, const Member &member) const;
+    // Of the switches that are on.
+    bool hasSwitch(const Member &member, bool AttentionSwitch::*effect) const;
     bool isGraceOver(const Session &session, Time from, Time to) const;
     SessionCategory categoryOf(const Member &member) const;
     QString accountOf(const Member &member) const;
     // With what is not the timeline's to know, and a filter asks for.
     Session labelled(const Member &member) const;
-    bool isStale(const Session &session, Time now) const;
+    bool isStale(const Member &member, Time now) const;
     ActivityPage pageOf(QList<Place> &places, const QString &before, int limit) const;
     Hour hour(Time start, Time end, Time now, const SessionFilter &filter,
               const HoursCount &count) const;
@@ -323,10 +402,12 @@ private:
     QDate dateOf(Time time) const;
     // Who wins when a mark from elsewhere has the time of the one here.
     enum class Tie { KeepOwn, TakeTheirs };
-    QStringList applyMarks(const QList<SessionMark> &marks, const QString &machine, Tie tie,
-                           std::optional<qint64> fetched);
+    QStringList applyMarks(const QList<SessionMark> &marks, const QString &machine, Tie tie);
+    // One of a level or a switch, with all that setting it here does.
+    void applyAttention(const SessionMark &mark, Tie tie, Time now);
     static bool isOf(const Member &member, const QString &machine);
     static QList<SessionMark> marksOf(const QString &id, const Member &member, int kinds);
+    static SessionMark markOf(const QString &id, const QString &name, const Store::Attention &said);
     bool knowsCategory(qint64 id) const;
     void requireCategory(qint64 id) const;
     QString cleanCategoryName(const QString &name, qint64 ownId) const;
@@ -337,6 +418,7 @@ private:
     ForgeStore m_toldStatuses{m_store};
     QStringList m_newKinds; // of statuses, that are on since this start
     Settings m_settings;
+    AccountUsage m_usage{m_store, m_settings.clock};
     const ForgeView *m_forges = nullptr;
     Members m_members;
     Categories m_categories;

@@ -19,7 +19,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 /** An invented board, for previews and tests. Set [state] to show another. */
 class SampleBoard(start: BoardState = connected) : Board {
     override val state = MutableStateFlow(start)
-    override val notices: Flow<CollectorNotice> = MutableSharedFlow()
+    override val notices: Flow<CollectorNews> = MutableSharedFlow()
     override val activity = MutableSharedFlow<Unit>(extraBufferCapacity = 8)
 
     /** What [history] and [session] answer. */
@@ -78,7 +78,7 @@ class SampleBoard(start: BoardState = connected) : Board {
                     """
                     {"sessions": [
                       {"id": "claude:1", "agent": "claude", "machine": "laptop", "project": "example/shop",
-                       "title": "Add a search field", "state": "needs_input", "state_since": "2026-12-01T11:52:00Z",
+                       "title": "Add a search field", "state": "needs_input", "state_since": "2026-12-01T11:52:00Z", "wait": "e1",
                        "needs": {"reason": "question", "message": "Should the search also look in old orders?"},
                        "last_event_at": "2026-12-01T11:52:00Z"},
                       {"id": "claude:2", "agent": "claude", "machine": "desk", "project": "example/shop",

@@ -69,6 +69,7 @@ private slots:
     void whyItStopped_data();
     void whyItStopped();
     void withoutALine();
+    void aForkCountsItsOwnReplies();
 
 private:
     void watch();
@@ -190,6 +191,7 @@ void ClaudeSessionsTest::whatIsNoBreak_data()
     QTest::newRow("a prompt") << line(said("user", 6, "Do that first"_L1));
     QTest::newRow("its own prompt")
         << line(said("user", 6, "<task-notification>done</task-notification>"_L1));
+    QTest::newRow("the app's word of CI") << line(said("user", 6, "<ci-monitor-event>done"_L1));
     const QJsonArray result{QJsonObject{{"type"_L1, "tool_result"_L1}, {"content"_L1, "ok"_L1}}};
     QTest::newRow("a tool's result") << line(said("user", 6, result));
 }
@@ -318,6 +320,40 @@ void ClaudeSessionsTest::withoutALine()
     take(4, "StopFailure", {{"error"_L1, "something_new"_L1}});
     QTRY_COMPARE(sent(), u"turn.start turn.error"_s);
     QVERIFY(!last().failure);
+}
+
+// Its transcript begins with the other session's replies, which keep their IDs and times.
+void ClaudeSessionsTest::aForkCountsItsOwnReplies()
+{
+    const auto reply = [](int second, const QString &id, int output) {
+        QJsonObject object = said("assistant", second, text("Done."));
+        QJsonObject message = object["message"_L1].toObject();
+        message.insert("id"_L1, id);
+        message.insert("model"_L1, "claude-x"_L1);
+        message.insert("usage"_L1, QJsonObject{{"input_tokens"_L1, 1},
+                                               {"cache_creation_input_tokens"_L1, 10},
+                                               {"cache_read_input_tokens"_L1, 100},
+                                               {"output_tokens"_L1, output}});
+        object.insert("message"_L1, message);
+        return line(object);
+    };
+    const auto run = [&](const char *source) {
+        init();
+        transcript(reply(1, u"msg_a"_s, 1000) + reply(2, u"msg_b"_s, 2000));
+        take(10, "SessionStart", {{"source"_L1, QLatin1StringView(source)}});
+        prompt(11);
+        transcript(reply(12, u"msg_c"_s, 40));
+        take(13, "Stop");
+        if (!waitUntil([&] { return sent().endsWith("turn.end"_L1); }))
+            qFatal("no turn.end");
+        return last().tokens.value_or(Tokens());
+    };
+    const Tokens forked = run("fork");
+    QCOMPARE(forked.output, 40);
+    QCOMPARE(forked.cacheRead, 100);
+    QCOMPARE(forked.context, 111);
+    // One that is opened again has used what is in its transcript itself.
+    QCOMPARE(run("resume").output, 3040);
 }
 
 QTEST_GUILESS_MAIN(ClaudeSessionsTest)

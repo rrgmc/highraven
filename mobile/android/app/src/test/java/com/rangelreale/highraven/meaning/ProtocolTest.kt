@@ -24,6 +24,7 @@ class ProtocolTest {
             streamEventOf("waiting", """{"sessions": ["claude:s1", "codex:s2"], "meanwhile": ["claude:s3"]}"""),
         )
         assertEquals(StreamEvent.WaitingChanged(Waiting(emptySet())), streamEventOf("waiting", "{}"))
+        assertEquals(StreamEvent.NoticesHandled(setOf(7, 5_000_000_000)), streamEventOf("handled", """{"notices": [7, "8", 5000000000]}"""))
         assertEquals(
             StreamEvent.SessionChanged(Session("claude:s1", state = SessionState.Idle, status = SessionStatus(StatusKind.Idle))),
             streamEventOf("session", """{"id": "claude:s1", "state": "idle"}"""),
@@ -54,7 +55,7 @@ class ProtocolTest {
         assertNull(streamEventOf("weather", "{}"))
         assertNull(streamEventOf("settings", "{}"))
         // Nothing that is there is replaced by what was not read.
-        for (event in listOf("session", "categories", "forges", "notice")) assertNull(event, streamEventOf(event, "{\"id\""))
+        for (event in listOf("session", "categories", "forges", "notice", "handled")) assertNull(event, streamEventOf(event, "{\"id\""))
         assertNull(streamEventOf("session", """{"state": "idle"}"""))
         // The stream has ended all the same.
         assertEquals(StreamEvent.Moved(null), streamEventOf("moved", ""))

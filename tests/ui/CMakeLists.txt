@@ -3,9 +3,19 @@ foreach(test tst_headerpill tst_layoutedits tst_layoutjson tst_layoutview tst_no
     highraven_add_test(${test} SOURCES ${test}.cpp LIBRARIES highraven_ui)
 endforeach()
 
-foreach(test tst_dashboardpage tst_dashboardstore tst_dropoverlay tst_layouteditor)
+foreach(test tst_dashboardpage tst_dashboardstore tst_dropoverlay tst_layouteditor tst_listlayouts)
     highraven_add_test(${test} SOURCES ${test}.cpp FakePanels.h LIBRARIES highraven_ui)
 endforeach()
+
+# The window of the session layouts, whose preview has no collector.
+highraven_add_test(tst_sessionlayoutsdialog
+    SOURCES tst_sessionlayoutsdialog.cpp
+    LIBRARIES highraven_ui)
+
+# The cases of the branches in a row, which the phone apps share.
+highraven_add_test(tst_branchcases
+    SOURCES tst_branchcases.cpp
+    LIBRARIES highraven_ui highraven_shared_cases)
 
 # The registry, and the real panels of the hours over the real collector library.
 highraven_add_test(tst_panels
@@ -49,7 +59,8 @@ highraven_add_test(tst_mainwindow
     LIBRARIES highraven_ui)
 
 # The real panels, over the real collector library.
-foreach(test tst_manysessions tst_nextsession tst_outerfilters tst_selectsession tst_sessionwindows)
+foreach(test tst_manysessions tst_nextsession tst_outerfilters tst_selectsession tst_sessionwindows
+        tst_usagepanel)
     highraven_add_test(${test}
         SOURCES ${test}.cpp LivePanels.h RealPanels.h UrlSink.h
         LIBRARIES highraven_ui highraven_collector_core highraven_secure_test_support
@@ -59,8 +70,13 @@ if(HIGHRAVEN_SANITIZE) # many times slower, so its times say nothing
     target_compile_definitions(tst_manysessions PRIVATE HIGHRAVEN_SANITIZED)
 endif()
 
+# From the answer to a question to the notification that goes away.
+highraven_add_test(tst_settlednotices
+    SOURCES tst_settlednotices.cpp ../notices/FakeNotifier.h
+    LIBRARIES highraven_ui highraven_collector_core highraven_secure_test_support)
+
 # One file for each topic of the session list. A test of something new gets its own.
-foreach(test tst_applinks tst_detailsbeside tst_dockcounts tst_listcolours tst_paneldialogs tst_panelsettings tst_sessionpanel tst_sessionrows)
+foreach(test tst_applinks tst_attentionpanel tst_detailsbeside tst_dockcounts tst_listcolours tst_paneldialogs tst_panelsettings tst_sessionchoices tst_sessionpanel tst_sessionrows)
     highraven_add_test(${test}
         SOURCES ${test}.cpp SessionPanelFixture.h LivePanels.h RealPanels.h UrlSink.h
         LIBRARIES highraven_ui highraven_collector_core highraven_secure_test_support
@@ -69,7 +85,6 @@ endforeach()
 
 highraven_add_test(tst_sessionsymbols
     SOURCES tst_sessionsymbols.cpp SessionPanelFixture.h LivePanels.h RealPanels.h UrlSink.h
-        ../platform_gui/FakeHotkey.h ../tray/FakeTrayPlace.h
     LIBRARIES highraven_ui highraven_collector_core highraven_secure_test_support
         highraven_test_samples)
 

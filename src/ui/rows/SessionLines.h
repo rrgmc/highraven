@@ -1,0 +1,59 @@
+#pragma once
+
+#include "protocol/Session.h"
+#include "ui/data/SessionListModel.h"
+#include "ui/data/SessionLook.h"
+#include "ui/rows/SessionParts.h"
+
+#include <optional>
+#include <vector>
+
+namespace highraven
+{
+
+class RowStyle;
+
+// One of the lines that the row of a session has, from top to bottom. Both the height of the row
+// and what is drawn in it come from the list of these, so that the two always agree.
+struct SessionLine {
+    enum class Kind {
+        Head,    // the status and the title, and in a wide list the pills and the numbers
+        Status,  // the same without the title, which is on the next one
+        Title,   // alone, with what stands after it
+        Details, // the pills and the numbers of a narrow list, when it has more than fits above
+        Question,
+        Failure,
+        Progress,
+        Note, // mine, in place of the summary
+        Summary,
+        Repository
+    };
+    Kind kind = Kind::Head;
+    int index = 0;              // of a repository
+    std::vector<int> rest = {}; // of the last one: the repositories that are only counted
+
+    bool operator==(const SessionLine &) const = default;
+};
+
+namespace sessionlines
+{
+
+inline constexpr int kPadding = 4;      // above and below the lines of a row
+int paddingOf(const SessionLook &look); // the same, with the space that the look asks for
+
+// Of a session.
+std::vector<SessionLine> linesOf(const SessionRow &row, const SessionLook &look, bool isNarrow,
+                                 Time now);
+int heightOf(const SessionLine &line, const RowStyle &style);
+// Of the whole row.
+int heightOf(const std::vector<SessionLine> &lines, const SessionLook &look, const RowStyle &style);
+
+// What more than the lines themselves goes by.
+// Its line of progress, unless the look has none.
+std::optional<ShownProgress> progressOf(const Session &session, const SessionLook &look, Time now);
+// Its pull requests are beside the title when they have no line to be in.
+bool hasPullsBeside(const SessionLook &look);
+
+} // namespace sessionlines
+
+} // namespace highraven

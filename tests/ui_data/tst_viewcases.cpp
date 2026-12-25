@@ -106,10 +106,14 @@ class ViewCasesTest : public QObject
 private slots:
     void filtersGroupsAndOrders_data();
     void filtersGroupsAndOrders();
+    void levelsOfAttention_data();
+    void levelsOfAttention() { filtersGroupsAndOrders(); }
     void foldsTheFeed_data();
     void foldsTheFeed();
     void searches_data();
     void searches();
+    void searchesNotes_data();
+    void searchesNotes() { searches(); }
     void countsOn_data();
     void countsOn();
     void asksForHours_data();
@@ -118,6 +122,8 @@ private slots:
     void listsHours();
     void writesShortTexts_data();
     void writesShortTexts();
+    void writesOfAttention_data();
+    void writesOfAttention();
 };
 
 void ViewCasesTest::filtersGroupsAndOrders_data()
@@ -141,11 +147,18 @@ void ViewCasesTest::filtersGroupsAndOrders()
         Categories::fromJson({{"categories"_L1, input.value("categories"_L1).toArray()}});
     const SessionRows shown = rowsOf(
         sessions, categories, SessionListSettings::fromJson(input.value("settings"_L1).toObject()),
-        SessionSearch(), now);
+        SessionSearch(), now, {},
+        AttentionChoices::fromJson(input.value("attention"_L1).toObject()));
     size_t next = 0;
     COMPARE_WITH_CASE((QJsonObject{{"count"_L1, shown.sessionCount},
                                    {"needs_input"_L1, shown.needsInputCount},
                                    {"list"_L1, listOf(shown.rows, next, 0)}}));
+}
+
+void ViewCasesTest::levelsOfAttention_data()
+{
+    addSharedCases(u"attention/view.json"_s, {u"now"_s, u"sessions"_s, u"settings"_s},
+                   {u"attention"_s});
 }
 
 void ViewCasesTest::foldsTheFeed_data()
@@ -190,6 +203,11 @@ void ViewCasesTest::searches()
     const QJsonObject input = caseInput();
     COMPARE_WITH_CASE(SessionSearch(input.value("search"_L1).toString())
                           .matches(Session::fromJson(input.value("session"_L1).toObject())));
+}
+
+void ViewCasesTest::searchesNotes_data()
+{
+    addSharedCases(u"attention/search.json"_s, {u"search"_s, u"session"_s});
 }
 
 void ViewCasesTest::countsOn_data()
@@ -350,6 +368,29 @@ void ViewCasesTest::writesShortTexts()
         QFAIL("this text is not written here");
     }
     COMPARE_WITH_CASE(written);
+}
+
+void ViewCasesTest::writesOfAttention_data()
+{
+    addSharedCases(u"attention/text.json"_s, {u"text"_s, u"now"_s},
+                   {u"since"_s, u"attention"_s, u"session"_s});
+}
+
+void ViewCasesTest::writesOfAttention()
+{
+    const QJsonObject input = caseInput();
+    const Time now = timeFromText(input.value("now"_L1).toString());
+    QVERIFY(isSet(now));
+    if (input.value("text"_L1) == "lasting"_L1) {
+        COMPARE_WITH_CASE(texts::lasting(timeFromText(input.value("since"_L1).toString()), now));
+        return;
+    }
+    QCOMPARE(input.value("text"_L1).toString(), u"level"_s);
+    const Session session = Session::fromJson(input.value("session"_L1).toObject());
+    QVERIFY(session.attention);
+    COMPARE_WITH_CASE(
+        texts::attention(AttentionChoices::fromJson(input.value("attention"_L1).toObject()),
+                         *session.attention, now));
 }
 
 QTEST_GUILESS_MAIN(ViewCasesTest)

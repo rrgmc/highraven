@@ -32,7 +32,11 @@ private slots:
     void looksForATagUntilItIsThere();
     void keepsTheNewestTags();
     void leavesASettledPullAlone();
+    void keepsWhenAPullWasMerged();
+    void asksOnceMoreForAMissingTimeOfTheMerge();
     void skipsArchivedAndEndedSessions();
+    void goesOnForASessionThatIKeep();
+    void stopsWhenIKeepItNoLonger();
     void asksOnceForTwoSessions();
     void asksForHundredsInTurns();
     void aFailingQuestionKeepsNobodyWaiting();
@@ -429,6 +433,46 @@ void ForgePollerTest::leavesASettledPullAlone()
     QCOMPARE(m_rig->forge(s).first().pulls.first().state, u"merged"_s);
 }
 
+// The forge's own time, not that of the poll which found it.
+void ForgePollerTest::keepsWhenAPullWasMerged()
+{
+    Script s(u"s1"_s);
+    m_rig->link(s, {kFixUrl});
+    m_rig->work(s, {});
+    m_rig->poll();
+    QVERIFY(!isSet(m_rig->forge(s).first().pulls.first().mergedAt));
+    m_rig->shop().pulls[12].state = u"MERGED"_s;
+    m_rig->shop().pulls[12].mergedAt = kNoon + 20s;
+    QCOMPARE(m_rig->itemsAfter(1min), 1);
+    QCOMPARE(m_rig->forge(s).first().pulls.first().mergedAt, kNoon + 20s);
+    // That one is kept beside it, also when it is polled once more.
+    QCOMPARE(m_rig->forge(s).first().pulls.first().mergeSeenAt, kNoon + 1min);
+    QCOMPARE(m_rig->itemsAfter(5min), 1);
+    m_rig->reopen();
+    QCOMPARE(m_rig->forge(s).first().pulls.first().mergedAt, kNoon + 20s);
+    QCOMPARE(m_rig->forge(s).first().pulls.first().mergeSeenAt, kNoon + 1min);
+}
+
+// As one that was stored before the collector read that time.
+void ForgePollerTest::asksOnceMoreForAMissingTimeOfTheMerge()
+{
+    Script s(u"s1"_s);
+    m_rig->link(s, {kFixUrl});
+    m_rig->work(s, {});
+    m_rig->shop().pulls[12].state = u"MERGED"_s;
+    m_rig->poll();
+    QCOMPARE(m_rig->forge(s).first().pulls.first().state, u"merged"_s);
+    QVERIFY(!isSet(m_rig->forge(s).first().pulls.first().mergedAt));
+
+    // The one poll that a merged one still gets finds it, and tells the apps.
+    QSignalSpy changed(&*m_rig->board, &Board::sessionsChanged);
+    m_rig->shop().pulls[12].mergedAt = kNoon - 1h;
+    QCOMPARE(m_rig->itemsAfter(5min), 1);
+    QCOMPARE(m_rig->forge(s).first().pulls.first().mergedAt, kNoon - 1h);
+    QCOMPARE(changed.size(), 1);
+    QCOMPARE(m_rig->itemsAfter(5min), 0);
+}
+
 void ForgePollerTest::skipsArchivedAndEndedSessions()
 {
     Script s(u"s1"_s);
@@ -442,6 +486,53 @@ void ForgePollerTest::skipsArchivedAndEndedSessions()
     m_rig->board->setArchived(s.key(), true);
     QCOMPARE(m_rig->itemsAfter(5min), 0);
     QCOMPARE(m_rig->forge(s).size(), 1); // and still shows
+}
+
+// Its pull request can be what I wait for.
+void ForgePollerTest::goesOnForASessionThatIKeep()
+{
+    Script s(u"s1"_s);
+    // A branch without a pull request beside it, which nobody asks about any more.
+    m_rig->work(s, {ForgeRig::repo(kShop, u"fix-login"_s, kFixSha),
+                    ForgeRig::repo(kShop, u"new"_s, kNextSha, u"other"_s)});
+    m_rig->poll();
+    m_rig->board->apply({s.end(m_rig->board.time())});
+    m_rig->itemsAfter(59min);
+    m_rig->board->setAttention(s.key(), u"on_hold"_s, {});
+    QCOMPARE(m_rig->itemsAfter(2min), 0);
+    // Every 15 minutes, also while its checks run.
+    QCOMPARE(m_rig->itemsAfter(12min), 0);
+    QCOMPARE(m_rig->itemsAfter(1min), 1);
+    QCOMPARE(m_rig->itemsAfter(14min), 0);
+    QCOMPARE(m_rig->itemsAfter(1min), 1);
+    // Days later too, and the merge is told, as nobody was away for long.
+    m_rig->notices.prMerged = true;
+    m_rig->reopen();
+    m_rig->shop().pulls[12].state = u"MERGED"_s;
+    QCOMPARE(m_rig->itemsAfter(15min), 1);
+    QCOMPARE(m_rig->forge(s).first().pulls.first().state, u"merged"_s);
+    const QList<Notice> notices = m_rig->board->noticesAfter(0);
+    QCOMPARE(notices.size(), 1);
+    QCOMPARE(notices.first().kind, u"pr_merged"_s);
+    // None of them is open now.
+    QCOMPARE(m_rig->itemsAfter(15min), 0);
+    QCOMPARE(m_rig->itemsAfter(24h), 0);
+}
+
+void ForgePollerTest::stopsWhenIKeepItNoLonger()
+{
+    Script s(u"s1"_s);
+    m_rig->work(s, {ForgeRig::repo(kShop, u"fix-login"_s, kFixSha)});
+    m_rig->poll();
+    m_rig->board->apply({s.end(m_rig->board.time())});
+    m_rig->board->setAttention(s.key(), u"muted"_s, {});
+    QCOMPARE(m_rig->itemsAfter(24h), 1);
+    m_rig->board->setAttention(s.key(), u"normal"_s, {});
+    QCOMPARE(m_rig->itemsAfter(1h), 0);
+    // Archived by hand, it is not polled whatever its level.
+    m_rig->board->setAttention(s.key(), u"muted"_s, {});
+    m_rig->board->setArchived(s.key(), true);
+    QCOMPARE(m_rig->itemsAfter(1h), 0);
 }
 
 void ForgePollerTest::asksOnceForTwoSessions()
@@ -762,9 +853,9 @@ void ForgePollerTest::forgetsWhatIsOld()
     m_rig->pass(std::chrono::days(2));
     // All of it or nothing: the last step fails, and the first ones are undone.
     m_rig->board.run(u"INSERT INTO forge_notices (session_id, kind, subject, at) "
-                      "VALUES ('x', 'x', 'x', '2000-01-01T00:00:00.000Z')"_s);
+                     "VALUES ('x', 'x', 'x', '2000-01-01T00:00:00.000Z')"_s);
     m_rig->board.run(u"CREATE TRIGGER broken BEFORE DELETE ON forge_notices "
-                      "BEGIN SELECT RAISE(ABORT, 'broken'); END"_s);
+                     "BEGIN SELECT RAISE(ABORT, 'broken'); END"_s);
     QTest::ignoreMessage(QtWarningMsg, QRegularExpression(u"^cannot keep up with the forges"_s));
     m_rig->poll();
     m_rig->reopen();

@@ -18,6 +18,7 @@ import com.rangelreale.highraven.meaning.StatusReason
 import com.rangelreale.highraven.meaning.Texts
 import com.rangelreale.highraven.meaning.accountToOpenWith
 import com.rangelreale.highraven.meaning.mayOpen
+import com.rangelreale.highraven.system.AgentNotices
 import java.time.Duration
 import java.time.Instant
 import java.time.ZoneId
@@ -50,12 +51,15 @@ internal fun categoryText(session: Session): String {
     }
 }
 
-/** What it asks of me. Null when it asks nothing. */
+/** Why its last turn failed: "5-hour limit, resets at 07:00". Empty when it did not, or when that is not known. */
+internal fun failureText(session: Session, now: Instant): String = Texts.failure(session, now, ZoneId.systemDefault())
+
+/** What it asks of me, or why it stopped. Null when it asks nothing. */
 @Composable
-internal fun askText(session: Session): String? {
+internal fun askText(session: Session, now: Instant): String? {
     val needs = session.needs
     return when {
-        session.state == SessionState.Error -> stringResource(R.string.turn_failed)
+        session.state == SessionState.Error -> failureText(session, now).ifEmpty { stringResource(R.string.turn_failed) }
         session.state != SessionState.NeedsInput && !session.asksMeanwhile -> null
         needs == null -> stringResource(R.string.wants_something)
         needs.message.isNotEmpty() && needs.questions > 1 ->
@@ -92,15 +96,6 @@ internal fun troubleText(status: SessionStatus): String? {
 
 internal fun pullNumber(status: SessionStatus): String = status.pull.substringAfterLast('/')
 
-/** Why it depends on me: the question, or the reason. */
-@Composable
-internal fun cardText(session: Session, now: Instant): String = askText(session).takeIf { session.status.kind == StatusKind.NeedsYou }
-    ?: when {
-        session.isStuck -> session.lastEventAt?.let { stringResource(R.string.stuck_since, momentText(it, now)) }
-            ?: stringResource(R.string.stuck_text)
-        else -> troubleText(session.status).orEmpty()
-    }
-
 /** "Open in Claude", with the account where there are several. */
 @Composable
 internal fun openText(session: Session, others: Collection<Session>): String {
@@ -110,7 +105,16 @@ internal fun openText(session: Session, others: Collection<Session>): String {
 }
 
 /** Opens a link of another computer, once it was looked at. */
-internal class LinkOpener(private val context: Context, private val onFailed: (link: String) -> Unit) {
+internal class LinkOpener(
+    private val context: Context,
+    private val notices: AgentNotices,
+    private val onFailed: (link: String) -> Unit,
+) {
+    /** In its agent's own app: through that app's notification where there is one, else by its page. */
+    fun openSession(session: Session) {
+        if (!notices.open(session)) open(LinkKind.Web, session.open.web)
+    }
+
     fun open(kind: LinkKind, link: String) {
         if (!mayOpen(kind, link)) return
         try {

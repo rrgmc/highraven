@@ -49,6 +49,7 @@ class GitHubClientTest : public QObject
 private slots:
     void init();
     void readsAPull();
+    void readsWhenItWasMerged();
     void readsTheStatesOfChecks_data();
     void readsTheStatesOfChecks();
     void readsTheCommitStatuses();
@@ -125,6 +126,32 @@ void GitHubClientTest::readsAPull()
     QCOMPARE(result.pull->checks.at(1).name, u"test"_s);
     QCOMPARE(result.pull->checks.at(1).url, u"https://ci.example/test"_s);
     QCOMPARE(result.pull->checks.at(1).state, State::Failed);
+}
+
+// By its number and by its branch, in the one request that asks for the rest.
+void GitHubClientTest::readsWhenItWasMerged()
+{
+    const QList<ForgeItem> items{pullItem(u"example/shop"_s, 7),
+                                 branchItem(u"example/shop"_s, u"cart"_s, kSha)};
+    const auto timesOf = [&] {
+        QList<Time> times;
+        const ForgeAnswer answer = ask(items);
+        for (const ForgeResult &result : answer.results)
+            times.append(result.pull ? result.pull->mergedAt : kNoon);
+        return times;
+    };
+    const QList<Time> none{kNoTime, kNoTime};
+    QCOMPARE(timesOf(), none); // still open
+
+    FakeGitHub::Pull &pull = m_forge->repositories[u"example/shop"_s].pulls[7];
+    pull.state = u"MERGED"_s;
+    QCOMPARE(timesOf(), none); // merged, and GitHub does not say when
+    m_forge->takeCalls();
+    pull.mergedAt = kNoon + 5min;
+    QCOMPARE(timesOf(), (QList<Time>{kNoon + 5min, kNoon + 5min}));
+    const QList<FakeGitHub::Call> calls = m_forge->takeCalls();
+    QCOMPARE(calls.size(), 1);
+    QVERIFY(calls.first().query.contains(" mergedAt "_L1));
 }
 
 void GitHubClientTest::readsTheStatesOfChecks_data()

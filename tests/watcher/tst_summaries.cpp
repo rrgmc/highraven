@@ -44,6 +44,13 @@ private slots:
     void aDryRun();
     void findsTheProgram();
     void throughAScript();
+    void howFarItIs();
+    void whatThatReads();
+    void nothingToMeasure();
+    void progressComesLater();
+    void progressIsOffUnlessAskedFor();
+    void progressOnlyWhenSomethingChanged();
+    void progressByHand();
 
 private:
     void start(Summaries::Options options = {});
@@ -58,6 +65,8 @@ private:
     // What each call got.
     QList<QJsonObject> calls() const;
     QStringList summarized() const;
+    // Only the progress is written, and a session with a turn that just ended.
+    CachedSession &onlyProgress(const QByteArray &answer);
 
     std::unique_ptr<QueueFixture> m_fixture;
     std::unique_ptr<Summaries> m_summaries;
@@ -398,7 +407,7 @@ void SummariesTest::cancelling()
         consider(id);
     QString error;
     session(u"s4"_s);
-    m_summaries->write(u"claude:s4"_s, false,
+    m_summaries->write(u"claude:s4"_s, Report::Summary, false,
                        [&error](const QString &, const QString &why) { error = why; });
     QTRY_VERIFY(calls().size() >= 2);
     m_summaries->cancel();
@@ -417,10 +426,10 @@ void SummariesTest::byHand()
         summary = text;
         error = why;
     };
-    m_summaries->write(u"claude:s1"_s, false, done);
+    m_summaries->write(u"claude:s1"_s, Report::Summary, false, done);
     QVERIFY(error.contains("nothing is known"_L1));
     session(u"s1"_s);
-    m_summaries->write(u"claude:s1"_s, false, done);
+    m_summaries->write(u"claude:s1"_s, Report::Summary, false, done);
     QTRY_COMPARE(summary, u"The cart works."_s);
     QCOMPARE(m_fixture->sink.events.size(), 1);
     QCOMPARE(m_fixture->sink.events[0].summarySource, SummarySource::Auto);
@@ -431,7 +440,7 @@ void SummariesTest::aDryRun()
 {
     session(u"s1"_s);
     QString summary;
-    m_summaries->write(u"claude:s1"_s, true,
+    m_summaries->write(u"claude:s1"_s, Report::Summary, true,
                        [&summary](const QString &text, const QString &) { summary = text; });
     QTRY_COMPARE(summary, u"The cart works."_s);
     QCOMPARE(m_fixture->sink.events.size(), 0);
@@ -499,6 +508,178 @@ void SummariesTest::throughAScript()
     second.removeFirst();
     QCOMPARE(first, second);
     QCOMPARE(first.size(), direct.size() - 1);
+}
+
+CachedSession &SummariesTest::onlyProgress(const QByteArray &answer)
+{
+    tell(u"answer"_s, answer);
+    m_fixture->config.summaries.automatic = false;
+    m_fixture->config.progress.automatic = true;
+    session(u"s1"_s);
+    CachedSession &one = m_fixture->cache.at(u"claude:s1"_s);
+    one.accountId = u"0a1b"_s;
+    one.accountPlace = u"~/.claude-work"_s;
+    one.folder = u"/shop"_s;
+    return one;
+}
+
+void SummariesTest::howFarItIs()
+{
+    const CachedSession &one = onlyProgress("Progress: 60 percent.\nSteps: 3/5.\nETA: 38m.\n"
+                                            "Every: 10m\nGoal: Move the pages in /Users/me/shop\n");
+    QVERIFY(one.progressChanged);
+    m_summaries->considerProgress(u"claude:s1"_s);
+    QCOMPARE(m_summaries->running(), 1);
+    QVERIFY(!one.progressChanged); // what comes meanwhile is for the next one
+    QTRY_COMPARE(m_fixture->sink.events.size(), 1);
+    const Event &event = m_fixture->sink.events[0];
+    QCOMPARE(event.type, EventType::ProgressReport);
+    QVERIFY(event.id.endsWith("-auto-progress"_L1));
+    QCOMPARE(event.sessionKey(), u"claude:s1"_s);
+    QCOMPARE(event.machine, u"laptop"_s);
+    QCOMPARE(event.accountId, u"0a1b"_s);
+    QCOMPARE(event.accountPlace, u"~/.claude-work"_s);
+    QCOMPARE(event.cwd, u"/shop"_s);
+    QVERIFY(event.progress);
+    QCOMPARE(event.progress->percent.value_or(-1), 60);
+    QCOMPARE(event.progress->total, 5);
+    QCOMPARE(event.progress->etaSeconds, 38 * 60);
+    QCOMPARE(event.progress->everySeconds, 0); // it comes only when something changed
+    QVERIFY(!event.progress->goal.contains("/Users"_L1));
+    QCOMPARE(one.progress, event.progress);
+    QVERIFY(m_summaries->lastSent(Report::Progress).isValid());
+    QVERIFY(!m_summaries->lastSent().isValid());
+
+    const QJsonObject call = calls().value(0);
+    const QString arguments =
+        QString::fromUtf8(QJsonDocument(call["arguments"_L1].toArray()).toJson());
+    QVERIFY(arguments.contains("how far a Claude Code session is"_L1));
+    // They would not pass through cmd.exe.
+    QVERIFY(!arguments.contains(u'%') && !arguments.contains(u'!'));
+    QCOMPARE(call["environment"_L1]["HIGHRAVEN_SUMMARY"_L1].toString(), u"1"_s);
+}
+
+void SummariesTest::whatThatReads()
+{
+    CachedSession one;
+    one.prompts = {u"Move the pages"_s};
+    one.reply = u"Two are moved."_s;
+    const QDateTime now = QDateTime::currentDateTimeUtc();
+    const Time began{std::chrono::milliseconds(now.addSecs(-20 * 60).toMSecsSinceEpoch())};
+    const QList<Task> steps{{u"General"_s, Task::Status::Completed, {}},
+                            {u"Agents"_s, Task::Status::Completed, {}},
+                            {u"Accounts"_s, Task::Status::Pending, {}},
+                            {u"Usage"_s, Task::Status::Pending, {}}};
+    QVERIFY(one.tasks.apply({.all = steps}, began));
+    one.tasksSince = began;
+    one.tasksAt = Time(std::chrono::milliseconds(now.toMSecsSinceEpoch()));
+    one.progress = Progress{.percent = 25, .etaSeconds = 1800, .goal = u"Move them all"_s};
+    one.progressSent = now.addSecs(-12 * 60);
+    QString input = QString::fromUtf8(progressInput(one, now));
+    for (const QString &part :
+         {u"Move the pages\n"_s, u"Two are moved.\n"_s, u"[done] Agents\n[to do] Accounts\n"_s,
+          u"2 of 4 are done. At the pace so far, the rest takes about 20 minutes.\n"_s,
+          u" its last report, 12 minutes ago ---\nProgress: 25 percent\nETA: 30m\n"
+          "Goal: Move them all\n"_s})
+        QVERIFY2(input.contains(part), qPrintable(input));
+    // After the context was compacted the agent may not follow its list any more.
+    one.compactedAt = one.tasksAt;
+    input = QString::fromUtf8(progressInput(one, now));
+    QVERIFY(input.contains("2 of 4 are done. The list may be out of date.\n"_L1));
+    QVERIFY(!input.contains("At the pace"_L1));
+}
+
+void SummariesTest::nothingToMeasure()
+{
+    const CachedSession &one = onlyProgress("None\n");
+    m_summaries->considerProgress(u"claude:s1"_s);
+    QCOMPARE(m_summaries->running(), 1);
+    QTRY_COMPARE(m_summaries->running(), 0);
+    QCOMPARE(m_fixture->sink.events.size(), 0);
+    QCOMPARE(m_summaries->lastError(Report::Progress), QString()); // that is no failure
+    QVERIFY(!one.progress);
+    QVERIFY(one.progressTried.isValid());
+}
+
+// What changes before the interval is over is told once it is.
+void SummariesTest::progressComesLater()
+{
+    CachedSession &one = onlyProgress("Progress: 100 percent\n");
+    one.progressSent = QDateTime::currentDateTimeUtc().addSecs(-10 * 60).addMSecs(300);
+    m_summaries->considerProgress(u"claude:s1"_s);
+    QCOMPARE(m_summaries->running() + m_summaries->waiting(), 0);
+    QTRY_COMPARE(m_fixture->sink.events.size(), 1); // with no other event
+    // One that waits for its time is found at a change of the settings.
+    session(u"s1"_s);
+    m_summaries->considerProgress(u"claude:s1"_s);
+    QCOMPARE(m_summaries->running(), 0);
+    one.progressSent = one.progressTried = QDateTime::currentDateTimeUtc().addSecs(-60);
+    m_fixture->config.progress.interval = 1min;
+    m_summaries->considerProgress();
+    QCOMPARE(m_summaries->running(), 1);
+    QTRY_COMPARE(m_fixture->sink.events.size(), 2);
+}
+
+void SummariesTest::progressIsOffUnlessAskedFor()
+{
+    m_fixture->config.progress.automatic = false;
+    consider(u"s1"_s); // the summary alone
+    m_summaries->considerProgress(u"claude:s1"_s);
+    QCOMPARE(m_summaries->running() + m_summaries->waiting(), 1);
+    QTRY_COMPARE(m_fixture->sink.events.size(), 1);
+    // With both, one call after the other for the same session.
+    m_fixture->config.progress.automatic = true;
+    consider(u"s2"_s);
+    m_summaries->considerProgress(u"claude:s2"_s);
+    QCOMPARE(m_summaries->running(), 1);
+    QCOMPARE(m_summaries->waiting(), 1);
+}
+
+void SummariesTest::progressOnlyWhenSomethingChanged()
+{
+    CachedSession &one = onlyProgress("Progress: 60 percent\n");
+    m_summaries->considerProgress(u"claude:s1"_s);
+    QTRY_COMPARE(m_fixture->sink.events.size(), 1);
+    one.progressTried = one.progressSent = {};
+    m_summaries->considerProgress(u"claude:s1"_s);
+    QCOMPARE(m_summaries->running(), 0);
+    // Nothing is known yet of how far what I ask now is.
+    one.progressChanged = true;
+    one.record(*readAgentEvent(hook(3, u"UserPromptSubmit"_s, {{"prompt"_L1, "And now?"_L1}})), 5);
+    m_summaries->considerProgress(u"claude:s1"_s);
+    QCOMPARE(m_summaries->running(), 0);
+    // Another list of tasks is news, also while the turn goes on.
+    const QJsonObject step{{"content"_L1, "Test"_L1}, {"status"_L1, "in_progress"_L1}};
+    one.record(
+        *readAgentEvent(hook(4, u"PostToolUse"_s,
+                             {{"tool_name"_L1, "mcp__ccd_turn__update_plan"_L1},
+                              {"tool_input"_L1, QJsonObject{{"items"_L1, QJsonArray{step}}}}})),
+        5);
+    m_summaries->considerProgress(u"claude:s1"_s);
+    QCOMPARE(m_summaries->running(), 1);
+    QTRY_COMPARE(m_fixture->sink.events.size(), 2);
+}
+
+void SummariesTest::progressByHand()
+{
+    CachedSession &one = onlyProgress("Progress: 60 percent\nNow: The cart\n");
+    m_fixture->config.progress.automatic = false;
+    QString text;
+    QString error;
+    const auto done = [&](const QString &said, const QString &why) {
+        text = said;
+        error = why;
+    };
+    m_summaries->write(u"claude:s1"_s, Report::Progress, true, done);
+    QTRY_VERIFY(!text.isEmpty());
+    const QJsonObject said = QJsonDocument::fromJson(text.toUtf8()).object();
+    QCOMPARE(said["percent"_L1].toInt(), 60);
+    QCOMPARE(said["now"_L1].toString(), u"The cart"_s);
+    QCOMPARE(m_fixture->sink.events.size(), 0);
+    QVERIFY(one.progressChanged); // a dry run is no try
+    tell(u"answer"_s, "None");
+    m_summaries->write(u"claude:s1"_s, Report::Progress, false, done);
+    QTRY_VERIFY(error.contains("no work"_L1));
 }
 
 QTEST_GUILESS_MAIN(SummariesTest)

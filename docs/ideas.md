@@ -25,37 +25,6 @@ Seen in the same program, as its collapsed window.
 - **To check:** a window that stays on top on every Space of macOS, and on every virtual desktop of Windows.
 - **Why it waits:** the notifications, the tray icon and the numbers on the Dock icon tell most of it. It would be worth most on Windows, which has no such numbers.
 
-## A cleaner line for a session
-
-A session's [line](design.md#a-sessions-line) holds a lot: the status, the title, the badges, the category, four pills, the numbers, the age, and up to three kinds of lines under them. Each was added for a reason, but together they are much to look through. A calmer look could be one more choice, beside today's.
-
-ClaudeSessionMonitor shows how little can be enough: a dot in the state's colour and the title in bold, the state as a coloured word and the time at the right, and under the title one dim line with the folder and the current step. There are no badges, no pills and no borders, and much space between the sessions.
-
-- **To decide:** what always shows, and what waits for a tooltip, the selected line or the [details window](design.md#session-details). The project, the pull requests and the question are the ones most likely to stay.
-- **To decide:** whether it is a look of its own ("Full", "Calm") or a set of the switches that a list has already. The switches alone cannot do it, as they leave out parts but keep the badges and pills of the rest.
-- **To keep in mind:** the state must not be told by its colour alone, and the columns at the right make a machine or an account easy to find in a long list.
-- **Why it waits:** it is a design of its own, best tried on pictures of real boards first (`highraven_pictures`).
-
-## A preview in the panel's settings
-
-The [form of a panel](design.md#panel-settings) has many choices for how a line looks, in its tab **View**: symbols or labels, the title on a line of its own, summaries, repositories, pull requests, the context size, the times. Their effect shows only after **OK**. A preview in the form could show it at once.
-
-- **What it shows:** two or three lines, drawn by the code of the real list, that change with each switch. Sample sessions show every part, also those that the board has none of at the moment: one that asks something, one at work with a list of tasks, one with a pull request.
-- **To decide:** whether it can also show the user's own sessions, and whether the filter and the order count in it. Then it says how many sessions the filter lets in, which helps with the form's other tabs.
-- **To decide:** its width. A line looks different in a narrow panel, so the preview should have the width of the panel that is edited, or a switch between narrow and wide.
-- **It goes well with** [a cleaner line](#a-cleaner-line-for-a-session): the choice between looks is easier to make with both in sight.
-
-## Set aside a session that needs me
-
-A command that takes a session out of what [depends on me](milestones.md#depends-on-me-or-not), for a question that I have read and will answer later. The session stays in its list, marked as set aside, but no longer counts in the tray, on the Dock icon and for [the key to the next session](design.md#the-next-session-that-needs-you). When it asks something new, it counts again.
-
-Seen in [Coral](https://github.com/subgentic/coral/blob/main/coral-go/agent_docs/using-the-dashboard.md), which removes a request from its list "Needs you" and sends nothing to the agent.
-
-- **What is there already:** the archive also takes a session out of the counts, and [its next event brings it back](collector.md#clocks). But it hides the session, which is wrong for one that I still have to answer.
-- **To decide:** whether it can also end at a time, such as in an hour or tomorrow morning. [M11](milestones.md#m11-custom-notifications) has a button to snooze a notification, and the two should be one thing.
-- **To decide:** whether a phone may do it. A viewer's token changes [three things](protocol.md#a-viewers-token) today.
-- **To keep in mind:** it belongs to the wait and not to the session, so the collector keeps it with the event that began the wait. Then every computer shows the same.
-
 ## A notice when a limit is over
 
 A session that stopped at a usage limit says when it can go on: "5-hour limit, resets at 07:00". Nothing tells me when that time has come. One notice for the account could say it, with the sessions that wait for it: "The 5-hour limit is over. 3 sessions can go on."
@@ -67,9 +36,31 @@ Coral goes further and can resume such agents by itself. High Raven only watches
 - **To keep in mind:** the time is not always known. Codex's failed request has none, so there it needs the limits of [M13](milestones.md#m13-account-usage).
 - **It goes well with** M13, which could also count how often each account reached a limit, for each day. Coral shows such a count.
 
+## OpenCode as another agent
+
+Sessions of [OpenCode](https://opencode.ai) beside those of the [other agents](other-agents.md). It tells its approvals, its questions and how a turn ended by itself, so no wait would need a guess.
+
+Seen in [easelbot](https://github.com/jscr3ator/easelbot), which runs an OpenCode server of its own and follows its events: `permission.asked`, `form.created`, `session.execution.succeeded`, `session.execution.interrupted` and `session.execution.failed`. High Raven would have to follow sessions that I start myself.
+
+- **A first version** could be a small plugin in `~/.config/opencode/plugins/`, which OpenCode loads for every project ([documentation](https://opencode.ai/docs/plugins/)). It would hand each event to our hook, and an adapter in the watcher would do the rest.
+- **To check:** which events a plugin gets, whether it can hold a session up, and whether it runs for the terminal and the desktop app alike. The pages read in December 2026 did not say. Nothing was tried.
+- **To keep in mind:** a plugin is TypeScript or JavaScript that runs inside OpenCode, unlike the hooks of the other agents. An error in it must not reach the session.
+- **Why it waits:** Gemini CLI, Cursor and Grok come first in [M10](milestones.md#m10-other-agents).
+
+## Token use for each day
+
+How many tokens each account used on each day and with which model, for the last 30 days. It would stand beside [the plan's limits](milestones.md#m13-account-usage), which say how much is left and not where it went.
+
+Seen in easelbot's page **Usage**, which reads the transcripts of Claude Code and Codex, also of sessions that it did not start. It keeps only counts, days, models and the IDs of replies, and reads on from where it stopped.
+
+- **What is there already:** the watcher counts the tokens of each session, with the model. It keeps no days, and knows no session from before the hooks were installed.
+- **To decide:** whether the transcripts of sessions that the board never had count too. Only sums would leave the machine: the day, the account, the model and the four counts.
+- **To keep in mind:** a reply can be in several files, since [a fork begins with a copy](claude-code.md#the-transcript), and a session that moves to another folder can leave its old file behind. On one Mac, counting each file by itself gave 17% too much, nearly all of it from moved sessions. So each reply counts once, by its ID, over all files.
+- **To check:** how long the first read takes, with files of over 100 MB.
+
 ## Seen and unseen
 
-A session counts as unseen from the moment it starts to need me, finishes its turn or fails, until I open it, click its notice or prompt it. A mark on its line shows it. So I can tell what is new since I last looked, which matters more as the board fills up.
+A session counts as unseen from the moment it starts to need me, finishes its turn or fails, until I open it, click its notice or prompt it. A mark on its line shows it. The collector already knows which [notices were handled](collector.md#handled-on-one-device), on any device. So I can tell what is new since I last looked, which matters more as the board fills up.
 
 Coral has a dot on each finished run of its automations that was not opened yet. Opening the run on one device clears the dot on all of them.
 
@@ -94,6 +85,7 @@ A short text of my own on a session, such as "waits for the answer of the design
 
 Coral has [notes, tags and a search](https://github.com/subgentic/coral/blob/main/coral-go/agent_docs/session-history.md) over all past sessions.
 
+- **Planned already:** a note with a level of attention, such as On Hold, in [M25](milestones.md#m25-attention-and-ongoing-sessions). Here it would be on any session.
 - **What is there already:** the search finds an archived session by its title or its newest summary, but only in a list that shows archived sessions.
 - **To decide:** whether the search should offer the archived ones by itself when nothing else fits, and whether it should also look in older summaries.
 - **To decide:** whether a note is a [mark](protocol.md#marks), which a secondary trades with its primary, as the archive and the category are.

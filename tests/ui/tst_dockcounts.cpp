@@ -65,12 +65,46 @@ private slots:
         live->data().setSearch("nothing");
         QCOMPARE(counter.right(), 2);
 
+        // Set aside, it still waits, and no longer counts.
+        live->data().setAside(two->key(), live->data().find(two->key())->session.wait);
+        QTRY_COMPARE(counter.right(), 1);
+        QCOMPARE(live->data().find(two->key())->session.state, SessionState::NeedsInput);
+        live->data().setAside(two->key(), {});
+        QTRY_COMPARE(counter.right(), 2);
+
         live->data().setArchived(one->key(), true);
         QTRY_COMPARE(counter.right(), 1);
         // Also while a panel has the archived ones in the copy.
         const auto need = live->data().needArchived();
         QTRY_VERIFY(live->data().find(one->key()));
         QCOMPARE(counter.right(), 1);
+    }
+
+    void whatALevelLeavesOut()
+    {
+        QVERIFY(live->connect());
+        QTRY_COMPARE(live->data().sessions().size(), 3);
+        DockCounter counter(live->data());
+        DockCounts counts = DockCounts::standard();
+        counts.left.isOn = true;
+        counts.left.filter = {}; // all of them
+        counter.setCounts(counts);
+        QCOMPARE(counter.right(), 1);
+        QCOMPARE(counter.left(), 3);
+        Session session = live->data().find(one->key())->session;
+        session.attention = SessionAttention{.level = "any", .since = live->now()};
+        live->data().put(session);
+        QTRY_COMPARE(counter.right(), 0); // what it asks does not count
+        QCOMPARE(counter.left(), 3);
+        session.attention->dimmed = true;
+        live->data().put(session);
+        QTRY_COMPARE(counter.left(), 2); // nothing of it does
+        counts.left.filter.attention.include = {"any"};
+        counter.setCounts(counts);
+        QCOMPARE(counter.left(), 1); // but where the level is asked for
+        session.attention->counts = true;
+        live->data().put(session);
+        QTRY_COMPARE(counter.right(), 1);
     }
 
     void eachHasItsFilter()

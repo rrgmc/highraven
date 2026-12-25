@@ -20,12 +20,24 @@ struct SessionMenuItems: View {
         let underWay = parts.marks.underWay(session.id)
         Section {
             Group {
+                if let change = session.asideChange {
+                    Button {
+                        parts.marks.change(session, change)
+                    } label: {
+                        Label(session.asideText, systemImage: session.isSetAside ? "arrow.uturn.backward" : "clock")
+                        Text(
+                            session.isSetAside
+                                ? "It counts again as one that needs you."
+                                : "For later: it no longer counts as one that needs you, until it asks something new.")
+                    }
+                }
+                AttentionItems(session: session, parts: parts)
                 Button {
                     parts.marks.change(session, .archive(!session.isArchived))
                 } label: {
                     Label(session.archiveText, systemImage: session.isArchived ? "tray.and.arrow.up" : "archivebox")
                     if !session.isArchived {
-                        Text("It leaves Now and the views. Something new in the session brings it back.")
+                        Text("It leaves the views. Something new in the session brings it back.")
                     }
                 }
                 Button {
@@ -48,6 +60,14 @@ struct SessionMenuItems: View {
 
 extension Session {
     fileprivate var archiveText: String { isArchived ? "Unarchive" : "Archive" }
+
+    fileprivate var asideText: String { isSetAside ? "Take Back" : "Set Aside" }
+
+    /// Nil for one that does not need me.
+    var asideChange: SessionChange? {
+        if isSetAside { return .setAside(nil) }
+        return canBeSetAside ? .setAside(wait) : nil
+    }
 }
 
 /// Gives a card or a row the menu, by a long press and as actions of VoiceOver.
@@ -62,6 +82,10 @@ struct WithSessionMenu: ViewModifier {
                 .contextMenu { SessionMenuItems(session: session, parts: parts) }
                 .accessibilityActions {
                     if offer.isLive {
+                        if let change = session.asideChange {
+                            Button(session.asideText) { parts.marks.change(session, change) }
+                        }
+                        AttentionActions(session: session, parts: parts)
                         Button(session.archiveText) { parts.marks.change(session, .archive(!session.isArchived)) }
                         Button("Category…") { parts.menu.open(.categories, for: session) }
                         if offer.hasPills(session) {
@@ -147,9 +171,13 @@ struct SessionMenus: ViewModifier {
                 MenuSheet(page: $0, parts: parts)
             }
             .environment(\.menuOffer, MenuOffer(parts.board.state))
+            // A menu cannot wait for its icons.
+            .task(id: parts.board.state.data.attention) {
+                if !parts.board.state.data.attention.isEmpty { await PillIcons.shared.read() }
+            }
             .task(id: Said(result: result?.id, isCovered: page != nil)) {
                 guard let result, page == nil else { return }
-                AccessibilityNotification.Announcement(result.text(parts.board.state.data.categories)).post()
+                AccessibilityNotification.Announcement(result.text(parts.board.state.data)).post()
                 // With VoiceOver it takes longer to get to the button, so there it stays until it is closed.
                 if UIAccessibility.isVoiceOverRunning { return }
                 try? await Task.sleep(for: Self.messageTime)
@@ -174,7 +202,7 @@ private struct ChangeMessage: View {
         VStack {
             if let result = parts.marks.state.result {
                 HStack(spacing: 12) {
-                    Text(result.text(state.data.categories))
+                    Text(result.text(state.data))
                         .font(.subheadline)
                         .frame(maxWidth: .infinity, alignment: .leading)
                     if result.canUndo(on: state) {

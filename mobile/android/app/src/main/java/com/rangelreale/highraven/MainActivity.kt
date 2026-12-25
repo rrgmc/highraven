@@ -21,6 +21,9 @@ class MainActivity : ComponentActivity() {
     /** The session that was asked for, until its details are open. */
     private var target by mutableStateOf<SessionTarget?>(null)
 
+    /** Whether the page about notifications was asked for, until it is open. */
+    private var isNoticesAsked by mutableStateOf(false)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -28,7 +31,9 @@ class MainActivity : ComponentActivity() {
         val isOldNews = savedInstanceState != null || intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0
         if (!isOldNews) take(intent)
         setContent {
-            HighRavenTheme { App(application as HighRaven, link, { link = null }, target, { target = null }) }
+            HighRavenTheme {
+                App(application as HighRaven, link, { link = null }, target, { target = null }, isNoticesAsked, { isNoticesAsked = false })
+            }
         }
     }
 
@@ -41,6 +46,8 @@ class MainActivity : ComponentActivity() {
         val session = targetOf(intent)
         if (session != null) {
             target = session
+        } else if (isForNotices(intent)) {
+            isNoticesAsked = true
         } else if (intent.action == Intent.ACTION_VIEW) {
             link = intent.dataString
         }
@@ -49,6 +56,7 @@ class MainActivity : ComponentActivity() {
     companion object {
         private const val SESSION = "com.rangelreale.highraven.SESSION"
         private const val COLLECTOR = "com.rangelreale.highraven.COLLECTOR"
+        private const val NOTICES = "com.rangelreale.highraven.NOTICES"
         private const val LONGEST_ID = 500
 
         /**
@@ -62,8 +70,16 @@ class MainActivity : ComponentActivity() {
             return SessionTarget(session, intent.getStringExtra(COLLECTOR))
         }
 
+        internal fun isForNotices(intent: Intent): Boolean = intent.getBooleanExtra(NOTICES, false)
+
+        /** Opens the page about notifications. */
+        fun openNotices(context: Context): Intent = Intent(context, MainActivity::class.java)
+            .setIdentifier(NOTICES) // so that it is not the same to the system as one that opens the app
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            .putExtra(NOTICES, true)
+
         /**
-         * Opens a session's details, from where Back leads to Now. When another collector than
+         * Opens a session's details, from where Back leads to the first view. When another collector than
          * [collector] shows by then, the details offer to change to it.
          */
         fun openSession(context: Context, collector: Fingerprint, sessionId: String): Intent =

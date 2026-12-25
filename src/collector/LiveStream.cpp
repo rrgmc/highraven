@@ -58,14 +58,23 @@ LiveStream::LiveStream(Board &board, const Timing &timing, QObject *parent)
             [this] { note([](Client &client) { client.categories = true; }); });
     connect(&board, &Board::looksChanged, this,
             [this] { note([](Client &client) { client.looks = true; }); });
+    connect(&board.usage(), &AccountUsage::changed, this,
+            [this] { note([](Client &client) { client.usage = true; }); });
     connect(&board, &Board::activityChanged, this,
             [this] { note([](Client &client) { client.activity = true; }); });
     connect(&board, &Board::forgeTroublesChanged, this,
             [this] { note([](Client &client) { client.forges = true; }); });
     connect(&board, &Board::noticeAdded, this, [this] {
         for (const auto &client : m_clients) {
-            if (client->kind != Kind::Settings)
+            if (client->hearsNotices())
                 client->notices = true;
+        }
+        gather();
+    });
+    connect(&board, &Board::noticesHandled, this, [this](const QList<qint64> &ids) {
+        for (const auto &client : m_clients) {
+            if (client->hearsNotices())
+                client->handled.unite(QSet<qint64>(ids.begin(), ids.end()));
         }
         gather();
     });
@@ -91,6 +100,7 @@ void LiveStream::add(HttpStream *stream, const Access &access, std::optional<qin
                                        : Kind::Notices;
     client->isViewer = access.view;
     client->waiting = client->hearsWaiting();
+    client->allHandled = client->hearsNotices();
     if (client->kind == Kind::Settings) {
         // It asks for the settings at each of these, and wants nothing else.
         client->reset = client->notices = false;
@@ -277,6 +287,7 @@ void LiveStream::flushTo(Client &client, QHash<QString, QByteArray> &sessions)
     const bool notices = std::exchange(client.notices, false);
     const bool categories = std::exchange(client.categories, false);
     const bool looks = std::exchange(client.looks, false);
+    const bool usage = std::exchange(client.usage, false);
     const bool activity = std::exchange(client.activity, false);
     const bool forges = std::exchange(client.forges, false);
     const bool settings = std::exchange(client.settings, false);
@@ -284,6 +295,8 @@ void LiveStream::flushTo(Client &client, QHash<QString, QByteArray> &sessions)
     const bool successors = std::exchange(client.successors, false);
     const bool waiting = std::exchange(client.waiting, false);
     const QSet<QString> changed = std::exchange(client.sessions, {});
+    const bool allHandled = std::exchange(client.allHandled, false);
+    const QSet<qint64> newlyHandled = std::exchange(client.handled, {});
     QByteArray text;
     try {
         if (reset) {
@@ -300,6 +313,10 @@ void LiveStream::flushTo(Client &client, QHash<QString, QByteArray> &sessions)
                 text += message("categories", m_board.categories().toJson());
             if (looks)
                 text += message("looks", {{QStringLiteral("looks"), m_board.looks().toJson()}});
+            if (usage) {
+                text += message("usage", {{QStringLiteral("usage"),
+                                           toJsonArray(m_board.usage().current())}});
+            }
             if (activity)
                 text += message("activity", {});
             if (forges) {
@@ -323,6 +340,16 @@ void LiveStream::flushTo(Client &client, QHash<QString, QByteArray> &sessions)
                 client.lastNotice = notice.id;
             }
         }
+        // Of those that it was told before. What it has missed comes without them (above).
+        QList<qint64> handled =
+            allHandled ? m_board.handledNotices() : QList<qint64>(newlyHandled.values());
+        if (!handled.isEmpty()) {
+            std::ranges::sort(handled);
+            QJsonArray ids;
+            for (const qint64 id : std::as_const(handled))
+                ids.append(id);
+            text += message("handled", {{QStringLiteral("notices"), ids}});
+        }
         // After the notices: it says which of them are over.
         if (waiting) {
             Board::WaitingSessions now = m_board.waitingSessions();
@@ -341,7 +368,7 @@ void LiveStream::flushTo(Client &client, QHash<QString, QByteArray> &sessions)
             client.settings = true;
             client.successors = successors;
         } else
-            client.reset = client.notices = true;
+            client.reset = client.notices = client.allHandled = true;
         client.waiting = client.hearsWaiting();
         client.toldWaiting.reset();
         return;

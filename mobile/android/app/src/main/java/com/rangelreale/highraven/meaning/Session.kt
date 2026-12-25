@@ -100,6 +100,35 @@ data class Needs(
     }
 }
 
+/** Why a turn ended with an error, as far as it is known (docs/protocol.md, "Why a turn failed"). */
+data class Failure(
+    /**
+     * [LIMIT], "too_many", "sign_in", "billing", "server", "model", "too_long", "refused", or one that
+     * only a newer watcher knows, which says nothing here.
+     */
+    val reason: String = "",
+    /** For a limit: "five_hours", "week" or "model_week", when it is known which. */
+    val limit: String = "",
+    /** For a limit: when it is over. */
+    val until: Instant? = null,
+) {
+    fun toJson(): JsonObject = buildJsonObject {
+        say("reason", reason)
+        say("limit", limit)
+        say("until", until)
+    }
+
+    companion object {
+        /** The account has used up what its plan allows. */
+        internal const val LIMIT = "limit"
+
+        fun fromJson(json: JsonObject): Failure {
+            val reason = cleanName(json.text("reason"), MAX_REASON)
+            return if (reason == LIMIT) Failure(reason, cleanName(json.text("limit"), MAX_REASON), json.time("until")) else Failure(reason)
+        }
+    }
+}
+
 /** One repository that a session works in. */
 data class Repo(
     /** Relative to the session's folder: "." is the folder itself. */
@@ -267,6 +296,8 @@ data class Session(
     val stateEventAt: Instant? = null,
     /** While it needs input, and in the background for a question that can wait. */
     val needs: Needs? = null,
+    /** Why its last turn failed, while the state is an error and its agent says why. */
+    val failure: Failure? = null,
     /** Running now. */
     val subagents: Int = 0,
     /** The CI wait: an address, [WAIT_ON_CI], [WAIT_ON_RUN], or empty. */
@@ -278,6 +309,8 @@ data class Session(
     val startedAt: Instant? = null,
     val lastEventAt: Instant? = null,
     val lastPromptAt: Instant? = null,
+    /** The last one of mine: the other can be one of its own. Not known from a collector from before M25. */
+    val myPromptAt: Instant? = null,
     val summary: String = "",
     val summaryAt: Instant? = null,
     val summarySource: SummarySource = SummarySource.None,
@@ -308,11 +341,17 @@ data class Session(
     val status: SessionStatus = SessionStatus(),
     /** What its pull requests or branch wait for, beside the status. Only a collector says it. */
     val statusAfterWork: SessionStatus? = null,
+    /** The ID of what it needs me for. Empty when it does not, or when the collector is too old to say it. */
+    val wait: String = "",
     /** Possibly. */
     val isStuck: Boolean = false,
     val isStale: Boolean = false,
     val isArchived: Boolean = false,
     val category: SessionCategory = SessionCategory(),
+    /** The level that I gave it. Null for the default one. */
+    val attention: SessionAttention? = null,
+    /** The IDs of its switches that are on. */
+    val switches: List<String> = emptyList(),
     val times: WorkTimes = WorkTimes(),
 ) {
     /** It may wait for me: a guess, where the agent does not say so. */
@@ -324,8 +363,13 @@ data class Session(
     /** It was asked something after its summary was written. */
     val isSummaryOutdated: Boolean get() = summary.isNotEmpty() && summaryAt.orOldest() < lastPromptAt.orOldest()
 
-    /** The same for what it reported of its progress. */
-    val isProgressOutdated: Boolean get() = progress != null && progressAt.orOldest() < lastPromptAt.orOldest()
+    /** I asked it something after it reported its progress. A prompt of its own goes on with the same work. */
+    val wasAskedSinceReport: Boolean
+        get() = progress != null && progressAt.orOldest() < (myPromptAt ?: lastPromptAt).orOldest()
+
+    /** And no newer report is about to come: one that reports at an interval may leave out one. */
+    fun isProgressOutdated(now: Instant): Boolean =
+        wasAskedSinceReport && now >= progressAt.orOldest().plusSeconds(2L * (progress?.everySeconds ?: 0))
 
     /**
      * The agent may have lost its list of tasks with its context (docs/protocol.md, "How old a list
@@ -396,6 +440,7 @@ data class Session(
         say("state_confidence", stateConfidence.wire)
         say("state_event_at", stateEventAt)
         if (needs != null) put("needs", needs.toJson())
+        if (failure != null) put("failure", failure.toJson())
         say("subagents", subagents)
         say("wait_pr", waitPr)
         say("background", background)
@@ -403,6 +448,7 @@ data class Session(
         say("started_at", startedAt)
         say("last_event_at", lastEventAt)
         say("last_prompt_at", lastPromptAt)
+        say("my_prompt_at", myPromptAt)
         say("summary", summary)
         say("summary_at", summaryAt)
         say("summary_source", summarySource.wire)
@@ -421,10 +467,13 @@ data class Session(
         say("unreadable", jsonTexts(unreadable))
         if (status.kind != StatusKind.Unknown) put("status", status.toJson())
         if (statusAfterWork != null) put("status_after_work", statusAfterWork.toJson())
+        say("wait", wait)
         say("stuck", isStuck)
         say("stale", isStale)
         say("archived", isArchived)
         put("category", category.toJson())
+        if (attention != null) put("attention", attention.toJson())
+        say("switches", jsonTexts(switches))
         say("worked_seconds", times.worked)
         say("waiting_seconds", times.waiting)
         say("idle_seconds", times.idle)
@@ -454,6 +503,7 @@ data class Session(
                 stateConfidence = named<Confidence>(json.text("state_confidence")) ?: Confidence.NotSaid,
                 stateEventAt = json.time("state_event_at"),
                 needs = json.objectOrNull("needs")?.let(Needs::fromJson),
+                failure = json.objectOrNull("failure")?.let(Failure::fromJson),
                 subagents = json.int("subagents"),
                 waitPr = json.text("wait_pr"),
                 background = json.flag("background"),
@@ -461,6 +511,7 @@ data class Session(
                 startedAt = json.time("started_at"),
                 lastEventAt = json.time("last_event_at"),
                 lastPromptAt = json.time("last_prompt_at"),
+                myPromptAt = json.time("my_prompt_at"),
                 summary = json.text("summary"),
                 summaryAt = json.time("summary_at"),
                 summarySource = named<SummarySource>(json.text("summary_source")) ?: SummarySource.None,
@@ -480,10 +531,13 @@ data class Session(
                 status = SessionStatus.fromJson(json.obj("status")),
                 statusAfterWork = SessionStatus.fromJson(json.obj("status_after_work"))
                     .takeUnless { it.kind == StatusKind.Unknown },
+                wait = json.text("wait"),
                 isStuck = json.flag("stuck"),
                 isStale = json.flag("stale"),
                 isArchived = json.flag("archived"),
                 category = SessionCategory.fromJson(json.obj("category")),
+                attention = json.objectOrNull("attention")?.let(SessionAttention::fromJson)?.takeIf { it.level.isNotEmpty() },
+                switches = json.texts("switches").filter { it.isNotEmpty() }.distinct(),
                 times = WorkTimes.fromJson(json),
             )
             // An older collector does not tell it, and a newer one may tell one that is not known here.
@@ -505,6 +559,7 @@ const val WAIT_ON_RUN = "run"
 // The longest texts that are kept, in characters.
 private const val MAX_ID = 200
 private const val MAX_WORD = 100
+private const val MAX_REASON = 40
 private const val MAX_REPO = 300
 private const val MAX_SHA = 64
 

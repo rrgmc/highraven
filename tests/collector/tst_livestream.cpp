@@ -187,6 +187,7 @@ private slots:
     void tellsAViewerWhatItMayRead();
     void givesTheNoticesAlone();
     void tellsAViewerWhoWaits();
+    void tellsWhatWasHandled();
     void holdsBackAViewersNotices();
     void startsAViewerBeforeWhatIsUndecided();
     void goesOnForAViewerWhenItIsTurnedOff();
@@ -469,6 +470,12 @@ void LiveStreamTest::tellsAViewerWhatItMayRead()
     server.board->apply({s.turn(kNoon)});
     server.board->addCategory(u"Work"_s, {}); // which is a change of the settings too
     server.board->setLook({u"machine"_s, u"laptop"_s, {{}, PillLook::Shows::Icon, {}}});
+    UsageReading usage;
+    usage.agent = u"claude"_s;
+    usage.accountId = u"0a1b"_s;
+    usage.takenAt = kNoon;
+    usage.trouble = UsageReading::Trouble::NoPlan;
+    server.board->usage().take({usage}, 1, u"laptop"_s);
     server.board->tellForgeTroubles();
     server.board->addNotice(aNotice(kNoon));
     QCOMPARE(server.send("PUT", u"/settings"_s, {{"rules"_L1, QJsonObject{{"stuck"_L1, "1h"_L1}}}})
@@ -489,8 +496,12 @@ void LiveStreamTest::tellsAViewerWhatItMayRead()
         events.insert(message.event);
         QVERIFY(!QJsonDocument(message.data).toJson().contains("SECRET-1"));
     }
-    QCOMPARE(events, (QSet<QByteArray>{"reset", "session", "categories", "looks", "activity",
-                                       "forges", "notice", "forge_access"}));
+    QCOMPARE(events, (QSet<QByteArray>{"reset", "session", "categories", "looks", "usage",
+                                       "activity", "forges", "notice", "forge_access"}));
+    for (const Reader::Message &message : phone.messages()) {
+        if (message.event == "usage")
+            QCOMPARE(message.data, server.get(u"/usage"_s).json);
+    }
     QCOMPARE(phone.messages().last().data, QJsonObject());
     QCOMPARE(ui.count("forge_access"), 0); // it hears it as `settings`
 }
@@ -572,6 +583,21 @@ void LiveStreamTest::tellsAViewerWhoWaits()
     QTRY_COMPARE(phone.count("waiting"), 2);
     QCOMPARE(last("sessions"_L1), (QStringList{asks.key(), other.key()}));
 
+    // Set aside, and taken back.
+    server.board->setAside(asks.key(), server.board->session(asks.key()).wait);
+    QTRY_COMPARE(last("sessions"_L1), QStringList{other.key()});
+    server.board->setAside(asks.key(), {});
+    QTRY_COMPARE(last("sessions"_L1), (QStringList{asks.key(), other.key()}));
+
+    // By its level, which the others hear of with the session.
+    server.board->setAttention(asks.key(), u"muted"_s, {});
+    QTRY_COMPARE(last("sessions"_L1), QStringList{other.key()});
+    const auto said = [&open] { return open.messages().last().data.value("attention"_L1); };
+    QTRY_COMPARE(said()["level"_L1].toString(), u"muted"_s);
+    server.board->setAttention(asks.key(), u"normal"_s, {});
+    QTRY_COMPARE(last("sessions"_L1), (QStringList{asks.key(), other.key()}));
+    QTRY_VERIFY(said().isUndefined());
+
     // Answered, archived, and one that asks while its subagent works.
     server.board->apply({asks.turn(kNoon + 4s)});
     QTRY_COMPARE(last("sessions"_L1), QStringList{other.key()});
@@ -591,6 +617,48 @@ void LiveStreamTest::tellsAViewerWhoWaits()
     QTRY_COMPARE(later.count("waiting"), 1);
     QCOMPARE(later.count("notice"), 1);
     QCOMPARE(later.messages().last().event, QByteArray("waiting"));
+}
+
+// `handled`, to every client that gets notices.
+void LiveStreamTest::tellsWhatWasHandled()
+{
+    TestServer server(kQuick);
+    addViewer(server);
+    const qint64 early = server.board->addNotice(aNotice(kNoon)).id;
+    const QString only = u"?only=notices"_s;
+    const Reader ui(server), watcher(server, {}, kWatcherToken);
+    const Reader phone(server, {}, kViewerToken), background(server, {}, kViewerToken, only);
+    const QList<const Reader *> all{&ui, &watcher, &phone, &background};
+    for (const Reader *reader : all)
+        QTRY_COMPARE(reader->count("reset"), 1);
+    const qint64 shown = server.board->addNotice(aNotice(kNoon)).id;
+    for (const Reader *reader : all) {
+        QTRY_COMPARE(reader->count("notice"), 1);
+        QCOMPARE(reader->count("handled"), 0); // there was none
+    }
+    const auto last = [](const Reader &reader) {
+        for (auto it = reader.messages().rbegin(); it != reader.messages().rend(); ++it) {
+            if (it->event == "handled")
+                return it->data["notices"_L1].toArray();
+        }
+        return QJsonArray();
+    };
+    server.board->handleNotices({shown});
+    server.board->handleNotices({early});
+    for (const Reader *reader : all) {
+        QTRY_VERIFY(last(*reader).contains(early));
+        QVERIFY(last(*reader) == QJsonArray({early, shown}) || reader->count("handled") == 2);
+    }
+
+    // One that was away hears of all of them, and not of the notices themselves.
+    const qint64 open = server.board->addNotice(aNotice(kNoon)).id;
+    for (const auto &[token, query] : {std::pair{kToken, QString()}, {kViewerToken, only}}) {
+        const Reader back(server, QByteArray::number(early), token, query);
+        QTRY_COMPARE(back.count("handled"), 1);
+        QCOMPARE(last(back), QJsonArray({early, shown}));
+        QCOMPARE(back.count("notice"), 1);
+        QCOMPARE(back.messages().at(1).id, QByteArray::number(open));
+    }
 }
 
 namespace

@@ -110,9 +110,10 @@ internal fun ViewsScreen(
     val scope = rememberCoroutineScope()
     LaunchedEffect(pager, ids) { snapshotFlow { pager.currentPage }.collect { look.view = ids.getOrNull(it) } }
     LaunchedEffect(look.nextView, ids) {
-        val at = ids.indexOf(look.nextView)
+        val at = if (look.nextView == Look.FIRST) 0 else ids.indexOf(look.nextView)
         if (at >= 0) {
             pager.scrollToPage(at)
+            look.view = ids[at]
             look.nextView = null
         }
     }
@@ -122,6 +123,7 @@ internal fun ViewsScreen(
     var renaming by rememberSaveable { mutableStateOf<String?>(null) }
     var deleting by rememberSaveable { mutableStateOf<String?>(null) }
     var isAdding by rememberSaveable { mutableStateOf(false) }
+    var choosing by rememberSaveable { mutableStateOf<String?>(null) }
 
     fun act(view: View, action: ViewAction) = when (action) {
         ViewAction.Rename -> renaming = view.id
@@ -151,10 +153,16 @@ internal fun ViewsScreen(
                         true
                     }
                 }
+                val choose = types[view.type]?.menuChoice?.let { label ->
+                    CustomAccessibilityAction(stringResource(label)) {
+                        choosing = view.id
+                        true
+                    }
+                }
                 ViewTab(
                     nameOf(view, types),
                     isShown = at == current,
-                    actions = others + listOfNotNull(edit),
+                    actions = others + listOfNotNull(choose, edit),
                     onMenu = { menuOf = view.id },
                     onShow = { scope.launch { pager.animateScrollToPage(at) } },
                 )
@@ -185,11 +193,20 @@ internal fun ViewsScreen(
     }
 
     menuOf?.let { views[it] }?.let { view ->
-        ViewMenu(nameOf(view, types), ids.indexOf(view.id), tabs.size, onDismiss = { menuOf = null }) { action ->
+        val choice = types[view.type]?.menuChoice?.let { label ->
+            label to {
+                menuOf = null
+                choosing = view.id
+            }
+        }
+        ViewMenu(nameOf(view, types), ids.indexOf(view.id), tabs.size, choice, onDismiss = { menuOf = null }) { action ->
             // One more step is often wanted, and the tab is seen to move.
             if (action != ViewAction.MoveLeft && action != ViewAction.MoveRight) menuOf = null
             act(view, action)
         }
+    }
+    choosing?.let { views[it] }?.let { view ->
+        types[view.type]?.MenuChoice(view.settings, { how -> onViews { it.withSettings(view.id, how) } }) { choosing = null }
     }
     renaming?.let { views[it] }?.let { view ->
         NameDialog(R.string.view_rename_title, R.string.view_rename_yes, nameOf(view, types), onDismiss = { renaming = null }) { name ->
@@ -271,7 +288,7 @@ private fun AddTab(onAdd: () -> Unit) = Box(
 /** At the bottom, so that the tabs are seen, and nothing moves while a tab does. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun ViewMenu(name: String, at: Int, count: Int, onDismiss: () -> Unit, onAct: (ViewAction) -> Unit) {
+private fun ViewMenu(name: String, at: Int, count: Int, choice: Pair<Int, () -> Unit>?, onDismiss: () -> Unit, onAct: (ViewAction) -> Unit) {
     ModalBottomSheet(onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 16.dp)) {
             Text(
@@ -285,31 +302,36 @@ private fun ViewMenu(name: String, at: Int, count: Int, onDismiss: () -> Unit, o
                 stringResource(R.string.view_place, at + 1, count),
                 Modifier.padding(start = 24.dp, end = 24.dp, bottom = 8.dp).semantics { liveRegion = LiveRegionMode.Polite },
             )
+            if (choice != null) ViewMenuItem(choice.first, onClick = choice.second)
             for (action in ViewAction.entries) {
                 val isPossible = action.isPossible(at, count)
-                val colour = MaterialTheme.colorScheme.onSurface
-                Column(
-                    Modifier
-                        .fillMaxWidth()
-                        .clickable(isPossible, role = Role.Button) { onAct(action) }
-                        .heightIn(min = 52.dp)
-                        .padding(horizontal = 24.dp, vertical = 8.dp),
-                    verticalArrangement = Arrangement.Center,
-                ) {
-                    Text(
-                        stringResource(action.label),
-                        color = if (isPossible) colour else colour.copy(alpha = 0.38f),
-                        style = MaterialTheme.typography.bodyLarge,
-                    )
-                    if (action == ViewAction.Delete && !isPossible) SmallText(stringResource(R.string.view_delete_last), maxLines = 3)
-                }
+                ViewMenuItem(action.label, isPossible, R.string.view_delete_last.takeIf { action == ViewAction.Delete && !isPossible }) { onAct(action) }
             }
         }
     }
 }
 
 @Composable
-private fun NameDialog(@StringRes title: Int, @StringRes yes: Int, start: String, onDismiss: () -> Unit, onDone: (String) -> Unit) {
+private fun ViewMenuItem(@StringRes label: Int, isPossible: Boolean = true, @StringRes why: Int? = null, onClick: () -> Unit) = Column(
+    Modifier
+        .fillMaxWidth()
+        .clickable(isPossible, role = Role.Button, onClick = onClick)
+        .heightIn(min = 52.dp)
+        .padding(horizontal = 24.dp, vertical = 8.dp),
+    verticalArrangement = Arrangement.Center,
+) {
+    val colour = MaterialTheme.colorScheme.onSurface
+    Text(
+        stringResource(label),
+        color = if (isPossible) colour else colour.copy(alpha = DISABLED),
+        style = MaterialTheme.typography.bodyLarge,
+    )
+    if (why != null) SmallText(stringResource(why), maxLines = 3)
+}
+
+/** Asks for a name, which cannot be empty. */
+@Composable
+internal fun NameDialog(@StringRes title: Int, @StringRes yes: Int, start: String, onDismiss: () -> Unit, onDone: (String) -> Unit) {
     var name by rememberSaveable(stateSaver = TextFieldValue.Saver) { mutableStateOf(TextFieldValue(start, TextRange(start.length))) }
     val focus = remember { FocusRequester() }
     ViewDialog(title, yes, name.text, onDismiss, onDone) {

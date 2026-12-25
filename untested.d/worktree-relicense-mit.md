@@ -1,0 +1,1 @@
+- manual: the setup for Windows, the Linux archives and the container were not built with the three new files of `licenses/`. The release builds them.

@@ -23,10 +23,12 @@ class CardForm;
 class CollectorData;
 class ColourChooser;
 class GroupEditor;
+class LayoutPreview;
 class PanelLookForm;
+class SessionLayouts;
 
 // All that can be set of a panel over sessions: its title and its colour, its filter and what its
-// lines say, for a session list its groups, its order and its switches, and for the hours what they
+// lines say, for a session list its groups, its order and its layout, and for the hours what they
 // count as time. Under the title and the colour, each kind has a tab of its own, and one of the
 // filter is marked while something is chosen in it.
 class PanelSettingsDialog : public QDialog
@@ -39,7 +41,7 @@ public:
     PanelSettingsDialog(const CollectorData &collector, const FilterSettings &settings,
                         const QList<GroupLevel> &columns, QWidget *parent,
                         const std::optional<PanelLook> &look = {});
-    PanelSettingsDialog(const CollectorData &collector, const SessionListSettings &settings,
+    PanelSettingsDialog(CollectorData &collector, const SessionListSettings &settings,
                         QWidget *parent, const std::optional<PanelLook> &look = {});
 
     SessionFilter filter() const;
@@ -56,11 +58,10 @@ private:
     FilterForm *addFilter(QVBoxLayout *column, FilterForm::Part part);
     void addView();
     void addColours();
-    // How the list shows something that File > Settings has a switch for: as every list does, or in
-    // one of these two ways, whatever the switch says.
-    QComboBox *addChoice(CardForm *form, const QString &title, const QString &name,
-                         const QString &off, const QString &on, bool isOnInAll,
-                         std::optional<bool> chosen);
+    void addLayout(CardForm *form);
+    // The choice of a layout, with this one chosen.
+    void showLayouts(const QString &chosen);
+    void showPreview(); // of the chosen one
     QCheckBox *addSwitch(CardForm *form, const QString &text, const QString &name, bool isOn);
     void addTime(const HoursCount &count);
     QSpinBox *addMinutes(int at, int most, const QString &name);
@@ -69,6 +70,7 @@ private:
     void fit();
 
     const CollectorData &m_collector;
+    SessionLayouts *const m_layouts = nullptr; // of a session list
     const bool m_isList;
     // As the tabs were filled: one for each kind.
     const SessionListSettings m_settings;
@@ -79,26 +81,16 @@ private:
     QPushButton *m_clear = nullptr;
     FilterForm *m_stateFilter = nullptr;
     FilterForm *m_placeFilter = nullptr;
-    QCheckBox *m_dashboardFilter = nullptr;
+    QCheckBox *m_ignoresDashboard = nullptr;
     GroupEditor *m_group = nullptr;
     QComboBox *m_order = nullptr;
     QCheckBox *m_needsInputFirst = nullptr;
     QComboBox *m_direction = nullptr; // of an order that can go both ways
-    QCheckBox *m_tasks = nullptr;
-    QCheckBox *m_summaries = nullptr;
-    QCheckBox *m_repositories = nullptr;
-    QCheckBox *m_pulls = nullptr;
-    QCheckBox *m_context = nullptr;
-    QCheckBox *m_times = nullptr;
-    QComboBox *m_stateLook = nullptr;
-    QComboBox *m_statusLook = nullptr;
-    QComboBox *m_titlePlace = nullptr;
-    QCheckBox *m_archived = nullptr;
+    QComboBox *m_layout = nullptr;
+    LayoutPreview *m_preview = nullptr;
     QCheckBox *m_detailsBeside = nullptr;
     QComboBox *m_groupColouring = nullptr;
     ColourChooser *m_groupColour = nullptr;
-    QCheckBox *m_highlightsLatest = nullptr;
-    QCheckBox *m_stripes = nullptr;
     QList<std::pair<GroupLevel, QCheckBox *>> m_columns;
     QComboBox *m_counts = nullptr;
     QSpinBox *m_longestWait = nullptr;

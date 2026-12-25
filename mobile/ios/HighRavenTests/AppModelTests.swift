@@ -28,14 +28,14 @@ struct AppModelTests {
     @Test func aSessionOpensOverWhateverShows() {
         let model = AppModel()
         model.sheet = .collectors
-        model.parts.look.place = .views
+        model.parts.look.view = "by-project"
         model.parts.look.search = "map"
         let target = SessionTarget("claude:1", of: SampleBoard.home.fingerprint)
         model.open(target)
         #expect(model.sheet == nil)
         #expect(model.parts.desk.open?.target == target)
-        // The way back leads to Now.
-        #expect(model.parts.look.place == .now)
+        // The way back leads to the first view.
+        #expect(model.parts.look.view == nil)
         #expect(model.parts.look.search == "")
     }
 
@@ -43,19 +43,19 @@ struct AppModelTests {
         let model = AppModel()
         model.phaseChanged(to: .active)
         model.open(SessionTarget("claude:1", of: SampleBoard.home.fingerprint))
-        model.parts.look.place = .views
+        model.parts.look.view = "by-project"
         model.phaseChanged(to: .background)
         model.phaseChanged(to: .active)
-        #expect(model.parts.look.place == .views)
+        #expect(model.parts.look.view == "by-project")
         #expect(model.parts.desk.open?.target.sessionId == "claude:1")
 
         // Another start, as after the system ended the app.
         model.phaseChanged(to: .background)
         let next = AppModel()
-        #expect(next.parts.look.place == .views)
+        #expect(next.parts.look.view == "by-project")
         #expect(next.parts.desk.open?.target.sessionId == "claude:1")
 
-        next.parts.look.place = .now
+        next.parts.look.view = nil
         next.parts.desk.close()
         next.phaseChanged(to: .background)
         #expect(AppModel().parts.desk.open == nil)
@@ -66,7 +66,7 @@ struct AppModelTests {
         let file = try storageFolder().appending(path: "views.json")
         try? FileManager.default.removeItem(at: file)
         defer { try? FileManager.default.removeItem(at: file) }
-        #expect(AppModel().parts.views.views.views.map(\.type) == ["sessions", "activity"])
+        #expect(AppModel().parts.views.views.views.map(\.type) == ["sessions", "sessions", "activity"])
         try FileManager.default.removeItem(at: file)
 
         let model = AppModel()
@@ -77,7 +77,29 @@ struct AppModelTests {
             addresses: [Address(host: "192.0.2.10", port: 47611)], token: Token("hrv_sample"))
         try model.collectors.add(home)
         defer { try? model.collectors.remove(home.fingerprint) }
-        #expect(AppModel().parts.views.views.views.map(\.type) == ["sessions"])
+        #expect(AppModel().parts.views.views.views.map(\.type) == ["sessions", "sessions"])
+    }
+
+    /// The first start after an update. The files are those of the app that this runs in.
+    @Test func theSwitchesOfAnOlderVersionBecomeLayouts() throws {
+        let folder = try storageFolder()
+        let names = ["views.json", "settings.json", "layouts.json"]
+        func removeAll() { for name in names { try? FileManager.default.removeItem(at: folder.appending(path: name)) } }
+        removeAll()
+        defer { removeAll() }
+        try Data(
+            #"""
+            {"version": 1, "has_now": true, "views": [
+              {"id": "a", "name": "Short", "type": "sessions", "settings": {"summaries": false}}]}
+            """#.utf8
+        ).write(to: folder.appending(path: "views.json"))
+        try Data(#"{"version": 1, "status_as_square": true}"#.utf8).write(to: folder.appending(path: "settings.json"))
+        for _ in 1...2 {
+            let layouts = AppModel().parts.layouts
+            #expect(layouts.layouts.own.map(\.name) == ["Short", "From Settings"])
+            #expect(layouts.layouts.standard.look.status == .symbol && layouts.layouts.standard.look.summary)
+            #expect(layouts.uses(of: layouts.layouts.own[0].id) == 1)
+        }
     }
 
     private func open(_ link: String, in model: AppModel) throws { model.open(try #require(URL(string: link))) }
@@ -91,11 +113,11 @@ struct AppModelTests {
         defer { try? model.collectors.remove(home.fingerprint) }
         let shown = model.collectors.state
         model.sheet = .collectors
-        model.parts.look.place = .views
+        model.parts.look.view = "by-project"
         try open("highraven:session/claude%3A7", in: model)
         // Of the collector that shows now, also when another one shows later.
         #expect(model.parts.desk.open?.target == SessionTarget("claude:7", of: shown.shown?.fingerprint))
-        #expect(model.parts.look.place == .now)
+        #expect(model.parts.look.view == nil)
         #expect(model.sheet == nil)
         #expect(model.collectors.state == shown)
 

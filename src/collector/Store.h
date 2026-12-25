@@ -8,6 +8,7 @@
 
 #include <QHash>
 #include <QJsonObject>
+#include <QMap>
 #include <QSqlDatabase>
 #include <QVariant>
 
@@ -37,6 +38,31 @@ public:
         bool operator==(const Marks &) const = default;
     };
 
+    // What I said of a session by hand: its level, or one switch (docs/collector.md, "Attention").
+    struct Attention {
+        // The name of the level's row. That of a switch is its ID.
+        static inline const QString kLevel = QStringLiteral("level");
+
+        QString value; // the level's ID; kOn or kOff of a switch
+        QString note;
+        // What ends the level comes after this. It is when I set it, but for the clock of the
+        // session's computer: see Board::setAttention().
+        Time since{};
+        Time setAt{}; // the last change by hand, also of the note alone
+        QString wait; // what the session waited for then; empty for nothing
+        // How far the session had come then, by its computer's clock: its last event, or its last
+        // state where the clock alone made that. What came after was not seen by who set the level.
+        Time knownUntil{};
+        // As a mark (docs/protocol.md, "Marks"), like those of Marks.
+        qint64 changed = 0;
+        bool isUnsent = false;
+
+        static inline const QString kOn = QStringLiteral("1");
+        static inline const QString kOff = QStringLiteral("0");
+
+        bool operator==(const Attention &) const = default;
+    };
+
     // What is stored of a session besides its events.
     struct StoredSession {
         QString id;
@@ -47,8 +73,10 @@ public:
         QJsonObject base;          // SessionTimeline::toBase(), or empty
         QHash<QString, Time> told; // see setTold()
         Marks marks;
-        bool isOtherComputers = false; // see setOtherComputers()
-        qint64 owner = 0;              // see setOwner()
+        bool isOtherComputers = false;      // see setOtherComputers()
+        qint64 owner = 0;                   // see setOwner()
+        QString asideWait;                  // see setAside()
+        QMap<QString, Attention> attention; // by its name
     };
 
     // Several changes that are made together or not at all. Without commit() they are undone.
@@ -77,6 +105,9 @@ public:
     void setArchived(const QString &id, bool archived, Time unarchivedAt);
     void setSessionCategory(const QString &id, bool isManual, qint64 categoryId);
     void setMarks(const QString &id, const Marks &marks);
+    // What the session needed me for when I set it aside (Session::wait); empty for nothing.
+    void setAside(const QString &id, const QString &wait);
+    void setAttention(const QString &id, const QString &name, const Attention &attention);
     // The session had an event from another computer's token, not from the collector's own
     // computer. It stays so.
     void setOtherComputers(const QString &id);
@@ -97,6 +128,8 @@ public:
     // Logs the event. False when its ID is there already, and then nothing changes.
     bool addEvent(const Event &event);
     bool hasEvent(const QString &id) const;
+    // When that event was. Nothing for one that is not in the log.
+    std::optional<Time> eventTime(const QString &id) const;
     // Gives each logged event of one session, or of all when `sessionId` is empty, ordered by
     // session and time, those older than `before` only when that is set. `take` must not use the
     // store.
@@ -140,16 +173,28 @@ public:
     qint64 addNotice(const Notice &notice, bool phonesWait = false);
     // The notices after `id` that are not older than `since`, oldest first.
     QList<Notice> noticesAfter(qint64 id, Time since) const;
+    // Of those, the ones that nobody has handled.
+    QList<Notice> openNoticesAfter(qint64 id, Time since) const;
     QList<Notice> notice(qint64 id, Time since) const; // one or none
     // The newest ID that was ever given out; 0 before the first.
     qint64 newestNoticeId() const;
-    // Those that go to the phones: without the ones held back, and only up to the first that is
-    // not decided yet, so that they come in the order of their IDs.
+    // Those that go to the phones: without the handled ones and the ones held back, and only up to
+    // the first that is not decided yet, so that they come in the order of their IDs.
     QList<Notice> phoneNoticesAfter(qint64 id, Time since) const;
     // The ones that are not decided yet, oldest first.
     QList<qint64> undecidedForPhones() const;
     // Whether an undecided one goes to the phones, or is held back for good. Nothing for others.
     void decidePhones(qint64 id, bool goes);
+    // The user has dealt with these. Gives those that were not handled before.
+    QList<qint64> handleNotices(const QList<qint64> &ids);
+    // All that the session has and nobody has handled, oldest first. None that was stored before
+    // version 16.
+    QList<Notice> openNoticesOf(const QString &sessionId) const;
+    // The same as handleNotices() for all of those.
+    QList<qint64> handleNoticesOf(const QString &sessionId);
+    bool isNoticeHandled(qint64 id) const;
+    // The newest `count` that are handled, oldest first.
+    QList<qint64> handledNotices(int count) const;
     void deleteNotices(Time before);
     // Remembers that I was told of the session's wait of that kind which began at `since`.
     void setTold(const QString &sessionId, const QString &kind, Time since);
@@ -171,6 +216,7 @@ public:
     void setLogStart(Time time);
 
 private:
+    friend class AccountUsage; // the readings of the accounts' plans
     friend class ForgeStore;   // the tables for GitHub and GitLab
     friend class MachineStore; // the paired machines
 

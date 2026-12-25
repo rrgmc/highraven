@@ -77,11 +77,19 @@ private slots:
     void editsCategories();
     void namesAccounts();
     void keepsTheLooksOfPills();
+    void keepsTheUsageOfAccounts();
+    void refusesWrongReadings_data();
+    void refusesWrongReadings();
     void givesNotices();
     void letsOneMachineShowANotice();
     void refusesOddClaims();
     void asksNobodyWhenAllShowThem();
     void claimsSayWhetherPhonesGetIt();
+    void takesWhatWasHandled();
+    void setsASessionAside();
+    void setsALevel();
+    void setsSwitches();
+    void aHandledNoticeIsNotClaimed();
     void givesWhatTheForgesSay();
     void givesTheStatusAfterWork();
     void changesTheTokens();
@@ -115,6 +123,7 @@ private slots:
     void makesNoSecondaryOfASecondary();
     void keepsTheSwitchForASecondary();
     void tradesMarksWithASecondary();
+    void givesASecondaryTheMarksThatItTakes();
     void preparesItsSuccessors();
     void hasNoSuccessorsAsASecondary();
     void survivesADatabaseError();
@@ -620,6 +629,75 @@ void ApiTest::editsCategories()
              u"Home"_s);
     QCOMPARE(server.send("DELETE", path).status, 204);
     QCOMPARE(server.send("DELETE", path).status, 404);
+}
+
+namespace
+{
+
+QJsonObject usageReading(const QString &account, int used)
+{
+    return {{"agent"_L1, "claude"_L1},
+            {"account_id"_L1, account},
+            {"taken_at"_L1, timeToText(kNoon)},
+            {"limits"_L1, QJsonArray{QJsonObject{{"minutes"_L1, 300}, {"used"_L1, used}}}}};
+}
+
+} // namespace
+
+// docs/protocol.md, "Account usage".
+void ApiTest::keepsTheUsageOfAccounts()
+{
+    TestServer server;
+    const auto post = [&server](const QByteArray &token, const QJsonArray &readings) {
+        QNetworkRequest request = server.request(u"/usage"_s);
+        request.setRawHeader("Authorization", "Bearer " + token);
+        return server
+            .send("POST", request, QJsonDocument(QJsonObject{{"readings"_L1, readings}}).toJson())
+            .status;
+    };
+    const auto usage = [&server] { return server.get(u"/usage"_s).json["usage"_L1].toArray(); };
+    QCOMPARE(usage().size(), 0);
+    QCOMPARE(post(kWatcherToken.toUtf8(), {}), 204);
+    // The machine is that of the token, whatever the reading says.
+    QJsonObject sent = usageReading(u"0a1b"_s, 0);
+    sent.insert("machine"_L1, u"attic"_s);
+    QCOMPARE(post(kWatcherToken.toUtf8(), {sent, usageReading(u"2c3d"_s, 40)}), 204);
+    sent.insert("machine"_L1, u"laptop"_s);
+    QCOMPARE(usage().size(), 2);
+    QCOMPARE(usage().first().toObject(), sent);
+
+    server.machines.add(desktop());
+    QJsonObject later = usageReading(u"0a1b"_s, 7);
+    later.insert("taken_at"_L1, timeToText(kNoon + 1min));
+    QCOMPARE(post(kDesktopToken, {later}), 204);
+    QCOMPARE(usage().first()["machine"_L1].toString(), u"desktop"_s);
+    QCOMPARE(server.send("DELETE", u"/machines/2"_s).status, 204);
+    QCOMPARE(usage().first().toObject(), sent);
+}
+
+void ApiTest::refusesWrongReadings_data()
+{
+    QTest::addColumn<QJsonObject>("body");
+    QJsonArray many;
+    for (int i = 0; i <= UsageReading::kMostInRequest; ++i)
+        many.append(usageReading(QString::number(i), 1));
+    QTest::newRow("no readings") << QJsonObject{{"usage"_L1, QJsonArray()}};
+    QTest::newRow("no list") << QJsonObject{{"readings"_L1, usageReading(u"0a1b"_s, 1)}};
+    QTest::newRow("too many") << QJsonObject{{"readings"_L1, many}};
+    QTest::newRow("one is wrong") << QJsonObject{
+        {"readings"_L1, QJsonArray{usageReading(u"0a1b"_s, 1), usageReading(u"2c3d"_s, 101)}}};
+    QTest::newRow("no reading") << QJsonObject{
+        {"readings"_L1, QJsonArray{usageReading(u"0a1b"_s, 1), 5}}};
+}
+
+void ApiTest::refusesWrongReadings()
+{
+    QFETCH(const QJsonObject, body);
+    TestServer server;
+    const auto answer = server.send("POST", u"/usage"_s, body);
+    QCOMPARE(answer.status, 400);
+    QVERIFY(!answer.json["message"_L1].toString().isEmpty());
+    QVERIFY(server.board->usage().current().isEmpty()); // nothing of it
 }
 
 void ApiTest::givesNotices()
@@ -1552,12 +1630,14 @@ const QMap<QString, int> &whoMayAsk()
         {u"GET /stream"_s, Watcher | Ui | Owner | Secondary | Viewer},
         {u"PUT /following"_s, Ui | Owner | Viewer},
         {u"GET /notices"_s, Watcher | Ui | Owner},
+        {u"POST /notices/handled"_s, Ui | Owner | Viewer},
         {u"POST /notices/{id}/claim"_s, Watcher | Ui},
         {u"GET /activity"_s, Ui | Owner | Viewer},
         {u"GET /hours"_s, Ui | Owner | Viewer},
         {u"GET /sessions"_s, Ui | Owner | Viewer},
         {u"GET /sessions/{id}/history"_s, Ui | Owner | Viewer},
         {u"PUT /sessions/{id}/archived"_s, Ui | Owner | Viewer},
+        {u"PUT /sessions/{id}/aside"_s, Ui | Owner | Viewer},
         {u"PUT /sessions/{id}/category"_s, Ui | Owner | Viewer},
         {u"GET /sessions/{id}"_s, Ui | Owner | Viewer},
         {u"GET /categories"_s, Ui | Owner | Viewer},
@@ -1569,6 +1649,11 @@ const QMap<QString, int> &whoMayAsk()
         {u"PUT /accounts/{id}/name"_s, Ui | Owner},
         {u"GET /looks"_s, Ui | Owner | Viewer},
         {u"PUT /looks"_s, Ui | Owner | Viewer},
+        {u"GET /usage"_s, Ui | Owner | Viewer},
+        {u"POST /usage"_s, Watcher | Ui | Owner},
+        {u"GET /attention"_s, Ui | Owner | Viewer},
+        {u"PUT /sessions/{id}/attention"_s, Ui | Owner | Viewer},
+        {u"PUT /sessions/{id}/switches"_s, Ui | Owner | Viewer},
         {u"PUT /projects/{project}/category"_s, Ui | Owner},
         {u"GET /machines"_s, Ui | Owner},
         {u"PUT /machines/this/collector"_s, Secondary},
@@ -1907,6 +1992,172 @@ void ApiTest::treatsAViewerAsAnotherComputer()
     // Removed counts more than moved.
     QVERIFY(server.machines.remove(2));
     QCOMPARE(ask(server, "GET", u"/sessions"_s, kViewerToken, {}).error, u"removed"_s);
+}
+
+// docs/protocol.md, "Handling a notice".
+void ApiTest::takesWhatWasHandled()
+{
+    TestServer server;
+    server.machines.add(viewer(u"phone"_s, kViewerToken));
+    QList<qint64> ids;
+    for (const QString &session : {u"claude:a"_s, u"claude:b"_s, u"claude:a"_s, u"claude:c"_s}) {
+        Notice notice = question();
+        notice.sessionId = session;
+        ids.append(server.board->addNotice(notice).id);
+    }
+    QSignalSpy handled(&*server.board, &Board::noticesHandled);
+    const auto post = [&server](const QJsonObject &body) {
+        return server.send("POST", u"/notices/handled"_s, body).status;
+    };
+    QCOMPARE(post({{"notices"_L1, QJsonArray{ids[1]}}}), 204);
+    QCOMPARE(handled.takeFirst().first().value<QList<qint64>>(), QList<qint64>{ids[1]});
+    // The phone, with a session that was opened there.
+    QCOMPARE(ask(server, "POST", u"/notices/handled"_s, kViewerToken, R"({"session": "claude:a"})")
+                 .status,
+             204);
+    QCOMPARE(handled.takeFirst().first().value<QList<qint64>>(), (QList<qint64>{ids[0], ids[2]}));
+    // What is handled, or gone, changes nothing.
+    QCOMPARE(post({{"notices"_L1, QJsonArray{ids[1], 999}}}), 204);
+    QCOMPARE(post({{"session"_L1, "claude:unknown"_L1}}), 204);
+    QCOMPARE(handled.count(), 0);
+    // Nobody gets them any more, and the newest ID stays.
+    const QJsonObject left = server.get(u"/notices"_s).json;
+    QCOMPARE(left["notices"_L1].toArray().size(), 1);
+    QCOMPARE(left["notices"_L1][0]["id"_L1].toInteger(), ids[3]);
+    QCOMPARE(left["newest"_L1].toInteger(), ids[3]);
+
+    for (const QJsonObject &wrong :
+         {QJsonObject{}, QJsonObject{{"notices"_L1, 1}},
+          QJsonObject{{"notices"_L1, QJsonArray{"one"_L1}}},
+          QJsonObject{{"notices"_L1, QJsonArray{0}}}, QJsonObject{{"session"_L1, 1}},
+          QJsonObject{{"session"_L1, ""_L1}},
+          QJsonObject{{"session"_L1, "claude:c"_L1}, {"notices"_L1, QJsonArray{ids[3]}}}})
+        QCOMPARE(post(wrong), 400);
+    QJsonArray many;
+    for (int id = 1; id <= 201; ++id)
+        many.append(id);
+    QCOMPARE(post({{"notices"_L1, many}}), 400);
+    QCOMPARE(handled.count(), 0);
+}
+
+// docs/protocol.md, "Setting a session aside".
+void ApiTest::setsASessionAside()
+{
+    TestServer server;
+    server.machines.add(viewer(u"phone"_s, kViewerToken));
+    Script s(u"s1"_s);
+    server.board->apply({s.turn(kNoon), s.ask(kNoon + 1s, u"May I?"_s)});
+    const QString path = u"/sessions/claude:s1/aside"_s;
+    const auto session = [&server] { return server.get(u"/sessions/claude:s1"_s).json; };
+    const auto put = [&](const QJsonObject &body) {
+        return ask(server, "PUT", path, kViewerToken, QJsonDocument(body).toJson()).status;
+    };
+    const QString first = session()["wait"_L1].toString();
+    QVERIFY(!first.isEmpty());
+    QCOMPARE(session()["status"_L1]["kind"_L1].toString(), u"needs_you"_s);
+    QCOMPARE(put({{"wait"_L1, first}}), 204);
+    QCOMPARE(session()["status"_L1]["kind"_L1].toString(), u"set_aside"_s);
+    QCOMPARE(session()["state"_L1].toString(), u"needs_input"_s);
+    QCOMPARE(put({{"wait"_L1, QJsonValue::Null}}), 204);
+    QCOMPARE(session()["status"_L1]["kind"_L1].toString(), u"needs_you"_s);
+
+    // It asked something else before my click arrived.
+    server.board->apply({s.tool(kNoon + 2s), s.ask(kNoon + 3s, u"And this?"_s)});
+    const auto late = server.send("PUT", path, {{"wait"_L1, first}});
+    QCOMPARE(late.status, 409);
+    QCOMPARE(late.json["error"_L1].toString(), u"conflict"_s);
+    QCOMPARE(session()["status"_L1]["kind"_L1].toString(), u"needs_you"_s);
+
+    for (const QJsonObject &wrong : {QJsonObject{}, QJsonObject{{"wait"_L1, ""_L1}},
+                                     QJsonObject{{"wait"_L1, 1}}, QJsonObject{{"wait"_L1, true}}})
+        QCOMPARE(put(wrong), 400);
+    QCOMPARE(server.send("PUT", u"/sessions/claude:x/aside"_s, {{"wait"_L1, first}}).status, 404);
+}
+
+// All of it from a phone, whose token may only do a few things.
+void ApiTest::setsALevel()
+{
+    TestServer server;
+    server.machines.add(viewer(u"phone"_s, kViewerToken));
+    Script s(u"s1"_s);
+    server.board->apply({s.turn(kNoon), s.ask(kNoon + 1s, u"May I?"_s)});
+    const QString path = u"/sessions/claude:s1/attention"_s;
+    const auto session = [&server] { return server.get(u"/sessions/claude:s1"_s).json; };
+    const auto put = [&](const QJsonObject &body) {
+        return ask(server, "PUT", path, kViewerToken, QJsonDocument(body).toJson()).status;
+    };
+    const Seen table = ask(server, "GET", u"/attention"_s, kViewerToken, {});
+    QCOMPARE(table.status, 200);
+    const QJsonObject choices = QJsonDocument::fromJson(table.body).object();
+    QCOMPARE(choices["levels"_L1].toArray().size(), 4);
+    QCOMPARE(choices["levels"_L1][0]["id"_L1].toString(), u"priority"_s);
+    QCOMPARE(choices["levels"_L1][2].toObject().keys(),
+             (QStringList{u"about"_s, u"icon"_s, u"id"_s, u"name"_s}));
+    QCOMPARE(choices["levels"_L1][1]["default"_L1].toBool(), true);
+    QCOMPARE(choices["switches"_L1].toArray().size(), 1);
+    QCOMPARE(choices["switches"_L1][0]["id"_L1].toString(), u"ongoing"_s);
+    QCOMPARE(choices["switches"_L1][0]["name"_L1].toString(), u"Ongoing"_s);
+
+    QVERIFY(!session().contains("attention"_L1) && !session().contains("switches"_L1));
+    QCOMPARE(put({{"level"_L1, "muted"_L1}, {"note"_L1, "The vendor"_L1}}), 204);
+    QCOMPARE(session()["attention"_L1].toObject(),
+             (QJsonObject{{"level"_L1, "muted"_L1},
+                          {"note"_L1, "The vendor"_L1},
+                          {"since"_L1, timeToText(server.board.time())},
+                          {"counts"_L1, false},
+                          {"dimmed"_L1, true}}));
+    QCOMPARE(put({{"level"_L1, "on_hold"_L1}}), 204);
+    QCOMPARE(session()["status"_L1]["kind"_L1].toString(), u"set_aside"_s);
+    QCOMPARE(put({{"level"_L1, "normal"_L1}}), 204);
+    QVERIFY(!session().contains("attention"_L1));
+
+    for (const QJsonObject &wrong :
+         {QJsonObject{}, QJsonObject{{"level"_L1, "loud"_L1}}, QJsonObject{{"level"_L1, 1}},
+          QJsonObject{{"level"_L1, "muted"_L1}, {"note"_L1, 1}},
+          QJsonObject{{"level"_L1, "muted"_L1}, {"note"_L1, QString(201, u'x')}},
+          QJsonObject{{"level"_L1, "normal"_L1}, {"note"_L1, "Why"_L1}}})
+        QCOMPARE(put(wrong), 400);
+    QVERIFY(!session().contains("attention"_L1));
+    QCOMPARE(
+        server.send("PUT", u"/sessions/claude:x/attention"_s, {{"level"_L1, "muted"_L1}}).status,
+        404);
+}
+
+void ApiTest::setsSwitches()
+{
+    TestServer server;
+    server.machines.add(viewer(u"phone"_s, kViewerToken));
+    Script s(u"s1"_s);
+    server.board->apply({s.turn(kNoon)});
+    const QString path = u"/sessions/claude:s1/switches"_s;
+    const auto put = [&](const QJsonObject &body) {
+        return ask(server, "PUT", path, kViewerToken, QJsonDocument(body).toJson()).status;
+    };
+    const auto switches = [&server] {
+        return server.get(u"/sessions/claude:s1"_s).json.value("switches"_L1);
+    };
+    QCOMPARE(put({}), 204);
+    QVERIFY(switches().isUndefined());
+    QCOMPARE(put({{"ongoing"_L1, true}}), 204);
+    QCOMPARE(switches(), QJsonValue(QJsonArray{u"ongoing"_s}));
+    QCOMPARE(put({{"ongoing"_L1, false}, {"loud"_L1, true}}), 400); // none of them
+    QCOMPARE(switches(), QJsonValue(QJsonArray{u"ongoing"_s}));
+    QCOMPARE(put({{"ongoing"_L1, false}}), 204);
+    QVERIFY(switches().isUndefined());
+    QCOMPARE(put({{"loud"_L1, true}}), 400);
+    QCOMPARE(put({{"loud"_L1, 1}}), 400);
+    QCOMPARE(ask(server, "PUT", u"/sessions/claude:x/switches"_s, kViewerToken, "{}").status, 404);
+}
+
+// I have tapped it on the phone while the computers were still asking which of them shows it.
+void ApiTest::aHandledNoticeIsNotClaimed()
+{
+    TestServer server;
+    const qint64 id = server.board->addNotice(question()).id;
+    QVERIFY(server.send("POST", claimPath(id), {{"idle_ms"_L1, 0}}).json.contains("wait_ms"_L1));
+    server.board->handleNotices({id});
+    QCOMPARE(server.send("POST", claimPath(id), {{"idle_ms"_L1, 0}}).json,
+             (QJsonObject{{"show"_L1, false}}));
 }
 
 namespace
@@ -2550,9 +2801,12 @@ void ApiTest::tradesMarksWithASecondary()
     QCOMPARE(answer.status, 200);
     const QJsonObject mark{
         {"session"_L1, "claude:s2"_L1}, {"category"_L1, 0}, {"at"_L1, timeToText(kNoon + 1min)}};
-    QCOMPARE(answer.json, (QJsonObject{{"marks"_L1, QJsonArray{mark}}, {"newest"_L1, 2}}));
+    const QJsonArray kinds{"archived"_L1, "category"_L1, "attention"_L1, "switch"_L1};
+    QCOMPARE(answer.json,
+             (QJsonObject{{"marks"_L1, QJsonArray{mark}}, {"newest"_L1, 2}, {"kinds"_L1, kinds}}));
     answer = asSecondary("GET", u"/marks?since=2"_s, {});
-    QCOMPARE(answer.json, (QJsonObject{{"marks"_L1, QJsonArray()}, {"newest"_L1, 2}}));
+    QCOMPARE(answer.json,
+             (QJsonObject{{"marks"_L1, QJsonArray()}, {"newest"_L1, 2}, {"kinds"_L1, kinds}}));
     QCOMPARE(asSecondary("GET", u"/marks?since=x"_s, {}).status, 400);
 
     // A later one counts, in one entry with both kinds; the laptop's are not the desk's to change.
@@ -2583,12 +2837,73 @@ void ApiTest::tradesMarksWithASecondary()
           QJsonValue(QJsonObject{{"session"_L1, "claude:s2"_L1},
                                  {"category"_L1, "Work"_L1},
                                  {"at"_L1, timeToText(kNoon)}}),
-          QJsonValue(QJsonObject{{"archived"_L1, false}, {"at"_L1, timeToText(kNoon)}})}) {
+          QJsonValue(QJsonObject{{"archived"_L1, false}, {"at"_L1, timeToText(kNoon)}}),
+          QJsonValue(QJsonObject{{"session"_L1, "claude:s2"_L1},
+                                 {"attention"_L1, QJsonObject{{"level"_L1, "muted"_L1}}},
+                                 {"at"_L1, timeToText(kNoon)}}),
+          QJsonValue(QJsonObject{{"session"_L1, "claude:s2"_L1},
+                                 {"attention"_L1, QJsonObject{{"since"_L1, timeToText(kNoon)}}},
+                                 {"at"_L1, timeToText(kNoon)}}),
+          QJsonValue(QJsonObject{{"session"_L1, "claude:s2"_L1},
+                                 {"switch"_L1, QJsonObject{{"id"_L1, "ongoing"_L1}}},
+                                 {"at"_L1, timeToText(kNoon)}})}) {
         answer = asSecondary("POST", u"/marks"_s, {{"marks"_L1, QJsonArray{marks.at(0), wrong}}});
         QCOMPARE(answer.status, 400);
     }
     QCOMPARE(asSecondary("POST", u"/marks"_s, {{"marks"_L1, 1}}).status, 400);
     QCOMPARE(asSecondary("GET", u"/marks?since=0"_s, {}).json["newest"_L1].toInteger(), 3);
+}
+
+// An older secondary refuses a kind that it does not know, and with it all the others: so it gets
+// only those that it names, or that there were when none named any.
+void ApiTest::givesASecondaryTheMarksThatItTakes()
+{
+    TestServer server;
+    server.machines.add({u"laptop"_s, TokenHash::of("hrr_laptop"), TokenHash::of("hru_laptop"),
+                         false, TokenHash::of(kSecondaryToken)});
+    Script s(u"s1"_s);
+    server.board->apply({s.turn(kNoon)});
+    const auto asSecondary = [&server](const QByteArray &method, const QString &path,
+                                       const QByteArray &body = {}) {
+        QNetworkRequest request = server.request(path);
+        request.setRawHeader("Authorization", "Bearer " + kSecondaryToken);
+        return server.send(method, request, body);
+    };
+    const QByteArray body =
+        QJsonDocument(
+            QJsonObject{{"marks"_L1,
+                         QJsonArray{QJsonObject{
+                             {"session"_L1, "claude:s1"_L1},
+                             {"at"_L1, timeToText(kNoon + 1min)},
+                             {"archived"_L1, true},
+                             {"attention"_L1, QJsonObject{{"level"_L1, "on_hold"_L1},
+                                                          {"note"_L1, "The vendor"_L1},
+                                                          {"since"_L1, timeToText(kNoon + 1min)}}},
+                             {"switch"_L1,
+                              QJsonObject{{"id"_L1, "of_a_newer_one"_L1}, {"on"_L1, true}}}}}}})
+            .toJson();
+    const auto answer = asSecondary("POST", u"/marks"_s, body);
+    QCOMPARE(answer.status, 200);
+    QCOMPARE(answer.json, (QJsonObject{{"unknown"_L1, QJsonArray()}}));
+    const Session session = server.board->session(s.key());
+    QVERIFY(session.archived && session.switches.isEmpty());
+    QCOMPARE(session.attention->level, u"on_hold"_s);
+    QCOMPARE(session.attention->note, u"The vendor"_s);
+
+    const auto kindsIn = [&](const QString &path) {
+        QStringList kinds;
+        for (const QJsonValue &mark : asSecondary("GET", path).json["marks"_L1].toArray()) {
+            for (const QString &key : mark.toObject().keys()) {
+                if (key != "session"_L1 && key != "at"_L1)
+                    kinds.append(key);
+            }
+        }
+        return kinds;
+    };
+    QCOMPARE(kindsIn(u"/marks"_s), QStringList{u"archived"_s});
+    QCOMPARE(kindsIn(u"/marks?since=0&kinds=switch,of_a_newer_one"_s), QStringList{u"switch"_s});
+    QCOMPARE(kindsIn(u"/marks?kinds=archived,category,attention,switch"_s),
+             (QStringList{u"archived"_s, u"attention"_s, u"switch"_s}));
 }
 
 namespace

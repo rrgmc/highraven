@@ -23,6 +23,7 @@ class ViewCasesTest(private val case: SharedCase) {
         Categories.fromJson(case.input),
         settings,
         checkNotNull(case.input.time("now")),
+        attention = AttentionChoices.fromJson(case.input.obj("attention")),
     )
 
     @Test
@@ -72,6 +73,8 @@ class ViewCasesTest(private val case: SharedCase) {
     companion object {
         @JvmStatic
         @Parameterized.Parameters(name = "{0}")
-        fun cases() = SharedCases.of("view.json", setOf("now", "sessions", "settings"), setOf("categories"))
+        fun cases() = listOf("view.json", "attention/view.json").flatMap {
+            SharedCases.of(it, setOf("now", "sessions", "settings"), setOf("categories", "attention"))
+        }
     }
 }

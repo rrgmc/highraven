@@ -1,9 +1,12 @@
 #pragma once
 
+#include "protocol/Attention.h"
 #include "protocol/SessionFilter.h"
 #include "ui/rows/RowDrawing.h"
+#include "ui/sessions/ValueChip.h"
 #include "ui/style/Card.h"
 
+#include <functional>
 #include <optional>
 
 class QComboBox;
@@ -12,7 +15,6 @@ namespace highraven
 {
 
 class CollectorData;
-class ValueChip;
 enum class GroupLevel;
 
 // The filter of a panel (docs/design.md, "Panel settings"): for each field the values that there
@@ -23,7 +25,8 @@ class FilterForm : public CardForm
     Q_OBJECT
 
 public:
-    // How things go (the state, the status, and when it was last active), and where: the category,
+    // How things go (the state, the status, what I said of it by hand, and when it was last
+    // active), and where: the category,
     // the project, the machine, the account and the agent.
     enum class Part { All, State, Place };
 
@@ -39,6 +42,10 @@ public:
     SessionFilter filter() const;
     // Puts what is chosen here into a filter, and leaves its other fields.
     void writeTo(SessionFilter &filter) const;
+    // Adds the archived sessions to the states, for a session list. They are left out at first. A
+    // SessionFilter knows nothing of them (SessionListSettings).
+    void offerArchived(ValueChip::Choice choice);
+    ValueChip::Choice archived() const;
     bool isEmpty() const; // nothing is chosen here
     void clear();
 
@@ -61,14 +68,19 @@ private:
                std::optional<GroupLevel> only, Part part, QWidget *parent);
     bool has(SessionFilter::Field SessionFilter::*member) const;
     void addAge();
+    void addAttention(const AttentionChoices &choices);
+    // `nameOf` is for a value of the filter that is not among these. Without it, that shows as it
+    // is.
     void addField(const QString &name, const QString &objectName, QList<Value> values,
-                  SessionFilter::Field SessionFilter::*member);
+                  SessionFilter::Field SessionFilter::*member,
+                  const std::function<QString(const QString &)> &nameOf = {});
 
     SessionFilter m_filter; // as it was given
     const std::optional<GroupLevel> m_only;
     const Part m_part;
     QList<Field> m_fields;
     QComboBox *m_age = nullptr;
+    ValueChip *m_archived = nullptr;
 };
 
 } // namespace highraven

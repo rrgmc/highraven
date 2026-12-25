@@ -17,8 +17,8 @@ using Outcome = ForgeAnswer::Outcome;
 using State = ForgeCheck::State;
 
 constexpr auto kPullFragment =
-    "fragment Pull on PullRequest { number url title state isDraft headRefName headRefOid "
-    "isCrossRepository reviewDecision mergeable mergeQueueEntry { position } "
+    "fragment Pull on PullRequest { number url title state mergedAt isDraft headRefName "
+    "headRefOid isCrossRepository reviewDecision mergeable mergeQueueEntry { position } "
     "commits(last: 1) { nodes { commit { statusCheckRollup { ...Rollup } } } } }"_L1;
 
 constexpr auto kRollupFragment =
@@ -195,6 +195,7 @@ ForgePull pullOf(const QJsonObject &json)
     pull.url = cleanUrl(text("url"_L1));
     pull.title = cleanText(text("title"_L1));
     pull.state = text("state"_L1).toLower();
+    pull.mergedAt = timeFromText(text("mergedAt"_L1));
     pull.draft = json.value("isDraft"_L1).toBool();
     pull.headBranch = text("headRefName"_L1);
     pull.headSha = text("headRefOid"_L1).toLower();

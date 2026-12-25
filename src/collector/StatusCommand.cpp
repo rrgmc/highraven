@@ -43,7 +43,7 @@ int printCollectorStatus(const AppPaths &paths)
     for (const auto &value : sessions) {
         const Session session = Session::fromJson(value.toObject());
         working += session.state == SessionState::Working ? 1 : 0;
-        waiting += session.state == SessionState::NeedsInput ? 1 : 0;
+        waiting += session.state == SessionState::NeedsInput && dependsOnMe(session) ? 1 : 0;
     }
     printLine(u"%1 sessions: %2 working, %3 waiting for input"_s.arg(sessions.size())
                   .arg(working)

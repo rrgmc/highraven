@@ -17,6 +17,7 @@ import com.rangelreale.highraven.meaning.PillLooks
 import com.rangelreale.highraven.meaning.ChosenLook
 import com.rangelreale.highraven.meaning.SessionFilter
 import com.rangelreale.highraven.newKey
+import com.rangelreale.highraven.sampleAttention
 import com.rangelreale.highraven.store.CollectorList
 import com.rangelreale.highraven.store.Ended
 import com.rangelreale.highraven.store.LastCopies
@@ -25,6 +26,7 @@ import com.rangelreale.highraven.store.TokenSeal
 import com.rangelreale.highraven.waitFor
 import com.rangelreale.highraven.waitUntil
 import java.io.File
+import java.time.Instant
 import java.time.LocalDate
 import java.util.concurrent.TimeUnit
 import kotlin.time.Duration
@@ -39,11 +41,18 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.take
+import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import mockwebserver3.MockResponse
+import mockwebserver3.SocketEffect
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -78,13 +87,19 @@ class LiveBoardTest {
         closing.forEach { it.close() }
     }
 
-    private fun board(wait: Duration = 20.milliseconds, silence: Duration = 40.seconds) = LiveBoard(
+    private fun board(
+        wait: Duration = 20.milliseconds,
+        silence: Duration = 40.seconds,
+        followAgain: Duration = 15.seconds,
+        paused: StateFlow<Instant?> = MutableStateFlow(null),
+    ) = LiveBoard(
         scope,
         list,
         copies,
         network,
         { mayReach },
-        LiveBoard.Timing(firstWait = wait, lastWait = wait, silence = silence),
+        LiveBoard.Timing(firstWait = wait, lastWait = wait, followAgain = followAgain, silence = silence),
+        pausedSince = paused,
     )
 
     private suspend fun pair(with: FakeCollector = collector, addresses: List<Address> = listOf(with.address)) =
@@ -265,6 +280,10 @@ class LiveBoardTest {
         board.titles("Two")
         board.change(collector.fingerprint, "claude:1", SessionChange.Archive(false))
         for (category in listOf(3L, 0L, null)) board.change(collector.fingerprint, "claude:1", SessionChange.SetCategory(category))
+        for (wait in listOf("e1", null)) board.change(collector.fingerprint, "claude:1", SessionChange.SetAside(wait))
+        val level = sampleAttention.levels[2]
+        for (note in listOf(null, "The vendor", "")) board.change(collector.fingerprint, "claude:1", SessionChange.SetLevel(level, note))
+        for (isOn in listOf(true, false)) board.change(collector.fingerprint, "claude:1", SessionChange.SetSwitch(sampleAttention.switches[0], isOn))
         assertEquals(
             listOf(
                 """archived {"archived":true}""",
@@ -272,6 +291,13 @@ class LiveBoardTest {
                 """category {"category":3}""",
                 """category {"category":0}""",
                 """category {"category":null}""",
+                """aside {"wait":"e1"}""",
+                """aside {"wait":null}""",
+                """attention {"level":"held"}""",
+                """attention {"level":"held","note":"The vendor"}""",
+                """attention {"level":"held","note":""}""",
+                """switches {"endless":true}""",
+                """switches {"endless":false}""",
             ),
             collector.changes.toList(),
         )
@@ -287,15 +313,17 @@ class LiveBoardTest {
         assertEquals(ChangeAnswer.Unknown, change("claude:9"))
         collector.changed = { refusal(500, "store") }
         assertEquals(ChangeAnswer.Refused, change())
+        collector.changed = { refusal(409, "conflict") }
+        assertEquals(ChangeAnswer.Outdated, change())
         // It takes the request, and then the connection breaks.
         collector.changed = {
             mockwebserver3.MockResponse.Builder().onResponseStart(mockwebserver3.SocketEffect.ShutdownConnection).build()
         }
         assertEquals(ChangeAnswer.NoAnswer, change())
-        assertEquals(2, collector.changes.size)
+        assertEquals(3, collector.changes.size)
         // The same ID can be another session on another collector.
         assertEquals(ChangeAnswer.NoAnswer, board.change(fingerprintOf(newKey()), "claude:1", SessionChange.Archive(true)))
-        assertEquals(2, collector.changes.size)
+        assertEquals(3, collector.changes.size)
     }
 
     @Test
@@ -334,6 +362,46 @@ class LiveBoardTest {
         assertNull(board.state.value.data.looks)
     }
 
+    @Test
+    fun theLevelsAndSwitchesAreLoadedAndASessionHasThem() = test {
+        pair()
+        collector.sessions = """{"sessions": [${session(1, "One")}]}"""
+        val board = board()
+        board.setLookedAt(true)
+        val stream = connected(board)
+        assertEquals(sampleAttention, board.state.value.data.attention)
+        stream.event("session", session(1, "One", ""","attention": {"level": "held", "note": "The vendor", "counts": false, "dimmed": false}, "switches": ["endless"]"""))
+        val changed = board.state.waitFor { it.data.sessions.single().attention != null }.data.sessions.single()
+        assertEquals("The vendor" to listOf("endless"), changed.attention?.note to changed.switches)
+        // It cannot say now: what it said before still stands.
+        collector.attentionAnswer = { refusal(500, "store") }
+        collector.sessions = """{"sessions": [${session(1, "Again")}]}"""
+        stream.event("reset")
+        board.titles("Again")
+        assertEquals(sampleAttention, board.state.value.data.attention)
+        // An older one took its place, which has none.
+        collector.attentionAnswer = null
+        collector.attention = null
+        collector.sessions = """{"sessions": [${session(1, "Older")}]}"""
+        stream.event("reset")
+        board.titles("Older")
+        assertTrue(board.state.value.data.attention.isEmpty)
+    }
+
+    @Test
+    fun aRefusedLevelIsAnAnswerAndNothingIsSentWithoutAConnection() = test {
+        pair()
+        val board = board()
+        val change = SessionChange.SetLevel(sampleAttention.levels[2])
+        assertEquals(ChangeAnswer.NoAnswer, board.change(collector.fingerprint, "claude:1", change))
+        assertTrue(collector.changes.isEmpty())
+        board.setLookedAt(true)
+        connected(board)
+        collector.changed = { refusal(400, "malformed") }
+        assertEquals(ChangeAnswer.Refused, board.change(collector.fingerprint, "claude:1", change))
+        assertEquals(1, collector.changes.size)
+    }
+
     /** A change that comes while the list is on its way counts after it. */
     @Test
     fun aChangeDuringTheLoadIsKept() = test {
@@ -365,6 +433,37 @@ class LiveBoardTest {
     }
 
     @Test
+    fun aPauseClosesTheStreamAndAsksNobodyUntilItEnds() = test {
+        pair()
+        collector.sessions = """{"sessions": [${session(1, "One")}]}"""
+        val since = Instant.parse("2026-12-01T12:00:00Z")
+        val paused = MutableStateFlow<Instant?>(null)
+        val board = board(paused = paused)
+        board.setLookedAt(true)
+        connected(board)
+        waitUntil("it follows") { collector.following.size == 1 }
+        paused.value = since
+        val state = board.state.waitFor { it.link == Link.Paused(since) }
+        assertNotNull(state.dataAt)
+        assertEquals("One", state.data.sessions.single().title)
+        waitUntil("it says that it does not follow any more") { collector.following.toList() == listOf("true", "false") }
+
+        // Neither another network nor a look at the app ends it.
+        val before = collector.asked.size
+        network.emit(Unit)
+        board.tryNow()
+        board.setLookedAt(false)
+        board.setLookedAt(true)
+        delay(300.milliseconds)
+        assertEquals(before, collector.asked.size)
+        assertEquals(Link.Paused(since), board.state.value.link)
+
+        paused.value = null
+        connected(board)
+        board.titles("One")
+    }
+
+    @Test
     fun leavingSaysSoClosesTheStreamAndKeepsACopy() = test {
         pair()
         collector.sessions = """{"sessions": [${session(1, "One")}]}"""
@@ -389,6 +488,59 @@ class LiveBoardTest {
     }
 
     @Test
+    fun saysAgainThatItFollowsUntilThereIsAnAnswer() = test {
+        pair()
+        collector.followingAnswers += MockResponse.Builder().onResponseStart(SocketEffect.ShutdownConnection).build()
+        collector.followingAnswers += refusal(503, "stopping")
+        val board = board(followAgain = 20.milliseconds)
+        board.setLookedAt(true)
+        connected(board)
+        waitUntil("it is told a third time") { collector.following.size == 3 }
+        delay(300.milliseconds)
+        assertEquals(listOf("true", "true", "true"), collector.following.toList())
+    }
+
+    @Test
+    fun aRefusalToBeFollowedIsNotAskedAgain() = test {
+        pair()
+        val board = board(followAgain = 20.milliseconds)
+        board.setLookedAt(true)
+        var stream: FakeStream? = null
+        for ((count, status) in listOf(400, 403, 404, 409).withIndex()) {
+            collector.followingAnswers += refusal(status, "no")
+            stream?.end()
+            stream = connected(board)
+            waitUntil("it follows") { collector.following.size == count + 1 }
+            delay(300.milliseconds)
+            assertEquals("after $status", count + 1, collector.following.size)
+        }
+    }
+
+    @Test
+    fun saysItNoMoreOnceTheStreamOrTheLookIsOver() = test {
+        pair()
+        repeat(100) { collector.followingAnswers += refusal(503, "stopping") }
+        val board = board(followAgain = 500.milliseconds)
+        board.setLookedAt(true)
+        val first = connected(board)
+        waitUntil("it follows") { collector.following.isNotEmpty() }
+        first.end()
+        val second = nextStream()
+        val before = collector.following.size
+        delay(800.milliseconds)
+        assertEquals(before, collector.following.size)
+
+        second.event("reset")
+        board.state.waitFor { it.isLive }
+        waitUntil("it follows again") { collector.following.size > before }
+        board.setLookedAt(false)
+        waitUntil("it says that it does not follow any more") { collector.following.last() == "false" }
+        val after = collector.following.size
+        delay(800.milliseconds)
+        assertEquals(after, collector.following.size)
+    }
+
+    @Test
     fun connectsAgainByItselfAndAsksForMissedNotices() = test {
         pair()
         val board = board()
@@ -403,6 +555,20 @@ class LiveBoardTest {
         connected(board)
         board.titles("Two")
         assertEquals(listOf(null, "7"), collector.lastEventIds.toList())
+    }
+
+    @Test
+    fun tellsOfNoticesInTheOrderInWhichTheyCame() = test {
+        pair()
+        val board = board()
+        val news = async(start = CoroutineStart.UNDISPATCHED) { board.notices.take(2).toList() }
+        board.setLookedAt(true)
+        val stream = connected(board)
+        stream.event("notice", """{"id": 7, "kind": "needs_input"}""", id = "7")
+        stream.event("handled", """{"notices": [7]}""")
+        val (first, second) = withTimeout(LIMIT) { news.await() }
+        assertEquals(7L, (first as CollectorNotice).notice.id)
+        assertEquals(HandledNotices(collector.fingerprint, setOf(7)), second)
     }
 
     @Test

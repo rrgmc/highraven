@@ -1,8 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources xmlns:tools="http://schemas.android.com/tools">
     <string name="app_name">High Raven</string>
-    <string name="place_now">Now</string>
-    <string name="place_views">Views</string>
 
     <string name="back">Back</string>
     <string name="cancel">Cancel</string>
@@ -13,12 +11,12 @@
 
     <!-- The board, and what stands between it and the collector -->
     <string name="not_paired_title">Not paired yet</string>
-    <string name="not_paired_now">What waits for you shows here once this device is paired with a collector.</string>
-    <string name="not_paired_views">Your views of the sessions show here once this device is paired with a collector.</string>
+    <string name="not_paired">Your views of the sessions show here once this device is paired with a collector.</string>
     <string name="pair_with">Pair with a collector</string>
     <string name="no_data">Nothing was loaded from this collector yet.</string>
     <string name="data_from">What shows is from %s.</string>
     <string name="link_connecting">Connecting to %s…</string>
+    <string name="link_paused">Paused since %s. No updates and no notifications come until you resume.</string>
     <string name="link_no_answer">%1$s has not answered since %2$s.</string>
     <string name="link_wrong_key">Something else answers where %s was. If it has a new address, scan its code again.</string>
     <string name="link_no_permission">High Raven may not reach your local network, so it cannot ask %s.</string>
@@ -30,20 +28,12 @@
     <string name="link_moved_unnamed">Another collector took the place of %s. Pair with it to go on.</string>
     <string name="link_key_lost">This device cannot read its token for %s any more. Pair again to see its sessions.</string>
     <string name="action_allow">Allow…</string>
+    <string name="action_pause">Pause updates and notifications</string>
+    <string name="action_resume">Resume</string>
     <string name="action_pair">Pair…</string>
     <string name="action_scan">Scan…</string>
 
-    <!-- Now -->
-    <plurals name="depend_on_you">
-        <item quantity="one">%d depends on you</item>
-        <item quantity="other">%d depend on you</item>
-    </plurals>
-    <string name="nothing_depends">Nothing depends on you</string>
-    <string name="nothing_depended">Nothing depended on you at %s. It may be different now.</string>
-    <string name="nothing_runs">No session is open, or all of them are archived.</string>
-    <string name="now_working">Working and waiting: %d</string>
-    <string name="now_to_finish">Left to finish: %d</string>
-    <string name="now_idle">Idle: %d</string>
+    <!-- Of a session -->
     <string name="since">since %1$s · %2$s</string>
     <string name="since_just_now">just now</string>
     <string name="ago_spoken">%s ago</string>
@@ -54,7 +44,6 @@
     <string name="open_details">Open the details</string>
     <string name="open_app">Open in %s</string>
     <string name="open_app_account">Open in %1$s (%2$s)</string>
-    <string name="open_pull">Open #%d</string>
     <string name="open_browser">Open in the browser</string>
     <string name="cannot_open">This device has no app that opens %s</string>
     <string name="after_work_spoken">Beside that: %s</string>
@@ -85,21 +74,44 @@
     <string name="project_spoken">Project: %s</string>
     <string name="machine_spoken">Machine: %s</string>
     <string name="account_spoken">Account: %s</string>
+    <string name="agent_spoken">Agent: %s</string>
     <string name="context_spoken">%s tokens in the context</string>
     <string name="pull_others">+%d</string>
     <plurals name="pull_others_spoken">
         <item quantity="one">and %d more pull request</item>
         <item quantity="other">and %d more pull requests</item>
     </plurals>
+    <string name="branches_more" tools:ignore="PluralsCandidate">+%d more</string>
+    <string name="branches_more_spoken" tools:ignore="PluralsCandidate">and %d more</string>
+    <string name="branches_more_problems" tools:ignore="PluralsCandidate">+%1$d more, %2$d with a problem</string>
+    <string name="branches_more_problems_spoken" tools:ignore="PluralsCandidate">and %1$d more, %2$d with a problem</string>
 
     <!-- What can be changed of a session -->
     <string name="session_menu">Archive or set the category…</string>
     <string name="session_menu_archived">Unarchive or set the category…</string>
     <string name="archive">Archive</string>
-    <string name="archive_text">It leaves Now and the views. Something new in the session brings it back.</string>
+    <string name="archive_text">It leaves the views. Something new in the session brings it back.</string>
     <string name="unarchive">Unarchive</string>
     <string name="undo">Undo</string>
     <string name="session_archived">This session is archived.</string>
+    <string name="set_aside">Set aside</string>
+    <string name="set_aside_text">For later: it no longer counts as one that needs you, until it asks something new.</string>
+    <string name="take_back">Take back</string>
+    <string name="take_back_text">It counts again as one that needs you.</string>
+    <string name="attention_choose">Attention…</string>
+    <string name="attention_title">Attention</string>
+    <string name="attention_scope">How much this session may disturb you. Nothing is sent to its agent.</string>
+    <string name="attention_note">Note…</string>
+    <string name="attention_note_text">One line on why, which shows in the session\'s row.</string>
+    <string name="attention_note_title">Note</string>
+    <string name="attention_note_hint">Such as: waits for the design team</string>
+    <string name="attention_note_length" tools:ignore="PluralsCandidate">%1$d of %2$d characters</string>
+    <string name="attention_note_clear">Clear the note</string>
+    <string name="attention_note_save">Save</string>
+    <string name="attention_no_level">Its level has ended, and only a level has a note.</string>
+    <string name="attention_spoken">Attention: %s</string>
+    <string name="attention_note_spoken">Note: %s</string>
+    <string name="marked_spoken">Marked as %s</string>
     <string name="category_choose">Category…</string>
     <string name="category_title">Category of this session</string>
     <string name="category_scope">For this session alone. A project\'s default is chosen on a computer.</string>
@@ -107,14 +119,28 @@
     <string name="category_default_is">%1$s: %2$s</string>
     <string name="archiving">Archiving…</string>
     <string name="unarchiving">Unarchiving…</string>
+    <string name="setting_aside">Setting aside…</string>
+    <string name="taking_back">Taking back…</string>
     <string name="setting_category">Setting the category…</string>
+    <string name="setting_level">Setting the level…</string>
+    <string name="setting_note">Changing the note…</string>
+    <string name="setting_switch">Marking the session…</string>
+    <string name="clearing_switch">Removing the mark…</string>
     <string name="archived_done">Archived: %s</string>
     <string name="unarchived_done">Unarchived: %s</string>
+    <string name="aside_done">Set aside: %s</string>
+    <string name="taken_back_done">Taken back: %s</string>
+    <string name="level_done">%1$s: %2$s</string>
+    <string name="note_done">Note saved: %s</string>
+    <string name="note_removed_done">Note removed: %s</string>
+    <string name="switch_on_done">Marked as %1$s: %2$s</string>
+    <string name="switch_off_done">No longer marked as %1$s: %2$s</string>
     <string name="category_done">Category %1$s: %2$s</string>
     <string name="category_none_done">No category: %s</string>
     <string name="category_default_done">The project\'s category: %s</string>
     <string name="change_not_connected">Nothing can be changed while %s is not connected.</string>
     <string name="change_no_answer">%s did not answer, so the change may not have been made.</string>
+    <string name="change_outdated">It waits for something else by now: %s</string>
     <string name="change_refused">%s did not take the change.</string>
     <string name="change_unknown">%s does not know this session any more.</string>
     <string name="change_unknown_category">%s does not know this session or this category any more.</string>
@@ -142,11 +168,13 @@
     <string name="pill_too_old">%s takes no pills from a phone yet. Update High Raven on that computer.</string>
 
     <!-- Views -->
+    <string name="view_now">Now</string>
     <string name="view_by_project">By project</string>
     <string name="view_unknown">This view is of a kind that this version does not know. It is kept as it is.</string>
     <string name="view_empty">No sessions</string>
-    <string name="view_empty_filter">The filter and the switches of this view let no session through.</string>
+    <string name="view_empty_filter">The filter of this view lets no session through.</string>
     <string name="view_empty_text">They show here as soon as an agent starts one.</string>
+    <string name="pause_not_kept">This could not be stored on this device. It lasts until the app ends.</string>
     <string name="view_not_kept">The change to your views could not be stored on this device. It lasts until the app ends.</string>
     <string name="view_change_filter">Change the filter…</string>
     <string name="view_no_archived">The archived sessions are not loaded yet.</string>
@@ -201,7 +229,7 @@
 
     <!-- The form of a view. Its words are those of the desktop -->
     <string name="form_sessions">Filter and groups</string>
-    <string name="form_state">State</string>
+    <string name="form_state">Agent and work</string>
     <string name="form_place">Project and machine</string>
     <string name="form_filtered">Filters by something here</string>
     <string name="form_filter_hint">Tap a value to show only its sessions. Tap it again to leave them out.</string>
@@ -219,19 +247,7 @@
     <string name="form_order">Sort by</string>
     <string name="form_direction">Direction</string>
     <string name="form_needs_input_first">Needs input first</string>
-    <string name="form_state_as">State as</string>
-    <string name="form_status_as">Status as</string>
-    <string name="form_as_in_app">As in the whole app (%s)</string>
-    <string name="form_as_label">Label</string>
-    <string name="form_as_circle">Coloured circle</string>
-    <string name="form_as_square">Coloured square</string>
-    <string name="form_tasks">Show the progress of sessions</string>
-    <string name="form_summaries">Show summaries</string>
-    <string name="form_repositories">Show repositories and branches</string>
-    <string name="form_pulls">Show pull requests and checks</string>
-    <string name="form_context">Show the context size</string>
-    <string name="form_times">Show the last activity</string>
-    <string name="form_archived">Show archived sessions</string>
+    <string name="form_archived">Archived</string>
     <string name="form_choose">Choose another</string>
     <plurals name="form_shows">
         <item quantity="one">This shows %d session</item>
@@ -245,8 +261,10 @@
     <string name="choice_any_next">Show only these</string>
     <string name="choice_only_next">Leave these out</string>
     <string name="choice_not_next">Filter by it no more</string>
-    <string name="field_state">State</string>
-    <string name="field_status">Status</string>
+    <string name="field_state">Agent state</string>
+    <string name="field_status">Work status</string>
+    <string name="field_attention">Attention</string>
+    <string name="field_switches">Marked as</string>
     <string name="field_category">Category</string>
     <string name="field_project">Project</string>
     <string name="field_machine">Machine</string>
@@ -256,7 +274,7 @@
     <string name="no_machine">No machine</string>
     <string name="no_account">No account</string>
     <string name="no_agent">No agent</string>
-    <string name="order_status">Status</string>
+    <string name="order_status">Work status</string>
     <string name="order_finish">Finishes soonest</string>
     <string name="order_last_activity">Last activity</string>
     <string name="order_start">Start</string>
@@ -348,8 +366,6 @@
     <string name="search_clear">Clear the search</string>
     <string name="search_nothing">No session has “%s”</string>
     <string name="search_nothing_views">Searched in the sessions that this view shows.</string>
-    <string name="search_nothing_now">Searched in the sessions of Now. The merged and ended ones are in Views.</string>
-    <string name="search_nothing_depends">None that depends on you has “%s”</string>
 
     <!-- The details of a session -->
     <string name="session">Session</string>
@@ -365,6 +381,9 @@
     <string name="ask_waits">Waits for an answer</string>
     <string name="ask_may_wait">May wait for you</string>
     <string name="ask_meanwhile">Asks you</string>
+    <string name="ask_aside">Set aside for later</string>
+    <string name="ask_aside_text">It counts again when it asks something new.</string>
+    <string name="ask_left_out">Its level leaves it out, so it does not count as one that needs you.</string>
     <string name="ask_error">Its turn failed</string>
     <string name="ask_can_wait">This can wait: its work goes on meanwhile.</string>
     <string name="ask_answer_there">Answer it where the session runs.</string>
@@ -395,6 +414,8 @@
     <string name="progress_reported_now">Reported just now.</string>
     <string name="progress_guess">The percentage is its own guess.</string>
     <string name="progress_outdated">It was asked something else since.</string>
+    <string name="progress_next_in">The next report is due in %s.</string>
+    <string name="progress_next_due">The next report is due.</string>
     <string name="summary">Summary</string>
     <string name="summary_on_request">on request</string>
     <string name="summary_outdated">older than your last prompt</string>
@@ -411,6 +432,7 @@
     <string name="review_changes">changes requested</string>
     <string name="review_required">review required</string>
     <string name="pull_conflict">conflict</string>
+    <string name="pull_checks_failing">checks failing</string>
     <string name="pull_queue">queue %d</string>
     <string name="tag_name">Tag %s</string>
     <string name="tag_no_checks">no checks yet</string>
@@ -470,7 +492,7 @@
 
     <!-- The paired collectors -->
     <string name="collectors">Collectors</string>
-    <string name="collectors_text">The one that is chosen shows on Now and in Views.</string>
+    <string name="collectors_text">The one that is chosen shows in your views.</string>
     <string name="collectors_pair">Pair with another…</string>
     <string name="collector_needs_pairing">Has to be paired again</string>
     <string name="remove">Remove…</string>
@@ -548,17 +570,13 @@
 
     <!-- The notifications, and the service for them. The first six are in the system's settings too -->
     <string name="channel_waits">Waits for you</string>
-    <string name="channel_waits_about">A session asks something, has an error, or may be stuck.</string>
+    <string name="channel_waits_about">A session asks something, has an error, may be stuck, or finished a turn that you wait for.</string>
     <string name="channel_pulls">Pull requests</string>
     <string name="channel_pulls_about">A pull request of a session is blocked, ready to merge or merged.</string>
-    <string name="channel_count">Number on the icon</string>
-    <string name="channel_count_about">The connection in the background, while sessions need input that have no notification of their own. The number on the app’s icon counts them too. Without a sound.</string>
-    <plurals name="service_need_input">
-        <item quantity="one">%d session needs input</item>
-        <item quantity="other">%d sessions need input</item>
-    </plurals>
+    <string name="channel_lost">Connection lost</string>
+    <string name="channel_lost_about">Your collector has not answered for a while, or High Raven had to stop listening. Without a sound.</string>
     <string name="channel_service">Connection in the background</string>
-    <string name="channel_service_about">Shows that High Raven listens while it is closed. Without a sound.</string>
+    <string name="channel_service_about">The lasting “Connected” notification, while High Raven listens in the background. You can turn it off: everything else still comes.</string>
     <string name="notice_hidden">News of a session</string>
     <string name="service_starting">Starting…</string>
     <string name="service_connecting">Connecting to %s…</string>
@@ -566,7 +584,9 @@
     <string name="service_away">%1$s has not answered since %2$s</string>
     <string name="service_no_permission">High Raven may not reach your local network, so it cannot ask %s</string>
     <string name="service_needs_pairing">%s does not know this device any more. Open High Raven and pair again.</string>
-    <string name="service_turn_off">Turn off</string>
+    <string name="service_settings">Notification settings</string>
+    <string name="silence_title">Not connected to %s</string>
+    <string name="silence_text">No answer since %s. No notifications come until it answers again.</string>
     <string name="service_stopped_title">Not listening for notifications</string>
     <string name="service_refused">Android did not let High Raven start in the background. Open it to start it again.</string>
 
@@ -584,21 +604,109 @@
     <string name="notices_text">Your collector decides what is worth a notification. High Raven shows it while it is open.</string>
     <string name="notices_background">Also while it is closed</string>
     <string name="notices_background_text">High Raven then keeps a connection to your collector at all times, also after a restart of this device. Android shows a lasting notification while it does. It costs some battery, and how much has not been measured over a whole night yet.</string>
-    <string name="notices_background_number">The app’s icon then counts the sessions that need input, where your launcher shows a number. Some show only a dot, or want the number turned on in the system’s settings.</string>
-    <string name="notices_background_limits">Some devices end it to save battery. The lasting notification is gone then, and nothing comes until you open High Raven. If that happens, set its battery use to unrestricted in the settings.</string>
+    <string name="notices_warn">Tell me when it is not connected</string>
+    <plurals name="notices_warn_after">
+        <item quantity="one">After %d minute</item>
+        <item quantity="other">After %d minutes</item>
+    </plurals>
+    <string name="notices_warn_never">Never</string>
+    <string name="notices_paused">Paused, until you resume on the first page.</string>
+    <string name="notices_hide_text">Swipe the “Connected” notification away, and it stays away until High Raven starts again. To hide it for good, turn off its category in the system’s settings. The notifications of your sessions still come.</string>
+    <string name="notices_hide">Hide “Connected”…</string>
+    <string name="notices_background_number">The app’s icon counts the notifications of the sessions that wait for you, where your launcher shows a number. Some show only a dot, or want the number turned on in the system’s settings.</string>
+    <string name="notices_background_limits">Some devices end it to save battery, without a word. Nothing comes then until you open High Raven. If that happens, set its battery use to unrestricted in the settings.</string>
     <string name="notices_background_away">Away from home it needs a way to your collector, such as a private network. If you use ntfy for the same notifications, turn one of the two off.</string>
     <string name="notices_not_running">It is not running now.</string>
     <string name="notices_system">Sound and lock screen…</string>
     <string name="notices_battery">Battery and permissions…</string>
 
-    <!-- The state and the status in the lists -->
-    <string name="symbols">State and status</string>
-    <string name="symbols_about">As labels or as coloured symbols in the lists</string>
-    <string name="symbols_text">In the lists of Views, a coloured circle or square can take the place of a label such as Working or PR blocked. Some have the same colour. The details of a session always have the words.</string>
-    <string name="symbols_state">Show a session’s state as a coloured circle</string>
-    <string name="symbols_status">Show a session’s status as a coloured square</string>
-    <string name="symbols_views">A view can have its own choice, under View in its filter and groups.</string>
-    <string name="symbols_not_kept">The change could not be stored on this device. It lasts until the app ends.</string>
+    <!-- Session layouts, with the words of the desktop -->
+    <string name="layouts">Session layouts</string>
+    <string name="layouts_about">How the sessions look in the lists</string>
+    <string name="layouts_text">A layout says which parts of a session show in a list, and how. Several views can share one, and a change shows in all of them. Each view chooses its layout under View in its filter and groups.</string>
+    <string name="layouts_own">My layouts</string>
+    <string name="layouts_none">None yet. Add one, or duplicate a built-in one.</string>
+    <string name="layouts_built_in">Built in</string>
+    <string name="layouts_not_kept">The change to your layouts could not be stored on this device. It lasts until the app ends.</string>
+    <string name="layout">Layout</string>
+    <string name="layout_title">Session layout</string>
+    <string name="layout_choose">Session layout…</string>
+    <string name="layout_edit">Edit layouts…</string>
+    <string name="layout_default_is">Default (%s)</string>
+    <string name="layout_default">Default layout</string>
+    <string name="layout_default_hint">Views that have chosen none follow it, as new ones do.</string>
+    <string name="layout_is_default">Default</string>
+    <string name="layout_for_full">Everything</string>
+    <string name="layout_for_compact">As many sessions as fit</string>
+    <string name="layout_for_calm">What matters now</string>
+    <string name="layout_for_pull_requests">How the branches stand</string>
+    <string name="layout_unused">No view uses this layout.</string>
+    <plurals name="layout_used">
+        <item quantity="one">%d view uses this layout.</item>
+        <item quantity="other">%d views use this layout.</item>
+    </plurals>
+    <string name="layout_more">More for %s</string>
+    <string name="layout_add">Add a layout…</string>
+    <string name="layout_add_title">Add a layout</string>
+    <string name="layout_new">New layout</string>
+    <string name="layout_rename_title">Rename the layout</string>
+    <string name="layout_rename_action">Rename</string>
+    <plurals name="layout_delete_text">
+        <item quantity="one">%1$d view uses this layout, and follows the default then: %2$s.</item>
+        <item quantity="other">%1$d views use this layout, and follow the default then: %2$s.</item>
+    </plurals>
+    <string name="layout_delete_default">It is the default layout. %s takes its place.</string>
+    <string name="layout_built_in_text">This layout is built in. To change it, duplicate it.</string>
+    <string name="layout_preview">Preview, with invented sessions</string>
+    <string name="layout_always">The title, a question and the reason of a failure always show. The details of a session have everything.</string>
+    <string name="layout_rows">Title and rows</string>
+    <string name="layout_label">Label</string>
+    <string name="layout_circle">Coloured circle</string>
+    <string name="layout_square">Coloured square</string>
+    <string name="layout_hidden">Hidden</string>
+    <string name="layout_space">Space between the rows</string>
+    <string name="layout_small">Small</string>
+    <string name="layout_medium">Medium</string>
+    <string name="layout_large">Large</string>
+    <string name="layout_highlight">Highlight the last active one</string>
+    <string name="layout_highlight_hint">The last active session of each group. A list sorted by last activity never shows it.</string>
+    <string name="layout_highlight_fades">Fade the highlight after 15 seconds</string>
+    <string name="layout_highlight_fades_hint">It comes back with the next activity.</string>
+    <string name="layout_stripes">Shade every other row</string>
+    <string name="layout_pills">Pills and numbers</string>
+    <string name="layout_always_shown">Always</string>
+    <string name="layout_when_different">When the sessions differ</string>
+    <string name="layout_as_icon">As an icon</string>
+    <string name="layout_context">Context size</string>
+    <string name="layout_number">Number</string>
+    <string name="layout_from_80">Number, only from 80%</string>
+    <string name="layout_last_activity">Show the last activity</string>
+    <string name="layout_work">Work and branches</string>
+    <string name="layout_progress">Progress</string>
+    <string name="layout_bar">Bar and step</string>
+    <string name="layout_count">Only the count</string>
+    <string name="layout_summary">Show the summary</string>
+    <string name="layout_branches">Branches</string>
+    <string name="layout_one_line">One line</string>
+    <string name="layout_at_most">At most %d</string>
+    <string name="layout_at_most_hint">Those with a problem come first. The last line says how many more there are.</string>
+    <string name="layout_pulls">Pull requests</string>
+    <string name="layout_all">All</string>
+    <string name="layout_problems">Only with a problem</string>
+    <string name="layout_problem_hint">A problem is a conflict, a request for changes, or a failed check.</string>
+    <string name="layout_checks">Checks</string>
+    <string name="layout_unless_passed">Unless all passed</string>
+
+    <!-- Opening a session through the notification of Claude's own app -->
+    <string name="agent_notices">Claude’s accounts</string>
+    <string name="agent_notices_on">Opens Claude’s notification, which can change the account</string>
+    <string name="agent_notices_off">Opens a link, which cannot change the account</string>
+    <string name="agent_notices_why">The Claude app shows the sessions of one account at a time. When you open a session of another account, it says that the session is not available, and you have to change the account there.</string>
+    <string name="agent_notices_switch">Open Claude’s notification</string>
+    <string name="agent_notices_text">When Claude shows a notification of the session, High Raven opens that in place of the link, and Claude offers to change the account. Without one it opens the link.</string>
+    <string name="agent_notices_access">You turn this on and off in Android’s settings, as notification access. Android gives that only for the notifications of all apps. High Raven uses Claude’s alone, only while it is open, and stores and sends nothing of them.</string>
+    <string name="agent_notices_restricted">Android may refuse it, as this app does not come from a store. Then open the app’s settings, and choose “Allow restricted settings” in the menu at the top.</string>
+    <string name="agent_notices_app">The app’s settings…</string>
 
     <!-- Newer versions of the app -->
     <string name="updates">Updates</string>

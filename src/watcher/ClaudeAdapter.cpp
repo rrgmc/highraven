@@ -1,8 +1,10 @@
 #include "watcher/ClaudeAdapter.h"
 
 #include "watcher/ClaudeHooks.h"
+#include "watcher/ClaudeProgram.h"
 #include "watcher/ClaudeTools.h"
 #include "watcher/ClaudeTranscript.h"
+#include "watcher/ClaudeUsage.h"
 #include "watcher/HandOver.h"
 #include "watcher/Text.h"
 
@@ -89,10 +91,28 @@ QString cleanPath(const QJsonValue &path)
     return text.isEmpty() ? text : QDir::cleanPath(QDir::fromNativeSeparators(text));
 }
 
-// How a prompt of the agent's own begins: the work that its last turn left in the background ended,
-// and it goes on by itself (docs/claude-code.md, "Work in the background"). Not checked on a real
-// session yet (docs/milestones.md, M20 step 1): a tag that it turns out to use is added here.
-constexpr QLatin1StringView kOwnPromptTags[] = {"<task-notification>"_L1};
+// How a prompt that I did not write begins: the work that the last turn left in the background
+// ended, or the desktop app tells of CI. docs/claude-code.md, "Prompts that nobody typed", says
+// where each was seen, and which others no text tells from mine.
+constexpr QLatin1StringView kOwnPromptTags[] = {"<task-notification>"_L1, "<ci-monitor-event>"_L1};
+
+// What another session or agent wrote has one of these tags, with attributes, right behind this
+// line. Only both together count: a prompt of mine can quote such a tag.
+constexpr QLatin1StringView kPeerPreamble = "Another Claude session sent a message:"_L1;
+constexpr QLatin1StringView kPeerTags[] = {"<agent-message"_L1, "<cross-session-message"_L1};
+
+bool isPeerMessage(QStringView text)
+{
+    if (!text.startsWith(kPeerPreamble))
+        return false;
+    const QStringView message = text.sliced(kPeerPreamble.size()).trimmed();
+    return std::ranges::any_of(kPeerTags, [message](QLatin1StringView tag) {
+        if (!message.startsWith(tag) || message.size() == tag.size())
+            return false;
+        const QChar next = message.at(tag.size()); // or it is the beginning of a longer name
+        return next == u'>' || next.isSpace();
+    });
+}
 
 // Whether `Stop` lists the subagents that run in `background_tasks`, as its documentation says, so
 // that their count can correct the collector's (docs/protocol.md, "Background"). Not seen on a real
@@ -236,6 +256,15 @@ public:
         return qEnvironmentVariable("CLAUDE_CODE_SESSION_ID").trimmed();
     }
     bool takesSkill() const override { return true; }
+    bool saysUsage() const override { return true; }
+    std::optional<ChildCommand> usageCommand(const UsageCall &call, QString *error) const override
+    {
+        return claudeUsageCommand(call, error);
+    }
+    UsageAnswer usageIn(const QByteArray &output, Time now) const override
+    {
+        return claudeUsageIn(output, now);
+    }
 };
 
 } // namespace
@@ -249,7 +278,8 @@ const Agent &claudeAgent()
 bool isClaudesOwnPrompt(const QString &prompt)
 {
     const QStringView text = QStringView(prompt).trimmed();
-    return std::ranges::any_of(kOwnPromptTags,
+    return isPeerMessage(text) ||
+           std::ranges::any_of(kOwnPromptTags,
                                [text](QLatin1StringView tag) { return text.startsWith(tag); });
 }
 
@@ -347,6 +377,7 @@ std::optional<AgentEvent> readClaudeEvent(const HandOver &handOver)
             event.forReport = true;
         }
         read.isOwnPrompt = isClaudesOwnPrompt(read.prompt);
+        event.isOwnPrompt = read.isOwnPrompt;
         if (read.isOwnPrompt)
             read.prompt.clear(); // not mine: no title, and nothing for a summary
         if (event.title.isEmpty() && !read.isForReport && !read.isOwnPrompt) {

@@ -11,7 +11,8 @@ SQLite, in the collector's data folder. Times are stored so that they sort as te
 | `machines` | the paired machines and [viewers](protocol.md#a-viewers-token): which of the two it is, its name, the hashes of a machine's [two tokens](protocol.md#tokens) or of a viewer's one, whether it is the collector's own, when paired, last heard from and removed. A removed one keeps its row, so that it can be told so. Also whether its collector asks to be, or may be, [a secondary](protocol.md#a-secondarys-token), with the hash of that token and of the last one taken back, and the name and fingerprint that its collector [named](protocol.md#what-the-old-primary-prepares) |
 | `primary_machines` | on a secondary, its primary's machines as [it gave them](protocol.md#what-the-old-primary-prepares) last: names, the hashes of their tokens, which may be secondaries, and their collectors |
 | `events` | the log: each event as it came, with its ID, session and time |
-| `sessions` | what the log does not say: archived, the category set by hand, and the **base**, which is what the session's deleted events had made of it. Also [the marks](protocol.md#marks) made by hand, each with its time: the archive by hand apart from `archived`, which the clocks change too, and when the category was given; the number of their last change, for `GET /marks`; and, on a secondary, which of them the primary has not taken yet, which a secondary made the primary forgets. Whether an event of the session came with the token of another computer than the collector's own, as a secondary [never sends or takes](one-app.md#a-secondary-for-other-computers) the marks of those. And its owner, the machine [that it belongs to](protocol.md#whose-a-session-is) |
+| `sessions` | what the log does not say: archived, the category set by hand, and the **base**, which is what the session's deleted events had made of it. Also [the marks](protocol.md#marks) made by hand, each with its time: the archive by hand apart from `archived`, which the clocks change too, and when the category was given; the number of their last change, for `GET /marks`; and, on a secondary, which of them the primary has not taken yet, which a secondary made the primary forgets. Whether an event of the session came with the token of another computer than the collector's own, as a secondary [never sends or takes](one-app.md#a-secondary-for-other-computers) the marks of those. Its owner, the machine [that it belongs to](protocol.md#whose-a-session-is). And what it waited for when it was [set aside](#set-aside) |
+| `session_attention` | what I said of a session by hand (migration 18): [its level](#attention), and each switch, in a row of its own: the value, the note, since when it counts, when I last changed it, and, of a level, what the session waited for when I set it and how far it had come. As [marks](protocol.md#marks) (migration 19), also the number of the row's last change, and on a secondary whether the primary has not taken it yet |
 | `categories`, `project_categories` | my labels, and the projects' defaults |
 | `account_names` | my name for each account, by its ID |
 | `notices` | what was notified; IDs never used again. Also whether [phones get it](#phones-only-when-away): yes, not decided yet, or held back |
@@ -44,6 +45,7 @@ The sessions are kept in memory. A start goes through the log once: 4.3 s for 18
 - A tick applies them: every tenth of the stuck limit, between 1 and 30 s, and at least every quarter of the notification delay and of the minute after work. For a silent tool there is a timer of its own, so that it shows in time and nothing ticks faster without one.
 - In `config.json` they are `rules`: `stuck`, `background_stuck`, `subagent_quiet`, `silent_tool`, `ci_wait`, `pr_after_work`, `stale`, `archive_ended`, `archive_idle` and `keep_events`, each a text such as `"20s"`, `"2h"` or `"35d"`.
 - Any event newer than a session's last one brings it back from the archive; a late one does not. Bringing it back by hand restarts its clock, so the next tick does not archive it again.
+- **Archive and stale leave out a session that is [kept on the board](#attention).** It still goes stale when it was at work and went silent. When I end the level myself, the clocks of the archive start again. When the archive was mine, a level does not bring the session back. When it was the clocks', a level that comes [from the other collector](protocol.md#a-level-as-a-mark) does, if it was set before they were due.
 - **A session that ended without a prompt counts as archived** at once, and leaves the feed: an agent opened and closed again, such as a new session in the Claude Desktop app that was left before anything was typed. This is worked out, not stored, so a prompt that comes late brings it back. Its history keeps its start and end, and bringing it back by hand shows it, with the clock of an ended session.
 - Sessions are never deleted.
 
@@ -70,6 +72,91 @@ My own labels, such as "client work" or "side projects". Claude never sees them.
 - Names are unique whatever their case, of at most 64 characters. They have a colour and an order.
 - **They are managed at the collector:** on the page **Categories** of its settings, in the menu of the app's icon on its computer, and with `highraven-collector categories` where there is no screen. The UI only gives them to sessions and projects, from any computer. On a secondary the page shows the primary's, and changes nothing.
 
+## Set aside
+
+A session that needs me can be [set aside](protocol.md#setting-a-session-aside), from a computer or a phone. It then no longer depends on me, until it asks something new.
+
+- **What is stored** is the ID of what it waited for, with the session (`aside_wait`, migration 17). The session is set aside for as long as it waits for just that. So nothing has to be cleared when it goes on, and it stays set aside after a restart.
+- **It leaves** the count of the tray, the number on the Dock icon and on a phone's, [the key to the next session](design.md#the-next-session-that-needs-you), and the panels that list only what needs me.
+- **It handles the session's notices** until then, [on every device](#handled-on-one-device), and one that was still to come does not. Taking the session back notifies nothing. Its next question does.
+- **It has no end time.** It ends when the session asks something new or goes on, or when I take it back.
+- **The archive is apart from it:** a session that comes back from the archive with the same question is still set aside.
+- **The [hours](#hours-and-the-digest) and the [working time](#working-time) do not know of it:** the session still waited on me.
+- **A [secondary](one-app.md#what-is-copied) does not copy it** from its primary, nor sends it there. It is no [mark](protocol.md#marks).
+
+## Attention
+
+I can say [how much a session may disturb me](protocol.md#attention): it has a level, and switches beside it. **One table says what each of them does** (`AttentionTable`, in `src/collector/AttentionTable.cpp`). No other code asks for a level by its ID, so a new one with these effects is a row there:
+
+| | Priority | Normal | On Hold | Muted |
+|---|---|---|---|---|
+| Notices of a question (`needs_input`, `may_need_input`) | always | as set | as set | silent |
+| of a failed turn (`error`) | always | as set | as set | silent |
+| of a silence (`stuck`) | always | as set | silent | silent |
+| of trouble (`pr_blocked`, `ci_failed`, `not_landed`) | as set | as set | silent | silent |
+| of good news (`ready_to_merge`, `pr_merged`, `all_merged`) | as set | as set | as set | silent |
+| of [a finished turn](#a-finished-turn) (`turn_finished`) | always | never | silent | silent |
+| What counts | all | all | only a new question or error | nothing |
+| What it waits for already | counts | counts | is set aside | does not count |
+| Dimmed | no | no | no | yes |
+| Kept on the board | no | no | yes | yes |
+| Ends | once it told of a finished turn | never | at my next prompt | at my next prompt |
+
+- **"As set"** is what [the settings](#notifications) say. "Always" also tells of a kind that is off there. It changes neither [which computer shows it](#the-computer-in-use) nor [when phones get it](#phones-only-when-away). A kind in no group goes as set. `turn_finished` has no setting, so as set it is never told.
+- **A switch** is a row of what it adds: keeping the session on the board, and making "Merged" news. There is one, [Ongoing](#ongoing).
+- **On Hold and Muted end at my next prompt:** `my_prompt_at` of the session is after the time when I set the level. This is worked out and not stored, so a prompt that comes late ends it too, and one from before that comes late does not. [The agent's own prompt](protocol.md#fields-by-type), an answer to a question and a permission do not end it.
+- **The computers' clocks can differ.** When the session's computer is ahead, its last prompt can seem to come after the moment when I set the level. The level then counts from that prompt on, and `since` says that time. When it is behind, a prompt from the first minutes can seem to come before the level, which then ends at the next one.
+- **When I set a level,** what it silences is [handled on every device](#handled-on-one-device). So are the notices of what the session waits for already, when the level leaves that out. A change of the note alone handles nothing.
+- **When a level ends or changes,** nothing from before notifies. What is still open counts again at once.
+- **What On Hold sets aside** has the status `set_aside`, so an app that knows no levels shows it rightly too. **Take Back** makes it count again, and the level stays. What I [set aside](#set-aside) myself stays so when the level ends.
+- **The archive is apart from it:** archiving by hand works as ever, and the level is still there when the session comes back.
+- **A level that this version does not have,** such as one from [a newer collector](protocol.md#which-kinds-of-marks-a-collector-takes), is kept in the database, and counts as Normal.
+- **The [hours](#hours-and-the-digest) and the [working time](#working-time) do not know of it.**
+- **A primary and its secondary have the same:** the level, its note and the switches are [marks](protocol.md#a-level-as-a-mark), and the later change by hand counts. That a level ended is no mark, as each collector works it out.
+
+### A finished turn
+
+The level **Priority** (`priority`) is for a session that I wait for. It tells once that the session's turn finished, with a notice of the kind `turn_finished`, and then the session is Normal again.
+
+**A turn has finished** when nothing goes on after it: the session is `ready`, or it ended. It counts when I did not know of it yet as I set the level, and when it stays so for the same 15 seconds as [a wait](#notifications).
+
+| What happens | Does the turn count as finished? |
+|---|---|
+| It was running when I set the level | yes, once it finishes. This is the usual case |
+| The session was `ready` when I set the level | no: its next turn counts. Its end alone does not, as nothing was left to finish |
+| It leaves work in the background, or waits on CI | once that is over. That includes work that [went quiet](protocol.md#background), and a wait on CI that reached its limit |
+| It asks me something | no: that is a question, with a notice of its own. The turn counts that finishes after my answer |
+| It fails | no: that is an error, with a notice of its own. The turn counts that finishes after that |
+| The session ends while it works, asks or has failed | yes |
+| I break it off | no, nor does what it left in the background: I was there. The level stays for my next prompt |
+| It only gave a summary or the progress (`for_report`) | no. A turn that finished just before is still told, once the report is over |
+| The agent goes on by itself (`own`) within the 15 seconds | not yet: the turn that it goes on with counts. A later one comes after the notice |
+| A new process takes the session over, as after a crash | no |
+
+- **Whether I knew of it** goes by `known_until` of [the level](protocol.md#a-level-as-a-mark): how far the session had come when I set it, by the clock of the session's computer. So a clock that is ahead or behind changes nothing. A turn whose end reached the collector only after I set the level is told, as the board still showed the session at work.
+- **That the level ended is stored** with the notice, as [what was told](#storage) of any wait: the time when that turn finished. The level is over when that time is after `known_until`. So a restart within the 15 seconds loses nothing and repeats nothing, and a late event does not bring the level back.
+- **My own prompt ends it too** when it comes after a turn that finished, held for the 15 seconds and was not told. That is the case when the events of a computer that was offline come all at once. I have seen that turn, so nobody tells of it.
+- **So does bringing the session back from the archive** after its turn finished, as I have seen it then.
+- **A session that is archived or stale** is not told of, as for any wait. Its level stays.
+- **A primary and its secondary** each tell by themselves, and the notice has the same ID of the wait on both. So a computer that follows the one and then the other shows it once. [The end is no mark](protocol.md#a-level-as-a-mark). When the level reaches the other collector only after the turn finished, that one still tells while the session rests, as of an open question. When the session has gone on, is stale or archived by then, it tells nothing. The level is over on both.
+- **It changes no order and no count.** A finished turn asks nothing of me.
+
+### Ongoing
+
+The switch `ongoing` says that the session's work has no end, as when it coordinates a project. It stands beside any level, and only I turn it off.
+
+- **The session is kept on the board,** as with On Hold.
+- **"Merged" is news, not its last word.** The session reads "Merged" until my next prompt after the merge. Then it reads what it would without that merge, which is "Idle" or "Ended" when there is nothing else. Another merge is news again. Without the switch "Merged" stays.
+- **My prompt** is `my_prompt_at` of the session, so neither [the agent's own prompt](protocol.md#fields-by-type) counts nor one for a report.
+- **A merge is old when one of these is true:**
+  - My last prompt came after the poll that [found the merge](protocol.md#when-it-was-merged). The board showed it by then.
+  - My last prompt came more than 20 minutes after the merge itself. This is for a merge that was found late, such as an old pull request that the session only named.
+  - The time of the merge is not known.
+- **Otherwise it shows,** also when I prompted between the merge and the poll that found it. The 20 minutes cover the longest pause between two polls, which is 15 minutes, and clocks that differ: the time of the merge is the forge's, and that of the prompt is of the session's computer. So such a merge can show once more than it needs to, rather than never.
+- **A computer whose clock is ahead** can date a prompt after a poll that it came before. Then that merge does not show.
+- **It changes no notification and no count.** `pr_merged` and `all_merged` are told as for any other session, also of a merge that does not show.
+- **Turned on for a session that reads "Merged",** it counts at once: the session reads "Idle" if I prompted it since the merge. Turned off, it reads "Merged" as before.
+
 ## Accounts
 
 A watcher sends [an ID for the account](watcher.md#accounts) of a session, and the collector alone has the names, so one change shows on every dashboard.
@@ -78,6 +165,16 @@ A watcher sends [an ID for the account](watcher.md#accounts) of a session, and t
 - **Two IDs can have one name.** They are then one in pills, groups and filters, as for an agent whose ID differs on each machine.
 - **Which accounts there are** comes from the sessions, so one shows with its first session. A name stays when the sessions go.
 - **A label from a watcher of 0.3 or older** is shown until the session has an ID with a name.
+
+## Account usage
+
+The collector keeps [the readings](protocol.md#account-usage) that the watchers send, in a table `usage_readings`: the newest one of each account from each machine.
+
+- **One account on several machines is one entry.** The newest reading with limits counts while it is at most 30 minutes old. Otherwise the newest of all does, also one with a trouble. So a computer that cannot ask does not hide what another one just read.
+- **The ID says that it is the same account** for Claude alone. For Codex and Antigravity it [differs on each machine](watcher.md#accounts), so there each machine has an entry of its own. Entries with one name are not made into one: two accounts can have the same name.
+- **It goes** 7 days after it was taken, and with its machine when that is removed.
+- **No history:** only the newest reading is kept, and no notice comes of it.
+- **A secondary** gets the readings of its own computer, and of [others that report to it](one-app.md#a-secondary-for-other-computers), from their watchers. Nothing is copied from the primary.
 
 ## Activity
 
@@ -120,12 +217,13 @@ It comes from the same replay as the feed, so late events correct it, and nothin
 
 **The collector alone decides,** and everything else shows what it is given, so nothing notifies twice for one wait.
 
-- **What notifies:** needs input, and what became of the session's pull requests: `pr_blocked`, `ready_to_merge` and `all_merged`. Errors, possibly stuck, `ci_failed`, `pr_merged` and `not_landed` can be turned on. A session that finishes its turn never does by that alone.
+- **What notifies:** needs input, and what became of the session's pull requests: `pr_blocked`, `ready_to_merge` and `all_merged`. Errors, possibly stuck, `ci_failed`, `pr_merged` and `not_landed` can be turned on. A session that finishes its turn does so only with the level [Priority](#a-finished-turn), as `turn_finished`, for which there is no setting.
 - **When:** a wait starts with the event that put the session in its state, by that event's time, and ends with the first newer event that moves it out. It notifies once, when it is older than 15 seconds (a setting) and still there, so a prompt answered at once never does. Coming back starts a new wait.
 - **A guess** ([a wait that the agent did not announce](protocol.md#guessed-waits)) is a kind of its own, `may_need_input`, and notifies only once it is older than 3 minutes. It is on as long as needs input is, and can be turned off alone. When the agent then does say that it waits, that is a new wait, and notifies as one.
 - Possibly stuck notifies once per spell.
 - **Those of [the status](protocol.md#status)** (`pr_blocked`, `ready_to_merge`, `all_merged`, `not_landed`) notify when it has held for the same 15 seconds, so a session that goes on at once says nothing. While the session is at work, and for the minute after it stopped, a trouble is only [beside the status](protocol.md#at-work-and-a-second-status), so it waits by itself: it tells about 75 seconds after the stop, once, and nothing when the session mended it meanwhile, since my acting would cross the session's work (M20). `not_landed` takes 30 minutes, as work often rests before its pull request. Each is told once per session for what it is about: the pull request, its head commit and the reason, or all the merged ones together. Only a change that was seen counts: within 30 minutes of the session's last event, or of the poll before. A failed check is left to `ci_failed` where that is on.
 - **Never:** archived and stale sessions, and those known only from a summary.
+- **[Its level](#attention)** can silence a kind for one session, or tell of it although it is off. What was silenced counts as notified.
 - **A restart repeats nothing:** what notified is stored with the session. A kind that is turned on, or that an upgrade adds, counts what is already waiting as notified. So does bringing a session back from the archive by hand.
 - A notice is also an entry of the activity feed and of the session's history, with its kind and its question. The Notifications panel shows these entries alone, for as long as the log is kept.
 - Set in `config.json`: `"notify": {"needs_input": true, "may_need_input": true, "may_need_input_after": "3m", "error": false, "stuck": false, "ci_failed": false, "pr_merged": false, "pr_blocked": true, "ready_to_merge": true, "all_merged": true, "not_landed": false, "after": "15s", "computers": "in_use", "phones": "always", "away_after": "5m"}`, which shows the defaults.
@@ -177,6 +275,34 @@ What it cannot see:
 
 It needs `"computers": "in_use"`, the default, as there are no claims without it. With `"all"`, `away` is refused, at the start and by [the API](protocol.md#settings), and the message says why. The settings window offers it only with **the computer I use**.
 
+### Handled on one device
+
+When I act on a notification at one computer or phone, the others take theirs away. The notice is then **handled**, which the collector stores for good and [tells every device](protocol.md#handling-a-notice).
+
+| Handles a notice | Does not |
+|---|---|
+| a click or a tap on it | High Raven is open, or its window is in front |
+| closing it, wiping it away or clearing it | the system takes its banner away after some seconds |
+| [setting its session aside](#set-aside) | |
+| [setting a level](#attention) that silences it | |
+| opening its session from High Raven: its details, its page or its terminal | the session shows in a list, or is selected there |
+
+*Why only these:* an open window does not say that somebody looks. Who has gone for a glass of water still gets the notice on the phone.
+
+- **It changes nothing of the session.** It still needs me, on the board and in every count. Only the answer changes that, or [setting it aside](#set-aside), and [closes the notification](design.md#notifications) in any case.
+- **A click, a tap or an opened session handles every notice of that session** until then. Closing a notification handles that one alone.
+- **The next wait of the session notifies again.**
+- **Nobody gets a handled notice any more:** not a device that connects later, not a phone for which it was [not decided yet](#phones-only-when-away), not ntfy, and no computer that still [asks whether to show it](#the-computer-in-use). It stays in the feed and in the session's history.
+- **A device says it once.** When the collector does not answer, the other devices keep their notifications.
+
+What it does not reach:
+
+- **ntfy's own notifications** stay as they are, and closing one tells the collector nothing. A tap that opens the app counts.
+- **An iPhone or iPad whose app is closed** takes its notifications away [once the app is open again](mobile.md#ios-only-while-the-app-is-open).
+- **Devices that follow another collector.** A [secondary](one-app.md#what-is-copied) does not copy it from its primary.
+- **A clear in the notification centre of Windows,** of which [Windows tells nothing](platforms.md#windows). A click there counts.
+- **Notices from before the update** that brought this are not found by their session.
+
 ### ntfy
 
 For the phone. Off until an address is set, and meant for a server of my own on the home network: with a public one, titles and projects leave it.
@@ -196,10 +322,12 @@ Each session's repositories show their pull request and its checks. Sessions rep
 ### What is polled
 
 - For each repository of a session that is not archived, and for an hour after it ends: its pull request, linked or looked up by branch, and with none, the checks of its head commit.
+- **A session that is [kept on the board](#attention)** goes on after that hour, while a pull request of it is open: only those that are open, every 15 min. Its merge can be what I wait for.
 - **Every 60 s** while a check is queued or running, while it is in a merge queue, for the first two minutes of a head commit without checks, since they take a while to show, and while a session waits on it or the forge has not said yet whether it can be merged; **every 5 min** otherwise. A new head commit is looked up at once. A merged or closed one is polled once more, then left.
 - **When a session stops,** its open pull requests are asked about at the next tick, so that a push that mended a trouble is seen within [the minute after work](protocol.md#at-work-and-a-second-status) (M20).
 - A branch without an open pull request is looked up again every 5 min, so one made later, or after the last was merged, is found.
 - A merged or closed one is polled again when a session begins to wait on it.
+- **When it was merged** comes with the other fields, so it costs no request. A merged one that was stored without it gets no poll for that alone. Most were already polled once more and left, and [stay without a time](protocol.md#when-it-was-merged).
 - The default branch is read once a day. A pull request found on it is ignored: it is a fork's. On any other branch a fork's counts only when its head is the very commit of the session.
 - **A [secondary](one-app.md#when-it-works-and-when-it-is-quiet) asks only while somebody follows it** ([`PUT /following`](protocol.md#following)), or every token would be used twice at home. Quiet, it asks nothing, not even whether a token works, and shows what it knew. When the first one follows, it asks at once. A primary always asks.
 - The poller ticks every 15 s on its own, off the main tick, with at most one query per token. Each query runs on a thread of its own, for at most 60 s, and stopping the collector drops it.
@@ -256,7 +384,7 @@ What was known before stays on the screen meanwhile. Token trouble is in [`GET /
 
 ### GitHub
 
-One GraphQL query per token per tick, with up to 20 items as aliases and the values as variables: per pull request `state`, `isDraft`, `title`, `headRefName`, `headRefOid`, `reviewDecision`, `mergeable`, `mergeQueueEntry { position }` and the head commit's `statusCheckRollup` with its `contexts`. Of more than 100 checks it reads the first 100, and counts and judges the rest by the `state` and `totalCount` that GitHub gives for all. A `NOT_FOUND` or `FORBIDDEN` on an alias is "no access" for that item alone. Enterprise servers answer at `https://<host>/api/graphql`.
+One GraphQL query per token per tick, with up to 20 items as aliases and the values as variables: per pull request `state`, `mergedAt`, `isDraft`, `title`, `headRefName`, `headRefOid`, `reviewDecision`, `mergeable`, `mergeQueueEntry { position }` and the head commit's `statusCheckRollup` with its `contexts`. Of more than 100 checks it reads the first 100, and counts and judges the rest by the `state` and `totalCount` that GitHub gives for all. A `NOT_FOUND` or `FORBIDDEN` on an alias is "no access" for that item alone. Enterprise servers answer at `https://<host>/api/graphql`.
 
 ### GitLab
 
@@ -264,6 +392,7 @@ REST, at most 5 items and 40 requests per call, with the project's path as one e
 
 - `merge_requests/:iid`, then its pipeline's jobs. A fork's pipeline is under its own project.
 - `merge_requests?source_branch=…` for the lookup by branch, `pipelines?sha=…` for a commit without one. A 404 from `repository/commits/:sha` is "not pushed".
+- When it was merged is its `merged_at`.
 - Review and mergeability come from `detailed_merge_status` and `has_conflicts`.
 - A failed job with `allow_failure` counts as passed. Manual jobs count as skipped.
 
@@ -280,7 +409,7 @@ Both forges give the same summary:
 
 - `ci_failed`: once per session and head commit, as soon as one check fails, required or not. Not for a commit on the default branch, which is everybody's, unless it is a [tag](#tags) that the session pushed.
 - `pr_merged`: once per session and pull request. `all_merged` waits for the last of them, and for the session to stop.
-- Neither for an archived or a stale session.
+- Neither for an archived or a stale session, nor for one whose [level](#attention) silences them.
 - Seeing something for the first time never notifies, nor does comparing with a poll over 30 minutes old, so a start makes no burst.
 - **A secondary that nobody followed** ([quiet](#what-is-polled)) is a collector that was off: a change of what it last polled under 30 minutes before is told when it asks again, once, and one after a longer spell is not. A pull request that it never saw tells nothing, whenever it changed. The notices of [the status](#notifications) go by their own rule, which looks at the session's last event as well.
 

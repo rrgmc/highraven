@@ -1,5 +1,6 @@
 package com.rangelreale.highraven.meaning
 
+import com.rangelreale.highraven.notices.NoticeText
 import java.time.Duration
 import java.time.Instant
 import java.time.ZoneOffset
@@ -106,6 +107,13 @@ class FeedTest {
     }
 
     /** The plan itself never leaves its computer. */
+    @Test
+    fun aFinishedTurnThatWasNotified() {
+        val told = Activity.fromJson(json("""{"cursor": "1", "session": "claude:1", "kind": "notice", "detail": "turn_finished"}"""))
+        assertEquals("Notified: turn finished", Texts.activity(told))
+        assertEquals("Turn finished", NoticeText.state("turn_finished"))
+    }
+
     @Test
     fun aPlanIsSaidToWait() {
         assertEquals("Plan to approve", Activity(kind = ActivityKind.Notice, reason = "plan").longText)

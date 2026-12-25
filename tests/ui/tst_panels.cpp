@@ -86,7 +86,7 @@ private slots:
             QVERIFY(!type->name().isEmpty());
             QVERIFY(!type->icon().isNull());
         }
-        QCOMPARE(ids, (QStringList{"sessions", "activity", "notifications", "hours"}));
+        QCOMPARE(ids, (QStringList{"sessions", "activity", "notifications", "hours", "usage"}));
     }
 
     // Each setting of the card Time, and two Hours panels side by side that count the same day

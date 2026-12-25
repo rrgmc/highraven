@@ -1,0 +1,1 @@
+- **Open in High Raven** is now called **Open in the Built-in Browser**.

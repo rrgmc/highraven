@@ -46,12 +46,14 @@ private:
     HttpResponse route(const HttpRequest &request, const Access &access);
     HttpResponse addEvents(const HttpRequest &request, const Access &access);
     HttpResponse noticeRoute(const HttpRequest &request, const Access &access);
+    HttpResponse handleNotices(const HttpRequest &request);
     HttpResponse openStream(const HttpRequest &request, const Access &access);
     HttpResponse follow(const HttpRequest &request, const Access &access);
     HttpResponse sessionRoute(const HttpRequest &request);
     HttpResponse categoryRoute(const HttpRequest &request);
     HttpResponse accountRoute(const HttpRequest &request);
     HttpResponse looksRoute(const HttpRequest &request);
+    HttpResponse usageRoute(const HttpRequest &request, const Access &access);
     HttpResponse projectRoute(const HttpRequest &request);
     HttpResponse machineRoute(const HttpRequest &request, const Access &access);
     HttpResponse successorRoute(const HttpRequest &request);

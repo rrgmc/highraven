@@ -51,8 +51,9 @@ import Testing
                 { $0.needsInputFirst.toggle() }, { $0.reversed.toggle() }, { $0.tasks.toggle() },
                 { $0.summaries.toggle() }, { $0.repositories.toggle() }, { $0.pulls.toggle() },
                 { $0.context.toggle() }, { $0.times.toggle() }, { $0.archived.toggle() },
+                { $0.archivedChoice = .only },
                 { $0.symbols.state = true }, { $0.symbols.state = false }, { $0.symbols.status = true },
-                { $0.symbols.status = false },
+                { $0.symbols.status = false }, { $0.layout = "calm" },
             ]
         for stored in [
             #"{"title_below": true, "dashboard_filter": false, "size": [1]}"#,
@@ -67,11 +68,27 @@ import Testing
                 let read = SessionListSettings(json: settings)
                 #expect(read.json == wanted.json, "\(number)")
                 #expect((read.filter, read.group, read.order) == (wanted.filter, wanted.group, wanted.order))
-                #expect(read.symbols == wanted.symbols && read.archived == wanted.archived)
+                #expect(read.symbols == wanted.symbols && read.layout == wanted.layout)
+                #expect(read.archivedChoice == wanted.archivedChoice)
                 for key in ["title_below", "dashboard_filter", "size"] { #expect(settings[key] == stored[key]) }
                 #expect(settings.object("filter")["mood"] == stored.object("filter")["mood"])
             }
         }
+    }
+
+    /// As the desktop writes it, so that an older version shows them with the others.
+    @Test func onlyTheArchivedOnesIsAKeyBesideTheirs() {
+        let both = SessionListSettings(json: json(#"{"archived": true, "archived_only": true, "size": 3}"#))
+        #expect(both.archivedChoice == .only && both.json["archived_only"] == .bool(true))
+        for choice in [Choice.any, .only, .not] {
+            let written = changed(both) { $0.archivedChoice = choice }.json
+            #expect(written["archived"] == .bool(choice != .not) && written["size"] == .integer(3))
+            #expect(written["archived_only"] == (choice == .only ? .bool(true) : nil))
+            #expect(SessionListSettings(json: written).archivedChoice == choice)
+        }
+        let alone = SessionListSettings(json: json(#"{"archived_only": true}"#))
+        #expect(alone.archivedChoice == .not && alone.json["archived_only"] == nil, "alone it says nothing")
+        #expect(SessionListSettings().archivedChoice == .not)
     }
 
     /// Folding a group must not take from the view what a newer version put there.
@@ -120,6 +137,19 @@ import Testing
         let other = changed(settings) { $0.symbols = SymbolChoice(status: true) }.json
         #expect(other["state_as_circle"] == nil)
         #expect(SessionListSettings(json: other).symbols == SymbolChoice(status: true))
+    }
+
+    @Test func aViewNamesItsLayoutOnlyWhenItHasOne() {
+        func read(_ stored: String) -> SessionListSettings { SessionListSettings(json: json(stored)) }
+        #expect(read("{}").layout.isEmpty && read("{}").json["layout"] == nil)
+        let calm = read(#"{"layout": "calm"}"#)
+        #expect(calm.layout == "calm" && changed(calm) { $0.tasks = false }.json["layout"] == .text("calm"))
+        #expect(changed(calm) { $0.layout = "full" }.json["layout"] == .text("full"))
+        #expect(changed(calm) { $0.layout = "" }.json["layout"] == nil)
+        // Of a newer version, until another one is chosen.
+        let newer = read(#"{"layout": {"of": 2}}"#)
+        #expect(newer.layout.isEmpty && newer.json["layout"] == .object(["of": .integer(2)]))
+        #expect(changed(newer) { $0.layout = "calm" }.json["layout"] == .text("calm"))
     }
 
     @Test func theSwitchForTheEndedOnesIsInTheFilterNow() {

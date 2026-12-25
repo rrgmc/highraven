@@ -1,0 +1,2 @@
+- manual: with the new skill in a real session of Claude Code, whether `/highraven-progress every 10 minutes` writes the lines `ETA` and `Every`, and leaves them out when it does not know them or was only asked once.
+- manual: on a real phone, whether the time left goes down while the list is open.

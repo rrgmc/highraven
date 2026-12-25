@@ -39,11 +39,15 @@ private slots:
     void initTestCase()
     {
         QApplication::setStyle(new AppStyle);
+        SessionLayoutSet layouts;
+        const QString quiet = layouts.add("Quiet", {.summary = false});
+        live.data().layouts().change(layouts);
         const QList<QJsonObject> settings{
             {},
             {{"group", QJsonArray{"category", "state"}}},
             {{"group", QJsonArray()}, {"order", "last_activity"}},
-            {{"group", QJsonArray{"state"}}, {"summaries", false}},
+            {{"group", QJsonArray{"state"}}, {"layout", quiet}},
+            {{"group", QJsonArray{"project"}}, {"layout", "compact"}},
             {{"group", QJsonArray{"machine", "account", "project"}}},
         };
         for (int i = 0; i < kPanels; ++i) {
@@ -112,14 +116,14 @@ private slots:
 
         const QModelIndex top = view->indexAt(QPoint(5, 5));
         const QModelIndex low = view->indexAt(QPoint(5, view->viewport()->height() - 5));
-        const auto ringOf = [view](const QModelIndex &index) {
+        const auto dotOf = [view](const QModelIndex &index) {
             return QRect(view->visualRect(index).center(), QSize(4, 4));
         };
-        const qint64 rings = time([&] {
+        const qint64 fades = time([&] {
             for (int i = 0; i < steps; ++i)
-                view->viewport()->repaint(QRegion(ringOf(top)) + ringOf(low));
+                view->viewport()->repaint(QRegion(dotOf(top)) + dotOf(low));
         });
-        qInfo("one step of the rings of two sessions: %.1f ms", double(rings) / steps);
+        qInfo("one step of the fading dots of two sessions: %.1f ms", double(fades) / steps);
 
         const qint64 resize = time([&] {
             for (int i = 0; i < steps; ++i) {

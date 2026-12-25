@@ -549,7 +549,8 @@ void NoticesTest::readsItsSettings()
     QVERIFY(defaults);
     QVERIFY(defaults->isOn(u"needs_input"));
     QVERIFY(defaults->computers == NoticeRules::Computers::InUse);
-    for (const QString &kind : {u"error"_s, u"stuck"_s, u"ci_failed"_s, u"pr_merged"_s, u"x"_s})
+    for (const QString &kind :
+         {u"error"_s, u"stuck"_s, u"ci_failed"_s, u"pr_merged"_s, u"x"_s, u"turn_finished"_s})
         QVERIFY2(!defaults->isOn(kind), qPrintable(kind));
     const auto rules = NoticeRules::fromJson(
         QJsonObject{{"needs_input"_L1, false}, {"ci_failed"_L1, true}, {"after"_L1, u"90s"_s}},
@@ -636,6 +637,8 @@ void NoticesTest::writesTheSimpleStyle()
     QCOMPARE(noticeBody(notice), u"example/shop, laptop"_s);
     notice.kind = u"may_need_input"_s;
     QCOMPARE(noticeTitle(notice), u"May need input: Fix the tray icon"_s);
+    notice.kind = u"turn_finished"_s;
+    QCOMPARE(noticeTitle(notice), u"Turn finished: Fix the tray icon"_s);
     notice.project.clear();
     QCOMPARE(noticeBody(notice), u"laptop"_s);
     notice.kind = u"from_the_future"_s;

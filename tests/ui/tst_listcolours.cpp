@@ -1,4 +1,4 @@
-// The backgrounds of the rows of the session list, and the rings of what is at work.
+// The backgrounds of the rows of the session list, and the dots of what is at work.
 #include "SessionPanelFixture.h"
 #include "ui/rows/BusyMotion.h"
 #include "ui/rows/RowDelegate.h"
@@ -6,6 +6,9 @@
 
 #include <QJsonArray>
 #include <QScopeGuard>
+
+#include <functional>
+#include <utility>
 
 using namespace highraven;
 using namespace highraven::testing;
@@ -19,6 +22,7 @@ private slots:
     {
         // "First" asked 5 minutes ago, after all that "Second" did.
         start({{"order", "title"}});
+        useLook(live->data(), {.highlightFades = false, .stripes = false}); // they have a fill too
         QVERIFY(drawn("First").fill.isValid());
         QVERIFY(!drawn("Second").fill.isValid());
         QVERIFY(!drawn("Third").fill.isValid()); // alone in its group
@@ -32,30 +36,51 @@ private slots:
         QVERIFY(drawn("Second").fill.isValid());
         QVERIFY(!drawn("First").fill.isValid() && !drawn("Third").fill.isValid());
 
-        panel->setSettings({{"order", "title"}, {"highlight_latest", false}});
+        panel->setSettings({{"order", "title"}});
+        useLook(live->data(), {.highlightsLatest = false, .stripes = false});
         QVERIFY(!drawn("Second").fill.isValid());
-        QCOMPARE(panel->settings().value("highlight_latest"), QJsonValue(false));
+        useLook(live->data(), {.highlightFades = false, .stripes = false});
+        QVERIFY(drawn("Second").fill.isValid());
         // Where it is the first one anyway.
         panel->setSettings({{"order", toText(SessionOrder::LastActivity)}});
         QVERIFY(!drawn("Second").fill.isValid());
     }
 
+    // It goes by the time of the last event, so none of this waits for the whole delay.
+    void theHighlightFades()
+    {
+        const auto again = qScopeGuard([] { busymotion::setOn(true); });
+        busymotion::setOn(true);
+        start({{"order", "title"}});
+        useLook(live->data(), {.stripes = false});
+        QVERIFY(!drawn("First").fill.isValid()); // the last active one, 5 minutes ago
+
+        // What the last painting of the list by itself showed.
+        bool wasShown = true;
+        OnPaint onPaint([&] { wasShown = drawn("Second").fill.isValid(); });
+        list()->viewport()->installEventFilter(&onPaint);
+        live->board().apply({two->turnEnd(currentTime() - std::chrono::seconds(14))});
+        QTRY_COMPARE(session(*two).state, SessionState::Ready); // so no dot has it painted
+        QTRY_VERIFY(!drawn("Second").fill.isValid());
+        QTRY_VERIFY(!wasShown);
+
+        live->board().apply({two->turn(currentTime())});
+        QTRY_VERIFY(drawn("Second").fill.isValid());
+        QVERIFY(!drawn("First").fill.isValid());
+    }
+
     void stripes()
     {
-        const QJsonObject plain{
-            {"order", "title"}, {"group", QJsonArray()}, {"highlight_latest", false}};
-        start(plain);
+        start({{"order", "title"}, {"group", QJsonArray()}});
+        useLook(live->data(), {.highlightsLatest = false, .stripes = false});
         for (const char *title : {"First", "Second", "Third"})
             QVERIFY(!drawn(title).fill.isValid());
-        QJsonObject striped = plain;
-        striped.insert("stripes", true);
-        panel->setSettings(striped);
+        useLook(live->data(), {.highlightsLatest = false});
         QVERIFY(!drawn("First").fill.isValid());
         QVERIFY(drawn("Second").fill.isValid());
         QVERIFY(!drawn("Third").fill.isValid());
         // Each group starts again.
-        striped.remove("group");
-        panel->setSettings(striped);
+        panel->setSettings({{"order", "title"}});
         QVERIFY(drawn("Second").fill.isValid());
         QVERIFY(!drawn("Third").fill.isValid());
     }
@@ -92,29 +117,29 @@ private slots:
         QCOMPARE(drawn("example/shop").edge, shop); // as before
     }
 
-    // A session has a ring only while it works.
-    void rings()
+    // A session has a fading dot only while it works.
+    void fadingDots()
     {
         start();
-        QVERIFY(hasRing(drawn("Second")));
-        QVERIFY(!hasRing(drawn("First"))); // asks
-        QVERIFY(!hasRing(drawn("Second"), "Build"));
+        QVERIFY(hasFading(drawn("Second")));
+        QVERIFY(!hasFading(drawn("First"))); // asks
+        QVERIFY(!hasFading(drawn("Second"), "Build"));
         Session works = session(*two);
         works.tasks = {{"Build", Task::Status::InProgress, live->now()}};
         works.tasksAt = live->now();
         live->data().put(works);
-        QTRY_VERIFY(hasRing(drawn("Second"), "Build"));
+        QTRY_VERIFY(hasFading(drawn("Second"), "Build"));
 
         live->board().apply({two->turnEnd(live->now())});
-        QTRY_VERIFY(!hasRing(drawn("Second")));
+        QTRY_VERIFY(!hasFading(drawn("Second")));
     }
 
-    // The timer runs only while a ring is painted, and never for who wants less motion.
-    void turnsOnlyWhereItShows()
+    // The timer runs only while such a dot is painted, and never for who wants less motion.
+    void fadesOnlyWhereItShows()
     {
         const auto again = qScopeGuard([] { busymotion::setOn(true); });
         busymotion::setOn(false);
-        QCOMPARE(busymotion::turn(), 0.0);
+        QCOMPARE(busymotion::strength(), 1.0);
         busymotion::setOn(true);
         start();
         int paintings = 0;
@@ -122,6 +147,8 @@ private slots:
         list()->viewport()->installEventFilter(&counter);
         paintings = 0;
         QTRY_VERIFY(paintings >= 3); // nothing else changes
+        QTRY_VERIFY(busymotion::strength() < 0.5);
+        QTRY_VERIFY(busymotion::strength() > 0.9);
         busymotion::setOn(false);
         handleEventsFor(std::chrono::milliseconds(200)); // what was under way
         paintings = 0;
@@ -129,7 +156,7 @@ private slots:
     }
 
     // Two places far apart are painted without the rows between them.
-    void paintsOnlyWhatTurns()
+    void paintsOnlyWhatFades()
     {
         start();
         QCOMPARE(list()->model()->rowCount(), 5);
@@ -150,6 +177,21 @@ private slots:
     }
 
 private:
+    class OnPaint : public QObject
+    {
+    public:
+        explicit OnPaint(std::function<void()> then) : m_then(std::move(then)) {}
+        bool eventFilter(QObject *, QEvent *event) override
+        {
+            if (event->type() == QEvent::Paint)
+                m_then();
+            return false;
+        }
+
+    private:
+        std::function<void()> m_then;
+    };
+
     class PaintCounter : public QObject
     {
     public:
@@ -170,7 +212,7 @@ private:
         return delegate->arrange(indexOf(list(), title), 900, 900, delegate->styleOf(*list()));
     }
     // One whose tool tip has the text.
-    static bool hasRing(const RowDrawing &drawing, const QString &text = {})
+    static bool hasFading(const RowDrawing &drawing, const QString &text = {})
     {
         return std::ranges::any_of(drawing.parts, [&text](const RowPart &part) {
             return (part.kind == RowPart::Kind::Busy || part.isBusy) && part.toolTip.contains(text);

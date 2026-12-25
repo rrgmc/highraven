@@ -7,6 +7,7 @@ namespace
 {
 
 constexpr char kStopError[] = "error";
+constexpr char kStopCancelled[] = "cancelled";
 
 bool isAnyOf(const std::optional<SessionState> &state, auto... candidates)
 {
@@ -112,6 +113,12 @@ bool asksMeanwhile(const Event &event)
 {
     return event.type == EventType::TurnEnd && event.needs && event.needs->canWait &&
            event.stopReason != QLatin1String(kStopError);
+}
+
+bool isBrokenOff(const Event &event)
+{
+    return event.type == EventType::TurnEnd && event.subagentId.isEmpty() &&
+           event.stopReason == QLatin1String(kStopCancelled);
 }
 
 std::optional<SessionState> stateAfter(const Event &event, const Situation &before)

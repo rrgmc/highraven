@@ -75,6 +75,7 @@ protected:
 private:
     void addGeneral();
     void addSummaries();
+    void addUsage();
     void addCollector(const AppPaths &paths);
     void showCollector();
     void showRoleChange();
@@ -99,6 +100,10 @@ private:
     QSpinBox *m_heartbeat = nullptr;
     QCheckBox *m_automatic = nullptr;
     QSpinBox *m_interval = nullptr;
+    QCheckBox *m_automaticProgress = nullptr;
+    QSpinBox *m_progressInterval = nullptr;
+    QCheckBox *m_readUsage = nullptr;
+    QSpinBox *m_usageInterval = nullptr;
     QLineEdit *m_model = nullptr;
     QLineEdit *m_claude = nullptr;
     QSpinBox *m_prompts = nullptr;

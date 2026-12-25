@@ -54,6 +54,13 @@ void addField(QStringList &parts, const SessionFilter::Field &field, NameOf name
         parts << tr("not %1").arg(nameOf(value));
 }
 
+// "on_hold" as "On hold": better than nothing for one that the list does not have.
+QString asWords(QString id)
+{
+    id.replace(u'_', u' ');
+    return id.left(1).toUpper() + id.mid(1);
+}
+
 } // namespace
 
 QString state(SessionState state)
@@ -97,6 +104,8 @@ QString status(SessionStatus::Kind kind)
         return tr("Draft or no checks");
     case Kind::NotLanded:
         return tr("Not landed");
+    case Kind::SetAside:
+        return tr("Set aside");
     case Kind::Merged:
         return tr("Merged");
     case Kind::Waiting:
@@ -219,7 +228,7 @@ QString timeLeft(int seconds)
 {
     if (seconds < kMinute)
         return tr("<1 min");
-    return tr("~%1 min").arg((seconds + kMinute - 1) / kMinute);
+    return u'~' + duration(seconds + kMinute - 1);
 }
 
 QDate dayOf(Time time)
@@ -237,6 +246,79 @@ QString moment(Time time, Time now)
     if (!isSet(time) || dayOf(time) == dayOf(now))
         return clock(time);
     return u"%1 %2"_s.arg(words().toString(dayOf(time), u"d MMM"_s), clock(time));
+}
+
+QString momentAhead(Time time, Time now)
+{
+    if (dayOf(time) == dayOf(now))
+        return clock(time);
+    // Seven days ahead has the name of today.
+    if (dayOf(now).daysTo(dayOf(time)) < 7)
+        return u"%1 %2"_s.arg(words().toString(dayOf(time), u"ddd"_s), clock(time));
+    return moment(time, now);
+}
+
+QString usageLimit(const UsageLimit &limit)
+{
+    constexpr int hour = 60;
+    constexpr int day = 24 * hour;
+    const int minutes = limit.minutes;
+    const auto several = [](int count, const char *one, const char *many) {
+        return count == 1 ? tr(one) : tr(many).arg(count);
+    };
+    const QString name = minutes <= 0               ? limit.name
+                         : minutes == 7 * day       ? tr("Week")
+                         : minutes % (7 * day) == 0 ? tr("%1 weeks").arg(minutes / (7 * day))
+                         : minutes % day == 0       ? several(minutes / day, "Day", "%1 days")
+                         : minutes % hour == 0      ? several(minutes / hour, "Hour", "%1 hours")
+                                                    : tr("%1 min").arg(minutes);
+    return limit.scope.isEmpty() ? name : name + QStringLiteral(" \u00B7 ") + limit.scope;
+}
+
+QString startsAgain(Time time, Time now)
+{
+    if (dayOf(time) != dayOf(now))
+        return tr("starts again on %1").arg(momentAhead(time, now));
+    return tr("starts again at %1, in %2")
+        .arg(clock(time),
+             duration(std::chrono::duration_cast<std::chrono::seconds>(time - now).count()));
+}
+
+QString usageOf(const UsageLimit &limit, Time now)
+{
+    switch (limit.shownAt(now)) {
+    case UsageLimit::Shown::Used:
+        return isSet(limit.resetsAt)
+                   ? tr("%1% used, %2").arg(*limit.used).arg(startsAgain(limit.resetsAt, now))
+                   : tr("%1% used").arg(*limit.used);
+    case UsageLimit::Shown::StartedAgain:
+        return (dayOf(limit.resetsAt) == dayOf(now) ? tr("started again at %1, not read since")
+                                                    : tr("started again on %1, not read since"))
+            .arg(moment(limit.resetsAt, now));
+    case UsageLimit::Shown::Unknown:
+        break;
+    }
+    return tr("unknown");
+}
+
+QString readAgo(Time then, Time now)
+{
+    return now - then < std::chrono::minutes(1) ? tr("read just now")
+                                                : tr("read %1 ago").arg(age(then, now));
+}
+
+QString usageTrouble(UsageReading::Trouble trouble, const QString &agent)
+{
+    switch (trouble) {
+    case UsageReading::Trouble::NoPlan:
+        return tr("No plan with limits");
+    case UsageReading::Trouble::Unreadable:
+        return tr("%1's answer cannot be read").arg(texts::agent(agent));
+    case UsageReading::Trouble::None:
+    case UsageReading::Trouble::NoAnswer:
+        break;
+    }
+    return tr("No answer");
 }
 
 QString notLive(const CollectorData &data, Time now)
@@ -280,7 +362,49 @@ QString maxAge(std::chrono::seconds age)
     return tr("last %1 min").arg(std::max<qint64>(1, seconds / kMinute));
 }
 
-QString filter(const SessionFilter &filter)
+QString level(const AttentionChoices &choices, const QString &id)
+{
+    const auto known = std::ranges::find_if(choices.levels, [&id](const AttentionChoice &one) {
+        return id.isEmpty() ? one.isDefault : one.id == id;
+    });
+    if (known != choices.levels.end() && !known->name.isEmpty())
+        return known->name;
+    return id.isEmpty() ? tr("(no level)") : asWords(id);
+}
+
+QString switchName(const AttentionChoices &choices, const QString &id)
+{
+    const AttentionChoice *known = choices.switchOf(id);
+    return known && !known->name.isEmpty() ? known->name : asWords(id);
+}
+
+QString lasting(Time since, Time now)
+{
+    if (!isSet(since))
+        return {};
+    const auto several = [](qint64 count, const char *one, const char *many) {
+        return count == 1 ? tr(one) : tr(many).arg(count);
+    };
+    const qint64 seconds = std::chrono::duration_cast<std::chrono::seconds>(now - since).count();
+    if (seconds < kMinute) // or a little in the future, by another computer's clock
+        return tr("since just now");
+    if (seconds < kHour)
+        return several(seconds / kMinute, "for 1 minute", "for %1 minutes");
+    if (seconds < kDay)
+        return several(seconds / kHour, "for 1 hour", "for %1 hours");
+    return several(seconds / kDay, "for 1 day", "for %1 days");
+}
+
+QString attention(const AttentionChoices &choices, const SessionAttention &attention, Time now)
+{
+    QString text = level(choices, attention.level);
+    if (const QString lasts = lasting(attention.since, now); !lasts.isEmpty())
+        text += u' ' + lasts;
+    const QString note = attention.note.simplified();
+    return note.isEmpty() ? text : text + u": "_s + note;
+}
+
+QString filter(const SessionFilter &filter, const AttentionChoices &choices)
 {
     const auto asIs = [](const QString &value) { return value.isEmpty() ? tr("none") : value; };
     QStringList parts;
@@ -299,6 +423,10 @@ QString filter(const SessionFilter &filter)
     addField(parts, filter.machine, asIs);
     addField(parts, filter.account, asIs);
     addField(parts, filter.agent, [](const QString &value) { return agent(value); });
+    addField(parts, filter.attention,
+             [&choices](const QString &value) { return level(choices, value); });
+    addField(parts, filter.switches,
+             [&choices](const QString &value) { return switchName(choices, value); });
     if (filter.maxAge.count() > 0)
         parts << maxAge(filter.maxAge);
     return parts.join(", "_L1);
@@ -394,6 +522,8 @@ QString activity(const Activity &entry)
             return tr("Notified: CI failed");
         if (entry.detail == "pr_merged"_L1)
             return tr("Notified: merged");
+        if (entry.detail == "turn_finished"_L1)
+            return tr("Notified: turn finished");
         return tr("Notified");
     case ActivityKind::State:
         break;

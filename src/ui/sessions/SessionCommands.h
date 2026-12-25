@@ -23,6 +23,24 @@ class SessionCommands
 public:
     // Everything here needs the collector, so without it the commands are disabled.
     static void addArchive(QMenu *menu, CollectorData &data, const QList<SessionPointer> &sessions);
+    // "Set Aside" for those that need me, and "Take Back" for those that I set aside. Adds nothing
+    // for the others.
+    static void addAside(QMenu *menu, CollectorData &data, const QList<SessionPointer> &sessions);
+    static QString asideText();
+    static QString takeBackText();
+    static QString asideToolTip(bool isSetAside);
+    // Whether it can be set aside: it needs me, and its collector knows how.
+    static bool canSetAside(const Session &session);
+    // "Attention", a menu of the levels that the collector has, with "Note..." under them, and
+    // then its switches as commands of their own (docs/protocol.md, "Attention"). A tick is what
+    // all of these sessions have. Adds nothing for a collector that is too old for it.
+    static void addAttention(QMenu *menu, CollectorData &data,
+                             const QList<SessionPointer> &sessions);
+    // The levels and "Note...", and the switches, without a menu around them.
+    static void addLevels(QMenu *menu, CollectorData &data, const QList<SessionPointer> &sessions);
+    static void addSwitches(QMenu *menu, CollectorData &data,
+                            const QList<SessionPointer> &sessions);
+    static QString attentionText();
     static void addCategory(QMenu *menu, CollectorData &data,
                             const QList<SessionPointer> &sessions);
     static void addProjectCategory(QMenu *menu, CollectorData &data, const QString &project);
@@ -44,7 +62,9 @@ public:
     static bool openAtMiddleClick(CollectorData &data, const QString &session,
                                   Qt::KeyboardModifiers modifiers);
     static OpenPlan openPlan(CollectorData &data, const Session &session);
-    // "Open in Claude", with the account when there are several.
+    // "Open in Claude", for where there is little room.
+    static QString openShortText(const Session &session);
+    // The same, with the account when there are several.
     static QString openText(CollectorData &data, const Session &session);
     // For the custom link, where the default one is beside it (OpenPlan::defaultLink) and has
     // openText().
@@ -55,7 +75,8 @@ public:
     static QString openHereText();
     static bool canOpenHere(const CollectorData &data, const Session &session);
     static QString terminalText();
-    static void openLink(CollectorData &data, const QString &link);
+    // One of the session's links: its app, or its page in the browser.
+    static void openLink(CollectorData &data, const QString &session, const QString &link);
     static void addPulls(QMenu *menu, const Session &session);
 
     // The home page of a repository that a session works in or linked a pull request of.

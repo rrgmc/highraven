@@ -168,6 +168,7 @@ void WatcherCommandsTest::startsAndStops()
     QVERIFY2(said.output.startsWith("running: version "_L1), qPrintable(said.output));
     QVERIFY2(said.output.contains("no collector is paired"_L1), qPrintable(said.output));
     QVERIFY2(said.output.contains("automatic summaries: off"_L1), qPrintable(said.output));
+    QVERIFY(said.output.contains("automatic progress reports: off"_L1));
     QVERIFY(QFile::exists(m_paths->dataFolder(App::Watcher) + u"/watcher.log"_s));
 
     said = run({u"stop"_s});
@@ -517,7 +518,7 @@ void WatcherCommandsTest::summarizesNothing()
     QCOMPARE(said.code, 1);
     QVERIFY2(said.error.contains("does not run"_L1), qPrintable(said.error));
     QCOMPARE(run({u"start"_s}).code, 0);
-    said = run({u"summarize"_s, u"--session"_s, u"s1"_s, u"--dry-run"_s});
+    said = run({u"summarize"_s, u"--session"_s, u"s1"_s, u"--progress"_s, u"--dry-run"_s});
     QCOMPARE(said.code, 1);
     QVERIFY2(said.error.contains("nothing is known"_L1), qPrintable(said.error));
 }

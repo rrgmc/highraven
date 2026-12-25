@@ -6,15 +6,19 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import com.rangelreale.highraven.meaning.Activity
 import com.rangelreale.highraven.meaning.ActivityKind
+import com.rangelreale.highraven.meaning.PullProblem
 import com.rangelreale.highraven.meaning.PullStatus
+import com.rangelreale.highraven.meaning.RowGround
 import com.rangelreale.highraven.meaning.Session
 import com.rangelreale.highraven.meaning.SessionState
 import com.rangelreale.highraven.meaning.SessionStatus
 import com.rangelreale.highraven.meaning.StatusKind
 import com.rangelreale.highraven.meaning.TagStatus
+import com.rangelreale.highraven.meaning.isLeftOut
 import com.rangelreale.highraven.meaning.isRunning
 
 /**
@@ -67,12 +71,15 @@ internal fun toneOf(kind: StatusKind): Tone = when (kind) {
     StatusKind.Merged -> Tone.Merged
     StatusKind.Waiting -> Tone.Elsewhere
     StatusKind.Working -> Tone.Busy
-    StatusKind.Idle, StatusKind.Ended, StatusKind.Unknown -> Tone.Neutral
+    // One that is set aside is not to stand out.
+    StatusKind.SetAside, StatusKind.Idle, StatusKind.Ended, StatusKind.Unknown -> Tone.Neutral
 }
 
 /** Of its status, or of its state where the status has several. */
 internal fun toneOf(session: Session): Tone = when (session.status.kind) {
-    StatusKind.NeedsYou, StatusKind.Working -> toneOf(session.state)
+    // One whose level leaves out what it waits for is not to stand out.
+    StatusKind.NeedsYou -> if (session.isLeftOut) Tone.Neutral else toneOf(session.state)
+    StatusKind.Working -> toneOf(session.state)
     else -> toneOf(session.status.kind)
 }
 
@@ -84,6 +91,8 @@ internal fun toneOf(pull: PullStatus): Tone = when {
     pull.state == "closed" -> Tone.Bad
     else -> Tone.Neutral
 }
+
+internal fun toneOf(problem: PullProblem): Tone = if (problem == PullProblem.ChangesRequested) Tone.Attention else Tone.Bad
 
 internal fun toneOf(tag: TagStatus): Tone {
     val checks = tag.checks
@@ -99,6 +108,23 @@ internal fun toneOf(entry: Activity): Tone = when (entry.kind) {
     ActivityKind.Stuck -> Tone.Attention
     ActivityKind.Summary, ActivityKind.Notice, ActivityKind.End -> Tone.Neutral
     ActivityKind.Start, ActivityKind.State -> toneOf(entry.state)
+}
+
+/**
+ * Behind a row, faint enough for the text and the badges on it, and see-through. The last active one has
+ * the desktop's cyan (`kLatest` in src/ui/rows/SessionDelegate.cpp), as much of it as [strength] says.
+ */
+@Composable
+internal fun Modifier.ground(ground: RowGround?, strength: () -> Float): Modifier {
+    if (ground == null) return this
+    val isDark = isSystemInDarkTheme()
+    val stripe = MaterialTheme.colorScheme.onSurface.copy(alpha = if (isDark) 0.06f else 0.04f)
+    val latest = Color(0xFF06B6D4).copy(alpha = if (isDark) 0.09f else 0.06f)
+    return drawBehind {
+        val share = if (ground.isLatest) strength() else 0f
+        if (ground.isStriped) drawRect(stripe, alpha = 1 - share)
+        if (share > 0) drawRect(latest, alpha = share)
+    }
 }
 
 /** "#rrggbb", as a category has it. Null for anything else. */

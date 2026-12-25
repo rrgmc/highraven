@@ -1,9 +1,11 @@
 #pragma once
 
 #include "protocol/Activity.h"
+#include "protocol/Attention.h"
 #include "protocol/ForgeTrouble.h"
 #include "protocol/Hours.h"
 #include "protocol/SessionFilter.h"
+#include "protocol/Usage.h"
 #include "ui/data/CollectorData.h"
 
 #include <QDate>
@@ -32,7 +34,7 @@ QString notLive(const CollectorData &data, Time now);
 QString age(Time then, Time now); // "now", "3 min", "2 h", "5 d"
 QString duration(qint64 seconds); // "0 min", "45 min", "1 h 5 min"
 QString silence(qint64 seconds);  // "20 s", "2 min"
-QString timeLeft(int seconds);    // "<1 min", "~3 min"
+QString timeLeft(int seconds);    // "<1 min", "~3 min", "~1 h 5 min"
 
 // On this computer's clock.
 QDate dayOf(Time time);
@@ -41,8 +43,27 @@ QString moment(Time time, Time now); // "14:32", or with its day when that is an
 QString day(QDate day, QDate today); // "Today", "Yesterday", "Monday 14 December"
 QString fullMoment(Time time);       // for a tooltip
 
+// Of a time to come: "14:00", "Sat 15:00", or with its date when that is further away.
+QString momentAhead(Time time, Time now);
+
+// How much of an account's plan is used.
+QString usageLimit(const UsageLimit &limit);        // "5 hours", "Week · Fable"
+QString startsAgain(Time time, Time now);           // "starts again at 14:00, in 2 h"
+QString usageOf(const UsageLimit &limit, Time now); // "24% used, starts again at 14:00, in 2 h"
+QString readAgo(Time then, Time now);               // "read 4 min ago"
+// "No answer"
+QString usageTrouble(UsageReading::Trouble trouble, const QString &agent);
+
+// What I say of a session by hand, in the words of the collector's list.
+// The name of a level; "" is the default one. One that is not in the list has its ID as words.
+QString level(const AttentionChoices &choices, const QString &id);
+QString switchName(const AttentionChoices &choices, const QString &id);
+QString lasting(Time since, Time now); // "for 12 days", or "since just now"
+// "On Hold for 12 days: waits for the design team"
+QString attention(const AttentionChoices &choices, const SessionAttention &attention, Time now);
+
 // "working, shop, not ended": the short form of a filter, for a panel's header.
-QString filter(const SessionFilter &filter);
+QString filter(const SessionFilter &filter, const AttentionChoices &choices);
 QString maxAge(std::chrono::seconds age); // "last 24 h"
 
 // What an Hours panel counts as time: "Working and waiting for my answer (30 min a wait at most),",

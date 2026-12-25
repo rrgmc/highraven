@@ -23,6 +23,7 @@ struct SessionStatus {
         ReadyToMerge, // a pull request only has to be merged
         YourTurn,     // a pull request that is a draft, or has no check that passed
         NotLanded,    // it stopped, with work on a branch that has no pull request
+        SetAside,     // it needs me, and I said that I see to it later
         Merged,       // every pull request is merged, and nothing is left open
         Waiting,      // on a forge, or on a review
         Working,      // a turn, a subagent or something in the background
@@ -47,8 +48,8 @@ struct SessionStatus {
 
     Kind kind = Kind::Unknown;
     Reason reason = Reason::None;
-    QString pull;   // the address of the pull request that the reason is about
-    QString branch; // for NoPull and NotPushed
+    QString pull = {};   // the address of the pull request that the reason is about
+    QString branch = {}; // for NoPull and NotPushed
 
     QJsonObject toJson() const;
     static SessionStatus fromJson(const QJsonObject &json);
@@ -82,7 +83,8 @@ SessionStatus statusOf(const Session &session);
 
 // Whether it waits for a decision of mine (docs/milestones.md, "Depends on me, or not"): it asks
 // something, failed or may be stuck. How its pull requests or branch stand never counts: a blocked
-// or ready one can wait for as long as I like.
+// or ready one can wait for as long as I like. Nor does one that I set aside, or whose level leaves
+// it out (Session::attention).
 bool dependsOnMe(const Session &session);
 
 // Whether the session works in that one of its repositories: since its last prompt, or else last of

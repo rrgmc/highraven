@@ -2,7 +2,7 @@ import Board
 import Meaning
 import SwiftUI
 
-/// The layout of a tablet that stands beside the desk: up to three columns, each with Now or one of my
+/// The layout of a tablet that stands beside the desk: up to three columns, each with one of my
 /// views, and the details of a session over them (docs/mobile.md, "Tablet: board").
 ///
 /// It stands there all day, so nothing here moves by itself, and nothing is drawn again without a change.
@@ -13,7 +13,6 @@ struct BoardLayout: View {
     let width: Double
     /// Of a column. It grows with the text, so a large one leaves fewer columns, not fewer words.
     @ScaledMetric(relativeTo: .body) private var least = 300.0
-    @ScaledMetric(relativeTo: .body) private var detailsWidth = 560.0
 
     var body: some View {
         let choice = parts.settings.board
@@ -22,16 +21,16 @@ struct BoardLayout: View {
         let most = columns.count - count
         let first = min(parts.look.column, most)
         let isOpen = parts.desk.open != nil
-        ZStack(alignment: .trailing) {
+        DetailsDrawer(parts: parts, actions: actions, width: width) {
             VStack(spacing: 0) {
                 BoardBar(parts: parts, actions: actions, first: first, most: most) { turn(to: $0, most) }
                 BoardNotice(parts: parts, actions: actions)
                 HStack(spacing: 0) {
                     // Only these exist: one that is not seen does no work.
-                    ForEach(columns[first..<first + count], id: \.self) { content in
-                        BoardColumn(parts: parts, content: content, place: columns.firstIndex(of: content) ?? 0)
+                    ForEach(columns[first..<first + count], id: \.self) { id in
+                        BoardColumn(parts: parts, id: id, place: columns.firstIndex(of: id) ?? 0)
                             .overlay(alignment: .trailing) {
-                                if content != columns[first + count - 1] {
+                                if id != columns[first + count - 1] {
                                     Color(.separator).frame(width: 1).ignoresSafeArea(edges: .bottom)
                                 }
                             }
@@ -42,44 +41,13 @@ struct BoardLayout: View {
                     if most > 0 && !isOpen { SwipeWatch { turn(to: first + $0, most) } }
                 }
             }
-            .saysChanges(isOpen ? nil : parts)
-            .accessibilityHidden(isOpen)
-            details(isOpen)
         }
-        .animation(.easeOut(duration: 0.25), value: isOpen)
         .keepsScreenOn(choice.keepsScreenOn)
         .onDisappear { parts.look.showsBoardSettings = false }
     }
 
     private func turn(to column: Int, _ most: Int) {
         withAnimation { parts.look.column = min(max(0, column), most) }
-    }
-
-    /// No sheet of the system: the pages of a session's menu, pairing and what a link asks could not open
-    /// over one.
-    @ViewBuilder
-    private func details(_ isOpen: Bool) -> some View {
-        if isOpen {
-            Color.black.opacity(0.35)
-                .ignoresSafeArea()
-                .onTapGesture(perform: parts.desk.close)
-                .accessibilityHidden(true)
-                .transition(.opacity)
-            NavigationStack {
-                SessionPage(parts: parts, actions: actions, hasBanner: true)
-                    .saysChanges(parts)
-                    .navigationTitle("Session")
-                    .navigationBarTitleDisplayMode(.inline)
-                    .toolbar {
-                        ToolbarItem(placement: .cancellationAction) {
-                            Button("Close", action: parts.desk.close).keyboardShortcut(.cancelAction)
-                        }
-                    }
-            }
-            .frame(width: min(detailsWidth, width))
-            .accessibilityAction(.escape, parts.desk.close)
-            .transition(.move(edge: .trailing))
-        }
     }
 }
 
@@ -112,6 +80,9 @@ private struct BoardBar: View {
                 // For who cannot swipe, and to say that there are more.
                 button("Earlier columns", "chevron.backward") { turn(first - 1) }.disabled(first == 0)
                 button("More columns", "chevron.forward") { turn(first + 1) }.disabled(first == most)
+            }
+            if let isPaused = parts.board.state.link.isPaused {
+                button(PauseWords.of(isPaused), PauseWords.symbol(isPaused)) { actions.pause(!isPaused) }
             }
             button("Board settings", "gearshape") { look.showsBoardSettings = true }
                 .popover(isPresented: $look.showsBoardSettings) {
@@ -204,17 +175,20 @@ private struct BoardColumn: View {
     private static let step = 60.0
 
     let parts: BoardParts
-    let content: ColumnContent
+    /// Of the view.
+    let id: String
     let place: Int
 
     var body: some View {
         let _ = drawn("column \(place)")
         let state = parts.board.state
         VStack(spacing: 0) {
-            ColumnHeader(parts: parts, content: content, place: place)
+            ColumnHeader(parts: parts, id: id, place: place)
             // Without the search, whose field is not here: what it leaves out would be missed.
-            PlaceList(state: state, view: view, parts: parts, selected: parts.desk.selected(in: state))
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            ViewOnBoard(
+                state: state, view: parts.views.views[id], parts: parts, selected: parts.desk.selected(in: state)
+            )
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .frame(maxWidth: .infinity)
         // From afar, an old copy has no colours.
@@ -223,32 +197,28 @@ private struct BoardColumn: View {
         // VoiceOver reads one column after the other, not across them.
         .accessibilityElement(children: .contain)
     }
-
-    /// Nil for Now.
-    private var view: SavedView? {
-        if case .view(let id) = content { parts.views.views[id] } else { nil }
-    }
 }
 
 /// Says what the column shows, and chooses it.
 private struct ColumnHeader: View {
     let parts: BoardParts
-    let content: ColumnContent
+    /// Of the view.
+    let id: String
     let place: Int
 
     var body: some View {
         let views = parts.views.views
         let choice = parts.settings.board
-        let view: SavedView? = if case .view(let id) = content { views[id] } else { nil }
-        let title = view?.shownName ?? Place.now.label
+        let view = views[id]
+        let title = view?.shownName ?? ""
         Menu {
             Picker("This column shows", selection: shown) {
-                Label(Place.now.label, systemImage: Place.now.symbol).tag(ColumnContent.now)
-                ForEach(views.views) { Label($0.shownName, systemImage: $0.symbol).tag(ColumnContent.view($0.id)) }
+                ForEach(views.views) { Label($0.shownName, systemImage: $0.symbol).tag($0.id) }
             }
             .pickerStyle(.inline)
             if let view, let type = view.knownType {
                 Button(type.formTitle, systemImage: ViewFormButton.symbol) { parts.viewDesk.openForm(view.id) }
+                ViewLayoutPicker(view: view, parts: parts)
             }
             Section {
                 if choice.next(of: views) != nil {
@@ -262,7 +232,7 @@ private struct ColumnHeader: View {
             }
         } label: {
             HStack(spacing: 8) {
-                Image(systemName: view?.symbol ?? Place.now.symbol).foregroundStyle(.secondary)
+                if let view { Image(systemName: view.symbol).foregroundStyle(.secondary) }
                 Text(title).lineLimit(1)
                 Image(systemName: "chevron.down").font(.footnote.weight(.semibold)).foregroundStyle(.secondary)
             }
@@ -280,9 +250,9 @@ private struct ColumnHeader: View {
         .overlay(alignment: .bottom) { Divider() }
     }
 
-    private var shown: Binding<ColumnContent> {
+    private var shown: Binding<String> {
         Binding {
-            content
+            id
         } set: { chosen in
             change { $0.show(chosen, at: place, of: parts.views.views) }
         }

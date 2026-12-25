@@ -104,7 +104,7 @@ One hook call can make two events, such as a turn's end and the summary taken fr
 | Event | Meaning | Claude Code |
 |---|---|---|
 | `session.start` | a session opened or resumed; `source` says how | `SessionStart` |
-| `turn.start` | I sent a prompt | `UserPromptSubmit` |
+| `turn.start` | I sent a prompt, or with `own` the agent goes on with one of its own | `UserPromptSubmit` |
 | `input.required` | the session is blocked on me; carries `needs` | `PermissionRequest`, some `Notification` types |
 | `tool.end` | a tool finished; the heartbeat of a working session | `PostToolUse` |
 | `turn.end` | the turn ended; carries `stop_reason`, and `needs` when it ended by asking me something | `Stop` |
@@ -140,9 +140,15 @@ The other agents' events are in [other-agents.md](other-agents.md#events). `tool
 | `unreadable` | any of the session's own | what the watcher [cannot read](watcher.md#when-a-format-changes) of this session, since the agent writes it in another way than it did: below. It is sent when that changed, and `[]` says that all is well again |
 | `progress` | `progress` | [below](#progress) |
 | `for_report` | `turn.start` | `true` when the prompt only asks for a summary or for the progress, by hand or [at an interval](watcher.md#on-demand). The session works, but it was asked nothing new: what it reported before is not out of date for it |
+| `own` | `turn.start` | `true` when the prompt is [the agent's own](watcher.md#a-turns-end) and not mine, such as the one with which it goes on after work in the background, or a message of another session. Left out otherwise, and by a watcher from before M25: then the prompt counts as mine |
 | `summary`, `summary_source` | `summary` | one line of at most 300 characters; `auto` or `manual` |
 
 "The session's own" are all but `summary`, `progress`, `pr.link` and `session.end`. `GET /sessions` gives `tasks` and `unreadable` as they are, and leaves out empty ones, with [how old the list is](#how-old-a-list-of-tasks-is).
+
+A session has two times of a prompt. Neither counts one with `for_report`:
+
+- **`last_prompt_at`** is the last `turn.start`, also with `own`. A summary from before it is out of date.
+- **`my_prompt_at`** is the last one of mine: without `own`, and not a subagent's. It is left out while there is none, and by a collector from before M25. It stays when the log's events are deleted. For what an older version kept of a session, it is `last_prompt_at` until my next prompt. [A progress](#progress) from before it is out of date.
 
 What can be in `unreadable`; a name that is not known is shown as it is:
 
@@ -199,6 +205,7 @@ A finished turn says little by itself: the work can be merged, stuck on a confli
 
 | Status | When |
 |---|---|
+| `set_aside` | the session needs me, and I [set it aside](#setting-a-session-aside), or its [level](#attention) did: the state is `needs_input` or `error`, or it is possibly stuck |
 | `needs_you` | the state is `needs_input` or `error` |
 | `working` | the session is [at work](#at-work-and-a-second-status): the state is `working`, or `background` with a subagent or a task of the agent's own |
 | `pr_blocked` | an open pull request has a failed check (`checks_failed`), a conflict (`conflict`) or requested changes (`changes_requested`) |
@@ -206,18 +213,19 @@ A finished turn says little by itself: the work can be merged, stuck on a confli
 | `your_turn` | an open one is a draft (`draft`) or has no check that passed (`open`). The UI says "Draft PR" and "PR has no checks", and "Draft or no checks" of a group or a filter: how it stands, not that I have to do something now |
 | `waiting` | all that is open is in the merge queue (`queue`), runs checks or has none yet within two minutes of its head commit (`checks`), lacks a review (`review`), or the forge has not worked out yet whether it can be merged (`forge`). Also a turn that ended waiting on CI |
 | `not_landed` | none is open, and a branch that the session works on has a commit that no pull request has: `no_pr`, or `not_pushed` |
-| `merged` | at least one is merged, none is open, and every linked one is known. Also after the session ended |
+| `merged` | at least one is merged, none is open, and every linked one is known. Also after the session ended. With the switch [Ongoing](collector.md#ongoing) only until my next prompt |
 | `idle`, `ended` | nothing of this: `ended` for an ended session, else `idle`. A finished turn (`ready`) asked nothing, so it is `idle` too |
 | `unknown` | the state is `unknown` |
 
 - `your_turn` is said only of a pull request. Before M19 it was also the status of a finished turn; an older collector still answers so, and an older UI shows "Idle" of an `idle` status from a newer one.
-- **What depends on me:** `needs_you`, and a session that is possibly stuck and not ended: they wait for a decision of mine. The rest does not, `pr_blocked`, `ready_to_merge`, `your_turn` and `not_landed` included: they say how a pull request or a branch stands, and can wait. The tray counts what depends on me, as `depend_on_you` in the collector's status (M19).
+- **What depends on me:** `needs_you`, and a session that is possibly stuck and not ended: they wait for a decision of mine. The rest does not, `set_aside`, `pr_blocked`, `ready_to_merge`, `your_turn` and `not_landed` included: they say how a pull request or a branch stands, and can wait. Nor does a session whose [level](#attention) leaves it out: its `attention` has `counts: false`. The tray counts what depends on me, as `depend_on_you` in the collector's status (M19).
 - The words in brackets are its `reason`. A session has `"status": {"kind", "reason", "pull", "branch"}`, with the address of the pull request that it is about, or the branch. It is worked out for each answer and never stored, so its rules can change.
 - With several open pull requests, what is mine to do comes first: blocked, ready, then the rest.
 - While the session itself waits on CI, its status is `waiting` unless a pull request is blocked: it has armed the merge already.
 - In a merge queue nothing blocks: only a check that is not required can have failed there.
 - **A branch counts as work** only with a commit of the session's own. The collector notes where its head was when the session was first there (`first_sha` of a repository), so a worktree made for a question is not `not_landed`. Files that are not committed are not known. Nor does a checkout count that is no worktree and was not worked in since the last prompt, or a commit on the default branch.
 - `merged` says that nothing is left open, not that the session is done: some go on to another pull request.
+- **For a session that is [ongoing](collector.md#ongoing)** `merged` is news. After my next prompt it has the status that it would have without that merge, until another pull request is merged. Only the collector works this out, so an app shows the status that the collector sends.
 - A collector from before this sends none, and the UI works it out by the same rules.
 
 #### At work, and a second status
@@ -225,7 +233,7 @@ A finished turn says little by itself: the work can be merged, stuck on a confli
 A session is **at work** while its state is `working`, or `background` with a subagent, with a task of its own within its limit ([Background](#background)), or with a CI wait that it armed itself. Its pull requests can be in trouble meanwhile, which the session is often busy mending: a conflict, a failed check.
 
 - **While it is at work, a trouble of its pull requests is a second status,** `status_after_work`, beside the status, which says what the session does. A trouble is `pr_blocked`, `ready_to_merge`, `your_turn` or `not_landed`. The second one does not depend on me.
-- **Beside `needs_you`** the second status is there too, so both show.
+- **Beside `needs_you` and `set_aside`** the second status is there too, so both show.
 - **When the session stops and leaves the trouble, it is the status a minute later** (`pr_after_work` in the [rules](collector.md#clocks), `0` for none), from the start of the state that ended the work. Until then the status is `idle`, with the trouble beside it. The agent often goes on within the minute by itself.
 - A trouble that comes up long after the session stopped is the status at once. An ended session has no grace.
 - With only a CI wait that it armed, a blocked pull request makes the status `waiting` (`checks`) with the trouble beside it, until the poll that [ends the wait](#waiting-on-ci). A merge that it armed shows no trouble: the forge merges it, and the session waits for that.
@@ -309,7 +317,7 @@ Dropped means that it changes nothing, not even the time of the last activity. I
 - A subagent whose end is lost is dropped when the session's next event comes after an hour without one from it (a setting), when the session ends, or when a new process starts (`session.start` with `startup` or `resume`).
 - **`running_subagents` corrects the list** at a turn's end, the one moment that the agent says what runs (M20). When the collector knows more than the agent says, those silent longest are dropped: their ends were lost. When it knows fewer, the rest count as subagents whose start was not seen, and keep the session `background`. An event of a subagent that it does not know takes one of them over, and its `subagent.end` ends one. The session's next turn, a turn's end that says fewer, its end, or a new process ends them all. A turn's end that says nothing leaves the list alone.
 - **Only tasks of its own, and 20 minutes without a word** (`background_stuck` in the [rules](collector.md#clocks)): the session is `ready` from then, not possibly stuck, and the feed says that its work in the background went quiet (`quiet`). A server that was left running never ends, and a wait that lasts longer wakes the session by itself. With a subagent, 20 minutes of silence still make it possibly stuck, and a question that can wait still becomes `needs_input`.
-- **When the work ends, the agent goes on by itself.** Its next event makes it `working`. Claude Code wakes it with a prompt of its own that begins with `<task-notification>`: the watcher sends it as a `turn.start` as any other, but takes no title from it and keeps its own CI waits ([watcher.md](watcher.md#a-turns-end)).
+- **When the work ends, the agent goes on by itself.** Its next event makes it `working`. Claude Code wakes it with a prompt of its own that begins with `<task-notification>`: the watcher sends it as a `turn.start` with `own`, takes no title from it, and keeps its own CI waits ([watcher.md](watcher.md#a-turns-end)).
 
 Known limits: Codex does not say that a shell command goes on in the background, so a session waiting only on one shows `ready`. Claude Code does, and from M20 the watcher says so at every turn's end; a server left running is idle after the 20 minutes. A command that watches CI is the exception: it ends with CI, so the watcher sends it as a [wait on CI](#waiting-on-ci). A permission that a background subagent asks for after the turn ended leaves the session `working`, not `background`, once approved.
 
@@ -340,14 +348,19 @@ HTTPS with JSON bodies, checked against the collector's [fingerprint](design.md#
 | `GET /sessions/{id}` | one session, for the details window |
 | `GET /sessions/{id}/history?before=…&limit=…` | its timeline, in pages, and how it spent each day |
 | `PUT /sessions/{id}/archived`, `PUT /sessions/{id}/category` | `{"archived": true}`; `{"category": id}`, with `0` for Uncategorized and `null` for the project's default |
+| `PUT /sessions/{id}/aside` | `{"wait": "<id>"}` [sets it aside](#setting-a-session-aside), and `{"wait": null}` takes it back |
+| `GET /attention` | [the levels and switches](#attention) that the collector has |
+| `PUT /sessions/{id}/attention`, `PUT /sessions/{id}/switches` | [the level](#attention) of a session, `{"level": "on_hold", "note": "…"}`, and its switches |
 | `GET`, `POST /categories`, `PATCH`, `DELETE /categories/{id}`, `PUT /categories/order` | my categories, and the projects' defaults; the order is `{"ids": […]}`, every category once |
 | `PUT /projects/{project}/category` | a project's default category, `{"category": id}` or `null`; project names hold slashes |
 | `GET /accounts` | the accounts of all sessions, the last active first: `{"accounts": [{"id", "agent", "name", "places": [{"machine", "place"}]}]}` |
 | `PUT /accounts/{id}/name` | [its name](collector.md#accounts), `{"name": "work"}`, at most 64 characters; an empty one takes it away |
 | `GET`, `PUT /looks` | [how pills look](#looks): all of them, `{"looks": […]}`, and one of them to change |
+| `POST /usage`, `GET /usage` | [how much of each account's plan is used](#account-usage) |
 | `GET /activity?before=…&limit=…&filter=…&kind=…` | the feed, newest first, in pages of 100 (at most 1000), filtered by the collector. `kind` asks for one kind of entry only, such as `notice` |
 | `GET /hours?day=…&filter=…&count=…` | a day's digests with each hour's working times, [counted as the panel asks](#what-an-hour-counts) |
-| `GET /notices?since=…` | the notices of the last hour after that ID, oldest first, and the newest ID: `{"notices", "newest"}` |
+| `GET /notices?since=…` | the notices of the last hour after that ID that are not [handled](#handling-a-notice), oldest first, and the newest ID: `{"notices", "newest"}` |
+| `POST /notices/handled` | [the user acted on these](#handling-a-notice) |
 | `POST /notices/{id}/claim` | [whether this machine shows the notice](#claiming-a-notice) |
 | `GET /forges` | the forge tokens that do not work now: `{"troubles": [{"host", "kind", "owners", "trouble", "until"}]}`. `trouble` is `rejected` or `rate_limited`, no `owners` means the host's fallback, and `until` is when it is tried again |
 | `GET`, `POST /forges/tokens`, `PUT`, `DELETE /forges/tokens/{id}` | [the tokens for GitHub and GitLab](#the-tokens-for-github-and-gitlab): what they are for, never the tokens themselves |
@@ -431,23 +444,32 @@ A session also says when its list began, so that a UI can tell at what pace its 
 
 ### Progress
 
-What a session says of how far it is, when it is asked with [`/highraven-progress`](watcher.md#on-demand). It sends what it has at hand, so every field can be missing, the percentage too. An event with none of them is refused.
+What a session says of how far it is, when it is asked with [`/highraven-progress`](watcher.md#on-demand), or what its watcher [had written about it](watcher.md#how-far-it-is-automatically). It sends what it has at hand, so every field can be missing, the percentage too. An event with none of them is refused.
 
 | Field of `progress` | What |
 |---|---|
 | `percent` | 0 to 100 |
 | `guess` | `true` when the percentage is the agent's own figure, and was not counted. The UI writes "~60%" |
 | `done`, `total` | "13 of 20", when the session has such a count |
+| `eta_seconds` | until all of it is done, as a rough figure of the agent's own, counted from the time of the report. From 1 to 604800 (7 days); any other is left out |
+| `every_seconds` | how often the session reports, when it does so [at an interval](watcher.md#on-demand). The same limits. Alone it is no report |
 | `goal`, `now`, `next` | one line each, at most 160 characters |
 | `steps` | its checklist, in the form of `tasks`, at most 30 |
 
-A session has the last one as `progress`, with `progress_at`. It is out of date when I asked the session something after it, other than a report (`for_report`).
+A session has the last one as `progress`, with `progress_at`:
+
+- **It is out of date** when I asked the session something after it (`my_prompt_at`), other than a report (`for_report`). A prompt of the agent's own, such as the one after work in the background, goes on with the same work. Without `my_prompt_at`, as from a collector from before M25, `last_prompt_at` counts.
+- **At an interval** a newer report is about to come, so it is out of date only once one was left out: two intervals after it. A scheduled prompt can come late by half the interval, and later while a turn goes on. The UI says when the next one is due.
+- **The time left** is `eta_seconds`, less the time since the report. It goes down while the session works, or while work goes on in the background. While the session is stopped (`ready`, `idle`, `needs_input` or `error`), it stands still at what it was at `state_since`, since the work that is left stays as much. The UI writes "~45 min", as for the checks of a pull request.
+- **No time left** shows when it has run out, when the report is out of date, at 100%, and once the session ended. An app or a collector that does not know the two fields leaves them out, and shows the rest.
+
+`Session::reportedLeft()` and `Session::isProgressOutdated()` in `src/protocol` are the rules.
 
 **What the line of a session shows** is its agent's own list of tasks or the report. `tests/cases/progress.json` has the cases for all apps:
 
 - The list counts only while the session works on a step of it. Its percentage is the steps done of all, rounded down, so that only a list that is all done has 100%.
-- With both, the newer one shows. A list that [may be out of date](#how-old-a-list-of-tasks-is) gives way to the report, and a report that is out of date gives way to the list.
-- A report that is out of date is greyed. One of 100% is then left out: it says nothing of what I asked since.
+- With both, the newer one shows. A list that [may be out of date](#how-old-a-list-of-tasks-is) gives way to the report, and a report gives way to the list when I asked something else since.
+- A report that is out of date is greyed. One of 100% is left out as soon as I asked something else, also at an interval: it says nothing of that.
 
 ### Pull requests in a session
 
@@ -457,11 +479,17 @@ A session's `forge` holds what [GitHub and GitLab say](collector.md#pull-request
 |---|---|
 | `dir`, `repo` | which of the session's `repos` it is about. No `dir`: only a pull request of it was linked |
 | `status` | why there is nothing more: `token_failing`, `no_access` or `not_pushed` |
-| `pulls` | open ones first, then the newest: `url`, `number`, `title`, `state` (`open`, `merged`, `closed`), `draft`, `review` (`approved`, `changes_requested`, `review_required`), `mergeable` (`mergeable`, `conflicting`, `unknown`), `merge_queue` (its place), `head_branch`, `head_sha`, `head_since` (the first poll that found it at that commit), `checks`, `status`, `polled_at` |
+| `pulls` | open ones first, then the newest: `url`, `number`, `title`, `state` (`open`, `merged`, `closed`), `merged_at` and `merge_seen_at` ([below](#when-it-was-merged)), `draft`, `review` (`approved`, `changes_requested`, `review_required`), `mergeable` (`mergeable`, `conflicting`, `unknown`), `merge_queue` (its place), `head_branch`, `head_sha`, `head_since` (the first poll that found it at that commit), `checks`, `status`, `polled_at` |
 | `commit` | the head commit, when its branch has no pull request: `sha`, `default` (it is on the default branch), `checks`, `status`, `polled_at` |
 | `tags` | the tags that the session pushed in this repository: `name`, `url` (its release page on GitHub, the tag's page on GitLab), `sha` (its commit, once looked up), `checks`, `status` (`not_pushed` while the forge does not have it, `no_access`), `polled_at`. A tag of a repository that the session does not work in has an entry of its own, without `dir` |
 
 `checks` is `{"state", "total", "passed", "failed", "running", "queued", "skipped", "failing": [{"name", "url"}], "eta_seconds"}`. The time left is the one at `polled_at`, and is left out when it is not known.
+
+#### When it was merged
+
+`merged_at` of a pull request is the forge's own time of the merge, not that of the poll that found it. It is left out for one that is open or was closed without a merge. **A `merged` one without it was merged at a time that is not known:** the forge did not say, the collector is older than the field, or it stored the pull request before it read that time and [has not asked about it again](collector.md#what-is-polled). So a missing time never means "just now".
+
+`merge_seen_at` is when a poll of this collector first found it merged, by the collector's own clock. It is left out for one that is not merged, and for one that was found merged by a version before M25. With both, the collector tells [whether a merge is news](collector.md#ongoing).
 
 ### The tokens for GitHub and GitLab
 
@@ -497,6 +525,43 @@ How the pill of one agent, project, machine or account looks ([pills.md](pills.m
 - **What is left out** has its default: no `icon` is the field's own, and `shows` is `name`. With both, the look goes away.
 - **Refused with 400:** another field or `shows`, an `icon` over 64 characters, a `text` over 24, and a new look when there are 1000. The collector does not know the icon set, so it takes any ID.
 - **An older collector** answers 404. Then the UI offers no **Customize Pills…**.
+
+### Account usage
+
+The watchers send these to the collector, and the [Account usage panel](design.md#account-usage) shows them. A **reading** is what an agent said once of one account's plan. It belongs to an account and not to a session, so it is no event: it is not in the log, and it changes no state.
+
+```jsonc
+{
+  "agent": "claude",
+  "account_id": "…", "account_place": "~/.claude-work", // as in an event
+  "taken_at": "2026-12-24T10:30:00.000Z",
+  "limits": [
+    { "minutes": 300, "used": 12, "resets_at": "2026-12-24T14:00:00.000Z" },
+    { "minutes": 10080, "used": 40, "resets_at": "2027-01-02T15:00:00.000Z" },
+    { "minutes": 10080, "scope": "Fable", "used": 3, "resets_at": "2027-01-02T15:00:00.000Z" }
+  ]
+}
+```
+
+| Field of a limit | What |
+|---|---|
+| `minutes` | how long the limit lasts, from 1 to 527,040 (366 days). The UI makes "5 hours", "Week" or "30 days" of it, so no limit is built in |
+| `name` | the agent's own name of the limit, only when `minutes` is not known |
+| `scope` | the model or the group of models that it is for. Left out for one that counts everything |
+| `used` | the percentage used, a whole number from 0 to 100. Left out when it could not be read: that is unknown, not 0 |
+| `resets_at` | when it starts again. Left out when the agent does not say, or when nothing is used and the time means nothing |
+
+- **`trouble`** stands in place of `limits` when there are none: `no_plan` (the account has no such limits, as with an API key), `unreadable` (an answer in another form than is known) or `no_answer`. A trouble that is not known is shown as `no_answer`.
+- **`POST /usage`** is `{"readings": […]}`, from a watcher, at most 20 with at most 20 limits each. `name` and `scope` are one line of at most 64 characters. The machine is that of the token. It answers 204, or 400 for a malformed request, and then nothing changes. A reading that is not newer than the one there from the same machine changes nothing.
+- **A `taken_at` more than 10 minutes ahead** of the collector's clock counts as the time it arrived, as [for events](#the-event).
+- **`GET /usage`** is `{"usage": […]}`: one reading for each account, [chosen by the collector](collector.md#account-usage), with `machine`, the name of the one that took it. The UI's, the owner's and a viewer's token may read it.
+- **The stream** says `usage` with the same data when one changes, to whoever sees the board.
+- **An older collector** answers 404. The watcher then sends it no more readings until it connects again, and the UI says that the collector is too old. An older UI or phone app ignores the stream's `usage`.
+
+How a reading is shown is the same for every program (`src/protocol/Usage.h`). When the phone apps show it too, its cases move to `tests/cases`:
+
+- **Once `resets_at` has passed,** `used` belongs to the time before. It is left out, and the limit says that it started again since.
+- **A reading older than 30 minutes** is marked as old, with its age.
 
 ### Settings
 
@@ -559,7 +624,8 @@ A paired machine whose collector is to be [a secondary](one-app.md#becoming-a-se
 | `POST /events` | yes | yes | yes | no |
 | `GET /notices` | yes | yes | yes | no |
 | `POST /notices/{id}/claim` | yes | yes | no: it is no machine | no |
-| `GET /stream` | `reset` and `notice` | everything | everything | `settings` and `successors` |
+| `POST /notices/handled` | no | yes | yes | no |
+| `GET /stream` | `reset`, `notice` and `handled` | everything | everything | `settings` and `successors` |
 | `GET /settings` | no | without tokens | without tokens | **with the tokens for GitHub and GitLab** |
 | `GET`, `POST /marks` ([marks](#marks)) | no | no | no | yes |
 | `GET /successors` ([moving](#what-the-old-primary-prepares)) | yes | yes | yes | no |
@@ -598,30 +664,120 @@ How it ends:
 
 ### Marks
 
-A session's archive and its category, given by hand, are its **marks** ([one-app.md](one-app.md#sessions-marks)). Each has the time when it was made, on whichever collector, and they go between a primary and the collector of [a secondary](#a-secondarys-token), with that one's token alone. Only for the sessions of its computer: those whose `machine` is the name that the computer was paired with. On a secondary, never a session that had an event with the token of another computer: two computers can have the same name, and the sessions of [the others](one-app.md#a-secondary-for-other-computers) stay there. A collector that is a secondary itself answers both 409 `read_only`.
+A session's archive, its category, [its level and its switches](#attention), given by hand, are its **marks** ([one-app.md](one-app.md#sessions-marks)). Each has the time when it was made, on whichever collector, and they go between a primary and the collector of [a secondary](#a-secondarys-token), with that one's token alone. Only for the sessions of its computer: those whose `machine` is the name that the computer was paired with. On a secondary, never a session that had an event with the token of another computer: two computers can have the same name, and the sessions of [the others](one-app.md#a-secondary-for-other-computers) stay there. A collector that is a secondary itself answers both 409 `read_only`.
 
 | Request | What |
 |---|---|
-| `GET /marks?since=…` | the marks of those sessions that changed on the primary after the change numbered `since`; all of them without it: `{"marks": […], "newest": 12}`, where `newest` is the `since` of the next time |
+| `GET /marks?since=…&kinds=…` | the marks of those sessions that changed on the primary after the change numbered `since`; all of them without it: `{"marks": […], "newest": 12, "kinds": ["archived", "category", "attention", "switch"]}`, where `newest` is the `since` of the next time, and `kinds` are [the kinds](#which-kinds-of-marks-a-collector-takes) that the primary takes. The `kinds` of the request are those that the secondary takes, with commas between them |
 | `POST /marks` | `{"marks": […]}`, the secondary's own. Answers `{"unknown": ["claude:…"]}`: the sessions that the primary does not know yet |
 
-A mark is `{"session", "at"}` with `"archived": true` or `false`, or with `"category"`: a category's ID, `0` for Uncategorized, or `null` for the project's default, as `PUT /sessions/{id}/category` takes it. An entry may hold both, made at the same time; `GET` gives one entry for each.
+A mark is `{"session", "at"}` with one of these kinds. An entry may hold several, made at the same time; `GET` gives one entry for each.
 
-- **The latest one counts,** of each kind for itself, by `at`. **A tie goes to the primary's:** the primary keeps its own, and the secondary takes the primary's. `at` is the clock of the collector where the mark was made.
+| Kind | Value |
+|---|---|
+| `archived` | `true` or `false` |
+| `category` | a category's ID, `0` for Uncategorized, or `null` for the project's default, as `PUT /sessions/{id}/category` takes it |
+| `attention` | the level: `{"level": "on_hold", "note": "The vendor", "since": "…", "wait": "…", "known_until": "…"}`. The default level is one too |
+| `switch` | one switch: `{"id": "ongoing", "on": true}` |
+
+- **The latest one counts,** of each kind and of each switch for itself, by `at`. **A tie goes to the primary's:** the primary keeps its own, and the secondary takes the primary's. `at` is the clock of the collector where the mark was made.
 - **A mark does what it did at its time.** An archive leaves a session that had an event after it as it is, as that event brought it back. Bringing one back starts the clocks of the archive at that time, so a session that they would have archived since is archived at the next tick.
 - **What the clocks archive, and what a new event brings back, is no mark,** and never goes anywhere: each collector does it by itself. A secondary does not send back what it took from the primary.
 - **A mark that cannot count is skipped:** for a session of another computer, or for a category that is not there, deleted meanwhile. The rest of the request counts.
-- **A mark for a session that the primary does not know** is in `unknown`. The secondary keeps it and sends it again, until the session's events have arrived, and for 30 days at most after it was made. Sending a mark again changes nothing.
+- **A mark for a session that the primary does not know** is in `unknown`. The secondary keeps it and sends it again, until the session's events have arrived, and for 30 days at most after it was made. A level or a switch that waited longer, for an older primary, is sent once all the same. Sending a mark again changes nothing.
 - **A malformed entry** refuses the whole request with 400, and nothing changes.
 - **A mark that does not count, as the primary's is later or as late, and says something else,** makes the primary give its own again with the next `GET /marks`, so that both end the same: the secondary may have fetched that one already, before it sent its own.
-- **Marks from before this version:** a category given by hand has the time of the session's last event, which is the same on every collector that has it, so two such marks are a tie. An archive from before has no time, as it cannot be told from one of the clocks: it is no mark.
+- **Marks from before there were marks:** a category given by hand has the time of the session's last event, which is the same on every collector that has it, so two such marks are a tie. An archive from before has no time, as it cannot be told from one of the clocks: it is no mark.
+
+#### Which kinds of marks a collector takes
+
+A collector refuses a whole request with a kind of mark that it does not know. So each side says which it takes, and gets no other:
+
+- **A secondary asks before it sends.** The first answer to `GET /marks` on each connection has the primary's `kinds`. It sends only those. The others wait on the secondary, however long, and go once the primary is updated.
+- **A primary without `kinds` in its answer** is older, and takes `archived` and `category`.
+- **A secondary without `kinds` in its request** is older, and gets `archived` and `category`. Once it is updated, it asks for all marks again, without `since`.
+- **A level or a switch that a collector does not have** is of a kind that it takes: it keeps it and passes it on as it came. There the session has the default level, or is without that switch, until that collector is updated.
+
+#### A level as a mark
+
+- **`at`** is the last change by hand, also of the note alone, and also when I [take back](#setting-a-session-aside) what On Hold set aside. The whole level goes with it, so the later change counts, whatever it changed.
+- **`since`** is what the level ends by, as the collector where I set it worked it out. The other one takes it as it is, so both end the level at the same prompt. Priority ends by `known_until` in the same way, at [the first finished turn](collector.md#a-finished-turn) after it. That a level ended is no mark.
+- **It does what setting it there would have done:** the notifications that it silences go away on every device of that collector too, and it counts from then on. A level that has ended already does nothing.
+- **`wait`** is [what the session waited for](#setting-a-session-aside) when I set the level, and is left out for nothing. **`known_until`** is how far the session had come then, as that collector knew it, by the clock of the session's computer. With both, each collector tells an open question from a new one in the same way:
+  - The one that it waited for is left out where the level says so, also when its event reaches the other collector only after the level.
+  - A question from after `known_until` is new. It counts and notifies on both, also when it was there before the level arrived, and a notification of it stays.
+  - Without that event, the other collector knows the same question by another one, such as a repeat. So one that was asked until `known_until` is the open one too, unless it came after the event `wait`, where the collector has that.
+- **A session that the clocks archived** on the other collector comes back when the level keeps it on the board, and was set before the clocks would have archived it. One that I archived stays there.
+- **A level that I end** starts the clocks of the archive at `at`, on both.
 
 #### How a secondary sends and takes them
 
-- **Over the connection that it copies on** ([above](#how-a-secondary-copies)), with the same token. A round sends the marks that the primary has not taken yet with `POST /marks`, at most 500 in a request, keeps those of the sessions in `unknown`, and then asks `GET /marks?since=` the `newest` of the last answer, and takes what comes.
+- **Over the connection that it copies on** ([above](#how-a-secondary-copies)), with the same token. A round sends the marks that the primary has not taken yet with `POST /marks`, at most 500 in a request, keeps those of the sessions in `unknown`, and then asks `GET /marks?since=` the `newest` of the last answer, and takes what comes. The first round of each connection begins with that request, for [the kinds](#which-kinds-of-marks-a-collector-takes) that the primary takes, and asks again only when it sent something.
 - **A round begins** once the settings were asked for at the start of each stream, so that the categories are the primary's first; 2 s after a mark made on the secondary, so that a few clicks go together; and every 5 minutes while the stream is open, as the stream does not tell of the primary's marks. Never before the first copy from that primary: a category's ID would name another one there.
 - **Its sessions** are those whose `machine` is the computer's name as the primary has it, the one that it paired with: the watcher's `machine` in its `config.json`, beside the list of collectors, or else the system's name. The watcher names the sessions' machine so too. Never one that had an event with another computer's token, whatever its name.
 - **Every request has a limit of 30 s.** A round that fails leaves the marks as they were, for the next one: 401 makes it look whether the token was taken back, 404 is a primary too old for marks, and 409 `read_only` one that is a secondary itself. The collector's `status` has `marks`, with `synced_at`, when a round ended well last, and `error`, why the last one did not.
+
+### Setting a session aside
+
+A question that I have read and will answer later need not count until then. So I can set the session aside, and it no longer [depends on me](#status). Nothing is sent to the agent: the question stays open in the session, with its buttons.
+
+- **What it waits for has an ID,** `wait` in the session: that of the event that asked, or that the turn failed with. For a session that is possibly stuck it is made from the time of its last event. It is there while the session is in `needs_input` or `error`, or possibly stuck, also while it is set aside.
+- **`PUT /sessions/{id}/aside`** takes `{"wait": "<id>"}`, the ID that the user saw. `{"wait": null}` takes it back. The answer is 204.
+- **409 `conflict`** when the session waits for something else by now, or for nothing. So a new question that comes at the same moment is never set aside unseen. A `wait` that is missing, empty or no text is answered 400.
+- **It belongs to the wait and not to the session.** The next question has another ID, so the session counts again. A second question while the first is still open is a new one too.
+- **While it is set aside** the status is `set_aside`, with no reason. The state stays as it is, and so does the [second status](#at-work-and-a-second-status).
+- **In a filter,** a session that is set aside is left out where the filter asks only for the state `needs_input` or `error`, or only for the status `needs_you`. One that asks for others too still has it, unless it excludes `set_aside`. In the feed and in the hours, the filter by the state goes by what was so then.
+- **An older collector** sends no `wait`, and then the apps do not offer the command. An older app does not know the status, and works out `needs_you` from the state.
+
+What the collector does with it is in [collector.md](collector.md#set-aside).
+
+### Attention
+
+How much a session may disturb me ([collector.md](collector.md#attention)). It has one **level**, and any number of **switches** beside it. Nothing is sent to the agent, and the state of the session stays as it is.
+
+**`GET /attention`** says what there is, in the order of the menu. An app makes its menu from it:
+
+```json
+{"levels": [
+  {"id": "priority", "name": "Priority", "about": "Always notifies, until it has told you that the turn finished.",
+   "icon": "lucide:bell-ring"},
+  {"id": "normal", "name": "Normal", "about": "Notifies and counts as your settings say.",
+   "icon": "lucide:bell", "default": true},
+  {"id": "on_hold", "name": "On Hold", "about": "Only new questions, errors and good news, until your next prompt.",
+   "icon": "lucide:circle-pause"},
+  {"id": "muted", "name": "Muted", "about": "Notifies nothing and never counts, until your next prompt.",
+   "icon": "lucide:bell-off"}],
+ "switches": [
+  {"id": "ongoing", "name": "Ongoing", "about": "Stays on the board, and a merge does not finish it.",
+   "icon": "lucide:infinity"}]}
+```
+
+- `default` marks the level of a session that has no `attention`. `icon` is a name of [the icon set](pills.md#the-icon-set). An app that does not have it shows a plain one.
+
+**`PUT /sessions/{id}/attention`** takes `{"level": "on_hold", "note": "The vendor"}`, and answers 204.
+
+- **The note** is one line of at most 200 characters. Without `note`, a session that has this level already keeps the one it has, and an empty text removes it. The default level has none.
+- **The same level again** changes only the note. It goes on from when it was set.
+- **400** for a level that the collector does not have, a note that is too long or no text, and a note with the default level. 404 for a session that there is not.
+
+**`PUT /sessions/{id}/switches`** takes `{"ongoing": true}` or `false`, for as many as are named, and leaves the others. It answers 204, and 400 for one that the collector does not have. Then none of them changes.
+
+**A session** has what counts now:
+
+```json
+{"attention": {"level": "on_hold", "note": "The vendor", "since": "2026-12-18T12:00:00.000Z",
+               "counts": false, "dimmed": false},
+ "switches": ["ongoing"]}
+```
+
+- **`attention` is left out** for the default level, and once a level has ended. `note` is left out when it is empty, and `switches` when none is on.
+- **`counts`** says whether what the session waits for now [depends on me](#status). It is `false` too while it waits for nothing. **`dimmed`** says how its line is drawn. So an app counts and draws a session rightly also with a level that it does not know.
+- **What a switch changes of the status** is in [`status`](#status) already.
+- **Out of my way** is a session with `dimmed: true` and `counts: false`. The apps put it after the others, and in a group of its level where they group by status. No field says it, as it follows from the two: a level that dims a session but lets a question count gives it back to the group of its status for as long as it asks.
+- **In a filter,** `attention` has the IDs of levels, with an empty text for the default one, and `switches` those of switches, of which one that is on is enough. A filter that asks only for what needs me leaves out a session with `counts: false`, as it does [one that is set aside](#setting-a-session-aside). An older collector ignores both fields.
+- **A change goes to every follower** as [`session`](#the-live-stream). So does the end of a level.
+- **A [finished turn](collector.md#a-finished-turn)** of a session with the level Priority is a notice of the kind `turn_finished`. An app that does not know the kind shows it with the session's title alone.
+- **An older collector** answers `GET /attention` with 404, and then the apps offer none of this. An older app counts what On Hold sets aside rightly, by its status, but still counts a muted session that needs me.
 
 ### A viewer's token
 
@@ -629,10 +785,11 @@ A **viewer** is a phone or tablet ([mobile.md](mobile.md)): it shows the board a
 
 | A viewer may | |
 |---|---|
-| `GET /sessions`, `/sessions/{id}`, `/sessions/{id}/history`, `/categories`, `/accounts`, `/looks`, `/activity`, `/hours`, `/forges` | read the board |
+| `GET /sessions`, `/sessions/{id}`, `/sessions/{id}/history`, `/attention`, `/categories`, `/accounts`, `/looks`, `/activity`, `/hours`, `/forges` | read the board |
 | `GET /stream`, and `GET /stream?only=notices` | [follow it](#the-live-stream), or its notices alone |
 | `PUT /following` | say that it [follows](#following) this collector |
-| `PUT /sessions/{id}/archived`, `PUT /sessions/{id}/category`, `PUT /looks` | the three things that it may change |
+| `POST /notices/handled` | say that its user [acted on a notice](#handling-a-notice) |
+| `PUT /sessions/{id}/archived`, `PUT /sessions/{id}/aside`, `PUT /sessions/{id}/attention`, `PUT /sessions/{id}/switches`, `PUT /sessions/{id}/category`, `PUT /looks` | the six things that it may change |
 | `GET /forges/access` | [the tokens for GitHub and GitLab](#the-tokens-for-a-paired-computer), under the rules for a paired computer |
 | `DELETE /machines/this` | remove itself |
 
@@ -664,6 +821,20 @@ Its rules:
 - Only for a notice of the last hour. Another one is answered 404.
 - It takes the token of a machine, since the collector must know who asks.
 - The claims also say whether [phones get the notice](collector.md#phones-only-when-away), which changes nothing of the answers.
+- A notice that was [handled](#handling-a-notice) meanwhile is answered `{"show": false}`.
+
+### Handling a notice
+
+A device says that its user acted on notices, so that every other one takes its notification away ([what counts](collector.md#handled-on-one-device)). `POST /notices/handled` has one of two bodies:
+
+- `{"notices": [41, 42]}`: these, at most 200. For a notification that was closed.
+- `{"session": "claude:…"}`: every notice of that session until now. For a session that was opened, also by a click on its notification.
+
+The answer is 204, also when the collector knows none of them or they were handled before. Another body is answered 400.
+
+- **Every client hears of it** with the event `handled` of [the live stream](#the-live-stream), also the one that said it.
+- **It is asked once.** There is no second try without an answer.
+- **An older collector** answers 404, or 403 to a viewer. Then nothing happens, and the notifications go when [the matter is settled](design.md#notifications).
 
 ### Errors
 
@@ -678,7 +849,7 @@ Its rules:
 | 401 | `moved` | the collector [stepped down](#stepping-down); `primary` has the `name` and `fingerprint` of the one in its place |
 | 403 | `forbidden` | the token does not open this |
 | 404, 405 | `not_found`, `method_not_allowed` | no such route or thing; `Allow` says what the route takes |
-| 409 | `conflict` | a category's name is taken, a token does not go with the others, a `config.json` with a mistake in it, or a port that is taken |
+| 409 | `conflict` | a category's name is taken, a session to [set aside](#setting-a-session-aside) waits for something else, a token does not go with the others, a `config.json` with a mistake in it, or a port that is taken |
 | 409 | `read_only` | a change on a secondary of what it copies from its primary, or of any setting on a collector that [steps down](#stepping-down); `primary` has the `name` and `fingerprint` of the one that holds them |
 | 409 | `no_stream` | `{"following": true}` from a token that has no stream open |
 | 413 | `too_large` | a body over 16 MB, or over 4 KB without a valid token |
@@ -699,18 +870,20 @@ Server-sent events:
 | `session` | one session, as `GET /sessions` gives it |
 | `categories` | all of them, as `GET /categories` gives them |
 | `looks` | all of them, as `GET /looks` gives them |
+| `usage` | as `GET /usage` gives it |
 | `activity` | empty: the feed has something new |
 | `forges` | the tokens that do not work now, as `GET /forges` gives them. Only when that changes |
 | `settings` | empty: [the shared settings](#settings) have changed. Not to a viewer |
 | `forge_access` | empty, and only to [a viewer](#a-viewers-token), which reads no settings: a token for GitHub or GitLab was added, changed or removed, so [the ones it has](#the-tokens-for-a-paired-computer) may be old |
 | `successors` | empty, and only to [a secondary's token](#a-secondarys-token): the list of [machines](#what-the-old-primary-prepares) has a new revision |
 | `notice` | one notice, with its ID as the event's |
-| `waiting` | only to [a viewer](#a-viewers-token) with `?only=notices`, for [the number on its app's icon](mobile.md#the-number-on-the-icon): `sessions`, the IDs of those that need input, and `meanwhile`, those that asked something and go on without the answer for now. No archived ones. Once after the `reset` and the notices that were missed, then when either list changes |
+| `handled` | `{"notices": […]}`, the IDs of notices that the user [acted on](#handling-a-notice) at some device: take their notifications away. After the `reset` and the notices that were missed it has the newest 200, if there are any, then the new ones |
+| `waiting` | only to [a viewer](#a-viewers-token) with `?only=notices`, for [the number on its app's icon](mobile.md#the-number-on-the-icon): `sessions`, the IDs of those that need input, and `meanwhile`, those that asked something and go on without the answer for now. No archived ones, and none that is [set aside](#setting-a-session-aside) or that its [level](#attention) leaves out. Once after the `reset` and the notices that were missed, then when either list changes |
 | `removed` | the machine was removed. The stream ends, and the client must not try again with this token |
 | `revoked` | only to [a secondary's token](#a-secondarys-token): it was taken back. The stream ends, and the client must not try again with this token |
 | `moved` | the collector [stepped down](#stepping-down), with `primary`, as the 401 `moved` has it. Not to a secondary's token. The stream ends, and the client must not try again with this token |
 
-A caller that may only read notices gets `reset` and `notice`. So does any other that may read them and asks for **`GET /stream?only=notices`**, such as a phone's app while nobody looks at it, and a viewer then gets `waiting` too. Another value of `only` is answered 400, and a secondary's token 403. [A viewer](#a-viewers-token) without it gets everything but `settings` and `successors`. [A secondary's token](#a-secondarys-token) gets `settings` and `successors`, and nothing else: one `settings` first, in place of `reset`, and one of either at each change, then `revoked` or `removed` at the end.
+A caller that may only read notices gets `reset`, `notice` and `handled`. So does any other that may read them and asks for **`GET /stream?only=notices`**, such as a phone's app while nobody looks at it, and a viewer then gets `waiting` too. Another value of `only` is answered 400, and a secondary's token 403. [A viewer](#a-viewers-token) without it gets everything but `settings` and `successors`. [A secondary's token](#a-secondarys-token) gets `settings` and `successors`, and nothing else: one `settings` first, in place of `reset`, and one of either at each change, then `revoked` or `removed` at the end.
 
 Its rules:
 
@@ -719,7 +892,7 @@ Its rules:
 - **Send a comment line every 25 s,** so proxies keep a quiet stream open, and no write timeout on the server may cut the stream.
 - **Shutting down ends every stream first,** or the server waits for clients that never leave.
 - **Notices carry IDs.** A client that reconnects with `Last-Event-ID` gets the notices it missed, for at most the last hour. Without one, it starts at the newest. IDs are never used again, even after old notices are deleted.
-- **To a viewer, notices come once they are decided.** With [`"phones": "away"`](collector.md#phones-only-when-away) its stream, whole or with `?only=notices`, stops at the first notice that is not decided, so that the notices keep the order of their IDs and `Last-Event-ID` skips none. Everything else goes on meanwhile. One that was held back never comes, whatever `Last-Event-ID` says. Without a `Last-Event-ID` it starts before the first undecided one: the `id` of its `reset` is never that of a notice that it could still get.
+- **To a viewer, notices come once they are decided.** With [`"phones": "away"`](collector.md#phones-only-when-away) its stream, whole or with `?only=notices`, stops at the first notice that is not decided, so that the notices keep the order of their IDs and `Last-Event-ID` skips none. Everything else goes on meanwhile. One that was held back or [handled](#handling-a-notice) never comes, whatever `Last-Event-ID` says. Without a `Last-Event-ID` it starts before the first undecided one: the `id` of its `reset` is never that of a notice that it could still get.
 
 ### Following
 
@@ -729,6 +902,7 @@ A program that shows a collector's board and its notices says that it follows it
 - **The stream comes first:** without an open one of that token the answer is 409 `no_stream`, and nothing counts. So the UI sends it after the `reset` of each stream it opens, and it does not matter which stream of the token stays open. One with `?only=notices` does not count: it goes on while nobody looks at the board.
 - **One token is one follower,** whatever number of streams it has open. The UI's token of a machine, the owner's and a viewer's may follow; the watcher's token, which reads only notices, gets 403.
 - **The UI follows the collector that it shows** ([the main collector](design.md#the-main-collector), or the one that stands in for it), and sends `false` to the last one when it moves to another, or is paused. A collector that is too old to know the path answers 404, which the UI ignores.
+- **The last request that arrives counts,** and requests on several connections can overtake each other. So the UI waits for the answer to one before it sends that collector the next. When `true` gets no answer, or a 5xx, it sends it again after 15 s, for as long as the stream is open. The phone apps send a failed `true` again in the same way.
 - The collector's program channel gives the count in its status, `following`, and `asks_forges`: whether its poller asks GitHub and GitLab now.
 
 ### What a stranger can make it hold

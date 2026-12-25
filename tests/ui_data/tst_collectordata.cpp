@@ -8,12 +8,64 @@
 #include "ui/data/SessionListModel.h"
 #include "ui/data/Texts.h"
 
+#include <QHttpServerResponder>
 #include <QSignalSpy>
 
 using namespace highraven;
 using namespace highraven::testing;
 using namespace std::chrono_literals;
 using State = CollectorClient::State;
+
+namespace
+{
+
+// A collector that only takes streams and PUT /following, which it answers when the test says so.
+class FollowedServer
+{
+public:
+    ~FollowedServer() // the answers go before their server
+    {
+        m_streams.clear();
+        m_unanswered.clear();
+    }
+
+    QString place() const { return QStringLiteral("127.0.0.1:%1").arg(m_server.port()); }
+    // Answers the oldest request that has no answer yet.
+    void answer(int status)
+    {
+        m_unanswered.front().write(QHttpServerResponder::StatusCode(status));
+        m_unanswered.erase(m_unanswered.begin());
+    }
+
+    int streams = 0;       // so far
+    QList<bool> following; // what it was told, in turn
+
+private:
+    void take(const QHttpServerRequest &request, QHttpServerResponder &&responder)
+    {
+        if (request.url().path() == QStringLiteral("/stream")) {
+            ++streams;
+            responder.writeBeginChunked("text/event-stream");
+            responder.writeChunk("event: reset\ndata: {}\n\n");
+            m_streams.push_back(std::move(responder));
+            return;
+        }
+        following << QJsonDocument::fromJson(request.body())
+                         .object()
+                         .value(QStringLiteral("following"))
+                         .toBool();
+        m_unanswered.push_back(std::move(responder));
+    }
+
+    std::vector<QHttpServerResponder> m_streams;
+    std::vector<QHttpServerResponder> m_unanswered;
+    TlsTestServer m_server{TestServer::identity(),
+                           [this](const QHttpServerRequest &request, auto &&responder) {
+                               take(request, std::move(responder));
+                           }};
+};
+
+} // namespace
 
 class CollectorDataTest : public QObject
 {
@@ -114,6 +166,33 @@ private slots:
     }
 
     // Archived sessions are asked for only while someone shows them.
+    void followsTheUsage()
+    {
+        using UsageState = CollectorData::UsageState;
+        UsageReading reading;
+        reading.agent = "claude";
+        reading.accountId = "0a1b";
+        reading.takenAt = kNoon;
+        reading.limits = {{.minutes = 300, .used = 24}};
+        server->board->usage().take({reading}, 1, "laptop");
+        QCOMPARE(data->usageState(), UsageState::Loading);
+        data->start();
+        QTRY_COMPARE(data->usageState(), UsageState::Loaded);
+        QCOMPARE(data->usage().size(), 1);
+        QCOMPARE(data->usage().first().machine, QStringLiteral("laptop"));
+        QCOMPARE(data->usage().first().limits, reading.limits);
+
+        reading.takenAt = kNoon + 1min;
+        reading.limits.first().used = 30;
+        server->board->usage().take({reading}, 1, "laptop");
+        QTRY_COMPARE(data->usage().first().limits.first().used, std::optional(30));
+
+        // Another collector has its own.
+        choice->known[0].id = "another";
+        emit choice->currentChanged();
+        QVERIFY(data->usage().isEmpty());
+    }
+
     void archived()
     {
         Script one("s1");
@@ -305,6 +384,54 @@ private slots:
         // A new stream says it again.
         data->setPaused(false);
         QTRY_COMPARE(second.stream.followerCount(), 1);
+    }
+
+    // Requests on several connections can overtake each other, and the collector keeps the last one
+    // that it gets. So the next one waits for the answer to the one before.
+    void saysOneThingAtATimeOfFollowing()
+    {
+        FollowedServer collector;
+        FakeChoice one(collector.place(), kToken, TestServer::identity().fingerprint());
+        CollectorClient client(one, quickClient());
+        client.start();
+        QTRY_COMPARE(collector.following, QList<bool>{true});
+        collector.answer(204);
+
+        client.setPaused(true);
+        QTRY_COMPARE(collector.following, (QList<bool>{true, false}));
+        client.setPaused(false);
+        QTRY_COMPARE(client.state(), State::Connected);
+        QCOMPARE(collector.streams, 2);
+        QVERIFY(staysFalse([&] { return collector.following.size() > 2; }, 300ms));
+        collector.answer(204);
+        QTRY_COMPARE(collector.following, (QList<bool>{true, false, true}));
+
+        // Of what is said meanwhile, only the last counts.
+        client.setPaused(true);
+        client.setPaused(false);
+        QTRY_COMPARE(collector.streams, 3);
+        QTRY_COMPARE(client.state(), State::Connected);
+        client.setPaused(true);
+        collector.answer(204);
+        QTRY_COMPARE(collector.following, (QList<bool>{true, false, true, false}));
+        collector.answer(204);
+        QVERIFY(staysFalse([&] { return collector.following.size() > 4; }, 300ms));
+    }
+
+    // The stream stays open, so nothing else would say it again.
+    void saysAgainThatItFollows()
+    {
+        FollowedServer collector;
+        FakeChoice one(collector.place(), kToken, TestServer::identity().fingerprint());
+        CollectorClient client(one, quickClient());
+        client.start();
+        QTRY_COMPARE(collector.following, QList<bool>{true});
+        collector.answer(500);
+        QTRY_COMPARE(collector.following, (QList<bool>{true, true}));
+        // One that is too old to know it is not asked again.
+        collector.answer(404);
+        QVERIFY(staysFalse([&] { return collector.following.size() > 2; }, 300ms));
+        QCOMPARE(collector.streams, 1);
     }
 
     void missingCategories()
@@ -636,8 +763,19 @@ private slots:
         filter.state = {{"working"}, {"ended"}};
         filter.category.include = {"Work", ""};
         filter.maxAge = 24h;
-        QCOMPARE(texts::filter(filter),
+        QCOMPARE(texts::filter(filter, {}),
                  QStringLiteral("working, not ended, Work, uncategorized, last 24 h"));
+
+        // By the names of the collector's list, or by the ID for what that does not have.
+        AttentionChoices choices;
+        choices.levels = {{.id = "usual", .name = "As Usual", .isDefault = true},
+                          {.id = "away", .name = "Away"}};
+        choices.switches = {{.id = "starred", .name = "Starred"}};
+        filter = {};
+        filter.attention = {{"", "not_there"}, {"away"}};
+        filter.switches.include = {"starred"};
+        QCOMPARE(texts::filter(filter, choices),
+                 QStringLiteral("As Usual, Not there, not Away, Starred"));
 
         HoursCount count;
         QCOMPARE(texts::counted(count), QStringLiteral("Working,"));

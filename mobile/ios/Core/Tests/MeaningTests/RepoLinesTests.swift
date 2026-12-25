@@ -128,6 +128,16 @@ import Testing
         #expect(left.activeRepoLines(now: noon.adding(seconds: 72 * 3600)).isEmpty)
     }
 
+    /// The collector says when it was merged, which this app does not show.
+    @Test func theTimeOfTheMergeChangesNothing() {
+        func pulls(_ more: String) -> [PullStatus] {
+            session(#"{"id": "a", "forge": [{"dir": ".", "pulls": [{"number": 4, "state": "merged"\#(more)}]}]}"#)
+                .forge.flatMap(\.pulls)
+        }
+        #expect(pulls("").map(\.state) == ["merged"])
+        #expect(pulls(#", "merged_at": "2026-12-01T12:00:00.000Z""#) == pulls(""))
+    }
+
     @Test func aFolderWithoutARepositoryHasTheNameOfTheProject() {
         let session = session(#"{"id": "a", "project": "me/notes", "repos": [{"dir": "."}, {"dir": "sub/tools"}]}"#)
         #expect(session.repoLines.map(\.name) == ["notes", "tools"])

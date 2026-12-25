@@ -18,6 +18,9 @@ sealed interface StreamEvent {
     data object ForgeAccessChanged : StreamEvent
     data class Noticed(val notice: Notice) : StreamEvent
 
+    /** The IDs of notices that I acted on at some device, so that no other one needs to show them. */
+    data class NoticesHandled(val ids: Set<Long>) : StreamEvent
+
     /**
      * The sessions that wait for me now, by their IDs. Only on a stream of the notices alone, which
      * shows no sessions.
@@ -50,6 +53,7 @@ fun streamEventOf(event: String, data: String): StreamEvent? {
         "forges" -> read(::forgeTroublesFrom)?.let(StreamEvent::ForgeTroublesChanged)
         "forge_access" -> StreamEvent.ForgeAccessChanged
         "notice" -> read(Notice::fromJson)?.let(StreamEvent::Noticed)
+        "handled" -> read { StreamEvent.NoticesHandled(it.longs("notices").toSet()) }
         "waiting" -> read(Waiting::fromJson)?.let(StreamEvent::WaitingChanged)
         "removed" -> StreamEvent.Removed
         "moved" -> StreamEvent.Moved(read { NamedCollector.fromJson(it.obj("primary")) })

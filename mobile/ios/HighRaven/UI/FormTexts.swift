@@ -5,7 +5,7 @@ import Meaning
 extension FilterPart {
     var title: String {
         switch self {
-        case .state: "State"
+        case .state: "Agent and work"
         case .place: "Project and machine"
         }
     }
@@ -14,8 +14,10 @@ extension FilterPart {
 extension FilterField {
     var title: String {
         switch self {
-        case .state: "State"
-        case .status: "Status"
+        case .state: "Agent state"
+        case .status: "Work status"
+        case .attention: "Attention"
+        case .switches: "Marked as"
         case .category: "Category"
         case .project: "Project"
         case .machine: "Machine"
@@ -25,12 +27,14 @@ extension FilterField {
     }
 
     /// One that only a newer version knows, or that nothing has any more, is written as it is.
-    func text(of value: String) -> String {
+    func text(of value: String, _ attention: AttentionChoices) -> String {
         let text =
             switch self {
             case .state: SessionState(rawValue: value).map(Texts.state) ?? value
             case .status: StatusKind(rawValue: value).map(Texts.status) ?? value
             case .agent: Texts.agent(value)
+            case .attention: Texts.level(attention, value)
+            case .switches: Texts.switchName(attention, value)
             default: value
             }
         if !text.isEmpty { return text }
@@ -65,8 +69,9 @@ extension GroupLevel {
         case .project: "Project"
         case .machine: "Machine"
         case .account: "Account"
-        case .status: "Status"
-        case .state: "State"
+        case .status: "Work status"
+        case .state: "Agent state"
+        case .attention: "Attention"
         case .agent: "Agent"
         }
     }
@@ -78,10 +83,129 @@ extension GroupLevel {
     }
 }
 
+// What a layout says. The words are those of the desktop's window Session Layouts.
+
+extension SessionLook.Mark {
+    func title(symbol: String) -> String {
+        switch self {
+        case .label: "Label"
+        case .symbol: symbol
+        case .hidden: "Hidden"
+        }
+    }
+}
+
+extension SessionLook.Field {
+    var title: String {
+        switch self {
+        case .always: "Always"
+        case .whenDifferent: "When the sessions differ"
+        case .icon: "As an icon"
+        case .hidden: "Hidden"
+        }
+    }
+}
+
+extension SessionLook.Progress {
+    var title: String {
+        switch self {
+        case .bar: "Bar and step"
+        case .count: "Only the count"
+        case .hidden: "Hidden"
+        }
+    }
+}
+
+extension SessionLook.Repositories {
+    var title: String {
+        switch self {
+        case .oneLine: "One line"
+        case .atMost, .all: "At most"
+        case .hidden: "Hidden"
+        }
+    }
+}
+
+extension SessionLook.Pulls {
+    var title: String {
+        switch self {
+        case .all: "All"
+        case .problems: "Only with a problem"
+        case .hidden: "Hidden"
+        }
+    }
+}
+
+extension SessionLook.ChecksShown {
+    var title: String {
+        switch self {
+        case .always: "Always"
+        case .unlessPassed: "Unless all passed"
+        case .hidden: "Hidden"
+        }
+    }
+}
+
+extension SessionLook.Context {
+    var title: String {
+        switch self {
+        case .number: "Number"
+        case .from80: "Number, only from 80%"
+        case .hidden: "Hidden"
+        }
+    }
+}
+
+extension SessionLook.Spacing {
+    var title: String {
+        switch self {
+        case .tight: "Small"
+        case .medium: "Medium"
+        case .wide: "Large"
+        }
+    }
+}
+
+extension SessionLayout {
+    /// What a built-in one is for. Nil for one of the user's own.
+    var purpose: String? {
+        if !isBuiltIn { return nil }
+        return switch id {
+        case SessionLayouts.full: "Everything"
+        case "compact": "As many sessions as fit"
+        case "calm": "What matters now"
+        case "pull_requests": "How the branches stand"
+        default: nil
+        }
+    }
+
+    /// How many views look so. A change of it shows in all of them.
+    func useText(_ uses: Int) -> String {
+        if uses == 0 { return "No view uses this layout." }
+        let text = "\(counted(uses, "view uses", "views use")) this layout."
+        return isBuiltIn || uses == 1 ? text : text + " A change shows in all of them."
+    }
+
+    /// Of the question before it is deleted.
+    func leavingText(_ uses: Int, isDefault: Bool) -> String {
+        let always = "This cannot be undone."
+        if isDefault {
+            return uses == 0
+                ? "It is the default, and Full takes its place. \(always)"
+                : "It is the default, and Full takes its place, also in \(counted(uses, "view", "views")). \(always)"
+        }
+        return switch uses {
+        case 0: "No view uses it. \(always)"
+        case 1: "The view that uses it follows the default layout then. \(always)"
+        default: "The \(uses) views that use it follow the default layout then. \(always)"
+        }
+    }
+}
+
 extension SessionOrder {
     var title: String {
         switch self {
-        case .status: "Status"
+        case .status: "Work status"
         case .finish: "Finishes soonest"
         case .lastActivity: "Last activity"
         case .start: "Start"

@@ -4,13 +4,16 @@ import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
 import androidx.activity.compose.LocalActivity
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -18,6 +21,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -35,8 +39,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.rangelreale.highraven.R
@@ -78,13 +84,17 @@ internal fun Page(
 @Composable
 internal fun Reading(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
     Box(modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()), contentAlignment = Alignment.TopCenter) {
-        Column(
-            modifier = Modifier.widthIn(max = 560.dp).fillMaxWidth().padding(horizontal = 24.dp, vertical = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-            content = content,
-        )
+        ReadingColumn(content = content)
     }
 }
+
+/** The same without a scroll of its own. */
+@Composable
+internal fun ReadingColumn(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) = Column(
+    modifier = modifier.widthIn(max = 560.dp).fillMaxWidth().padding(horizontal = 24.dp, vertical = 16.dp),
+    verticalArrangement = Arrangement.spacedBy(16.dp),
+    content = content,
+)
 
 @Composable
 internal fun Heading(text: String) =
@@ -119,5 +129,54 @@ internal fun rememberOpenSettings(): () -> Unit {
                 Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", activity.packageName, null)),
             )
         }
+    }
+}
+
+@Composable
+internal fun SectionTitle(text: String, modifier: Modifier = Modifier) = Text(
+    text,
+    modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 8.dp).semantics { heading() },
+    style = MaterialTheme.typography.titleMedium,
+)
+
+@Composable
+internal fun OpenButton(text: String, onClick: () -> Unit) = FilledTonalButton(onClick) { Text(text) }
+
+/** A heading that folds what is under it. */
+@Composable
+internal fun FoldRow(
+    isUnfolded: Boolean,
+    onFold: () -> Unit,
+    modifier: Modifier = Modifier,
+    /** With a long press. */
+    onMore: (() -> Unit)? = null,
+    content: @Composable RowScope.() -> Unit,
+) {
+    val state = stringResource(if (isUnfolded) R.string.unfolded else R.string.folded)
+    Row(
+        modifier
+            .fillMaxWidth()
+            .combinedClickable(
+                onClickLabel = stringResource(if (isUnfolded) R.string.fold else R.string.unfold),
+                role = Role.Button,
+                onLongClickLabel = onMore?.let { stringResource(R.string.more) },
+                onLongClick = onMore,
+                onClick = onFold,
+            )
+            .semantics {
+                heading()
+                stateDescription = state
+            }
+            .heightIn(min = 48.dp)
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            painterResource(if (isUnfolded) R.drawable.ic_unfolded else R.drawable.ic_folded),
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        content()
     }
 }

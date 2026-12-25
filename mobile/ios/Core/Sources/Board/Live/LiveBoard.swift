@@ -14,6 +14,8 @@ public final class LiveBoard: SessionBoard {
         var answer: Duration = .seconds(20)
         /// For the word that nobody follows any more, as the system soon stops the app.
         var goodbye: Duration = .seconds(2)
+        /// Before it says again that it follows, when that got no answer.
+        var followAgain: Duration = .seconds(15)
         /// The collector sends a comment every 25 s, so more silence than this is a dead connection.
         var silence: Duration = .seconds(40)
     }
@@ -24,7 +26,7 @@ public final class LiveBoard: SessionBoard {
     @ObservationIgnored let copies: LastCopies
     @ObservationIgnored let timing: Timing
     @ObservationIgnored let clock: () -> Instant
-    @ObservationIgnored let news = Broadcast<CollectorNotice>(keeping: 64)
+    @ObservationIgnored let news = Broadcast<CollectorNews>(keeping: 64)
     @ObservationIgnored let happened = Broadcast<Void>(keeping: 1)
     /// Ends the wait for the next try.
     @ObservationIgnored let hurry = Signal()
@@ -42,6 +44,7 @@ public final class LiveBoard: SessionBoard {
     /// How many show the archived sessions now.
     @ObservationIgnored private(set) var archivedNeeds = 0
     @ObservationIgnored private var isLookedAt = false
+    @ObservationIgnored private var pausedSince: Instant?
     @ObservationIgnored private var following: Following?
     @ObservationIgnored private var showing: Task<Void, Never>?
     /// What `showing` is for.
@@ -52,6 +55,7 @@ public final class LiveBoard: SessionBoard {
         var shown: PairedCollector?
         var isLoaded: Bool
         var isLookedAt: Bool
+        var pausedSince: Instant?
     }
 
     public convenience init(collectors: CollectorList, copies: LastCopies) {
@@ -74,6 +78,15 @@ public final class LiveBoard: SessionBoard {
         isLookedAt = looks
         update()
     }
+
+    /// Asks nobody from then on, whoever looks, until it is nil again.
+    public func setPaused(since: Instant?) {
+        pausedSince = since
+        update()
+    }
+
+    /// How it stands while there is no connection by the user's wish.
+    var restingLink: LinkState { pausedSince.map { .paused(since: $0) } ?? .closed }
 
     /// Waits for the end of what an earlier change began. After `setLookedAt(false)` the collector then
     /// knows that nobody looks, and the last copy is on disk.
@@ -106,7 +119,7 @@ public final class LiveBoard: SessionBoard {
 
     private func update() {
         let list = collectors.state
-        let next = Wanted(shown: list.shown, isLoaded: list.isLoaded, isLookedAt: isLookedAt)
+        let next = Wanted(shown: list.shown, isLoaded: list.isLoaded, isLookedAt: isLookedAt, pausedSince: pausedSince)
         if next == wanted { return }
         wanted = next
         let before = showing
@@ -135,8 +148,8 @@ public final class LiveBoard: SessionBoard {
         case (.removed, _): state.link = .removed
         case (nil, nil): state.link = .tokenLost
         case (nil, let token?):
-            guard wanted.isLookedAt, !Task.isCancelled else {
-                state.link = .closed
+            guard wanted.isLookedAt, wanted.pausedSince == nil, !Task.isCancelled else {
+                state.link = restingLink
                 return
             }
             let following = Following(self, shown, token)
@@ -148,7 +161,7 @@ public final class LiveBoard: SessionBoard {
 
     // What the screens ask.
 
-    public func notices() -> AsyncStream<CollectorNotice> { news.listen() }
+    public func notices() -> AsyncStream<CollectorNews> { news.listen() }
 
     public func activity() -> AsyncStream<Void> { happened.listen() }
 
@@ -197,6 +210,7 @@ public final class LiveBoard: SessionBoard {
         switch await ask("PUT", ["sessions", sessionId, change.path], body: change.body, of: collector) {
         case .ok: .done
         case .refused(status: 404, _): .unknown
+        case .refused(status: 409, _): .outdated
         case .refused: .refused
         default: .noAnswer
         }

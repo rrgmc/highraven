@@ -240,7 +240,7 @@ val List<RepoStatus>.hasFailingChecks: Boolean
             repo.tags.any { it.checks.hasFailed }
     }
 
-private val Checks?.hasFailed: Boolean get() = this != null && failed > 0
+internal val Checks?.hasFailed: Boolean get() = this != null && failed > 0
 
 /** They go on, or have yet to start. */
 val Checks.isRunning: Boolean get() = running + queued > 0

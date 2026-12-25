@@ -5,12 +5,14 @@ import Foundation
 
 /// The fields of a filter whose values can be chosen, in the form's order.
 public enum FilterField: CaseIterable, Sendable {
-    case state, status, category, project, machine, account, agent
+    case state, status, attention, switches, category, project, machine, account, agent
 
     public var path: WritableKeyPath<SessionFilter, SessionFilter.Field> {
         switch self {
         case .state: \.state
         case .status: \.status
+        case .attention: \.attention
+        case .switches: \.switches
         case .category: \.category
         case .project: \.project
         case .machine: \.machine
@@ -23,7 +25,7 @@ public enum FilterField: CaseIterable, Sendable {
     func isSame(_ a: String, _ b: String) -> Bool {
         switch self {
         // Matched whatever their case, as each collector has its own.
-        case .category: areSame(a, b)
+        case .category, .attention, .switches: areSame(a, b)
         // Ready and idle read as one.
         case .state: a == b || Set([a, b]) == [SessionState.ready.rawValue, SessionState.idle.rawValue]
         default: Letters(a) == Letters(b)
@@ -36,7 +38,10 @@ public enum FilterPart: CaseIterable, Sendable {
     case state, place
 
     public var fields: [FilterField] {
-        FilterField.allCases.filter { ($0 == .state || $0 == .status) == (self == .state) }
+        switch self {
+        case .state: [.state, .status, .attention, .switches]
+        case .place: [.category, .project, .machine, .account, .agent]
+        }
     }
 
     /// Whether the filter has something of this tab, which is easily forgotten while another one shows.
@@ -89,11 +94,22 @@ extension SessionFilter {
     }
 }
 
+extension SessionListSettings {
+    /// The archived sessions stand among the states of the form, but are no state: they show with the
+    /// others, alone, or not.
+    public var archivedChoice: Choice {
+        get { !archived ? .not : onlyArchived ? .only : .any }
+        set { (archived, onlyArchived) = (newValue != .not, newValue == .only) }
+    }
+}
+
 /// What a filter can be made of now.
 public struct FilterValues: Hashable, Sendable {
     private let known: [FilterField: [String]]
 
-    public init(sessions: some Collection<Session>, categories: Categories) {
+    public init(
+        sessions: some Collection<Session>, categories: Categories, attention: AttentionChoices = AttentionChoices()
+    ) {
         func values(_ of: (Session) -> String) -> [String] {
             // The one thing here that follows the language of the system, as on the desktop.
             sessions.map(of).distinct { Letters($0) }.sorted { a, b in
@@ -105,6 +121,9 @@ public struct FilterValues: Hashable, Sendable {
             // Idle takes a finished turn too.
             .state: SessionState.allCases.filter { $0 != .ready }.sorted { $0.rank < $1.rank }.map(\.rawValue),
             .status: StatusKind.allCases.map(\.rawValue),
+            // The default one is that of the sessions that have none.
+            .attention: attention.levels.map { $0.isDefault ? "" : $0.id },
+            .switches: attention.switches.map(\.id),
             .category: categories.categories.map(\.name) + [""],
             .project: values(\.project),
             .machine: values(\.machine),
@@ -125,9 +144,15 @@ public struct FilterValues: Hashable, Sendable {
         return values
     }
 
-    /// The agent only counts once there are several.
+    /// The agent only counts once there are several, and the attention where the collector has levels or switches.
     public func offers(_ field: FilterField, in filter: SessionFilter) -> Bool {
-        field != .agent || known[field, default: []].count > 1 || filter[keyPath: field.path] != SessionFilter.Field()
+        if filter[keyPath: field.path] != SessionFilter.Field() { return true }
+        let count = known[field, default: []].count
+        return switch field {
+        case .agent: count > 1
+        case .attention, .switches: count > 0
+        default: true
+        }
     }
 }
 
@@ -181,14 +206,20 @@ extension SessionFilter {
 /// The groups of a view, outermost first.
 extension [GroupLevel] {
     /// How many levels a form shows: those that there are, and one more while there is another to choose.
-    public var levelsOffered: Int { Swift.min(count + 1, GroupLevel.allCases.count) }
+    public func levelsOffered(_ attention: AttentionChoices) -> Int {
+        choices(at: count, attention).isEmpty ? count : count + 1
+    }
 
     /// Nil where the groups have ended.
     public func level(at depth: Int) -> GroupLevel? { indices.contains(depth) ? self[depth] : nil }
 
-    /// What the level at `depth` can be: what those outside it do not have.
-    public func choices(at depth: Int) -> [GroupLevel] {
-        GroupLevel.allCases.filter { !prefix(depth).contains($0) }
+    /// What the level at `depth` can be: what those outside it do not have. The attention only where the
+    /// collector has levels, or where these groups have it already.
+    public func choices(at depth: Int, _ attention: AttentionChoices) -> [GroupLevel] {
+        GroupLevel.allCases.filter { level in
+            !prefix(depth).contains(level)
+                && (level != .attention || !attention.levels.isEmpty || contains(.attention))
+        }
     }
 
     /// With `level` at `depth`, from where it was further in. Nil ends the groups there.

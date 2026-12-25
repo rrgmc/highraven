@@ -22,6 +22,7 @@ struct MenuSheet: View {
             Group {
                 switch page.kind {
                 case .categories: categories(state)
+                case .note: note(state)
                 case .pills: PillsPage(owners: page.session.pillOwners, state: state)
                 }
             }
@@ -34,7 +35,7 @@ struct MenuSheet: View {
             }
         }
         .environment(\.pillLooks, state.data.looks ?? PillLooks())
-        .presentationDetents(page.kind == .categories ? [.medium, .large] : [.large])
+        .presentationDetents(page.kind == .pills ? [.large] : [.medium, .large])
         // How it ends shows on the page, and there is a limit to how long that takes.
         .interactiveDismissDisabled(isSaving)
         // Another collector has other categories and looks.
@@ -54,6 +55,21 @@ struct MenuSheet: View {
             }
         } else {
             // It was archived elsewhere meanwhile, or the collector does not know it any more.
+            Color.clear.onAppear { parts.menu.close(page) }
+        }
+    }
+
+    @ViewBuilder
+    private func note(_ state: BoardState) -> some View {
+        if let session = parts.menu.session(of: page) {
+            NotePage(
+                session: session, before: page.session.attention?.note ?? "", attention: state.data.attention,
+                offer: MenuOffer(state), underWay: parts.marks.underWay(session.id)
+            ) {
+                parts.marks.change(session, $0)
+                parts.menu.close(page)
+            }
+        } else {
             Color.clear.onAppear { parts.menu.close(page) }
         }
     }

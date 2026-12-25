@@ -6,8 +6,10 @@ struct CollectorsPage: View {
     var show: (PairedCollector) -> Void = { _ in }
     var remove: (PairedCollector) -> Void = { _ in }
     var pair: () -> Void = {}
-    /// How the lists show the state and the status.
-    var symbols: () -> Void = {}
+    var layouts: () -> Void = {}
+    /// Whether browse has the details beside the list.
+    var hasDetailsBeside = false
+    var setDetailsBeside: (Bool) -> Void = { _ in }
     /// What the system says of the notifications. Nil until it has.
     var permission: NoticePermission?
     var notices: () -> Void = {}
@@ -23,7 +25,7 @@ struct CollectorsPage: View {
                 Section {
                     ForEach(collectors.all) { row(of: $0) }
                 } footer: {
-                    if collectors.all.count > 1 { Text("The one that is chosen shows on Now and in Views.") }
+                    if collectors.all.count > 1 { Text("The one that is chosen shows in your views.") }
                 }
             }
             Section {
@@ -31,7 +33,17 @@ struct CollectorsPage: View {
             }
             Section {
                 MoreLine("Notifications", about: permission?.words ?? "", action: notices)
-                MoreLine("State and status", about: "As labels or as coloured symbols in the lists", action: symbols)
+                MoreLine("Session layouts", about: "How the sessions look in your views", action: layouts)
+            }
+            Section {
+                Picker(
+                    "Session details", selection: Binding(get: { hasDetailsBeside }, set: { setDetailsBeside($0) })
+                ) {
+                    Text("Over the list").tag(false)
+                    Text("Beside the list").tag(true)
+                }
+            } footer: {
+                Text("In a wide window, as on an iPad. On the board they always open over the columns.")
             }
             Section {
                 MoreLine("Updates", about: updates, action: openUpdates)

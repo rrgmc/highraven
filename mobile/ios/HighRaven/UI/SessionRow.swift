@@ -9,6 +9,10 @@ struct SessionButton<Content: View>: View {
     let session: Session
     /// Its details are open beside the list.
     var isSelected = false
+    /// Behind it, while it is neither touched nor selected.
+    var ground: RowGround?
+    /// When its highlight fades. Nil for one that stays.
+    var fading: Fading?
     @ViewBuilder var content: Content
     @Environment(\.parts) private var parts
 
@@ -25,7 +29,7 @@ struct SessionButton<Content: View>: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .contentShape(.rect)
         }
-        .buttonStyle(Tappable(isSelected: isSelected))
+        .buttonStyle(Tappable(isSelected: isSelected, ground: ground, fading: fading))
         .accessibilityAddTraits(isSelected ? .isSelected : [])
         .accessibilityHint("Opens the details")
         .modifier(WithSessionMenu(session: session))
@@ -35,6 +39,8 @@ struct SessionButton<Content: View>: View {
 /// Says that it is touched or selected with its ground, as a row of a list does.
 struct Tappable: ButtonStyle {
     var isSelected = false
+    var ground: RowGround?
+    var fading: Fading?
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label.background {
@@ -42,33 +48,85 @@ struct Tappable: ButtonStyle {
                 Color(.systemFill)
             } else if isSelected {
                 Color.accentColor.opacity(0.18)
+            } else if let ground {
+                if ground.isLatest, let fading { FadingGround(ground: ground, fading: fading) } else { ground.fill() }
             }
         }
     }
 }
 
+/// What the highlight of a last active session goes by.
+struct Fading: Hashable {
+    /// The last activity.
+    var since: Instant?
+    /// The moment at which the time stands still, as without a connection.
+    var still: Instant?
+
+    func strength(at now: Instant) -> Double { Highlight.strength(at: age(at: now)) }
+
+    /// In seconds.
+    fileprivate func age(at now: Instant) -> Double {
+        guard let since else { return .infinity }
+        return Double((still ?? now).milliseconds - since.milliseconds) / 1000
+    }
+}
+
+/// Fades by itself, as the rows are drawn again only every few seconds.
+private struct FadingGround: View {
+    let ground: RowGround
+    let fading: Fading
+    @Environment(\.fixedNow) private var fixedNow
+    @Environment(\.scenePhase) private var phase
+    @Environment(\.accessibilityReduceMotion) private var hasLessMotion
+    @State private var strength: Double?
+
+    private struct Key: Hashable {
+        var fading: Fading
+        var phase: ScenePhase
+    }
+
+    private var now: Instant { fixedNow ?? Instant(.now) }
+
+    var body: some View {
+        ground.fill(strength ?? fading.strength(at: now))
+            // Again when the app comes back, as nothing goes on without it.
+            .task(id: Key(fading: fading, phase: phase)) { await fade() }
+    }
+
+    private func fade() async {
+        strength = fading.strength(at: now)
+        if strength == 0 || fading.still != nil || fixedNow != nil { return }
+        let wait = Highlight.stays - fading.age(at: now)
+        if wait > 0 { try? await Task.sleep(for: .seconds(wait)) }
+        if Task.isCancelled { return }
+        let left = Highlight.stays + Highlight.fades - fading.age(at: now)
+        withAnimation(hasLessMotion || left <= 0 ? nil : .linear(duration: left)) { strength = 0 }
+    }
+}
+
 /// A session in a view: what the desktop's row has, in lines of their own (docs/mobile.md, "A session's
-/// row").
+/// row"). `list` says which parts it has. No look hides the title, a question, a failure, the badges that ask
+/// for a look, or the edge.
 struct SessionRow: View {
     let session: Session
-    let settings: SessionListSettings
+    let list: ListLook
     let moment: Moment
-    @Environment(\.symbolLook) private var symbolLook
 
     var body: some View {
         let _ = drawn("row")
-        let look = settings.symbols.over(symbolLook)
-        let isFaded = session.isStale || session.state == .ended
+        let look = list.look
+        let isFaded = session.isStale || session.state == .ended || session.attention?.isDimmed == true
         RowLines {
             Flow {
                 StatusBadge(session: session, look: look)
                 if let after = session.statusAfterWork { AfterWorkBadge(status: after, look: look) }
                 AttentionBadges(session: session)
-                if settings.tasks { UnfinishedBadge(session: session) }
+                CountBadge(session: session, progress: look.progress, moment: moment)
+                AttentionIcons(session: session, moment: moment)
             }
             .layoutValue(key: RowLines.Part.self, value: .badges)
 
-            if settings.times, let then = session.lastEventAt {
+            if look.lastActivity, let then = session.lastEventAt {
                 Text(moment.age(then))
                     .font(.caption)
                     .foregroundStyle(.secondary)
@@ -81,27 +139,42 @@ struct SessionRow: View {
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(isFaded ? .secondary : .primary)
                     .atMost(2)
-                Doing(session: session, settings: settings, moment: moment)
+                Doing(session: session, look: look, moment: moment)
             }
             .layoutValue(key: RowLines.Part.self, value: .text)
 
-            PlaceLine(session: session, settings: settings)
+            PlaceLine(session: session, list: list)
                 .layoutValue(key: RowLines.Part.self, value: .place)
 
-            BriefLine(session: session, settings: settings, moment: moment)
+            BranchLines(session: session, look: look, moment: moment)
                 .layoutValue(key: RowLines.Part.self, value: .rest)
         }
         .padding(.horizontal, 16)
-        .padding(.vertical, 10)
+        .padding(.vertical, look.spacing.padding)
         .overlay(alignment: .leading) { edge?.frame(width: 4) }
     }
 
     /// A colour at the row's beginning, for what the badges say too.
     private var edge: Color? {
-        if session.state == .error || session.status.kind == .pullBlocked { return Tone.bad.mark }
+        if session.state == .error && !session.isLeftOut || isBlocked && !session.isApart { return Tone.bad.mark }
+        return session.state == .needsInput && !session.isLeftOut ? Tone.attention.mark : nil
+    }
+
+    private var isBlocked: Bool {
+        if session.status.kind == .pullBlocked { return true }
         // Not while a failed check waits beside the work: the session may fix it.
-        if session.forge.hasFailingChecks && session.statusAfterWork?.kind != .pullBlocked { return Tone.bad.mark }
-        return session.state == .needsInput ? Tone.attention.mark : nil
+        return session.forge.hasFailingChecks && session.statusAfterWork?.kind != .pullBlocked
+    }
+}
+
+extension SessionLook.Spacing {
+    /// Above and below a row.
+    fileprivate var padding: Double {
+        switch self {
+        case .tight: 10
+        case .medium: 14
+        case .wide: 18
+        }
     }
 }
 
@@ -121,37 +194,52 @@ private struct IconLine<Content: View>: View {
     }
 }
 
-/// The question, else how far it is and what it works on, else the summary. What it reported leaves the
-/// summary there, below it.
+/// Why it failed or the question, else how far it is and what it works on, else the summary. What it
+/// reported leaves the summary there, below it. No look hides the first two. My note has the place of the
+/// summary, and stays below all the others, as it says why the session has its level.
 private struct Doing: View {
     let session: Session
-    let settings: SessionListSettings
+    let look: SessionLook
     let moment: Moment
 
     var body: some View {
-        if let question {
-            // A question that can wait does not stand out.
-            let waits = session.state == .needsInput
+        if let failure = session.failureText(moment) {
+            let colour = session.isLeftOut ? Color.secondary : Tone.bad.mark
+            line(.failure, failure, tint: colour, ink: colour)
+        } else if let question {
+            // A question that can wait, or that does not count, does not stand out.
+            let waits = session.state == .needsInput && !session.isLeftOut
+            // Most of the others can be read whole without opening the session.
             line(
-                .question, question, tint: waits ? Tone.attention.mark : .secondary, ink: waits ? .primary : .secondary)
+                .question, question, tint: waits ? Tone.attention.mark : .secondary,
+                ink: waits ? Color.primary : Color.secondary, lines: waits ? 4 : 2)
         } else {
-            let progress = settings.tasks ? session.shownProgress : nil
+            let progress = look.progress == .bar ? session.shownProgress(now: moment.now) : nil
             if let progress { ProgressLine(progress: progress, moment: moment) }
-            if settings.summaries, !session.summary.isEmpty, progress?.isReport != false {
-                line(.summary, session.summary, tint: .secondary, ink: .secondary)
+            if look.summary, note == nil, !session.summary.isEmpty, progress?.isReport != false {
+                line(.summary, session.summary, tint: .secondary, ink: Color.secondary)
             }
+        }
+        if look.summary, let note {
+            // The icon of the level says it to VoiceOver, also where no summaries show.
+            line(.note, joined(note, moment.age(session.attention?.since)), tint: .secondary, ink: Color.secondary)
+                .accessibilityHidden(true)
         }
     }
 
-    private func line(_ icon: OwnIcon, _ text: String, tint: Color, ink: HierarchicalShapeStyle) -> some View {
-        IconLine(icon: icon, tint: tint) { Text(text).font(.subheadline).foregroundStyle(ink).atMost(2) }
+    private var note: String? { session.attention?.note.nonEmpty }
+
+    private func line(
+        _ icon: OwnIcon, _ text: String, tint: Color, ink: Color, lines: Int = 2
+    ) -> some View {
+        IconLine(icon: icon, tint: tint) { Text(text).font(.subheadline).foregroundStyle(ink).atMost(lines) }
     }
 
     private var question: String? {
         guard session.state == .needsInput || session.asksMeanwhile, let needs = session.needs,
             !needs.message.isEmpty || needs.isPlan
         else { return nil }
-        return session.askText
+        return session.askText(moment)
     }
 }
 
@@ -181,19 +269,27 @@ private struct ProgressLine: View {
 /// Where it is, but for what its groups say already, and how full its context is.
 private struct PlaceLine: View {
     let session: Session
-    let settings: SessionListSettings
-
-    private var pills: [PillOwner] {
-        session.pillOwners.filter { pill in !settings.group.contains { $0.rawValue == pill.field.rawValue } }
-    }
+    let list: ListLook
 
     var body: some View {
         Flow {
-            ForEach(pills, id: \.self) { FieldPill($0.field, $0.name) }
-            if session.category.id != 0 && !settings.group.contains(.category) {
+            ForEach(list.pills(of: session), id: \.level) { pill in
+                if let field = pill.field { FieldPill(field, pill.value, isIcon: pill.isIcon) }
+            }
+            if session.category.id != 0 && !list.group.contains(.category) {
                 CategoryMark(category: session.category)
             }
-            if settings.context, let tokens = session.tokens, tokens.context > 0 { ContextSize(tokens: tokens) }
+            if let tokens = session.tokens, list.look.shows(tokens) { ContextSize(tokens: tokens) }
+        }
+    }
+}
+
+extension SessionLook {
+    fileprivate func shows(_ tokens: Tokens) -> Bool {
+        switch context {
+        case .number: tokens.context > 0
+        case .from80: tokens.context > 0 && Tone(tokens) != .neutral
+        case .hidden: false
         }
     }
 }
@@ -214,47 +310,158 @@ private struct ContextSize: View {
     }
 }
 
-/// "shop · search  #12 open  +2  3 passed", or only one half of it.
-private struct BriefLine: View {
+/// A line for each branch, or one for all of them.
+private struct BranchLines: View {
     let session: Session
-    let settings: SessionListSettings
+    let look: SessionLook
     let moment: Moment
 
     var body: some View {
-        let brief = session.repoBrief(
-            repositories: settings.repositories, pulls: settings.pulls, now: moment.now)
-        if let brief {
+        if let branches = session.branches(look, now: moment.now) {
+            VStack(alignment: .leading, spacing: 4) {
+                ForEach(branches.lines.indices, id: \.self) { at in
+                    let isLast = at == branches.lines.count - 1
+                    BranchLine(
+                        line: branches.lines[at], look: look, moment: moment, more: isLast ? branches.more : 0,
+                        problems: branches.problems)
+                }
+            }
+        } else if let brief = session.repoBrief(look, now: moment.now) {
+            BriefLine(brief: brief, look: look, moment: moment)
+        }
+    }
+}
+
+/// "shop · search", as high as a badge, which has 2 above and below its text.
+private struct BranchName: View {
+    let line: RepoLine
+
+    var body: some View { Text(joined(line.name, line.branch)).quiet().padding(.vertical, 1) }
+}
+
+/// A branch with all its pull requests, its tags and its checks: "shop · search  #12 open  3 passed  +5 more".
+private struct BranchLine: View {
+    let line: RepoLine
+    let look: SessionLook
+    let moment: Moment
+    /// How many others have no line, and how many of those have a problem.
+    let more: Int
+    let problems: Int
+
+    var body: some View {
+        IconLine(icon: .branch, tint: .secondary) {
+            Flow {
+                BranchName(line: line)
+                ForEach(line.pulls.indices, id: \.self) {
+                    PullWithChecks(pull: line.pulls[$0], look: look, now: moment.now)
+                }
+                Forge(status: line.status, look: look, now: moment.now)
+                if more > 0 {
+                    let text = "+\(more) more" + (problems > 0 ? ", \(problems) with a problem" : "")
+                    (problems > 0 ? Text(text).foregroundStyle(Tone.bad.mark) : Text(text))
+                        .quiet()
+                        .accessibilityLabel("and \(text.dropFirst())")
+                }
+            }
+        }
+    }
+}
+
+/// What hinders it is in its badge, as it is why its line comes first.
+private struct PullWithChecks: View {
+    let pull: PullStatus
+    let look: SessionLook
+    let now: Instant
+
+    var body: some View {
+        let checks = pull.isOpen && look.shows(pull.checks) ? pull.checks : nil
+        // The checks beside it say themselves that one failed.
+        let problem = pull.problem == .checksFailed && checks != nil ? nil : pull.problem
+        Badge("#\(pull.number) \(problem?.text ?? pull.stateText)", problem.map(Tone.init) ?? Tone(pull))
+        if let checks { ChecksBrief(checks: checks, polledAt: pull.polledAt, now: now) }
+    }
+}
+
+/// The tags and the commit of a branch.
+private struct Forge: View {
+    let status: RepoStatus?
+    let look: SessionLook
+    let now: Instant
+
+    var body: some View {
+        if let status {
+            ForEach(status.tags.indices, id: \.self) { at in
+                let tag = status.tags[at]
+                Badge(tag.name, Tone(tag))
+                if look.shows(tag.checks), let checks = tag.checks {
+                    ChecksBrief(checks: checks, polledAt: tag.polledAt, now: now)
+                }
+            }
+            if let commit = status.commit, look.shows(commit.checks), let checks = commit.checks {
+                ChecksBrief(checks: checks, polledAt: commit.polledAt, now: now)
+            }
+        }
+    }
+}
+
+/// "shop · search  #12 open  +2  3 passed", or only one half of it.
+private struct BriefLine: View {
+    let brief: RepoBrief
+    let look: SessionLook
+    let moment: Moment
+
+    private var hasName: Bool { look.repositories == .oneLine }
+
+    /// Without its name, a branch can have nothing left to show.
+    private var isEmpty: Bool {
+        !hasName && brief.pull == nil && brief.others == 0 && brief.line.status?.tags.isEmpty != false
+            && !look.shows(brief.line.status?.commit?.checks)
+    }
+
+    var body: some View {
+        if !isEmpty {
             IconLine(icon: .branch, tint: .secondary) {
                 Flow {
-                    if settings.repositories {
-                        // As high as a badge, which has 2 above and below its text.
-                        Text(joined(brief.line.name, brief.line.branch)).quiet().padding(.vertical, 1)
+                    if hasName { BranchName(line: brief.line) }
+                    switch look.pulls {
+                    case .all: pulls
+                    case .problems: problems
+                    case .hidden: EmptyView()
                     }
-                    if settings.pulls { pulls(brief) }
                 }
             }
         }
     }
 
     @ViewBuilder
-    private func pulls(_ brief: RepoBrief) -> some View {
+    private var pulls: some View {
         if let pull = brief.pull {
             PullBadge(pull: pull)
-            others(brief)
-            if pull.isOpen, let checks = pull.checks {
+            others
+            if pull.isOpen, look.shows(pull.checks), let checks = pull.checks {
                 ChecksBrief(checks: checks, polledAt: pull.polledAt, now: moment.now)
             }
-        } else if let commit = brief.line.status?.commit, let checks = commit.checks {
+        } else if let commit = brief.line.status?.commit, look.shows(commit.checks), let checks = commit.checks {
             ChecksBrief(checks: checks, polledAt: commit.polledAt, now: moment.now)
-            others(brief)
+            others
         } else {
-            others(brief)
+            others
         }
+    }
+
+    @ViewBuilder
+    private var problems: some View {
+        if let pull = brief.pull {
+            PullWithChecks(pull: pull, look: look, now: moment.now)
+        } else {
+            Forge(status: brief.line.status, look: look, now: moment.now)
+        }
+        others
     }
 
     /// Before the checks, whose text can take the rest of the line.
     @ViewBuilder
-    private func others(_ brief: RepoBrief) -> some View {
+    private var others: some View {
         if brief.others > 0 {
             Text("+\(brief.others)")
                 .quiet()

@@ -1,0 +1,130 @@
+#include "ui/rows/SessionLines.h"
+
+#include <algorithm>
+#include <utility>
+
+namespace highraven::sessionlines
+{
+
+namespace
+{
+
+bool hasQuestion(const Session &session)
+{
+    return (session.state == SessionState::NeedsInput || session.asksMeanwhile()) &&
+           session.needs && !SessionParts::askedLine(*session.needs).isEmpty();
+}
+
+// It has the place of the summary, and goes with it where the look hides that. Mine says more than
+// the agent's, also than what its list says it does now.
+bool hasNote(const Session &session, const SessionLook &look)
+{
+    return look.summary && session.attention && !session.attention->note.isEmpty();
+}
+
+// What its list says it does now says more than what it had done.
+bool hasSummary(const Session &session, const SessionLook &look,
+                const std::optional<ShownProgress> &progress)
+{
+    return look.summary && !session.summary.isEmpty() && (!progress || progress->isReport);
+}
+
+// Whether a narrow list needs a line for the pills and the numbers. The category, or a context that
+// is nearly full, has room beside the title.
+bool hasDetails(const SessionRow &row, const SessionLook &look, Time now)
+{
+    using Context = SessionLook::Context;
+    const Session &session = row.session->session;
+    const bool hasContext = session.tokens && session.tokens->context > 0;
+    return look.workingTime || !row.fields.empty() ||
+           (hasContext && (look.context == Context::Bar || look.context == Context::Number)) ||
+           (hasPullsBeside(look) &&
+            SessionParts::hasPulls(session, SessionParts::RepoLook(look), now));
+}
+
+} // namespace
+
+std::optional<ShownProgress> progressOf(const Session &session, const SessionLook &look, Time now)
+{
+    return look.progress == SessionLook::Progress::Bar ? session.shownProgress(now) : std::nullopt;
+}
+
+bool hasPullsBeside(const SessionLook &look)
+{
+    return look.pulls != SessionLook::Pulls::Hidden &&
+           look.repositories == SessionLook::Repositories::Hidden;
+}
+
+std::vector<SessionLine> linesOf(const SessionRow &row, const SessionLook &look, bool isNarrow,
+                                 Time now)
+{
+    using Kind = SessionLine::Kind;
+    using Repositories = SessionLook::Repositories;
+    const Session &session = row.session->session;
+    std::vector<SessionLine> lines;
+    lines.reserve(8);
+    if (look.isTitleBelow()) {
+        lines.push_back({Kind::Status});
+        lines.push_back({Kind::Title});
+    } else {
+        lines.push_back({Kind::Head});
+        if (isNarrow && hasDetails(row, look, now))
+            lines.push_back({Kind::Details});
+    }
+    if (hasQuestion(session))
+        lines.push_back({Kind::Question});
+    if (!SessionParts::failureLine(session, now).isEmpty())
+        lines.push_back({Kind::Failure});
+    const auto progress = progressOf(session, look, now);
+    if (progress)
+        lines.push_back({Kind::Progress});
+    if (hasNote(session, look))
+        lines.push_back({Kind::Note});
+    else if (hasSummary(session, look, progress))
+        lines.push_back({Kind::Summary});
+    const SessionParts::RepoLook repos(look);
+    if (look.repositories == Repositories::All) {
+        const int count = SessionParts::repoLines(session, repos, now);
+        for (int i = 0; i < count; ++i)
+            lines.push_back({Kind::Repository, i});
+    } else if (look.repositories == Repositories::AtMost) {
+        SessionParts::RepoPick pick =
+            SessionParts::pickRepos(session, repos, std::max(1, look.mostRepositories), now);
+        for (const int index : pick.shown)
+            lines.push_back({Kind::Repository, index});
+        if (!pick.rest.empty())
+            lines.back().rest = std::move(pick.rest);
+    }
+    return lines;
+}
+
+int paddingOf(const SessionLook &look)
+{
+    switch (look.spacing) {
+    case SessionLook::Spacing::Tight:
+        break;
+    case SessionLook::Spacing::Medium:
+        return kPadding + 3;
+    case SessionLook::Spacing::Wide:
+        return kPadding + 6;
+    }
+    return kPadding;
+}
+
+int heightOf(const SessionLine &line, const RowStyle &style)
+{
+    // The title is of the usual size, and all the rest is small.
+    return line.kind == SessionLine::Kind::Head || line.kind == SessionLine::Kind::Title
+               ? style.lineHeight()
+               : style.smallLineHeight();
+}
+
+int heightOf(const std::vector<SessionLine> &lines, const SessionLook &look, const RowStyle &style)
+{
+    int height = 2 * paddingOf(look);
+    for (const SessionLine &line : lines)
+        height += heightOf(line, style);
+    return height;
+}
+
+} // namespace highraven::sessionlines

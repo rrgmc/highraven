@@ -1,0 +1,2 @@
+- sanitizers: neither ran. `Board::applyMarks()` tells of each level that it takes, one after another; look at `tst_attentionmarks` and `tst_primarycopy`.
+- manual: a level set on a laptop's secondary while the primary was away, with a phone that is paired with the primary: its notification goes away there once the laptop is back.

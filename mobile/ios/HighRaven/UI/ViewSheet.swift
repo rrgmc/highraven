@@ -27,12 +27,15 @@ struct ViewSheet: View {
     private var isShort: Bool { if case .rename = page.kind { true } else { false } }
 
     private func form(_ type: ViewType, _ view: SavedView) -> some View {
-        type.form(ShownView(state: parts.board.state, view: view, parts: parts))
-            .navigationTitle(type.formTitle)
-            .toolbar {
-                ToolbarItem(placement: .principal) { BarTitle(title: type.formTitle, below: view.shownName) }
-                ToolbarItem(placement: .confirmationAction) { Button("Done", action: parts.viewDesk.close) }
-            }
+        type.form(
+            ShownView(state: parts.board.state, view: view, parts: parts),
+            start: page.isAboutTheLayout ? .own : .filter(.state)
+        )
+        .navigationTitle(type.formTitle)
+        .toolbar {
+            ToolbarItem(placement: .principal) { BarTitle(title: type.formTitle, below: view.shownName) }
+            ToolbarItem(placement: .confirmationAction) { Button("Done", action: parts.viewDesk.close) }
+        }
     }
 }
 

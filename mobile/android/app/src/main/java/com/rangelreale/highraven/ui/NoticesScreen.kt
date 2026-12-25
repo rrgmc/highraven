@@ -11,10 +11,13 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -25,6 +28,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -35,9 +39,12 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.rangelreale.highraven.R
+import com.rangelreale.highraven.notices.NoticeMemory
 import com.rangelreale.highraven.notices.NoticePermission
 import com.rangelreale.highraven.notices.Notices
 import com.rangelreale.highraven.notices.SystemNotices
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.minutes
 
 /** A line that leads to another page. */
 @Composable
@@ -111,7 +118,9 @@ private fun NoticeQuestionScreen(onAsk: () -> Unit, onLater: () -> Unit) {
 internal fun NoticesPage(notices: Notices, onBack: () -> Unit) {
     val activity = LocalActivity.current ?: return
     val isOn by notices.memory.inBackground.collectAsStateWithLifecycle()
+    val warnAfter by notices.memory.warnAfter.collectAsStateWithLifecycle()
     val watching by notices.watching.collectAsStateWithLifecycle()
+    val paused by notices.pausedSince.collectAsStateWithLifecycle()
     var wantsBackground by remember { mutableStateOf(false) }
     val gate = rememberNoticeGate(activity, notices) { isAllowed ->
         // The service for notifications that nobody sees would only cost battery.
@@ -126,7 +135,7 @@ internal fun NoticesPage(notices: Notices, onBack: () -> Unit) {
     NoticesScreen(
         gate.permission,
         isOn,
-        doing = watching?.let(notices.system::textOf),
+        doing = if (paused != null) stringResource(R.string.notices_paused) else watching?.let(notices.system::textOf),
         onAsk = if (gate.permission == NoticePermission.Refused) toSystem else gate.ask,
         onChange = { on ->
             when {
@@ -138,6 +147,15 @@ internal fun NoticesPage(notices: Notices, onBack: () -> Unit) {
                     gate.ask()
                 }
             }
+        },
+        warnAfter,
+        onWarnAfter = notices::setWarnAfter,
+        onHide = {
+            activity.startActivity(
+                Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
+                    .putExtra(Settings.EXTRA_APP_PACKAGE, activity.packageName)
+                    .putExtra(Settings.EXTRA_CHANNEL_ID, SystemNotices.SERVICE),
+            )
         },
         onSystem = toSystem,
         onBattery = rememberOpenSettings(),
@@ -153,6 +171,9 @@ private fun NoticesScreen(
     doing: String?,
     onAsk: () -> Unit,
     onChange: (Boolean) -> Unit,
+    warnAfter: Duration?,
+    onWarnAfter: (Duration?) -> Unit,
+    onHide: () -> Unit,
     onSystem: () -> Unit,
     onBattery: () -> Unit,
     onBack: () -> Unit,
@@ -189,12 +210,37 @@ private fun NoticesScreen(
                 }
             }
             Explanation(stringResource(R.string.notices_background_text))
+            if (isOn) {
+                WarningChoice(warnAfter, onWarnAfter)
+                Column {
+                    Explanation(stringResource(R.string.notices_hide_text))
+                    TextButton(onClick = onHide) { Text(stringResource(R.string.notices_hide)) }
+                }
+            }
             Explanation(stringResource(R.string.notices_background_number))
             Explanation(stringResource(R.string.notices_background_limits))
             Explanation(stringResource(R.string.notices_background_away))
             Column {
                 TextButton(onClick = onSystem) { Text(stringResource(R.string.notices_system)) }
                 TextButton(onClick = onBattery) { Text(stringResource(R.string.notices_battery)) }
+            }
+        }
+    }
+}
+
+/** When a lost connection is worth a notification. */
+@Composable
+private fun WarningChoice(chosen: Duration?, onChoose: (Duration?) -> Unit) {
+    Column(Modifier.selectableGroup()) {
+        Text(stringResource(R.string.notices_warn), style = MaterialTheme.typography.titleMedium)
+        for (wait in NoticeMemory.WARNINGS + null) {
+            Row(
+                Modifier.fillMaxWidth().selectable(wait == chosen, role = Role.RadioButton) { onChoose(wait) }.padding(vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                RadioButton(wait == chosen, onClick = null, Modifier.padding(end = 16.dp))
+                val minutes = wait?.inWholeMinutes?.toInt()
+                Text(if (minutes == null) stringResource(R.string.notices_warn_never) else pluralStringResource(R.plurals.notices_warn_after, minutes, minutes))
             }
         }
     }
@@ -209,11 +255,11 @@ internal fun NoticeQuestionPreview() {
 @Preview
 @Composable
 internal fun NoticesPreview() {
-    HighRavenTheme { NoticesScreen(NoticePermission.Allowed, true, "Connected to Home", {}, {}, {}, {}, {}) }
+    HighRavenTheme { NoticesScreen(NoticePermission.Allowed, true, "Connected to Home", {}, {}, 15.minutes, {}, {}, {}, {}, {}) }
 }
 
 @Preview
 @Composable
 internal fun NoticesRefusedPreview() {
-    HighRavenTheme { NoticesScreen(NoticePermission.Refused, false, null, {}, {}, {}, {}, {}) }
+    HighRavenTheme { NoticesScreen(NoticePermission.Refused, false, null, {}, {}, 15.minutes, {}, {}, {}, {}, {}) }
 }

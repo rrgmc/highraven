@@ -64,9 +64,12 @@ import com.rangelreale.highraven.meaning.Tokens
 import com.rangelreale.highraven.meaning.WorkTimes
 import com.rangelreale.highraven.meaning.changesState
 import com.rangelreale.highraven.meaning.completed
+import com.rangelreale.highraven.meaning.isLeftOut
+import com.rangelreale.highraven.meaning.isSetAside
 import com.rangelreale.highraven.meaning.longText
 import com.rangelreale.highraven.meaning.mayOpen
 import com.rangelreale.highraven.meaning.repoLines
+import com.rangelreale.highraven.meaning.reportedLeft
 import com.rangelreale.highraven.meaning.secondsLeft
 import java.time.Duration
 import java.time.Instant
@@ -159,6 +162,7 @@ private fun Details(state: BoardState, open: OpenSession, session: Session, acti
     val rows = remember(timeline, zone) { timeline?.rows(zone).orEmpty() }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
         item("header") { Header(session, now) }
+        item("attention") { AttentionOnPage(session, canChange = open.found != Found.Unknown, now) }
         item("ask") { Question(session, state.data.sessions, now) }
         session.progress?.let { progress -> item("progress") { Reported(session, progress, now) } }
         if (session.tasks.isNotEmpty()) item("tasks") { Tasks(session, now) }
@@ -185,7 +189,7 @@ private fun Header(session: Session, now: Instant) {
         BadgeLine {
             StatusBadge(session)
             // What its agent reported, where the status says something else.
-            if (Texts.state(session) != Texts.badge(session)) Badge(Texts.state(session), toneOf(session.state))
+            if (Texts.state(session) != Texts.badge(session)) Badge(Texts.state(session), if (session.isLeftOut) Tone.Neutral else toneOf(session.state))
             session.statusAfterWork?.let { AfterWorkBadge(it) }
             AttentionBadges(session)
             if (session.category.id != 0L) CategoryMark(session.category.name, session.category.colour)
@@ -202,7 +206,7 @@ private fun Header(session: Session, now: Instant) {
         session.statusAfterWork?.let { after ->
             troubleText(after)?.let {
                 val text = when {
-                    session.status.kind == StatusKind.NeedsYou -> stringResource(R.string.after_work_waits, it)
+                    session.status.kind == StatusKind.NeedsYou || session.isSetAside -> stringResource(R.string.after_work_waits, it)
                     // It asks for nothing, so it is not said to need me.
                     after.kind == StatusKind.YourTurn -> it
                     else -> stringResource(R.string.after_work_text, it)
@@ -230,20 +234,21 @@ private fun Section(title: String, content: @Composable ColumnScope.() -> Unit) 
     }
 }
 
-/** What it asks, in full, and where it can be answered: never here. */
+/** What it asks, in full, or why it stopped, and where it can be answered: never here. */
 @Composable
 private fun Question(session: Session, others: Collection<Session>, now: Instant) {
     val links = LocalLinks.current
     val page = session.open.web
-    val ask = askText(session)
+    val ask = askText(session, now)
     if (ask == null) {
         // It can be opened at any time, not only for a question.
         if (page.isNotEmpty()) {
-            Column(Modifier.padding(horizontal = 16.dp)) { OpenButton(openText(session, others)) { links?.open(LinkKind.Web, page) } }
+            Column(Modifier.padding(horizontal = 16.dp)) { OpenButton(openText(session, others)) { links?.openSession(session) } }
         }
         return
     }
     val title = when {
+        session.isSetAside -> R.string.ask_aside
         session.state == SessionState.Error -> R.string.ask_error
         session.asksMeanwhile -> R.string.ask_meanwhile
         session.mayNeedInput -> R.string.ask_may_wait
@@ -253,9 +258,12 @@ private fun Question(session: Session, others: Collection<Session>, now: Instant
         SelectionContainer { Text(ask, style = MaterialTheme.typography.bodyLarge) }
         for (answer in answersOf(session)) Text("• $answer", style = MaterialTheme.typography.bodyMedium)
         if (session.mayNeedInput) SmallText(guessText(session, now), maxLines = Int.MAX_VALUE)
+        if (session.isLeftOut) {
+            SmallText(stringResource(if (session.isSetAside) R.string.ask_aside_text else R.string.ask_left_out), maxLines = Int.MAX_VALUE)
+        }
         if (session.asksMeanwhile) SmallText(stringResource(R.string.ask_can_wait), maxLines = Int.MAX_VALUE)
         when {
-            page.isNotEmpty() -> OpenButton(openText(session, others)) { links?.open(LinkKind.Web, page) }
+            page.isNotEmpty() -> OpenButton(openText(session, others)) { links?.openSession(session) }
             else -> {
                 SmallText(stringResource(R.string.ask_answer_there), maxLines = Int.MAX_VALUE)
                 if (session.agent == "claude") SmallText(stringResource(R.string.open_how_claude), maxLines = Int.MAX_VALUE)
@@ -278,13 +286,28 @@ private fun guessText(session: Session, now: Instant): String {
     )
 }
 
+/** When it reports again. One can come late, and once one was left out, no other may come. */
+@Composable
+private fun nextReportText(session: Session, now: Instant): String? {
+    val every = session.progress?.everySeconds?.toLong() ?: 0
+    val at = session.progressAt
+    if (every == 0L || at == null || session.state == SessionState.Ended || now >= at.plusSeconds(2 * every)) return null
+    val due = at.plusSeconds(every)
+    return if (now >= due) {
+        stringResource(R.string.progress_next_due)
+    } else {
+        stringResource(R.string.progress_next_in, Texts.checksLeft(Duration.between(now, due).seconds))
+    }
+}
+
 /** What the session said when it was asked how far it is. */
 @Composable
 private fun Reported(session: Session, progress: Progress, now: Instant) {
-    val isOld = session.isProgressOutdated
+    val isOld = session.isProgressOutdated(now)
     val known = listOfNotNull(
         progress.percent?.let { percentText(it, progress.isGuess) },
         if (progress.total > 0) stringResource(R.string.progress_count, progress.done, progress.total) else null,
+        leftText(session.reportedLeft(now)),
     ).joinToString(", ")
     Section(if (known.isEmpty()) stringResource(R.string.progress) else stringResource(R.string.progress_title, known)) {
         if (progress.percent != null) ProgressBar(progress.percent, isOld, Modifier.fillMaxWidth())
@@ -298,7 +321,8 @@ private fun Reported(session: Session, progress: Progress, now: Instant) {
                 if (isJustNow(it, now)) stringResource(R.string.progress_reported_now) else stringResource(R.string.progress_reported, Texts.age(it, now))
             },
             if (progress.isGuess) stringResource(R.string.progress_guess) else null,
-            if (isOld) stringResource(R.string.progress_outdated) else null,
+            if (session.wasAskedSinceReport) stringResource(R.string.progress_outdated) else null,
+            nextReportText(session, now),
         )
         SmallText(notes.joinToString(" "), maxLines = Int.MAX_VALUE)
     }

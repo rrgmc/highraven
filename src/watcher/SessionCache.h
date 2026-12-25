@@ -2,6 +2,8 @@
 
 #include "platform/core/ProcessIdentity.h"
 #include "protocol/Capabilities.h"
+#include "protocol/Progress.h"
+#include "protocol/Session.h"
 #include "protocol/Time.h"
 #include "watcher/AgentEvent.h"
 #include "watcher/CiWaits.h"
@@ -56,6 +58,13 @@ struct CachedSession {
     QDateTime summaryTried; // automatic ones
     QDateTime summarySent;
     QDateTime summaryByHand;
+    // The same for how far it is. It changed when there was a reply or another list of tasks, and
+    // not when I only asked something: nothing is known yet of how far that is.
+    bool progressChanged = false;
+    QDateTime progressTried;
+    QDateTime progressSent;
+    QDateTime progressByHand;
+    std::optional<Progress> progress; // the last one of either
     // One of our skills ran: its turn's reply is that report, unless a command sent a summary
     // first, which the skill of older versions runs.
     Report reportAsked = Report::None;
@@ -91,7 +100,11 @@ struct CachedSession {
     QList<CiWait> waits;
     TaskList tasks;
     bool tasksChanged = false; // since the collector was told of them
-    QStringList unreadable;    // what cannot be read of it, as Event::unreadable
+    // As Session has them, for the pace of its steps.
+    Time tasksSince{};
+    Time tasksAt{};
+    Time compactedAt{};
+    QStringList unreadable; // what cannot be read of it, as Event::unreadable
     bool unreadableChanged = false;
     QList<Repository> repositories; // the most recently touched first
     SessionTokens tokens;
@@ -118,12 +131,25 @@ struct CachedSession {
     void summarized(qint64 ofChanges, const QDateTime &at);
     void summarizedByHand(const QDateTime &at);
 
+    // How long until a report of how far it is may be written, 0 for now. Nothing when nothing
+    // changed since the last one.
+    std::optional<std::chrono::milliseconds> untilProgress(std::chrono::minutes interval,
+                                                           const QDateTime &now) const;
+    void progressed(const Progress &report, const QDateTime &at);
+    // It said so itself, and may do so again at an interval, which holds automatic ones back.
+    void progressedByHand(const Progress &report, const QDateTime &at);
+    // How long its list of tasks may still take, at the pace so far. Nothing when that is not
+    // known.
+    std::optional<std::chrono::milliseconds> tasksLeft(Time now) const;
+    bool mayTasksBeOutOfDate() const;
+
     bool isWorthAFile() const;
     QJsonObject toJson() const;
     static CachedSession fromJson(const QJsonObject &json);
 
 private:
     void noteTurn(const AgentEvent &event);
+    Session onlyTasks() const;
 };
 
 // All sessions that are open on this machine, each with a file of its own in watcher/sessions. An

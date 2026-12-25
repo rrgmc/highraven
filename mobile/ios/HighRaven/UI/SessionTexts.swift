@@ -23,9 +23,15 @@ extension Session {
         return category.source == .project ? "\(category.name) (the project’s default)" : category.name
     }
 
-    /// What it asks of me. Nil when it asks nothing.
-    var askText: String? {
-        if state == .error { return "Its last turn failed." }
+    /// Why its last turn failed: "5-hour limit, resets at 07:00". Nil when it did not, or when that is not
+    /// known.
+    func failureText(_ moment: Moment) -> String? {
+        Texts.failure(self, now: moment.now, in: moment.zone).nonEmpty
+    }
+
+    /// What it asks of me, or why it stopped. Nil when it asks nothing.
+    func askText(_ moment: Moment) -> String? {
+        if state == .error { return failureText(moment) ?? "Its last turn failed." }
         guard state == .needsInput || asksMeanwhile else { return nil }
         guard let needs else { return "It does not say for what." }
         if !needs.message.isEmpty {
@@ -39,29 +45,9 @@ extension Session {
     /// The names of the answers that its question offers.
     var answers: [String] { state == .needsInput || asksMeanwhile ? needs?.options ?? [] : [] }
 
-    /// Why it depends on me: the question, or the reason.
-    func cardText(_ moment: Moment) -> String {
-        if status.kind == .needsYou, let askText { return askText }
-        return isStuck ? stuckText(moment) : status.troubleText ?? ""
-    }
-
     func stuckText(_ moment: Moment) -> String {
         lastEventAt.map { "Nothing has come from it since \(moment.text($0))." }
             ?? "Nothing has come from it for a while."
-    }
-
-    /// How far a session is that works now. A report from before the last prompt says less than that it works.
-    var progressAtWork: ShownProgress? {
-        guard state == .working, status.kind != .waiting, let shown = shownProgress else { return nil }
-        return shown.isReport && shown.isOld ? nil : shown
-    }
-
-    /// What a session at work does, else how long it has, and what one that waits is waiting for.
-    func workingText(_ moment: Moment) -> String {
-        let age = moment.age(stateSince)
-        if status.kind == .waiting { return joined(Texts.reason(status).nonEmpty ?? Texts.status(.waiting), age) }
-        if let progressAtWork { return progressAtWork.text(moment) }
-        return joined(backgroundText ?? Texts.state(self), age)
     }
 
     /// What goes on without it. Nil in another state.
@@ -75,15 +61,15 @@ extension Session {
         joined(
             progressAt.map { moment.isJustNow($0) ? "Reported just now." : "Reported \(moment.age($0)) ago." },
             progress?.isGuess == true ? "The percentage is its own guess." : nil,
-            isProgressOutdated ? "It was asked something else since." : nil, by: " ")
+            wasAskedSinceReport ? "It was asked something else since." : nil, nextReportText(moment), by: " ")
     }
 
-    /// What is left to do, and for how long.
-    func finishText(_ moment: Moment) -> String { joined(status.troubleText, moment.age(stateSince)) }
-
-    /// How long, after how its pull request stands when that is a draft or has no checks.
-    func idleText(_ moment: Moment) -> String {
-        joined(status.kind == .yourTurn && !status.pull.isEmpty ? Texts.status(status) : nil, moment.age(stateSince))
+    /// When it reports again. One can come late, and once one was left out, no other may come.
+    private func nextReportText(_ moment: Moment) -> String? {
+        guard let every = progress?.everySeconds, every > 0, let progressAt, state != .ended else { return nil }
+        let due = moment.now.seconds(to: progressAt.adding(seconds: every))
+        if due <= -every { return nil }
+        return due > 0 ? "The next report is due in \(Texts.checksLeft(seconds: due))." : "The next report is due."
     }
 
     /// Why it is only taken to wait for me.
@@ -118,10 +104,18 @@ extension Session {
 }
 
 extension ShownProgress {
-    /// "50% 2/4 Share the database · 3 min", without what is not known.
+    /// "2/4", else "~60%". Nil when neither is known.
+    var count: String? {
+        total > 0 ? "\(done)/\(total)" : percent.map { percentText($0, isGuess: isGuess) }
+    }
+
+    /// "50% 2/4 Share the database · 3 min", or "50% 2/4 · ~30 min left · Share the database · 3 min", without
+    /// what is not known.
     func text(_ moment: Moment) -> String {
         let count = total > 0 ? "\(done)/\(total)" : nil
-        let text = joined(percent.map { percentText($0, isGuess: isGuess) }, count, step, by: " ")
+        let known = joined(percent.map { percentText($0, isGuess: isGuess) }, count, by: " ")
+        let left = secondsLeft.map(leftText)
+        let text = left == nil ? joined(known, step, by: " ") : joined(known, left, step)
         return isOld && !isReport ? "\(text) (out of date?)" : joined(text, moment.age(since))
     }
 
@@ -130,19 +124,24 @@ extension ShownProgress {
         let age = since.map { moment.isJustNow($0) ? "just now" : isReport ? "\(moment.age($0)) ago" : moment.age($0) }
         let when = isReport ? age.map { "reported \($0)" } : isOld ? "maybe out of date" : age.map { "for \($0)" }
         let known = joined(
-            percent.map { spokenPercent($0, isGuess: isGuess) }, total > 0 ? "\(done) of \(total) done" : nil, step,
+            percent.map { spokenPercent($0, isGuess: isGuess) }, total > 0 ? "\(done) of \(total) done" : nil,
+            secondsLeft.map(spokenLeft), step,
             when, isReport && isOld ? "before your last prompt" : nil, by: ", ")
         return "Progress: \(known)"
     }
 }
 
 extension SessionProgress {
-    /// "Progress: ~65%, 13 of 20 done"
-    var title: String { title(percent.map { percentText($0, isGuess: isGuess) }) }
-    var spokenTitle: String { title(percent.map { spokenPercent($0, isGuess: isGuess) }) }
+    /// "Progress: ~65%, 13 of 20 done, ~30 min left"
+    func title(left: Int? = nil) -> String {
+        title(percent.map { percentText($0, isGuess: isGuess) }, left.map(leftText))
+    }
+    func spokenTitle(left: Int? = nil) -> String {
+        title(percent.map { spokenPercent($0, isGuess: isGuess) }, left.map(spokenLeft))
+    }
 
-    private func title(_ percent: String?) -> String {
-        let known = joined(percent, total > 0 ? "\(done) of \(total) done" : nil, by: ", ")
+    private func title(_ percent: String?, _ left: String?) -> String {
+        let known = joined(percent, total > 0 ? "\(done) of \(total) done" : nil, left, by: ", ")
         return known.isEmpty ? "Progress" : "Progress: \(known)"
     }
 
@@ -154,6 +153,13 @@ extension SessionProgress {
 
 /// "~60%" is a guess.
 private func percentText(_ percent: Int, isGuess: Bool) -> String { isGuess ? "~\(percent)%" : "\(percent)%" }
+
+private func leftText(_ seconds: Int) -> String { "\(Texts.checksLeft(seconds: seconds)) left" }
+
+private func spokenLeft(_ seconds: Int) -> String {
+    let text = Texts.checksLeft(seconds: seconds)
+    return text.hasPrefix("~") ? "about \(text.dropFirst()) left" : "less than a minute left"
+}
 
 private func spokenPercent(_ percent: Int, isGuess: Bool) -> String { isGuess ? "about \(percent)%" : "\(percent)%" }
 
@@ -181,7 +187,7 @@ extension SessionStatus {
     /// The same of the second status, and what it means while the first one still goes on.
     func afterWorkText(beside first: SessionStatus) -> String? {
         guard let text = troubleText else { return nil }
-        if first.kind == .needsYou { return "\(text) The session waits for you first." }
+        if first.kind == .needsYou || first.kind == .setAside { return "\(text) The session waits for you first." }
         // It asks for nothing, so no more is said of it.
         return kind == .yourTurn
             ? text : "\(text) If it is still there a minute after the session stops, it becomes the session’s status."
@@ -193,6 +199,16 @@ extension PullStatus {
         if status == "no_access" { return "no access" }
         if isOpen { return isDraft ? "draft" : "open" }
         return state == "merged" || state == "closed" ? state : "not read yet"
+    }
+}
+
+extension PullStatus.Problem {
+    var text: String {
+        switch self {
+        case .conflict: "conflict"
+        case .changesRequested: "changes requested"
+        case .checksFailed: "checks failing"
+        }
     }
 }
 

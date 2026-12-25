@@ -71,6 +71,7 @@ void PrimaryMarks::connectionChanged()
     }
     m_every.stop();
     m_soon.stop();
+    m_kinds.reset(); // it can come back as another version
     if (m_isRunning) {
         stop();
         finish(u"the connection to \"%1\" ended"_s.arg(m_name));
@@ -90,22 +91,42 @@ void PrimaryMarks::syncNow()
         // Before the first copy, a category's ID would name another one on the primary.
         if (m_board.categoriesFrom() != m_primary)
             return;
-        m_toSend = m_board.pendingMarks(m_machine);
     } catch (const StoreError &error) {
         m_isRunning = true;
         finish(error.message());
         return;
     }
     m_isRunning = true;
+    m_isFetched = false;
     m_sent = 0;
     m_unknown = 0;
+    m_taken = 0;
+    if (m_kinds)
+        send();
+    else
+        fetch();
+}
+
+void PrimaryMarks::send()
+{
+    try {
+        m_toSend = m_board.pendingMarks(m_machine, *m_kinds);
+    } catch (const StoreError &error) {
+        finish(error.message());
+        return;
+    }
+    if (!m_toSend.isEmpty())
+        m_isFetched = false;
     sendNext();
 }
 
 void PrimaryMarks::sendNext()
 {
     if (m_toSend.isEmpty()) {
-        fetch();
+        if (m_isFetched)
+            finishWell();
+        else
+            fetch();
         return;
     }
     PinnedClient *client = m_connection.client();
@@ -156,8 +177,11 @@ void PrimaryMarks::fetch()
         finish(error.message());
         return;
     }
-    m_reply = client->send("GET", "/marks?since=" + QByteArray::number(since), {}, m_timing.limit,
-                           kMaxAnswer);
+    // It leaves out the kinds that are not named.
+    static const QByteArray kinds =
+        SessionMark::namesOf(SessionMark::allKinds()).join(u',').toLatin1();
+    m_reply = client->send("GET", "/marks?since=" + QByteArray::number(since) + "&kinds=" + kinds,
+                           {}, m_timing.limit, kMaxAnswer);
     connect(m_reply, &PinnedReply::finished, this, &PrimaryMarks::fetched);
 }
 
@@ -189,11 +213,24 @@ void PrimaryMarks::fetched(const PinnedAnswer &answer)
         finish(error.message());
         return;
     }
-    if (m_sent > 0 || !marks.isEmpty()) {
+    m_isFetched = true;
+    m_taken += marks.size();
+    if (!m_kinds) {
+        const QStringList kinds = textsAt(json, "kinds"_L1);
+        m_kinds = kinds.isEmpty() ? SessionMark::firstKinds() : SessionMark::kindsOf(kinds);
+        send();
+        return;
+    }
+    finishWell();
+}
+
+void PrimaryMarks::finishWell()
+{
+    if (m_sent > 0 || m_taken > 0) {
         qInfo("marks with \"%s\": %lld sent, %lld of sessions that it does not know yet, %lld "
               "taken",
               qPrintable(m_name), static_cast<long long>(m_sent), static_cast<long long>(m_unknown),
-              static_cast<long long>(marks.size()));
+              static_cast<long long>(m_taken));
     }
     m_syncedAt = m_clock();
     finish({});

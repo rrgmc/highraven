@@ -20,6 +20,8 @@
 #include "watcher/SessionQueues.h"
 #include "watcher/Summaries.h"
 #include "watcher/TrackingPause.h"
+#include "watcher/UsageSender.h"
+#include "watcher/UsageWatch.h"
 #include "watcher/WatcherStart.h"
 
 #include <highraven/Version.h>
@@ -86,6 +88,8 @@ InstanceLock::Result Watcher::start()
     m_brokenTurns.reset();
     m_intake.reset();
     m_queues.reset();
+    m_usage.reset();
+    m_usageSender.reset();
     m_accounts.reset();
     m_outbox.reset();
     m_mover.reset();
@@ -126,6 +130,14 @@ bool Watcher::startWork()
     m_queues =
         std::make_unique<SessionQueues>(m_paths, m_config, *m_cache, *m_outbox, m_summaries.get(),
                                         m_accounts.get(), SessionQueues::Options());
+    m_usageSender = std::make_unique<UsageSender>(*m_collectors, UsageSender::Options());
+    UsageWatch::Options usage;
+    usage.mayLookForPrograms = maySetUpSystem(m_paths);
+    m_usage = std::make_unique<UsageWatch>(m_paths, m_config, *m_accounts, usage);
+    connect(m_queues.get(), &SessionQueues::sent, m_usage.get(), &UsageWatch::note);
+    connect(m_usage.get(), &UsageWatch::taken, m_usageSender.get(), &UsageSender::send);
+    connect(m_usage.get(), &UsageWatch::checked, m_queues.get(),
+            qOverload<const QString &, const FormatCheck &>(&SessionQueues::noteFormats));
     m_ui = std::make_unique<UiOpener>(m_paths, m_options.startUi);
     connect(m_ui.get(), &UiOpener::failed, this, [](const QString &why) {
         qCWarning(watcherLog).noquote() << "cannot open the UI:" << why;
@@ -184,6 +196,8 @@ void Watcher::stop()
     m_intake->stop(); // spools them
     m_channel->close();
     m_summaries->cancel();
+    m_usage->stop();
+    m_usageSender->stop();
     m_outbox->stop();
     qCInfo(watcherLog) << "stopped," << left << "events back in the spool";
     m_ecAppLog.reset();
@@ -243,6 +257,10 @@ bool Watcher::changeConfig(const WatcherConfig &before, const WatcherConfig &aft
     m_config = *config;
     if (m_queues)
         m_queues->followConfig();
+    if (m_summaries)
+        m_summaries->considerProgress();
+    if (m_usage)
+        m_usage->followConfig();
     return true;
 }
 
@@ -277,8 +295,10 @@ void Watcher::answer(const QJsonObject &request,
     } else if (action == "process"_L1) {
         done(processOf(request.value("session"_L1).toString()));
     } else if (action == "summarize"_L1) {
+        const bool isProgress = request.value("what"_L1).toString() == "progress"_L1;
         m_summaries->write(
-            request.value("session"_L1).toString(), request.value("dry_run"_L1).toBool(),
+            request.value("session"_L1).toString(), isProgress ? Report::Progress : Report::Summary,
+            request.value("dry_run"_L1).toBool(),
             [done](const QString &summary, const QString &error) {
                 done(error.isEmpty() ? QJsonObject{{"ok"_L1, true}, {"summary"_L1, summary}}
                                      : QJsonObject{{"ok"_L1, false}, {"error"_L1, error}});
@@ -419,11 +439,17 @@ QJsonObject Watcher::status() const
             {"offered"_L1, offered ? offered->name() : QString()},
             {"moves"_L1, m_mover->status()},
             {"unreadable"_L1, m_queues->formats().toJson()},
+            {"usage"_L1,
+             QJsonObject{{"on"_L1, m_config.usage.read}, {"accounts"_L1, m_usage->status()}}},
             {"summaries"_L1, QJsonObject{{"automatic"_L1, m_config.summaries.automatic},
                                          {"running"_L1, m_summaries->running()},
                                          {"waiting"_L1, m_summaries->waiting()},
                                          {"last_sent"_L1, toText(m_summaries->lastSent())},
-                                         {"last_error"_L1, m_summaries->lastError()}}}};
+                                         {"last_error"_L1, m_summaries->lastError()}}},
+            {"progress"_L1,
+             QJsonObject{{"automatic"_L1, m_config.progress.automatic},
+                         {"last_sent"_L1, toText(m_summaries->lastSent(Report::Progress))},
+                         {"last_error"_L1, m_summaries->lastError(Report::Progress)}}}};
 }
 
 } // namespace highraven

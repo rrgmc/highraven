@@ -69,6 +69,7 @@ private:
     void show(const SessionPointer &known);
     void showMessage(const QString &title, const QString &text);
     void showNote();
+    void showAttention();
     void showProgress();
     void showTasks();
     void showOpen();
@@ -92,7 +93,8 @@ private:
     NoteBar *m_terminalNote = nullptr; // why its terminal, or the tab, could not be shown
     QLabel *m_title = nullptr;
     PartsWidget *m_tags = nullptr;
-    PartsWidget *m_fields = nullptr; // what it belongs to
+    PartsWidget *m_attention = nullptr; // what I said of it by hand
+    PartsWidget *m_fields = nullptr;    // what it belongs to
     QToolButton *m_openButton = nullptr;
     QToolButton *m_terminalButton = nullptr;
     QMenu *m_openMenu = nullptr;      // its arrow's: the page beside the app
@@ -100,6 +102,8 @@ private:
     QAction *m_openHere = nullptr;
     QAction *m_openPage = nullptr;
     QToolButton *m_categoryButton = nullptr;
+    QToolButton *m_attentionButton = nullptr;
+    QToolButton *m_asideButton = nullptr;
     QToolButton *m_archiveButton = nullptr;
     QLabel *m_question = nullptr;
     QLabel *m_progressSaid = nullptr; // the goal, and what it does now and next

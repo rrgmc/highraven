@@ -188,6 +188,16 @@ function(highraven_test_environment test)
     if(WIN32)
         set_property(TEST ${test} APPEND PROPERTY
             ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:${HIGHRAVEN_QT_DIR}/bin")
+        # Offscreen, Qt finds no font of Windows by itself. Each letter is then a wide box, and no
+        # text has the room that it has for a user. Not the whole folder, which takes long to read.
+        set(fonts ${CMAKE_BINARY_DIR}/test-fonts)
+        file(TO_CMAKE_PATH "$ENV{SystemRoot}/Fonts" system_fonts)
+        foreach(font segoeui segoeuib segoeuii consola)
+            if(EXISTS ${system_fonts}/${font}.ttf AND NOT EXISTS ${fonts}/${font}.ttf)
+                file(COPY ${system_fonts}/${font}.ttf DESTINATION ${fonts})
+            endif()
+        endforeach()
+        set_property(TEST ${test} APPEND PROPERTY ENVIRONMENT "QT_QPA_FONTDIR=${fonts}")
     endif()
     # ctest's limit for the whole test, which the test is told so that its waits end before it
     # (tests/support/TestLimits.h), and the scale of the limits of those waits.

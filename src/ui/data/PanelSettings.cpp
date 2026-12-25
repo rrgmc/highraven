@@ -59,21 +59,6 @@ QList<GroupLevel> levelsAt(const QJsonObject &json, QLatin1StringView key)
     return levels;
 }
 
-// Nothing when the settings do not say it.
-std::optional<bool> choiceAt(const QJsonObject &json, QLatin1StringView key)
-{
-    const QJsonValue value = json.value(key);
-    return value.isBool() ? std::optional(value.toBool()) : std::nullopt;
-}
-
-void putChoice(QJsonObject &json, QLatin1StringView key, std::optional<bool> choice)
-{
-    if (choice)
-        json.insert(key, *choice);
-    else
-        json.remove(key);
-}
-
 QJsonArray toJson(const QList<GroupLevel> &levels)
 {
     QJsonArray names;
@@ -97,8 +82,9 @@ void putUnless(QJsonObject &json, QLatin1StringView key, const QJsonValue &value
 QJsonObject filterToJson(const SessionFilter &filter, const QJsonObject &stored)
 {
     QJsonObject merged = stored;
-    for (const auto key : {"state"_L1, "status"_L1, "project"_L1, "machine"_L1, "account"_L1,
-                           "category"_L1, "agent"_L1, "max_age_seconds"_L1})
+    for (const auto key :
+         {"state"_L1, "status"_L1, "project"_L1, "machine"_L1, "account"_L1, "category"_L1,
+          "agent"_L1, "attention"_L1, "switches"_L1, "max_age_seconds"_L1})
         merged.remove(key);
     const QJsonObject known = filter.toJson();
     for (auto it = known.begin(); it != known.end(); ++it)
@@ -144,6 +130,8 @@ QString toText(GroupLevel level)
         return u"status"_s;
     case GroupLevel::State:
         return u"state"_s;
+    case GroupLevel::Attention:
+        return u"attention"_s;
     case GroupLevel::Agent:
         break;
     }
@@ -162,9 +150,11 @@ QString nameOf(GroupLevel level)
     case GroupLevel::Account:
         return tr("Account");
     case GroupLevel::Status:
-        return tr("Status");
+        return tr("Work status");
     case GroupLevel::State:
-        return tr("State");
+        return tr("Agent state");
+    case GroupLevel::Attention:
+        return tr("Attention");
     case GroupLevel::Agent:
         break;
     }
@@ -186,6 +176,8 @@ SessionFilter::Field SessionFilter::*filterFieldOf(GroupLevel level)
         return &SessionFilter::status;
     case GroupLevel::State:
         return &SessionFilter::state;
+    case GroupLevel::Attention:
+        return &SessionFilter::attention;
     case GroupLevel::Agent:
         break;
     }
@@ -213,7 +205,7 @@ QString nameOf(SessionOrder order)
 {
     switch (order) {
     case SessionOrder::Status:
-        return tr("Status");
+        return tr("Work status");
     case SessionOrder::Finish:
         return tr("Finishes soonest");
     case SessionOrder::LastActivity:
@@ -286,18 +278,7 @@ SessionListSettings SessionListSettings::fromJson(const QJsonObject &json)
     // That one had no other way, whatever was kept beside it.
     settings.reversed =
         orderText != "needs_input"_L1 && json.value("reversed"_L1).toBool(settings.reversed);
-    settings.tasks = json.value("tasks"_L1).toBool(settings.tasks);
-    settings.summaries = json.value("summaries"_L1).toBool(settings.summaries);
-    settings.repositories = json.value("repositories"_L1).toBool(settings.repositories);
-    // Before this switch, a list without the repositories had none of these either.
-    settings.pulls = json.value("pulls"_L1).toBool(settings.repositories);
-    settings.context = json.value("context"_L1).toBool(settings.context);
-    settings.times = json.value("times"_L1).toBool(settings.times);
-    settings.symbols = {choiceAt(json, "state_as_circle"_L1),
-                        choiceAt(json, "status_as_square"_L1)};
-    settings.titlesBelow = choiceAt(json, "title_below"_L1);
-    settings.highlightsLatest = json.value("highlight_latest"_L1).toBool(settings.highlightsLatest);
-    settings.stripes = json.value("stripes"_L1).toBool(settings.stripes);
+    settings.layout = json.value(kLayoutKey).toString();
     settings.groupColouring =
         fromText(kGroupColourings, json.value("group_colouring"_L1).toString())
             .value_or(settings.groupColouring);
@@ -310,6 +291,7 @@ SessionListSettings SessionListSettings::fromJson(const QJsonObject &json)
         !json.value("ended"_L1).toBool(true) && !settings.filter.state.exclude.contains(ended))
         settings.filter.state.exclude.append(ended);
     settings.archived = json.value("archived"_L1).toBool(settings.archived);
+    settings.onlyArchived = settings.archived && json.value("archived_only"_L1).toBool();
     settings.collapsed = textsAt(json, "collapsed"_L1);
     settings.pinned = textsAt(json, "pinned"_L1);
     return settings;
@@ -326,24 +308,15 @@ QJsonObject SessionListSettings::toJson() const
         json.insert("reversed"_L1, true);
     else
         json.remove("reversed"_L1);
-    json.insert("tasks"_L1, tasks);
-    json.insert("summaries"_L1, summaries);
-    json.insert("repositories"_L1, repositories);
-    json.insert("pulls"_L1, pulls);
-    json.insert("context"_L1, context);
-    json.insert("times"_L1, times);
-    putChoice(json, "state_as_circle"_L1, symbols.state);
-    putChoice(json, "status_as_square"_L1, symbols.status);
-    putChoice(json, "title_below"_L1, titlesBelow);
+    putUnless(json, kLayoutKey, layout, QString());
     const SessionListSettings usual;
-    putUnless(json, "highlight_latest"_L1, highlightsLatest, usual.highlightsLatest);
-    putUnless(json, "stripes"_L1, stripes, usual.stripes);
     putUnless(json, "group_colouring"_L1, toText(groupColouring), toText(usual.groupColouring));
     putUnless(json, "group_colour"_L1, groupColour, QString());
     putUnless(json, "details_beside"_L1, detailsBeside, usual.detailsBeside);
     putUnless(json, "details_share"_L1, detailsShare, usual.detailsShare);
     json.remove("ended"_L1); // see fromJson()
     json.insert("archived"_L1, archived);
+    putUnless(json, "archived_only"_L1, archived && onlyArchived, false);
     if (collapsed.isEmpty())
         json.remove("collapsed"_L1);
     else
@@ -352,6 +325,35 @@ QJsonObject SessionListSettings::toJson() const
         json.remove("pinned"_L1);
     else
         json.insert("pinned"_L1, QJsonArray::fromStringList(pinned));
+    return json;
+}
+
+SessionFilter UsageSettings::ofAccounts(const SessionFilter &filter)
+{
+    SessionFilter own;
+    own.account = filter.account;
+    own.agent = filter.agent;
+    return own;
+}
+
+UsageSettings UsageSettings::fromJson(const QJsonObject &json)
+{
+    UsageSettings settings;
+    settings.stored = json;
+    settings.filter = ofAccounts(SessionFilter::fromJson(json.value("filter"_L1).toObject()));
+    settings.usesDashboardFilter = json.value("dashboard_filter"_L1).toBool(true);
+    if (json.value("order"_L1) == "name"_L1)
+        settings.order = UsageOrder::Name;
+    settings.modelLimits = json.value("model_limits"_L1).toBool(true);
+    return settings;
+}
+
+QJsonObject UsageSettings::toJson() const
+{
+    QJsonObject json = stored;
+    putFilter(json, filter, usesDashboardFilter);
+    putUnless(json, "order"_L1, order == UsageOrder::Name ? "name"_L1 : "fullest"_L1, "fullest"_L1);
+    putUnless(json, "model_limits"_L1, modelLimits, true);
     return json;
 }
 

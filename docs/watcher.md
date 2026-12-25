@@ -96,7 +96,7 @@ Much of what the watcher reads is not documented by the agent: its own tools, it
 
 - **Nothing is guessed and nothing is held up.** The event goes out without it. A list of tasks that cannot be followed any more is taken away, and token counts stay as they were.
 - **A field that may be missing is no change.** Only what is always there, or is there in another form, counts.
-- **It is told, once for each thing and agent:** as a warning in the log, which names the missing field and never what was there instead, in `status`, and in the tray's menu. The session says it too, in `unreadable`, for its [details window](design.md#session-details). The tray's icon stays as it is, since all else works.
+- **It is told, once for each thing and agent:** as a warning in the log, which names the missing field and never what was there instead, in `status`, and in the tray's menu. The session says it too, in `unreadable`, for its [details window](design.md#session-details). An answer about an [account's usage](#account-usage) belongs to no session: the panel says that it cannot be read. The tray's icon stays as it is, since all else works.
 - **It goes away by itself** with the next one that can be read.
 
 A whole transcript with no reply in it, after a turn that ended, counts as one whose lines have changed. A hook without its event's name or its session's ID makes no event, and is told as well.
@@ -116,7 +116,7 @@ A tool's end that is kept back and has a pull request link goes out as `pr.link`
 
 - **A question that closes the reply** counts as one that the turn ends with ([the rule](claude-code.md#questions-at-the-end-of-a-turn)), when the agent has asked nothing itself. Codex's `Stop` carries the reply, and Antigravity's is read from the transcript. For both the event then says that it is a guess, with the origin `text` and the confidence `inferred`. Claude Code's events do not say how they are known, so there it counts as certain. Only that question leaves the machine, as a question always does, and nothing else of the reply.
 - **Work that goes on after it** is `background` on the event, when the agent says so, at every turn's end, with a question or without (M20). From Claude Code's `background_tasks`: a task that is not a subagent and is `running` is `background`, except a command that [watches CI](#waits-on-ci); the subagents that are not over are counted, as `running_subagents`. The key's absence says nothing, and sends neither. Nothing else of the list leaves the machine: no command, and no description. Antigravity starts again by itself when that work is over, in a way that looks like my last prompt sent once more. Then it goes out as a `tool.end`, and is no new prompt. A real prompt with the same words just then is taken for it too. The end of a tool that comes after such an agent's turn says nothing of the session, so it is not sent.
-- **The agent's own prompt.** When its work in the background ends, Claude Code goes on by itself with a prompt that begins with `<task-notification>`. That is a `turn.start` as any other, so the session is `working` again, but it is no title, it is not kept among my prompts, and it leaves the session's waits on CI and its list alone: I asked nothing. Not checked yet on a real session (M20 step 1): the tags are `kOwnPromptTags`, and whether `Stop` counts subagents is `kStopCountsSubagents`, both in `src/watcher/ClaudeAdapter.cpp`.
+- **The agent's own prompt.** When its work in the background ends, Claude Code goes on by itself with a prompt that begins with `<task-notification>`. The Desktop app begins one with `<ci-monitor-event>` when it tells of CI, and a message of another session or agent has [a first line of its own](claude-code.md#prompts-that-nobody-typed). That is a `turn.start` as any other, so the session is `working` again, but with `own`. It is no title, it is not kept among my prompts, and it leaves the session's waits on CI and its list alone: I asked nothing. A prompt that is not surely the agent's own counts as mine. The beginnings were seen in transcripts, not in the hook's input: they are `kOwnPromptTags`, `kPeerPreamble` and `kPeerTags` in `src/watcher/ClaudeAdapter.cpp`. Whether `Stop` counts subagents was not checked on a real session (M20 step 1), and is `kStopCountsSubagents` there. Codex and Antigravity have no such prompts that are known, so nothing is sent for them: when Antigravity goes on by itself, that is a `tool.end`, as above.
 
 ### A tool that is about to run
 
@@ -175,10 +175,10 @@ An agent that is killed or crashes says nothing, and some never do. So the watch
 
 Per session, in a file readable by its owner only, and **never sent**:
 
-- the last 5 prompts (2,000 characters each) and the last reply (4,000), for the summaries;
-- whether either changed since the last summary, and when summaries were tried and sent;
+- the last 5 prompts (2,000 characters each) and the last reply (4,000), for the summaries and [how far it is](#how-far-it-is-automatically);
+- whether either changed since the last summary, and when summaries were tried and sent, and the same for how far it is, with the last report;
 - the open question, and the CI waits;
-- the list of tasks, what cannot be read, and whether the collector was told of both;
+- the list of tasks with when it began, what cannot be read, and whether the collector was told of both;
 - the repositories, the transcript positions, the token totals, and the ID of Remote Control;
 - the process that runs it, whether that is in a terminal, the time of its newest event, and its link in the agent's own app;
 - for an agent whose turns can end without a word: the open turn's place in the transcript, and a hash of the last prompt.
@@ -246,9 +246,34 @@ A release is set off by pushing a tag, and it holds no pull request. So the tags
 
 - On `Stop`, read the transcript from where the last read stopped, add each new reply's use once, and take the context size from the last reply. On `SubagentStop`, add the subagent's file: it counts towards the use, not the context.
 - Keep the position and the last reply's ID per file. Skip a line over 64 KB unless its start shows a reply. Leave a line still being written for the next read. Read a file that got shorter from its start. A transcript is any file that the hook names, but not a device, nor one on another server than those of the session's folder, its agent's settings and the home folder.
+- **A fork of a Claude Code session** has a transcript that [begins with a copy](claude-code.md#the-transcript) of the other one's. Replies older than its `SessionStart` with `fork` do not count as its use. The context size still comes from the last reply, copied or not. A fork whose start was missed counts them.
 - The model and the window come from the hook's input. Codex's window is in its transcript, and its counts are [totals](codex.md#tokens), so what is added is the difference from the last ones.
 - The same read finds whether a session in Claude's desktop app has [Remote Control](claude-code.md#remote-control) on, for its [links](protocol.md#links): its hooks do not say. For this it is also read when such a session asks something, without waiting for a reply.
 - Counts, the model's name and that ID leave the machine, and nothing else of the transcript. There is no cost in money: subscriptions do not bill by token.
+
+## Account usage
+
+The watcher asks each agent how much of an account's plan is used, and sends [the reading](protocol.md#account-usage).
+
+| Agent | Asked with | Limit of the wait |
+|---|---|---|
+| Claude Code | [`claude -p "/usage"`](claude-code.md#the-plans-limits), with `TZ=UTC` | 2 min |
+| Codex | [`account/rateLimits/read`](codex.md#the-app-server) of `codex app-server` | 10 s |
+| Antigravity | [`agy usage --json`](antigravity.md#the-plans-limits) | 20 s |
+
+- **Each agent answers through its adapter** (`Agent`): the call for a config folder, and what its output means as a neutral reading. An agent without a source has neither, and shows nothing.
+- **Claude Code's limit is long** because it answers in 2 to 9 s, but took 86 to 100 s on a computer with a load above 150 (macOS 27.3). Nothing waits for the answer.
+- **Only for folders that are noted,** or the usual one, as [for accounts](#accounts). The usual folder is not named in the call: Claude Code then looks for another sign-in.
+- **Only while the account is in use:** one of its sessions on this computer had an event in the last 30 minutes. A computer where nobody works asks nothing.
+- **Every 10 minutes** (a setting, from 5 to 60). Also a minute after a limit started again, and when a turn failed because of a limit, but never within a minute of the last call.
+- **One call at a time** on a computer, in the background. No event and no hook waits for it. It runs in the watcher's own folder, where no project's settings are.
+- **Whose reading it is:** Claude Code is asked for the account right before its usage, so that a new sign-in never gets the numbers of the one before. When it cannot say, there is no reading. A session of the Desktop app under [another account](#accounts) than its folder's has none either, unless a folder here is signed in to that account.
+- **What cannot be read** is `unreadable`, or a limit without `used`, and is told as [any other format that changed](#when-a-format-changes). The time without a year is the next one that fits the limit's length; one that does not fit is left out.
+- **From Claude's text** only the lines that start with `Current ` and stand before the first empty line after them are read. The rest is dropped at once: it is not logged, not kept and not sent.
+- **After a call that failed** the pause doubles, up to an hour, until one works. The failure is sent only when this computer's last good reading is more than 30 minutes old: the collector keeps one reading of each account from each machine, and a fresh one is worth more.
+- **Sending:** the newest reading of each account is kept in memory and sent to every paired collector, over the connection that is there. It does not go through the queue on disk: an old reading is worth nothing. After a connection comes back, the newest one is sent again.
+- **`status`** says for each account when it was read last, or why not, and never the numbers.
+- **The setting** is `usage` in `config.json`: `read` (`true`) and `interval_minutes` (10), both in the window. A [test copy](design.md#files-and-the-test-mode) runs no agent's program that its config does not name.
 
 ## Summaries
 
@@ -265,11 +290,25 @@ One line per session, written on its own machine, saying what is being worked on
 - **A session of another agent** is summarized by Claude Code too, under its usual account, and the instruction names the agent.
 - Off by default, set per machine: it uses the account's allowance, though little of it (about 2,200 tokens of Haiku each).
 
+### How far it is, automatically
+
+The watcher can also write [how far a session is](protocol.md#progress), so that nothing shows in the session's chat. It is a call of `claude -p` like that for a summary, with the same model, program, account and limits, and one after the other for the same session.
+
+- **When:** after a turn's end, and while a turn goes on when the list of tasks changed. At most one for a session every **10 minutes** (a setting). What changes sooner is told once that time is over, without another event. A failed try counts.
+- **Not when I only asked something:** nothing is known yet of how far that is. The report from before is then out of date, until the turn ends or the list changes.
+- **What it reads:** the cached prompts and the last reply, the list of tasks with how many are done and how long the rest takes [at the pace so far](protocol.md#when-a-list-of-tasks-may-end), and the last report with its age. Each is a part of its own, as for a summary.
+- **What it answers:** the lines of the [skill's reply](#on-demand), without a checklist. The percentage is written "65 percent", as a percent sign does not pass through `cmd.exe`. `ProgressText` reads them. The time left is asked for only when the texts name a time or a pace.
+- **"None"** is the answer for a session without work to measure, such as a question that was answered. Then nothing is sent, and it is no failure.
+- **It knows less than the session does:** a long turn without a list of tasks says nothing until it ends. `/highraven-progress` asks the session itself, and holds automatic reports back for the interval, or for two of its own intervals.
+- The report goes out without `every_seconds`, since the next one comes only when something changed.
+- **Off by default,** set per machine: it uses the account's allowance, about 2,000 tokens of Haiku each. Without it, the [list of tasks](protocol.md#progress) alone says how far a session is, which costs nothing.
+
 ### On demand
 
 - Two skills have the session's own Claude reply with a report and nothing else: `/highraven-summary` with its status, and `/highraven-progress` with [how far it is](protocol.md#progress). Claude knows the whole conversation, and it costs no extra call. A prompt that starts with the skill's name, or the agent's own call of the skill, marks the session, and on the turn's `Stop` the reply goes out as that report.
-- **At an interval:** after the name, `every 10 minutes` has Claude Code's own scheduler run the skill again, in that session and while it is open ([claude-code.md](claude-code.md#scheduled-prompts)). It is one report at once and one at each interval. Another interval takes the place of the first, and `stop` ends it. The skill tells Claude how, so the watcher knows nothing of it: a scheduled prompt comes as a typed one does. The reply to `stop` is no report.
-- **The progress is best effort.** The skill asks for what Claude already knows, with no file read and nothing counted for it, and lets it leave out every line. `ProgressText` reads the lines: `Progress: 65%`, `Steps: 13/20`, `Goal:`, `Now:`, `Next:`, and a checklist whose steps can have a size, `- [x] Read the form (2)`. The percentage comes from the count, or else from the checklist by its sizes, where a step in progress counts half, or else it is Claude's own figure, marked as a guess. A reply with none of these lines sends nothing.
+- **At an interval:** after the name, `every 10 minutes` has Claude Code's own scheduler run the skill again, in that session and while it is open ([claude-code.md](claude-code.md#scheduled-prompts)). It is one report at once and one at each interval. Another interval takes the place of the first, and `stop` ends it. The skill tells Claude how, and the watcher knows only the interval that the reply names: a scheduled prompt comes as a typed one does. The reply to `stop` is no report.
+- **The progress is best effort.** The skill asks for what Claude already knows, with no file read and nothing counted for it, and lets it leave out every line. `ProgressText` reads the lines: `Progress: 65%`, `Steps: 13/20`, `ETA: 1h 30m`, `Every: 10m`, `Goal:`, `Now:`, `Next:`, and a checklist whose steps can have a size, `- [x] Read the form (2)`. The percentage comes from the count, or else from the checklist by its sizes, where a step in progress counts half, or else it is Claude's own figure, marked as a guess. A reply with none of these lines sends nothing.
+- **The time left and the interval** are sent as [seconds](protocol.md#progress). `ETA` is asked for only when a rough figure comes to mind. A range, `30-45m`, counts as its middle. One without a unit, one that is not understood as a whole (`1h30`, `14:30`) and one of more than 7 days are left out, and the rest of the reply counts. `Every` is written only while a scheduled task runs the skill.
 - **It runs no command for that:** the text would be part of a command line, where a quote in it ends the argument and the rest is run. Only linking a pull request does, with an address.
 - `highraven-collector summary --text '…'` is for scripts and other agents. It finds the session in `CLAUDE_CODE_SESSION_ID`, Codex's `CODEX_SESSION_ID`, or Antigravity's `ANTIGRAVITY_CONVERSATION_ID`. The skill itself is for Claude Code only.
 - The command, and the one for a link, clear the mark, so a turn never sends two. The skill of older versions still runs the first one.
@@ -303,7 +342,7 @@ These are those about the watcher. `highraven-collector` has [the storing part's
 | `move [<address>]` | [move](protocol.md#a-computer-moving) to the collector that took the place of a silent one, after a yes for each, without pairing again. The address is where to look for it, as discovery finds it only on the same network. It needs the running watcher |
 | `collectors` | list them in their order, with whether each answers. `collectors main <which>` makes one the main one, `collectors use <which>` uses another one until the main one is back, `collectors address <which> [<address>…]` sets where else to look for it, and `collectors remove <which>` takes it off the list |
 | `summary`, `link` | run by a session |
-| `summarize --session <id> [--dry-run]` | the automatic summary, once, by hand |
+| `summarize --session <id> [--progress] [--dry-run]` | the automatic summary, or how far the session is, once, by hand |
 | `terminal --session <id>` | bring the terminal of a running session [to the front](design.md#showing-the-terminal). The UI runs it. It can take the front only when the program that starts it has it |
 | `renew` | for the installers: the hooks, the skills and the entry at sign-in name the programs that are there |
 | `skill` | write both skills into a config folder (`--dir`), or print one (`--name highraven-progress`, else the one for the summary); a file someone else wrote is kept, unless `--force` |
@@ -332,6 +371,8 @@ The exit code is 0 when the command did its work, 1 when it could not, and 2 whe
 | `machine` | this machine's name, which a collector learns when they pair | the system's | no |
 | `heartbeat_seconds` | the throttle; 0 sends every tool's end | 30 | yes |
 | `summaries` | `automatic`, `interval_minutes`, `model`, `claude` (the program), `prompts` (how many are kept) | off, 15, `haiku`, found, 5 | yes |
+| `progress` | `automatic`, `interval_minutes` (from 1). It uses the `model`, `claude` and `prompts` of `summaries` | off, 10 | yes |
+| `usage` | `read`, `interval_minutes` (from 5 to 60) | on, 10 | yes |
 | `ecapplog` | send logs to [ECAppLog](https://github.com/RangelReale/ecapplog): `true`, `"host:port"`, or `{"enabled": true, "address": "127.0.0.1", "port": 13991, "app": "highraven-collector"}` | off (`false`) | no |
 
 The window writes only what was changed in it, and leaves the rest of the file as it is, unknown keys too. It writes nothing into a file that is wrong, and says what is wrong with it. The hook has [a file of its own](#pausing).
@@ -352,6 +393,7 @@ The app, `highraven-collector-tray`, has one icon for the watcher and for [this 
   - The watcher's (`src/tray/WatcherSettingsDialog`): General, Coding Agents, Summaries.
   - **Collector**: the role, Primary, Secondary or Off, the collector's state, and its name, address and port; on a secondary also the primary it copies from, how the copying goes, the switch for [other computers](one-app.md#a-secondary-for-other-computers) and [**Make This the Primary…**](one-app.md#when-the-primary-is-gone-for-good). While it is not Off, also [the collector's](collector.md#configuration-and-commands) Paired Machines, Categories, GitHub and GitLab, Notifications and Time Limits (`src/tray/CollectorPages`). They go through the collector's API with the owner's token. Changing the role starts or stops the collector at **OK**.
 - In a test copy, starting at logon is grey.
+- **While High Raven runs on this computer, its menu is in this icon too** ([one icon for both](design.md#one-icon-for-both)).
 - A click on the icon opens High Raven on Windows and Linux. On macOS it opens the menu.
 - With no place for an icon, it looks again every 2 s for a minute, then goes on without one.
 

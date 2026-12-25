@@ -43,9 +43,9 @@ inline const QString kPrimaryFingerprint = QString(64, QLatin1Char('a'));
 class TestServer
 {
 public:
-    // What its config.json says as it starts.
     struct Config {
-        QByteArray json;
+        QByteArray json = {}; // what its config.json says as it starts
+        AttentionTable attention = AttentionTable::builtIn();
     };
     // That of a secondary of "Home". The machine of the tests is another computer, which it
     // refuses unless it takes other computers (docs/one-app.md, "A secondary for other computers").
@@ -72,7 +72,7 @@ private:
     TestServer(const Config &config, const LiveStream::Timing &timing, const QTimeZone &timeZone,
                const QtHttpServer::Limits &limits, quint16 port, const CollectorIdentity &key,
                const NoticeRules &notices)
-        : board({}, timeZone, notices),
+        : board({}, timeZone, notices, config.attention),
           stream(*board, timing),
           machines(board.store(), [this] { return board.time(); }),
           pairing(key.fingerprint(), QStringLiteral("Home"), machines),
@@ -86,8 +86,7 @@ private:
                  [this] { return claimTime ? *claimTime : std::chrono::steady_clock::now(); }),
           m_hasConfig(write(paths, config)),
           forges(*board, board.store(),
-                 ForgePoller::Settings{
-                     .config = {}, .notices = notices, .clock = [this] { return board.time(); }}),
+                 ForgePoller::Settings{.config = {}, .clock = [this] { return board.time(); }}),
           m_forgeSettings(paths, forges),
           settings(
               paths, *board, board.store(), runningConfig(paths),
@@ -112,6 +111,7 @@ private:
                       TokenHash::of(kToken.toUtf8()), false});
         machines.setOwner(TokenHash::of(kOwnerToken.toUtf8()));
         QObject::connect(&machines, &Machines::removed, &stream, &LiveStream::dismiss);
+        QObject::connect(&machines, &Machines::removed, &board->usage(), &AccountUsage::forget);
         QObject::connect(&machines, &Machines::secondaryRevoked, &stream, &LiveStream::revoke);
         QObject::connect(&machines, &Machines::successorsChanged, &stream,
                          &LiveStream::tellSuccessors);

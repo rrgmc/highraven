@@ -18,7 +18,7 @@ namespace
 
 constexpr int kBadgePadding = 5;
 constexpr int kOutlinePadding = 4;
-constexpr int kRingGap = 4; // after the ring of a badge
+constexpr int kBusyGap = 4; // after the dot of a badge
 constexpr int kPillPadding = 7;
 constexpr int kPillIconGap = 3;
 
@@ -184,6 +184,7 @@ QColor colourOf(SessionStatus::Kind kind)
         return colourOf(SessionState::Background);
     case Kind::Working:
         return colourOf(SessionState::Working);
+    case Kind::SetAside: // it is not to stand out
     case Kind::Idle:
     case Kind::Ended:
     case Kind::Unknown:
@@ -244,7 +245,7 @@ RowPart *RowLine::busyBadge(const QString &text, const QColor &colour)
     part.look = Look::Small;
     part.colour = colour;
     part.isBusy = true;
-    return place(std::move(part), badgeWidth(text) + kDot + kRingGap,
+    return place(std::move(part), badgeWidth(text) + kDot + kBusyGap,
                  std::min(m_height, m_style.metrics(Look::Small).height() + 2));
 }
 
@@ -401,19 +402,13 @@ void paintText(QPainter &painter, const RowPart &part, const QRect &rect, const 
                      style.metrics(part.look).elidedText(part.text, Qt::ElideRight, rect.width()));
 }
 
-// A pale ring with a part of it in the colour, which goes round.
-void paintBusy(QPainter &painter, const QRectF &rect, const QColor &colour)
+// A dot whose colour fades down and up.
+void paintBusy(QPainter &painter, const QRectF &rect, QColor colour)
 {
-    const qreal pen = std::max(1.5, rect.width() / 6);
-    const QRectF ring = rect.adjusted(pen / 2, pen / 2, -pen / 2, -pen / 2);
-    QColor pale = colour;
-    pale.setAlphaF(0.28f);
-    painter.setBrush(Qt::NoBrush);
-    painter.setPen(QPen(pale, pen));
-    painter.drawEllipse(ring);
-    painter.setPen(QPen(colour, pen, Qt::SolidLine, Qt::RoundCap));
-    // Clockwise from the top, in sixteenths of a degree.
-    painter.drawArc(ring, qRound((90 - 360 * busymotion::turn()) * 16), -110 * 16);
+    colour.setAlphaF(float(colour.alphaF() * busymotion::strength()));
+    painter.setPen(Qt::NoPen);
+    painter.setBrush(colour);
+    painter.drawEllipse(rect);
 }
 
 void paintArrow(QPainter &painter, const QRectF &rect, bool isOpen, const QColor &colour)
@@ -490,12 +485,12 @@ void paintRow(QPainter &painter, const RowDrawing &drawing, const QPoint &at, co
                 painter.drawRoundedRect(rect, 4, 4);
             }
             const int padding = (part.isOutline ? kOutlinePadding : kBadgePadding) - 1;
-            const int before = part.isBusy ? RowLine::kDot + kRingGap : 0;
+            const int before = part.isBusy ? RowLine::kDot + kBusyGap : 0;
             if (part.isBusy) {
-                const QRectF ring(rect.x() + kBadgePadding,
-                                  rect.y() + (rect.height() - RowLine::kDot) / 2.0, RowLine::kDot,
-                                  RowLine::kDot);
-                paintBusy(painter, ring, style.inked(part.colour));
+                const QRectF dot(rect.x() + kBadgePadding,
+                                 rect.y() + (rect.height() - RowLine::kDot) / 2.0, RowLine::kDot,
+                                 RowLine::kDot);
+                paintBusy(painter, dot, style.inked(part.colour));
             }
             paintText(painter, part, rect.adjusted(padding + before, 0, -padding, 0), style,
                       style.inked(part.colour), Qt::AlignHCenter);

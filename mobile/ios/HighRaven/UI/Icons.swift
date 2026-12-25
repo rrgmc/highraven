@@ -42,25 +42,74 @@ extension Path {
     }
 }
 
-/// The icons of the desktop itself (src/ui/style/Icons.cpp), and the ring of a question, which it fills.
+/// The icons of the desktop itself (src/ui/style/Icons.cpp), and the rings of a question and of a failure,
+/// which it fills.
 enum OwnIcon: String, CaseIterable {
     case project = "M2.2,13V3.4H6.4L8,5.4H13.8V13Z"
     case machine =
         "M3,2.8H13A1,1 0 0 1 14,3.8V9.8A1,1 0 0 1 13,10.8H3A1,1 0 0 1 2,9.8V3.8A1,1 0 0 1 3,2.8ZM5.4,13.6H10.6"
     case account = "M5.2,5.2A2.8,2.8 0 1 1 10.8,5.2A2.8,2.8 0 1 1 5.2,5.2ZM2.8,13.8C3.2,8.8 12.8,8.8 13.2,13.8"
+    case agent =
+        "M4.4,5.4H11.6A1.6,1.6 0 0 1 13.2,7V11.6A1.6,1.6 0 0 1 11.6,13.2H4.4A1.6,1.6 0 0 1 2.8,11.6V7A1.6,1.6 0 0 1 4.4,5.4ZM8,5.4V2.6M5.6,9.2a0.3,0.3 0,1 0,0.6 0a0.3,0.3 0,1 0,-0.6 0M9.8,9.2a0.3,0.3 0,1 0,0.6 0a0.3,0.3 0,1 0,-0.6 0"
+    case claude =
+        "M4.2,2.8H11.8A2,2 0 0 1 13.8,4.8V8.8A2,2 0 0 1 11.8,10.8H4.2A2,2 0 0 1 2.2,8.8V4.8A2,2 0 0 1 4.2,2.8ZM5,10.8V13.6L8,10.8"
+    case codex = "M5,4.4L1.8,8L5,11.6M11,4.4L14.2,8L11,11.6M9.2,3.4L6.8,12.6"
+    case gemini = "M3,2.8C6.3,4.4 9.7,4.4 13,2.8M3,13.2C6.3,11.6 9.7,11.6 13,13.2M6.2,4V12M9.8,4V12"
+    case antigravity = "M3,13.4H13M8,10.6V2.8M4.6,6.2L8,2.8L11.4,6.2"
+    case cursor = "M8,3.8V12.2M5.4,2.6L8,3.8L10.6,2.6M5.4,13.4L8,12.2L10.6,13.4"
+    case grok = "M2.8,7a4.2,4.2 0,1 0,8.4 0a4.2,4.2 0,1 0,-8.4 0M10.1,10.1L13.4,13.4"
     case question =
         "M1.8,8a6.2,6.2 0,1 0,12.4 0a6.2,6.2 0,1 0,-12.4 0M6.1,6.4C6.1,4.1 9.9,4.1 9.9,6.4C9.9,7.7 8,7.7 8,9.2M8,11.4V11.5"
+    case failure = "M1.8,8a6.2,6.2 0,1 0,12.4 0a6.2,6.2 0,1 0,-12.4 0M8,4.5V9M8,11.4V11.5"
     case tasks = "M2,4.6L3.6,6.2L6.4,2.8M9,4.6H14M9,11.6H14M2.5,11.6a1.7,1.7 0,1 0,3.4 0a1.7,1.7 0,1 0,-3.4 0"
     case summary = "M2.4,3.8H13.6M2.4,8H13.6M2.4,12.2H8.6"
     case branch =
         "M2.9,3.6a1.7,1.7 0,1 0,3.4 0a1.7,1.7 0,1 0,-3.4 0M2.9,12.4a1.7,1.7 0,1 0,3.4 0a1.7,1.7 0,1 0,-3.4 0M9.9,5.2a1.7,1.7 0,1 0,3.4 0a1.7,1.7 0,1 0,-3.4 0M4.6,5.3V10.7M11.6,6.9C11.6,9.6 4.6,7.8 4.6,10.7"
 
+    /// A sheet with a folded corner.
+    case note = "M2.6,2.6H13.4V9.2L9.2,13.4H2.6ZM13.4,9.2H9.2V13.4"
+    /// A flag: a level or a switch whose own icon is not known here.
+    case level = "M4,2.2V14M4,3H12.8L10.6,5.9L12.8,8.8H4"
+
     var drawn: DrawnIcon { Self.all[self] ?? DrawnIcon(lines: Path(), box: 16, pen: 1.4) }
+
+    /// A robot for one that has no drawing, as on the desktop.
+    static func of(agent: String) -> OwnIcon {
+        switch agent {
+        case "claude": .claude
+        case "codex": .codex
+        case "gemini": .gemini
+        case "antigravity": .antigravity
+        case "cursor": .cursor
+        case "grok": .grok
+        default: .agent
+        }
+    }
 
     private static let all = Dictionary(
         uniqueKeysWithValues: allCases.map {
             ($0, DrawnIcon(lines: Path(pathSteps(of: $0.rawValue) ?? []), box: 16, pen: 1.4))
         })
+}
+
+extension DrawnIcon {
+    /// For a menu, which takes no view. In the colour of its line.
+    @MainActor
+    var menuImage: Image {
+        let side = 20.0
+        let scale = CGAffineTransform(scaleX: side / box, y: side / box)
+        let picture = UIGraphicsImageRenderer(size: CGSize(width: side, height: side)).image { context in
+            let canvas = context.cgContext
+            canvas.setLineWidth(pen * side / box)
+            canvas.setLineCap(.round)
+            canvas.setLineJoin(.round)
+            canvas.addPath(fill.applying(scale).cgPath)
+            canvas.fillPath(using: isEvenOdd ? .evenOdd : .winding)
+            canvas.addPath(lines.applying(scale).cgPath)
+            canvas.strokePath()
+        }
+        return Image(uiImage: picture).renderingMode(.template)
+    }
 }
 
 /// Says nothing by itself: what it stands for is always beside it, or said by what holds it.

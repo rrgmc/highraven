@@ -5,12 +5,14 @@
 #include "protocol/PillLook.h"
 #include "protocol/Session.h"
 #include "protocol/SessionFilter.h"
+#include "protocol/Usage.h"
 #include "ui/data/CollectorClient.h"
 #include "ui/data/ForgeDesk.h"
 #include "ui/data/GroupColours.h"
 #include "ui/data/LinkTemplates.h"
+#include "ui/data/SessionContext.h"
+#include "ui/data/SessionLayouts.h"
 #include "ui/data/SessionSearch.h"
-#include "ui/data/SymbolLook.h"
 
 #include <QHash>
 #include <QObject>
@@ -34,7 +36,7 @@ using SessionPointer = std::shared_ptr<const KnownSession>;
 // What the UI knows: the one copy of the collector's sessions and categories, for every panel of
 // every window (docs/design.md, "Data in the UI"). It follows the live stream. While the collector
 // does not answer it keeps what it had, with its time.
-class CollectorData : public QObject
+class CollectorData : public SessionContext
 {
     Q_OBJECT
 
@@ -44,6 +46,7 @@ public:
 
     void start() { m_client.start(); }
     CollectorChoice &choice() { return m_choice; }
+    const CollectorChoice &choice() const { return m_choice; }
     CollectorClient &client() { return m_client; }
     const CollectorClient &client() const { return m_client; }
     // For questions to GitHub and GitLab from this computer.
@@ -69,12 +72,9 @@ public:
     // its own settings say. For the whole program.
     void setFoldsBranches(bool folds);
     bool foldsBranches() const { return m_foldsBranches; }
-    // How every session list shows the states and the statuses, from the settings of the program.
-    void setSymbolLook(const SymbolLook &look);
-    const SymbolLook &symbolLook() const { return m_symbolLook; }
-    // Whether they have the titles on a line of their own, under the statuses. From there too.
-    void setTitlesBelow(bool areBelow);
-    bool areTitlesBelow() const { return m_titlesBelow; }
+    // How the sessions look in the lists, which each choose one of these.
+    SessionLayouts &layouts() { return m_layouts; }
+    const SessionLayouts &layouts() const { return m_layouts; }
     // Whether this program can show a session's page in a tab of the main window, when
     // pageWanted() asks.
     void setShowsPages(bool shows) { m_showsPages = shows; }
@@ -87,7 +87,7 @@ public:
     bool isMiddleClickCustom() const { return m_middleClickCustom; }
     // The colours of the groups, in every session list. From there too, and the lists change them.
     void setGroupColours(const GroupColours &colours);
-    const GroupColours &groupColours() const { return m_groupColours; }
+    const GroupColours &groupColours() const override { return m_groupColours; }
     void chooseGroupColour(GroupLevel level, const QString &value, const QString &colour);
     void giveGroupColour(GroupLevel level, const QString &value);
 
@@ -97,11 +97,18 @@ public:
     // The categories that a filter asks for and this collector does not have.
     QStringList missingCategories(const SessionFilter &filter) const;
     // How pills look (docs/pills.md).
-    const PillLooks &looks() const { return m_looks; }
+    const PillLooks &looks() const override { return m_looks; }
     // The collector is new enough to keep looks.
     bool hasLooks() const { return m_hasLooks; }
+    // What I can say of a session here (docs/protocol.md, "Attention"). Empty with a collector that
+    // is too old for it, and then nothing offers it.
+    const AttentionChoices &attention() const override { return m_attention; }
     // The tokens for GitHub and GitLab that the collector cannot use now.
     const QList<ForgeTrouble> &forgeTroubles() const { return m_forgeTroubles; }
+    // How much of each account's plan is used: one reading for each account.
+    enum class UsageState { Loading, Loaded, Failed, TooOld };
+    const QList<UsageReading> &usage() const { return m_usage; }
+    UsageState usageState() const { return m_usageState; }
     // The collector is a secondary, which copies its settings from the primary of this name: the
     // categories with the projects' defaults, and the names of the accounts are changed there, and
     // only marks of sessions here (docs/one-app.md, "What is copied"). Empty for a primary.
@@ -115,9 +122,9 @@ public:
     // Whether there is anything to show, now or from before.
     bool isLoaded() const { return isSet(m_loadedAt); }
     // Whether it follows the collector at this moment.
-    bool isLive() const { return m_live; }
+    bool isLive() const override { return m_live; }
     // The time that what is shown is true for: now, or when the connection was lost.
-    Time asOf() const;
+    Time asOf() const override;
 
     // The copy holds the archived sessions too while anyone keeps what this gives: they are many,
     // and most of the time nobody looks.
@@ -127,6 +134,14 @@ public:
     // A failure is told to `done`, or with commandFailed() without one.
     using Done = CollectorClient::Done;
     void setArchived(const QString &session, bool archived);
+    // Sets the session aside for as long as it waits for `wait` (Session::wait). Without one it
+    // counts again.
+    void setAside(const QString &session, const QString &wait);
+    // Gives it a level. The note goes with it: without one, a session that has the level already
+    // keeps its own, and an empty one takes it away.
+    void setAttention(const QString &session, const QString &level,
+                      const std::optional<QString> &note = std::nullopt);
+    void setSwitch(const QString &session, const QString &id, bool isOn);
     // 0 is Uncategorized, and nothing follows the project's default.
     void setCategory(const QString &session, std::optional<qint64> category);
     void setProjectCategory(const QString &project, std::optional<qint64> category);
@@ -138,30 +153,32 @@ public:
     // For the client, and for pictures of what no collector says yet.
     void put(const Session &session);
     void setLooks(const PillLooks &looks);
+    void setAttentionChoices(const AttentionChoices &choices);
+    void setUsage(UsageState state, const QList<UsageReading> &usage = {});
 
 signals:
+    // Also those of SessionContext. stateChanged() tells of isLoaded() too, and of why not.
+
     // Anything can be different: after connecting, and for another collector.
     void reloaded();
     void sessionsChanged(const QSet<QString> &ids);
     void categoriesChanged();
-    void looksChanged();
+    void usageChanged();
     void activityChanged();
     void forgeTroublesChanged();
     void copiedFromChanged();
-    void stateChanged(); // isLive(), isLoaded(), or why not
-    void clockTicked();  // twice a minute: the ages have changed
     void searchChanged();
     void quickFilterChanged();
-    void symbolLookChanged();
-    void titlesBelowChanged();
     void linkTemplatesChanged();
-    void groupColoursChanged();
     void foldsBranchesChanged();
     void commandFailed(const QString &message);
     // The user wants the page of a session in a tab of this program (web/SessionPages.h).
     void pageWanted(const Session &session);
     // The user wants the terminal of a session in front (ui/sessions/TerminalShower.h).
     void terminalWanted(const QString &session);
+    // The user went to this session: its details, its app, its page or its terminal, or its row by
+    // a click on a notification. Selecting a row is none.
+    void sessionOpened(const QString &session);
     // That went wrong, or only in part.
     void terminalAnswered(const QString &session, const QString &message);
 
@@ -169,6 +186,8 @@ private:
     void load();
     void loadForgeTroubles();
     void loadLooks();
+    void loadUsage();
+    void loadAttention();
     void setForgeTroubles(const QList<ForgeTrouble> &troubles);
     void loadRole();
     void setCopiedFrom(const QString &primary);
@@ -188,8 +207,7 @@ private:
     QHash<QString, SessionPointer> m_sessions;
     SessionSearch m_search;
     SessionFilter m_quickFilter;
-    SymbolLook m_symbolLook;
-    bool m_titlesBelow = false;
+    SessionLayouts m_layouts;
     bool m_showsPages = false;
     LinkTemplates m_linkTemplates;
     bool m_middleClickCustom = true;
@@ -198,7 +216,10 @@ private:
     Categories m_categories;
     PillLooks m_looks;
     bool m_hasLooks = false;
+    AttentionChoices m_attention;
     QList<ForgeTrouble> m_forgeTroubles;
+    QList<UsageReading> m_usage;
+    UsageState m_usageState = UsageState::Loading;
     Time m_loadedAt{};
     Time m_lostAt{};
     bool m_live = false;
@@ -206,9 +227,11 @@ private:
     // A load under way: both answers, and what the stream said meanwhile, which is newer.
     QPointer<PinnedReply> m_sessionsReply;
     QPointer<PinnedReply> m_categoriesReply;
-    QPointer<PinnedReply> m_forgesReply; // on its own: the sessions do not wait for it
-    QPointer<PinnedReply> m_roleReply;   // so is this
-    QPointer<PinnedReply> m_looksReply;  // and this
+    QPointer<PinnedReply> m_forgesReply;    // on its own: the sessions do not wait for it
+    QPointer<PinnedReply> m_roleReply;      // so is this
+    QPointer<PinnedReply> m_looksReply;     // and this
+    QPointer<PinnedReply> m_usageReply;     // and this
+    QPointer<PinnedReply> m_attentionReply; // and this
     QString m_copiedFrom;
     std::optional<QList<Session>> m_loadedSessions;
     std::optional<Categories> m_loadedCategories;

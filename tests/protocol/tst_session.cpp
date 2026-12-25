@@ -81,14 +81,19 @@ void SessionTest::sessionsGoBothWays()
         "needs":{"reason":"question","message":"Which one?"},"subagents":2,
         "wait_pr":"ci","background":true,"wait_since":"2026-12-18T10:29:00.000Z",
         "started_at":"2026-12-18T10:00:00.000Z","last_event_at":"2026-12-18T10:30:00.000Z",
-        "last_prompt_at":"2026-12-18T10:20:00.000Z","summary":"Adding a cart",
+        "last_prompt_at":"2026-12-18T10:20:00.000Z",
+        "my_prompt_at":"2026-12-18T10:10:00.000Z","summary":"Adding a cart",
         "summary_at":"2026-12-18T10:25:00.000Z","summary_source":"auto",
         "repos":[{"dir":".","repo":"github.com/example/shop","branch":"cart"}],
         "pulls":[{"url":"https://github.com/example/shop/pull/4","repo":"github.com/example/shop",
                   "number":4,"linked_at":"2026-12-18T10:22:00.000Z"}],
         "tags":[{"repo":"github.com/example/shop","name":"v1.2.0",
                  "linked_at":"2026-12-18T10:23:00.000Z"}],
-        "forge":[{"dir":".","repo":"github.com/example/shop","tags":[{"name":"v1.2.0",
+        "forge":[{"dir":".","repo":"github.com/example/shop","pulls":[
+                  {"number":5,"state":"open"},
+                  {"number":4,"state":"merged","merged_at":"2026-12-18T10:23:30.000Z",
+                   "merge_seen_at":"2026-12-18T10:24:00.000Z"},
+                  {"number":3,"state":"merged"}],"tags":[{"name":"v1.2.0",
                   "url":"https://github.com/example/shop/releases/tag/v1.2.0","sha":"0123abcd",
                   "checks":{"state":"running","total":2,"passed":1,"running":1},
                   "polled_at":"2026-12-18T10:24:00.000Z"}]}],
@@ -101,7 +106,9 @@ void SessionTest::sessionsGoBothWays()
                  {"text":"Test","status":"pending"}],
         "tasks_at":"2026-12-18T10:29:30.000Z","tasks_since":"2026-12-18T10:20:00.000Z",
         "compacted_at":"2026-12-18T10:29:50.000Z",
-        "unreadable":["tokens"],
+        "unreadable":["tokens"],"wait":"e1",
+        "attention":{"level":"on_hold","note":"The vendor","since":"2026-12-18T10:28:00.000Z",
+                     "counts":false,"dimmed":false},"switches":["ongoing"],
         "stuck":true,"stale":true,"archived":true,
         "category":{"id":3,"name":"Work","colour":"#0d6efd","source":"project"},
         "worked_seconds":600,"waiting_seconds":60,"idle_seconds":6})");
@@ -300,6 +307,11 @@ void SessionTest::filters_data()
         << QByteArray(R"({"machine":{"include":["laptop"]},"account":{"include":["home"]}})")
         << false;
     QTest::newRow("agent") << QByteArray(R"({"agent":{"exclude":["claude"]}})") << false;
+    QTest::newRow("the default level") << QByteArray(R"({"attention":{"include":[""]}})") << true;
+    QTest::newRow("another level") << QByteArray(R"({"attention":{"include":["muted"]}})") << false;
+    QTest::newRow("a switch") << QByteArray(R"({"switches":{"include":["ongoing"]}})") << false;
+    QTest::newRow("without a switch")
+        << QByteArray(R"({"switches":{"exclude":["ongoing"]}})") << true;
 }
 
 void SessionTest::filters()

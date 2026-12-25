@@ -1,0 +1,1 @@
+- manual: Priority with a real session, from the desktop once it has the menu: set it while a turn runs, see "Turn finished" 15 seconds after the end, and the level gone. The same with a paired phone, which shows the session's title alone until its app knows the kind.

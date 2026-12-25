@@ -43,10 +43,9 @@ final class AppModel {
 
     /// `updates` only in a test.
     init(updates: Updates? = nil) {
-        let folder = (try? storageFolder()) ?? .applicationSupportDirectory
+        let folder = Self.storage
         self.folder = folder
-        let collectors = CollectorList(file: folder.appending(path: "collectors.json"), tokens: Keychain())
-        collectors.load()
+        let collectors = CollectorList.stored()
         self.collectors = collectors
         let copies = LastCopies(folder: folder.appending(path: "copies")) { collectors.state[$0] != nil }
         board = LiveBoard(collectors: collectors, copies: copies)
@@ -57,6 +56,8 @@ final class AppModel {
         comeBack()
     }
 
+    fileprivate static var storage: URL { (try? storageFolder()) ?? .applicationSupportDirectory }
+
     /// The scheme says so for its tests, which start the app too and never ask the network. Without a version
     /// the app does not ask by itself.
     private static var version: String {
@@ -65,28 +66,32 @@ final class AppModel {
     }
 
     private func makeParts() -> BoardParts {
-        let views = ViewList(file: folder.appending(path: "views.json"), firstName: "By project")
+        let views = ViewList(file: folder.appending(path: "views.json"), nowName: "Now", byProjectName: "By project")
         // An app that was paired before keeps the views that it has, also when it never wrote them down.
         let isNew = collectors.state.isLoaded && collectors.state.all.isEmpty
-        views.load(also: isNew ? ViewList.activityView(ViewType.activity.label) : nil)
+        let layouts = LayoutList(file: folder.appending(path: "layouts.json"))
         let settings = AppSettings(file: folder.appending(path: "settings.json"))
-        settings.load()
-        return BoardParts(board: board, views: views, settings: settings) { [weak self] in self?.message = $0 }
+        loadChoices(settings, layouts, views, also: isNew ? ViewList.activityView(ViewType.activity.label) : nil)
+        return BoardParts(
+            board: board, views: views, layouts: layouts, settings: settings,
+            say: { [weak self] in self?.message = $0 },
+            // The other devices then need no notification of it any more.
+            opened: { [collectors] target in
+                UIApplication.shared.finish { await collectors.tellOpened(target) }
+            })
     }
 
     private var lastLook: URL { folder.appending(path: "look.json") }
 
     /// To where one was, when the system ended the app meanwhile.
     private func comeBack() {
-        guard let last = LastLook(file: lastLook) else { return }
+        guard let last = LastLook(file: lastLook), last.isRecent(.now) else { return }
         parts.look.view = last.view
-        guard last.isRecent(.now) else { return }
-        parts.look.place = last.place
-        if let session = last.session { parts.open(session) }
+        if let session = last.session { parts.show(session) }
     }
 
     /// Opens a session's details, as a tap on a notice does. It can be one of another collector, which the
-    /// details then offer to show. The way back from them leads to Now.
+    /// details then offer to show. The way back from them leads to the first view.
     func open(_ session: SessionTarget) {
         // It can come just before the app is in front, which then must not begin anew.
         leftAt = nil
@@ -111,34 +116,34 @@ final class AppModel {
             }
             leftAt = nil
             collectors.readWhatIsMissing()
+            let pausedSince = parts.settings.pausedSince
+            board.setPaused(since: pausedSince)
             board.setLookedAt(true)
             board.tryNow()
             pairing.becameActive()
             Task { await notices.look() }
-            Task { await updates.appOpened() }
+            if pausedSince == nil { Task { await updates.appOpened() } }
         case .background: leave()
         default: break
         }
+    }
+
+    /// Everything that the app does by itself, until the user resumes it.
+    func pause(_ pauses: Bool) {
+        let since: Instant? = pauses ? .now : nil
+        if !parts.settings.change(pausedSince: since) {
+            message = "This could not be stored on this device. It lasts until the app ends."
+        }
+        board.setPaused(since: since)
     }
 
     /// The system stops the app soon, but lets it end what it has begun.
     private func leave() {
         let now = Instant.now
         leftAt = now
-        LastLook(at: now, place: parts.look.place, view: parts.look.view, session: parts.desk.open?.target)
-            .write(to: lastLook)
-        let application = UIApplication.shared
-        var id = UIBackgroundTaskIdentifier.invalid
-        func end() {
-            application.endBackgroundTask(id)
-            id = .invalid
-        }
-        id = application.beginBackgroundTask(expirationHandler: end)
+        LastLook(at: now, view: parts.look.view, session: parts.desk.open?.target).write(to: lastLook)
         board.setLookedAt(false)
-        Task {
-            await board.settle()
-            end()
-        }
+        UIApplication.shared.finish { [board] in await board.settle() }
     }
 
     func open(_ link: URL) {
@@ -226,5 +231,30 @@ final class AppModel {
         if case .paired = pairing.state { hasPaired = true }
         offered = nil
         pairing.close()
+    }
+}
+
+extension CollectorList {
+    /// As they are on the disk.
+    static func stored() -> CollectorList {
+        let list = CollectorList(file: AppModel.storage.appending(path: "collectors.json"), tokens: Keychain())
+        list.load()
+        return list
+    }
+}
+
+extension UIApplication {
+    /// Goes on with this for some seconds when the user leaves the app meanwhile.
+    func finish(_ work: @escaping @MainActor () async -> Void) {
+        var id = UIBackgroundTaskIdentifier.invalid
+        func end() {
+            endBackgroundTask(id)
+            id = .invalid
+        }
+        id = beginBackgroundTask(expirationHandler: end)
+        Task {
+            await work()
+            end()
+        }
     }
 }

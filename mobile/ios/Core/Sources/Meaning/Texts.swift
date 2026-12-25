@@ -34,6 +34,7 @@ public enum Texts {
         case .readyToMerge: "Ready to merge"
         case .yourTurn: "Draft or no checks"
         case .notLanded: "Not landed"
+        case .setAside: "Set aside"
         case .merged: "Merged"
         case .waiting: "Waiting"
         case .working: "Working"
@@ -115,6 +116,7 @@ public enum Texts {
             case "stuck": return "Notified: possibly stuck"
             case "ci_failed": return "Notified: CI failed"
             case "pr_merged": return "Notified: merged"
+            case "turn_finished": return "Notified: turn finished"
             default: return "Notified"
             }
         case .state:
@@ -156,6 +158,38 @@ public enum Texts {
     /// What a session asks: its question, or that it has a plan to approve. Empty for any other wait.
     public static func asked(reason: String, question: String) -> String {
         question.isEmpty && reason == Needs.planReason ? "Plan to approve" : question
+    }
+
+    /// Why the last turn of a session failed. Empty when it did not, and when nothing is known of it.
+    public static func failure(_ session: Session, now: Instant, in zone: TimeZone) -> String {
+        guard session.state == .error, let failure = session.failure else { return "" }
+        switch failure.reason {
+        case Failure.limitReason: return limit(failure, now: now, in: zone)
+        case "too_many": return "Too many requests at once"
+        case "sign_in": return "Its sign-in does not work"
+        case "billing": return "Trouble with the payment"
+        case "server": return "The model's server failed"
+        case "model": return "The model is not available"
+        case "too_long": return "The reply was too long"
+        case "refused": return "The request was refused"
+        default: return ""
+        }
+    }
+
+    /// "5-hour limit, resets at 07:00", and "5-hour limit, over since 07:00" afterwards.
+    private static func limit(_ failure: Failure, now: Instant, in zone: TimeZone) -> String {
+        let name =
+            switch failure.limit {
+            case "five_hours": "5-hour limit"
+            case "week": "Weekly limit"
+            case "model_week": "Weekly limit of the model"
+            default: "Usage limit"
+            }
+        guard let until = failure.until else { return name }
+        if until <= now { return "\(name), over since \(moment(until, now: now, in: zone))" }
+        let day = LocalDate(until, in: zone)
+        let on = day == LocalDate(now, in: zone) ? "" : "on \(shortDay(day)) "
+        return "\(name), resets \(on)at \(clock(until, in: zone))"
     }
 
     /// "Claude Code"
@@ -213,9 +247,9 @@ public enum Texts {
         seconds < 2 * minute ? "\(seconds) s" : duration(seconds: seconds)
     }
 
-    /// Until the checks end: "<1 min", "~3 min".
+    /// Until the checks, or the work that a session reported, end: "<1 min", "~3 min", "~1 h 5 min".
     public static func checksLeft(seconds: Int) -> String {
-        seconds < minute ? "<1 min" : "~\((seconds + minute - 1) / minute) min"
+        seconds < minute ? "<1 min" : "~" + duration(seconds: seconds + minute - 1)
     }
 
     /// Of a filter: "last 24 h".
@@ -250,6 +284,45 @@ public enum Texts {
         if day.adding(days: 1) == today { return "Yesterday" }
         let name = "\(days[day.weekday]) \(day.day) \(months[day.month - 1])"
         return day.year == today.year ? name : "\(name) \(day.year)"
+    }
+
+    /// "On Hold", of the ID of a level: of the default one for "", which a session has that I said nothing of.
+    public static func level(_ choices: AttentionChoices, _ id: String) -> String {
+        let name = choices.level(id)?.name ?? ""
+        if !name.isEmpty { return name }
+        return id.isEmpty ? "(no level)" : words(of: id)
+    }
+
+    public static func switchName(_ choices: AttentionChoices, _ id: String) -> String {
+        let name = choices.theSwitch(id)?.name ?? ""
+        return name.isEmpty ? words(of: id) : name
+    }
+
+    /// How long something has been so: "for 12 days". Empty when it is not known.
+    public static func lasting(_ since: Instant?, now: Instant) -> String {
+        guard let since else { return "" }
+        func several(_ count: Int, _ what: String) -> String { "for \(count) \(what)\(count == 1 ? "" : "s")" }
+        let seconds = since.seconds(to: now)
+        switch seconds {
+        case ..<minute: return "since just now"  // or a little in the future, by another computer's clock
+        case ..<hour: return several(seconds / minute, "minute")
+        case ..<day: return several(seconds / hour, "hour")
+        default: return several(seconds / day, "day")
+        }
+    }
+
+    /// "On Hold for 12 days: waits for the design team"
+    public static func attention(_ choices: AttentionChoices, _ attention: SessionAttention, now: Instant) -> String {
+        let level = [level(choices, attention.level), lasting(attention.since, now: now)]
+            .filter { !$0.isEmpty }.joined(separator: " ")
+        let note = oneLine(attention.note)
+        return note.isEmpty ? level : "\(level): \(note)"
+    }
+
+    /// "on_hold" as "On hold": better than nothing for one that the list does not have.
+    private static func words(of id: String) -> String {
+        let words = id.replacing("_", with: " ")
+        return words.prefix(1).uppercased() + words.dropFirst()
     }
 
     /// What a view of the hours counts, as the beginning of "Working, of all sessions together".

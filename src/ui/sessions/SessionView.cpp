@@ -105,7 +105,7 @@ void showBar(PartsWidget *widget, const RowPart &part)
 
 // How a list of steps is to be drawn.
 struct StepsLook {
-    bool isBusy = false;    // a ring turns before the step in progress
+    bool isBusy = false;    // a dot fades before the step in progress
     bool isWorking = false; // the step in progress goes on
     bool mayBeOver = false; // greyed, ticks and dots too
     Time now{};
@@ -115,7 +115,6 @@ RowDrawing arrangeSteps(const QList<Task> &tasks, const StepsLook &look, int wid
                         const RowStyle &style)
 {
     const auto [isBusy, isWorking, mayBeOver, now] = look;
-    constexpr int ring = 12;
     constexpr int mark = 14;
     constexpr int dot = 8;
     RowDrawing drawing;
@@ -132,9 +131,9 @@ RowDrawing arrangeSteps(const QList<Task> &tasks, const StepsLook &look, int wid
             if (RowPart *cross = line.shape(RowPart::Kind::Failed, mark, mark))
                 cross->colour = mayBeOver ? rowcolours::neutral : rowcolours::bad;
         } else if (isCurrent && isBusy && !mayBeOver) {
-            line.skip((mark - ring) / 2);
-            line.busy(rowcolours::busy, ring);
-            line.skip((mark - ring) / 2);
+            line.skip((mark - dot) / 2);
+            line.busy(rowcolours::busy, dot);
+            line.skip((mark - dot) / 2);
         } else {
             line.skip((mark - dot) / 2);
             if (RowPart *step = line.shape(RowPart::Kind::Dot, dot, dot)) {
@@ -263,6 +262,7 @@ SessionView::SessionView(CollectorData &collector, const QString &session, QWidg
     };
     connect(&collector, &CollectorData::categoriesChanged, this, showAgain);
     connect(&collector, &CollectorData::looksChanged, this, showAgain);
+    connect(&collector, &CollectorData::attentionChanged, this, showAgain);
     connect(&collector, &CollectorData::terminalAnswered, this,
             [this](const QString &about, const QString &message) {
                 if (about != m_session)
@@ -322,6 +322,9 @@ QWidget *SessionView::makeHeader()
     m_tags = new PartsWidget(header);
     m_tags->setObjectName(u"sessionTags"_s);
     column->addWidget(m_tags);
+    m_attention = new PartsWidget(header);
+    m_attention->setObjectName(u"sessionAttention"_s);
+    column->addWidget(m_attention);
     m_fields = new PartsWidget(header);
     m_fields->setObjectName(u"sessionFields"_s);
     m_fields->setContextMenuPolicy(Qt::CustomContextMenu);
@@ -346,14 +349,14 @@ QWidget *SessionView::makeHeader()
             return;
         const OpenPlan plan = SessionCommands::openPlan(m_data, m_known->session);
         if (plan.hasLink())
-            SessionCommands::openLink(m_data, plan.link);
+            SessionCommands::openLink(m_data, m_session, plan.link);
     });
     m_openDefault = m_openMenu->addAction(QString(), this, [this] {
         if (!m_known)
             return;
         const OpenPlan plan = SessionCommands::openPlan(m_data, m_known->session);
         if (!plan.defaultLink.isEmpty())
-            SessionCommands::openLink(m_data, plan.defaultLink);
+            SessionCommands::openLink(m_data, m_session, plan.defaultLink);
     });
     m_openDefault->setObjectName(u"openDefault"_s);
     m_openHere = m_openMenu->addAction(SessionCommands::openHereText(), this, [this] {
@@ -363,7 +366,7 @@ QWidget *SessionView::makeHeader()
     m_openHere->setObjectName(u"openHere"_s);
     m_openPage = m_openMenu->addAction(SessionCommands::openPageText(), this, [this] {
         if (m_known)
-            SessionCommands::openLink(m_data, m_known->session.open.web);
+            SessionCommands::openLink(m_data, m_session, m_known->session.open.web);
     });
     m_openPage->setObjectName(u"openPage"_s);
     commands->addWidget(m_openButton);
@@ -389,6 +392,30 @@ QWidget *SessionView::makeHeader()
         SessionCommands::addProjectCategory(menu, m_data, m_known->session.project);
     });
     commands->addWidget(m_categoryButton);
+    m_attentionButton = new CommandButton(CommandButton::Kind::Plain, header);
+    m_attentionButton->setObjectName(u"attentionButton"_s);
+    m_attentionButton->setText(SessionCommands::attentionText());
+    m_attentionButton->setPopupMode(QToolButton::InstantPopup);
+    auto *attention = new QMenu(m_attentionButton);
+    m_attentionButton->setMenu(attention);
+    connect(attention, &QMenu::aboutToShow, this, [this, attention] {
+        attention->clear();
+        if (!m_known)
+            return;
+        SessionCommands::addLevels(attention, m_data, {m_known});
+        attention->addSeparator();
+        SessionCommands::addSwitches(attention, m_data, {m_known});
+    });
+    commands->addWidget(m_attentionButton);
+    m_asideButton = new CommandButton(CommandButton::Kind::Plain, header);
+    m_asideButton->setObjectName(u"asideButton"_s);
+    connect(m_asideButton, &QToolButton::clicked, this, [this] {
+        if (!m_known)
+            return;
+        const Session &session = m_known->session;
+        m_data.setAside(m_session, session.isSetAside() ? QString() : session.wait);
+    });
+    commands->addWidget(m_asideButton);
     m_archiveButton = new CommandButton(CommandButton::Kind::Plain, header);
     m_archiveButton->setObjectName(u"archiveButton"_s);
     connect(m_archiveButton, &QToolButton::clicked, this, [this] {
@@ -658,6 +685,8 @@ void SessionView::showNote()
         m_note->setText(texts::notLive(m_data, currentTime()));
     m_note->setVisible(isOld);
     m_categoryButton->setEnabled(m_data.isLive());
+    m_attentionButton->setEnabled(m_data.isLive());
+    m_asideButton->setEnabled(m_data.isLive());
     m_archiveButton->setEnabled(m_data.isLive());
 }
 
@@ -671,6 +700,11 @@ void SessionView::show(const SessionPointer &known)
     setTitle(title);
     m_title->setText(title);
     m_archiveButton->setText(session.archived ? tr("Bring Back") : tr("Archive"));
+    const bool isSetAside = session.isSetAside();
+    m_asideButton->setVisible(isSetAside || SessionCommands::canSetAside(session));
+    m_asideButton->setText(isSetAside ? SessionCommands::takeBackText()
+                                      : SessionCommands::asideText());
+    m_asideButton->setToolTip(SessionCommands::asideToolTip(isSetAside));
 
     m_tags->setArrange([known, now, isBusy = isBusy()](int width, const RowStyle &style) {
         const Session &of = known->session;
@@ -689,6 +723,7 @@ void SessionView::show(const SessionPointer &known)
             SessionParts::addTag(line, SessionParts::categoryTag(of.category));
         return drawing;
     });
+    showAttention();
     const std::vector<SessionField> fields = FieldPills::fieldsOf(session);
     m_fields->setArrange([fields, looks = m_data.looks()](int width, const RowStyle &style) {
         RowDrawing drawing;
@@ -717,7 +752,8 @@ void SessionView::show(const SessionPointer &known)
         if (canWait)
             text += u'\n' + SessionParts::whyItCanWait();
         m_question->setText(text);
-        m_questionSection.heading->setText(canWait                  ? tr("Asks you")
+        m_questionSection.heading->setText(isSetAside               ? tr("Set aside for later")
+                                           : canWait                ? tr("Asks you")
                                            : session.mayNeedInput() ? tr("May wait for you")
                                                                     : tr("Waits for an answer"));
     }
@@ -777,6 +813,9 @@ void SessionView::show(const SessionPointer &known)
     if (session.category.source == SessionCategory::Source::Project)
         category = tr("%1 (the project's default)").arg(category);
     add(tr("Category"), category);
+    if (session.attention)
+        add(SessionCommands::attentionText(),
+            texts::attention(m_data.attention(), *session.attention, now));
     add(tr("Folder"), session.cwd);
     add(tr("Agent"), u"%1 %2"_s.arg(texts::agent(session.agent), session.agentVersion).trimmed());
     if (session.tokens)
@@ -796,6 +835,24 @@ void SessionView::show(const SessionPointer &known)
     showNote();
 }
 
+// What I said of it by hand, in words: a line holds no more than its icons.
+void SessionView::showAttention()
+{
+    const Session &session = m_known->session;
+    const AttentionChoices &choices = m_data.attention();
+    m_attentionButton->setVisible(!choices.isEmpty());
+    m_attention->setVisible(session.attention || !session.switches.isEmpty());
+    m_attention->setArrange(
+        [known = m_known, choices, now = m_data.asOf()](int width, const RowStyle &style) {
+            const Session &of = known->session;
+            RowDrawing drawing;
+            drawing.height = style.lineHeight();
+            RowLine line(drawing, style, 0, width, 0, drawing.height);
+            SessionParts::addAttention(line, of, choices, now, SessionParts::Attention::InWords);
+            return drawing;
+        });
+}
+
 // What the session said when it was asked how far it is.
 void SessionView::showProgress()
 {
@@ -805,12 +862,14 @@ void SessionView::showProgress()
         return;
     const Progress &progress = *session.progress;
     const Time now = m_data.asOf();
-    const bool isOld = session.isProgressOutdated();
+    const bool isOld = session.isProgressOutdated(now);
     QStringList known;
     if (progress.percent)
         known << SessionParts::percent(*progress.percent, progress.isGuess);
     if (progress.total > 0)
         known << tr("%1 of %2 done").arg(progress.done).arg(progress.total);
+    if (const auto left = session.reportedLeft(now))
+        known << tr("%1 left").arg(texts::timeLeft(int(left->count())));
     m_progressSection.heading->setText(
         known.isEmpty() ? tr("Progress") : tr("Progress: %1").arg(known.join(", "_L1)));
     m_progressBar->setVisible(progress.percent.has_value());

@@ -1,5 +1,6 @@
 package com.rangelreale.highraven.meaning
 
+import com.rangelreale.highraven.sampleAttention
 import java.time.Duration
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -36,7 +37,8 @@ class FilterFormTest {
         assertTrue(values.offers(FilterField.Agent, SessionFilter(agent = SessionFilter.Field(exclude = listOf("codex")))))
         val two = FilterValues.from(sessions + session("""{"id": "4", "agent": "codex"}"""), categories)
         assertTrue(two.offers(FilterField.Agent, SessionFilter()))
-        assertTrue(FilterField.entries.minus(FilterField.Agent).all { FilterValues.from(emptyList(), Categories()).offers(it, SessionFilter()) })
+        val always = FilterField.entries - setOf(FilterField.Agent, FilterField.Attention, FilterField.Switches)
+        assertTrue(always.all { FilterValues.from(emptyList(), Categories()).offers(it, SessionFilter()) })
     }
 
     @Test
@@ -57,6 +59,24 @@ class FilterFormTest {
         // Also when it was just let go of.
         assertEquals("old", values.of(FilterField.Project, SessionFilter(), seen = listOf("old")).last().value)
         assertEquals(listOf("Attic"), categories.missingFrom(filter))
+    }
+
+    @Test
+    fun attentionAndMarksAreTheCollectorsList() {
+        val fields = listOf(FilterField.Attention, FilterField.Switches)
+        // An older collector has none, and then nothing of it shows, unless the filter has it already.
+        assertTrue(fields.none { values.offers(it, SessionFilter()) })
+        val stored = SessionFilter(attention = SessionFilter.Field(include = listOf("held")), switches = SessionFilter.Field(exclude = listOf("endless")))
+        assertTrue(fields.all { values.offers(it, stored) })
+        assertEquals(listOf(FilterValue("held", isGone = true)), values.of(FilterField.Attention, stored))
+
+        val known = FilterValues.from(sessions, categories, sampleAttention)
+        assertTrue(fields.all { known.offers(it, SessionFilter()) })
+        assertEquals("the default one has no ID in a filter", listOf("first", "", "held", "quiet", "later_on"), known.texts(FilterField.Attention))
+        assertEquals(listOf("endless", "starred"), known.texts(FilterField.Switches))
+        assertTrue(known.of(FilterField.Attention, stored).none { it.isGone })
+        assertEquals(Choice.Only, stored.choiceOf(FilterField.Attention, "Held"))
+        assertEquals(Choice.Not, stored.choiceOf(FilterField.Switches, "endless"))
     }
 
     @Test
@@ -94,8 +114,10 @@ class FilterFormTest {
     @Test
     fun eachLevelOffersWhatTheOuterOnesDoNotHave() {
         val group = listOf(GroupLevel.Category, GroupLevel.Project, GroupLevel.Machine)
-        assertEquals(GroupLevel.entries, levelsAt(group, 0))
-        assertEquals(GroupLevel.entries - GroupLevel.Category, levelsAt(group, 1))
+        assertEquals(GroupLevel.entries, levelsAt(group, 0, hasAttention = true))
+        assertEquals(GroupLevel.entries - GroupLevel.Category, levelsAt(group, 1, hasAttention = true))
+        assertEquals("an older collector has no levels", GroupLevel.entries - GroupLevel.Attention, levelsAt(group, 0, hasAttention = false))
+        assertTrue("the groups go by it already", GroupLevel.Attention in levelsAt(group + GroupLevel.Attention, 0, hasAttention = false))
         assertEquals("one from further in comes out", listOf(GroupLevel.Machine, GroupLevel.Project), withLevel(group, 0, GroupLevel.Machine))
         assertEquals(group + GroupLevel.State, withLevel(group, 3, GroupLevel.State))
         assertEquals("the same one again changes nothing", group, withLevel(group, 1, GroupLevel.Project))

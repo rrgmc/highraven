@@ -3,6 +3,10 @@
 #include "notices/Log.h"
 #include "paired/CollectorWatch.h"
 
+#include <QJsonArray>
+#include <QJsonObject>
+#include <QSet>
+
 #include <algorithm>
 #include <utility>
 
@@ -20,6 +24,8 @@ namespace
 constexpr auto kHold = 2min;
 // After a sleep the collector tells of the last hour, and by then most waits are over.
 constexpr auto kTooOld = 10min;
+// The kind and the name of our own notification, that the main collector is away.
+const QString kAway = u"main_away"_s;
 
 } // namespace
 
@@ -35,6 +41,8 @@ Notices::Notices(const AppPaths &paths, CollectorWatch &collectors,
     if (notifier) {
         m_presenter = std::make_unique<NoticePresenter>(std::move(notifier));
         connect(m_presenter.get(), &NoticePresenter::clicked, this, &Notices::clicked);
+        connect(m_presenter.get(), &NoticePresenter::acted, this, &Notices::acted);
+        connect(m_presenter.get(), &NoticePresenter::dismissed, this, &Notices::dismissed);
         connect(m_presenter.get(), &NoticePresenter::shown, this, [this] { m_lastError.clear(); });
         connect(m_presenter.get(), &NoticePresenter::failed, this, [this](const QString &error) {
             m_lastError = error;
@@ -136,10 +144,13 @@ void Notices::listen()
         connect(source.stream.get(), &NoticeStream::reached, this, &Notices::save);
         connect(source.stream.get(), &NoticeStream::received, this,
                 [this, id](const Notice &notice) { take(id, notice); });
+        connect(source.stream.get(), &NoticeStream::handled, this,
+                [this, id](const QList<qint64> &notices) { takeHandled(id, notices); });
         source.stream->start(m_state.lastId(ids.back()));
     }
     // One that is paired again later starts with what comes then.
     m_state.keepOnly(ids);
+    withdrawOfOthers(ids);
     follow();
 }
 
@@ -209,7 +220,146 @@ void Notices::show(const Source &source, const Notice &notice)
         return;
     }
     m_state.setShown(wait);
-    m_presenter->show(notice);
+    present(source.id.toString(), notice, wait);
+}
+
+void Notices::present(const QString &collector, const Notice &notice, const QString &wait)
+{
+    const ShownNotice shown = ShownNotice::of(notice, collector, wait);
+    QList<ShownNotice> showing;
+    // A second question means that the first one is over, also when nobody saw the time between.
+    QStringList over;
+    for (const ShownNotice &one : m_state.showing()) {
+        if (one.isAboutSameAs(shown))
+            over.append(one.name);
+        else
+            showing.append(one);
+    }
+    showing.append(shown);
+    m_state.setShowing(showing);
+    m_presenter->withdraw(over);
+    const bool hasAction = m_action && !notice.sessionId.isEmpty();
+    m_presenter->show(notice, hasAction ? m_action(notice.sessionId) : NoticeAction(), wait);
+    emit presented();
+}
+
+void Notices::settle(const QString &collector,
+                     const std::function<const Session *(const QString &)> &find)
+{
+    if (!m_presenter)
+        return;
+    QList<ShownNotice> showing;
+    QStringList over;
+    for (ShownNotice one : m_state.showing()) {
+        if (one.collector == collector && !one.sessionId.isEmpty()) {
+            const Session *session = find(one.sessionId);
+            const bool isSettled = one.isSettled(session);
+            // Checks of a tag, or that are not required, are in no status. So none says either when
+            // they are over.
+            const bool isUntold = session && one.kind == "ci_failed"_L1 && !one.wasTrue;
+            if (isSettled && !isUntold) {
+                over.append(one.name);
+                continue;
+            }
+            one.wasTrue = one.wasTrue || !isSettled;
+        }
+        showing.append(one);
+    }
+    if (showing == m_state.showing())
+        return;
+    m_state.setShowing(showing);
+    m_presenter->withdraw(over);
+    save();
+}
+
+void Notices::takeHandled(const Fingerprint &id, const QList<qint64> &notices)
+{
+    if (Source *source = find(id)) {
+        std::erase_if(source->held,
+                      [&notices](const auto &held) { return notices.contains(held.notice.id); });
+    }
+    // Not to be shown any more, whatever the verdict is.
+    std::erase_if(m_claims, [&](const auto &claim) {
+        if (claim->collector() != id || !notices.contains(claim->notice().id))
+            return false;
+        m_state.setShown(claim->wait());
+        return true;
+    });
+    const QString collector = id.toString();
+    QList<ShownNotice> showing;
+    QStringList over;
+    for (const ShownNotice &one : m_state.showing()) {
+        if (one.collector == collector && notices.contains(one.id))
+            over.append(one.name);
+        else
+            showing.append(one);
+    }
+    m_state.setShowing(showing);
+    m_presenter->withdraw(over);
+    save();
+}
+
+void Notices::opened(const QString &collector, const QString &session)
+{
+    if (session.isEmpty())
+        return;
+    QSet<QString> collectors;
+    if (!collector.isEmpty())
+        collectors.insert(collector);
+    QList<ShownNotice> showing;
+    QStringList over;
+    for (const ShownNotice &one : m_state.showing()) {
+        if (one.sessionId == session) {
+            over.append(one.name);
+            collectors.insert(one.collector);
+        } else {
+            showing.append(one);
+        }
+    }
+    if (m_presenter && !over.isEmpty()) {
+        m_state.setShowing(showing);
+        m_presenter->withdraw(over);
+        save();
+    }
+    // Also when none shows here: another device can have one.
+    for (const QString &one : std::as_const(collectors))
+        tellHandled(one, {{"session"_L1, session}});
+}
+
+void Notices::dismissed(const QString &name)
+{
+    QList<ShownNotice> showing = m_state.showing();
+    const auto it = std::ranges::find(showing, name, &ShownNotice::name);
+    if (it == showing.end())
+        return; // our own, or one that went just now
+    const ShownNotice closed = *it;
+    showing.erase(it);
+    m_state.setShowing(showing);
+    save();
+    if (closed.id > 0)
+        tellHandled(closed.collector, {{"notices"_L1, QJsonArray{closed.id}}});
+}
+
+void Notices::tellHandled(const QString &collector, const QJsonObject &what)
+{
+    for (const auto &link : m_collectors.links()) {
+        if (link->id().toString() == collector && link->isAnswering())
+            link->client().send("POST", "/notices/handled", what, 5s, 64 * 1024);
+    }
+}
+
+void Notices::withdrawOfOthers(const QStringList &collectors)
+{
+    QList<ShownNotice> showing;
+    QStringList over;
+    for (const ShownNotice &one : m_state.showing()) {
+        if (collectors.contains(one.collector))
+            showing.append(one);
+        else
+            over.append(one.name);
+    }
+    m_state.setShowing(showing);
+    m_presenter->withdraw(over);
 }
 
 void Notices::claim(CollectorLink &link, const Notice &notice, const QString &wait)
@@ -233,7 +383,7 @@ void Notices::decided(const NoticeClaim *claim, bool show)
     // Also when another computer shows it, so that it does not show here after a move.
     m_state.setShown(done->wait());
     if (show)
-        m_presenter->show(done->notice());
+        present(done->collector().toString(), done->notice(), done->wait());
     save();
 }
 
@@ -258,10 +408,12 @@ void Notices::lookAtOffer()
 {
     if (const CollectorLink *main = m_collectors.main(); !main || main->isAnswering())
         m_hasToldOffer = false;
-    if (!m_collectors.offered())
+    if (!m_collectors.offered()) {
         m_offer.stop();
-    else if (m_running && !m_hasToldOffer && !m_offer.isActive())
+        takeBackOffer();
+    } else if (m_running && !m_hasToldOffer && !m_offer.isActive()) {
         m_offer.start();
+    }
 }
 
 void Notices::tellOfOffer()
@@ -271,11 +423,19 @@ void Notices::tellOfOffer()
         return;
     m_hasToldOffer = true;
     Notice notice;
-    notice.kind = u"main_away"_s;
+    notice.kind = kAway;
     notice.title = m_collectors.main()->name();
     notice.question = tr("Notifications wait for it. To use \"%1\" meanwhile, open High Raven.")
                           .arg(offered->name());
-    m_presenter->show(notice);
+    m_isTellingOffer = true;
+    m_presenter->show(notice, {}, kAway);
+}
+
+// The main one is back, or the user has agreed to the other one.
+void Notices::takeBackOffer()
+{
+    if (std::exchange(m_isTellingOffer, false))
+        m_presenter->withdraw({kAway});
 }
 
 QString Notices::from() const

@@ -35,6 +35,7 @@ object Texts {
         StatusKind.ReadyToMerge -> "Ready to merge"
         StatusKind.YourTurn -> "Draft or no checks"
         StatusKind.NotLanded -> "Not landed"
+        StatusKind.SetAside -> "Set aside"
         StatusKind.Merged -> "Merged"
         StatusKind.Waiting -> "Waiting"
         StatusKind.Working -> "Working"
@@ -106,6 +107,7 @@ object Texts {
             "stuck" -> "Notified: possibly stuck"
             "ci_failed" -> "Notified: CI failed"
             "pr_merged" -> "Notified: merged"
+            "turn_finished" -> "Notified: turn finished"
             else -> "Notified"
         }
         ActivityKind.State -> activityReason(entry).ifEmpty { entry.from?.let { "was ${lowerCase(state(it))}" }.orEmpty() }
@@ -148,6 +150,37 @@ object Texts {
     /** What a session asks: its question, or that it has a plan to approve. Empty for any other wait. */
     fun asked(reason: String, question: String): String =
         if (question.isEmpty() && reason == Needs.PLAN) "Plan to approve" else question
+
+    /** Why the last turn of a session failed. Empty when it did not, and when nothing is known of it. */
+    fun failure(session: Session, now: Instant, zone: ZoneId): String =
+        if (session.state == SessionState.Error) session.failure?.let { failure(it, now, zone) }.orEmpty() else ""
+
+    /** "5-hour limit, resets at 07:00", and "5-hour limit, over since 07:00" afterwards. */
+    private fun failure(failure: Failure, now: Instant, zone: ZoneId): String = when (failure.reason) {
+        Failure.LIMIT -> limit(failure, now, zone)
+        "too_many" -> "Too many requests at once"
+        "sign_in" -> "Its sign-in does not work"
+        "billing" -> "Trouble with the payment"
+        "server" -> "The model's server failed"
+        "model" -> "The model is not available"
+        "too_long" -> "The reply was too long"
+        "refused" -> "The request was refused"
+        else -> ""
+    }
+
+    private fun limit(failure: Failure, now: Instant, zone: ZoneId): String {
+        val name = when (failure.limit) {
+            "five_hours" -> "5-hour limit"
+            "week" -> "Weekly limit"
+            "model_week" -> "Weekly limit of the model"
+            else -> "Usage limit"
+        }
+        val until = failure.until ?: return name
+        if (until <= now) return "$name, over since ${moment(until, now, zone)}"
+        val day = until.atZone(zone).toLocalDate()
+        val on = if (day == now.atZone(zone).toLocalDate()) "" else "on ${shortDay(day)} "
+        return "$name, resets ${on}at ${clock(until, zone)}"
+    }
 
     /** "Claude Code" */
     fun agent(agent: String): String = when (agent) {
@@ -196,9 +229,9 @@ object Texts {
     /** The same, with short ones in seconds: "20 s". */
     fun silence(seconds: Long): String = if (seconds < 2 * MINUTE) "$seconds s" else duration(seconds)
 
-    /** Until the checks end: "<1 min", "~3 min". */
+    /** Until the checks, or the work that a session reported, end: "<1 min", "~3 min", "~1 h 5 min". */
     fun checksLeft(seconds: Long): String =
-        if (seconds < MINUTE) "<1 min" else "~${(seconds + MINUTE - 1) / MINUTE} min"
+        if (seconds < MINUTE) "<1 min" else "~${duration(seconds + MINUTE - 1)}"
 
     /** Of a filter: "last 24 h". */
     fun maxAge(age: Duration): String {
@@ -235,6 +268,35 @@ object Texts {
         return if (day.year == today.year) name else "$name ${day.year}"
     }
 
+    /** The name of a level by its ID, where "" is the default one. One that is not in the list goes by its ID. */
+    fun level(choices: AttentionChoices, id: String): String {
+        val known = choices.levels.find { if (id.isEmpty()) it.isDefault else it.id == id }
+        return known?.name.orEmpty().ifEmpty { if (id.isEmpty()) "(no level)" else asWords(id) }
+    }
+
+    fun switchName(choices: AttentionChoices, id: String): String =
+        choices.switchOf(id)?.name.orEmpty().ifEmpty { asWords(id) }
+
+    /** "On Hold for 12 days: waits for the design team" */
+    fun attention(choices: AttentionChoices, attention: SessionAttention, now: Instant): String {
+        val level = listOf(level(choices, attention.level), lasting(attention.since, now)).filter { it.isNotEmpty() }
+        return listOf(level.joinToString(" "), attention.note).filter { it.isNotEmpty() }.joinToString(": ")
+    }
+
+    /** "since just now", "for 1 hour", "for 12 days". Empty when [since] is not known. */
+    fun lasting(since: Instant?, now: Instant): String {
+        if (since == null) return ""
+        // A little in the future is another computer's clock.
+        val seconds = Duration.between(since, now).seconds
+        fun of(count: Long, unit: String) = "for $count $unit${if (count == 1L) "" else "s"}"
+        return when {
+            seconds < MINUTE -> "since just now"
+            seconds < HOUR -> of(seconds / MINUTE, "minute")
+            seconds < DAY -> of(seconds / HOUR, "hour")
+            else -> of(seconds / DAY, "day")
+        }
+    }
+
     /** What a view of the hours counts, as the beginning of "Working, of all sessions together". */
     fun counted(count: HoursCount): String = buildList {
         add(if (count.waiting) "Working and waiting for my answer" else "Working")
@@ -256,6 +318,9 @@ object Texts {
 
     // Kotlin's own does not ask the system for its language.
     private fun lowerCase(text: String) = text.lowercase()
+
+    /** "later_on" as "Later on" */
+    private fun asWords(id: String) = id.replace('_', ' ').let { it.take(1).uppercase() + it.drop(1) }
 
     private fun twoDigits(number: Int) = number.toString().padStart(2, '0')
 

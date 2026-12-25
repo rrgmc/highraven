@@ -38,11 +38,9 @@ bool hasNewFailure(const PullStatus &before, const PullStatus &after)
 } // namespace
 
 QList<DueNotice> dueNotices(const QList<ForgeSession> &sessions, const ForgeTables &before,
-                            const ForgeTables &changed, const NoticeRules &rules, Time now)
+                            const ForgeTables &changed, Time now)
 {
     QList<DueNotice> due;
-    if (!rules.ciFailed && !rules.prMerged)
-        return due;
     ForgeTables after = before;
     after.take(changed);
     const auto add = [&due](const QString &id, const QString &kind, const QString &subject) {
@@ -59,9 +57,9 @@ QList<DueNotice> dueNotices(const QList<ForgeSession> &sessions, const ForgeTabl
                 !isComparable(old->status, now))
                 continue;
             const auto &[repo, number] = one.pull;
-            if (rules.prMerged && hasMerged(old->status, latest->status))
+            if (hasMerged(old->status, latest->status))
                 add(session.id, u"pr_merged"_s, u"%1#%2"_s.arg(repo).arg(number));
-            if (rules.ciFailed && hasNewFailure(old->status, latest->status))
+            if (hasNewFailure(old->status, latest->status))
                 add(session.id, u"ci_failed"_s, repo + u'@' + latest->status.headSha);
         }
         // A release's failure is the session's, also on the default branch.
@@ -70,7 +68,7 @@ QList<DueNotice> dueNotices(const QList<ForgeSession> &sessions, const ForgeTabl
             const ForgeTables::CommitKey key{tag.tag.first, sha};
             const auto old = before.commits.constFind(key);
             const auto latest = changed.commits.constFind(key);
-            if (!rules.ciFailed || sha.isEmpty() || old == before.commits.constEnd() ||
+            if (sha.isEmpty() || old == before.commits.constEnd() ||
                 latest == changed.commits.constEnd() || !isComparable(*old, now) ||
                 !hasFailed(latest->checks) || hasFailed(old->checks))
                 continue;
@@ -80,9 +78,8 @@ QList<DueNotice> dueNotices(const QList<ForgeSession> &sessions, const ForgeTabl
             const ForgeTables::CommitKey key{line.repo, line.headSha};
             const auto old = before.commits.constFind(key);
             const auto latest = changed.commits.constFind(key);
-            if (!rules.ciFailed || old == before.commits.constEnd() ||
-                latest == changed.commits.constEnd() || !isComparable(*old, now) ||
-                !hasFailed(latest->checks) || hasFailed(old->checks))
+            if (old == before.commits.constEnd() || latest == changed.commits.constEnd() ||
+                !isComparable(*old, now) || !hasFailed(latest->checks) || hasFailed(old->checks))
                 continue;
             // A failure of the default branch is the branch's, not the session's.
             if (isOnDefaultBranch(line, after))

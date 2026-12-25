@@ -13,6 +13,7 @@
 
 #include <chrono>
 #include <functional>
+#include <optional>
 
 namespace highraven
 {
@@ -22,11 +23,13 @@ class PinnedReply;
 class PrimaryConnection;
 struct PinnedAnswer;
 
-// A secondary's marks of sessions, archives and categories given by hand, between it and its
+// A secondary's marks of sessions, such as archives and levels given by hand, between it and its
 // primary (docs/one-app.md, "Sessions' marks"; docs/protocol.md, "Marks"), over the connection that
 // the settings are copied on. Each round sends the marks made here that the primary has not taken
 // yet with POST /marks, in batches, keeps those of the sessions that it does not know yet, and then
-// takes the primary's with GET /marks?since.
+// takes the primary's with GET /marks?since. The answer to that says which kinds the primary takes,
+// so the first round of each connection begins with it, and the marks of other kinds wait until the
+// primary is updated.
 //
 // A round begins when the settings were asked for at the start of a stream, so that the categories
 // are the primary's first; a little after each mark made here, so that a few clicks go together;
@@ -69,12 +72,14 @@ signals:
 
 private:
     void connectionChanged();
+    void send(); // what the primary has not taken yet, of the kinds that it takes
     void sendNext();
     void sent(const PinnedAnswer &answer);
     void fetch();
     void fetched(const PinnedAnswer &answer);
     // Whether it is an answer to go on with; else it ends the round with why not.
     bool isGood(const PinnedAnswer &answer);
+    void finishWell();
     void finish(const QString &error);
     void stop();
 
@@ -89,12 +94,15 @@ private:
     QTimer m_every;
     QPointer<PinnedReply> m_reply;
     bool m_isRunning = false;
-    bool m_again = false;         // something asked for a round while one ran
-    QList<SessionMark> m_toSend;  // of this round, after the batch that is on its way
-    QList<SessionMark> m_sending; // that batch
-    qsizetype m_sent = 0;         // in this round
-    qsizetype m_unknown = 0;      // sessions that the primary does not know yet
-    QString m_error;              // of the last round
+    bool m_again = false;     // something asked for a round while one ran
+    bool m_isFetched = false; // the primary's marks, after all that this round sent
+    std::optional<SessionMark::Kinds> m_kinds; // that the primary takes, once it said so
+    QList<SessionMark> m_toSend;               // of this round, after the batch that is on its way
+    QList<SessionMark> m_sending;              // that batch
+    qsizetype m_sent = 0;                      // in this round
+    qsizetype m_unknown = 0;                   // sessions that the primary does not know yet
+    qsizetype m_taken = 0;                     // of the primary's, in this round
+    QString m_error;                           // of the last round
     Time m_syncedAt = kNoTime;
 };
 

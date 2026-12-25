@@ -180,7 +180,7 @@ What High Raven has stored stays in `.highraven` in your home folder: delete tha
 
 ## Android
 
-Android 14 or newer. The app watches the sessions of a collector on another computer, and reports nothing itself. **Now** has what waits for you, what works, what is left to finish and what is idle, and **Views** has tabs of your own: the sessions by project and the activity to begin with. `+` adds one more, also of the notifications or of the hours of a day. A tap on a session opens its details, with its timeline, its links and **Open in Claude**. A session can be archived, or given a category, from its menu. The app also [notifies you](#notifications-on-the-phone). Releases up to 0.6.0 have no file for it.
+Android 14 or newer. The app watches the sessions of a collector on another computer, and reports nothing itself. It has tabs of your own: **Now**, with the sessions by status and what needs you at the top, **By project** and **Activity** to begin with. `+` adds one more, also of the notifications or of the hours of a day. A tap on a session opens its details, with its timeline, its links and **Open in Claude**. A session can be archived, or given a category, from its menu. The app also [notifies you](#notifications-on-the-phone). Releases up to 0.6.0 have no file for it.
 
 1. On the phone, open the [release](https://github.com/rrgmc/highraven/releases) in the browser and download `highraven-<version>-android.apk`. Or copy the file to the phone, and open it with a file manager.
 2. Android does not let an app install others until you allow it: choose **Settings** in its question, and turn on **Allow from this source** for the browser or the file manager. You can turn it off again afterwards. The names differ a little between makers, and Play Protect may ask about an app that it does not know.
@@ -193,6 +193,8 @@ After the first pairing the app asks whether it may notify you. It then shows wh
 
 **Also while it is closed:** turn that on under **Collectors > Notifications**. The app then keeps a connection to the collector, also after a restart of the phone, and Android shows "Connected to" and the collector's name for as long as it does. It is new and was not tried through a night on a real phone yet. **When that line is gone, nothing comes:** some makers end such apps to save battery. Open the app to start it again, and set its battery use to unrestricted in Android's settings. If you use [ntfy](collector.md#ntfy) for the same phone, turn one of the two off, or each notice comes twice. A tap on one of ntfy opens the session in the app too.
 
+**Claude with several accounts:** the Claude app does not change its account for a link. Turn on the switch under **Collectors > Claude's accounts**, and **Open in Claude** opens Claude's own notification of the session when there is one, which offers to change the account. It needs Android's notification access. When Android refuses that, open High Raven's page in Android's settings and choose **Allow restricted settings** in its menu.
+
 ### Upgrade and removal
 
 The app tells you when a newer version is out, and **Collectors > Updates** looks at once. **To upgrade,** install the newer file over the app, which keeps what is paired. Android refuses an older version, and a file that is not signed with the same key as the installed one. To go back to an older version, remove the app first, and pair again afterwards.
@@ -203,7 +205,7 @@ The app tells you when a newer version is out, and **Collectors > Updates** look
 
 ## iPhone and iPad
 
-iOS or iPadOS 17 or newer. The app watches the sessions of a collector on another computer, and reports nothing itself. **Now** has what waits for you, what works, what is left to finish and what is idle, and **Views** has the sessions by project and views of your own. A tap on a session opens its details. In a wide window, as on an iPad, the list and the details are side by side, or up to three views as the columns of a board.
+iOS or iPadOS 17 or newer. The app watches the sessions of a collector on another computer, and reports nothing itself. It has views of your own: **Now**, with the sessions by status and what needs you at the top, **By project** and **Activity** to begin with. A tap on a session opens its details. In a wide window, as on an iPad, they open over the list from the right, or beside it when you choose so under **Collectors > Session details**. Such a window can also show up to three views as the columns of a board.
 
 It is not in the App Store. An iPhone or iPad only runs an app that was signed for it, so you sign this one with your own Apple account, on a Mac with Xcode. The account sets how long the app then runs:
 
@@ -316,7 +318,8 @@ Both commands can go on by themselves, in the session where you type them and wh
 
 - `/highraven-progress every 10 minutes` sends the progress now and then every 10 minutes. Each one is a short turn of that session, so it uses a little of your plan.
 - The same with another interval replaces the first one, and `/highraven-progress stop` ends it.
-- The progress is what the session has at hand: a percentage, a count such as 13 of 20, the goal, the next step and a checklist, or only some of these.
+- The progress is what the session has at hand: a percentage, a count such as 13 of 20, a rough time left, the goal, the next step and a checklist, or only some of these.
+- After an update that changes these commands, High Raven says that the hooks are out of date. Press **Update Hooks**, or run `highraven-collector skill --dir <config folder>`.
 
 With more than one account, give each a name in a dashboard: **Name Accounts…** in the menu of its collector. The window lists an account once it has had a session, with the computers and folders where it is signed in. The same Claude account is one entry, whatever its folder is called on each computer, and every dashboard of that collector shows the names.
 

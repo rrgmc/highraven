@@ -34,6 +34,8 @@ public struct ViewPage: Hashable, Sendable, Identifiable {
     /// added it, and has its ID.
     public let id: Int
     public let kind: Kind
+    /// Its form begins where the layout is chosen.
+    public var isAboutTheLayout = false
 }
 
 /// Every change of my views, and the page over the board that belongs to it, for both layouts.
@@ -62,15 +64,24 @@ public final class ViewDesk {
         // The first one shows until another is chosen. It still does when it is the first no more.
         let shown = look.shownView(of: list.views)?.id
         if look.view != shown { look.view = shown }
-        if list.change(how) { return }
+        if !list.change(how) { sayNotStored() }
+    }
+
+    /// Of a change to the views, or to what they use.
+    public func sayNotStored() {
         if page == nil { notStored() } else { hasToSay = true }
+    }
+
+    /// Empty to follow the default.
+    public func choose(layout: String, for view: String) {
+        change { $0.change(view) { (settings: inout SessionListSettings) in settings.layout = layout } }
     }
 
     // MARK: Pages
 
-    private func open(_ kind: ViewPage.Kind) {
+    private func open(_ kind: ViewPage.Kind, isAboutTheLayout: Bool = false) {
         count += 1
-        page = ViewPage(id: count, kind: kind)
+        page = ViewPage(id: count, kind: kind, isAboutTheLayout: isAboutTheLayout)
     }
 
     public func openAdd() { open(.add) }
@@ -78,9 +89,9 @@ public final class ViewDesk {
     public func openRename(_ id: String) { open(.rename(id)) }
 
     /// The view shows too, as what comes of its settings is behind the form.
-    public func openForm(_ id: String) {
+    public func openForm(_ id: String, isAboutTheLayout: Bool = false) {
         show(id)
-        open(.form(id))
+        open(.form(id), isAboutTheLayout: isAboutTheLayout)
     }
 
     public func close() { page = nil }
@@ -94,10 +105,7 @@ public final class ViewDesk {
 
     // MARK: Changes
 
-    public func show(_ id: String) {
-        look.place = .views
-        look.view = id
-    }
+    public func show(_ id: String) { look.view = id }
 
     /// To the view that is so many places on, where there is one.
     public func show(by places: Int) {

@@ -55,7 +55,8 @@ class CardForm : public Card
 public:
     explicit CardForm(QWidget *parent = nullptr);
 
-    void addRow(const QString &name, QWidget *field);
+    // Gives the label of the name.
+    QLabel *addRow(const QString &name, QWidget *field);
     void addRow(QWidget *whole);
 
 protected:

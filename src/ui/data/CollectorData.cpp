@@ -30,7 +30,7 @@ Time currentTime()
 
 CollectorData::CollectorData(CollectorChoice &choice, const CollectorClient::Timing &timing,
                              QObject *parent)
-    : QObject(parent), m_choice(choice), m_client(choice, timing), m_forges(m_client)
+    : SessionContext(parent), m_choice(choice), m_client(choice, timing), m_forges(m_client)
 {
     if (const auto current = choice.current())
         m_collector = current->id;
@@ -41,6 +41,10 @@ CollectorData::CollectorData(CollectorChoice &choice, const CollectorClient::Tim
     m_clock.setInterval(kTickMs);
     connect(&m_clock, &QTimer::timeout, this, &CollectorData::clockTicked);
     m_clock.start();
+
+    connect(this, &CollectorData::pageWanted, this,
+            [this](const Session &session) { emit sessionOpened(session.id); });
+    connect(this, &CollectorData::terminalWanted, this, &CollectorData::sessionOpened);
 
     connect(&m_client, &CollectorClient::reset, this, &CollectorData::load);
     connect(&m_client, &CollectorClient::sessionChanged, this, [this](const Session &session) {
@@ -66,6 +70,11 @@ CollectorData::CollectorData(CollectorChoice &choice, const CollectorClient::Tim
         m_hasLooks = true;
         setLooks(looks);
     });
+    connect(&m_client, &CollectorClient::usageChanged, this,
+            [this](const QList<UsageReading> &usage) {
+                CollectorClient::cancel(std::exchange(m_usageReply, nullptr)); // this is newer
+                setUsage(UsageState::Loaded, usage);
+            });
     connect(&m_client, &CollectorClient::settingsChanged, this, &CollectorData::loadRole);
     connect(&m_client, &CollectorClient::stateChanged, this, [this] {
         if (m_client.state() != CollectorClient::State::Connected) {
@@ -122,22 +131,6 @@ void CollectorData::setFoldsBranches(bool folds)
         return;
     m_foldsBranches = folds;
     emit foldsBranchesChanged();
-}
-
-void CollectorData::setSymbolLook(const SymbolLook &look)
-{
-    if (look == m_symbolLook)
-        return;
-    m_symbolLook = look;
-    emit symbolLookChanged();
-}
-
-void CollectorData::setTitlesBelow(bool areBelow)
-{
-    if (areBelow == m_titlesBelow)
-        return;
-    m_titlesBelow = areBelow;
-    emit titlesBelowChanged();
 }
 
 void CollectorData::setLinkTemplates(const LinkTemplates &templates)
@@ -241,6 +234,8 @@ void CollectorData::load()
     loadForgeTroubles();
     loadRole();
     loadLooks();
+    loadUsage();
+    loadAttention();
 }
 
 void CollectorData::loadRole()
@@ -278,6 +273,49 @@ void CollectorData::loadLooks()
     });
 }
 
+void CollectorData::loadUsage()
+{
+    m_usageReply = m_client.get(u"/usage"_s, {}, this, [this](const auto &answer) {
+        m_usageReply = nullptr;
+        if (answer.ok()) {
+            setUsage(UsageState::Loaded,
+                     fromJsonArray<UsageReading>(answer.json.value("usage"_L1).toArray()));
+        } else if (answer.isNotFound()) {
+            setUsage(UsageState::TooOld);
+        } else {
+            qWarning("cannot load the usage of the accounts: %s", qPrintable(answer.error));
+            // What was there says how old it is.
+            setUsage(m_usage.isEmpty() ? UsageState::Failed : UsageState::Loaded, m_usage);
+        }
+    });
+}
+
+void CollectorData::setUsage(UsageState state, const QList<UsageReading> &usage)
+{
+    const bool isSame = state == m_usageState && usage == m_usage;
+    m_usageState = state;
+    m_usage = usage;
+    if (!isSame)
+        emit usageChanged();
+}
+
+void CollectorData::loadAttention()
+{
+    m_attentionReply = m_client.get(u"/attention"_s, {}, this, [this](const auto &answer) {
+        m_attentionReply = nullptr;
+        if (answer.ok() || answer.isNotFound()) // older than the levels
+            setAttentionChoices(AttentionChoices::fromJson(answer.json));
+        else
+            qWarning("cannot load the levels of attention: %s", qPrintable(answer.error));
+    });
+}
+
+void CollectorData::setAttentionChoices(const AttentionChoices &choices)
+{
+    if (std::exchange(m_attention, choices) != choices)
+        emit attentionChanged();
+}
+
 void CollectorData::setLooks(const PillLooks &looks)
 {
     if (std::exchange(m_looks, looks) != looks)
@@ -310,6 +348,8 @@ void CollectorData::stopLoading()
     CollectorClient::cancel(std::exchange(m_forgesReply, nullptr));
     CollectorClient::cancel(std::exchange(m_roleReply, nullptr));
     CollectorClient::cancel(std::exchange(m_looksReply, nullptr));
+    CollectorClient::cancel(std::exchange(m_usageReply, nullptr));
+    CollectorClient::cancel(std::exchange(m_attentionReply, nullptr));
     m_loadedSessions.reset();
     m_loadedCategories.reset();
     m_meanwhile.clear();
@@ -387,6 +427,8 @@ void CollectorData::forget()
     setCopiedFrom({});
     m_hasLooks = false;
     setLooks({});
+    setAttentionChoices({}); // the next collector has its own
+    setUsage(UsageState::Loading);
     emit reloaded();
     emit stateChanged();
 }
@@ -405,6 +447,26 @@ void CollectorData::send(const QByteArray &method, const QString &path, const QJ
 void CollectorData::setArchived(const QString &session, bool archived)
 {
     send("PUT", u"/sessions/%1/archived"_s.arg(session), {{"archived"_L1, archived}});
+}
+
+void CollectorData::setAside(const QString &session, const QString &wait)
+{
+    const QJsonValue value = wait.isEmpty() ? QJsonValue(QJsonValue::Null) : QJsonValue(wait);
+    send("PUT", u"/sessions/%1/aside"_s.arg(session), {{"wait"_L1, value}});
+}
+
+void CollectorData::setAttention(const QString &session, const QString &level,
+                                 const std::optional<QString> &note)
+{
+    QJsonObject body{{"level"_L1, level}};
+    if (note)
+        body.insert("note"_L1, *note);
+    send("PUT", u"/sessions/%1/attention"_s.arg(session), body);
+}
+
+void CollectorData::setSwitch(const QString &session, const QString &id, bool isOn)
+{
+    send("PUT", u"/sessions/%1/switches"_s.arg(session), {{id, isOn}});
 }
 
 void CollectorData::setCategory(const QString &session, std::optional<qint64> category)

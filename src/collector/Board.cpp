@@ -1,5 +1,6 @@
 #include "collector/Board.h"
 
+#include "collector/ClockAhead.h"
 #include "collector/StateRules.h"
 #include "protocol/Text.h"
 #include "secure/ShownName.h"
@@ -28,10 +29,10 @@ constexpr qsizetype kMaxAccountName = 64;
 // long.
 constexpr int kPruneSessions = 20;
 constexpr auto kNoticesFor = 1h;
+// A device keeps no more notifications than this (NoticeState), and most far fewer.
+constexpr int kHandledTold = 200;
 // A status is news only when the session, or what a forge said of it, is no older than this.
 constexpr auto kFreshStatus = 30min;
-// How far an event's time may be ahead of the clock here. Further, its machine's clock is wrong.
-constexpr auto kClockAhead = 10min;
 // A session that said nothing for longer than this did nothing on the days after it either.
 constexpr std::chrono::days kQuietDays{31};
 // How many days a session's history gives at most, the newest ones.
@@ -42,6 +43,21 @@ constexpr QLatin1StringView kColours[] = {
     "#0d6efd"_L1, "#198754"_L1, "#d63384"_L1, "#fd7e14"_L1,
     "#6f42c1"_L1, "#20c997"_L1, "#dc3545"_L1, "#6c757d"_L1,
 };
+
+// The kinds of the notices about a wait: what the session needs me for, not how its work stands.
+const QStringList &waitNoticeKinds()
+{
+    static const QStringList kinds{u"needs_input"_s, u"may_need_input"_s, u"error"_s, u"stuck"_s};
+    return kinds;
+}
+
+// Of a session whose level tells of it. It has no setting.
+const QString kTurnFinished = u"turn_finished"_s;
+
+Wait waitFor(const SessionTimeline::Finish &finish)
+{
+    return {kTurnFinished, kTurnFinished + u':' + finish.eventId, finish.at};
+}
 
 QString unusedColour(const QList<Category> &categories)
 {
@@ -164,6 +180,8 @@ void Board::load()
         member.marks = session.marks;
         member.isOtherComputers = session.isOtherComputers;
         member.owner = session.owner;
+        member.asideWait = session.asideWait;
+        member.attention = session.attention;
         member.told = session.told;
         if (!session.base.isEmpty())
             member.timeline = SessionTimeline::fromBase(session.base);
@@ -192,7 +210,7 @@ void Board::load()
     for (auto &[id, member] : m_members) {
         member.timeline.trim(m_logStart);
         member.timeline.advance(time, m_settings.rules);
-        member.stale = isStale(member.timeline.session(), time);
+        member.stale = isStale(member, time);
     }
     const QList<Notice> notices = m_store.noticesAfter(0, m_logStart);
     for (const Notice &notice : notices) {
@@ -210,7 +228,7 @@ void Board::watchKinds(Time now)
 {
     const QStringList before = m_store.watchedKinds();
     QStringList watched;
-    for (const QString &kind : {u"needs_input"_s, u"may_need_input"_s, u"error"_s, u"stuck"_s}) {
+    for (const QString &kind : waitNoticeKinds()) {
         if (m_settings.notices.isOn(kind))
             watched.append(kind);
     }
@@ -227,7 +245,10 @@ void Board::watchKinds(Time now)
     Store::Transaction transaction(m_store);
     for (auto &[id, member] : m_members) {
         QList<Wait> waits = untoldWaits(member, now);
-        waits.removeIf([&before](const Wait &wait) { return before.contains(wait.kind); });
+        // Without a setting, a kind was never off.
+        waits.removeIf([&before](const Wait &wait) {
+            return before.contains(wait.kind) || wait.kind == kTurnFinished;
+        });
         storeTold(id, waits);
         countAsTold(member, waits); // a failure here ends the start
     }
@@ -338,7 +359,7 @@ QMap<qsizetype, QString> Board::apply(const QList<Event> &events, const EventSen
             member.timeline = rebuilt(id);
         }
         member.timeline.advance(time, m_settings.rules);
-        member.stale = isStale(member.timeline.session(), time);
+        member.stale = isStale(member, time);
         changed.insert(id);
     }
     emit sessionsChanged(changed);
@@ -394,8 +415,16 @@ Board::Member &Board::member(const QString &id)
     return it->second;
 }
 
-bool Board::isStale(const Session &session, Time now) const
+bool Board::isStale(const Member &member, Time now) const
 {
+    const Session &session = member.timeline.session();
+    // One that I keep on the board can rest for as long as it likes. At work and silent for so
+    // long, it has probably crashed.
+    const bool rests =
+        session.state == SessionState::Ready || session.state == SessionState::Idle ||
+        session.state == SessionState::NeedsInput || session.state == SessionState::Error;
+    if (rests && isKept(member))
+        return false;
     const auto limit = m_settings.rules.stale;
     return limit > 0ms && isSet(session.lastEventAt) && session.state != SessionState::Ended &&
            now - session.lastEventAt >= limit;
@@ -434,33 +463,183 @@ Session Board::labelled(const Member &member) const
     Session session = member.timeline.session();
     session.category = categoryOf(member);
     session.account = accountOf(member);
+    if (const AttentionLevel &level = levelOf(member); !level.choice.isDefault) {
+        const Store::Attention &said = *member.attention.constFind(Store::Attention::kLevel);
+        session.attention = SessionAttention{.level = level.choice.id,
+                                             .note = said.note,
+                                             .since = said.since,
+                                             .counts = counts(member, now()),
+                                             .dimmed = level.isDimmed};
+    }
+    for (const AttentionSwitch &one : m_settings.attention.switches) {
+        if (member.attention.value(one.choice.id).value == Store::Attention::kOn)
+            session.switches.append(one.choice.id);
+    }
     return session;
 }
 
-bool Board::isArchived(const Member &member)
+bool Board::isArchived(const Member &member) const
 {
-    return member.archived || endedEmpty(member.timeline.session(), member.unarchivedAt);
+    return member.archived ||
+           (endedEmpty(member.timeline.session(), member.unarchivedAt) && !isKept(member));
+}
+
+const AttentionLevel &Board::levelOf(const Member &member) const
+{
+    const AttentionTable &table = m_settings.attention;
+    const auto said = member.attention.constFind(Store::Attention::kLevel);
+    const AttentionLevel *level =
+        said == member.attention.constEnd() ? nullptr : table.level(said->value);
+    // One of a newer version is kept, and does nothing here.
+    if (!level)
+        return table.defaultLevel();
+    const bool hasEnded = [&] {
+        switch (level->ends) {
+        case AttentionLevel::Ends::Prompt:
+            // Worked out and not stored, so that a prompt that comes late ends it too.
+            return member.timeline.session().myPromptAt > said->since;
+        case AttentionLevel::Ends::Finished: {
+            // By what was told, which is stored: no late event changes that.
+            if (member.told.value(kTurnFinished, kNoTime) > said->knownUntil)
+                return true;
+            // Nobody has to tell of a turn after which I prompted the session myself. It can have
+            // been told elsewhere, before its events came here.
+            const std::optional<Wait> past = pastFinish(member);
+            return past && member.timeline.session().myPromptAt > past->since;
+        }
+        case AttentionLevel::Ends::Never:
+            break;
+        }
+        return false;
+    }();
+    return hasEnded ? table.defaultLevel() : *level;
+}
+
+std::optional<Wait> Board::pastFinish(const Member &member) const
+{
+    const Time known = member.attention.value(Store::Attention::kLevel).knownUntil;
+    const auto finish =
+        member.timeline.pastFinish(known, m_settings.notices.afterFor(kTurnFinished));
+    return finish ? std::optional(waitFor(*finish)) : std::nullopt;
+}
+
+bool Board::isKept(const Member &member) const
+{
+    return levelOf(member).isKept || hasSwitch(member, &AttentionSwitch::isKept);
+}
+
+bool Board::hasSwitch(const Member &member, bool AttentionSwitch::*effect) const
+{
+    return std::ranges::any_of(m_settings.attention.switches, [&](const AttentionSwitch &one) {
+        return one.*effect && member.attention.value(one.choice.id).value == Store::Attention::kOn;
+    });
+}
+
+bool Board::isKept(const QString &id) const
+{
+    const auto found = m_members.find(id);
+    return found != m_members.end() && isKept(found->second);
+}
+
+Board::NoticeWay Board::noticeWay(const Member &member, const QString &kind) const
+{
+    switch (levelOf(member).notifyOf(kind)) {
+    case AttentionLevel::Notify::Silent:
+        return NoticeWay::Silent;
+    case AttentionLevel::Notify::Always:
+        return NoticeWay::Tell;
+    case AttentionLevel::Notify::AsSet:
+        break;
+    }
+    return m_settings.notices.isOn(kind) ? NoticeWay::Tell : NoticeWay::Off;
+}
+
+Board::NoticeWay Board::noticeWay(const QString &id, const QString &kind) const
+{
+    const auto found = m_members.find(id);
+    return found == m_members.end() ? NoticeWay::Off : noticeWay(found->second, kind);
+}
+
+bool Board::isLeftOut(const Member &member, const QString &wait) const
+{
+    if (wait.isEmpty() || !levelOf(member).leavesOutOpen())
+        return false;
+    const Store::Attention said = member.attention.value(Store::Attention::kLevel);
+    if (said.wait.isEmpty() || said.wait == wait)
+        return !said.wait.isEmpty();
+    // The level can come from another collector, which has an event that this one does not have, or
+    // the other way round. Then the same question can go by another event. All times here are of
+    // the session's computer. What it asked after the level was set is always a new question.
+    const Session &session = member.timeline.session();
+    const bool asks = session.state == SessionState::NeedsInput ||
+                      session.state == SessionState::Error || session.asksMeanwhile();
+    const Time asked = asks ? member.timeline.askedAt() : session.lastEventAt;
+    if (asked > said.knownUntil)
+        return false;
+    // One that came late, from between the question that I saw and the moment when I set the level,
+    // is new too.
+    const std::optional<Time> seen = m_store.eventTime(said.wait);
+    return !seen || asked < *seen;
+}
+
+bool Board::counts(const Member &member, Time now) const
+{
+    const QString wait = waitOf(member, now);
+    if (wait.isEmpty() || wait == member.asideWait || isLeftOut(member, wait))
+        return false;
+    const SessionState state = member.timeline.session().state;
+    switch (levelOf(member).counts) {
+    case AttentionLevel::Counts::All:
+        return true;
+    case AttentionLevel::Counts::New:
+        return state == SessionState::NeedsInput || state == SessionState::Error;
+    case AttentionLevel::Counts::None:
+        break;
+    }
+    return false;
 }
 
 Session Board::described(const Member &member, Time now) const
 {
     Session session = labelled(member);
     session.archived = isArchived(member);
-    session.stale = isStale(session, now);
+    session.stale = isStale(member, now);
     // Old news is not a crash to look at now.
     session.stuck = session.stuck && !session.stale;
     session.times = member.timeline.timesIn(kNoTime, now);
-    addStatus(session);
+    addShownStatus(session, member);
     return session;
 }
 
-void Board::addStatus(Session &session) const
+QString Board::waitOf(const Member &member, Time now) const
 {
+    Session session = member.timeline.session();
+    session.stuck = session.stuck && !isStale(member, now);
+    return waitForMe(session, member.timeline.askEventId());
+}
+
+void Board::addStatus(Session &session, const Member &member) const
+{
+    const Time time = now();
     if (m_forges)
         session.forge = m_forges->statusOf(session);
-    SessionStatuses statuses = statusesOf(session, now(), m_settings.rules.prAfterWork);
+    SessionStatuses statuses = statusesOf(session, time, m_settings.rules.prAfterWork);
     session.status = statuses.status;
     session.statusAfterWork = std::move(statuses.afterWork);
+    session.wait = waitOf(member, time);
+    const bool isAside =
+        session.wait == member.asideWait ||
+        (levelOf(member).open == AttentionLevel::Open::SetAside && isLeftOut(member, session.wait));
+    if (!session.wait.isEmpty() && isAside)
+        session.status = {SessionStatus::Kind::SetAside, SessionStatus::Reason::None, {}, {}};
+}
+
+void Board::addShownStatus(Session &session, const Member &member) const
+{
+    addStatus(session, member);
+    if (session.status.kind == SessionStatus::Kind::Merged &&
+        hasSwitch(member, &AttentionSwitch::isMergeNews))
+        session.status = statusWithNewMerges(session);
 }
 
 // A trouble of its pull requests, which waited beside the session's status since it stopped, is the
@@ -485,7 +664,7 @@ Session Board::filterable(const Member &member, const SessionFilter &filter) con
 {
     Session session = labelled(member);
     if (!filter.status.isEmpty())
-        addStatus(session);
+        addShownStatus(session, member);
     return session;
 }
 
@@ -497,7 +676,7 @@ void Board::settle(Time now)
     const Time before = std::exchange(m_settledAt, now);
     for (auto &[id, member] : m_members) {
         const bool moved = member.timeline.advance(now, m_settings.rules);
-        const bool stale = isStale(member.timeline.session(), now);
+        const bool stale = isStale(member, now);
         if (moved || stale != member.stale || isGraceOver(member.timeline.session(), before, now))
             changed.insert(id);
         member.stale = stale;
@@ -531,12 +710,19 @@ QList<Session> Board::sessions(bool withArchived)
 
 Board::WaitingSessions Board::waitingSessions()
 {
-    settle(now());
+    const Time time = now();
+    settle(time);
     WaitingSessions waiting;
     for (const auto &[id, member] : m_members) {
         const Session &session = member.timeline.session();
         const bool needsInput = session.state == SessionState::NeedsInput;
         if ((!needsInput && !session.asksMeanwhile()) || isArchived(member))
+            continue;
+        // One that goes on without the answer does not count anyway, but its notice may be open.
+        const bool isOut = needsInput ? !counts(member, time)
+                                      : levelOf(member).counts == AttentionLevel::Counts::None ||
+                                            isLeftOut(member, member.timeline.askEventId());
+        if (isOut)
             continue;
         (needsInput ? waiting.needInput : waiting.meanwhile).append(id);
     }
@@ -597,6 +783,228 @@ void Board::setSessionCategory(const QString &id, std::optional<qint64> category
     emit markMade();
 }
 
+void Board::setAside(const QString &id, const QString &wait)
+{
+    Member &found = member(id);
+    const Time time = now();
+    settle(time);
+    if (!wait.isEmpty() && wait != waitOf(found, time)) {
+        throw RequestError(RequestError::Kind::Conflict,
+                           u"the session does not wait for that any more"_s);
+    }
+    // Its level can have set it aside too, which I take back in the same way.
+    AttentionRows attention = found.attention;
+    const bool isLevels = wait.isEmpty() && isLeftOut(found, waitOf(found, time)) &&
+                          levelOf(found).open == AttentionLevel::Open::SetAside;
+    if (isLevels) {
+        Store::Attention &said = attention[Store::Attention::kLevel];
+        said.wait.clear();
+        said.setAt = time;
+        said.isUnsent = true;
+    }
+    if (wait == found.asideWait && !isLevels)
+        return;
+    // Who sets it aside has seen what it waits for, also when that was not told yet.
+    const QList<Wait> seen = isLevels         ? openUntold(found, time)
+                             : wait.isEmpty() ? QList<Wait>()
+                                              : untoldWaits(found, time);
+    Store::Transaction transaction(m_store);
+    m_store.setAside(id, wait);
+    if (isLevels) {
+        const QString &name = Store::Attention::kLevel;
+        attention[name].changed = m_store.nextMarkNumber();
+        m_store.setAttention(id, name, attention.value(name));
+    }
+    storeTold(id, seen);
+    const QList<qint64> handled = wait.isEmpty() ? QList<qint64>() : m_store.handleNoticesOf(id);
+    transaction.commit();
+    countAsTold(found, seen);
+    found.asideWait = wait;
+    found.attention = attention;
+    emit sessionsChanged({id});
+    if (!handled.isEmpty())
+        emit noticesHandled(handled);
+    if (isLevels)
+        emit markMade();
+}
+
+void Board::setAttention(const QString &id, const QString &level,
+                         const std::optional<QString> &note)
+{
+    const AttentionLevel *wanted = m_settings.attention.level(level);
+    if (!wanted)
+        throw RequestError(RequestError::Kind::Invalid, u"there is no such level"_s);
+    constexpr qsizetype kMaxNote = SessionAttention::kMaxNote;
+    const QString clean = cleanName(note.value_or(QString()).simplified(), kMaxNote + 1);
+    if (clean != cleanName(clean, kMaxNote)) {
+        throw RequestError(RequestError::Kind::Invalid,
+                           u"the note has over %1 characters"_s.arg(kMaxNote));
+    }
+    if (wanted->choice.isDefault && !clean.isEmpty())
+        throw RequestError(RequestError::Kind::Invalid, u"this level has no note"_s);
+    Member &found = member(id);
+    const Time time = now();
+    settle(time);
+    AttentionRows next = found.attention;
+    if (levelOf(found).choice.id == level) {
+        const auto said = next.find(Store::Attention::kLevel);
+        if (said == next.end() || said->value != level || !note || said->note == clean)
+            return;
+        said->note = clean;
+        said->setAt = time;
+        said->isUnsent = true;
+    } else {
+        const Session &session = found.timeline.session();
+        // A question that waits while the session goes on is there already too.
+        const QString wait =
+            session.asksMeanwhile() ? found.timeline.askEventId() : waitOf(found, time);
+        // A computer whose clock is ahead dates my last prompt after this moment, which must not
+        // end the level at once.
+        next.insert(Store::Attention::kLevel,
+                    {.value = level,
+                     .note = clean,
+                     .since = std::max(time, session.myPromptAt),
+                     .setAt = time,
+                     .wait = wait,
+                     .knownUntil = std::max(session.lastEventAt, session.stateSince),
+                     .changed = 0,
+                     .isUnsent = true});
+    }
+    changeAttention(id, found, next, time, time);
+    emit markMade();
+}
+
+void Board::setSwitches(const QString &id, const QMap<QString, bool> &switches)
+{
+    for (const QString &name : switches.keys()) {
+        if (!m_settings.attention.switchOf(name))
+            throw RequestError(RequestError::Kind::Invalid, u"there is no such switch"_s);
+    }
+    Member &found = member(id);
+    const Time time = now();
+    settle(time);
+    AttentionRows next = found.attention;
+    for (const auto &[name, isOn] : switches.asKeyValueRange()) {
+        const QString value = isOn ? Store::Attention::kOn : Store::Attention::kOff;
+        if (isOn != (next.value(name).value == Store::Attention::kOn))
+            next.insert(name, {value, {}, time, time, {}, kNoTime, 0, true});
+    }
+    if (next == found.attention)
+        return;
+    changeAttention(id, found, next, time, time);
+    emit markMade();
+}
+
+// What I say counts from now on. What was there before is seen, so that neither a new level nor the
+// end of one brings it up later: only what is told both before and after is left to be told. A
+// level that comes from another collector can be older than what the session waits for: that goes
+// by the new level alone, as it did there.
+void Board::changeAttention(const QString &id, Member &found, const AttentionRows &next, Time now,
+                            Time at)
+{
+    const auto level = [](const AttentionRows &rows) {
+        const Store::Attention said = rows.value(Store::Attention::kLevel);
+        return std::pair(said.value, said.since);
+    };
+    const AttentionRows old = found.attention;
+    const bool isNewLevel = level(next) != level(old);
+    const Store::Attention said = next.value(Store::Attention::kLevel);
+    const bool isOtherWait = isNewLevel || said.wait != old.value(Store::Attention::kLevel).wait;
+    const auto isLater = [&](const Wait &wait) {
+        return isNewLevel && wait.since > said.knownUntil;
+    };
+    Session session = found.timeline.session();
+    addStatus(session, found);
+    const std::optional<StatusNews> news = statusNews(session);
+    const auto isNewsTold = [&] { return news && noticeWay(found, news->kind) == NoticeWay::Tell; };
+    const QList<Wait> toldBefore = untoldWaits(found, now);
+    const QList<Wait> openBefore = openUntold(found, now);
+    const bool wasNewsTold = isNewsTold();
+    const bool wasKept = isKept(found);
+
+    QList<Wait> seen;
+    QList<qint64> handled;
+    bool archived = found.archived;
+    Time unarchivedAt = found.unarchivedAt;
+    found.attention = next;
+    try {
+        Store::Transaction transaction(m_store);
+        const qint64 number = m_store.nextMarkNumber();
+        for (auto it = found.attention.begin(); it != found.attention.end(); ++it) {
+            if (old.value(it.key()) == it.value())
+                continue;
+            it->changed = number;
+            m_store.setAttention(id, it.key(), it.value());
+        }
+        // Its clock starts again, as when I bring it back from the archive: the next tick would
+        // archive a session that was held for long.
+        if (wasKept && !isKept(found) && !found.archived) {
+            unarchivedAt = std::max(unarchivedAt, at);
+            m_store.setArchived(id, false, unarchivedAt);
+        }
+        // The clocks archived it only as this collector did not know yet that I keep it.
+        const bool isByHand =
+            found.marks.archived && found.timeline.session().lastEventAt <= found.marks.archivedAt;
+        if (found.archived && !isByHand && !wasKept && isKept(found) && !isToArchive(found, at)) {
+            archived = false;
+            m_store.setArchived(id, archived, unarchivedAt);
+        }
+        // Kept from now on, it is not stale any more, and what it waited for then is old news.
+        seen = openUntold(found, now);
+        seen.removeIf([&](const Wait &wait) { return openBefore.contains(wait); });
+        if (isOtherWait || archived != found.archived) {
+            // Also of one that is stale as soon as I do not keep it any more.
+            const QList<Wait> toldAfter = untoldWaits(found, now);
+            for (const Wait &wait : openBefore) {
+                const bool isLeft =
+                    toldAfter.contains(wait) && (toldBefore.contains(wait) || isLater(wait));
+                if (!isLeft || archived != found.archived)
+                    seen.append(wait);
+            }
+        }
+        if (isNewLevel) {
+            // A turn that finished between the moment when I set the level elsewhere and now was
+            // told there. The level is over here too when nobody will tell of it any more.
+            const auto finish = found.timeline.finish();
+            if (const std::optional<Wait> past = pastFinish(found))
+                seen.append(*past);
+            else if (finish && finish->at > said.knownUntil && (archived || isStale(found, now)))
+                seen.append(waitFor(*finish));
+            if (news && !(wasNewsTold && isNewsTold()))
+                m_toldStatuses.remember(id, news->kind, news->subject, now);
+            const bool leavesOutOpen = levelOf(found).leavesOutOpen();
+            const QList<Wait> waits =
+                openWaits(found.timeline.session(), found.timeline.stateEventId());
+            const auto isOfLater = [&](const Notice &notice) {
+                return std::ranges::any_of(waits, [&](const Wait &wait) {
+                    return wait.id == notice.waitEventId && isLater(wait);
+                });
+            };
+            QList<qint64> silenced;
+            const QList<Notice> open = m_store.openNoticesOf(id);
+            for (const Notice &notice : open) {
+                if (noticeWay(found, notice.kind) == NoticeWay::Silent ||
+                    (leavesOutOpen && waitNoticeKinds().contains(notice.kind) &&
+                     !isOfLater(notice)))
+                    silenced.append(notice.id);
+            }
+            handled = m_store.handleNotices(silenced);
+        }
+        storeTold(id, seen);
+        transaction.commit();
+    } catch (...) {
+        found.attention = old;
+        throw;
+    }
+    countAsTold(found, seen);
+    found.archived = archived;
+    found.unarchivedAt = unarchivedAt;
+    found.stale = isStale(found, now);
+    emit sessionsChanged({id});
+    if (!handled.isEmpty())
+        emit noticesHandled(handled);
+}
+
 bool Board::isOf(const Member &member, const QString &machine)
 {
     // A machine is paired under its name as toShownName() makes it, and names itself so in events.
@@ -620,12 +1028,41 @@ QList<SessionMark> Board::marksOf(const QString &id, const Member &member, int k
     return marks;
 }
 
-Board::MarksPage Board::marksAfter(qint64 since, const QString &machine) const
+// Of a level or a switch, by the name of its row, also one that is not in the table.
+SessionMark Board::markOf(const QString &id, const QString &name, const Store::Attention &said)
+{
+    const bool isLevel = name == Store::Attention::kLevel;
+    SessionMark mark{id, isLevel ? SessionMark::Kind::Attention : SessionMark::Kind::Switch, false,
+                     std::nullopt, said.setAt};
+    if (!isLevel) {
+        mark.id = name;
+        mark.isOn = said.value == Store::Attention::kOn;
+        return mark;
+    }
+    mark.id = said.value;
+    mark.note = said.note;
+    mark.since = said.since;
+    mark.wait = said.wait;
+    mark.knownUntil = said.knownUntil;
+    return mark;
+}
+
+Board::MarksPage Board::marksAfter(qint64 since, const QString &machine,
+                                   SessionMark::Kinds kinds) const
 {
     MarksPage page;
     for (const auto &[id, member] : m_members) {
-        if (member.marks.changed > since && isOf(member, machine))
-            page.marks.append(marksOf(id, member, Store::Marks::Archive | Store::Marks::Category));
+        if (!isOf(member, machine))
+            continue;
+        QList<SessionMark> marks;
+        if (member.marks.changed > since)
+            marks = marksOf(id, member, Store::Marks::Archive | Store::Marks::Category);
+        for (const auto &[name, said] : member.attention.asKeyValueRange()) {
+            if (said.changed > since)
+                marks.append(markOf(id, name, said));
+        }
+        std::ranges::copy_if(marks, std::back_inserter(page.marks),
+                             [&](const SessionMark &mark) { return kinds.testFlag(mark.kind); });
     }
     page.newest = m_store.newestMarkNumber();
     return page;
@@ -633,7 +1070,7 @@ Board::MarksPage Board::marksAfter(qint64 since, const QString &machine) const
 
 QStringList Board::takeSecondaryMarks(const QList<SessionMark> &marks, const QString &machine)
 {
-    return applyMarks(marks, machine, Tie::KeepOwn, std::nullopt);
+    return applyMarks(marks, machine, Tie::KeepOwn);
 }
 
 void Board::takePrimaryMarks(const QList<SessionMark> &marks, qint64 newest, const QString &machine)
@@ -644,13 +1081,14 @@ void Board::takePrimaryMarks(const QList<SessionMark> &marks, qint64 newest, con
         const auto found = m_members.find(mark.session);
         return found == m_members.end() || !found->second.isOtherComputers;
     });
-    applyMarks(own, machine, Tie::TakeTheirs, newest);
+    applyMarks(own, machine, Tie::TakeTheirs);
+    // Last: what a crash left undone is asked for again.
+    m_store.setMarksFetched(newest);
 }
 
 // Each mark does what it would have done at its time: an archive leaves a session that has had an
 // event since as it is, and bringing one back starts its clock at that time.
-QStringList Board::applyMarks(const QList<SessionMark> &marks, const QString &machine, Tie tie,
-                              std::optional<qint64> fetched)
+QStringList Board::applyMarks(const QList<SessionMark> &marks, const QString &machine, Tie tie)
 {
     struct Change {
         Store::Marks marks;
@@ -664,6 +1102,7 @@ QStringList Board::applyMarks(const QList<SessionMark> &marks, const QString &ma
     };
     QStringList unknown;
     std::map<QString, Change> changes;
+    QList<SessionMark> attention;
     for (const SessionMark &mark : marks) {
         const auto found = m_members.find(mark.session);
         if (found == m_members.end()) {
@@ -674,6 +1113,10 @@ QStringList Board::applyMarks(const QList<SessionMark> &marks, const QString &ma
         const Member &member = found->second;
         if (!isOf(member, machine))
             continue;
+        if (mark.kind == SessionMark::Kind::Attention || mark.kind == SessionMark::Kind::Switch) {
+            attention.append(mark);
+            continue;
+        }
         Change &change = changes
                              .try_emplace(mark.session,
                                           Change{member.marks, member.archived, member.unarchivedAt,
@@ -681,15 +1124,18 @@ QStringList Board::applyMarks(const QList<SessionMark> &marks, const QString &ma
                              .first->second;
         const bool isArchive = mark.kind == SessionMark::Kind::Archived;
         const Time own = isArchive ? change.marks.archivedAt : change.marks.categoryAt;
+        // Not by comparing optionals, which gcc 13 at -O3 takes for one read empty.
+        const bool isOtherCategory =
+            mark.category.has_value() != change.isCategoryManual ||
+            (change.isCategoryManual && mark.category.value_or(0) != change.categoryId);
+        const bool saysOther = isArchive ? mark.archived != change.marks.archived : isOtherCategory;
         if (isSet(own) && (mark.at < own || (mark.at == own && tie == Tie::KeepOwn))) {
-            if (tie == Tie::KeepOwn) {
-                // Not by comparing optionals, which gcc 13 at -O3 takes for one read empty.
-                const bool isOtherCategory =
-                    mark.category.has_value() != change.isCategoryManual ||
-                    (change.isCategoryManual && mark.category.value_or(0) != change.categoryId);
-                change.isToTell |=
-                    isArchive ? mark.archived != change.marks.archived : isOtherCategory;
-            }
+            change.isToTell |= tie == Tie::KeepOwn && saysOther;
+            continue;
+        }
+        // Taken again, as after an upgrade: it did what it did then.
+        if (isSet(own) && mark.at == own && !saysOther) {
+            change.marks.unsent &= isArchive ? ~Store::Marks::Archive : ~Store::Marks::Category;
             continue;
         }
         if (isArchive) {
@@ -740,8 +1186,6 @@ QStringList Board::applyMarks(const QList<SessionMark> &marks, const QString &ma
             }
             changed.insert(id);
         }
-        if (fetched)
-            m_store.setMarksFetched(*fetched);
         transaction.commit();
     }
     for (const QString &id : std::as_const(changed)) {
@@ -757,17 +1201,64 @@ QStringList Board::applyMarks(const QList<SessionMark> &marks, const QString &ma
     }
     if (!changed.isEmpty())
         emit sessionsChanged(changed);
+    // After the archive, which can be of the same session.
+    if (!attention.isEmpty())
+        settle(time);
+    for (const SessionMark &mark : std::as_const(attention))
+        applyAttention(mark, tie, time);
     return unknown;
 }
 
-QList<SessionMark> Board::pendingMarks(const QString &machine)
+void Board::applyAttention(const SessionMark &mark, Tie tie, Time now)
+{
+    Member &found = member(mark.session);
+    const bool isLevel = mark.kind == SessionMark::Kind::Attention;
+    const QString name = isLevel ? Store::Attention::kLevel : mark.id;
+    // No switch has that name, which is the level's.
+    if (!isLevel && name == Store::Attention::kLevel)
+        return;
+    Store::Attention next;
+    next.setAt = mark.at;
+    if (isLevel) {
+        next.value = mark.id;
+        next.note = cleanName(mark.note.simplified(), SessionAttention::kMaxNote);
+        next.since = mark.since;
+        next.wait = mark.wait;
+        next.knownUntil = mark.knownUntil;
+    } else {
+        next.value = mark.isOn ? Store::Attention::kOn : Store::Attention::kOff;
+        next.since = mark.at;
+    }
+    const Store::Attention own = found.attention.value(name);
+    const bool isSame =
+        isSet(own.setAt) && markOf(mark.session, name, own) == markOf(mark.session, name, next);
+    if (isSame || mark.at < own.setAt || (mark.at == own.setAt && tie == Tie::KeepOwn)) {
+        Store::Attention kept = own;
+        // The primary has the same. Else it gives its own again, so that both end the same.
+        if (isSame && tie == Tie::TakeTheirs)
+            kept.isUnsent = false;
+        const bool isToTell = !isSame && tie == Tie::KeepOwn;
+        if (!isToTell && kept == own)
+            return;
+        Store::Transaction transaction(m_store);
+        if (isToTell)
+            kept.changed = m_store.nextMarkNumber();
+        m_store.setAttention(mark.session, name, kept);
+        transaction.commit();
+        found.attention.insert(name, kept);
+        return;
+    }
+    AttentionRows rows = found.attention;
+    rows.insert(name, next);
+    changeAttention(mark.session, found, rows, now, mark.at);
+}
+
+QList<SessionMark> Board::pendingMarks(const QString &machine, SessionMark::Kinds kinds)
 {
     const Time oldest = now() - kMarkWait;
     QList<SessionMark> pending;
     std::map<QString, Store::Marks> expired;
     for (const auto &[id, member] : m_members) {
-        if (member.marks.unsent == 0)
-            continue;
         Store::Marks marks = member.marks;
         if (marks.archivedAt < oldest)
             marks.unsent &= ~Store::Marks::Archive;
@@ -777,8 +1268,15 @@ QList<SessionMark> Board::pendingMarks(const QString &machine)
             expired.emplace(id, marks);
         // Never those of another computer, whatever its name (docs/one-app.md, "A secondary for
         // other computers").
-        if (isOf(member, machine) && !member.isOtherComputers)
-            pending.append(marksOf(id, member, marks.unsent));
+        if (!isOf(member, machine) || member.isOtherComputers)
+            continue;
+        QList<SessionMark> unsent = marksOf(id, member, marks.unsent);
+        for (const auto &[name, said] : member.attention.asKeyValueRange()) {
+            if (said.isUnsent)
+                unsent.append(markOf(id, name, said));
+        }
+        std::ranges::copy_if(unsent, std::back_inserter(pending),
+                             [&](const SessionMark &mark) { return kinds.testFlag(mark.kind); });
     }
     if (!expired.empty()) {
         Store::Transaction transaction(m_store);
@@ -795,11 +1293,22 @@ void Board::acknowledgeMarks(const QList<SessionMark> &sent, const QStringList &
 {
     const Time oldest = now() - kMarkWait;
     std::map<QString, Store::Marks> taken;
+    std::map<QString, AttentionRows> takenAttention;
     for (const SessionMark &mark : sent) {
         const auto found = m_members.find(mark.session);
         if (found == m_members.end() || (unknown.contains(mark.session) && mark.at >= oldest))
             continue;
         const Member &member = found->second;
+        if (mark.kind == SessionMark::Kind::Attention || mark.kind == SessionMark::Kind::Switch) {
+            const QString name =
+                mark.kind == SessionMark::Kind::Attention ? Store::Attention::kLevel : mark.id;
+            Store::Attention said = member.attention.value(name);
+            if (said.isUnsent && markOf(mark.session, name, said) == mark) {
+                said.isUnsent = false;
+                takenAttention[mark.session].insert(name, said);
+            }
+            continue;
+        }
         Store::Marks &marks = taken.try_emplace(mark.session, member.marks).first->second;
         // Only what was sent: one made since goes too.
         const bool isArchive = mark.kind == SessionMark::Kind::Archived;
@@ -812,14 +1321,20 @@ void Board::acknowledgeMarks(const QList<SessionMark> &sent, const QStringList &
     std::erase_if(taken, [this](const auto &entry) {
         return entry.second == m_members.at(entry.first).marks;
     });
-    if (taken.empty())
+    if (taken.empty() && takenAttention.empty())
         return;
     Store::Transaction transaction(m_store);
     for (const auto &[id, marks] : taken)
         m_store.setMarks(id, marks);
+    for (const auto &[id, rows] : takenAttention) {
+        for (const auto &[name, said] : rows.asKeyValueRange())
+            m_store.setAttention(id, name, said);
+    }
     transaction.commit();
     for (const auto &[id, marks] : taken)
         m_members.at(id).marks = marks;
+    for (const auto &[id, rows] : takenAttention)
+        m_members.at(id).attention.insert(rows);
 }
 
 bool Board::knowsCategory(qint64 id) const
@@ -1032,8 +1547,11 @@ bool Board::leaveCopy()
     m_store.setMarksFetched(0);
     m_store.forgetUnsentMarks();
     transaction.commit();
-    for (auto &[id, member] : m_members)
+    for (auto &[id, member] : m_members) {
         member.marks.unsent = 0;
+        for (Store::Attention &said : member.attention)
+            said.isUnsent = false;
+    }
     return true;
 }
 
@@ -1381,9 +1899,32 @@ void Board::addToFeed(Member &member, const Notice &notice)
 
 QList<Notice> Board::noticesAfter(qint64 id) const
 {
-    QList<Notice> notices = m_store.noticesAfter(id, now() - kNoticesFor);
+    QList<Notice> notices = m_store.openNoticesAfter(id, now() - kNoticesFor);
     setMustClaim(notices);
     return notices;
+}
+
+void Board::handleNotices(const QList<qint64> &ids)
+{
+    Store::Transaction transaction(m_store);
+    const QList<qint64> changed = m_store.handleNotices(ids);
+    transaction.commit();
+    if (!changed.isEmpty())
+        emit noticesHandled(changed);
+}
+
+void Board::handleNoticesOf(const QString &sessionId)
+{
+    Store::Transaction transaction(m_store);
+    const QList<qint64> changed = m_store.handleNoticesOf(sessionId);
+    transaction.commit();
+    if (!changed.isEmpty())
+        emit noticesHandled(changed);
+}
+
+QList<qint64> Board::handledNotices() const
+{
+    return m_store.handledNotices(kHandledTold);
 }
 
 std::optional<Notice> Board::notice(qint64 id) const
@@ -1442,6 +1983,7 @@ void Board::tick()
     archiveWhatIsDue(time);
     tellWhatIsDue(time);
     tellStatuses(time);
+    m_usage.tick();
 }
 
 std::chrono::milliseconds Board::tickInterval() const
@@ -1471,13 +2013,29 @@ std::optional<std::chrono::milliseconds> Board::untilNextGuess() const
 // seemed, which makes no new wait of it.
 QList<Wait> Board::untoldWaits(const Member &member, Time now) const
 {
-    Session session = member.timeline.session();
-    if (!isSet(session.startedAt) || isStale(session, now))
+    QList<Wait> waits = openUntold(member, now);
+    // Nothing is noted of what a level silences: the prompt that ends the level also ends the wait,
+    // and what comes after that prompt has to be told, also when the prompt itself comes late.
+    const bool isOut = isLeftOut(member, waitOf(member, now));
+    const Time known = member.attention.value(Store::Attention::kLevel).knownUntil;
+    waits.removeIf([&](const Wait &wait) {
+        // It had finished already when I set the level, also when its event came here only later.
+        const bool isOldFinish = wait.kind == kTurnFinished && wait.since <= known;
+        return isOut || isOldFinish || noticeWay(member, wait.kind) != NoticeWay::Tell;
+    });
+    return waits;
+}
+
+QList<Wait> Board::openUntold(const Member &member, Time now) const
+{
+    const Session &session = member.timeline.session();
+    if (!isSet(session.startedAt) || isStale(member, now))
         return {};
     QList<Wait> waits = openWaits(session, member.timeline.stateEventId());
-    waits.removeIf([&](const Wait &wait) {
-        return !m_settings.notices.isOn(wait.kind) ||
-               wait.since <= member.told.value(wait.kind, kNoTime);
+    if (const auto finish = member.timeline.finish())
+        waits.append(waitFor(*finish));
+    waits.removeIf([&member](const Wait &wait) {
+        return wait.since <= member.told.value(wait.kind, kNoTime);
     });
     return waits;
 }
@@ -1497,6 +2055,7 @@ void Board::countAsTold(Member &member, const QList<Wait> &waits)
 void Board::tellWhatIsDue(Time now)
 {
     bool hasNews = false;
+    QSet<QString> ended; // whose level is over now that it told
     for (auto &[id, member] : m_members) {
         if (member.archived)
             continue;
@@ -1525,11 +2084,16 @@ void Board::tellWhatIsDue(Time now)
         for (Notice &notice : notices)
             notice.id = m_store.addNotice(notice, mustPhonesWait());
         transaction.commit();
+        const AttentionLevel &level = levelOf(member);
         countAsTold(member, due);
+        if (&levelOf(member) != &level)
+            ended.insert(id);
         for (const Notice &notice : std::as_const(notices))
             addToFeed(member, notice);
         hasNews = true;
     }
+    if (!ended.isEmpty())
+        emit sessionsChanged(ended);
     if (hasNews) {
         emit noticeAdded();
         emit activityChanged();
@@ -1560,16 +2124,16 @@ bool Board::isDue(Member &member, const Session &session, Time now)
     if (!standing || standing->news != news) {
         const bool isNews =
             isFresh(session.lastEventAt) || (standing && isFresh(standing->polledAt));
-        standing = Standing{news, now, polledAt, news && isNews};
+        standing = Standing{news, now, polledAt, news && isNews, false};
     }
     standing->polledAt = polledAt;
     if (!standing->isToTell)
         return false;
     const NoticeRules &rules = m_settings.notices;
     // Its own notice told of the check.
-    const bool isToldAlready =
-        rules.ciFailed && session.status.reason == SessionStatus::Reason::ChecksFailed;
-    return rules.isOn(news->kind) && !isToldAlready &&
+    const bool isToldAlready = noticeWay(member, u"ci_failed"_s) == NoticeWay::Tell &&
+                               session.status.reason == SessionStatus::Reason::ChecksFailed;
+    return noticeWay(member, news->kind) == NoticeWay::Tell && !isToldAlready &&
            now - standing->since >= rules.afterFor(news->kind);
 }
 
@@ -1579,14 +2143,18 @@ void Board::tellStatuses(Time now)
     bool hasNews = false;
     for (auto &[id, member] : m_members) {
         Session session = member.timeline.session();
-        const bool isOut = member.archived || !isSet(session.startedAt) || isStale(session, now);
+        const bool isOut = member.archived || !isSet(session.startedAt) || isStale(member, now);
         if (isOut && newKinds.isEmpty())
             continue;
-        addStatus(session);
+        addStatus(session, member);
         const bool due = isDue(member, session, now);
         const std::optional<StatusNews> &news = member.standing->news;
-        // What was so before its kind was on was seen, and must not come up all at once.
-        const bool isOld = news && newKinds.contains(news->kind);
+        // What was so before its kind was on was seen, and must not come up all at once. Nor what
+        // its level silences, once that has ended.
+        const bool isOld =
+            news &&
+            (newKinds.contains(news->kind) ||
+             (!member.standing->isSettled && noticeWay(member, news->kind) == NoticeWay::Silent));
         if (!isOld && (isOut || !due))
             continue;
         Store::Transaction transaction(m_store);
@@ -1598,6 +2166,7 @@ void Board::tellStatuses(Time now)
             notice.id = m_store.addNotice(notice, mustPhonesWait());
         transaction.commit();
         member.standing->isToTell = false;
+        member.standing->isSettled = true;
         if (notice.id == 0)
             continue;
         addToFeed(member, notice);
@@ -1609,19 +2178,24 @@ void Board::tellStatuses(Time now)
     }
 }
 
-void Board::archiveWhatIsDue(Time now)
+bool Board::isToArchive(const Member &member, Time now) const
 {
     const Rules &rules = m_settings.rules;
+    const Session &session = member.timeline.session();
+    const Time last = std::max(session.lastEventAt, member.unarchivedAt);
+    const bool ended = rules.archiveEnded > 0ms && session.state == SessionState::Ended &&
+                       now - last >= rules.archiveEnded;
+    const bool idle = rules.archiveIdle > 0ms && now - last >= rules.archiveIdle;
+    return ended || idle;
+}
+
+void Board::archiveWhatIsDue(Time now)
+{
     QSet<QString> due;
     for (const auto &[id, member] : m_members) {
-        const Session &session = member.timeline.session();
-        const Time last = std::max(session.lastEventAt, member.unarchivedAt);
-        if (member.archived || !isSet(last))
-            continue;
-        const bool ended = rules.archiveEnded > 0ms && session.state == SessionState::Ended &&
-                           now - last >= rules.archiveEnded;
-        const bool idle = rules.archiveIdle > 0ms && now - last >= rules.archiveIdle;
-        if (ended || idle)
+        const bool isKnown =
+            isSet(member.timeline.session().lastEventAt) || isSet(member.unarchivedAt);
+        if (!member.archived && isKnown && !isKept(member) && isToArchive(member, now))
             due.insert(id);
     }
     if (due.isEmpty())

@@ -14,13 +14,14 @@ import Testing
     private func parts(_ said: Said = Said()) -> BoardParts {
         BoardParts(
             board: SampleBoard(SampleBoard.busy),
-            views: ViewList(file: folder.appending(path: "views.json"), firstName: "By project"),
+            views: ViewList(file: folder.appending(path: "views.json"), nowName: "Now", byProjectName: "By project"),
+            layouts: LayoutList(file: folder.appending(path: "layouts.json")),
             settings: AppSettings(file: folder.appending(path: "settings.json"))
         ) { said.messages.append($0) }
     }
 
     private func shown(_ parts: BoardParts) throws -> ShownView {
-        ShownView(state: parts.board.state, view: try #require(parts.views.views.views.first), parts: parts)
+        ShownView(state: parts.board.state, view: try #require(parts.views.views["by-project"]), parts: parts)
     }
 
     @Test func aTypeIsStoredByTheNameOfTheDesktop() {
@@ -51,27 +52,42 @@ import Testing
         parts.viewDesk.change {
             $0.change("by-project") { (other: inout SessionListSettings) in other.setCollapsed("project=a", true) }
         }
-        settings.symbols.state.wrappedValue = true
+        settings.layout.wrappedValue = "calm"
         settings.group.wrappedValue = [.machine]
+        // Three quick taps on "Archived", and one more.
+        for _ in 0..<4 { settings.archivedChoice.wrappedValue = settings.archivedChoice.wrappedValue.next }
+        #expect(settings.wrappedValue.archivedChoice == .any)
+        settings.archivedChoice.wrappedValue = settings.archivedChoice.wrappedValue.next
 
-        let again = ViewList(file: folder.appending(path: "views.json"), firstName: "none")
+        let again = ViewList(file: folder.appending(path: "views.json"), nowName: "none", byProjectName: "none")
         again.load()
-        let read = SessionListSettings(json: try #require(again.views.views.first).settings)
+        let read = SessionListSettings(json: try #require(again.views["by-project"]).settings)
         #expect(!read.tasks && read.filter.project.include == ["example/shop"])
         #expect(read.filter.state.exclude == ["ended"], "what it had")
-        #expect(read.collapsed == ["project=a"] && read.symbols.state == true && read.group == [.machine])
-        #expect(settings.wrappedValue == SessionListSettings(json: parts.views.views.views[0].settings))
+        #expect(read.collapsed == ["project=a"] && read.layout == "calm" && read.group == [.machine])
+        #expect(read.archived && read.onlyArchived)
+        #expect(settings.wrappedValue == SessionListSettings(json: parts.views.views["by-project"]?.settings ?? [:]))
     }
 
     @Test func whatIsChosenHasTheNamesOfTheDesktop() {
-        #expect(FilterField.state.text(of: "needs_input") == "Needs input")
-        #expect(FilterField.state.text(of: "dreaming") == "dreaming")
-        #expect(FilterField.status.text(of: "pr_blocked") == "PR blocked")
-        #expect(FilterField.agent.text(of: "claude") == "Claude Code")
-        #expect(FilterField.project.text(of: "example/shop") == "example/shop")
+        #expect(FilterPart.allCases.map(\.title) == ["Agent and work", "Project and machine"])
+        #expect(FilterField.state.title == "Agent state" && FilterField.status.title == "Work status")
+        #expect(GroupLevel.state.title == "Agent state" && GroupLevel.status.title == "Work status")
+        #expect(SessionOrder.status.title == "Work status")
+        #expect(FilterField.state.text(of: "needs_input", AttentionChoices()) == "Needs input")
+        #expect(FilterField.state.text(of: "dreaming", AttentionChoices()) == "dreaming")
+        #expect(FilterField.status.text(of: "pr_blocked", AttentionChoices()) == "PR blocked")
+        #expect(FilterField.agent.text(of: "claude", AttentionChoices()) == "Claude Code")
+        #expect(FilterField.project.text(of: "example/shop", AttentionChoices()) == "example/shop")
         #expect(
-            [FilterField.category, .project, .machine, .account, .agent].map { $0.text(of: "") }
+            [FilterField.category, .project, .machine, .account, .agent].map { $0.text(of: "", AttentionChoices()) }
                 == ["Uncategorized", "No project", "No machine", "No account", "No agent"])
+        #expect(FilterField.attention.title == "Attention" && FilterField.switches.title == "Marked as")
+        #expect(GroupLevel.attention.title == "Attention")
+        let attention = SampleBoard.busy.data.attention
+        #expect(attention.levels.map { FilterField.attention.text(of: $0.id, attention) } == attention.levels.map(\.name))
+        #expect(FilterField.attention.text(of: "later_on", attention) == "Later on")
+        #expect(FilterField.switches.text(of: attention.switches[0].id, attention) == attention.switches[0].name)
         #expect(GroupLevel.text(nil, at: 0) == "No groups" && GroupLevel.text(nil, at: 1) == "No subgroups")
         #expect(GroupLevel.text(.machine, at: 0) == "Machine" && GroupLevel.text(.machine, at: 2) == "then Machine")
         #expect(SessionOrder.title.direction(reversed: true) == "Z to A")

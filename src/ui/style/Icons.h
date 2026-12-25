@@ -18,6 +18,9 @@ enum class Icon {
     Undo,
     Redo,
     Edit, // a pencil
+    Duplicate,
+    Delete,
+    Default, // the one that is used when no other is chosen
     Dashboards,
     AddPanel,
     Maximise,
@@ -36,12 +39,14 @@ enum class Icon {
     Pause,
     Resume,
     Settings,
+    SessionLayout,
     Pin, // a group kept at the top
     // Panel types
     Sessions,
     Activity,
     Notifications,
     Hours,
+    Usage, // of an account's plan
     Unknown,
     // What a session belongs to
     Project,
@@ -53,6 +58,8 @@ enum class Icon {
     // What a line of a session says, with Branch
     Tasks,   // the step that it works on
     Summary, // what it had done
+    Note,    // what I wrote of it
+    Level,   // of attention: a plain one, for an icon that this version does not know
     // The agents. Drawn by us, and none is its maker's logo.
     Agent, // one without an icon of its own
     AgentClaude,
@@ -67,6 +74,9 @@ enum class Icon {
 Icon forAgent(const QString &agent);
 
 QIcon icon(Icon which);
+// One of the icon set (docs/pills.md, "The icon set"), or `plain` when this version does not have
+// it.
+QIcon chosenIcon(const QString &id, Icon plain);
 
 // The same drawing in a colour of the caller's, as part of something that paints itself.
 void paint(QPainter &painter, const QRectF &rect, Icon which, const QColor &colour);

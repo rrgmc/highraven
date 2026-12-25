@@ -1,5 +1,6 @@
 #pragma once
 
+#include "protocol/Attention.h"
 #include "protocol/Category.h"
 #include "protocol/Event.h"
 #include "protocol/Forge.h"
@@ -82,7 +83,10 @@ struct Session {
     // Not set for a session that is known only from a summary.
     Time startedAt{};
     Time lastEventAt{};
-    Time lastPromptAt{};
+    Time lastPromptAt{}; // also one of the agent's own, but none for a report
+    // My own last prompt about the work: neither one of the agent's own nor one for a report. Not
+    // set while there is none, and from a collector that does not tell them apart.
+    Time myPromptAt{};
 
     QString summary;
     Time summaryAt{};
@@ -110,7 +114,14 @@ struct Session {
     // What its pull requests or branch wait for, beside the status while it is at work, and for a
     // minute after. Only from a collector that knows it.
     std::optional<SessionStatus> statusAfterWork;
-    bool stuck = false; // possibly
+    // What it waits for me for, as long as it does: the ID of the event that asked, or that it
+    // failed with, or of its silence. PUT /sessions/{id}/aside names it. Empty while it does not
+    // need me, and from a collector that is too old to set a session aside.
+    QString wait;
+    // The level that I gave it by hand. None for the default one, and once it has ended.
+    std::optional<SessionAttention> attention;
+    QStringList switches; // the IDs of those that I turned on
+    bool stuck = false;   // possibly
     bool stale = false;
     bool archived = false;
     SessionCategory category;
@@ -123,6 +134,14 @@ struct Session {
     }
     // It asked something, and goes on without the answer for now.
     bool asksMeanwhile() const { return state == SessionState::Background && needs.has_value(); }
+    // It needs me, and I said that I see to it later (docs/protocol.md, "Setting a session aside").
+    bool isSetAside() const { return status.kind == SessionStatus::Kind::SetAside; }
+    // What it waits for is not to count, as I set it aside or gave it a level that leaves it out.
+    // Also true with a level while it waits for nothing.
+    bool isLeftOut() const { return isSetAside() || (attention && !attention->counts); }
+    // Its level keeps it out of my way: dimmed, and with nothing that counts. It goes after the
+    // others then (docs/protocol.md, "Attention").
+    bool isApart() const { return attention && attention->dimmed && !attention->counts; }
     // The session was asked something after its summary was written.
     bool isSummaryOutdated() const { return !summary.isEmpty() && summaryAt < lastPromptAt; }
     // The agent may have lost its list of tasks with its context: a step goes on in it, and the
@@ -133,11 +152,20 @@ struct Session {
         return isSet(compactedAt) && !isOver(tasks) && !(compactedAt < tasksAt);
     }
 
-    // The same for what it reported of its progress.
-    bool isProgressOutdated() const { return progress && progressAt < lastPromptAt; }
+    // I asked it something after it reported its progress. A prompt of its own goes on with the
+    // same work, but a collector from before M25 does not tell the two apart.
+    bool wasAskedSinceReport() const
+    {
+        return progress && progressAt < (isSet(myPromptAt) ? myPromptAt : lastPromptAt);
+    }
+    // And no newer report is about to come: one that reports at an interval may leave out one.
+    bool isProgressOutdated(Time now) const;
+    // How long it may still need, by what it reported (docs/protocol.md, "Progress"). Nothing when
+    // it did not say, when that time is over, or when the report says nothing of now.
+    std::optional<std::chrono::seconds> reportedLeft(Time now) const;
     // What its line of progress shows (docs/protocol.md, "Progress"). Nothing when neither its list
     // of tasks nor a report says anything of now.
-    std::optional<ShownProgress> shownProgress() const;
+    std::optional<ShownProgress> shownProgress(Time now) const;
 
     // How long its list of tasks may still take, at the pace of the steps that it finished
     // (docs/protocol.md, "When a list of tasks may end"). Nothing without a list that goes on, a

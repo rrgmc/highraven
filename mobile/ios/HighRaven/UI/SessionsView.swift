@@ -33,16 +33,19 @@ struct SessionsView: View {
                 Key(data: state.data, settings: settings, search: search, now: settings.goesByTime ? moment.now : nil)
             ) {
                 SessionList(
-                    sessions, categories: state.data.categories, settings: settings, now: moment.now, search: search)
+                    sessions, categories: state.data.categories, attention: state.data.attention, settings: settings,
+                    now: moment.now, search: search)
             }
             let shown = held.take(newest, isHeld: touch.isOn)
+            let rowLook = parts?.layouts.layouts.used(settings.layout).look ?? SessionLook()
             KeptScroll(name: name, look: look, touch: touch) {
                 if shown.rows.isEmpty {
                     nothing.id("h:none")
                 } else {
                     if isWithoutArchived { ArchivedMissing().id("h:archived") }
                     SessionRows(
-                        rows: shown.rows, settings: settings, moment: moment, selected: selected, change: change,
+                        rows: shown.rows, look: ListLook(rowLook, group: settings.group, differing: shown.differing),
+                        order: settings.order, moment: moment, isLive: state.isLive, selected: selected, change: change,
                         foldAll: { foldAll($0, now: moment.now) })
                 }
             }
@@ -64,7 +67,8 @@ struct SessionsView: View {
             settings.collapse(all: [])
             if !isFolded { return }
             let rows = SessionList(
-                state.sessions(for: settings), categories: state.data.categories, settings: settings, now: now
+                state.sessions(for: settings), categories: state.data.categories, attention: state.data.attention,
+                settings: settings, now: now
             ).rows
             settings.collapse(all: rows.compactMap { if case .group(let group) = $0 { group.path } else { nil } })
         }
@@ -74,7 +78,7 @@ struct SessionsView: View {
         let hasAny = !sessions.isEmpty
         let missing = hasAny ? state.missingCategories(settings.filter) : []
         var title = "No sessions"
-        var texts = ["The filter and the switches of this view let no session through."]
+        var texts = ["The filter of this view lets no session through."]
         if !hasAny {
             texts = ["They show here as soon as an agent starts one."]
         } else if !search.isEmpty {
@@ -98,20 +102,23 @@ private struct SessionRows: View, Equatable {
     private static var indent: Double { 6 }
 
     let rows: [SessionList.Row]
-    let settings: SessionListSettings
+    let look: ListLook
+    let order: SessionOrder
     let moment: Moment
+    let isLive: Bool
     let selected: String?
     // These do the same whenever they were made.
     let change: ((inout SessionListSettings) -> Void) -> Void
     let foldAll: (Bool) -> Void
 
     nonisolated static func == (one: Self, other: Self) -> Bool {
-        one.rows == other.rows && one.settings == other.settings && one.moment == other.moment
-            && one.selected == other.selected
+        one.rows == other.rows && one.look == other.look && one.order == other.order && one.moment == other.moment
+            && one.isLive == other.isLive && one.selected == other.selected
     }
 
     var body: some View {
         let _ = drawn("list")
+        let grounds = rows.grounds(look.look, order: order)
         ForEach(rows, id: \.key) { row in
             VStack(spacing: 0) {
                 switch row {
@@ -125,7 +132,10 @@ private struct SessionRows: View, Equatable {
                     }
                 case .session(let session, _):
                     SessionLine(
-                        session: session, settings: settings, moment: moment, isSelected: session.id == selected)
+                        session: session, look: look, moment: moment, isSelected: session.id == selected,
+                        ground: grounds[session.id],
+                        fading: look.look.highlightFades
+                            ? Fading(since: session.lastEventAt, still: isLive ? nil : moment.now) : nil)
                 }
                 Divider()
             }
@@ -136,13 +146,15 @@ private struct SessionRows: View, Equatable {
 
 private struct SessionLine: View, Equatable {
     let session: Session
-    let settings: SessionListSettings
+    let look: ListLook
     let moment: Moment
     let isSelected: Bool
+    let ground: RowGround?
+    let fading: Fading?
 
     var body: some View {
-        SessionButton(session: session, isSelected: isSelected) {
-            SessionRow(session: session, settings: settings, moment: moment)
+        SessionButton(session: session, isSelected: isSelected, ground: ground, fading: fading) {
+            SessionRow(session: session, list: look, moment: moment)
         }
     }
 }
@@ -186,6 +198,7 @@ private struct GroupHeader: View {
     var body: some View {
         FoldRow(isUnfolded: !row.isCollapsed, fold: fold) {
             if let colour = RGB(text: row.colour) { Dot(Color(colour)) }
+            if !row.icon.isEmpty { ChoiceIcon(row.icon, size: 16) }
             if row.isPinned {
                 Image(systemName: "pin.fill")
                     .font(.footnote)

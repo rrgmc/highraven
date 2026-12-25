@@ -381,7 +381,13 @@ void ProgramTraysTest::watcherSettings()
     dialog = open();
     part<QCheckBox>(dialog, "automatic")->setChecked(true);
     part<QSpinBox>(dialog, "interval")->setValue(0);
+    part<QCheckBox>(dialog, "automaticProgress")->setChecked(true);
+    QCOMPARE(part<QSpinBox>(dialog, "progressInterval")->minimum(), 1);
+    part<QSpinBox>(dialog, "progressInterval")->setValue(7);
     part<QSpinBox>(dialog, "heartbeat")->setValue(5);
+    QVERIFY(part<QCheckBox>(dialog, "readUsage")->isChecked());
+    QCOMPARE(part<QSpinBox>(dialog, "usageInterval")->minimum(), 5);
+    part<QSpinBox>(dialog, "usageInterval")->setValue(20);
     auto *claude = part<QLineEdit>(dialog, "claude");
     claude->setText(u"nowhere/claude"_s);
     part<QPushButton>(dialog, "ok")->click();
@@ -394,7 +400,11 @@ void ProgramTraysTest::watcherSettings()
     QVERIFY(!dialog->isVisible());
 
     QCOMPARE(watcher.config().heartbeat, std::chrono::seconds(5));
+    QCOMPARE(watcher.config().usage.interval, std::chrono::minutes(20));
+    QCOMPARE(watcher.status()["usage"_L1]["on"_L1], QJsonValue(true));
     QCOMPARE(watcher.status()["summaries"_L1]["automatic"_L1], QJsonValue(true));
+    QCOMPARE(watcher.status()["progress"_L1]["automatic"_L1], QJsonValue(true));
+    QCOMPARE(watcher.config().progress.interval, std::chrono::minutes(7));
     QString error;
     const auto written = WatcherConfig::load(*m_paths, error);
     QVERIFY2(written, qPrintable(error));
@@ -621,9 +631,10 @@ void ProgramTraysTest::oneAppSettings()
     QStringList titles;
     for (int i = 0; i < pages->count(); ++i)
         titles << pages->tabText(i);
-    QCOMPARE(titles, (QStringList{u"General"_s, u"Coding Agents"_s, u"Summaries"_s, u"Role"_s,
-                                  u"Paired Machines"_s, u"Categories"_s, u"GitHub and GitLab"_s,
-                                  u"Notifications"_s, u"Time Limits"_s}));
+    QCOMPARE(titles,
+             (QStringList{u"General"_s, u"Coding Agents"_s, u"Summaries"_s, u"Account Usage"_s,
+                          u"Role"_s, u"Paired Machines"_s, u"Categories"_s, u"GitHub and GitLab"_s,
+                          u"Notifications"_s, u"Time Limits"_s}));
     auto *role = part<QComboBox>(dialog, "role");
     QCOMPARE(CollectorRole(role->currentData().toInt()), CollectorRole::Primary);
     part<QCheckBox>(dialog, "error")->setChecked(true);

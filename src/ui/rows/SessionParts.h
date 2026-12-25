@@ -1,6 +1,8 @@
 #pragma once
 
+#include "protocol/Attention.h"
 #include "protocol/Session.h"
+#include "ui/data/SessionLook.h"
 #include "ui/data/SymbolLook.h"
 #include "ui/rows/RowDrawing.h"
 
@@ -23,21 +25,40 @@ public:
     // prompt, else the one that it worked in last, and those with a pull request that is not over.
     // The main checkout is not, while the session works in a worktree of it. Active leaves out the
     // pull requests that are old news: over for a day, or not known of for three, since the session
-    // last linked them. Places are those that it worked in, with nothing of their pull requests
-    // and checks.
-    enum class Repos { Active, All, Places };
+    // last linked them.
+    enum class Repos { Active, All };
+    // What shows of them. Without the healthy pull requests, or any, only the repositories that it
+    // works in have a line, and those with a problem while that shows.
+    struct RepoLook {
+        RepoLook(Repos repos = Repos::All) : which(repos) {} // implicit: all of what there is
+        explicit RepoLook(const SessionLook &look);
+
+        Repos which;
+        SessionLook::Pulls pulls = SessionLook::Pulls::All;
+        SessionLook::Checks checks = SessionLook::Checks::Always;
+        bool problemsFirst = false; // among the pull requests of a line
+    };
     // How many lines its repositories take.
-    static int repoLines(const Session &session, Repos which, Time now);
+    static int repoLines(const Session &session, const RepoLook &look, Time now);
+    // With at most so many lines: those that show, with the ones that have a problem first, and
+    // those that are only counted.
+    struct RepoPick {
+        std::vector<int> shown;
+        std::vector<int> rest;
+    };
+    static RepoPick pickRepos(const Session &session, const RepoLook &look, int most, Time now);
     // One of them: `shop · fix-login`, then each pull request's chip, its review, and the bar of
-    // its checks.
-    static void addRepoLine(RowLine &line, const Session &session, Repos which, int index,
-                            Time now);
+    // its checks. Then "+5 more" for the `rest`, which says so when one of them has a problem.
+    static void addRepoLine(RowLine &line, const Session &session, const RepoLook &look, int index,
+                            Time now, const std::vector<int> &rest = {});
 
     // Beside a title, in place of those lines: the chips of the pull requests that are not over, or
     // else of one that is, and "+2" for the others. Then the tags and commits whose checks run or
     // failed.
-    static void addPulls(RowLine &line, const Session &session, Time now);
-    static int pullsWidth(const Session &session, Time now, const RowStyle &style);
+    static void addPulls(RowLine &line, const Session &session, const RepoLook &look, Time now);
+    static bool hasPulls(const Session &session, const RepoLook &look, Time now);
+    static int pullsWidth(const Session &session, const RepoLook &look, Time now,
+                          const RowStyle &style);
 
     // What stands beside a title.
     struct Tag {
@@ -51,12 +72,23 @@ public:
     // Italic when it comes from the project's default.
     static Tag categoryTag(const SessionCategory &category);
     static void addTag(RowLine &line, const Tag &tag);
+    // The icons of what I said of it by hand: its level, with the note and the age in the tooltip,
+    // and each switch that is on. A plain one where this version does not have the icon.
+    enum class Attention { Icons, InWords }; // with the text of the tooltip beside each icon
+    static void addAttention(RowLine &line, const Session &session, const AttentionChoices &choices,
+                             Time now, Attention look = Attention::Icons);
+    static int attentionWidth(const RowLine &line, const Session &session);
+    // "On Hold for 12 days: waits for the design team", and under it what the level does. Empty for
+    // the default level.
+    static QString attentionToolTip(const Session &session, const AttentionChoices &choices,
+                                    Time now);
     // Its status, "PR blocked" in its colour, or "May need you" in a broken outline. Then the state
     // that the agent reported, when that says something else: a badge, or only a dot. What `look`
-    // asks for is a symbol alone. A status that says the same as the state counts as the state.
-    // Symbols go before labels, and the state's before all.
+    // asks for is a symbol alone, or nothing. A status that says the same as the state counts as
+    // the state, but shows as the status where the state is hidden. Symbols go before labels, and
+    // the state's before all.
     enum class AgentState { Badge, Dot };
-    // With `isBusy`, a ring turns where the state is.
+    // With `isBusy`, a dot fades where the state is.
     static void addStatus(RowLine &line, const Session &session, Time now, AgentState state,
                           const SymbolLook &look = {}, bool isBusy = false);
     // Whether it does something now, as far as is known.
@@ -100,19 +132,23 @@ public:
     // What Watcher cannot read of it, in words: "the task list". Empty when all is well.
     static QStringList unreadable(const Session &session);
 
-    // A bar with "87%", when that is known, "7/8", the step that it works on, and for how long or
-    // how old: from its agent's list of tasks or from what it reported (Session::shownProgress()).
-    // Greyed when that may no longer be true. "~60%" is a guess.
-    // With `isBusy`, a ring turns before the step.
+    // A bar with "87%", when that is known, "7/8", "~45 min" for the time left, the step that it
+    // works on, and for how long or how old: from its agent's list of tasks or from what it
+    // reported (Session::shownProgress()). Greyed when that may no longer be true. "~60%" is a
+    // guess. With `isBusy`, a dot fades before the step.
     static void addProgress(RowLine &line, const Session &session, const ShownProgress &shown,
                             Time now, bool isBusy = false);
     // "~60%".
     static QString percent(int percent, bool isGuess);
     static QColor progressColour(int percent, bool isOld);
+    // "The next report is due in ~5 min." Empty for one that reports only when it is asked.
+    static QString nextReport(const Session &session, Time now);
     // "Reported 5 min ago", with why it may not be true. Empty without a report.
     static QString aboutReport(const Session &session, Time now);
     // Of one that stopped before its list was done: how far it came.
     static std::optional<Tag> unfinishedTag(const Session &session, Time now);
+    // In place of the line of its progress: "4/6" or "~60%". None when it has no number.
+    static std::optional<Tag> progressTag(const Session &session, Time now);
     // "Updated 3 h ago": when the agent last changed its list. Empty when that is not known.
     static QString tasksAge(const Session &session, Time now);
     // "Its steps may end in about 20 min": Session::timeLeft(). Empty when it cannot tell.
@@ -131,6 +167,7 @@ public:
 
     // Amber from 80% of the window, red from 90%.
     static QColor contextColour(const Tokens &tokens);
+    static bool isContextHigh(const Session &session); // from 80%
     static QString checksToolTip(const Checks &checks, Time polledAt, Time now);
 };
 

@@ -435,7 +435,13 @@ private slots:
         QVERIFY(part("progressBar")->isVisible());
         QCOMPARE(part("progressBar")->accessibleDescription(), QStringLiteral("65%"));
         QVERIFY(part("progressSteps")->accessibleDescription().contains("green: in progress"));
-        QVERIFY(!text("progressNote").isEmpty());
+        QVERIFY2(text("progressNote").contains("The next report is due in ~"),
+                 qPrintable(text("progressNote")));
+        const auto headings = details->findChildren<QLabel *>();
+        QVERIFY(std::ranges::any_of(headings, [](const QLabel *label) {
+            return label->text().startsWith("Progress: 65%, 13 of 20 done, ~") &&
+                   label->text().endsWith(" min left");
+        }));
 
         // Without a percentage there is no bar.
         Script script("release");
@@ -552,6 +558,20 @@ private slots:
         emit live->data().terminalAnswered("claude:checkout", "no such window");
         QVERIFY(terminalNote->isVisible());
         QCOMPARE(terminalNote->text(), QStringLiteral("no such window"));
+
+        // Only while it needs me.
+        auto *aside = details->findChild<QToolButton *>("asideButton");
+        QVERIFY(aside->isHidden());
+        Event asks = answered.question(live->now() + std::chrono::seconds(4), "Which colour?");
+        asks.id = "asks-again";
+        live->board().apply({asks});
+        QTRY_VERIFY(aside->isVisible());
+        QCOMPARE(aside->text(), QStringLiteral("Set Aside"));
+        aside->click();
+        QTRY_COMPARE(aside->text(), QStringLiteral("Take Back"));
+        QVERIFY(details->findChild<QLabel *>("question")->isVisible());
+        aside->click();
+        QTRY_COMPARE(aside->text(), QStringLiteral("Set Aside"));
 
         auto *archive = details->findChild<QToolButton *>("archiveButton");
         QCOMPARE(archive->text(), QStringLiteral("Archive"));
@@ -981,6 +1001,15 @@ private slots:
         QVERIFY(live->data().search().isEmpty());
         QTRY_VERIFY(list->model()->rowCount() > 10);
         window.putBack(dashboard);
+        // The button for the session layouts.
+        QString chosen;
+        inDialog("sessionLayoutsDialog", [&chosen](QWidget *dialog) {
+            chosen = dialog->findChild<QListWidget *>("layoutList")->currentItem()->text();
+            dialog->close();
+        });
+        window.findChild<QAction *>("toolbarSessionLayouts")->trigger();
+        QVERIFY(waitUntil([&] { return !chosen.isEmpty(); }));
+        QCOMPARE(chosen, live->data().layouts().set().standard().name + " (default)");
         window.close();
     }
 

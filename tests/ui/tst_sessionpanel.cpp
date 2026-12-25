@@ -159,7 +159,7 @@ private slots:
         const auto menu = menuOf("First");
         auto *item = menu->findChild<QAction *>("openHere");
         QVERIFY(item);
-        QCOMPARE(item->text(), QStringLiteral("Open in High Raven"));
+        QCOMPARE(item->text(), QStringLiteral("Open in the Built-in Browser"));
         UrlSink sink;
         item->trigger();
         QCOMPARE(wanted.size(), 1);
@@ -295,6 +295,31 @@ private slots:
         QCOMPARE(session(*three).category.id, qint64(0));
     }
 
+    void settingAside()
+    {
+        const QJsonObject onlyAsking{
+            {"state", QJsonObject{{"include", QJsonArray{"needs_input"}}}}};
+        live->board().apply({three->question(live->now(), "And this?")});
+        start({{"filter", onlyAsking}});
+        QTRY_VERIFY(rowOf(list(), "First") >= 0 && rowOf(list(), "Third") >= 0);
+        {
+            const auto menu = menuOf("Third");
+            QVERIFY(!menu->findChild<QAction *>("takeBack"));
+            menu->findChild<QAction *>("setAside")->trigger();
+        }
+        QTRY_VERIFY(rowOf(list(), "Third") < 0); // of a panel with only what needs input
+        QVERIFY(rowOf(list(), "First") >= 0);
+        panel->setSettings({});
+        QVERIFY(rowOf(list(), "Third") >= 0);
+        QVERIFY(session(*three).isSetAside());
+        // Nothing to set aside in one that works.
+        QVERIFY(!menuOf("Second")->findChild<QAction *>("setAside"));
+        const auto menu = menuOf("Third");
+        QVERIFY(!menu->findChild<QAction *>("setAside"));
+        menu->findChild<QAction *>("takeBack")->trigger();
+        QTRY_VERIFY(!session(*three).isSetAside());
+    }
+
     void archiving()
     {
         start();
@@ -306,9 +331,26 @@ private slots:
         menu.findChild<QAction *>("archive")->trigger();
         QTRY_COMPARE(titles(), (QStringList{"example/site", "Third"}));
 
-        // Shown with the switch, with the way back.
+        // Asked for, they show alone, or beside those in the states that are asked for.
+        const QString state = toText(session(*three).state);
+        panel->setSettings({{"archived", true}, {"archived_only", true}});
+        QTRY_VERIFY(rowOf(list(), "First") >= 0);
+        QVERIFY(rowOf(list(), "Second") >= 0 && rowOf(list(), "Third") < 0);
+        QVERIFY(panel->settings().value("archived_only").toBool());
+        panel->setSettings(
+            {{"archived", true},
+             {"archived_only", true},
+             {"filter", QJsonObject{{"state", QJsonObject{{"include", QJsonArray{state}}}}}}});
+        QVERIFY(rowOf(list(), "First") >= 0 && rowOf(list(), "Third") >= 0);
+        // What is around the panel narrows them all the same.
+        panel->setOuterFilters({}, {{"state", QJsonObject{{"exclude", QJsonArray{state}}}}});
+        QVERIFY(rowOf(list(), "Third") < 0);
+        panel->setOuterFilters({}, {});
+
+        // Or with the others, with the way back.
         panel->setSettings({{"archived", true}});
         QTRY_VERIFY(rowOf(list(), "First") >= 0);
+        QVERIFY(rowOf(list(), "Third") >= 0);
         menuOf("First")->findChild<QAction *>("bringBack")->trigger();
         QTRY_VERIFY(!session(*one).archived);
     }

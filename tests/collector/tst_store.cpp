@@ -33,8 +33,10 @@ private slots:
     void upgradesAnOlderDatabase_data();
     void upgradesAnOlderDatabase();
     void givesOldMarksATime();
+    void makesMarksOfTheLevels();
     void takesOldMachinesForMachines();
     void sendsOldNoticesToPhones();
+    void remembersWhatWasHandled();
     void givesOldSessionsNoOwner();
     void keepsWhatTheForgesSaid();
 
@@ -80,6 +82,8 @@ void StoreTest::keepsEverything()
 {
     Script s(u"s1"_s);
     Event event = s.question(kNoon, u"Which one?"_s);
+    const Store::Attention held{u"on_hold"_s, u"The vendor"_s, kNoon, kNoon + 1h, u"e1"_s};
+    const Store::Attention pinned{Store::Attention::kOn, {}, kNoon + 1h, kNoon + 1h, {}};
     qint64 work = 0;
     qint64 home = 0;
     {
@@ -99,6 +103,11 @@ void StoreTest::keepsEverything()
         store.setMarks(s.key(), {true, kNoon + 1h, kNoon + 2h, 2, Store::Marks::Category});
         store.setMarksFetched(12);
         store.setBase(s.key(), {{"x"_L1, 1}});
+        store.setAside(s.key(), u"e1"_s);
+        store.setAttention(s.key(), Store::Attention::kLevel,
+                           {u"muted"_s, {}, kNoon, kNoon, u"e1"_s});
+        store.setAttention(s.key(), Store::Attention::kLevel, held);
+        store.setAttention(s.key(), u"pinned"_s, pinned);
         store.setLogStart(kNoon - 1h);
     }
     const Store store(file());
@@ -107,6 +116,10 @@ void StoreTest::keepsEverything()
     QCOMPARE(sessions.first().id, s.key());
     QVERIFY(sessions.first().archived);
     QVERIFY(sessions.first().unarchivedAt == kNoon + 1h);
+    QCOMPARE(sessions.first().asideWait, u"e1"_s);
+    QCOMPARE(
+        sessions.first().attention,
+        (QMap<QString, Store::Attention>{{Store::Attention::kLevel, held}, {u"pinned"_s, pinned}}));
     QVERIFY(sessions.first().isCategoryManual);
     QCOMPARE(sessions.first().categoryId, home);
     QCOMPARE(sessions.first().base, (QJsonObject{{"x"_L1, 1}}));
@@ -213,6 +226,7 @@ void StoreTest::upgradesAnOlderDatabase()
         Store store(file());
         QCOMPARE(store.categories().categories.size(), 1);
         QCOMPARE(store.sessions().size(), 1);
+        QVERIFY(store.sessions().first().attention.isEmpty());
         QVERIFY(ForgeStore(store).load().pulls.isEmpty());
         QVERIFY(MachineStore(store).load().isEmpty());
     }
@@ -253,6 +267,26 @@ void StoreTest::givesOldMarksATime()
     QCOMPARE(now.changed, 1);
     QCOMPARE(marks.value(u"claude:s4"_s), Store::Marks());
     QCOMPARE(store.newestMarkNumber(), 1);
+}
+
+// The migration to version 19 makes marks of what I said of a session before, and a secondary asks
+// for all of its primary's marks again.
+void StoreTest::makesMarksOfTheLevels()
+{
+    for (const QStringList &step : migrations().first(18)) {
+        for (const QString &statement : step)
+            run(statement);
+    }
+    run(u"PRAGMA user_version = 18"_s);
+    run(u"INSERT INTO sessions (id) VALUES ('claude:s1')"_s);
+    run(u"INSERT INTO session_attention VALUES ('claude:s1', 'level', 'muted', '', '%1', '%2', '')"_s
+            .arg(timeToText(kNoon), timeToText(kNoon + 1h)));
+    run(u"INSERT INTO settings (name, value) VALUES ('marks_fetched', '7')"_s);
+    const Store store(file());
+    QCOMPARE(store.marksFetched(), 0);
+    const Store::Attention level =
+        store.sessions().first().attention.value(Store::Attention::kLevel);
+    QCOMPARE(level, (Store::Attention{u"muted"_s, {}, kNoon, kNoon + 1h, {}, kNoon, 1, true}));
 }
 
 // The migration to version 12 makes the table of the machines anew, for the viewers beside them:
@@ -377,6 +411,40 @@ void StoreTest::sendsOldNoticesToPhones()
     QCOMPARE(store.noticesAfter(0, kNoon).size(), 3);
 }
 
+// And the migration to version 16: nothing of before is handled, nor known by its session.
+void StoreTest::remembersWhatWasHandled()
+{
+    for (const QStringList &step : migrations().first(15)) {
+        for (const QString &statement : step)
+            run(statement);
+    }
+    run(u"PRAGMA user_version = 15"_s);
+    run(u"INSERT INTO notices (time, payload) VALUES ('%1', '{\"session\": \"claude:a\"}')"_s.arg(
+        timeToText(kNoon)));
+    Notice notice;
+    notice.time = kNoon;
+    {
+        Store store(file());
+        QVERIFY(!store.isNoticeHandled(1));
+        for (const QString &session : {u"claude:a"_s, u"claude:b"_s, u"claude:a"_s, QString()}) {
+            notice.sessionId = session;
+            store.addNotice(notice);
+        }
+        QCOMPARE(store.handleNoticesOf(u"claude:a"_s), (QList<qint64>{2, 4}));
+        QCOMPARE(store.handleNoticesOf(u"claude:a"_s), QList<qint64>());
+        QCOMPARE(store.handleNoticesOf(QString()), QList<qint64>());
+        QCOMPARE(store.handleNotices({4, 1, 77}), QList<qint64>{1});
+    }
+    const Store store(file());
+    QVERIFY(store.isNoticeHandled(1) && !store.isNoticeHandled(3) && !store.isNoticeHandled(77));
+    QCOMPARE(store.handledNotices(10), (QList<qint64>{1, 2, 4}));
+    QCOMPARE(store.handledNotices(2), (QList<qint64>{2, 4}));
+    // The feed still has them all.
+    QCOMPARE(store.noticesAfter(0, kNoon).size(), 5);
+    QCOMPARE(store.openNoticesAfter(0, kNoon).size(), 2);
+    QCOMPARE(store.phoneNoticesAfter(0, kNoon).size(), 2);
+}
+
 void StoreTest::keepsWhatTheForgesSaid()
 {
     const QString repo = u"github.com/example/shop"_s;
@@ -385,6 +453,8 @@ void StoreTest::keepsWhatTheForgesSaid()
     PullStatus pull;
     pull.number = 12;
     pull.title = u"Fix the login"_s;
+    pull.mergedAt = kNoon - 5min;
+    pull.mergeSeenAt = kNoon - 1min;
     pull.polledAt = kNoon;
     pull.checks = Checks();
     pull.checks->state = u"running"_s;

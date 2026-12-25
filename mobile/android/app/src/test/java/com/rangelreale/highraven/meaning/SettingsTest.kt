@@ -1,5 +1,6 @@
 package com.rangelreale.highraven.meaning
 
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -37,6 +38,44 @@ class SettingsTest {
             ),
             changed.toJson(),
         )
+    }
+
+    /** As the desktop writes it, so that an older version shows them with the others. */
+    @Test
+    fun onlyTheArchivedOnesIsAKeyBesideTheirs() {
+        fun written(stored: String, choice: Choice?): JsonObject {
+            val settings = SessionListSettings.fromJson(json(stored))
+            return (if (choice == null) settings else settings.withArchived(choice)).toJson()
+        }
+        val both = """{"archived": true, "archived_only": true, "size": 3}"""
+        for (choice in Choice.entries) {
+            val json = written(both, choice)
+            assertEquals(JsonPrimitive(choice != Choice.Not), json["archived"])
+            assertEquals(JsonPrimitive(true).takeIf { choice == Choice.Only }, json["archived_only"])
+            assertEquals(JsonPrimitive(3), json["size"])
+            assertEquals(choice, SessionListSettings.fromJson(json).archivedChoice)
+        }
+        assertEquals(JsonPrimitive(true), written(both, null)["archived_only"])
+        assertEquals("alone it says nothing", null, written("""{"archived_only": true}""", null)["archived_only"])
+        assertEquals(Choice.Not, SessionListSettings().archivedChoice)
+    }
+
+    /** A view that was saved before the update shows as it did, and one with the new fields keeps them. */
+    @Test
+    fun attentionInAFilterAndInTheGroups() {
+        val old = SessionListSettings.fromJson(json("""{"filter": {"state": {"exclude": ["ended"]}}, "group": ["status"]}"""))
+        val none = SessionFilter.Field()
+        assertEquals(none to none, old.filter.attention to old.filter.switches)
+        assertEquals(setOf("state"), old.toJson().obj("filter").keys)
+
+        val stored = json("""{"filter": {"attention": {"include": ["", "held"]}, "switches": {"exclude": ["endless"]}}, "group": ["attention", "project"]}""")
+        val settings = SessionListSettings.fromJson(stored)
+        assertEquals(listOf("", "held") to listOf("endless"), settings.filter.attention.include to settings.filter.switches.exclude)
+        assertEquals(listOf(GroupLevel.Attention, GroupLevel.Project), settings.group)
+        val written = settings.withCollapsed("attention=held", true).toJson()
+        assertEquals(stored["filter"] to stored["group"], written["filter"] to written["group"])
+        // What the Android and the desktop app send to the collector for the activity is the same text.
+        assertEquals(stored["filter"].toString(), FeedQuery(settings.filter).parameters["filter"])
     }
 
     /** Folding a group must not take from the view what a newer version put there. */
@@ -87,6 +126,20 @@ class SettingsTest {
         val changed = settings.copy(symbols = SymbolChoice(status = true)).toJson()
         assertFalse("state_as_circle" in changed)
         assertEquals(SymbolChoice(status = true), SessionListSettings.fromJson(changed).symbols)
+    }
+
+    @Test
+    fun aViewNamesItsLayoutOnlyWhenItHasOne() {
+        fun read(stored: String) = SessionListSettings.fromJson(json(stored))
+        assertEquals("" to false, read("{}").let { it.layout to ("layout" in it.toJson()) })
+        val calm = read("""{"layout": "calm"}""")
+        assertEquals("calm" to JsonPrimitive("calm"), calm.layout to calm.copy(tasks = false).toJson()["layout"])
+        assertEquals(JsonPrimitive("full"), calm.copy(layout = "full").toJson()["layout"])
+        assertFalse("layout" in calm.copy(layout = "").toJson())
+        // Of a newer version, until another one is chosen.
+        val newer = read("""{"layout": {"of": 2}}""")
+        assertEquals("" to json("""{"of": 2}"""), newer.layout to newer.toJson()["layout"])
+        assertEquals(JsonPrimitive("calm"), newer.copy(layout = "calm").toJson()["layout"])
     }
 
     @Test

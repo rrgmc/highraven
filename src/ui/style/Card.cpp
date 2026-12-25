@@ -87,7 +87,7 @@ void CardForm::addLine()
         m_column->addWidget(new Hairline(this));
 }
 
-void CardForm::addRow(const QString &name, QWidget *field)
+QLabel *CardForm::addRow(const QString &name, QWidget *field)
 {
     addLine();
     auto *label = new QLabel(name, this);
@@ -104,6 +104,7 @@ void CardForm::addRow(const QString &name, QWidget *field)
     row->addWidget(field, 1, isFixed ? Qt::AlignLeft : Qt::Alignment());
     m_column->addLayout(row);
     m_rows.append(row);
+    return label;
 }
 
 void CardForm::addRow(QWidget *whole)

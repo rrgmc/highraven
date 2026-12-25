@@ -36,17 +36,31 @@ import com.rangelreale.highraven.connection.Address
 import com.rangelreale.highraven.connection.PairingTarget
 import com.rangelreale.highraven.meaning.LinkKind
 import com.rangelreale.highraven.meaning.PairingLink
+import com.rangelreale.highraven.meaning.PillLooks
 import com.rangelreale.highraven.meaning.ReadLink
+import com.rangelreale.highraven.meaning.SessionLayouts
+import com.rangelreale.highraven.meaning.Views
 import com.rangelreale.highraven.meaning.readPairingLink
+import java.time.Instant
 import kotlin.time.Duration.Companion.minutes
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /** What is over the board, if anything. */
-private enum class Over { Nothing, Collectors, Pair, Scan, Network, Session, NoticeQuestion, Notices, Symbols, Updates, Licenses }
+private enum class Over { Nothing, Collectors, Pair, Scan, Network, Session, NoticeQuestion, Notices, AgentNotices, Layouts, Updates, Licenses }
 
 /** Every screen, and the ways between them. */
 @Composable
-fun App(app: HighRaven, link: String?, onLinkTaken: () -> Unit, target: SessionTarget? = null, onTargetTaken: () -> Unit = {}) {
+fun App(
+    app: HighRaven,
+    link: String?,
+    onLinkTaken: () -> Unit,
+    target: SessionTarget? = null,
+    onTargetTaken: () -> Unit = {},
+    isNoticesAsked: Boolean = false,
+    onNoticesTaken: () -> Unit = {},
+) {
     val context = LocalContext.current
     val resources = LocalResources.current
     val activity = LocalActivity.current
@@ -57,17 +71,19 @@ fun App(app: HighRaven, link: String?, onLinkTaken: () -> Unit, target: SessionT
     val pairing by app.pairing.state.collectAsStateWithLifecycle()
 
     val views by app.views.state.collectAsStateWithLifecycle()
-    val symbols by app.settings.symbols.collectAsStateWithLifecycle()
+    val layouts by app.layouts.state.collectAsStateWithLifecycle()
     val details by app.session.state.collectAsStateWithLifecycle()
     val updates by app.updates.state.collectAsStateWithLifecycle()
 
     var over by rememberSaveable { mutableStateOf(Over.Nothing) }
+    /** Where the page of the layouts leads back to: the form of a view opens it too. */
+    var layoutsFrom by rememberSaveable { mutableStateOf(Over.Collectors) }
     val look = rememberLook()
     val types = remember(app) { viewTypesOf(app.board) }
     val behind = rememberSaveableStateHolder()
     var opened by rememberSaveable(stateSaver = TargetSaver) { mutableStateOf<SessionTarget?>(null) }
     val links = remember(context) {
-        LinkOpener(context) { link -> scope.launch { messages.showSnackbar(resources.getString(R.string.cannot_open, link)) } }
+        LinkOpener(context, app.agentNotices) { link -> scope.launch { messages.showSnackbar(resources.getString(R.string.cannot_open, link)) } }
     }
     var offered by rememberSaveable { mutableStateOf<String?>(null) }
     var isCameraRefused by rememberSaveable { mutableStateOf(false) }
@@ -99,14 +115,21 @@ fun App(app: HighRaven, link: String?, onLinkTaken: () -> Unit, target: SessionT
         if (target == null) return@LaunchedEffect
         onTargetTaken()
         app.pairing.close()
-        // Back leads to Now, wherever one was before.
+        // Back leads to the first view, wherever one was before.
         look.reset()
         opened = target
         over = Over.Session
+        app.notices.opened(target)
+    }
+    LaunchedEffect(isNoticesAsked) {
+        if (!isNoticesAsked) return@LaunchedEffect
+        onNoticesTaken()
+        app.pairing.close()
+        over = Over.Notices
     }
     val shownTarget = opened.takeIf { over == Over.Session }
     LaunchedEffect(shownTarget) { if (shownTarget != null) app.session.open(shownTarget) else app.session.close() }
-    // After a while away it opens on Now again.
+    // After a while away it opens on the first view again.
     AfterAWhile {
         if (target == null && (over == Over.Nothing || over == Over.Session)) {
             look.reset()
@@ -138,16 +161,18 @@ fun App(app: HighRaven, link: String?, onLinkTaken: () -> Unit, target: SessionT
         }
     }
 
-    // Back from the board: the search first, then to the place where the app opens.
-    BackHandler(enabled = over == Over.Nothing && (look.isSearching || look.place != Place.Now)) {
-        if (look.isSearching) look.search = null else look.place = Place.Now
+    // Back from the board: the search first, then to the view where the app opens.
+    val isElsewhere = look.view != null && look.view != views?.views?.firstOrNull()?.id
+    BackHandler(enabled = over == Over.Nothing && (look.isSearching || isElsewhere)) {
+        if (look.isSearching) look.search = null else look.showFirst()
     }
     // While the token is stored there is nothing to go back to.
     BackHandler(enabled = over != Over.Nothing) {
         when (over) {
             Over.Pair -> actions.close()
             Over.Scan -> over = Over.Pair
-            Over.Notices, Over.Symbols, Over.Updates, Over.Licenses -> over = Over.Collectors
+            Over.Notices, Over.AgentNotices, Over.Updates, Over.Licenses -> over = Over.Collectors
+            Over.Layouts -> over = layoutsFrom
             else -> over = Over.Nothing
         }
     }
@@ -160,23 +185,37 @@ fun App(app: HighRaven, link: String?, onLinkTaken: () -> Unit, target: SessionT
             openCamera()
         },
         onAllow = { over = Over.Network },
+        onPause = { pauses ->
+            scope.launch {
+                val isStored = withContext(Dispatchers.IO) { app.pause.set(if (pauses) Instant.now() else null) }
+                if (!isStored) messages.showSnackbar(resources.getString(R.string.pause_not_kept))
+            }
+        },
         onOpen = {
-            opened = SessionTarget(it.id, board.collector?.fingerprint?.text)
+            val session = SessionTarget(it.id, board.collector?.fingerprint?.text)
+            opened = session
             over = Over.Session
+            app.notices.opened(session)
         },
         onViews = { how ->
             scope.launch { if (!app.views.change(how)) messages.showSnackbar(resources.getString(R.string.view_not_kept)) }
         },
     )
 
+    fun openLayouts(from: Over) {
+        layoutsFrom = from
+        over = Over.Layouts
+    }
+    val shownLayouts = remember(layouts) { ShownLayouts(layouts ?: SessionLayouts()) { openLayouts(Over.Nothing) } }
+
     ChangeMessages(board, app.marks, messages)
 
     when (over) {
-        // Each place is where it was when one comes back to it. By name, as the hash of an enum is
+        // The board is where it was when one comes back to it. By name, as the hash of an enum is
         // another one in each process, and what was saved would not be found again.
         Over.Nothing -> behind.SaveableStateProvider(Over.Nothing.name) {
-            CompositionLocalProvider(LocalLinks provides links, LocalSymbolLook provides symbols) {
-                WithSessionMenu(board, app.marks, setLook = app.board::setLook) { Shell(board, shellActions, messages, views, look, types) }
+            CompositionLocalProvider(LocalLinks provides links, LocalLayouts provides shownLayouts) {
+                WithSessionMenu(board, app.marks, setLook = app.board::setLook) { Shell(board, shellActions, messages, views.takeIf { layouts != null }, look, types) }
             }
         }
         Over.Session -> opened?.let { session ->
@@ -222,7 +261,8 @@ fun App(app: HighRaven, link: String?, onLinkTaken: () -> Unit, target: SessionT
             messages = messages,
         ) {
             NoticesLine(app.notices) { over = Over.Notices }
-            MoreLine(stringResource(R.string.symbols), stringResource(R.string.symbols_about)) { over = Over.Symbols }
+            AgentNoticesLine(app.agentNotices) { over = Over.AgentNotices }
+            MoreLine(stringResource(R.string.layouts), stringResource(R.string.layouts_about)) { openLayouts(Over.Collectors) }
             UpdatesLine(updates) { over = Over.Updates }
             MoreLine(stringResource(R.string.licenses), stringResource(R.string.licenses_about)) { over = Over.Licenses }
         }
@@ -231,14 +271,19 @@ fun App(app: HighRaven, link: String?, onLinkTaken: () -> Unit, target: SessionT
             if (isRefused) scope.launch { messages.showSnackbar(resources.getString(R.string.notices_later)) }
         }
         Over.Notices -> NoticesPage(app.notices, onBack = { over = Over.Collectors })
-        Over.Symbols -> SymbolsPage(
-            symbols,
-            onChange = { how ->
-                scope.launch { if (!app.settings.changeSymbols(how)) messages.showSnackbar(resources.getString(R.string.symbols_not_kept)) }
-            },
-            onBack = { over = Over.Collectors },
-            messages = messages,
-        )
+        Over.AgentNotices -> AgentNoticesPage(app.agentNotices, onBack = { over = Over.Collectors })
+        // The preview has the looks of the pills that were chosen for the collector that shows.
+        Over.Layouts -> CompositionLocalProvider(LocalPillLooks provides (board.data.looks ?: PillLooks())) {
+            LayoutsScreen(
+                shownLayouts.all,
+                views ?: Views(),
+                onChange = { how ->
+                    scope.launch { if (!app.layouts.change(how)) messages.showSnackbar(resources.getString(R.string.layouts_not_kept)) }
+                },
+                onBack = { over = layoutsFrom },
+                messages = messages,
+            )
+        }
         Over.Updates -> UpdatesPage(
             updates,
             onChange = app.updates::setOn,

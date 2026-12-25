@@ -44,42 +44,69 @@ import androidx.compose.ui.unit.sp
 import com.rangelreale.highraven.R
 import com.rangelreale.highraven.meaning.Checks
 import com.rangelreale.highraven.meaning.GroupLevel
+import com.rangelreale.highraven.meaning.ListLook
+import com.rangelreale.highraven.meaning.PullProblem
 import com.rangelreale.highraven.meaning.PullStatus
+import com.rangelreale.highraven.meaning.RepoBrief
+import com.rangelreale.highraven.meaning.RepoLine
+import com.rangelreale.highraven.meaning.RepoStatus
+import com.rangelreale.highraven.meaning.RowGround
 import com.rangelreale.highraven.meaning.Session
-import com.rangelreale.highraven.meaning.SessionListSettings
+import com.rangelreale.highraven.meaning.SessionAttention
+import com.rangelreale.highraven.meaning.SessionLook
 import com.rangelreale.highraven.meaning.SessionState
 import com.rangelreale.highraven.meaning.ShownProgress
 import com.rangelreale.highraven.meaning.StatusKind
 import com.rangelreale.highraven.meaning.Texts
 import com.rangelreale.highraven.meaning.Tokens
+import com.rangelreale.highraven.meaning.branches
 import com.rangelreale.highraven.meaning.current
 import com.rangelreale.highraven.meaning.hasFailingChecks
+import com.rangelreale.highraven.meaning.isApart
+import com.rangelreale.highraven.meaning.isLeftOut
+import com.rangelreale.highraven.meaning.problem
 import com.rangelreale.highraven.meaning.repoBrief
 import com.rangelreale.highraven.meaning.secondsLeft
 import com.rangelreale.highraven.meaning.shownProgress
 import java.time.Instant
 
-/** A session in a view: what the desktop's row has, in lines of their own (docs/mobile.md, "A session's row"). */
+/**
+ * A session in a view: what the desktop's row has, in lines of their own (docs/mobile.md, "A session's row").
+ * [list] says which parts it has. No look hides the title, a question, a failure, the badges that ask for a
+ * look, or the edge.
+ */
 @Composable
-internal fun SessionRow(session: Session, settings: SessionListSettings, now: Instant, onOpen: () -> Unit, modifier: Modifier = Modifier) {
-    val isFaded = session.isStale || session.state == SessionState.Ended
+internal fun SessionRow(
+    session: Session,
+    list: ListLook,
+    now: Instant,
+    /** Null for one that only shows, as in the preview of a layout. */
+    onOpen: (() -> Unit)?,
+    modifier: Modifier = Modifier,
+    ground: RowGround? = null,
+    /** How much of the highlight of the last active one shows, from 0 to 1. */
+    highlight: () -> Float = { 1f },
+) {
+    val isFaded = session.attention?.dimmed == true || session.isStale || session.state == SessionState.Ended
     val quiet = MaterialTheme.colorScheme.onSurfaceVariant
-    val look = settings.symbols.over(LocalSymbolLook.current)
+    val look = list.look
     RowLines(
         modifier
             .fillMaxWidth()
-            .clicks(sessionClicks(session, onOpen))
+            .ground(ground, highlight)
+            .then(if (onOpen == null) Modifier.semantics(mergeDescendants = true) {} else Modifier.clicks(sessionClicks(session, onOpen)))
             .edge(edgeOf(session))
-            .padding(horizontal = 16.dp, vertical = 10.dp),
+            .padding(horizontal = 16.dp, vertical = look.spacing.padding),
         badges = {
             BadgeLine {
                 StatusBadge(session, look)
                 session.statusAfterWork?.let { AfterWorkBadge(it, look) }
                 AttentionBadges(session)
-                if (settings.tasks) UnfinishedBadge(session)
+                AttentionMarks(session, look, now)
+                CountBadge(session, look.progress, now)
             }
         },
-        age = { if (settings.times) Age(session.lastEventAt, now) },
+        age = { if (look.lastActivity) Age(session.lastEventAt, now) },
         text = {
             Text(
                 titleOf(session),
@@ -88,19 +115,28 @@ internal fun SessionRow(session: Session, settings: SessionListSettings, now: In
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
-            Doing(session, settings, now)
+            Doing(session, look, now)
         },
-        place = { Place(session, settings) },
+        place = { Place(session, list) },
         rest = {
-            RepoBriefLine(session, settings, now)
+            BranchLines(session, look, now)
             ChangeUnderWay(session)
         },
     )
 }
 
+/** Above and below a row. */
+private val SessionLook.Spacing.padding: Dp
+    get() = when (this) {
+        SessionLook.Spacing.Tight -> 10.dp
+        SessionLook.Spacing.Medium -> 14.dp
+        SessionLook.Spacing.Wide -> 18.dp
+    }
+
 /**
  * The lines of a row. [place] is at the end of the first one, before the [age], where all of it fits
- * there beside the [badges], and else has a line of its own below the [text]. TalkBack reads them in
+ * there beside the [badges], and else has a line of its own below the [text]. Without badges it is at
+ * the beginning of the first line, and without an age too there is no such line. TalkBack reads them in
  * the same order either way.
  */
 @Composable
@@ -123,7 +159,8 @@ private fun RowLines(
         val wanted = badgesPart.first().maxIntrinsicWidth(Constraints.Infinity)
         val placeWanted = placePart.firstOrNull()?.maxIntrinsicWidth(Constraints.Infinity) ?: 0
         val placeBox = placePart.firstOrNull()?.measure(loose)
-        val isBeside = placeBox != null && wanted + gap + placeWanted + forAge <= width
+        val forBadges = if (wanted > 0) wanted + gap else 0
+        val isBeside = placeBox != null && forBadges + forAge > 0 && forBadges + placeWanted + forAge <= width
         val forPlace = if (isBeside) placeWanted + gap else 0
         val badgesBox = badgesPart.first().measure(Constraints(maxWidth = (width - forAge - forPlace).coerceAtLeast(0)))
         val first = listOfNotNull(badgesBox, ageBox, placeBox.takeIf { isBeside })
@@ -132,29 +169,37 @@ private fun RowLines(
         val below = listOfNotNull(textPart.first().measure(loose), placeBox.takeUnless { isBeside }, restPart.first().measure(loose))
             .filter { it.height > 0 }
         val between = 4.dp.roundToPx()
-        layout(width, firstHeight + below.sumOf { it.height + between }) {
+        // Nor is there one above the first.
+        val total = firstHeight + below.sumOf { it.height + between }
+        layout(width, if (firstHeight == 0 && below.isNotEmpty()) total - between else total) {
             fun Placeable.placeFirst(x: Int) = placeRelative(x, (firstHeight - height) / 2)
             badgesBox.placeFirst(0)
             ageBox?.let { it.placeFirst(width - it.width) }
-            if (isBeside) placeBox?.let { it.placeFirst(width - forAge - it.width) }
-            var y = firstHeight
+            if (isBeside) placeBox?.let { it.placeFirst(if (forBadges > 0) width - forAge - it.width else 0) }
+            var y = if (firstHeight > 0) firstHeight + between else 0
             for (box in below) {
-                box.placeRelative(0, y + between)
-                y += between + box.height
+                box.placeRelative(0, y)
+                y += box.height + between
             }
         }
     }
 }
 
-/** A colour at the row's beginning, for what the badges say too. */
+/**
+ * A colour at the row's beginning, for what the badges say too. Not for what does not count as mine to
+ * do, nor for the pull requests of one that is out of my way.
+ */
 @Composable
 private fun edgeOf(session: Session): Color? = when {
-    session.state == SessionState.Error || session.status.kind == StatusKind.PullBlocked -> Tone.Bad.shades.mark
-    // Not while a failed check waits beside the work: the session may fix it.
-    session.forge.hasFailingChecks && session.statusAfterWork?.kind != StatusKind.PullBlocked -> Tone.Bad.shades.mark
-    session.state == SessionState.NeedsInput -> Tone.Attention.shades.mark
+    session.state == SessionState.Error && !session.isLeftOut || session.isBlocked && !session.isApart -> Tone.Bad.shades.mark
+    session.state == SessionState.NeedsInput && !session.isLeftOut -> Tone.Attention.shades.mark
     else -> null
 }
+
+private val Session.isBlocked: Boolean
+    // Not while a failed check waits beside the work: the session may fix it.
+    get() = status.kind == StatusKind.PullBlocked ||
+        forge.hasFailingChecks && statusAfterWork?.kind != StatusKind.PullBlocked
 
 private fun Modifier.edge(colour: Color?): Modifier = if (colour == null) this else drawBehind {
     val width = 4.dp.toPx()
@@ -190,18 +235,28 @@ private fun IconLine(@DrawableRes icon: Int, tint: Color, firstLine: Dp, content
     }
 
 /**
- * The question, else how far it is and what it works on, else the summary. What it reported leaves
- * the summary there, below it.
+ * Why it failed or the question, else how far it is and what it works on, else the summary. What it
+ * reported leaves the summary there, below it. No look hides the first two. My note is below any of
+ * them, in place of the summary: it says more than what the agent wrote.
  */
 @Composable
-private fun Doing(session: Session, settings: SessionListSettings, now: Instant) {
-    val question = session.needs?.takeIf { it.message.isNotEmpty() || it.isPlan }?.let { askText(session) }.orEmpty()
+private fun Doing(session: Session, look: SessionLook, now: Instant) {
+    val attention = session.attention?.takeIf { look.summary && it.note.isNotEmpty() }
+    AgentsLine(session, look, now, hasSummary = attention == null && look.summary && session.summary.isNotEmpty())
+    if (attention != null) NoteLine(attention, now)
+}
+
+@Composable
+private fun AgentsLine(session: Session, look: SessionLook, now: Instant, hasSummary: Boolean) {
+    val failure = failureText(session, now)
+    if (failure.isNotEmpty()) return FailureLine(failure, session.isLeftOut)
+    val question = session.needs?.takeIf { it.message.isNotEmpty() || it.isPlan }?.let { askText(session, now) }.orEmpty()
     val quiet = MaterialTheme.colorScheme.onSurfaceVariant
-    val progress = if (settings.tasks) session.shownProgress else null
-    val hasSummary = settings.summaries && session.summary.isNotEmpty()
-    val waits = question.isNotEmpty() && session.state == SessionState.NeedsInput
+    val progress = if (look.progress == SessionLook.Progress.Bar) session.shownProgress(now) else null
+    val asks = question.isNotEmpty() && (session.state == SessionState.NeedsInput || session.asksMeanwhile)
+    val waits = asks && session.state == SessionState.NeedsInput && !session.isLeftOut
     val (icon, text) = when {
-        waits || question.isNotEmpty() && session.asksMeanwhile -> R.drawable.ic_question to question
+        asks -> R.drawable.ic_question to question
         progress != null -> {
             ProgressLine(progress, now)
             if (!progress.isReport || !hasSummary) return
@@ -212,12 +267,41 @@ private fun Doing(session: Session, settings: SessionListSettings, now: Instant)
     }
     val style = MaterialTheme.typography.bodyMedium
     val height = with(LocalDensity.current) { style.lineHeight.toDp() }
-    // A question that can wait does not stand out.
+    // A question that can wait, or that does not count, does not stand out.
     IconLine(icon, if (waits) Tone.Attention.shades.mark else quiet, height) {
         Text(
             text,
             Modifier.weight(1f),
             color = if (waits) MaterialTheme.colorScheme.onSurface else quiet,
+            style = style,
+            // Most questions can be read whole without opening the session.
+            maxLines = if (waits) 4 else 2,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+@Composable
+private fun FailureLine(text: String, isQuiet: Boolean) {
+    val colour = if (isQuiet) MaterialTheme.colorScheme.onSurfaceVariant else Tone.Bad.shades.mark
+    val style = MaterialTheme.typography.bodyMedium
+    IconLine(R.drawable.ic_failure, colour, with(LocalDensity.current) { style.lineHeight.toDp() }) {
+        Text(text, Modifier.weight(1f), color = colour, style = style, maxLines = 2, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+/** What I noted, and how long the session has had its level. */
+@Composable
+private fun NoteLine(attention: SessionAttention, now: Instant) {
+    val quiet = MaterialTheme.colorScheme.onSurfaceVariant
+    val style = MaterialTheme.typography.bodyMedium
+    val spoken = stringResource(R.string.attention_note_spoken, attention.note)
+    IconLine(R.drawable.ic_note, quiet, with(LocalDensity.current) { style.lineHeight.toDp() }) {
+        Text(
+            listOf(attention.note, Texts.age(attention.since, now)).filter { it.isNotEmpty() }.joinToString(" · "),
+            // The level before it says how long.
+            Modifier.weight(1f).semantics { contentDescription = spoken },
+            color = quiet,
             style = style,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
@@ -264,39 +348,50 @@ internal fun ProgressBar(percent: Int, isOld: Boolean, modifier: Modifier = Modi
 internal fun percentText(percent: Int, isGuess: Boolean): String =
     stringResource(if (isGuess) R.string.percent_guess else R.string.percent, percent)
 
-/** "2/4 Share the database · 3 min", without what is not known. */
+/** "~30 min left". */
+@Composable
+internal fun leftText(seconds: Long?): String? = seconds?.let { stringResource(R.string.checks_left, Texts.checksLeft(it)) }
+
+/** "2/4 Share the database · 3 min", or "2/4 · ~30 min left · Share the database · 3 min", without what is not known. */
 @Composable
 internal fun progressText(progress: ShownProgress, now: Instant): String {
     val count = if (progress.total > 0) "${progress.done}/${progress.total}" else ""
-    val text = listOf(count, progress.step).filter { it.isNotEmpty() }.joinToString(" ")
+    val left = leftText(progress.secondsLeft)
+    val text = listOf(count, left.orEmpty(), progress.step).filter { it.isNotEmpty() }.joinToString(if (left == null) " " else " · ")
     if (progress.isOld && !progress.isReport) return stringResource(R.string.step_out_of_date, text)
     return listOf(text, Texts.age(progress.since, now)).filter { it.isNotEmpty() }.joinToString(" · ")
 }
 
 /** Where it is, but for what its groups say already, and how full its context is. */
 @Composable
-private fun Place(session: Session, settings: SessionListSettings) {
-    fun unless(level: GroupLevel, field: Field, text: String) = (field to text).takeIf { text.isNotEmpty() && level !in settings.group }
-    val fields = listOfNotNull(
-        unless(GroupLevel.Project, Field.Project, session.project),
-        unless(GroupLevel.Account, Field.Account, session.account),
-        unless(GroupLevel.Machine, Field.Machine, session.machine),
-    )
-    val category = session.category.takeIf { it.id != 0L && GroupLevel.Category !in settings.group }
-    val tokens = session.tokens?.takeIf { settings.context && it.context > 0 }
-    if (fields.isEmpty() && category == null && tokens == null) return
+private fun Place(session: Session, list: ListLook) {
+    val pills = list.pillsOf(session)
+    val category = session.category.takeIf { it.id != 0L && GroupLevel.Category !in list.group }
+    val tokens = session.tokens?.takeIf { it.context > 0 && list.look.shows(it) }
+    if (pills.isEmpty() && category == null && tokens == null) return
     BadgeLine {
-        fields.forEach { (field, text) -> FieldPill(field, text) }
+        for (pill in pills) Field.of(pill.level)?.let { FieldPill(it, pill.value, isIcon = pill.isIcon) }
         if (category != null) CategoryMark(category.name, category.colour)
         if (tokens != null) ContextSize(tokens)
     }
 }
 
+private fun SessionLook.shows(tokens: Tokens): Boolean = when (context) {
+    SessionLook.Context.Number -> true
+    SessionLook.Context.From80 -> toneOf(tokens) != Tone.Neutral
+    SessionLook.Context.Hidden -> false
+}
+
 @Composable
-internal fun SmallText(text: String, modifier: Modifier = Modifier, maxLines: Int = 1) = Text(
+internal fun SmallText(
+    text: String,
+    modifier: Modifier = Modifier,
+    maxLines: Int = 1,
+    colour: Color = MaterialTheme.colorScheme.onSurfaceVariant,
+) = Text(
     text,
     modifier,
-    color = MaterialTheme.colorScheme.onSurfaceVariant,
+    color = colour,
     style = MaterialTheme.typography.bodySmall,
     maxLines = maxLines,
     overflow = TextOverflow.Ellipsis,
@@ -326,30 +421,104 @@ private fun ContextSize(tokens: Tokens) {
     }
 }
 
+/** A line for each branch, or one for all of them. */
+@Composable
+private fun BranchLines(session: Session, look: SessionLook, now: Instant) {
+    session.repoBrief(look, now)?.let { BriefLine(it, look, now) }
+    val branches = session.branches(look, now) ?: return
+    branches.lines.forEachIndexed { at, line ->
+        BranchIconLine {
+            BranchName(line)
+            for (pull in line.pulls) PullWithChecks(pull, look, now)
+            line.status?.let { Forge(it, look, now) }
+            if (at == branches.lines.lastIndex && branches.more > 0) MoreBranches(branches.more, branches.problems)
+        }
+    }
+}
+
+/** "+5 more", or in red "+5 more, 1 with a problem". */
+@Composable
+private fun MoreBranches(more: Int, problems: Int) {
+    val quiet = MaterialTheme.colorScheme.onSurfaceVariant
+    val hasProblem = problems > 0
+    val spoken =
+        if (hasProblem) stringResource(R.string.branches_more_problems_spoken, more, problems) else stringResource(R.string.branches_more_spoken, more)
+    SmallText(
+        if (hasProblem) stringResource(R.string.branches_more_problems, more, problems) else stringResource(R.string.branches_more, more),
+        Modifier.semantics { contentDescription = spoken },
+        colour = if (hasProblem) Tone.Bad.shades.mark else quiet,
+    )
+}
+
+/** As high as a badge, which has 2 dp above and below its text. */
+@Composable
+private fun badgeHeight(): Dp = with(LocalDensity.current) { MaterialTheme.typography.labelMedium.lineHeight.toDp() } + 4.dp
+
+@Composable
+private fun BranchIconLine(content: @Composable () -> Unit) =
+    IconLine(R.drawable.ic_branch, MaterialTheme.colorScheme.onSurfaceVariant, badgeHeight()) {
+        BadgeLine(Modifier.weight(1f), content)
+    }
+
+/** "shop · search" */
+@Composable
+private fun BranchName(line: RepoLine) = SmallText(
+    listOf(line.name, line.branch).filter { it.isNotEmpty() }.joinToString(" · "),
+    Modifier.heightIn(min = badgeHeight()).wrapContentHeight(),
+)
+
+/** What hinders it is in its badge, as it is why its line comes first. */
+@Composable
+private fun PullWithChecks(pull: PullStatus, look: SessionLook, now: Instant) {
+    val checks = pull.checks?.takeIf { pull.isOpen && look.shows(it) }
+    // The checks beside it say themselves that one failed.
+    val problem = pull.problem?.takeUnless { it == PullProblem.ChecksFailed && checks != null }
+    if (problem == null) {
+        PullBadge(pull)
+    } else {
+        val word = when (problem) {
+            PullProblem.Conflict -> R.string.pull_conflict
+            PullProblem.ChangesRequested -> R.string.review_changes
+            PullProblem.ChecksFailed -> R.string.pull_checks_failing
+        }
+        Badge("#${pull.number} ${stringResource(word)}", toneOf(problem))
+    }
+    if (checks != null) ChecksBrief(checks, pull.polledAt, now)
+}
+
+/** The tags and the commit of a branch. */
+@Composable
+private fun Forge(status: RepoStatus, look: SessionLook, now: Instant) {
+    for (tag in status.tags) {
+        Badge(tag.name, toneOf(tag))
+        tag.checks?.takeIf { look.shows(it) }?.let { ChecksBrief(it, tag.polledAt, now) }
+    }
+    status.commit?.let { commit -> commit.checks?.takeIf { look.shows(it) }?.let { ChecksBrief(it, commit.polledAt, now) } }
+}
+
 /** "shop · search  #12 open  3 passed  +2", or only one half of it. */
 @Composable
-private fun RepoBriefLine(session: Session, settings: SessionListSettings, now: Instant) {
-    val brief = session.repoBrief(settings.repositories, settings.pulls, now) ?: return
-    // As high as a badge, which has 2 dp above and below its text.
-    val height = with(LocalDensity.current) { MaterialTheme.typography.labelMedium.lineHeight.toDp() } + 4.dp
-    IconLine(R.drawable.ic_branch, MaterialTheme.colorScheme.onSurfaceVariant, height) {
-        BadgeLine(Modifier.weight(1f)) {
-            if (settings.repositories) {
-                val name = listOf(brief.line.name, brief.line.branch).filter { it.isNotEmpty() }.joinToString(" · ")
-                SmallText(name, Modifier.heightIn(min = height).wrapContentHeight())
-            }
-            if (!settings.pulls) return@BadgeLine
-            val pull = brief.pull
-            if (pull != null) {
+private fun BriefLine(brief: RepoBrief, look: SessionLook, now: Instant) {
+    val hasName = look.repositories == SessionLook.Repositories.OneLine
+    val pull = brief.pull
+    val status = brief.line.status
+    // Without its name, a branch can have nothing left to show.
+    if (!hasName && pull == null && brief.others == 0 && status?.tags.isNullOrEmpty() && !look.shows(status?.commit?.checks)) return
+    BranchIconLine {
+        if (hasName) BranchName(brief.line)
+        when (look.pulls) {
+            SessionLook.Pulls.Hidden -> return@BranchIconLine
+            SessionLook.Pulls.Problems -> if (pull != null) PullWithChecks(pull, look, now) else status?.let { Forge(it, look, now) }
+            SessionLook.Pulls.All -> if (pull != null) {
                 PullBadge(pull)
-                if (pull.isOpen) pull.checks?.let { ChecksBrief(it, pull.polledAt, now) }
+                pull.checks?.takeIf { pull.isOpen && look.shows(it) }?.let { ChecksBrief(it, pull.polledAt, now) }
             } else {
-                brief.line.status?.commit?.let { commit -> commit.checks?.let { ChecksBrief(it, commit.polledAt, now) } }
+                status?.commit?.let { commit -> commit.checks?.takeIf { look.shows(it) }?.let { ChecksBrief(it, commit.polledAt, now) } }
             }
-            if (brief.others > 0) {
-                val spoken = pluralStringResource(R.plurals.pull_others_spoken, brief.others, brief.others)
-                SmallText(stringResource(R.string.pull_others, brief.others), Modifier.semantics { contentDescription = spoken })
-            }
+        }
+        if (brief.others > 0) {
+            val spoken = pluralStringResource(R.plurals.pull_others_spoken, brief.others, brief.others)
+            SmallText(stringResource(R.string.pull_others, brief.others), Modifier.semantics { contentDescription = spoken })
         }
     }
 }

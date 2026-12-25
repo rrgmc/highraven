@@ -1,0 +1,1 @@
+- manual: Ongoing with a real session, from the desktop once it has the switch: merge a pull request on GitHub, see "Merged", prompt the session, and see "Idle" after the turn.

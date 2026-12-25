@@ -71,7 +71,7 @@ class PillPageTest {
         CompositionLocalProvider(LocalClock provides { SampleBoard.now }) {
             HighRavenTheme {
                 WithSessionMenu(state, marks, setLook = board::setLook) {
-                    Shell(state, ShellActions(), remember { SnackbarHostState() }, Views(listOf(ViewList.firstView("By project"))), remember { Look(Place.Now) })
+                    Shell(state, ShellActions(), remember { SnackbarHostState() }, Views(listOf(ViewList.byProjectView("By project"))), remember { Look() })
                 }
             }
         }
@@ -112,10 +112,25 @@ class PillPageTest {
         compose.onNode(hasSetTextAction()).performTextInput(" and much more than there is room for")
         compose.onNodeWithText("Save").performClick()
         assertEquals(listOf(ChosenLook("machine", "laptop", PillLook("lucide:laptop", Shows.Text, "Lap"))), asked)
-        // Back on Now, where the pill has it, and TalkBack still says the name.
+        // Back on the view, where the pill has it, and TalkBack still says the name.
         text("Add a search field").assertIsDisplayed()
         text("Lap").assertIsDisplayed()
         compose.onNodeWithContentDescription("Machine: laptop", useUnmergedTree = true).assertIsDisplayed()
+    }
+
+    /** A layout can show the agent, so its pill can be customized too. */
+    @Test
+    fun theAgentHasALookToo() {
+        having(PillLooks())
+        answer(LookAnswer.Done)
+        show()
+        press("Add a search field")
+        inMenu("Customize pills…").performClick()
+        inMenu("Agent: Claude").performClick()
+        choose("Short text")
+        compose.onNode(hasSetTextAction()).performScrollTo().performTextInput("Cl")
+        compose.onNodeWithText("Save").performClick()
+        assertEquals(listOf(ChosenLook("agent", "claude", PillLook(shows = Shows.Text, text = "Cl"))), asked)
     }
 
     @Test

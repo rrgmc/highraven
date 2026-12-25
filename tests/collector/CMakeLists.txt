@@ -19,9 +19,27 @@ highraven_add_test(tst_store
 highraven_add_test(tst_board
     SOURCES tst_board.cpp Events.h FakeForges.h TestBoard.h
     LIBRARIES highraven_collector_core)
+highraven_add_test(tst_accountusage
+    SOURCES tst_accountusage.cpp Events.h TestBoard.h
+    LIBRARIES highraven_collector_core)
 highraven_add_test(tst_marks
     SOURCES tst_marks.cpp Events.h TestBoard.h
     LIBRARIES highraven_collector_core)
+highraven_add_test(tst_aside
+    SOURCES tst_aside.cpp Events.h TestBoard.h
+    LIBRARIES highraven_collector_core)
+highraven_add_test(tst_attention
+    SOURCES tst_attention.cpp Events.h ForgeRig.h TestBoard.h
+    LIBRARIES highraven_collector_core highraven_fake_forges)
+highraven_add_test(tst_attentionmarks
+    SOURCES tst_attentionmarks.cpp Events.h TestBoard.h
+    LIBRARIES highraven_collector_core)
+highraven_add_test(tst_priority
+    SOURCES tst_priority.cpp Events.h TestBoard.h
+    LIBRARIES highraven_collector_core)
+highraven_add_test(tst_ongoing
+    SOURCES tst_ongoing.cpp Events.h ForgeRig.h TestBoard.h
+    LIBRARIES highraven_collector_core highraven_fake_forges)
 highraven_add_test(tst_notices
     SOURCES tst_notices.cpp Events.h TestBoard.h
     LIBRARIES highraven_collector_core)

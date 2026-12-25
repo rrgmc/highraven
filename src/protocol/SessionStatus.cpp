@@ -25,6 +25,7 @@ constexpr NameOf<Kind> kKinds[] = {
     {Kind::ReadyToMerge, "ready_to_merge"_L1},
     {Kind::YourTurn, "your_turn"_L1},
     {Kind::NotLanded, "not_landed"_L1},
+    {Kind::SetAside, "set_aside"_L1},
     {Kind::Merged, "merged"_L1},
     {Kind::Waiting, "waiting"_L1},
     {Kind::Working, "working"_L1},
@@ -274,6 +275,8 @@ SessionStatus statusOf(const Session &session)
 
 bool dependsOnMe(const Session &session)
 {
+    if (session.isSetAside() || (session.attention && !session.attention->counts))
+        return false;
     if (session.stuck && session.state != SessionState::Ended)
         return true;
     return session.status.kind == Kind::NeedsYou;

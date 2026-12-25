@@ -9,7 +9,8 @@ extension SampleBoard {
         data: BoardData(
             sessions: Session.list(from: read(busySessions)).map(withTotals),
             categories: Categories(json: read(busyCategories)),
-            looks: PillLooks(json: read(busyLooks))),
+            looks: PillLooks(json: read(busyLooks)),
+            attention: AttentionChoices(json: read(busyAttention))),
         dataAt: now, isLoaded: true)
 
     /// As the days of `history` have some, all have.
@@ -55,12 +56,28 @@ extension SampleBoard {
                    {"field": "project", "value": "example/docs", "icon": "lucide:book-open"}]}
         """
 
+    /// As a collector sends them.
+    private nonisolated static let busyAttention = """
+        {"levels": [
+          {"id": "priority", "name": "Priority", "icon": "lucide:bell-ring",
+           "about": "Always notifies, until it has told you that the turn finished."},
+          {"id": "normal", "name": "Normal", "icon": "lucide:bell", "default": true,
+           "about": "Notifies and counts as your settings say."},
+          {"id": "on_hold", "name": "On Hold", "icon": "lucide:circle-pause",
+           "about": "Only new questions, errors and good news, until your next prompt."},
+          {"id": "muted", "name": "Muted", "icon": "lucide:bell-off",
+           "about": "Notifies nothing and never counts, until your next prompt."}],
+         "switches": [
+          {"id": "ongoing", "name": "Ongoing", "icon": "lucide:infinity",
+           "about": "Stays on the board, and a merge does not finish it."}]}
+        """
+
     private nonisolated static let busySessions = """
         {"sessions": [
           {"id": "claude:search", "agent": "claude", "agent_version": "2.1.300", "machine": "laptop",
            "account": "me@example.com", "project": "example/shop", "cwd": "/home/me/projects/shop",
            "title": "Add a search field to the order list", "state": "needs_input",
-           "state_since": "2026-12-01T11:52:00Z",
+           "state_since": "2026-12-01T11:52:00Z", "wait": "e1",
            "status": {"kind": "needs_you"},
            "status_after_work": {"kind": "pr_blocked", "reason": "checks_failed",
              "pull": "https://github.com/example/shop/pull/42"},
@@ -118,6 +135,7 @@ extension SampleBoard {
                 "checks": {"state": "success", "total": 9, "passed": 9}}]}]},
           {"id": "claude:tests", "agent": "claude", "machine": "desk", "project": "example/shop",
            "title": "Speed up the tests", "state": "working", "state_since": "2026-12-01T11:48:00Z",
+           "attention": {"level": "priority", "since": "2026-12-01T11:45:00Z", "counts": false, "dimmed": false},
            "status": {"kind": "working"}, "last_event_at": "2026-12-01T11:59:30Z",
            "tokens": {"context": 38000, "window": 200000},
            "tasks": [{"text": "Measure", "status": "completed"},
@@ -142,7 +160,7 @@ extension SampleBoard {
            "last_event_at": "2026-12-01T11:58:00Z",
            "summary": "Three agents read a third of the pages each.", "summary_at": "2026-12-01T11:44:00Z",
            "last_prompt_at": "2026-12-01T11:30:00Z",
-           "progress": {"percent": 65, "guess": true, "done": 13, "total": 20,
+           "progress": {"percent": 65, "guess": true, "done": 13, "total": 20, "eta_seconds": 2400, "every_seconds": 900,
              "goal": "Every link of the guide leads somewhere", "now": "The pages about maps",
              "next": "Mend the links that are left",
              "steps": [{"text": "List the pages", "status": "completed"},
@@ -166,15 +184,19 @@ extension SampleBoard {
            "last_event_at": "2026-12-01T10:58:00Z", "open": {"web": "https://claude.ai/code/session_map"}},
           {"id": "claude:colours", "agent": "claude", "machine": "studio", "project": "example/map",
            "title": "Colours that people with colour blindness can tell apart", "state": "idle",
+           "attention": {"level": "muted", "since": "2026-11-30T16:30:00Z", "counts": false, "dimmed": true},
            "state_since": "2026-11-30T16:20:00Z", "status": {"kind": "idle"}, "stale": true,
            "last_event_at": "2026-11-30T16:20:00Z", "summary": "Two sets of colours to choose from.",
            "summary_at": "2026-11-30T16:20:00Z",
            "tasks": [{"text": "Collect", "status": "completed"}, {"text": "Choose", "status": "pending"}]},
           {"id": "claude:export", "agent": "claude", "machine": "studio", "project": "example/map",
            "title": "Export a map as a picture", "state": "error", "state_since": "2026-12-01T11:36:00Z",
+           "failure": {"reason": "limit", "limit": "five_hours", "until": "2026-12-01T13:30:00Z"},
            "status": {"kind": "needs_you"}, "last_event_at": "2026-12-01T11:36:00Z"},
           {"id": "claude:draft", "agent": "claude", "machine": "desk", "project": "example/map",
            "title": "Read maps of the old format", "state": "ready", "state_since": "2026-12-01T08:45:00Z",
+           "attention": {"level": "on_hold", "note": "waits for the design team", "since": "2026-11-19T10:00:00Z",
+             "counts": false, "dimmed": false}, "switches": ["ongoing"],
            "status": {"kind": "your_turn", "reason": "draft", "pull": "https://github.com/example/map/pull/3"},
            "last_event_at": "2026-12-01T08:45:00Z", "last_prompt_at": "2026-12-01T08:30:00Z",
            "progress": {"percent": 40, "done": 2, "total": 5, "now": "Read the old headers"},
@@ -184,6 +206,56 @@ extension SampleBoard {
            "forge": [{"dir": ".", "repo": "github.com/example/map", "pulls": [
                {"url": "https://github.com/example/map/pull/3", "number": 3, "title": "Old maps",
                 "state": "open", "draft": true}]}]},
+          {"id": "claude:keys", "agent": "claude", "machine": "studio", "account": "team@example.com",
+           "project": "example/notes", "title": "Move every app to the new sign-in", "state": "ready",
+           "state_since": "2026-12-01T11:12:00Z",
+           "status": {"kind": "pr_blocked", "reason": "conflict", "pull": "https://github.com/example/notes/pull/21"},
+           "summary": "Seven apps use the new sign-in. Four of them still need a hand.",
+           "summary_at": "2026-12-01T11:12:00Z", "last_event_at": "2026-12-01T11:12:00Z",
+           "last_prompt_at": "2026-12-01T09:00:00Z",
+           "tokens": {"context": 118000, "window": 200000},
+           "tasks": [{"text": "Change the apps", "status": "completed"},
+                     {"text": "Remove the old way", "status": "pending"}],
+           "repos": [
+             {"dir": ".", "repo": "github.com/example/notes", "branch": "new-sign-in",
+              "touched_at": "2026-12-01T11:10:00Z"},
+             {"dir": "../search", "repo": "github.com/example/search", "branch": "new-sign-in",
+              "touched_at": "2026-12-01T11:00:00Z"},
+             {"dir": "../api", "repo": "github.com/example/api", "branch": "sign-in-keys",
+              "touched_at": "2026-12-01T10:50:00Z"},
+             {"dir": "../mail", "repo": "github.com/example/mail", "branch": "new-sign-in",
+              "touched_at": "2026-12-01T10:40:00Z"},
+             {"dir": "../site", "repo": "github.com/example/site", "branch": "new-sign-in",
+              "touched_at": "2026-12-01T10:30:00Z"},
+             {"dir": "../tools", "repo": "github.com/example/tools", "branch": "new-sign-in",
+              "touched_at": "2026-12-01T10:20:00Z"},
+             {"dir": "../calendar", "repo": "github.com/example/calendar", "branch": "new-sign-in",
+              "touched_at": "2026-12-01T10:10:00Z"}],
+           "forge": [
+             {"dir": ".", "repo": "github.com/example/notes", "pulls": [
+               {"url": "https://github.com/example/notes/pull/21", "number": 21, "title": "New sign-in",
+                "state": "open", "mergeable": "conflicting",
+                "checks": {"state": "success", "total": 6, "passed": 6}}]},
+             {"dir": "../search", "repo": "github.com/example/search", "pulls": [
+               {"url": "https://github.com/example/search/pull/8", "number": 8, "title": "New sign-in",
+                "state": "open", "review": "approved",
+                "checks": {"state": "success", "total": 4, "passed": 4}}]},
+             {"dir": "../api", "repo": "github.com/example/api", "pulls": [
+               {"url": "https://github.com/example/api/pull/64", "number": 64, "title": "Sign in with keys",
+                "state": "open", "polled_at": "2026-12-01T11:58:00Z",
+                "checks": {"state": "failure", "total": 7, "passed": 4, "failed": 2, "running": 1}},
+               {"url": "https://github.com/example/api/pull/65", "number": 65, "title": "Forget old keys",
+                "state": "open", "draft": true}]},
+             {"dir": "../mail", "repo": "github.com/example/mail", "pulls": [
+               {"url": "https://github.com/example/mail/pull/12", "number": 12, "title": "New sign-in",
+                "state": "open", "review": "changes_requested"}]},
+             {"dir": "../site", "repo": "github.com/example/site", "pulls": [
+               {"url": "https://github.com/example/site/pull/30", "number": 30, "title": "New sign-in",
+                "state": "open", "polled_at": "2026-12-01T11:59:00Z",
+                "checks": {"state": "pending", "total": 5, "passed": 3, "running": 2, "eta_seconds": 200}}]},
+             {"dir": "../calendar", "repo": "github.com/example/calendar", "pulls": [
+               {"url": "https://github.com/example/calendar/pull/5", "number": 5, "title": "New sign-in",
+                "state": "open", "checks": {"state": "failure", "total": 3, "passed": 2, "failed": 1}}]}]},
           {"id": "claude:start", "agent": "claude", "machine": "laptop", "project": "example/notes",
            "title": "Start the notes app faster", "state": "idle", "state_since": "2026-12-01T07:30:00Z",
            "status": {"kind": "merged"}, "last_event_at": "2026-12-01T07:30:00Z",

@@ -57,14 +57,35 @@ std::optional<std::chrono::milliseconds> Session::timeLeft(Time now) const
     return std::max(milliseconds(0), left);
 }
 
-std::optional<ShownProgress> Session::shownProgress() const
+bool Session::isProgressOutdated(Time now) const
+{
+    return wasAskedSinceReport() &&
+           now >= progressAt + 2 * std::chrono::seconds(progress->everySeconds);
+}
+
+std::optional<std::chrono::seconds> Session::reportedLeft(Time now) const
+{
+    if (!progress || progress->etaSeconds == 0 || progress->percent == 100 || !isSet(progressAt) ||
+        state == SessionState::Ended || isProgressOutdated(now))
+        return std::nullopt;
+    // While nothing goes on, the work that is left stays as much as it was.
+    const bool isStopped = state == SessionState::Ready || state == SessionState::Idle ||
+                           state == SessionState::NeedsInput || state == SessionState::Error;
+    const Time until = isStopped && isSet(stateSince) ? std::min(stateSince, now) : now;
+    const auto left =
+        std::chrono::seconds(progress->etaSeconds) -
+        std::chrono::duration_cast<std::chrono::seconds>(std::max(until, progressAt) - progressAt);
+    return left > std::chrono::seconds(0) ? std::optional(left) : std::nullopt;
+}
+
+std::optional<ShownProgress> Session::shownProgress(Time now) const
 {
     // In another state the list says where it stopped, not what goes on.
     const Task *step = state == SessionState::Working ? currentTask(tasks) : nullptr;
     // One that was all done says nothing of what I asked since.
-    const bool hasReport = progress && !(isProgressOutdated() && progress->percent == 100);
+    const bool hasReport = progress && !(wasAskedSinceReport() && progress->percent == 100);
     const bool listIsOld = tasksMayBeOutOfDate();
-    if (step && (!hasReport || (!listIsOld && (progressAt < tasksAt || isProgressOutdated())))) {
+    if (step && (!hasReport || (!listIsOld && (progressAt < tasksAt || wasAskedSinceReport())))) {
         const int done = completedTasks(tasks);
         const int total = int(tasks.size());
         return ShownProgress{.isReport = false,
@@ -73,7 +94,8 @@ std::optional<ShownProgress> Session::shownProgress() const
                              .done = done,
                              .total = total,
                              .step = step->text,
-                             .isOld = listIsOld};
+                             .isOld = listIsOld,
+                             .left = std::nullopt};
     }
     if (!hasReport)
         return std::nullopt;
@@ -83,7 +105,8 @@ std::optional<ShownProgress> Session::shownProgress() const
                          .done = progress->done,
                          .total = progress->total,
                          .step = progress->current(),
-                         .isOld = isProgressOutdated()};
+                         .isOld = isProgressOutdated(now),
+                         .left = reportedLeft(now)};
 }
 
 QJsonObject Session::toJson() const
@@ -119,6 +142,7 @@ QJsonObject Session::toJson() const
     put(json, "started_at"_L1, startedAt);
     put(json, "last_event_at"_L1, lastEventAt);
     put(json, "last_prompt_at"_L1, lastPromptAt);
+    put(json, "my_prompt_at"_L1, myPromptAt);
     put(json, "summary"_L1, summary);
     put(json, "summary_at"_L1, summaryAt);
     put(json, "summary_source"_L1, toText(summarySource));
@@ -151,6 +175,10 @@ QJsonObject Session::toJson() const
         json.insert("status"_L1, status.toJson());
     if (statusAfterWork)
         json.insert("status_after_work"_L1, statusAfterWork->toJson());
+    put(json, "wait"_L1, wait);
+    if (attention)
+        json.insert("attention"_L1, attention->toJson());
+    put(json, "switches"_L1, switches);
     put(json, "stuck"_L1, stuck);
     put(json, "stale"_L1, stale);
     put(json, "archived"_L1, archived);
@@ -192,6 +220,7 @@ Session Session::fromJson(const QJsonObject &json)
     session.startedAt = timeAt(json, "started_at"_L1);
     session.lastEventAt = timeAt(json, "last_event_at"_L1);
     session.lastPromptAt = timeAt(json, "last_prompt_at"_L1);
+    session.myPromptAt = timeAt(json, "my_prompt_at"_L1);
     session.summary = json.value("summary"_L1).toString();
     session.summaryAt = timeAt(json, "summary_at"_L1);
     session.summarySource = summarySourceFromText(json.value("summary_source"_L1).toString());
@@ -219,6 +248,10 @@ Session Session::fromJson(const QJsonObject &json)
     if (json.value("capabilities"_L1).isObject())
         session.capabilities = Capabilities::fromJson(json.value("capabilities"_L1).toObject());
     session.agentData = json.value(session.agent).toObject();
+    session.wait = json.value("wait"_L1).toString();
+    if (json.value("attention"_L1).isObject())
+        session.attention = SessionAttention::fromJson(json.value("attention"_L1).toObject());
+    session.switches = textsAt(json, "switches"_L1);
     session.stuck = json.value("stuck"_L1).toBool();
     session.stale = json.value("stale"_L1).toBool();
     session.archived = json.value("archived"_L1).toBool();

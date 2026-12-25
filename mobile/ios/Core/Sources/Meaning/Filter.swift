@@ -18,13 +18,22 @@ public struct SessionFilter: Hashable, Sendable {
         }
 
         /// The names are those that one value goes by.
-        public func matches(_ names: String...) -> Bool {
+        public func matches(_ names: String...) -> Bool { matches(anyOf: names) }
+
+        /// The same for a session that has several values, or none.
+        func matches(anyOf names: [String]) -> Bool {
             if include.isEmpty && exclude.isEmpty { return true }
             let names = names.map(Letters.init(ignoringCase:))
             func hasOne(_ values: [String]) -> Bool {
                 values.contains { names.contains(Letters(ignoringCase: $0)) }
             }
             return !hasOne(exclude) && (include.isEmpty || hasOne(include))
+        }
+
+        /// Whether it lets in nothing but these.
+        func asksOnlyFor(_ names: String...) -> Bool {
+            let names = names.map(Letters.init(ignoringCase:))
+            return !include.isEmpty && include.allSatisfy { names.contains(Letters(ignoringCase: $0)) }
         }
 
         var json: JSONObject {
@@ -44,6 +53,10 @@ public struct SessionFilter: Hashable, Sendable {
     /// By name, as each collector has its own; "" is Uncategorized.
     public var category = Field()
     public var agent = Field()
+    /// The ID of the level, whatever the collector calls it; "" is the default one.
+    public var attention = Field()
+    /// The IDs of what I turned on. A session can have several, of which one is enough.
+    public var switches = Field()
     /// Since the session's last event; zero for any age.
     public var maxAge = Duration.zero
 
@@ -55,17 +68,35 @@ public struct SessionFilter: Hashable, Sendable {
     }
 
     public func matches(_ session: Session, now: Instant) -> Bool {
-        matchesState(session.state) && status.matches(session.status.kind.rawValue) && project.matches(session.project)
+        matchesState(session) && matchesStatus(session) && project.matches(session.project)
             && machine.matches(session.machine) && account.matches(session.account)
             && category.matches(session.category.name) && agent.matches(session.agent)
+            && attention.matches(session.level) && switches.matches(anyOf: session.switches)
             && (maxAge == .zero
                 || .milliseconds(now.milliseconds - session.lastEventAt.orOldest.milliseconds) <= maxAge)
     }
 
-    // Ready and idle read as one, so a value of either takes both.
-    private func matchesState(_ value: SessionState) -> Bool {
-        value.asSeen == .idle
-            ? state.matches(SessionState.idle.rawValue, SessionState.ready.rawValue) : state.matches(value.rawValue)
+    private func matchesState(_ session: Session) -> Bool {
+        // It is not in a list of only what needs me.
+        if session.isLeftOut && state.asksOnlyFor(SessionState.needsInput.rawValue, SessionState.error.rawValue) {
+            return false
+        }
+        // Ready and idle read as one, so a value of either takes both.
+        return session.state.asSeen == .idle
+            ? state.matches(SessionState.idle.rawValue, SessionState.ready.rawValue)
+            : state.matches(session.state.rawValue)
+    }
+
+    /// One that is set aside counts among those that need me where the filter asks for others too, so that
+    /// it stays in the lists that it was in.
+    private func matchesStatus(_ session: Session) -> Bool {
+        let kind = session.status.kind
+        let needsYou = StatusKind.needsYou.rawValue
+        // Neither is one whose level leaves it out in a list of only what needs me.
+        if kind == .needsYou && session.isLeftOut && status.asksOnlyFor(needsYou) { return false }
+        if status.matches(kind.rawValue) { return true }
+        return kind == .setAside && Field(exclude: status.exclude).matches(kind.rawValue)
+            && !status.asksOnlyFor(needsYou) && status.matches(needsYou)
     }
 
     /// Over what was read, so that the keys that only a newer version knows are kept.
@@ -83,6 +114,7 @@ public struct SessionFilter: Hashable, Sendable {
         [
             ("state", \.state), ("status", \.status), ("project", \.project), ("machine", \.machine),
             ("account", \.account), ("category", \.category), ("agent", \.agent),
+            ("attention", \.attention), ("switches", \.switches),
         ]
     }
 }

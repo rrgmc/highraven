@@ -5,7 +5,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 
-/** How the pill of one project, machine or account looks (docs/pills.md). */
+/** How the pill of one project, account, agent or machine looks (docs/pills.md). */
 data class PillLook(
     /** Of the icon set; empty for the field's own. */
     val icon: String = "",
@@ -42,7 +42,7 @@ data class PillLook(
 
 /** The look of one pill, as `PUT /looks` takes it and `GET /looks` gives it (docs/protocol.md, "Looks"). */
 data class ChosenLook(
-    /** "project", "machine" or "account", and "agent", which has no pill here. */
+    /** "project", "machine", "account" or "agent". */
     val field: String,
     /** "laptop" */
     val value: String,

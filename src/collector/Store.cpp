@@ -64,6 +64,14 @@ QList<Notice> noticesOf(QSqlQuery &query)
     return notices;
 }
 
+QList<qint64> idsOf(QSqlQuery &query)
+{
+    QList<qint64> ids;
+    while (query.next())
+        ids.append(query.value(0).toLongLong());
+    return ids;
+}
+
 } // namespace
 
 Store::Transaction::Transaction(Store &store) : m_database(store.m_database)
@@ -144,7 +152,7 @@ QList<Store::StoredSession> Store::sessions() const
     QSqlQuery query =
         run(u"SELECT id, archived, unarchived_at, category_manual, category_id, base, "
             "archived_mark, archived_at, category_at, marks_changed, marks_unsent, "
-            "other_computer, owner FROM sessions ORDER BY id"_s);
+            "other_computer, owner, aside_wait FROM sessions ORDER BY id"_s);
     while (query.next()) {
         StoredSession session;
         session.id = query.value(0).toString();
@@ -160,6 +168,7 @@ QList<Store::StoredSession> Store::sessions() const
         session.marks.unsent = query.value(10).toInt();
         session.isOtherComputers = query.value(11).toBool();
         session.owner = query.value(12).toLongLong();
+        session.asideWait = query.value(13).toString();
         all.append(session);
     }
     QHash<QString, QHash<QString, Time>> told;
@@ -167,8 +176,21 @@ QList<Store::StoredSession> Store::sessions() const
     while (query.next())
         told[query.value(0).toString()].insert(query.value(1).toString(),
                                                timeFromText(query.value(2).toString()));
-    for (StoredSession &session : all)
+    QHash<QString, QMap<QString, Attention>> attention;
+    query = run(u"SELECT session_id, name, value, note, since, set_at, wait, known_until, "
+                "changed, unsent FROM session_attention"_s);
+    while (query.next()) {
+        attention[query.value(0).toString()].insert(
+            query.value(1).toString(),
+            {query.value(2).toString(), query.value(3).toString(),
+             timeFromText(query.value(4).toString()), timeFromText(query.value(5).toString()),
+             query.value(6).toString(), timeFromText(query.value(7).toString()),
+             query.value(8).toLongLong(), query.value(9).toBool()});
+    }
+    for (StoredSession &session : all) {
         session.told = told.value(session.id);
+        session.attention = attention.value(session.id);
+    }
     return all;
 }
 
@@ -196,6 +218,25 @@ void Store::setMarks(const QString &id, const Marks &marks)
         "marks_changed = ?, marks_unsent = ? WHERE id = ?"_s,
         {marks.archived, timeToText(marks.archivedAt), timeToText(marks.categoryAt), marks.changed,
          marks.unsent, id});
+}
+
+void Store::setAside(const QString &id, const QString &wait)
+{
+    // Never null, which the column does not take.
+    run(u"UPDATE sessions SET aside_wait = ? WHERE id = ?"_s, {wait.isEmpty() ? u""_s : wait, id});
+}
+
+void Store::setAttention(const QString &id, const QString &name, const Attention &attention)
+{
+    run(u"INSERT INTO session_attention (session_id, name, value, note, since, set_at, wait, "
+        "known_until, changed, unsent) "
+        "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(session_id, name) DO UPDATE SET "
+        "value = excluded.value, note = excluded.note, since = excluded.since, "
+        "set_at = excluded.set_at, wait = excluded.wait, known_until = excluded.known_until, "
+        "changed = excluded.changed, unsent = excluded.unsent"_s,
+        {id, name, attention.value, attention.note, timeToText(attention.since),
+         timeToText(attention.setAt), attention.wait, timeToText(attention.knownUntil),
+         attention.changed, attention.isUnsent});
 }
 
 void Store::setOtherComputers(const QString &id)
@@ -233,6 +274,7 @@ void Store::setMarksFetched(qint64 number)
 void Store::forgetUnsentMarks()
 {
     run(u"UPDATE sessions SET marks_unsent = 0 WHERE marks_unsent != 0"_s);
+    run(u"UPDATE session_attention SET unsent = 0 WHERE unsent != 0"_s);
 }
 
 QJsonObject Store::base(const QString &id) const
@@ -258,6 +300,12 @@ bool Store::addEvent(const Event &event)
 bool Store::hasEvent(const QString &id) const
 {
     return run(u"SELECT 1 FROM events WHERE id = ?"_s, {id}).next();
+}
+
+std::optional<Time> Store::eventTime(const QString &id) const
+{
+    QSqlQuery query = run(u"SELECT time FROM events WHERE id = ?"_s, {id});
+    return query.next() ? std::optional(timeFromText(query.value(0).toString())) : std::nullopt;
 }
 
 void Store::readEvents(const QString &sessionId, const std::function<void(Event &&)> &take,
@@ -424,9 +472,9 @@ void Store::setLooks(const PillLooks &looks)
 
 qint64 Store::addNotice(const Notice &notice, bool phonesWait)
 {
-    return run(u"INSERT INTO notices (time, payload, phones) VALUES (?, ?, ?)"_s,
+    return run(u"INSERT INTO notices (time, payload, phones, session) VALUES (?, ?, ?, ?)"_s,
                {timeToText(notice.time), toText(notice.toJson()),
-                phonesWait ? kPhonesWait : kPhonesGet})
+                phonesWait ? kPhonesWait : kPhonesGet, notNull(notice.sessionId)})
         .lastInsertId()
         .toLongLong();
 }
@@ -436,6 +484,14 @@ QList<Notice> Store::noticesAfter(qint64 id, Time since) const
     QSqlQuery query =
         run(u"SELECT id, payload FROM notices WHERE id > ? AND time >= ? ORDER BY id"_s,
             {id, timeToText(since)});
+    return noticesOf(query);
+}
+
+QList<Notice> Store::openNoticesAfter(qint64 id, Time since) const
+{
+    QSqlQuery query = run(u"SELECT id, payload FROM notices WHERE id > ? AND time >= ?"
+                          "    AND handled = 0 ORDER BY id"_s,
+                          {id, timeToText(since)});
     return noticesOf(query);
 }
 
@@ -451,7 +507,7 @@ QList<Notice> Store::phoneNoticesAfter(qint64 id, Time since) const
     // One that is older than `since` holds up nothing, whatever became of it.
     const QString from = timeToText(since);
     QSqlQuery query = run(u"SELECT id, payload FROM notices WHERE id > ? AND time >= ?"
-                          "    AND phones = ? AND NOT EXISTS ("
+                          "    AND phones = ? AND handled = 0 AND NOT EXISTS ("
                           "        SELECT 1 FROM notices AS earlier WHERE earlier.id < notices.id"
                           "            AND earlier.time >= ? AND earlier.phones = ?)"
                           " ORDER BY id"_s,
@@ -461,11 +517,8 @@ QList<Notice> Store::phoneNoticesAfter(qint64 id, Time since) const
 
 QList<qint64> Store::undecidedForPhones() const
 {
-    QList<qint64> ids;
     QSqlQuery query = run(u"SELECT id FROM notices WHERE phones = ? ORDER BY id"_s, {kPhonesWait});
-    while (query.next())
-        ids.append(query.value(0).toLongLong());
-    return ids;
+    return idsOf(query);
 }
 
 void Store::decidePhones(qint64 id, bool goes)
@@ -478,6 +531,52 @@ qint64 Store::newestNoticeId() const
 {
     QSqlQuery query = run(u"SELECT seq FROM sqlite_sequence WHERE name = 'notices'"_s);
     return query.next() ? query.value(0).toLongLong() : 0;
+}
+
+QList<qint64> Store::handleNotices(const QList<qint64> &ids)
+{
+    QList<qint64> changed;
+    for (const qint64 id : ids) {
+        const QSqlQuery query =
+            run(u"UPDATE notices SET handled = 1 WHERE id = ? AND handled = 0"_s, {id});
+        if (query.numRowsAffected() > 0)
+            changed.append(id);
+    }
+    return changed;
+}
+
+QList<Notice> Store::openNoticesOf(const QString &sessionId) const
+{
+    if (sessionId.isEmpty())
+        return {};
+    QSqlQuery query =
+        run(u"SELECT id, payload FROM notices WHERE session = ? AND handled = 0 ORDER BY id"_s,
+            {sessionId});
+    return noticesOf(query);
+}
+
+QList<qint64> Store::handleNoticesOf(const QString &sessionId)
+{
+    if (sessionId.isEmpty())
+        return {};
+    QSqlQuery query =
+        run(u"SELECT id FROM notices WHERE session = ? AND handled = 0 ORDER BY id"_s, {sessionId});
+    return handleNotices(idsOf(query));
+}
+
+bool Store::isNoticeHandled(qint64 id) const
+{
+    QSqlQuery query = run(u"SELECT handled FROM notices WHERE id = ?"_s, {id});
+    return query.next() && query.value(0).toBool();
+}
+
+QList<qint64> Store::handledNotices(int count) const
+{
+    QSqlQuery query =
+        run(u"SELECT id FROM (SELECT id FROM notices WHERE handled = 1 ORDER BY id DESC LIMIT ?)"
+            " ORDER BY id"_s,
+            {count});
+    return idsOf(query);
 }
 
 void Store::deleteNotices(Time before)

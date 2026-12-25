@@ -52,9 +52,6 @@ UiSettings UiSettings::load(const QString &file)
         QKeySequence::fromString(json.value(GlobalKeyKey).toString(), QKeySequence::PortableText);
     settings.nextKey =
         QKeySequence::fromString(json.value(NextKeyKey).toString(), QKeySequence::PortableText);
-    settings.symbols = {json.value(StateAsCircleKey).toBool(),
-                        json.value(StatusAsSquareKey).toBool()};
-    settings.titlesBelow = json.value(TitlesBelowKey).toBool();
     settings.dock = DockCounts::fromJson(json.value(DockKey).toObject());
     settings.checkForUpdates = json.value(CheckForUpdatesKey).toBool(settings.checkForUpdates);
     settings.confirmCloseTab = json.value(ConfirmCloseTabKey).toBool(settings.confirmCloseTab);
@@ -70,6 +67,19 @@ UiSettings UiSettings::load(const QString &file)
     return settings;
 }
 
+SessionLook UiSettings::oldSessionLook(const QString &file)
+{
+    const QJsonObject json = read(file);
+    SessionLook look;
+    if (json.value(StateAsCircleKey).toBool())
+        look.state = SessionLook::Mark::Symbol;
+    if (json.value(StatusAsSquareKey).toBool())
+        look.status = SessionLook::Mark::Symbol;
+    if (json.value(TitlesBelowKey).toBool())
+        look.title = SessionLook::Title::Below;
+    return look;
+}
+
 bool UiSettings::save(const QString &file, QString *error) const
 {
     if (!ensurePrivateFolder(QFileInfo(file).path(), error))
@@ -79,9 +89,6 @@ bool UiSettings::save(const QString &file, QString *error) const
     json.insert(MinimiseToTrayKey, minimiseToTray);
     json.insert(GlobalKeyKey, globalKey.toString(QKeySequence::PortableText));
     json.insert(NextKeyKey, nextKey.toString(QKeySequence::PortableText));
-    json.insert(StateAsCircleKey, symbols.state);
-    json.insert(StatusAsSquareKey, symbols.status);
-    json.insert(TitlesBelowKey, titlesBelow);
     json.insert(DockKey, dock.toJson(json.value(DockKey).toObject()));
     json.insert(CheckForUpdatesKey, checkForUpdates);
     json.insert(ConfirmCloseTabKey, confirmCloseTab);

@@ -42,6 +42,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
@@ -62,6 +63,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.rangelreale.highraven.R
 import com.rangelreale.highraven.live.BoardState
+import com.rangelreale.highraven.meaning.AttentionChoices
 import com.rangelreale.highraven.meaning.Categories
 import com.rangelreale.highraven.meaning.Choice
 import com.rangelreale.highraven.meaning.FilterField
@@ -75,6 +77,7 @@ import com.rangelreale.highraven.meaning.choiceOf
 import com.rangelreale.highraven.meaning.filterAges
 import com.rangelreale.highraven.meaning.named
 import com.rangelreale.highraven.meaning.with
+import com.rangelreale.highraven.store.BoardData
 
 // The parts of the forms of every type of view.
 
@@ -107,10 +110,12 @@ internal fun FormTabs(tabs: List<FormTab>, modifier: Modifier = Modifier) = Colu
     key(current) { Reading(Modifier.weight(1f), tabs[current].content) }
 }
 
+private val HOW = listOf(FilterField.State, FilterField.Status, FilterField.Attention, FilterField.Switches)
+
 /** The fields of the filter in two tabs: how things go, and where. */
 private enum class FilterPart(@param:StringRes val title: Int, val fields: List<FilterField>) {
-    State(R.string.form_state, listOf(FilterField.State, FilterField.Status)),
-    Place(R.string.form_place, FilterField.entries - listOf(FilterField.State, FilterField.Status)),
+    State(R.string.form_state, HOW),
+    Place(R.string.form_place, FilterField.entries - HOW),
     ;
 
     fun isSetIn(filter: SessionFilter): Boolean =
@@ -119,40 +124,44 @@ private enum class FilterPart(@param:StringRes val title: Int, val fields: List<
 
 /**
  * The filter that every type has: for each field the values that there are, each of which can be
- * asked for or left out. A value that nothing has any more stays, and is marked. [more] stands
- * below those of the state.
+ * asked for or left out. A value that nothing has any more stays, and is marked. [archived] is for
+ * the sessions alone, and stands among the states.
  */
 @Composable
 internal fun filterTabs(
     state: BoardState,
     filter: SessionFilter,
     onChange: ((SessionFilter) -> SessionFilter) -> Unit,
-    more: @Composable () -> Unit = {},
+    archived: Choice? = null,
+    onArchived: () -> Unit = {},
+    onClear: () -> Unit = { onChange { SessionFilter() } },
 ): List<FormTab> {
     // As they were when it opened, or when they were loaded: no button moves under the finger.
     val values = remember(state.isLive, state.data.archived != null) {
-        FilterValues.from(state.data.sessions + state.data.archived.orEmpty(), state.data.categories)
+        FilterValues.from(state.data.sessions + state.data.archived.orEmpty(), state.data.categories, state.data.attention)
     }
     // One that only the filter had does not go with the tap that lets go of it.
     val seen = remember { FilterField.entries.associateWith { mutableSetOf<String>() } }
     for (field in FilterField.entries) field.of(filter).let { seen.getValue(field) += it.include + it.exclude }
     return FilterPart.entries.map { part ->
-        FormTab(part.title, part.isSetIn(filter)) {
+        val isOnlyArchived = archived == Choice.Only
+        FormTab(part.title, part.isSetIn(filter) || (part == FilterPart.State && isOnlyArchived)) {
             Column {
                 SmallText(stringResource(R.string.form_filter_hint), maxLines = Int.MAX_VALUE)
                 for (field in part.fields) {
                     if (values.offers(field, filter)) {
-                        Values(field, values.of(field, filter, seen.getValue(field)), filter, state.data.categories) { value ->
+                        Values(field, values.of(field, filter, seen.getValue(field)), filter, state.data, { value ->
                             onChange { it.with(field, value, it.choiceOf(field, value).next) }
+                        }) {
+                            if (field == FilterField.State && archived != null) {
+                                ValueChip(stringResource(R.string.form_archived), toneOf(SessionState.Ended).shades.mark, isSquare = false, archived, isGone = false, onArchived)
+                            }
                         }
                     }
                 }
-                if (part == FilterPart.State) {
-                    AgeRow(filter, onChange)
-                    more()
-                }
+                if (part == FilterPart.State) AgeRow(filter, onChange)
                 // Of both tabs.
-                TextButton({ onChange { SessionFilter() } }, enabled = filter != SessionFilter()) { Text(stringResource(R.string.form_clear)) }
+                TextButton(onClear, enabled = filter != SessionFilter() || isOnlyArchived) { Text(stringResource(R.string.form_clear)) }
             }
         }
     }
@@ -169,7 +178,14 @@ private fun AgeRow(filter: SessionFilter, onChange: ((SessionFilter) -> SessionF
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun Values(field: FilterField, values: List<FilterValue>, filter: SessionFilter, categories: Categories, onTap: (String) -> Unit) {
+private fun Values(
+    field: FilterField,
+    values: List<FilterValue>,
+    filter: SessionFilter,
+    data: BoardData,
+    onTap: (String) -> Unit,
+    more: @Composable () -> Unit,
+) {
     Text(
         stringResource(nameOf(field)),
         Modifier.padding(top = 12.dp).semantics { heading() },
@@ -179,8 +195,9 @@ private fun Values(field: FilterField, values: List<FilterValue>, filter: Sessio
     // With large text a chip is higher than what a finger needs, and leaves no room by itself.
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         values.forEach {
-            ValueChip(textOf(field, it.value), dotOf(field, it.value, categories), field == FilterField.Status, filter.choiceOf(field, it.value), it.isGone) { onTap(it.value) }
+            ValueChip(textOf(field, it.value, data.attention), dotOf(field, it.value, data.categories), field == FilterField.Status, filter.choiceOf(field, it.value), it.isGone) { onTap(it.value) }
         }
+        more()
     }
     if (values.any { it.isGone }) SmallText(stringResource(R.string.form_gone), maxLines = Int.MAX_VALUE)
 }
@@ -260,6 +277,8 @@ private fun ValueChip(text: String, dot: Color?, isSquare: Boolean, choice: Choi
 private fun nameOf(field: FilterField): Int = when (field) {
     FilterField.State -> R.string.field_state
     FilterField.Status -> R.string.field_status
+    FilterField.Attention -> R.string.field_attention
+    FilterField.Switches -> R.string.field_switches
     FilterField.Category -> R.string.field_category
     FilterField.Project -> R.string.field_project
     FilterField.Machine -> R.string.field_machine
@@ -269,9 +288,11 @@ private fun nameOf(field: FilterField): Int = when (field) {
 
 /** One that only a newer version knows, or that nothing has any more, is written as it is. */
 @Composable
-private fun textOf(field: FilterField, value: String): String = when (field) {
+private fun textOf(field: FilterField, value: String, attention: AttentionChoices): String = when (field) {
     FilterField.State -> named<SessionState>(value)?.let { Texts.state(it) } ?: value
     FilterField.Status -> named<StatusKind>(value)?.let { Texts.status(it) } ?: value
+    FilterField.Attention -> Texts.level(attention, value)
+    FilterField.Switches -> Texts.switchName(attention, value)
     FilterField.Agent -> Texts.agent(value)
     else -> value
 }.ifEmpty {
@@ -300,6 +321,8 @@ internal fun <Value> ChoiceRow(
     chosen: Value,
     textOf: @Composable (Value) -> String,
     modifier: Modifier = Modifier,
+    /** Off where the choice would change nothing. */
+    isEnabled: Boolean = true,
     onChoose: (Value) -> Unit,
 ) {
     var isOpen by remember { mutableStateOf(false) }
@@ -307,7 +330,8 @@ internal fun <Value> ChoiceRow(
         Row(
             Modifier
                 .fillMaxWidth()
-                .clickable(onClickLabel = stringResource(R.string.form_choose), role = Role.DropdownList) { isOpen = true }
+                .clickable(isEnabled, onClickLabel = stringResource(R.string.form_choose), role = Role.DropdownList) { isOpen = true }
+                .alpha(if (isEnabled) 1f else DISABLED)
                 .heightIn(min = 56.dp)
                 .padding(vertical = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -338,15 +362,19 @@ internal fun <Value> ChoiceRow(
 }
 
 @Composable
-internal fun SwitchRow(title: String, isOn: Boolean, onChange: (Boolean) -> Unit) = Row(
+internal fun SwitchRow(title: String, isOn: Boolean, hint: String? = null, isEnabled: Boolean = true, onChange: (Boolean) -> Unit) = Row(
     Modifier
         .fillMaxWidth()
-        .toggleable(isOn, role = Role.Switch, onValueChange = onChange)
+        .toggleable(isOn, enabled = isEnabled, role = Role.Switch, onValueChange = onChange)
+        .alpha(if (isEnabled) 1f else DISABLED)
         .heightIn(min = 56.dp)
         .padding(vertical = 8.dp),
     horizontalArrangement = Arrangement.spacedBy(16.dp),
     verticalAlignment = Alignment.CenterVertically,
 ) {
-    Text(title, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
-    Switch(isOn, onCheckedChange = null)
+    Column(Modifier.weight(1f)) {
+        Text(title, style = MaterialTheme.typography.bodyLarge)
+        if (hint != null) SmallText(hint, maxLines = Int.MAX_VALUE)
+    }
+    Switch(isOn, onCheckedChange = null, enabled = isEnabled)
 }

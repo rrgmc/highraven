@@ -24,7 +24,10 @@ public:
     // Waits for the one that it is showing.
     ~NoticePresenter() override;
 
-    void show(const Notice &notice);
+    // `name` as in Notifier::show().
+    void show(const Notice &notice, const NoticeAction &action, const QString &name);
+    // After those that wait to be shown.
+    void withdraw(const QStringList &names);
     // What the user told the system, as of the last look. look() asks again.
     Notifier::Setting setting() const { return m_setting; }
     void look();
@@ -34,6 +37,10 @@ signals:
     void failed(const QString &error);
     // A notification was clicked.
     void clicked(const QString &sessionId);
+    // The action of one was chosen.
+    void acted(const QString &sessionId, const QString &link);
+    // The user closed one, by the name that show() gave it.
+    void dismissed(const QString &name);
 
 private:
     const std::unique_ptr<Notifier> m_notifier;
