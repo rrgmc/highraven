@@ -613,8 +613,8 @@ These lists have a line for everything that happened, so each line is quiet: pil
 All of these are backgrounds, faint enough for the text and the badges on them:
 
 - **The last active session of each group** has a pale cyan background, unless the [layout](#session-layouts) leaves it out. It shows only in a list that is not sorted by last activity, where it would always be the first, and in groups of two or more. The tooltip of its age says what the colour means. It fades within 2 s once the session's last event is 15 s old, and comes back with the next one. Where the system is set to less motion, it goes at once. A layout can keep it (`highlight_fades`). The preview of a layout always shows it.
-- **Stripes** shade every other session, when the layout has them. They start again in each group. The highlight goes before them. Their shade is much fainter than that of the group rows, so that a shaded session does not look like a group.
-- **Group rows** are grey at first, with no colour. A list can give all of them one, or another one to each. A category, a status and a state then have their own colour. The other groups get the one of twelve that the fewest have, and keep it.
+- **Stripes** shade every other session, when the layout has them. They start again in each group. The highlight goes before them.
+- **Group rows** have no colour at first. A list can give all of them one, or another one to each. A category, a status and a state then have their own colour. The other groups get the one of twelve that the fewest have, and keep it.
 - **A group's own colour** is in its menu, under **Group Colour**. It goes before what the list says, and shows in every list of this computer. Both kinds are in `ui/config.json`, not in the dashboard and not on the collector, so an exported dashboard has none of them.
 
 ### The details beside the list
