@@ -106,7 +106,8 @@ public:
     virtual std::optional<bool> keepsTasks(const QString &, QString *) const { return true; }
     virtual bool setKeepsTasks(const QString &, bool, QString *) const { return true; }
     // Whether its program says how much of an account's plan is used (docs/watcher.md, "Account
-    // usage"). Then the other two are the question, or why there is none, and what the output means.
+    // usage"). Then the other two are the question, or why there is none, and what the output
+    // means.
     virtual bool saysUsage() const { return false; }
     virtual std::optional<ChildCommand> usageCommand(const UsageCall &, QString *) const
     {
