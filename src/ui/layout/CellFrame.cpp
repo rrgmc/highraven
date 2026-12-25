@@ -28,8 +28,8 @@ namespace
 
 constexpr int borderWidth = 2; // the widest one, so nothing moves when it changes
 constexpr qreal radius = 6;
-constexpr qreal headerStrength = 0.12; // how much highlight colour is in the header
-constexpr qreal colourStrength = 0.3;  // how much of the panel's own colour is in its header
+constexpr qreal headerStrength = 0.12; // how much highlight color is in the header
+constexpr qreal colourStrength = 0.3;  // how much of the panel's own color is in its header
 
 QRectF outline(const QWidget *frame)
 {
@@ -321,8 +321,8 @@ void CellFrame::setMaximised(bool maximised)
     d->maximiseButton->setIcon(
         icons::icon(maximised ? icons::Icon::Restore : icons::Icon::Maximise));
     d->maximiseButton->setToolTip(maximised ? tr("Restore (%1)").arg(key)
-                                            : tr("Maximise (%1)").arg(key));
-    d->maximiseButton->setAccessibleName(maximised ? tr("Restore") : tr("Maximise"));
+                                            : tr("Maximize (%1)").arg(key));
+    d->maximiseButton->setAccessibleName(maximised ? tr("Restore") : tr("Maximize"));
 }
 
 void CellFrame::paintEvent(QPaintEvent * /*event*/)

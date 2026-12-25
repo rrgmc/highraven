@@ -246,7 +246,7 @@ private slots:
         locks->setUnlocked(id, true);
         QVERIFY(!page->isMaximised());
 
-        // An edit that takes the panel away while it is maximised.
+        // An edit that takes the panel away while it is maximized.
         page->toggleMaximised(frame({0}));
         const QPointer<FakePanel> guard(a);
         editor->cellCommand(id, {0}, LayoutEditor::CellCommand::RemoveCell);

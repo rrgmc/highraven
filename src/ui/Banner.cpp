@@ -56,7 +56,7 @@ QPushButton *Banner::addButton(const QString &text)
 
 void Banner::paintEvent(QPaintEvent * /*event*/)
 {
-    // Amber, over the window's own colour, so the text stays readable in both themes.
+    // Amber, over the window's own color, so the text stays readable in both themes.
     QPainter painter(this);
     painter.fillRect(
         rect(), colours::mix(palette().color(QPalette::Window), QColor(0xf5, 0x9e, 0x0b), 0.25));

@@ -64,8 +64,8 @@ class HoursTest {
         val inUtc = ZoneId.of("UTC")
         assertEquals("00:00–01:00", hour("2026-12-01T00:00:00Z").span(day, inUtc))
         assertEquals("23:00 to 00:00", hour("2026-12-01T23:00:00Z").span(day, inUtc, " to "))
-        assertEquals("30 Nov 19:00–20:00", hour("2026-12-01T00:00:00Z").span(day, ZoneId.of("America/New_York")))
-        assertEquals("2 Dec 04:45–05:45", hour("2026-12-01T23:00:00Z").span(day, ZoneId.of("Asia/Kathmandu")))
+        assertEquals("Nov 30 19:00–20:00", hour("2026-12-01T00:00:00Z").span(day, ZoneId.of("America/New_York")))
+        assertEquals("Dec 2 04:45–05:45", hour("2026-12-01T23:00:00Z").span(day, ZoneId.of("Asia/Kathmandu")))
         assertEquals("–", Hour(null, null, false, 0, 0, 0, 0, emptyList()).span(day, inUtc))
     }
 

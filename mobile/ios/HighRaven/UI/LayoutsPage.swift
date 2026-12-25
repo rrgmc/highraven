@@ -261,8 +261,8 @@ struct LayoutChoices: View {
 
     var body: some View {
         Section("Agent state and work status") {
-            choice("Agent state", $look.state) { $0.title(symbol: "Coloured circle") }
-            choice("Work status", $look.status) { $0.title(symbol: "Coloured square") }
+            choice("Agent state", $look.state) { $0.title(symbol: "Colored circle") }
+            choice("Work status", $look.status) { $0.title(symbol: "Colored square") }
         }
         Section {
             choice("Space", $look.spacing, \.title)

@@ -309,7 +309,7 @@ void SessionCommands::addProjectCategory(QMenu *menu, CollectorData &data, const
 void SessionCommands::addGroupColour(QMenu *menu, CollectorData &data, GroupLevel level,
                                      const QString &value)
 {
-    QMenu *choices = menu->addMenu(tr("Group Colour"));
+    QMenu *choices = menu->addMenu(tr("Group Color"));
     choices->setObjectName(u"groupColourMenu"_s);
     auto *group = new QActionGroup(choices);
     const QString chosen = data.groupColours().chosen(level, value);
@@ -337,7 +337,7 @@ void SessionCommands::addGroupColour(QMenu *menu, CollectorData &data, GroupLeve
     QObject::connect(other, &QAction::triggered, &data, [choose, chosen, parent] {
         const QColor picked = QColorDialog::getColor(
             QColor(chosen.isEmpty() ? QString::fromLatin1(kGroupPalette.front().colour) : chosen),
-            parent ? parent->window() : nullptr, tr("Group colour"));
+            parent ? parent->window() : nullptr, tr("Group color"));
         if (picked.isValid())
             choose(picked.name());
     });

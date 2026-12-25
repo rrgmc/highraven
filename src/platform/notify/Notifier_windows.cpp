@@ -57,7 +57,7 @@ public:
             shown.Dismissed(
                 [told = m_told, name](const auto &, const ToastDismissedEventArgs &why) {
                     if (why.Reason() != ToastDismissalReason::UserCanceled)
-                        return; // its time was over, and it is in the notification centre now
+                        return; // its time was over, and it is in the notification center now
                     const QMutexLocker lock(&told->mutex);
                     if (told->tell)
                         told->tell(name);

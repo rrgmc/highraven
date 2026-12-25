@@ -611,7 +611,7 @@ std::vector<SessionRow> SessionListModel::build()
     takeFields(built, m_look);
     if (m_settings.groupColouring == GroupColouring::Each) {
         for (const SessionRow &row : built.rows) {
-            // The others have a colour of their own already.
+            // The others have a color of their own already.
             if (row.isGroup && !row.value.isEmpty() && isPillLevel(row.level))
                 m_data.giveGroupColour(row.level, row.value);
         }

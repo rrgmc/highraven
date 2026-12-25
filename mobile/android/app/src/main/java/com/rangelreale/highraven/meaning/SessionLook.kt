@@ -39,7 +39,7 @@ data class SessionLook(
     enum class Mark(override val wire: String) : Named {
         Label("label"),
 
-        /** Only the coloured shape. */
+        /** Only the colored shape. */
         Symbol("symbol"),
         Hidden("hidden"),
     }

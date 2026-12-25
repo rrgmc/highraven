@@ -71,7 +71,7 @@ struct DropZone {
 };
 
 // The result of an edit: the new tree, and the path of the node the edit made or moved, in the new
-// tree before normalisation.
+// tree before normalization.
 struct EditResult {
     LayoutNode tree;
     NodePath path;
@@ -87,7 +87,7 @@ namespace layout
 {
 
 // Tree access and edits. Implemented in LayoutTree.cpp.
-// Paths given to an edit must be valid for the tree. An edit never normalises.
+// Paths given to an edit must be valid for the tree. An edit never normalizes.
 
 LayoutNode emptyLayout(); // one empty cell
 const LayoutNode *nodeAt(const LayoutNode &tree, const NodePath &path);
@@ -131,7 +131,7 @@ bool sameShape(const LayoutNode &a, const LayoutNode &b);
 // True if both trees also have the same sizes: what is left is not a layout edit.
 bool sameLayout(const LayoutNode &a, const LayoutNode &b);
 
-// Applies the normalisation rules of LayoutNormalise.cpp until nothing changes. If track is given,
+// Applies the normalization rules of LayoutNormalise.cpp until nothing changes. If track is given,
 // it is set to the tracked node's new path in the result, or to nullopt if the node is gone. A path
 // that does not lead to a node of the input sets nullopt too.
 LayoutNode normalise(const LayoutNode &tree, std::optional<NodePath> *track = nullptr);

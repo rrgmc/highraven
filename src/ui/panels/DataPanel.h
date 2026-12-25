@@ -53,7 +53,7 @@ protected:
     // Opens the dialog of a panel with a filter and, beside the project, these columns to choose
     // from.
     void editFilter(const FilterSettings &settings, const QList<GroupLevel> &columns);
-    // What was chosen in it: these settings, and the title and the colour. Shows and saves them.
+    // What was chosen in it: these settings, and the title and the color. Shows and saves them.
     void take(const PanelSettingsDialog &dialog, const QJsonObject &settings);
     virtual SessionFilter filter() const = 0; // the panel's own
     virtual bool usesDashboardFilter() const = 0;

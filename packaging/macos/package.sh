@@ -1,9 +1,9 @@
 #!/bin/sh
-# Makes the installer of the signed apps, and with a Developer ID has Apple notarise it.
+# Makes the installer of the signed apps, and with a Developer ID has Apple notarize it.
 #
 #   sh packaging/macos/package.sh <folder with the apps> <installer> <identity>
 #
-# The identity "-" leaves the installer unsigned. "Developer ID Installer" signs and notarises it,
+# The identity "-" leaves the installer unsigned. "Developer ID Installer" signs and notarizes it,
 # which needs an App Store Connect API key: NOTARY_KEY (the path of the .p8 file), NOTARY_KEY_ID and
 # NOTARY_ISSUER.
 

@@ -15,7 +15,7 @@ final class Signal {
 
     func clear() { isSet = false }
 
-    /// Until it is set, or the task is cancelled.
+    /// Until it is set, or the task is canceled.
     func wait() async {
         if isSet {
             isSet = false
@@ -34,7 +34,7 @@ final class Signal {
         } onCancel: {
             Task { @MainActor in waiting.removeValue(forKey: number)?.resume(returning: false) }
         }
-        // A cancelled one waits for a moment longer, and must not take what is meant for the next.
+        // A canceled one waits for a moment longer, and must not take what is meant for the next.
         if wasSet && Task.isCancelled { set() }
     }
 

@@ -254,10 +254,10 @@ QList<Event> events(Time now)
         Progress guess;
         guess.percent = 80;
         guess.isGuess = true;
-        guess.now = u"The colours of the code blocks"_s;
+        guess.now = u"The colors of the code blocks"_s;
         made.progress(now - 33min, guess);
         made.repos({repo(u"example/site"_s, u"dark-theme"_s, now - 40min)});
-        made.summary(now - 34min, u"Both themes work. The code blocks still use fixed colours."_s);
+        made.summary(now - 34min, u"Both themes work. The code blocks still use fixed colors."_s);
         made.pull(now - 33min, pullUrl(u"example/site"_s, 18));
     }
     {
@@ -337,7 +337,7 @@ QList<Event> events(Time now)
         made.tokens(31000, 0);
         events.last().tokens->model = u"gemini-3-pro"_s;
         made.work(now - 12min, now - 7min);
-        made.tasks({u"Ask the harbour's service for the tides"_s,
+        made.tasks({u"Ask the harbor's service for the tides"_s,
                     u"Take them from the printed table instead"_s, u"Draw the chart"_s},
                    2, now - 9min);
         events.last().tasks->first().status = Task::Status::Failed;

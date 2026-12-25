@@ -69,7 +69,7 @@ Panel panelFromJson(const QJsonObject &json)
     panel.id = json.value(IdKey).toString();
     panel.type = json.value(TypeKey).toString();
     panel.title = json.value(TitleKey).toString();
-    // A colour that does not parse is none, and is not written back.
+    // A color that does not parse is none, and is not written back.
     if (const QString colour = json.value(ColourKey).toString(); QColor(colour).isValid())
         panel.colour = QColor(colour).name();
     panel.settings = json.value(SettingsKey).toObject();

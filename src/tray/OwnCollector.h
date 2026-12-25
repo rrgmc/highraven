@@ -35,7 +35,7 @@ public:
         // How long the end of the app or of the session waits for the collector to stop.
         std::chrono::milliseconds stopAtEnd = std::chrono::seconds(5);
         // After the system said that the session ends, it starts again if the app still runs then:
-        // the sign-out was cancelled.
+        // the sign-out was canceled.
         std::chrono::milliseconds afterCancelledEnd = std::chrono::minutes(1);
         // The entry at sign-in of the collector's own app of 0.4.0, for the first start. Empty for
         // the system's, which is none for a copy that stays off the system (SystemChanges.h).
@@ -83,7 +83,7 @@ public:
     // Asks nothing, as on macOS a quit by the Dock comes as the end of the session too.
     void stopNow();
     // The system ends the session: stopNow(), since on Windows nothing else tells the collector.
-    // When the app is still there after a while, the end was cancelled, and it starts again.
+    // When the app is still there after a while, the end was canceled, and it starts again.
     void sessionEnds();
 
     const CollectorStarter &starter() const { return m_starter; }

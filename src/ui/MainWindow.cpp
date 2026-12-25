@@ -126,7 +126,7 @@ void returnToPlace(QWidget *window, const HiddenPlace &place)
         !QGuiApplication::screenAt(place.geometry.center()))
         return;
     window->setGeometry(place.geometry);
-    // setGeometry() ends the maximised state.
+    // setGeometry() ends the maximized state.
     window->setWindowState((window->windowState() & ~(Qt::WindowMaximized | Qt::WindowFullScreen)) |
                            place.state);
 }
@@ -1242,14 +1242,14 @@ void MainWindow::changeEvent(QEvent *event)
     if (event->type() != QEvent::WindowStateChange || !isMinimized() ||
         !d->settings.minimiseToTray || desktop::tellsBeforeMinimising())
         return;
-    // Later: the system is still minimising it.
+    // Later: the system is still minimizing it.
     QTimer::singleShot(0, this, [this] {
         if (isMinimized())
             d->hideThis();
     });
 }
 
-// Windows: hides instead of being minimised. A dialog that waits for an answer never hides, so its
+// Windows: hides instead of being minimized. A dialog that waits for an answer never hides, so its
 // window does not leave it alone.
 bool MainWindow::nativeEvent(const QByteArray &eventType, void *message, qintptr *result)
 {

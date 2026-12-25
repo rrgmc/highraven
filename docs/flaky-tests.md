@@ -28,7 +28,7 @@ The question: do two pages of Qt hold a fix for our flaky tests that we missed?
 | Mind that `QTRY_*` evaluates its expression more than once | guide | [A gap](#a-condition-that-holds-only-for-a-moment) |
 | Restore global state also when a check fails | guide | [Partly](#environment-variables) |
 | Fail on unexpected warnings (`QTest::failOnWarning`) | guide | [2 of 219 test files](#warnings) |
-| Do not compare pictures pixel by pixel | guide | Followed. A few tests look at the colours of something that they drew themselves. |
+| Do not compare pictures pixel by pixel | guide | Followed. A few tests look at the colors of something that they drew themselves. |
 | Keep GUI tests off a display in use | guide | Followed: every test runs with `QT_QPA_PLATFORM=offscreen`. |
 | Use no resource outside of the test | guide | Followed for the network: servers are fakes on this computer. Some tests start real programs, on purpose. |
 | Repeat a test until it fails | blog post | Done for the fixes in pull requests [108](https://github.com/rrgmc/highraven/pull/108), [124](https://github.com/rrgmc/highraven/pull/124) and [130](https://github.com/rrgmc/highraven/pull/130), with load, which the blog post does not add |

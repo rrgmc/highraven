@@ -11,7 +11,7 @@ namespace highraven
 // What the menu bar of a window has on macOS only, where it is the menu bar of the whole app and
 // the system takes no key for a window by itself. Elsewhere these do nothing.
 
-// The Window menu: Minimise (Cmd+M), Zoom and Bring All to Front. Added after the menus that are
+// The Window menu: Minimize (Cmd+M), Zoom and Bring All to Front. Added after the menus that are
 // there.
 void addMacWindowMenu(QMainWindow *window);
 

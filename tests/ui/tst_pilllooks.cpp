@@ -33,7 +33,7 @@ QImage drawn(const QString &id, const QColor &ink, const QColor &ground)
     return image;
 }
 
-// The most opaque colour of the picture; clear when nothing is painted.
+// The most opaque color of the picture; clear when nothing is painted.
 QColor inkOf(const QImage &image)
 {
     QRgb best = 0;

@@ -60,8 +60,8 @@ import Testing
         let day = day("2026-12-01")
         #expect(hour("2026-12-01T00:00:00Z").span(of: day, in: .gmt) == "00:00–01:00")
         #expect(hour("2026-12-01T23:00:00Z").span(of: day, in: .gmt, to: " to ") == "23:00 to 00:00")
-        #expect(hour("2026-12-01T00:00:00Z").span(of: day, in: zone("America/New_York")) == "30 Nov 19:00–20:00")
-        #expect(hour("2026-12-01T23:00:00Z").span(of: day, in: zone("Asia/Kathmandu")) == "2 Dec 04:45–05:45")
+        #expect(hour("2026-12-01T00:00:00Z").span(of: day, in: zone("America/New_York")) == "Nov 30 19:00–20:00")
+        #expect(hour("2026-12-01T23:00:00Z").span(of: day, in: zone("Asia/Kathmandu")) == "Dec 2 04:45–05:45")
         #expect(Hour().span(of: day, in: .gmt) == "–")
     }
 

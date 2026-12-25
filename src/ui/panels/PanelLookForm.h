@@ -10,7 +10,7 @@ namespace highraven
 
 class ColourChooser;
 
-// The fields for the title and the colour of a panel.
+// The fields for the title and the color of a panel.
 class PanelLookForm : public CardForm
 {
     Q_OBJECT

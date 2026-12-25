@@ -159,7 +159,7 @@ struct SessionRow: View {
         .overlay(alignment: .leading) { edge?.frame(width: 4) }
     }
 
-    /// A colour at the row's beginning, for what the badges say too.
+    /// A color at the row's beginning, for what the badges say too.
     private var edge: Color? {
         if session.state == .error && !session.isLeftOut || isBlocked && !session.isApart { return Tone.bad.mark }
         return session.state == .needsInput && !session.isLeftOut ? Tone.attention.mark : nil

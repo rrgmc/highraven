@@ -36,7 +36,7 @@ public:
     QStringList ids() const;
     QString current() const; // empty while a dashboard is shown
 
-    // Whether the user can see the main window: it is not minimised, and nothing hid it.
+    // Whether the user can see the main window: it is not minimized, and nothing hid it.
     bool isInSight() const { return m_isInSight; }
     PageLimits limits() const { return m_limits; }
 

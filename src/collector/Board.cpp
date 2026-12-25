@@ -76,7 +76,7 @@ QString cleanColour(const QString &colour)
     static const QRegularExpression pattern(u"^#[0-9a-f]{6}\\z"_s);
     const QString clean = colour.trimmed().toLower();
     if (!pattern.match(clean).hasMatch())
-        throw RequestError(RequestError::Kind::Invalid, u"the colour is not #rrggbb"_s);
+        throw RequestError(RequestError::Kind::Invalid, u"the color is not #rrggbb"_s);
     return clean;
 }
 

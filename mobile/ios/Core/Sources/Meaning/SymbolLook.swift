@@ -1,6 +1,6 @@
 import Foundation
 
-/// What the lists of sessions show as a coloured symbol alone: the state as a circle, and the status as
+/// What the lists of sessions show as a colored symbol alone: the state as a circle, and the status as
 /// a square.
 public struct SymbolLook: Hashable, Sendable {
     public var state: Bool

@@ -308,7 +308,7 @@ void LayoutEditor::Private::showCellMenu(LayoutView *view, const NodePath &path,
         }
         if (maximiser.toggle) {
             menu.add(maximiser.isMaximised(cell) ? LayoutEditor::tr("Restore")
-                                                 : LayoutEditor::tr("Maximise"),
+                                                 : LayoutEditor::tr("Maximize"),
                      [toggle = maximiser.toggle, cell] {
                          if (cell)
                              toggle(cell);
@@ -586,7 +586,7 @@ void LayoutEditor::tabCommand(const QString &dashboard, const NodePath &tabsPath
         edited = layout::moveTab(*tree, tabsPath, index, index + 1);
         break;
     case TabCommand::Ungroup:
-        // Normalisation replaces a collapsing group of one tab by its content.
+        // Normalization replaces a collapsing group of one tab by its content.
         if (tabs->children.size() != 1)
             return;
         edited = layout::setCollapseSingle(*tree, tabsPath, true);

@@ -360,7 +360,7 @@ void ScriptedDayTest::sessionsAtWork()
     QVERIFY(late->process().waitForStarted());
     const QByteArray wrapUp =
         inputOf(u"PostToolUse"_s, u"overtaken"_s,
-                tool(u"mcp__ccd_turn__wrap_up"_s, {{"ask"_L1, "Which colour?"_L1}}));
+                tool(u"mcp__ccd_turn__wrap_up"_s, {{"ask"_L1, "Which color?"_L1}}));
     hook(u"overtaken"_s, u"Stop"_s, reply(u"There are two."_s));
     late->process().write(wrapUp);
     late->process().closeWriteChannel();
@@ -692,7 +692,7 @@ void ScriptedDayTest::everyEventOnce()
         QVERIFY2(session(state.key())["state"_L1] == state.value(),
                  qPrintable(state.key() + u" is "_s + session(state.key())["state"_L1].toString()));
     QCOMPARE(session(u"question"_s)["needs"_L1]["message"_L1].toString(), u"Shall I merge it?"_s);
-    QCOMPARE(session(u"overtaken"_s)["needs"_L1]["message"_L1].toString(), u"Which colour?"_s);
+    QCOMPARE(session(u"overtaken"_s)["needs"_L1]["message"_L1].toString(), u"Which color?"_s);
     QCOMPARE(session(u"asks"_s)["needs"_L1]["message"_L1].toString(), u"Blue or red?"_s);
     QCOMPARE(session(u"waits-on-ci"_s)["wait_pr"_L1].toString(),
              u"https://github.com/example/shop/pull/3"_s);

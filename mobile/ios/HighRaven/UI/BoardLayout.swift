@@ -201,7 +201,7 @@ private struct BoardColumn: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .frame(maxWidth: .infinity)
-        // From afar, an old copy has no colours.
+        // From afar, an old copy has no colors.
         .grayscale(state.isOld ? 1 : 0)
         .environment(\.momentStep, Self.step)
         // VoiceOver reads one column after the other, not across them.

@@ -30,7 +30,7 @@ function(highraven_harden target)
         target_compile_options(${target} PRIVATE -fstack-clash-protection)
     endif()
     target_link_options(${target} PRIVATE LINKER:-z,relro,-z,now)
-    # It needs optimisation, and hides calls from the sanitizers. Some distributions have it on by
+    # It needs optimization, and hides calls from the sanitizers. Some distributions have it on by
     # themselves, and a second value would be a warning. One in the flags of who builds stays.
     if(NOT HIGHRAVEN_SANITIZE AND NOT CMAKE_CXX_FLAGS MATCHES "_FORTIFY_SOURCE")
         set(level 3)

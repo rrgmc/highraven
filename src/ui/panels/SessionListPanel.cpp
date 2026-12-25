@@ -127,7 +127,7 @@ SessionListPanel::SessionListPanel(const PanelServices &services, QWidget *paren
 void SessionListPanel::setSettings(const QJsonObject &settings)
 {
     m_model->setSettings(SessionListSettings::fromJson(settings));
-    m_view->viewport()->update(); // the colours are in no row
+    m_view->viewport()->update(); // the colors are in no row
     if (!m_model->settings().detailsBeside)
         m_side->close();
     placeSide();

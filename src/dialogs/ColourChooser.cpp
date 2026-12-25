@@ -87,7 +87,7 @@ void ColourChooser::setColour(const QString &colour)
 void ColourChooser::chooseOther()
 {
     const QColor chosen = QColorDialog::getColor(
-        m_colour.isEmpty() ? QColor(0x3b, 0x82, 0xf6) : QColor(m_colour), this, tr("Colour"));
+        m_colour.isEmpty() ? QColor(0x3b, 0x82, 0xf6) : QColor(m_colour), this, tr("Color"));
     if (chosen.isValid())
         setColour(chosen.name());
 }

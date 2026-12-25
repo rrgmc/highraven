@@ -107,11 +107,11 @@ QTabWidget *SessionLayoutDialog::makeChoices()
     addGroup(tr("State and title"));
     addBox<SessionLook::Mark>(tr("Agent state"), u"stateLook"_s, &SessionLook::state,
                               {{tr("Label"), SessionLook::Mark::Label},
-                               {tr("Coloured circle"), SessionLook::Mark::Symbol},
+                               {tr("Colored circle"), SessionLook::Mark::Symbol},
                                {tr("Hidden"), SessionLook::Mark::Hidden}});
     addBox<SessionLook::Mark>(tr("Work status"), u"statusLook"_s, &SessionLook::status,
                               {{tr("Label"), SessionLook::Mark::Label},
-                               {tr("Coloured square"), SessionLook::Mark::Symbol},
+                               {tr("Colored square"), SessionLook::Mark::Symbol},
                                {tr("Hidden"), SessionLook::Mark::Hidden}});
     QComboBox *place =
         addBox<SessionLook::Title>(tr("Title"), u"titlePlace"_s, &SessionLook::title,

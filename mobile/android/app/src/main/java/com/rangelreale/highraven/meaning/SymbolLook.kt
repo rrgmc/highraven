@@ -4,7 +4,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonObjectBuilder
 import kotlinx.serialization.json.JsonPrimitive
 
-/** What the lists of sessions show as a coloured symbol alone: the state as a circle, and the status as a square. */
+/** What the lists of sessions show as a colored symbol alone: the state as a circle, and the status as a square. */
 data class SymbolLook(val state: Boolean = false, val status: Boolean = false)
 
 /** What one view has in place of that. What it does not say is as in every view. */

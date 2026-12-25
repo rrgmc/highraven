@@ -45,7 +45,7 @@ private slots:
         const QList<QRect> leftAlone{QRect(0, 0, 2560, 1032)};
         QTest::newRow("primary switched away, kept inside")
             << QRect(1000, 385, 1055, 810) << leftAlone << QRect(1000, 214, 1055, 810);
-        QTest::newRow("screen gone, centred on the primary")
+        QTest::newRow("screen gone, centered on the primary")
             << QRect(-2000, 100, 1000, 700) << leftAlone << QRect(780, 166, 1000, 700);
         QTest::newRow("too tall for the screen")
             << QRect(-2000, 100, 1000, 1200) << both << QRect(-2000, 31, 1000, 993);
@@ -53,8 +53,8 @@ private slots:
             << QRect(3000, 200, 800, 600) << both << QRect(2632, 200, 800, 600);
         QTest::newRow("title bar above the top")
             << QRect(500, 5, 800, 600) << both << QRect(500, 31, 800, 600);
-        // The centre below the left screen: it goes to the screen it overlaps most.
-        QTest::newRow("centre on no screen")
+        // The center below the left screen: it goes to the screen it overlaps most.
+        QTest::newRow("center on no screen")
             << QRect(-900, 900, 1000, 400) << both << QRect(-1008, 624, 1000, 400);
     }
 
