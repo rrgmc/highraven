@@ -933,7 +933,8 @@ void ProgramTraysTest::pagesOfASecondary()
     // The copied pages are off, and say where they are changed.
     for (const char *name : {"needsInput", "error", "ciFailed"})
         QVERIFY2(!part<QCheckBox>(dialog.get(), name)->isEnabled(), name);
-    for (const char *name : {"after", "guessAfter", "awayAfter", "stuckLimit", "keepEvents", "keepSessions"})
+    for (const char *name :
+         {"after", "guessAfter", "awayAfter", "stuckLimit", "keepEvents", "keepSessions"})
         QVERIFY2(!part<DurationField>(dialog.get(), name)->isEnabled(), name);
     for (const char *name : {"computers", "phones"})
         QVERIFY2(!part<QComboBox>(dialog.get(), name)->isEnabled(), name);
