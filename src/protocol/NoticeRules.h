@@ -37,7 +37,10 @@ struct NoticeRules {
     bool readyToMerge = true;
     bool allMerged = true;
     bool notLanded = false;
-    std::chrono::milliseconds after = std::chrono::seconds(15);
+    // While the session is stopped until I act, and while it is not: a question that can wait, and
+    // pull requests that are ready or merged. Those never come sooner than the others.
+    std::chrono::milliseconds after = std::chrono::seconds(5);
+    std::chrono::milliseconds canWaitAfter = std::chrono::minutes(1);
     std::chrono::milliseconds mayNeedInputAfter = std::chrono::minutes(3);
     Computers computers = Computers::InUse;
     Phones phones = Phones::Always;
@@ -45,8 +48,8 @@ struct NoticeRules {
 
     // Whether the kind of that name, as in Notice::kind, is on.
     bool isOn(QStringView kind) const;
-    // How long a wait of that kind is left alone.
-    std::chrono::milliseconds afterFor(QStringView kind) const;
+    // How long a wait of that kind is left alone. `canWait` is Needs::canWait of its question.
+    std::chrono::milliseconds afterFor(QStringView kind, bool canWait = false) const;
 
     // Reads {"error": true, "after": "2m"}. What is not there keeps its default. Gives nothing for
     // a wrong name or value, and says which in `error`.

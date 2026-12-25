@@ -195,6 +195,11 @@ void CollectorPages::addNotifications()
         return field;
     };
     m_after = addTime(u"after"_s, tr("Tell me when it &waits for:"));
+    m_after->setToolTip(tr("While it is stopped until you answer."));
+    m_canWaitAfter = addTime(u"canWaitAfter"_s, tr("When the answe&r can wait:"));
+    m_canWaitAfter->setToolTip(
+        tr("For a question that nothing stops for, and for pull requests that are ready to merge "
+           "or merged. Never sooner than the time above."));
     m_guessAfter = addTime(u"guessAfter"_s, tr("When it ma&y wait for:"));
     m_computers = new QComboBox(page);
     m_computers->setObjectName(u"computers"_s);
@@ -382,6 +387,7 @@ void CollectorPages::showSettings()
     for (const Kind &kind : std::as_const(m_kinds))
         kind.box->setChecked(notices.*(kind.value));
     m_after->setValue(notices.after);
+    m_canWaitAfter->setValue(notices.canWaitAfter);
     m_guessAfter->setValue(notices.mayNeedInputAfter);
     m_computers->setCurrentIndex(notices.computers == NoticeRules::Computers::All ? 1 : 0);
     m_phones->setCurrentIndex(notices.phones == NoticeRules::Phones::Away ? 1 : 0);
@@ -413,7 +419,8 @@ void CollectorPages::showCopied()
     // Their own again on one that was made the primary.
     for (const Kind &kind : std::as_const(m_kinds))
         kind.box->setEnabled(!isCopy);
-    const QList<QWidget *> fields{m_after, m_guessAfter, m_computers, m_phones, m_awayAfter};
+    const QList<QWidget *> fields{m_after,     m_canWaitAfter, m_guessAfter,
+                                  m_computers, m_phones,       m_awayAfter};
     for (QWidget *field : fields)
         field->setEnabled(!isCopy);
     for (const Limit &limit : std::as_const(m_limits))
@@ -498,6 +505,7 @@ QJsonObject CollectorPages::sharedChanges() const
     for (const Kind &kind : m_kinds)
         notices.*(kind.value) = kind.box->isChecked();
     notices.after = m_after->value();
+    notices.canWaitAfter = m_canWaitAfter->value();
     notices.mayNeedInputAfter = m_guessAfter->value();
     notices.computers = m_computers->currentIndex() == 1 ? NoticeRules::Computers::All
                                                          : NoticeRules::Computers::InUse;
