@@ -271,7 +271,6 @@ class LiveBoard(
         // was the newer one, the stream says so again.
         private var loading: Job? = null
         private val meanwhile = mutableListOf<StreamEvent>()
-        private var askingForAccounts: Job? = null
 
         /** Says that this device follows, until the collector has answered. It ends with the stream too. */
         private var telling: Job? = null
@@ -407,10 +406,10 @@ class LiveBoard(
                     keep(change.session)
                     val now = change.session.takeUnless { it.isArchived }
                     told.update { it.copy(data = it.data.withSessions(), notices = it.notices.lookedAt(change.session.id, now)) }
-                    askForNewAccount(change.session)
                 }
                 is StreamEvent.CategoriesChanged -> told.update { it.copy(data = it.data.copy(categories = change.categories)) }
                 is StreamEvent.LooksChanged -> told.update { it.copy(data = it.data.copy(looks = change.looks)) }
+                is StreamEvent.AccountsChanged -> told.update { it.copy(data = it.data.copy(accounts = change.accounts)) }
                 is StreamEvent.ForgeTroublesChanged -> told.update { it.copy(data = it.data.copy(forgeTroubles = change.troubles)) }
                 else -> Unit
             }
@@ -459,16 +458,6 @@ class LiveBoard(
             meanwhile.toList().also { meanwhile.clear() }.forEach { change -> this@coroutineScope.apply(change) }
             mark { marks -> marks.lookedAt(sessions.filterValues { !it.isArchived }) }
             save()
-        }
-
-        /** The stream does not tell of accounts, but a session of a new one comes with it. */
-        private fun CoroutineScope.askForNewAccount(session: Session) {
-            val isKnown = session.accountId.isEmpty() || told.value.data.accounts.any { it.id == session.accountId }
-            if (isKnown || askingForAccounts?.isActive == true) return
-            askingForAccounts = launch {
-                val accounts = (get("accounts") as? Answer.Ok)?.json?.let(::accountsFrom) ?: return@launch
-                told.update { it.copy(data = it.data.copy(accounts = accounts)) }
-            }
         }
 
         private suspend fun get(what: String, query: Map<String, String> = emptyMap()): Answer {

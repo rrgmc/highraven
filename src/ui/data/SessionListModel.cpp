@@ -365,15 +365,20 @@ QStringList sessionsIn(const QMimeData *mime)
     return ids;
 }
 
-std::vector<GroupLevel> differingOf(const std::vector<SessionPointer> &sessions)
+std::vector<GroupLevel> differingOf(const std::vector<SessionPointer> &sessions,
+                                    const QList<Account> &accounts)
 {
     std::vector<GroupLevel> differing;
     for (const GroupLevel level : kPillLevels) {
         const auto textOf = [level](const SessionPointer &known) {
             return fieldOf(known->session, level).text;
         };
-        if (std::ranges::adjacent_find(sessions, std::ranges::not_equal_to(), textOf) !=
-            sessions.end())
+        // One account at work of several still has to say which it is.
+        const bool differs = level == GroupLevel::Account
+                                 ? areSeveral(accounts)
+                                 : std::ranges::adjacent_find(sessions, std::ranges::not_equal_to(),
+                                                              textOf) != sessions.end();
+        if (differs)
             differing.push_back(level);
     }
     return differing;
@@ -428,7 +433,8 @@ SessionField fieldOf(const Session &session, GroupLevel level)
 
 SessionRows rowsOf(const QHash<QString, SessionPointer> &sessions, const Categories &categories,
                    const SessionListSettings &settings, const SessionSearch &search, Time now,
-                   const SessionFilter &outer, const AttentionChoices &attention)
+                   const SessionFilter &outer, const AttentionChoices &attention,
+                   const QList<Account> &accounts)
 {
     // Asked for alone, "Hidden" is one of the work statuses that the filter wants.
     SessionFilter ofArchived = settings.filter;
@@ -454,7 +460,8 @@ SessionRows rowsOf(const QHash<QString, SessionPointer> &sessions, const Categor
                       Order{settings.needsInputFirst, settings.order, settings.isReversed(), now});
     Builder builder(settings, categories, attention);
     builder.add(shown, 0, {}, std::nullopt);
-    return {std::move(builder.rows), int(shown.size()), needsInputCount, differingOf(shown)};
+    return {std::move(builder.rows), int(shown.size()), needsInputCount,
+            differingOf(shown, accounts)};
 }
 
 void takeFields(SessionRows &built, const SessionLook &look)
@@ -481,6 +488,7 @@ SessionListModel::SessionListModel(CollectorData &data, QObject *parent)
     // Their order, and the names that the filter asks for.
     connect(&data, &CollectorData::categoriesChanged, this, &SessionListModel::refresh);
     connect(&data, &CollectorData::attentionChanged, this, &SessionListModel::refresh);
+    connect(&data, &CollectorData::accountsChanged, this, &SessionListModel::refresh);
     connect(&data, &CollectorData::searchChanged, this, &SessionListModel::refresh);
     connect(&data, &CollectorData::foldsBranchesChanged, this, &SessionListModel::refreshLook);
     connect(&data.layouts(), &SessionLayouts::changed, this, &SessionListModel::refreshLook);
@@ -607,7 +615,7 @@ std::vector<SessionRow> SessionListModel::build()
 {
     m_attention = m_data.attention();
     SessionRows built = rowsOf(m_data.sessions(), m_data.categories(), m_settings, m_data.search(),
-                               m_data.asOf(), m_outerFilter, m_attention);
+                               m_data.asOf(), m_outerFilter, m_attention, m_data.accounts());
     takeFields(built, m_look);
     if (m_settings.groupColouring == GroupColouring::Each) {
         for (const SessionRow &row : built.rows) {

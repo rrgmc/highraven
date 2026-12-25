@@ -137,7 +137,7 @@ private fun Choices(layout: SessionLayout, onLook: ((SessionLook) -> SessionLook
     }
     Section(R.string.layout_pills) {
         Choice(R.string.field_project, FIELDS, look.project) { copy(project = it) }
-        Choice(R.string.field_account, FIELDS, look.account) { copy(account = it) }
+        Choice(R.string.field_account, ACCOUNT_FIELDS, look.account) { copy(account = it) }
         Choice(R.string.field_agent, FIELDS, look.agent) { copy(agent = it) }
         Choice(R.string.field_machine, FIELDS, look.machine) { copy(machine = it) }
         Choice(R.string.layout_context, CONTEXTS, look.context) { copy(context = it) }
@@ -167,9 +167,12 @@ private val SPACINGS = listOf(
     SessionLook.Spacing.Wide to R.string.layout_large,
 )
 
-private val FIELDS = listOf(
+private val FIELDS = fieldsWith(R.string.layout_when_different)
+private val ACCOUNT_FIELDS = fieldsWith(R.string.layout_with_several_accounts)
+
+private fun fieldsWith(whenDifferent: Int) = listOf(
     SessionLook.Field.Always to R.string.layout_always_shown,
-    SessionLook.Field.WhenDifferent to R.string.layout_when_different,
+    SessionLook.Field.WhenDifferent to whenDifferent,
     SessionLook.Field.Icon to R.string.layout_as_icon,
     SessionLook.Field.Hidden to R.string.layout_hidden,
 )

@@ -12,9 +12,13 @@ data class RowPill(
 /** What has a pill, in the order of the pills. */
 val PILL_LEVELS: List<GroupLevel> = listOf(GroupLevel.Project, GroupLevel.Account, GroupLevel.Agent, GroupLevel.Machine)
 
-/** Those of the [PILL_LEVELS] in which the sessions are not all alike. One without an account differs from one with it. */
-internal fun differingIn(sessions: List<Session>): Set<GroupLevel> =
-    PILL_LEVELS.filter { level -> sessions.any { valueOf(level, it) != valueOf(level, sessions.first()) } }.toSet()
+/**
+ * Those of the [PILL_LEVELS] in which the sessions are not all alike. Of the account: whether the collector has several
+ * [accounts], whichever these sessions have, as one at work of several still has to say which it is.
+ */
+internal fun differingIn(sessions: List<Session>, accounts: List<Account>): Set<GroupLevel> = PILL_LEVELS.filter { level ->
+    if (level == GroupLevel.Account) areSeveral(accounts) else sessions.any { valueOf(level, it) != valueOf(level, sessions.first()) }
+}.toSet()
 
 /**
  * The pills of one session, in a list with these groups whose sessions differ in [differing]

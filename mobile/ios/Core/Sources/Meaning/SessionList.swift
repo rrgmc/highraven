@@ -6,7 +6,8 @@ public struct SessionList: Hashable, Sendable {
     /// How many sessions there are, also in the collapsed groups.
     public var count: Int
     public var needsInput: Int
-    /// The `GroupLevel.pills` in which these sessions, also those in the collapsed groups, are not all alike.
+    /// The `GroupLevel.pills` in which these sessions, also those in the collapsed groups, are not all alike
+    /// (`GroupLevel.differing`).
     public var differing: Set<GroupLevel>
 
     public enum Row: Hashable, Sendable, Identifiable {
@@ -55,15 +56,16 @@ public struct SessionList: Hashable, Sendable {
     /// Which of the sessions show now, in which groups and in which order. The same rule as on the
     /// desktop, which `tests/cases/view.json` compares. The categories give the groups my own order, and the
     /// attention gives those by level their names and their order. The search comes after the filter, and is
-    /// never saved with a view.
+    /// never saved with a view. The accounts are all that the collector has.
     public init(
         _ sessions: some Collection<Session>, categories: Categories, attention: AttentionChoices = AttentionChoices(),
-        settings: SessionListSettings, now: Instant, search: SessionSearch = SessionSearch()
+        settings: SessionListSettings, now: Instant, search: SessionSearch = SessionSearch(),
+        accounts: [Account] = []
     ) {
         let shown = sessions.filter { settings.letsIn($0, now: now) && search.matches($0) }
         count = shown.count
         needsInput = shown.count(where: \.countsAsNeedingInput)
-        differing = GroupLevel.differing(in: shown)
+        differing = GroupLevel.differing(in: shown, accounts: accounts)
         let groups = Groups(settings: settings, categories: categories, attention: attention)
         rows = groups.rows(of: shown.ordered(by: settings, now: now), depth: 0, path: "")
     }
