@@ -381,7 +381,7 @@ When two homes share no private network, a computer that stays in the second hom
 
 What the others get:
 
-- **Its settings are read-only for them,** as they are on the secondary itself: they change on the primary. They can archive sessions and give them a category.
+- **Its settings are read-only for them,** as they are on the secondary itself: they change on the primary. They can hide sessions and give them a category.
 - **Its pull requests and checks** are asked while any computer's High Raven shows it.
 - **Their sessions and marks stay on the secondary,** and never reach the primary. A computer that should show at both homes is paired with both.
 - **They cannot make their own collector a secondary of it:** a secondary is never copied from. For that, pair them with the primary.

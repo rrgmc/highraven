@@ -69,7 +69,7 @@ fun SessionFilter.with(field: FilterField, value: String, choice: Choice): Sessi
     )
 }
 
-/** The archived sessions stand among the states of the form, but are no state: they show with the others, alone, or not. */
+/** The archived sessions stand among the work statuses of the form, as "Hidden", but the collector has no such status: they show with the others, alone, or not. */
 val SessionListSettings.archivedChoice: Choice
     get() = when {
         !archived -> Choice.Not

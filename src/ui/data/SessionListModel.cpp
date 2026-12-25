@@ -59,6 +59,8 @@ int rankOf(SessionStatus::Kind kind)
 // that I set aside.
 int statusRankOf(const Session &session)
 {
+    if (session.archived)
+        return std::numeric_limits<int>::max(); // what I hid is last
     return session.isApart() ? rankOf(SessionStatus::Kind::SetAside) + 1
                              : rankOf(session.status.kind);
 }
@@ -102,6 +104,8 @@ struct Order {
             return b.isApart();
         switch (order) {
         case SessionOrder::Status:
+            if (a.archived != b.archived)
+                return b.archived;
             if (a.status.kind != b.status.kind)
                 return rankOf(a.status.kind) < rankOf(b.status.kind);
             if (a.mayNeedInput() != b.mayNeedInput())
@@ -256,6 +260,8 @@ private:
         case GroupLevel::Account:
             return session.account;
         case GroupLevel::Status:
+            if (session.archived)
+                return kHiddenStatus;
             // No status has a name like this.
             return session.isApart() ? "attention:"_L1 + session.attention->level
                                      : toText(session.status.kind);
@@ -289,7 +295,9 @@ private:
                 header.label = texts::uncategorized();
             break;
         case GroupLevel::Status:
-            if (session.isApart())
+            if (session.archived)
+                header.label = texts::hiddenStatus();
+            else if (session.isApart())
                 nameByLevel(header, session);
             else
                 header.label = texts::status(session.status.kind);
@@ -422,11 +430,11 @@ SessionRows rowsOf(const QHash<QString, SessionPointer> &sessions, const Categor
                    const SessionListSettings &settings, const SessionSearch &search, Time now,
                    const SessionFilter &outer, const AttentionChoices &attention)
 {
-    // Asked for alone, "archived" is one of the states that the filter wants.
+    // Asked for alone, "Hidden" is one of the work statuses that the filter wants.
     SessionFilter ofArchived = settings.filter;
     if (settings.onlyArchived)
-        ofArchived.state.include.clear();
-    const bool isArchivedOnly = settings.onlyArchived && settings.filter.state.include.isEmpty();
+        ofArchived.status.include.clear();
+    const bool isArchivedOnly = settings.onlyArchived && settings.filter.status.include.isEmpty();
     const auto letsIn = [&](const Session &session) {
         if (session.archived)
             return settings.archived && ofArchived.matches(session, now);

@@ -11,6 +11,7 @@
 #include "ui/CollectorCommands.h"
 #include "ui/DockCounts.h"
 #include "ui/ForgeBanner.h"
+#include "ui/HiddenBanner.h"
 #include "ui/OfferBanner.h"
 #include "ui/SettingsDialog.h"
 #include "ui/UiSettings.h"
@@ -341,6 +342,7 @@ void MainWindow::Private::buildWindow()
     if (services.data) {
         column->addWidget(new OfferBanner(services.data->choice(), central));
         column->addWidget(new ForgeBanner(*services.data, central));
+        column->addWidget(new HiddenBanner(*services.data, central));
     }
     column->addWidget(actions->makeEditBar(central));
     stack = new QStackedWidget(central);

@@ -679,7 +679,10 @@ std::vector<SessionParts::Tag> SessionParts::tagsOf(const Session &session)
         tags.push_back({tr("stale"), rowcolours::neutral,
                         tr("Nothing has come from it for so long that it may be gone."), false});
     if (session.archived)
-        tags.push_back({tr("archived"), rowcolours::neutral, {}, false});
+        tags.push_back({tr("hidden"), rowcolours::neutral,
+                        tr("Left out of the lists, by hand or as it was idle or over for long. "
+                           "Something new in the session brings it back."),
+                        false});
     return tags;
 }
 
@@ -1169,18 +1172,13 @@ void SessionParts::addProgress(RowLine &line, const Session &session, const Show
     const QString toolTip =
         shown.isReport ? reportToolTip(session, now) : tasksToolTip(session, now);
     const Look faint = Look::SmallFaint;
-    if (isBusy && !shown.isOld && !shown.step.isEmpty()) {
-        const int around = line.iconSize() - RowLine::kDot;
-        line.skip(around / 2);
-        if (RowPart *dot = line.busy(rowcolours::busy))
-            dot->toolTip = toolTip;
-        line.skip(around - around / 2);
-    } else if (RowPart *icon = line.icon(icons::Icon::Tasks, faint)) {
+    if (RowPart *icon = line.icon(icons::Icon::Tasks, faint)) {
         icon->toolTip = toolTip;
     }
     if (shown.percent) {
         if (RowPart *bar = line.shape(RowPart::Kind::Meter, kBarWidth, kBarHeight)) {
             bar->share = *shown.percent / 100.0;
+            bar->isBusy = isBusy && !shown.isOld;
             bar->colour = progressColour(*shown.percent, shown.isOld);
             bar->toolTip = toolTip;
         }

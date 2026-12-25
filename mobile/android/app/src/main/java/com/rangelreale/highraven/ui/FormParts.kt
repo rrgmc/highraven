@@ -125,7 +125,7 @@ private enum class FilterPart(@param:StringRes val title: Int, val fields: List<
 /**
  * The filter that every type has: for each field the values that there are, each of which can be
  * asked for or left out. A value that nothing has any more stays, and is marked. [archived] is for
- * the sessions alone, and stands among the states.
+ * the sessions alone, and stands among the work statuses, as "Hidden".
  */
 @Composable
 internal fun filterTabs(
@@ -153,8 +153,8 @@ internal fun filterTabs(
                         Values(field, values.of(field, filter, seen.getValue(field)), filter, state.data, { value ->
                             onChange { it.with(field, value, it.choiceOf(field, value).next) }
                         }) {
-                            if (field == FilterField.State && archived != null) {
-                                ValueChip(stringResource(R.string.form_archived), toneOf(SessionState.Ended).shades.mark, isSquare = false, archived, isGone = false, onArchived)
+                            if (field == FilterField.Status && archived != null) {
+                                ValueChip(stringResource(R.string.form_archived), toneOf(StatusKind.Ended).shades.mark, isSquare = true, archived, isGone = false, onArchived)
                             }
                         }
                     }

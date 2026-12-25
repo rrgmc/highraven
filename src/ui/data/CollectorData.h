@@ -134,6 +134,7 @@ public:
     // A failure is told to `done`, or with commandFailed() without one.
     using Done = CollectorClient::Done;
     void setArchived(const QString &session, bool archived);
+    void setArchived(const QStringList &sessions, bool archived);
     // Sets the session aside for as long as it waits for `wait` (Session::wait). Without one it
     // counts again.
     void setAside(const QString &session, const QString &wait);
@@ -172,6 +173,8 @@ signals:
     void linkTemplatesChanged();
     void foldsBranchesChanged();
     void commandFailed(const QString &message);
+    // The user archived these here, and the collector did it. `title` is the first one's.
+    void sessionsHidden(const QStringList &sessions, const QString &title);
     // The user wants the page of a session in a tab of this program (web/SessionPages.h).
     void pageWanted(const Session &session);
     // The user wants the terminal of a session in front (ui/sessions/TerminalShower.h).

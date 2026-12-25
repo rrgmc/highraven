@@ -3,6 +3,7 @@
 #include "SessionPanelFixture.h"
 #include "UrlSink.h"
 #include "platform/gui/Desktop.h"
+#include "ui/HiddenBanner.h"
 #include "ui/rows/RowDelegate.h"
 #include "ui/sessions/SessionDetails.h"
 
@@ -10,6 +11,7 @@
 #include <QJsonArray>
 #include <QLabel>
 #include <QMimeData>
+#include <QPushButton>
 #include <QScrollBar>
 #include <QSignalSpy>
 
@@ -323,6 +325,7 @@ private slots:
     void archiving()
     {
         start();
+        HiddenBanner banner(live->data());
         list()->selectionModel()->select(indexOf(list(), "First"), QItemSelectionModel::Select);
         list()->selectionModel()->select(indexOf(list(), "Second"), QItemSelectionModel::Select);
         QMenu menu;
@@ -331,8 +334,22 @@ private slots:
         menu.findChild<QAction *>("archive")->trigger();
         QTRY_COMPARE(titles(), (QStringList{"example/site", "Third"}));
 
+        // Undo brings all of them back.
+        QTRY_VERIFY(!banner.isHidden());
+        QCOMPARE(banner.text(), QStringLiteral("2 sessions hidden"));
+        banner.findChild<QPushButton *>("undoHide")->click();
+        QVERIFY(banner.isHidden());
+        QTRY_VERIFY(!session(*one).archived && !session(*two).archived);
+        QTRY_VERIFY(rowOf(list(), "First") >= 0 && rowOf(list(), "Second") >= 0);
+        // One that is refused is not named, nor brought back.
+        live->data().setArchived(QStringList{QStringLiteral("claude:nobody"), one->key()}, true);
+        QTRY_VERIFY(!banner.isHidden());
+        QCOMPARE(banner.text(), QStringLiteral("Hidden: First"));
+        live->data().setArchived(QStringList{one->key(), two->key()}, true);
+        QTRY_COMPARE(titles(), (QStringList{"example/site", "Third"}));
+
         // Asked for, they show alone, or beside those in the states that are asked for.
-        const QString state = toText(session(*three).state);
+        const QString status = toText(session(*three).status.kind);
         panel->setSettings({{"archived", true}, {"archived_only", true}});
         QTRY_VERIFY(rowOf(list(), "First") >= 0);
         QVERIFY(rowOf(list(), "Second") >= 0 && rowOf(list(), "Third") < 0);
@@ -340,10 +357,10 @@ private slots:
         panel->setSettings(
             {{"archived", true},
              {"archived_only", true},
-             {"filter", QJsonObject{{"state", QJsonObject{{"include", QJsonArray{state}}}}}}});
+             {"filter", QJsonObject{{"status", QJsonObject{{"include", QJsonArray{status}}}}}}});
         QVERIFY(rowOf(list(), "First") >= 0 && rowOf(list(), "Third") >= 0);
         // What is around the panel narrows them all the same.
-        panel->setOuterFilters({}, {{"state", QJsonObject{{"exclude", QJsonArray{state}}}}});
+        panel->setOuterFilters({}, {{"status", QJsonObject{{"exclude", QJsonArray{status}}}}});
         QVERIFY(rowOf(list(), "Third") < 0);
         panel->setOuterFilters({}, {});
 

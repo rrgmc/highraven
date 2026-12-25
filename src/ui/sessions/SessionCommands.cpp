@@ -72,15 +72,31 @@ void SessionCommands::addArchive(QMenu *menu, CollectorData &data,
     const auto add = [&](const QString &text, const QStringList &ids, bool isArchived) {
         if (ids.isEmpty())
             return;
-        QAction *action = menu->addAction(text, &data, [&data, ids, isArchived] {
-            for (const QString &id : ids)
-                data.setArchived(id, isArchived);
-        });
+        QAction *action = menu->addAction(
+            text, &data, [&data, ids, isArchived] { data.setArchived(ids, isArchived); });
         action->setObjectName(isArchived ? u"archive"_s : u"bringBack"_s);
+        action->setToolTip(hideToolTip(isArchived));
         action->setEnabled(data.isLive());
     };
-    add(tr("Archive"), open, true);
-    add(tr("Bring Back from the Archive"), archived, false);
+    add(hideText(), open, true);
+    add(unhideText(), archived, false);
+}
+
+QString SessionCommands::hideText()
+{
+    return tr("Hide");
+}
+
+QString SessionCommands::unhideText()
+{
+    return tr("Unhide");
+}
+
+QString SessionCommands::hideToolTip(bool hides)
+{
+    return hides ? tr("The session leaves the lists of High Raven, until something new happens in "
+                      "it. Nothing changes in its agent's app.")
+                 : tr("The session shows in the lists again.");
 }
 
 bool SessionCommands::canSetAside(const Session &session)

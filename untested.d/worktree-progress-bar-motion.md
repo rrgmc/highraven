@@ -1,0 +1,1 @@
+- windows: the light band that glides along the progress bar of a session at work was only looked at on a Mac. `tst_listcolours` and `tst_sessionrows` test it; `clang-check` did not run.

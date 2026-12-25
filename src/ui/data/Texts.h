@@ -18,6 +18,7 @@ namespace highraven::texts
 QString state(SessionState state);           // "Needs input"
 QString state(const Session &session);       // also "May need you", for a guess
 QString status(SessionStatus::Kind kind);    // "PR blocked", of a group or a filter
+QString hiddenStatus();                      // "Hidden", of the archived sessions
 QString status(const SessionStatus &status); // of one session: "Draft PR"
 // The same, with the state in place of "Needs you" and "Working", which say less.
 QString status(const Session &session);

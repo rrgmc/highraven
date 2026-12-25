@@ -95,7 +95,7 @@ extension SessionFilter {
 }
 
 extension SessionListSettings {
-    /// The archived sessions stand among the states of the form, but are no state: they show with the
+    /// The archived sessions stand among the work statuses of the form, as "Hidden", but are none: they show with the
     /// others, alone, or not.
     public var archivedChoice: Choice {
         get { !archived ? .not : onlyArchived ? .only : .any }

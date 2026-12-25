@@ -51,13 +51,13 @@ extension WindowTests {
         }
 
         @Test func saysHowAChangeEnded() async throws {
-            #expect(try await text(.archive(true)) == "Archived: Add a search field to the order list")
+            #expect(try await text(.archive(true)) == "Hidden: Add a search field to the order list")
             #expect(try await text(.setCategory(2)) == "Category Tools: Add a search field to the order list")
             #expect(try await text(.setCategory(0)) == "No category: Add a search field to the order list")
             #expect(try await text(.setCategory(nil)) == "The project’s category: Add a search field to the order list")
             #expect(try await text(.setAside("e1")) == "Set aside: Add a search field to the order list")
             #expect(try await text(.setAside(nil)) == "Taken back: Add a search field to the order list")
-            #expect(try await text(.archive(true), title: "") == "Archived: (no title)")
+            #expect(try await text(.archive(true), title: "") == "Hidden: (no title)")
             let long = try await text(.archive(true), title: String(repeating: "word ", count: 30))
             #expect(long.hasSuffix("word…") && long.count < 75)
         }
@@ -95,7 +95,7 @@ extension WindowTests {
 
         @Test func saysWhyNothingCanBeChanged() {
             #expect(MenuOffer(SampleBoard.busy).whyNot(underWay: nil) == nil)
-            #expect(MenuOffer(SampleBoard.busy).whyNot(underWay: .archive(true)) == "Archiving…")
+            #expect(MenuOffer(SampleBoard.busy).whyNot(underWay: .archive(true)) == "Hiding…")
             #expect(
                 MenuOffer(SampleBoard.with(.closed)).whyNot(underWay: .archive(true))
                     == "Nothing can be changed while Home is not connected.")
@@ -184,7 +184,7 @@ extension WindowTests {
             _ = board { _ in }
             board.state.data.attention = AttentionChoices()
             let text = try await Spoken.text(of: Items(session: session, parts: parts()))
-            #expect(text.contains("Archive") && !text.contains("Attention") && !text.contains("Starred"), "\(text)")
+            #expect(text.contains("Hide") && !text.contains("Attention") && !text.contains("Starred"), "\(text)")
         }
 
         // MARK: The note

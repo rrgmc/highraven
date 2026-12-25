@@ -3592,8 +3592,8 @@
       "expected": {"count": 3, "needs_input": 0, "list": ["d", "e", "f"]}
     },
     {
-      "name": "filter: only the archived ones and those of an included state",
-      "why": "Archived is then one of the states asked for, so an archived session shows whatever its own state.",
+      "name": "filter: only the archived ones and an included agent state",
+      "why": "Archived is a work status, so the agent state narrows the archived ones too.",
       "input": {
         "now": "2026-12-18T12:00:00.000Z",
         "settings": {"group": [], "order": "last_activity", "archived": true, "archived_only": true, "filter": {"state": {"include": ["working"]}}},
@@ -3627,7 +3627,7 @@
           }
         ]
       },
-      "expected": {"count": 4, "needs_input": 0, "list": ["a", "d", "e", "f"]}
+      "expected": {"count": 1, "needs_input": 0, "list": ["d"]}
     },
     {
       "name": "filter: only the archived ones without those of an excluded state",
@@ -3669,7 +3669,7 @@
     },
     {
       "name": "filter: only the archived ones, with an included and an excluded state",
-      "why": "The included state brings its sessions, and the exclusion counts for all.",
+      "why": "Both narrow the archived ones.",
       "input": {
         "now": "2026-12-18T12:00:00.000Z",
         "settings": {"group": [], "order": "last_activity", "archived": true, "archived_only": true, "filter": {"state": {"include": ["working"], "exclude": ["ended"]}}},
@@ -3703,11 +3703,11 @@
           }
         ]
       },
-      "expected": {"count": 3, "needs_input": 0, "list": ["a", "d", "f"]}
+      "expected": {"count": 1, "needs_input": 0, "list": ["d"]}
     },
     {
       "name": "filter: only the archived ones, narrowed by another field",
-      "why": "Only the states are alternatives to the archived ones.",
+      "why": "Only the work statuses are alternatives to the archived ones.",
       "input": {
         "now": "2026-12-18T12:00:00.000Z",
         "settings": {"group": [], "order": "last_activity", "archived": true, "archived_only": true, "filter": {"machine": {"include": ["desktop"]}}},
@@ -3782,11 +3782,11 @@
       "expected": {"count": 3, "needs_input": 0, "list": ["a", "b", "c"]}
     },
     {
-      "name": "filter: only the archived ones and what needs input, without what is set aside",
+      "name": "filter: only the archived ones and what needs me, without what is set aside",
       "why": "Set aside, a session is left out where only those that need me are asked for. An archived one shows as it is archived.",
       "input": {
         "now": "2026-12-18T12:00:00.000Z",
-        "settings": {"group": [], "order": "last_activity", "archived": true, "archived_only": true, "filter": {"state": {"include": ["needs_input"]}}},
+        "settings": {"group": [], "order": "last_activity", "archived": true, "archived_only": true, "filter": {"status": {"include": ["needs_you"]}}},
         "sessions": [
           {"id": "asks", "state": "needs_input", "project": "example/shop", "last_event_at": "2026-12-18T11:55:00.000Z", "status": {"kind": "needs_you"}},
           {"id": "aside", "state": "needs_input", "project": "example/shop", "last_event_at": "2026-12-18T11:54:00.000Z", "status": {"kind": "set_aside"}},
@@ -3795,6 +3795,55 @@
         ]
       },
       "expected": {"count": 3, "needs_input": 1, "list": ["asks", "old", "older"]}
+    },
+    {
+      "name": "filter: only the archived ones and those with an included status",
+      "why": "Archived is then one of the work statuses asked for, so an archived session shows whatever its own.",
+      "input": {
+        "now": "2026-12-18T12:00:00.000Z",
+        "settings": {"group": [], "order": "last_activity", "archived": true, "archived_only": true, "filter": {"status": {"include": ["working"]}}},
+        "sessions": [
+          {"id": "works", "state": "working", "project": "example/shop", "last_event_at": "2026-12-18T11:55:00.000Z", "status": {"kind": "working"}},
+          {"id": "merged", "state": "ready", "project": "example/shop", "last_event_at": "2026-12-18T11:54:00.000Z", "status": {"kind": "merged"}},
+          {"id": "old", "state": "ended", "project": "example/shop", "last_event_at": "2026-12-18T11:53:00.000Z", "status": {"kind": "merged"}, "archived": true}
+        ]
+      },
+      "expected": {"count": 2, "needs_input": 0, "list": ["works", "old"]}
+    },
+    {
+      "name": "archived sessions have a status group of their own, the last one",
+      "why": "Also one whose level would put it into a group of its own.",
+      "input": {
+        "now": "2026-12-18T12:00:00.000Z",
+        "settings": {"group": ["status"], "order": "last_activity", "archived": true},
+        "sessions": [
+          {"id": "old", "state": "ended", "project": "example/shop", "last_event_at": "2026-12-18T11:55:00.000Z", "status": {"kind": "merged"}, "archived": true},
+          {"id": "muted", "state": "ready", "project": "example/shop", "last_event_at": "2026-12-18T11:54:00.000Z", "status": {"kind": "idle"}, "archived": true, "attention": {"level": "muted", "since": "2026-12-06T12:00:00.000Z", "counts": false, "dimmed": true}},
+          {"id": "merged", "state": "ready", "project": "example/shop", "last_event_at": "2026-12-18T11:53:00.000Z", "status": {"kind": "merged"}},
+          {"id": "ended", "state": "ended", "project": "example/shop", "last_event_at": "2026-12-18T11:52:00.000Z", "status": {"kind": "ended"}}
+        ]
+      },
+      "expected": {
+        "count": 4,
+        "needs_input": 0,
+        "list": [
+          {"group": "status", "value": "merged", "label": "Merged", "path": "status=merged", "count": 1, "list": ["merged"]},
+          {"group": "status", "value": "ended", "label": "Ended", "path": "status=ended", "count": 1, "list": ["ended"]},
+          {"group": "status", "value": "hidden", "label": "Hidden", "path": "status=hidden", "count": 2, "list": ["old", "muted"]}
+        ]
+      }
+    },
+    {
+      "name": "by status, the archived sessions come last",
+      "input": {
+        "now": "2026-12-18T12:00:00.000Z",
+        "settings": {"group": [], "order": "status", "needs_input_first": false, "archived": true},
+        "sessions": [
+          {"id": "old", "state": "ready", "project": "example/shop", "last_event_at": "2026-12-18T11:55:00.000Z", "status": {"kind": "merged"}, "archived": true},
+          {"id": "ended", "state": "ended", "project": "example/shop", "last_event_at": "2026-12-18T11:52:00.000Z", "status": {"kind": "ended"}}
+        ]
+      },
+      "expected": {"count": 2, "needs_input": 0, "list": ["ended", "old"]}
     },
     {
       "name": "filter: groups are made of what is left",
