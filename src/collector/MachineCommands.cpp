@@ -119,7 +119,7 @@ private:
         if (state.isOpen || !request.id.isEmpty())
             return;
         if (state.whyClosed == "paired"_L1) {
-            printLine((m_isViewer ? u"\"%1\" is paired. It sees every session, can archive one and "
+            printLine((m_isViewer ? u"\"%1\" is paired. It sees every session, can hide one and "
                                     "set its category, and gets the tokens for GitHub and GitLab."_s
                                   : u"\"%1\" is paired. It sees every session, and gets the tokens "
                                     "for GitHub and GitLab."_s)

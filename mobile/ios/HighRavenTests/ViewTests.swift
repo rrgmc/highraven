@@ -54,7 +54,7 @@ import Testing
         }
         settings.layout.wrappedValue = "calm"
         settings.group.wrappedValue = [.machine]
-        // Three quick taps on "Archived", and one more.
+        // Three quick taps on "Hidden", and one more.
         for _ in 0..<4 { settings.archivedChoice.wrappedValue = settings.archivedChoice.wrappedValue.next }
         #expect(settings.wrappedValue.archivedChoice == .any)
         settings.archivedChoice.wrappedValue = settings.archivedChoice.wrappedValue.next

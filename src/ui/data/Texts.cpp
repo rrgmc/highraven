@@ -122,6 +122,11 @@ QString status(SessionStatus::Kind kind)
     return state(SessionState::Unknown);
 }
 
+QString hiddenStatus()
+{
+    return tr("Hidden");
+}
+
 QString status(const SessionStatus &status)
 {
     // They only say how the pull request stands: neither asks for anything now.

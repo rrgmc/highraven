@@ -78,7 +78,7 @@ struct FilterForm<Own: View>: View {
             ForEach(part.fields.filter { offered.offers($0, in: filter) }, id: \.self) { field in
                 FieldValues(
                     field: field, values: offered.values(of: field, in: filter), data: state.data, filter: $filter,
-                    archived: field == .state ? archived : nil)
+                    archived: field == .status ? archived : nil)
             }
         }
         if part == .state {
@@ -128,7 +128,7 @@ private struct FieldValues: View {
                     }
                     if let archived {
                         ValueChip(
-                            text: "Archived", dot: Tone(SessionState.ended).mark, isSquare: false,
+                            text: Texts.hidden, dot: Tone(StatusKind.ended).mark, isSquare: true,
                             choice: archived.wrappedValue, isGone: false
                         ) {
                             archived.wrappedValue = archived.wrappedValue.next

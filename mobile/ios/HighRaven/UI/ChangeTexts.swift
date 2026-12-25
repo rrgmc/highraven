@@ -15,8 +15,8 @@ extension MenuOffer {
 extension SessionChange {
     var underWayText: String {
         switch self {
-        case .archive(true): "Archiving…"
-        case .archive(false): "Unarchiving…"
+        case .archive(true): "Hiding…"
+        case .archive(false): "Unhiding…"
         case .setCategory: "Setting the category…"
         case .setAside(.some): "Setting aside…"
         case .setAside(nil): "Taking back…"
@@ -39,7 +39,7 @@ extension ChangeResult {
         case (.unknown, .setCategory):
             return "\(asked.collectorName) does not know this session or this category any more."
         case (.unknown, _): return "\(asked.collectorName) does not know this session any more."
-        case (.done, .archive(let isArchived)): return "\(isArchived ? "Archived" : "Unarchived"): \(title)"
+        case (.done, .archive(let isArchived)): return "\(isArchived ? "Hidden" : "No longer hidden"): \(title)"
         case (.done, .setAside(let wait)): return "\(wait == nil ? "Taken back" : "Set aside"): \(title)"
         case (.done, .setCategory(nil)): return "The project’s category: \(title)"
         case (.done, .setCategory(0)): return "No category: \(title)"

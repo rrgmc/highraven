@@ -4,6 +4,7 @@
 #include "ui/data/CollectorChoice.h"
 
 #include <algorithm>
+#include <memory>
 #include <utility>
 
 namespace highraven
@@ -446,7 +447,34 @@ void CollectorData::send(const QByteArray &method, const QString &path, const QJ
 
 void CollectorData::setArchived(const QString &session, bool archived)
 {
-    send("PUT", u"/sessions/%1/archived"_s.arg(session), {{"archived"_L1, archived}});
+    setArchived(QStringList{session}, archived);
+}
+
+void CollectorData::setArchived(const QStringList &sessions, bool archived)
+{
+    struct Round {
+        qsizetype left = 0;
+        QStringList done;
+        QHash<QString, QString> titles; // the copy may lose the session with the answer
+    };
+    const auto round = std::make_shared<Round>();
+    round->left = sessions.size();
+    for (const QString &session : sessions) {
+        if (const SessionPointer known = find(session))
+            round->titles.insert(session, known->session.title);
+    }
+    for (const QString &session : sessions) {
+        send("PUT", u"/sessions/%1/archived"_s.arg(session), {{"archived"_L1, archived}},
+             [this, round, session, archived](const auto &answer) {
+                 if (answer.ok())
+                     round->done << session;
+                 else
+                     emit commandFailed(answer.error);
+                 if (--round->left == 0 && archived && !round->done.isEmpty())
+                     emit sessionsHidden(round->done,
+                                         round->titles.value(round->done.constFirst()));
+             });
+    }
 }
 
 void CollectorData::setAside(const QString &session, const QString &wait)

@@ -173,7 +173,7 @@ class PillPageTest {
     fun anOlderCollectorOffersNone() {
         show()
         press("Add a search field")
-        inMenu("Archive").assertIsDisplayed()
+        inMenu("Hide").assertIsDisplayed()
         inMenu("Customize pills…").assertDoesNotExist()
     }
 

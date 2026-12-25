@@ -35,9 +35,9 @@ struct SessionMenuItems: View {
                 Button {
                     parts.marks.change(session, .archive(!session.isArchived))
                 } label: {
-                    Label(session.archiveText, systemImage: session.isArchived ? "tray.and.arrow.up" : "archivebox")
+                    Label(session.archiveText, systemImage: session.isArchived ? "eye" : "eye.slash")
                     if !session.isArchived {
-                        Text("It leaves the views. Something new in the session brings it back.")
+                        Text("It leaves the views until something new happens in it. Nothing changes in its agent's app.")
                     }
                 }
                 Button {
@@ -59,7 +59,7 @@ struct SessionMenuItems: View {
 }
 
 extension Session {
-    fileprivate var archiveText: String { isArchived ? "Unarchive" : "Archive" }
+    fileprivate var archiveText: String { isArchived ? "Unhide" : "Hide" }
 
     fileprivate var asideText: String { isSetAside ? "Take Back" : "Set Aside" }
 
@@ -132,8 +132,8 @@ struct ArchivedNote: View {
 
     var body: some View {
         Flow(spacing: 12, lineSpacing: 8) {
-            Text("This session is archived.").font(.callout)
-            Button("Unarchive") { parts.marks.change(session, .archive(false)) }
+            Text("This session is hidden.").font(.callout)
+            Button("Unhide") { parts.marks.change(session, .archive(false)) }
                 .buttonStyle(.bordered)
                 .disabled(!offer.canChange(underWay: parts.marks.underWay(session.id)))
         }

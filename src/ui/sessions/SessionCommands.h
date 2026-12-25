@@ -22,7 +22,11 @@ class SessionCommands
 
 public:
     // Everything here needs the collector, so without it the commands are disabled.
+    // Hide and Unhide: what the user reads for the archive.
     static void addArchive(QMenu *menu, CollectorData &data, const QList<SessionPointer> &sessions);
+    static QString hideText();
+    static QString unhideText();
+    static QString hideToolTip(bool hides); // or brings back
     // "Set Aside" for those that need me, and "Take Back" for those that I set aside. Adds nothing
     // for the others.
     static void addAside(QMenu *menu, CollectorData &data, const QList<SessionPointer> &sessions);
