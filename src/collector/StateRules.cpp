@@ -6,6 +6,7 @@ namespace highraven
 namespace
 {
 
+constexpr char kStopDone[] = "end_turn";
 constexpr char kStopError[] = "error";
 constexpr char kStopCancelled[] = "cancelled";
 
@@ -68,7 +69,8 @@ std::optional<SessionState> stateByType(const Event &event, const Situation &bef
             return SessionState::Error;
         return afterTheTurn(before);
     case EventType::TurnIdle:
-        if (before.asked)
+        // The reminder also comes after a turn that failed, and does not undo that.
+        if (before.asked || isAnyOf(before.state, SessionState::Error))
             return std::nullopt;
         return afterTheTurn(before);
     case EventType::TurnError:
@@ -119,6 +121,27 @@ bool isBrokenOff(const Event &event)
 {
     return event.type == EventType::TurnEnd && event.subagentId.isEmpty() &&
            event.stopReason == QLatin1String(kStopCancelled);
+}
+
+QString stopReasonAfter(const Event &event, const QString &current)
+{
+    if (!event.subagentId.isEmpty())
+        return current;
+    switch (event.type) {
+    case EventType::TurnEnd:
+        return event.stopReason == QLatin1String(kStopDone) ? QString() : event.stopReason;
+    case EventType::SessionStart:
+        return event.source == QLatin1String(kSourceCompact) ? current : QString();
+    case EventType::TurnStart:
+    case EventType::ToolStart:
+    case EventType::ToolEnd:
+    case EventType::InputRequired:
+    case EventType::TurnError:
+    case EventType::SessionEnd:
+        return {};
+    default:
+        return current;
+    }
 }
 
 std::optional<SessionState> stateAfter(const Event &event, const Situation &before)

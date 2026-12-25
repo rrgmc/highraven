@@ -334,6 +334,7 @@ void SessionTimeline::act(const Event &event, const Rules &rules)
         m_session.waitSince = wait.isEmpty() ? kNoTime : event.time;
     m_session.waitPr = wait;
     m_session.background = hasOtherWorkAfter(event, m_session.background);
+    m_session.stopReason = stopReasonAfter(event, m_session.stopReason);
 
     Situation before;
     if (!isFirst)

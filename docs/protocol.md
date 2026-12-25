@@ -177,8 +177,11 @@ What can be in `unreadable`; a name that is not known is shown as it is:
 | `model` | the model is not there, or not for this account |
 | `too_long` | the reply was longer than it may be |
 | `refused` | the server took the request for a wrong one |
+| `max_steps`, `max_tokens` | the agent's own limit for one turn cut it off: of its steps, or of its tokens. The work is not done |
 
 A reason that is not known is shown as none. The UI writes the time in its own zone, and "over since" once it has passed. A limit that is over does not change the state: the session waits for me to go on.
+
+A turn that I broke off did not fail: its session is `ready`, and `GET /sessions` gives its `stop_reason`, `cancelled`, until the session goes on. The desktop's tooltip then says "You stopped it". `end_turn` is left out there.
 
 The question, the steps and the summary are cleaned the same way on both sides: runs of white space become one space, the ends are trimmed, and a longer line is cut to 300 characters, ending in "…". The watcher also cuts any absolute local path in them to its last part.
 
@@ -248,7 +251,7 @@ A session is **at work** while its state is `working`, or `background` with a su
 | `turn.start`, `tool.start`, `tool.end` | `working` |
 | `input.required` | `needs_input` |
 | `turn.end` | `needs_input` when it carries a question, except for [one that can wait](#questions-that-can-wait); else `error` when `stop_reason` is `error`; else `background` when it carries that, subagents run or CI is awaited; else `ready` |
-| `turn.idle` | as a `turn.end` without a question, except for an open question, below |
+| `turn.idle` | as a `turn.end` without a question, except for an open question, below. After an `error` no change |
 | `turn.error` | `error` |
 | `session.end` | `ended` |
 | the others | no change by themselves |
