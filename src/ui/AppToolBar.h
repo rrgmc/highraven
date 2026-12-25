@@ -43,6 +43,8 @@ public:
     QAction *usageAction() const { return m_usageAction; } // null without a panel for it
     QAction *foldAction() const { return m_fold; }
     QLineEdit *searchField() const { return m_field; }
+    // Of the search on a window color, or of the system when it is not valid.
+    void setFieldColor(const QColor &color);
     QSize sizeHint() const override; // with every name, whatever it shows now
     // "Search Sessions", with the key for finding: shows the row and puts the cursor in the field.
     QAction *searchAction() const { return m_find; }
@@ -70,6 +72,7 @@ private:
     const ToolBarLook m_look;
     QuickFilters *m_filters = nullptr;
     QLineEdit *m_field = nullptr;
+    QAction *m_searchIcon = nullptr;
     QAction *m_accounts = nullptr;
     QAction *m_usageAction = nullptr;
     QAction *m_fold = nullptr;

@@ -1,6 +1,7 @@
 #include "ui/AppToolBar.h"
 
 #include "dialogs/AppStyle.h"
+#include "dialogs/FrameColor.h"
 #include "ui/CollectorCommands.h"
 #include "ui/UsagePopup.h"
 #include "ui/data/CollectorData.h"
@@ -9,6 +10,7 @@
 #include "ui/style/Icons.h"
 
 #include <QAction>
+#include <QApplication>
 #include <QEvent>
 #include <QLayout>
 #include <QLineEdit>
@@ -143,7 +145,7 @@ AppToolBar::AppToolBar(CollectorData &data, const PanelRegistry &registry, QMain
                            "request by its number."));
     m_field->setAccessibleName(tr("Search sessions"));
     m_field->setClearButtonEnabled(true);
-    m_field->addAction(icons::icon(icons::Icon::Search), QLineEdit::LeadingPosition);
+    m_searchIcon = m_field->addAction(icons::icon(icons::Icon::Search), QLineEdit::LeadingPosition);
     m_field->setMaximumWidth(kFieldWidth);
     m_field->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Fixed);
     m_field->setText(data.search().text());
@@ -292,6 +294,22 @@ QAction *AppToolBar::command(const QString &text, const QString &name, icons::Ic
     action->setIconVisibleInMenu(false);
     insert(nullptr, action);
     return action;
+}
+
+// The field draws its icon without the style, so AppStyle does not see it.
+void AppToolBar::setFieldColor(const QColor &color)
+{
+    const QIcon icon = icons::icon(icons::Icon::Search);
+    if (!color.isValid()) {
+        m_field->setPalette(QPalette());
+        m_searchIcon->setIcon(icon);
+        return;
+    }
+    QPalette palette = framecolor::palette(QApplication::palette(), color);
+    palette.setColor(QPalette::Base, color);
+    m_field->setPalette(palette);
+    m_searchIcon->setIcon(
+        framecolor::readableIcon(icon, QSize(16, 16), devicePixelRatioF(), palette));
 }
 
 void AppToolBar::showUsage()

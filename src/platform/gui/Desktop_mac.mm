@@ -3,8 +3,10 @@
 #include "platform/gui/Desktop.h"
 
 #import <AppKit/AppKit.h>
+#import <objc/runtime.h>
 
 #include <QApplication>
+#include <QColor>
 #include <QDialog>
 #include <QEvent>
 #include <QPointer>
@@ -427,6 +429,45 @@ void whenReopened(std::function<void()> show)
                     [NSNotificationCenter.defaultCenter removeObserver:observer];
                     take();
                 }];
+}
+
+void setTitleBarColor(QWidget *window, const QColor &color, const QColor &text)
+{
+    NSWindow *native = window->testAttribute(Qt::WA_WState_Created) ? nativeWindow(window) : nil;
+    if (!native)
+        return;
+    const bool hasColor = color.isValid();
+    // What the window had, to give it back: Qt sets both for a unified toolbar.
+    static const char plainKey = 0;
+    NSDictionary *plain = objc_getAssociatedObject(native, &plainKey);
+    if (hasColor) {
+        if (!plain) {
+            objc_setAssociatedObject(
+                native, &plainKey, @{
+                    @"transparent" : @(native.titlebarAppearsTransparent),
+                    @"background" : native.backgroundColor
+                },
+                OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        }
+        // A see-through title bar shows the window's background, which the content covers
+        // elsewhere.
+        native.titlebarAppearsTransparent = YES;
+        native.backgroundColor = [NSColor colorWithSRGBRed:color.redF()
+                                                     green:color.greenF()
+                                                      blue:color.blueF()
+                                                     alpha:1];
+    } else if (plain) {
+        native.titlebarAppearsTransparent = [plain[@"transparent"] boolValue];
+        native.backgroundColor = plain[@"background"];
+        objc_setAssociatedObject(native, &plainKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
+    // The title's color follows the appearance. Only the title bar gets one: the window's would
+    // reach the controls that Qt draws.
+    NSView *titleBar = [native standardWindowButton:NSWindowCloseButton].superview;
+    titleBar.appearance =
+        hasColor ? [NSAppearance appearanceNamed:text.lightnessF() > 0.5F ? NSAppearanceNameDarkAqua
+                                                                          : NSAppearanceNameAqua]
+                 : nil;
 }
 
 bool macLook()

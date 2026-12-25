@@ -3,6 +3,7 @@
 #include "ui/layout/LayoutView.h"
 
 #include "dialogs/AppStyle.h"
+#include "dialogs/FrameColor.h"
 #include "dialogs/TabList.h"
 #include "ui/layout/CellFactory.h"
 #include "ui/layout/CellFrame.h"
@@ -197,6 +198,7 @@ struct LayoutView::Private {
     CellFactory *factory = nullptr;
     LayoutNode tree;
     bool editMode = false;
+    QColor frameColor;
 
     QVBoxLayout *layout = nullptr;
     QWidget *root = nullptr;                  // the widget of the tree's root
@@ -213,6 +215,7 @@ struct LayoutView::Private {
     void rebuild(const LayoutNode &newTree);
     QWidget *build(const LayoutNode &node, NodePath &path, std::vector<PoolEntry> &pool);
     void setUpNewCell(QWidget *cell);
+    void paintTabs(const QTabWidget *tabWidget) const;
     void updatePanels(const LayoutNode &old);
     void applyInPlace(const LayoutNode &node, NodePath &path);
     void applySizes(QSplitter *splitter);
@@ -399,6 +402,8 @@ QWidget *LayoutView::Private::build(const LayoutNode &node, NodePath &path,
             if (found != tabs.end())
                 emit q->tabAddRequested(found->second);
         });
+        if (frameColor.isValid())
+            paintTabs(tabWidget);
         return tabWidget;
     }
     }
@@ -659,6 +664,22 @@ void LayoutView::setEditMode(bool on)
         if (auto *frame = qobject_cast<CellFrame *>(cell))
             frame->setEditMode(on);
     }
+}
+
+// Only the bar and the buttons beside it: the panels are in the tab widget too.
+void LayoutView::Private::paintTabs(const QTabWidget *tabWidget) const
+{
+    framecolor::setColor(tabWidget->tabBar(), frameColor);
+    const auto buttons = tabWidget->findChildren<QToolButton *>(Qt::FindDirectChildrenOnly);
+    for (QToolButton *button : buttons)
+        framecolor::setColor(button, frameColor);
+}
+
+void LayoutView::setFrameColor(const QColor &color)
+{
+    d->frameColor = color;
+    for (const auto &[tabWidget, path] : d->tabs)
+        d->paintTabs(tabWidget);
 }
 
 bool LayoutView::editMode() const

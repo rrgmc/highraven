@@ -43,6 +43,7 @@
 #include "ui/NotificationsButton.h"
 #include "ui/SettingsDialog.h"
 #include "ui/UpdateNotifier.h"
+#include "ui/WindowColor.h"
 #include "ui/dashboard/DashboardDialog.h"
 #include "ui/dashboard/DashboardFilterDialog.h"
 #include "ui/dashboard/DashboardPage.h"
@@ -493,6 +494,35 @@ struct Pictures {
             window.closeTab(id);
         take(window, "nothing-open");
         window.close();
+    }
+
+    // The colors of the settings, on the main window and a detached one.
+    void windowColors() const
+    {
+        const QTemporaryDir data;
+        testing::RealPanels panels;
+        MainWindow window(AppPaths(data.path()), panels.registry, &panels.data);
+        window.start();
+        const QString first = window.current();
+        window.newDashboard();
+        window.detach(window.current());
+        window.newDashboard();
+        window.openDashboard(first);
+        DetachedWindow *detached = nullptr;
+        for (QWidget *widget : QApplication::topLevelWidgets()) {
+            if (auto *found = qobject_cast<DetachedWindow *>(widget))
+                detached = found;
+        }
+        window.findChild<QAction *>("toolbarFoldBranches")->trigger();
+        for (const QString &color : {QStringLiteral("#fae59a"), QStringLiteral("#d0e2f7"),
+                                     QStringLiteral("#2c3b57"), QStringLiteral("#4a3551")}) {
+            WindowColor painter;
+            painter.add(&window);
+            painter.add(detached);
+            painter.setColor(QColor(color));
+            take(window, "window-color-" + color.mid(1));
+            take(*detached, "window-color-detached-" + color.mid(1));
+        }
     }
 
     // The panels and the details window, over a collector with invented sessions.
@@ -1799,7 +1829,7 @@ int main(int argc, char *argv[])
         {"layouts", &Pictures::layouts},       {"layouts-window", &Pictures::layoutsWindow},
         {"collectors", &Pictures::collectors}, {"usage", &Pictures::usage},
         {"accounts", &Pictures::accounts},     {"settings", &Pictures::settings},
-        {"attention", &Pictures::attention}};
+        {"attention", &Pictures::attention},   {"window-colors", &Pictures::windowColors}};
     const QStringList wanted = application.arguments().sliced(1);
     const bool isKnown = std::ranges::all_of(wanted.mid(1), [&parts](const QString &name) {
         return std::ranges::any_of(parts, [&name](const auto &part) { return part.first == name; });
@@ -1807,7 +1837,7 @@ int main(int argc, char *argv[])
     if (wanted.isEmpty() || !isKnown) {
         qWarning(
             "usage: highraven_pictures <folder> [windows] [sessions] [layouts] [layouts-window] "
-            "[collectors] [usage] [accounts] [settings] [attention]");
+            "[collectors] [usage] [accounts] [settings] [attention] [window-colors]");
         return 2;
     }
     if (!useSystemTls())

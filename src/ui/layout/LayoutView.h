@@ -4,6 +4,7 @@
 
 #include "ui/layout/LayoutTree.h"
 
+#include <QColor>
 #include <QWidget>
 
 #include <memory>
@@ -39,6 +40,9 @@ public:
     // Edit mode is on while the dashboard is unlocked.
     void setEditMode(bool on);
     bool editMode() const;
+
+    // Of what is behind the view, which the tabs are on. None is that of the system.
+    void setFrameColor(const QColor &color);
 
     QWidget *cellAt(const NodePath &path) const;
     // The widget of any node: a cell, a splitter or a tab widget.

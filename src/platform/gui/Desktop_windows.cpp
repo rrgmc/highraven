@@ -225,6 +225,26 @@ void changeStaysOnTop(QWidget *window, bool isOnTop)
                  0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
 }
 
+void setTitleBarColor(QWidget *window, const QColor &color, const QColor &text)
+{
+    if (QGuiApplication::platformName() != QLatin1String("windows") ||
+        !window->testAttribute(Qt::WA_WState_Created))
+        return;
+    // DWMWA_CAPTION_COLOR, DWMWA_TEXT_COLOR and DWMWA_COLOR_DEFAULT, which only the SDK of Windows
+    // 11 names. Older systems refuse them, without harm.
+    constexpr DWORD kCaption = 35;
+    constexpr DWORD kText = 36;
+    constexpr COLORREF kOfSystem = 0xFFFFFFFF;
+    const auto set = [hwnd = reinterpret_cast<HWND>(window->winId())](DWORD part,
+                                                                      const QColor &chosen) {
+        const COLORREF value =
+            chosen.isValid() ? RGB(chosen.red(), chosen.green(), chosen.blue()) : kOfSystem;
+        DwmSetWindowAttribute(hwnd, part, &value, sizeof value);
+    };
+    set(kCaption, color);
+    set(kText, color.isValid() ? text : QColor());
+}
+
 bool canStayOnTop()
 {
     return true;

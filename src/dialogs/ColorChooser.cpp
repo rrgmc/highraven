@@ -27,17 +27,35 @@ QToolButton *swatch(QWidget *parent)
     return button;
 }
 
-void setSwatchColor(QToolButton *button, const QString &color)
+// Of categories, dashboards and panels, which stand out by themselves.
+const QStringList &strongColors()
 {
-    button->setIcon(icons::colorDot(QColor(color)));
-    button->setToolTip(color);
-    button->setAccessibleName(color);
-    button->setProperty(colorProperty, color);
+    static const QStringList colors{QStringLiteral("#3b82f6"), QStringLiteral("#14b8a6"),
+                                    QStringLiteral("#8b5cf6"), QStringLiteral("#22c55e"),
+                                    QStringLiteral("#ec4899"), QStringLiteral("#eab308"),
+                                    QStringLiteral("#06b6d4"), QStringLiteral("#6366f1")};
+    return colors;
 }
 
 } // namespace
 
-ColorChooser::ColorChooser(QWidget *parent) : QWidget(parent), m_swatches(new QButtonGroup(this))
+ColorChooser::ColorChooser(QWidget *parent)
+    : ColorChooser(strongColors(), tr("Color"), false, parent)
+{
+}
+
+ColorChooser::ColorChooser(const QStringList &colors, const QString &dialogTitle, QWidget *parent)
+    : ColorChooser(colors, dialogTitle, true, parent)
+{
+}
+
+ColorChooser::ColorChooser(const QStringList &colors, const QString &dialogTitle, bool hasEdges,
+                           QWidget *parent)
+    : QWidget(parent),
+      m_colors(colors),
+      m_dialogTitle(dialogTitle),
+      m_hasEdges(hasEdges),
+      m_swatches(new QButtonGroup(this))
 {
     auto *row = new QHBoxLayout(this);
     row->setContentsMargins(0, 0, 0, 0);
@@ -51,9 +69,8 @@ ColorChooser::ColorChooser(QWidget *parent) : QWidget(parent), m_swatches(new QB
     m_none->setObjectName(QStringLiteral("noColor"));
     m_none->setText(tr("None"));
     m_none->setProperty(colorProperty, QString());
-    for (const char *color :
-         {"#3b82f6", "#14b8a6", "#8b5cf6", "#22c55e", "#ec4899", "#eab308", "#06b6d4", "#6366f1"})
-        setSwatchColor(add(swatch(this)), QLatin1String(color));
+    for (const QString &color : m_colors)
+        showOn(add(swatch(this)), color);
     m_custom = add(swatch(this));
     auto *other = new QToolButton(this);
     other->setText(tr("Other..."));
@@ -61,11 +78,23 @@ ColorChooser::ColorChooser(QWidget *parent) : QWidget(parent), m_swatches(new QB
     row->addWidget(other);
     row->addStretch(1);
 
-    connect(m_swatches, &QButtonGroup::buttonClicked, this, [this](const QAbstractButton *button) {
-        setColor(button->property(colorProperty).toString());
-    });
+    // Not buttonClicked: a screen reader only toggles the button.
+    connect(m_swatches, &QButtonGroup::buttonToggled, this,
+            [this](const QAbstractButton *button, bool isChecked) {
+                if (isChecked)
+                    setColor(button->property(colorProperty).toString());
+            });
     connect(other, &QToolButton::clicked, this, &ColorChooser::chooseOther);
     setColor({});
+}
+
+void ColorChooser::showOn(QToolButton *button, const QString &color) const
+{
+    button->setIcon(m_hasEdges ? icons::outlinedColorDot(QColor(color))
+                               : icons::colorDot(QColor(color)));
+    button->setToolTip(color);
+    button->setAccessibleName(color);
+    button->setProperty(colorProperty, color);
 }
 
 void ColorChooser::setColor(const QString &color)
@@ -77,7 +106,7 @@ void ColorChooser::setColor(const QString &color)
             found = button;
     }
     if (!found) {
-        setSwatchColor(m_custom, m_color);
+        showOn(m_custom, m_color);
         found = m_custom;
     }
     m_custom->setVisible(found == m_custom);
@@ -87,7 +116,7 @@ void ColorChooser::setColor(const QString &color)
 void ColorChooser::chooseOther()
 {
     const QColor chosen = QColorDialog::getColor(
-        m_color.isEmpty() ? QColor(0x3b, 0x82, 0xf6) : QColor(m_color), this, tr("Color"));
+        QColor(m_color.isEmpty() ? m_colors.first() : m_color), this, m_dialogTitle);
     if (chosen.isValid())
         setColor(chosen.name());
 }

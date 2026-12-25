@@ -3,6 +3,7 @@
 #pragma once
 
 #include <QString>
+#include <QStringList>
 #include <QWidget>
 
 class QButtonGroup;
@@ -18,14 +19,23 @@ class ColorChooser : public QWidget
 
 public:
     explicit ColorChooser(QWidget *parent = nullptr);
+    // With colors of its own, which can be close to that of the window.
+    ColorChooser(const QStringList &colors, const QString &dialogTitle, QWidget *parent);
 
     // "#4a7bd0", or empty for none.
     QString color() const { return m_color; }
     void setColor(const QString &color);
 
 private:
+    ColorChooser(const QStringList &colors, const QString &dialogTitle, bool hasEdges,
+                 QWidget *parent);
+
+    void showOn(QToolButton *button, const QString &color) const;
     void chooseOther();
 
+    QStringList m_colors;
+    QString m_dialogTitle;
+    bool m_hasEdges = false;
     QString m_color;
     QButtonGroup *m_swatches = nullptr;
     QToolButton *m_none = nullptr;
