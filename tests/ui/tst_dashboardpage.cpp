@@ -259,7 +259,7 @@ private slots:
     {
         show(splitOf({panelCell("a"), panelCell("b")}));
         page->activateWindow();
-        QVERIFY(QTest::qWaitForWindowActive(page.get()));
+        QVERIFY(testing::waitForWindowActive(page.get()));
         frame({1})->setFocus();
         QTRY_VERIFY(frame({1})->isCellFocused());
         QVERIFY(!frame({0})->isCellFocused());
@@ -287,17 +287,14 @@ private:
         auto *edit = page->findChild<QAction *>("editPanel");
         QVERIFY(edit);
         bool done = false;
-        QTimer waiting;
-        connect(&waiting, &QTimer::timeout, this, [&] {
-            auto *dialog = qobject_cast<QDialog *>(QApplication::activeModalWidget());
-            if (!dialog)
-                return;
-            waiting.stop();
-            dialog->findChild<QLineEdit *>("panelTitle")->setText(title);
-            done = true;
-            dialog->accept();
-        });
-        waiting.start(10);
+        testing::onDialogShown(
+            [](QWidget *widget) { return qobject_cast<QDialog *>(widget) != nullptr; },
+            [&](QWidget *widget) {
+                auto *dialog = qobject_cast<QDialog *>(widget);
+                dialog->findChild<QLineEdit *>("panelTitle")->setText(title);
+                done = true;
+                dialog->accept();
+            });
         edit->trigger();
         QTRY_VERIFY(done);
         for (QMenu *menu : page->findChildren<QMenu *>("layoutMenu"))
@@ -314,7 +311,7 @@ private:
             DashboardServices{*store, *registry, *editor, *locks, nullptr}, id);
         page->resize(900, 600);
         page->show();
-        QVERIFY(QTest::qWaitForWindowExposed(page.get()));
+        QVERIFY(testing::waitForWindowExposed(page.get()));
     }
     LayoutNode tree() const { return *store->layout(id); }
     CellFrame *frame(const NodePath &path) const

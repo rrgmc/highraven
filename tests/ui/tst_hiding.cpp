@@ -174,7 +174,7 @@ private slots:
         start({.closeToTray = true, .minimiseToTray = true, .globalKey = key});
         window->detach(window->current());
         QPointer<DetachedWindow> other = detached();
-        QVERIFY(QTest::qWaitForWindowExposed(other));
+        QVERIFY(testing::waitForWindowExposed(other));
         const QRect available = window->screen()->availableGeometry();
         const QRect mainPlace(available.topLeft() + QPoint(120, 90), QSize(700, 500));
         const QRect otherPlace(available.topLeft() + QPoint(300, 200), QSize(400, 300));
@@ -254,7 +254,7 @@ private slots:
         QCOMPARE(keys.taken, key);
         QVERIFY(place.icon); // something to hide to
         window->activateWindow();
-        QVERIFY(QTest::qWaitForWindowActive(window.get()));
+        QVERIFY(testing::waitForWindowActive(window.get()));
         keys.press();
         QVERIFY(!window->isVisible());
         keys.press();
@@ -632,7 +632,7 @@ private:
                         withAutostart ? std::make_unique<FakeAutostart>(autostart) : nullptr,
                         notices, timing);
         window->start();
-        QVERIFY(QTest::qWaitForWindowExposed(window.get()));
+        QVERIFY(testing::waitForWindowExposed(window.get()));
     }
     void startHidden(const UiSettings &settings)
     {
