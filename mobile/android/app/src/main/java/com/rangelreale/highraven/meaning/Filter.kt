@@ -63,8 +63,8 @@ data class SessionFilter(
     private fun matchesState(session: Session): Boolean = when {
         // It is not in a list of only what needs me.
         session.isLeftOut && state.asksOnlyFor(SessionState.NeedsInput.wire, SessionState.Error.wire) -> false
-        // Ready and idle read as one, so a value of either takes both.
-        session.state.asSeen == SessionState.Idle -> state.matches(SessionState.Idle.wire, SessionState.Ready.wire)
+        // Finished and idle read as one, so a value of either takes both.
+        session.state.asSeen == SessionState.Idle -> state.matches(SessionState.Idle.wire, SessionState.Finished.wire)
         else -> state.matches(session.state.wire)
     }
 

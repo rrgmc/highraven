@@ -96,7 +96,7 @@ class FeedTest {
     @Test
     fun theStateOfALine() {
         fun text(entry: Activity, worked: Long? = null) = Texts.feed(Feed.Row.Entry(entry, worked))
-        val done = Activity(kind = ActivityKind.State, state = SessionState.Ready, from = SessionState.Working)
+        val done = Activity(kind = ActivityKind.State, state = SessionState.Finished, from = SessionState.Working)
         assertEquals("Idle", text(done))
         assertEquals("Idle after 2 min", text(done, 120))
         val quiet = done.copy(from = SessionState.Background, detail = "quiet")

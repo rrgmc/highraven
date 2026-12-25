@@ -25,12 +25,12 @@ constexpr NamedField kFields[] = {
     {"switches"_L1, &SessionFilter::switches},
 };
 
-// Ready and idle read as one, so a value of either takes both.
+// Finished and idle read as one, so a value of either takes both.
 bool matchesState(const SessionFilter::Field &field, SessionState state)
 {
     if (asSeen(state) != SessionState::Idle)
         return field.matches(toText(state));
-    const QStringList both{toText(SessionState::Idle), toText(SessionState::Ready)};
+    const QStringList both{toText(SessionState::Idle), toText(SessionState::Finished)};
     const auto has = [&both](const QStringList &values) {
         return std::ranges::any_of(both, [&values](const QString &one) {
             return values.contains(one, Qt::CaseInsensitive);

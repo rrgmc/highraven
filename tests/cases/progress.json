@@ -15,7 +15,7 @@
     {
       "name": "no list in another state",
       "why": "There it says where the session stopped.",
-      "input": {"now": "2026-12-18T12:00:00.000Z", "session": {"id": "claude:s1", "state": "ready", "last_prompt_at": "2026-12-18T11:00:00.000Z", "tasks": [{"text": "Look", "status": "completed"}, {"text": "Build", "status": "in_progress", "started_at": "2026-12-18T11:30:00.000Z"}, {"text": "Test", "status": "pending"}], "tasks_at": "2026-12-18T11:30:00.000Z"}},
+      "input": {"now": "2026-12-18T12:00:00.000Z", "session": {"id": "claude:s1", "state": "finished", "last_prompt_at": "2026-12-18T11:00:00.000Z", "tasks": [{"text": "Look", "status": "completed"}, {"text": "Build", "status": "in_progress", "started_at": "2026-12-18T11:30:00.000Z"}, {"text": "Test", "status": "pending"}], "tasks_at": "2026-12-18T11:30:00.000Z"}},
       "expected": null
     },
     {
@@ -25,43 +25,43 @@
     },
     {
       "name": "a report with a count",
-      "input": {"now": "2026-12-18T12:00:00.000Z", "session": {"id": "claude:s1", "state": "ready", "last_prompt_at": "2026-12-18T11:00:00.000Z", "progress": {"percent": 65, "done": 13, "total": 20, "goal": "Move the pages", "now": "Accounts page"}, "progress_at": "2026-12-18T11:40:00.000Z"}},
+      "input": {"now": "2026-12-18T12:00:00.000Z", "session": {"id": "claude:s1", "state": "finished", "last_prompt_at": "2026-12-18T11:00:00.000Z", "progress": {"percent": 65, "done": 13, "total": 20, "goal": "Move the pages", "now": "Accounts page"}, "progress_at": "2026-12-18T11:40:00.000Z"}},
       "expected": {"source": "report", "percent": 65, "guess": false, "done": 13, "total": 20, "step": "Accounts page", "old": false, "left_s": null}
     },
     {
       "name": "a guess alone",
-      "input": {"now": "2026-12-18T12:00:00.000Z", "session": {"id": "claude:s1", "state": "ready", "last_prompt_at": "2026-12-18T11:00:00.000Z", "progress": {"percent": 60, "guess": true}, "progress_at": "2026-12-18T11:40:00.000Z"}},
+      "input": {"now": "2026-12-18T12:00:00.000Z", "session": {"id": "claude:s1", "state": "finished", "last_prompt_at": "2026-12-18T11:00:00.000Z", "progress": {"percent": 60, "guess": true}, "progress_at": "2026-12-18T11:40:00.000Z"}},
       "expected": {"source": "report", "percent": 60, "guess": true, "done": 0, "total": 0, "step": "", "old": false, "left_s": null}
     },
     {
       "name": "the step of a report's own list",
-      "input": {"now": "2026-12-18T12:00:00.000Z", "session": {"id": "claude:s1", "state": "ready", "last_prompt_at": "2026-12-18T11:00:00.000Z", "progress": {"percent": 50, "goal": "Ship it", "next": "Test", "steps": [{"text": "Look", "status": "completed"}, {"text": "Build", "status": "in_progress"}]}, "progress_at": "2026-12-18T11:40:00.000Z"}},
+      "input": {"now": "2026-12-18T12:00:00.000Z", "session": {"id": "claude:s1", "state": "finished", "last_prompt_at": "2026-12-18T11:00:00.000Z", "progress": {"percent": 50, "goal": "Ship it", "next": "Test", "steps": [{"text": "Look", "status": "completed"}, {"text": "Build", "status": "in_progress"}]}, "progress_at": "2026-12-18T11:40:00.000Z"}},
       "expected": {"source": "report", "percent": 50, "guess": false, "done": 0, "total": 0, "step": "Build", "old": false, "left_s": null}
     },
     {
       "name": "what comes next, when nothing goes on",
-      "input": {"now": "2026-12-18T12:00:00.000Z", "session": {"id": "claude:s1", "state": "ready", "last_prompt_at": "2026-12-18T11:00:00.000Z", "progress": {"percent": 50, "goal": "Ship it", "next": "Test"}, "progress_at": "2026-12-18T11:40:00.000Z"}},
+      "input": {"now": "2026-12-18T12:00:00.000Z", "session": {"id": "claude:s1", "state": "finished", "last_prompt_at": "2026-12-18T11:00:00.000Z", "progress": {"percent": 50, "goal": "Ship it", "next": "Test"}, "progress_at": "2026-12-18T11:40:00.000Z"}},
       "expected": {"source": "report", "percent": 50, "guess": false, "done": 0, "total": 0, "step": "Test", "old": false, "left_s": null}
     },
     {
       "name": "the goal, when nothing else is said",
-      "input": {"now": "2026-12-18T12:00:00.000Z", "session": {"id": "claude:s1", "state": "ready", "last_prompt_at": "2026-12-18T11:00:00.000Z", "progress": {"percent": 50, "goal": "Ship it"}, "progress_at": "2026-12-18T11:40:00.000Z"}},
+      "input": {"now": "2026-12-18T12:00:00.000Z", "session": {"id": "claude:s1", "state": "finished", "last_prompt_at": "2026-12-18T11:00:00.000Z", "progress": {"percent": 50, "goal": "Ship it"}, "progress_at": "2026-12-18T11:40:00.000Z"}},
       "expected": {"source": "report", "percent": 50, "guess": false, "done": 0, "total": 0, "step": "Ship it", "old": false, "left_s": null}
     },
     {
       "name": "a report from before the last prompt",
-      "input": {"now": "2026-12-18T12:00:00.000Z", "session": {"id": "claude:s1", "state": "ready", "last_prompt_at": "2026-12-18T11:00:00.000Z", "progress": {"percent": 65, "done": 13, "total": 20, "goal": "Move the pages", "now": "Accounts page"}, "progress_at": "2026-12-18T10:40:00.000Z"}},
+      "input": {"now": "2026-12-18T12:00:00.000Z", "session": {"id": "claude:s1", "state": "finished", "last_prompt_at": "2026-12-18T11:00:00.000Z", "progress": {"percent": 65, "done": 13, "total": 20, "goal": "Move the pages", "now": "Accounts page"}, "progress_at": "2026-12-18T10:40:00.000Z"}},
       "expected": {"source": "report", "percent": 65, "guess": false, "done": 13, "total": 20, "step": "Accounts page", "old": true, "left_s": null}
     },
     {
       "name": "one that was all done, from before the last prompt",
       "why": "It says nothing of what was asked since.",
-      "input": {"now": "2026-12-18T12:00:00.000Z", "session": {"id": "claude:s1", "state": "ready", "last_prompt_at": "2026-12-18T11:00:00.000Z", "progress": {"percent": 100}, "progress_at": "2026-12-18T10:40:00.000Z"}},
+      "input": {"now": "2026-12-18T12:00:00.000Z", "session": {"id": "claude:s1", "state": "finished", "last_prompt_at": "2026-12-18T11:00:00.000Z", "progress": {"percent": 100}, "progress_at": "2026-12-18T10:40:00.000Z"}},
       "expected": null
     },
     {
       "name": "all done",
-      "input": {"now": "2026-12-18T12:00:00.000Z", "session": {"id": "claude:s1", "state": "ready", "last_prompt_at": "2026-12-18T11:00:00.000Z", "progress": {"percent": 100}, "progress_at": "2026-12-18T11:40:00.000Z"}},
+      "input": {"now": "2026-12-18T12:00:00.000Z", "session": {"id": "claude:s1", "state": "finished", "last_prompt_at": "2026-12-18T11:00:00.000Z", "progress": {"percent": 100}, "progress_at": "2026-12-18T11:40:00.000Z"}},
       "expected": {"source": "report", "percent": 100, "guess": false, "done": 0, "total": 0, "step": "", "old": false, "left_s": null}
     },
     {
@@ -86,17 +86,17 @@
     },
     {
       "name": "numbers out of range",
-      "input": {"now": "2026-12-18T12:00:00.000Z", "session": {"id": "claude:s1", "state": "ready", "last_prompt_at": "2026-12-18T11:00:00.000Z", "progress": {"percent": 140, "done": 9, "total": 4}, "progress_at": "2026-12-18T11:40:00.000Z"}},
+      "input": {"now": "2026-12-18T12:00:00.000Z", "session": {"id": "claude:s1", "state": "finished", "last_prompt_at": "2026-12-18T11:00:00.000Z", "progress": {"percent": 140, "done": 9, "total": 4}, "progress_at": "2026-12-18T11:40:00.000Z"}},
       "expected": {"source": "report", "percent": 100, "guess": false, "done": 4, "total": 4, "step": "", "old": false, "left_s": null}
     },
     {
       "name": "a report without a percentage",
-      "input": {"now": "2026-12-18T12:00:00.000Z", "session": {"id": "claude:s1", "state": "ready", "last_prompt_at": "2026-12-18T11:00:00.000Z", "progress": {"goal": "Ship it", "guess": true}, "progress_at": "2026-12-18T11:40:00.000Z"}},
+      "input": {"now": "2026-12-18T12:00:00.000Z", "session": {"id": "claude:s1", "state": "finished", "last_prompt_at": "2026-12-18T11:00:00.000Z", "progress": {"goal": "Ship it", "guess": true}, "progress_at": "2026-12-18T11:40:00.000Z"}},
       "expected": {"source": "report", "percent": null, "guess": false, "done": 0, "total": 0, "step": "Ship it", "old": false, "left_s": null}
     },
     {
       "name": "a report that says nothing is none",
-      "input": {"now": "2026-12-18T12:00:00.000Z", "session": {"id": "claude:s1", "state": "ready", "last_prompt_at": "2026-12-18T11:00:00.000Z", "progress": {"goal": " ", "guess": true}, "progress_at": "2026-12-18T11:40:00.000Z"}},
+      "input": {"now": "2026-12-18T12:00:00.000Z", "session": {"id": "claude:s1", "state": "finished", "last_prompt_at": "2026-12-18T11:00:00.000Z", "progress": {"goal": " ", "guess": true}, "progress_at": "2026-12-18T11:40:00.000Z"}},
       "expected": null
     },
     {
@@ -108,7 +108,7 @@
     {
       "name": "the time left stands still while the session is stopped",
       "why": "It went on for 5 minutes after the report.",
-      "input": {"now": "2026-12-18T12:00:00.000Z", "session": {"id": "claude:s1", "state": "ready", "last_prompt_at": "2026-12-18T11:00:00.000Z", "state_since": "2026-12-18T11:45:00.000Z", "progress": {"percent": 60, "eta_seconds": 2700}, "progress_at": "2026-12-18T11:40:00.000Z"}},
+      "input": {"now": "2026-12-18T12:00:00.000Z", "session": {"id": "claude:s1", "state": "finished", "last_prompt_at": "2026-12-18T11:00:00.000Z", "state_since": "2026-12-18T11:45:00.000Z", "progress": {"percent": 60, "eta_seconds": 2700}, "progress_at": "2026-12-18T11:40:00.000Z"}},
       "expected": {"source": "report", "percent": 60, "guess": false, "done": 0, "total": 0, "step": "", "old": false, "left_s": 2400}
     },
     {
@@ -118,7 +118,7 @@
     },
     {
       "name": "one that stopped before its report",
-      "input": {"now": "2026-12-18T12:00:00.000Z", "session": {"id": "claude:s1", "state": "ready", "last_prompt_at": "2026-12-18T11:00:00.000Z", "state_since": "2026-12-18T11:39:00.000Z", "progress": {"percent": 60, "eta_seconds": 2700}, "progress_at": "2026-12-18T11:40:00.000Z"}},
+      "input": {"now": "2026-12-18T12:00:00.000Z", "session": {"id": "claude:s1", "state": "finished", "last_prompt_at": "2026-12-18T11:00:00.000Z", "state_since": "2026-12-18T11:39:00.000Z", "progress": {"percent": 60, "eta_seconds": 2700}, "progress_at": "2026-12-18T11:40:00.000Z"}},
       "expected": {"source": "report", "percent": 60, "guess": false, "done": 0, "total": 0, "step": "", "old": false, "left_s": 2700}
     },
     {
@@ -187,7 +187,7 @@
     },
     {
       "name": "an interval alone is no report",
-      "input": {"now": "2026-12-18T12:00:00.000Z", "session": {"id": "claude:s1", "state": "ready", "last_prompt_at": "2026-12-18T11:00:00.000Z", "progress": {"every_seconds": 900}, "progress_at": "2026-12-18T11:40:00.000Z"}},
+      "input": {"now": "2026-12-18T12:00:00.000Z", "session": {"id": "claude:s1", "state": "finished", "last_prompt_at": "2026-12-18T11:00:00.000Z", "progress": {"every_seconds": 900}, "progress_at": "2026-12-18T11:40:00.000Z"}},
       "expected": null
     }
   ]

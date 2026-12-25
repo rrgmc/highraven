@@ -12,7 +12,7 @@ class FilterFormTest {
     private fun session(json: String) = Session.fromJson(checkNotNull(jsonObjectOf(json)))
 
     private val sessions = listOf(
-        session("""{"id": "1", "state": "ready", "project": "shop", "machine": "desk", "account": "work", "agent": "claude"}"""),
+        session("""{"id": "1", "state": "finished", "project": "shop", "machine": "desk", "account": "work", "agent": "claude"}"""),
         session("""{"id": "2", "state": "working", "project": "Docs", "machine": "desk", "agent": "claude"}"""),
         session("""{"id": "3", "state": "working", "machine": "laptop", "account": "home", "agent": "claude"}"""),
     )
@@ -99,7 +99,7 @@ class FilterFormTest {
     /** They read as one, and a filter takes both for either. */
     @Test
     fun idleStandsForReadyToo() {
-        val filter = SessionFilter(state = SessionFilter.Field(include = listOf("ready")))
+        val filter = SessionFilter(state = SessionFilter.Field(include = listOf("finished")))
         assertEquals(Choice.Only, filter.choiceOf(FilterField.State, "idle"))
         assertTrue(values.of(FilterField.State, filter).none { it.isGone })
         assertEquals(SessionFilter.Field(), filter.with(FilterField.State, "idle", Choice.Any).state)

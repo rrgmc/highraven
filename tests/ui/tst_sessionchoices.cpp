@@ -602,7 +602,7 @@ private slots:
         const QString why = SessionParts::failureLine(fails, live->now());
         QVERIFY(!why.isEmpty());
         Session stopped = fails;
-        stopped.state = SessionState::Ready;
+        stopped.state = SessionState::Finished;
         QVERIFY(!SessionParts::statusToolTip(stopped, live->now()).contains("You stopped it"));
         const QString unsaid = "still runs";
         QVERIFY(!SessionParts::statusToolTip(stopped, live->now()).contains(unsaid));

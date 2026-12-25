@@ -8,7 +8,7 @@ The facts below come from the agents' docs, source and forums in December 2026, 
 
 - **Goal.** Any session of a supported agent, on any machine, shows with its state, and notifies when it needs me.
 - **The hard part is "needs me".** Start, working, turn done and errors are easy for every agent. Waiting on an approval or an answer is not: only Claude and Codex announce both. Gemini CLI announces approvals only, Antigravity questions only, and Cursor neither.
-- **Honesty, not harder guessing.** Each state says where it came from. A guess shows and notifies as a guess. What cannot be told is `unknown`, never `ready`.
+- **Honesty, not harder guessing.** Each state says where it came from. A guess shows and notifies as a guess. What cannot be told is `unknown`, never `finished`.
 - **Not in scope:** controlling sessions, reading the terminal's screen, cloud agents, and an OpenTelemetry receiver ([Decided against](#decided-against)).
 
 ## What the agents expose
@@ -60,7 +60,7 @@ Each state change stores its `origin` (`hook`, `protocol`, `timer`, `text`, `pro
 
 > This is a guess: `PreToolUse` `run_command` at 14:02, and nothing after it for 20 s
 
-A timer may infer a wait, or move a silent session to `unknown` or stale. It never makes one `ready` or `ended`: an end needs `session.end` or a dead process.
+A timer may infer a wait, or move a silent session to `unknown` or stale. It never makes one `finished` or `ended`: an end needs `session.end` or a dead process.
 
 **An inferred wait** shows as "may need you", in a style of its own, and notifies only after 3 minutes (a setting, or off), as "May need input: …".
 
@@ -88,7 +88,7 @@ Every agent stops at the first rung it has:
 | 2 | the vendor's protocol, as a side source | Codex app-server `waitingOnApproval` |
 | 3 | a hook before the tool and a timer, cancelled by the next event | `PreToolUse` with no `PostToolUse` after 20 s |
 | 4 | reading the last reply at the turn's end | "does this reply ask me something?" |
-| 5 | plain `ready` | |
+| 5 | plain `finished` | |
 
 | Agent | Approval | Question |
 |---|---|---|

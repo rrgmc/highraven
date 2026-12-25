@@ -25,7 +25,7 @@ private slots:
         put("b", SessionState::NeedsInput, 5min);
         put("a", SessionState::Error, 9min);
         put("works", SessionState::Working, 20min);
-        put("idle", SessionState::Ready, 20min);
+        put("idle", SessionState::Finished, 20min);
         Session silent = made("silent", SessionState::Working, 30min);
         silent.stuck = true;
         silent.lastEventAt = live->now() - 7min;

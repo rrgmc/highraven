@@ -87,7 +87,7 @@ import Testing
     }
 
     @Test func theStateOfALine() {
-        let done = changed(Activity()) { ($0.state, $0.from) = (.ready, .working) }
+        let done = changed(Activity()) { ($0.state, $0.from) = (.finished, .working) }
         #expect(Texts.feed(done, worked: nil) == "Idle")
         #expect(Texts.feed(done, worked: 120) == "Idle after 2 min")
         let quiet = changed(done) { ($0.from, $0.detail) = (.background, "quiet") }

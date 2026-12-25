@@ -12,7 +12,7 @@ enum class SessionState {
     Idle,       // open, no turn yet
     Working,    // a turn is running
     NeedsInput, // blocked on me
-    Ready,      // the turn ended with nothing more to say
+    Finished,   // the turn ended with nothing more to say
     Background, // the turn ended, and work goes on
     Error,      // the turn failed
     Ended,      // the session closed
@@ -27,7 +27,7 @@ std::optional<SessionState> sessionStateFromText(QStringView text);
 // Filters, groups and words take the two as one.
 constexpr SessionState asSeen(SessionState state)
 {
-    return state == SessionState::Ready ? SessionState::Idle : state;
+    return state == SessionState::Finished ? SessionState::Idle : state;
 }
 
 } // namespace highraven

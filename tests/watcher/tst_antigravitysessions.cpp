@@ -189,7 +189,7 @@ void AntigravitySessionsTest::aWholeTurn()
     transcript(reply(3, "It is fixed."));
     QTRY_VERIFY(m_queues->isIdle());
     QCOMPARE(sent(), u"session.start turn.start turn.end"_s); // the model's calls are no news
-    QCOMPARE(state(), u"ready"_s);
+    QCOMPARE(state(), u"finished"_s);
     QVERIFY(last().tokens);
     QCOMPARE(last().tokens->input, 40);
     QCOMPARE(last().tokens->cacheRead, 60);
@@ -287,7 +287,7 @@ void AntigravitySessionsTest::aPlanToReview()
     transcript(reply(5, "Done."));
     take(7, "Stop", stop());
     QTRY_VERIFY(m_queues->isIdle());
-    QCOMPARE(state(), u"ready"_s);
+    QCOMPARE(state(), u"finished"_s);
 }
 
 void AntigravitySessionsTest::aQuestionInTheReply()
@@ -305,7 +305,7 @@ void AntigravitySessionsTest::aQuestionInTheReply()
     transcript(reply(4, "Pushed."));
     take(4, "Stop", stop());
     QTRY_VERIFY(m_queues->isIdle());
-    QCOMPARE(state(), u"ready"_s);
+    QCOMPARE(state(), u"finished"_s);
     QVERIFY(last().confidence == Confidence::Announced);
     // While work goes on, the question can wait, until the agent goes on by itself.
     take(5, "PreInvocation", model(0, 5, "Run it"));
@@ -362,7 +362,7 @@ void AntigravitySessionsTest::aSlowCommand()
     take(7, "Stop", stop());
     QTRY_VERIFY(m_queues->isIdle());
     QCOMPARE(sent(), u"turn.start tool.start tool.end turn.end tool.end turn.end"_s);
-    QCOMPARE(state(), u"ready"_s);
+    QCOMPARE(state(), u"finished"_s);
     QVERIFY(timeline().session().lastPromptAt == m_fixture->sink.events.first().time);
     QCOMPARE(cached()->prompts, QStringList{u"Fix it"_s});
 }
@@ -393,7 +393,7 @@ void AntigravitySessionsTest::aServer()
     take(60, "PostToolUse", command("serve"));
     QTRY_VERIFY(m_queues->isIdle());
     QCOMPARE(sent(), u"turn.start turn.end"_s);
-    QCOMPARE(state(), u"ready"_s);
+    QCOMPARE(state(), u"finished"_s);
     take(61, "PreInvocation", model(0, 5)); // when the agent hears of it
     QTRY_VERIFY(m_queues->isIdle());
     QCOMPARE(sent(), u"turn.start turn.end tool.end"_s);
@@ -426,7 +426,7 @@ void AntigravitySessionsTest::aSubagent()
     transcript(reply(6, "It found nothing."));
     take(10, "Stop", stop());
     QTRY_VERIFY(m_queues->isIdle());
-    QCOMPARE(state(), u"ready"_s);
+    QCOMPARE(state(), u"finished"_s);
     QCOMPARE(timeline().session().subagents, 0);
     QCOMPARE(last().tokens->output, 30); // with the subagent's
     QCOMPARE(timeline().session().title, u"Fix it"_s);
@@ -455,7 +455,7 @@ void AntigravitySessionsTest::aReplyBrokenOff()
     QCOMPARE(last().stopReason, u"cancelled"_s);
     QVERIFY(last().origin == EventOrigin::Text);
     QCOMPARE(last().accountPlace, u"~/.gemini/config"_s);
-    QCOMPARE(state(), u"ready"_s);
+    QCOMPARE(state(), u"finished"_s);
     QTRY_VERIFY(m_queues->isIdle());
     QVERIFY(!cached()->openTurn); // once only
 }
@@ -471,7 +471,7 @@ void AntigravitySessionsTest::aDeclinedApproval()
     QCOMPARE(sent(), u"turn.start tool.start"_s);
     transcript(step(2, "GENERIC", "ERROR"));
     QTRY_COMPARE(sent(), u"turn.start tool.start turn.end"_s);
-    QCOMPARE(state(), u"ready"_s);
+    QCOMPARE(state(), u"finished"_s);
 }
 
 // The model hears of it and goes on.

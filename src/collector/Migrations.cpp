@@ -315,6 +315,12 @@ const QList<QStringList> &migrations()
             u"UPDATE session_attention SET known_until = since"_s,
             u"DELETE FROM settings WHERE name = 'marks_fetched'"_s,
         },
+        // 20. The state of a finished turn is called "finished", and was "ready". Only the base of
+        // a session keeps a state: the events have none.
+        {
+            u"UPDATE sessions SET base = json_set(base, '$.session.state', 'finished') "
+            "WHERE json_valid(base) AND json_extract(base, '$.session.state') = 'ready'"_s,
+        },
     };
     return steps;
 }

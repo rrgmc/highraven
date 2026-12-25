@@ -36,7 +36,7 @@ int rankOf(SessionState state)
         return 2;
     case SessionState::Background:
         return 3;
-    case SessionState::Ready:
+    case SessionState::Finished:
         return 4;
     case SessionState::Idle:
         return 5;

@@ -36,12 +36,12 @@ import Testing
         ("not_landed", .notLanded),
     ])
     func aPullRequestIsSettledOnceItsTroubleIsNoStatusAnyMore(_ kind: String, _ status: StatusKind) {
-        #expect(!isSettled(kind, session(.ready, status)))
+        #expect(!isSettled(kind, session(.finished, status)))
         // Still there beside the work, or behind a question.
         #expect(!isSettled(kind, session(.working, .working, after: status)))
         #expect(!isSettled(kind, session(.needsInput, .needsYou)))
-        #expect(!isSettled(kind, session(.ready)))
-        #expect(isSettled(kind, session(.ready, .merged)))
+        #expect(!isSettled(kind, session(.finished)))
+        #expect(isSettled(kind, session(.finished, .merged)))
         #expect(isSettled(kind, session(.working, .working)))
     }
 

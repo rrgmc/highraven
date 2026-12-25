@@ -26,8 +26,8 @@ public enum FilterField: CaseIterable, Sendable {
         switch self {
         // Matched whatever their case, as each collector has its own.
         case .category, .attention, .switches: areSame(a, b)
-        // Ready and idle read as one.
-        case .state: a == b || Set([a, b]) == [SessionState.ready.rawValue, SessionState.idle.rawValue]
+        // Finished and idle read as one.
+        case .state: a == b || Set([a, b]) == [SessionState.finished.rawValue, SessionState.idle.rawValue]
         default: Letters(a) == Letters(b)
         }
     }
@@ -119,7 +119,7 @@ public struct FilterValues: Hashable, Sendable {
         }
         known = [
             // Idle takes a finished turn too.
-            .state: SessionState.allCases.filter { $0 != .ready }.sorted { $0.rank < $1.rank }.map(\.rawValue),
+            .state: SessionState.allCases.filter { $0 != .finished }.sorted { $0.rank < $1.rank }.map(\.rawValue),
             .status: StatusKind.allCases.map(\.rawValue),
             // The default one is that of the sessions that have none.
             .attention: attention.levels.map { $0.isDefault ? "" : $0.id },

@@ -117,7 +117,7 @@ fun Session.reportedLeft(now: Instant): Long? {
     val until = when (state) {
         SessionState.Ended -> return null
         // While nothing goes on, the work that is left stays as much as it was.
-        SessionState.Ready, SessionState.Idle, SessionState.NeedsInput, SessionState.Error -> minOf(stateSince ?: now, now)
+        SessionState.Finished, SessionState.Idle, SessionState.NeedsInput, SessionState.Error -> minOf(stateSince ?: now, now)
         else -> now
     }
     if (isProgressOutdated(now)) return null
