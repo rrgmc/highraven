@@ -298,7 +298,7 @@ void MainWindow::Private::buildWindow()
     connect(actions, &DashboardActions::duplicateRequested, q, &MainWindow::duplicateDashboard);
 
     if (services.data) {
-        appBar = new AppToolBar(*services.data, q);
+        appBar = new AppToolBar(*services.data, services.registry, q);
         q->addToolBar(Qt::TopToolBarArea, appBar);
         q->addToolBarBreak(Qt::TopToolBarArea);
         connect(appBar, &AppToolBar::showRequested, q, [this] { showToolbar(true); });

@@ -38,12 +38,13 @@ using namespace std::chrono_literals;
 class NamedToolBar
 {
 public:
-    NamedToolBar(CollectorData &data, int percent) : m_window(std::make_unique<QMainWindow>())
+    NamedToolBar(LivePanels &live, int percent) : m_window(std::make_unique<QMainWindow>())
     {
         QFont font = m_window->font();
         font.setPointSizeF(QFontInfo(font).pointSizeF() * percent / 100);
         m_window->setFont(font);
-        m_bar = new AppToolBar(data, m_window.get(), ToolBarLook::Names);
+        m_bar =
+            new AppToolBar(live.data(), live.panels.registry, m_window.get(), ToolBarLook::Names);
         m_bar->addCommand(
             new QAction(icons::icon(icons::Icon::Settings), QStringLiteral("Settings..."), m_bar));
         m_window->addToolBar(m_bar);
@@ -241,10 +242,10 @@ private slots:
     void searchStaysInANarrowWindow()
     {
         QFETCH(const int, percent);
-        const NamedToolBar bar(live->data(), percent);
+        const NamedToolBar bar(*live, percent);
         const QLineEdit *field = bar->searchField();
         const QList<QToolButton *> commands = bar.commands();
-        QCOMPARE(commands.size(), 5);
+        QCOMPARE(commands.size(), 6);
         const QToolButton *status = bar.filter("status");
 
         bar.resize(760);
@@ -274,7 +275,7 @@ private slots:
     // before anything is painted.
     void toolbarAtEveryWidth()
     {
-        const NamedToolBar bar(live->data(), 190);
+        const NamedToolBar bar(*live, 190);
         const QToolButton *status = bar.filter("status");
         const QToolButton *project = bar.filter("project");
         const QToolButton *pause = bar.commands().first();
@@ -322,7 +323,7 @@ private slots:
     // A change of what is in it counts too, without a resize.
     void toolbarFollowsItsButtons()
     {
-        const NamedToolBar bar(live->data(), 100);
+        const NamedToolBar bar(*live, 100);
         const QToolButton *pause = bar.commands().first();
         QAction *settings = bar.commands().last()->defaultAction();
         settings->setVisible(false);

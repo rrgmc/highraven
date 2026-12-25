@@ -6,7 +6,7 @@
 namespace highraven
 {
 
-class UsageDelegate;
+class RowListView;
 class UsageModel;
 
 // How much of each account's plan is used, and when each limit starts again (docs/design.md,
@@ -24,6 +24,12 @@ public:
     void setOuterFilters(const QJsonObject &dashboard, const QJsonObject &quick) override;
     void edit() override;
 
+    // How high the panel has to be to show every line, or 0 without any.
+    int heightForAll() const;
+
+signals:
+    void changed(); // the lines, or only their ages
+
 protected:
     SessionFilter filter() const override { return m_settings.filter; }
     bool usesDashboardFilter() const override { return m_settings.usesDashboardFilter; }
@@ -36,6 +42,7 @@ protected:
 private:
     UsageSettings m_settings;
     UsageModel *m_model = nullptr;
+    RowListView *m_view = nullptr;
 };
 
 } // namespace highraven

@@ -838,6 +838,19 @@ struct Pictures {
         take(*panel, "usage-very-narrow");
         panel->hide();
 
+        // Under its button in the toolbar.
+        const QTemporaryDir data;
+        MainWindow window(AppPaths(data.path()), panels.registry, &panels.data);
+        window.resize(1200, 760);
+        window.start();
+        window.findChild<QAction *>("toolbarUsage")->trigger();
+        take(window, "usage-button");
+        if (auto *popup = window.findChild<QWidget *>("usagePopup")) {
+            take(*popup, "usage-popup");
+            popup->close();
+        }
+        window.close();
+
         UsageSettingsDialog dialog(panels.data, {}, nullptr, PanelLook{"Accounts", "#3b82f6"});
         dialog.show();
         take(dialog, "usage-settings");

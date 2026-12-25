@@ -13,11 +13,13 @@ highraven_add_library(highraven_ui
     NotificationsButton.cpp NotificationsButton.h
     OfferBanner.cpp OfferBanner.h
     PageLimits.h
+    PanelPopup.cpp PanelPopup.h
     QuickFilters.cpp QuickFilters.h
     SettingsDialog.cpp SettingsDialog.h
     SettledNotices.cpp SettledNotices.h
     UiSettings.cpp UiSettings.h
     UpdateNotifier.cpp UpdateNotifier.h
+    UsagePopup.cpp UsagePopup.h
     WindowMenu.cpp WindowMenu.h
     dashboard/Dashboard.cpp dashboard/Dashboard.h
     dashboard/DashboardActions.cpp dashboard/DashboardActions.h
