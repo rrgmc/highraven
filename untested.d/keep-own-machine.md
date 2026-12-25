@@ -1,1 +1,2 @@
-- windows, linux: `MachinesDialog` was not built there. Nothing in the change depends on the system.
+- windows: `MachinesDialog` was not built there. Nothing in the change depends on the system.
+- linux: `MachinesDialog` was not built there. Nothing in the change depends on the system.
