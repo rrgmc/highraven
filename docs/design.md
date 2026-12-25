@@ -247,7 +247,7 @@ Both may decide that the same session needs me.
 
 ### The toolbar
 
-Over the tabs, every window has a row for the whole program: **Pause Updates** (or Resume), **Accounts**, **Fold Branches**, [**Session Layouts**](#the-window-session-layouts), while the tray is used, **Settings**, and **Stay on Top**, then the [quick filters](#quick-filters), and the search at its end. **View > Toolbar** hides it in every window, and `ui/state.json` keeps the choice. Its buttons have a border and a face, also without the mouse over them, and one with a filter chosen stays down in the highlight colour. On macOS they look as the title bar's do and show only their icons; the names are their tooltips.
+Over the tabs, every window has a row for the whole program: **Pause Updates** (or Resume), **Accounts**, [**Usage**](#account-usage), **Fold Branches**, [**Session Layouts**](#the-window-session-layouts), while the tray is used, **Settings**, and **Stay on Top**, then the [quick filters](#quick-filters), and the search at its end. **View > Toolbar** hides it in every window, and `ui/state.json` keeps the choice. Its buttons have a border and a face, also without the mouse over them, and one with a filter chosen stays down in the highlight colour. On macOS they look as the title bar's do and show only their icons; the names are their tooltips.
 
 **Stay on Top**, the pin, keeps its window above those of the other programs. The main window and each detached dashboard have one of their own, also in the menu (**View**, and **File** of a detached one), and `ui/state.json` keeps them.
 
@@ -448,7 +448,7 @@ The lock protects only the layout: a panel's filter, grouping and order can be c
 
 ### Account usage
 
-A panel of its own (`UsagePanel`), to stand beside a session list. The phone apps do not have it yet ([M13](milestones.md#m13-account-usage)).
+A panel of its own (`UsagePanel`), to stand beside a session list, and a button in the [toolbar](#the-toolbar) for a look without giving it a place. The phone apps do not have it yet ([M13](milestones.md#m13-account-usage)).
 
 ```text
 work   Claude Code                  2 sessions · read 4 min ago
@@ -465,6 +465,7 @@ work   Claude Code                  2 sessions · read 4 min ago
 - **An account with a trouble** says it in one line: "No plan with limits", "Claude Code's answer cannot be read" or "No answer".
 - **Its settings:** the filter by agent and account, the order, and a switch for the limits of single models, on at first. An account that has only such limits, as with Antigravity, shows them either way. The filters of the dashboard and of the toolbar count for the agent and the account alone.
 - **Nothing to show** says why: the collector is too old, or no reading came yet.
+- **Usage, in the toolbar,** opens the same list in a window that floats under the button (`UsagePopup`), with every account, the default settings and no filter. It is as high as its lines, also when a reading comes while it is open, and scrolls when there are many. A click outside of it, the button or Escape closes it. The [bell](#dashboards) opens its list the same way (`PanelPopup`).
 - **The bar is blue** below 80%. The colours are those that the session lists use for what is at work, what needs attention and what is wrong.
 
 ### A session's line

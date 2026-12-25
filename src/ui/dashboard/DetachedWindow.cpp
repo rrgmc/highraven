@@ -55,7 +55,7 @@ DetachedWindow::DetachedWindow(const DashboardServices &services, DashboardPage 
     addMacWindowMenu(this);
 
     if (services.data) {
-        m_toolBar = new AppToolBar(*services.data, this);
+        m_toolBar = new AppToolBar(*services.data, services.registry, this);
         addToolBar(Qt::TopToolBarArea, m_toolBar);
         addToolBarBreak(Qt::TopToolBarArea);
     }

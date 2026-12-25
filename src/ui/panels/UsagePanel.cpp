@@ -5,6 +5,8 @@
 #include "ui/rows/UsageDelegate.h"
 #include "ui/sessions/UsageSettingsDialog.h"
 
+#include <QLayout>
+
 namespace highraven
 {
 
@@ -13,15 +15,28 @@ using namespace Qt::StringLiterals;
 UsagePanel::UsagePanel(const PanelServices &services, QWidget *parent)
     : DataPanel(services, parent), m_model(new UsageModel(services.data, this))
 {
-    auto *view = new RowListView(m_model, new UsageDelegate(*m_model, this), this);
-    view->setObjectName(u"usageList"_s);
-    view->setAccessibleName(tr("Account usage"));
-    setList(view);
-    setFocusProxy(view);
-    connect(m_model, &UsageModel::changed, this, [this, view] {
-        view->viewport()->update(); // the ages
+    m_view = new RowListView(m_model, new UsageDelegate(*m_model, this), this);
+    m_view->setObjectName(u"usageList"_s);
+    m_view->setAccessibleName(tr("Account usage"));
+    setList(m_view);
+    setFocusProxy(m_view);
+    connect(m_model, &UsageModel::changed, this, [this] {
+        m_view->viewport()->update(); // the ages
         updateState();
+        emit changed();
     });
+}
+
+int UsagePanel::heightForAll() const
+{
+    if (isEmpty())
+        return 0;
+    int lines = 0;
+    for (int row = 0; row < m_model->rowCount(); ++row)
+        lines += m_view->sizeHintForIndex(m_model->index(row)).height();
+    // With what is over the list, such as that the collector does not answer.
+    layout()->activate();
+    return height() - m_view->parentWidget()->height() + lines;
 }
 
 void UsagePanel::setSettings(const QJsonObject &settings)
