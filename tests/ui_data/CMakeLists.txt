@@ -1,5 +1,6 @@
 # What the panels show, without a widget.
 highraven_add_test(tst_rowmodel SOURCES tst_rowmodel.cpp LIBRARIES highraven_ui_data)
+highraven_add_test(tst_noticemarks SOURCES tst_noticemarks.cpp LIBRARIES highraven_ui_data)
 highraven_add_test(tst_sessionlayouts
     SOURCES tst_sessionlayouts.cpp
     LIBRARIES highraven_ui_data highraven_test_support)

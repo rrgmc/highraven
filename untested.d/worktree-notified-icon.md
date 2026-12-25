@@ -1,0 +1,1 @@
+- windows: `NoticeMatter.cpp`, `NoticeMarks.cpp` and the changes to `CollectorData.cpp` and `SessionDelegate.cpp` were never compiled with MSVC or clang-cl. Look at `tst_noticemarks`, `tst_noticebell`, `tst_shownnotice` and `tst_settlednotices`.

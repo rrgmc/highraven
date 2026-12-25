@@ -1,6 +1,7 @@
 #pragma once
 
 #include "protocol/Attention.h"
+#include "protocol/Notice.h"
 #include "protocol/Session.h"
 #include "ui/data/SessionLook.h"
 #include "ui/data/SymbolLook.h"
@@ -77,6 +78,8 @@ public:
     enum class Attention { Icons, InWords }; // with the text of the tooltip beside each icon
     static void addAttention(RowLine &line, const Session &session, const AttentionChoices &choices,
                              Time now, Attention look = Attention::Icons);
+    // The bell of a session that sent this notification a short while ago.
+    static void addNotice(RowLine &line, const Notice &notice);
     static int attentionWidth(const RowLine &line, const Session &session);
     // "On Hold for 12 days: waits for the design team", and under it what the level does. Empty for
     // the default level.
