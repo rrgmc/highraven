@@ -142,6 +142,7 @@ inline const QColor good{0x16, 0xa3, 0x4a};
 inline const QColor busy{0x25, 0x63, 0xeb};
 inline const QColor merged{0x93, 0x33, 0xea};
 inline const QColor unlanded{0xa1, 0x62, 0x07}; // work without a pull request
+inline const QColor notified{0xea, 0xb3, 0x08}; // yellow, so that it is not the amber of a wait
 inline const QColor neutral{0x78, 0x78, 0x80};
 // Of what a session belongs to: only in outlines and pale tints, since the
 // states have colours like these.

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "protocol/Attention.h"
+#include "protocol/Notice.h"
 #include "protocol/PillLook.h"
 #include "protocol/Time.h"
 #include "ui/data/GroupColours.h"
@@ -30,6 +31,9 @@ public:
     virtual const AttentionChoices &attention() const = 0;
     // The colours of the groups.
     virtual const GroupColours &groupColours() const = 0;
+    // The last notice of this session, while its line has the bell for it (NoticeMarks). Null for
+    // none, and only good until something changes.
+    virtual const Notice *noticeOf(const QString &session) const = 0;
 
 signals:
     void clockTicked();  // twice a minute: the ages have changed
@@ -37,6 +41,7 @@ signals:
     void looksChanged();
     void attentionChanged();
     void groupColoursChanged();
+    void noticesChanged();
 };
 
 } // namespace highraven

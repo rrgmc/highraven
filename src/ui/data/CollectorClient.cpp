@@ -215,6 +215,14 @@ void CollectorClient::take(const EventStreamParser::Message &message)
             fromJsonArray<UsageReading>(data.value(QLatin1StringView("usage")).toArray()));
     } else if (message.event == "settings") {
         emit settingsChanged();
+    } else if (message.event == "notice") {
+        emit noticeSent(Notice::fromJson(data));
+    } else if (message.event == "handled") {
+        QList<qint64> ids;
+        const QJsonArray sent = data.value(QLatin1StringView("notices")).toArray();
+        for (const QJsonValue &one : sent)
+            ids.append(one.toInteger());
+        emit noticesHandled(ids);
     } else if (message.event == "removed") {
         closeStream();
         m_wait = m_timing.lastRetry;
@@ -222,7 +230,6 @@ void CollectorClient::take(const EventStreamParser::Message &message)
         m_choice.failed();
         retryLater();
     }
-    // "notice" is for Notices, which has a stream of its own to every collector.
 }
 
 void CollectorClient::streamEnded(const PinnedAnswer &answer)
