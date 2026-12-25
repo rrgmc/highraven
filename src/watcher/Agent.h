@@ -129,6 +129,8 @@ public:
     virtual QString sessionOfShell() const = 0;
     // Whether our skills, which have a session write its own summary or progress, work in it.
     virtual bool takesSkill() const { return false; }
+    // What stands before a skill's name where it is typed.
+    virtual QChar skillSign() const { return u'/'; }
     // Whether they can also go on at an interval there, which takes a scheduler of the agent's that
     // runs the skill again as a typed prompt does.
     virtual bool takesIntervals() const { return false; }

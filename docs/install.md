@@ -322,7 +322,11 @@ In Claude Code, both commands can go on by themselves, in the session where you 
 - The progress is what the session has at hand: a percentage, a count such as 13 of 20, a rough time left, the goal, the next step and a checklist, or only some of these.
 - After an update that changes these commands, High Raven says that the hooks are out of date. Press **Update Hooks**, or run `highraven-collector skill --dir <config folder>`.
 
-In Antigravity, each command sends one report when you type it, and intervals do not work. If the hooks were there before the commands, tick the box and press **Update Hooks**. Codex does not have the commands.
+In Antigravity, each command sends one report when you type it, and intervals do not work.
+
+In Codex, type `$highraven-summary` or `$highraven-progress`: its terminal refuses them with a `/`. Each sends one report, and intervals do not work. Type it when Codex is done with its turn, or press Tab in the terminal to have it wait for that. Typed into a running turn, it sends nothing.
+
+If the hooks of Antigravity or Codex were there before the commands, tick the box and press **Update Hooks**.
 
 With more than one account, give each a name in a dashboard: **Name Accounts…** in the menu of its collector. The window lists an account once it has had a session, with the computers and folders where it is signed in. The same Claude account is one entry, whatever its folder is called on each computer, and every dashboard of that collector shows the names.
 

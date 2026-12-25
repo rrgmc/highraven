@@ -297,10 +297,22 @@ void WatcherCommandsTest::installsForCodex()
     QVERIFY2(said.output.contains("is not known: codex was not found"_L1), qPrintable(said.output));
 #endif
 
+    QCOMPARE(run({u"skill"_s, u"--dir"_s, folder}).code, 0); // the folder's agent is known
+    for (const QString &one : ourSkills()) {
+        QFile file(skillFile(folder, one));
+        QVERIFY(file.open(QIODevice::ReadOnly));
+        const QByteArray skill = file.readAll();
+        QVERIFY(skill.contains("only when the user runs $" + one.toUtf8()));
+        QVERIFY(!skill.contains("/" + one.toUtf8()) && !skill.contains("Cron"));
+        QCOMPARE(skill.count('%'), one == kProgressSkill ? 1 : 0); // of "Progress: 65%"
+    }
+
     const QString claude = at(u"claude home"_s);
     QVERIFY(QDir().mkpath(claude));
     QCOMPARE(run({u"install"_s, u"--dir"_s, claude}).code, 0);
     QCOMPARE(run({u"uninstall"_s, u"--agent"_s, u"codex"_s}).code, 0);
+    for (const QString &one : ourSkills())
+        QVERIFY(!QFile::exists(skillFile(folder, one)));
     QVERIFY(!hooks.open(QIODevice::ReadOnly) || !hooks.readAll().contains("highraven"));
     said = run({u"status"_s, u"--dir"_s, claude});
     QVERIFY2(said.output.endsWith(": installed"_L1), qPrintable(said.output));
@@ -443,7 +455,6 @@ void WatcherCommandsTest::writesTheSkill()
     QCOMPARE(run({u"skill"_s, u"--name"_s, u"highraven-progress"_s}).output.toUtf8(),
              other.trimmed());
     QCOMPARE(run({u"skill"_s, u"--name"_s, u"other"_s}).code, 1);
-    QCOMPARE(run({u"skill"_s, u"--agent"_s, u"codex"_s}).code, 2); // which does not take them
 }
 
 void WatcherCommandsTest::theSkillsCommandLine_data()
