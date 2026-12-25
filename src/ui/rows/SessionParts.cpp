@@ -704,6 +704,18 @@ void SessionParts::addTag(RowLine &line, const Tag &tag)
     }
 }
 
+void SessionParts::addNotice(RowLine &line, const Notice &notice)
+{
+    RowPart *bell = line.icon(icons::Icon::Notifications, Look::Small);
+    if (!bell)
+        return;
+    bell->toolTip = tr("Sent a notification: %1").arg(texts::fullMoment(notice.time));
+    QStringList what{noticeHeading(notice.kind), noticeAbout(notice)};
+    what.removeAll(QString());
+    if (!what.isEmpty())
+        bell->toolTip += u'\n' + what.join(u": "_s);
+}
+
 int SessionParts::attentionWidth(const RowLine &line, const Session &session)
 {
     const int icons = (session.attention ? 1 : 0) + int(session.switches.size());

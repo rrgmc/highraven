@@ -2,6 +2,7 @@
 
 #include "notices/Log.h"
 #include "paired/CollectorWatch.h"
+#include "protocol/NoticeMatter.h"
 
 #include <QJsonArray>
 #include <QJsonObject>
@@ -252,16 +253,10 @@ void Notices::settle(const QString &collector,
     QStringList over;
     for (ShownNotice one : m_state.showing()) {
         if (one.collector == collector && !one.sessionId.isEmpty()) {
-            const Session *session = find(one.sessionId);
-            const bool isSettled = one.isSettled(session);
-            // Checks of a tag, or that are not required, are in no status. So none says either when
-            // they are over.
-            const bool isUntold = session && one.kind == "ci_failed"_L1 && !one.wasTrue;
-            if (isSettled && !isUntold) {
+            if (isMatterOver(one.kind, find(one.sessionId), one.wasTrue)) {
                 over.append(one.name);
                 continue;
             }
-            one.wasTrue = one.wasTrue || !isSettled;
         }
         showing.append(one);
     }
