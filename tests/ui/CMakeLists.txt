@@ -45,7 +45,7 @@ highraven_add_test(tst_updatenotifier
     SOURCES tst_updatenotifier.cpp
     LIBRARIES highraven_ui highraven_gui_virtual_time)
 
-highraven_add_test(tst_pilllooks SOURCES tst_pilllooks.cpp LIBRARIES highraven_ui)
+highraven_add_test(tst_pilllooks COST 40 SOURCES tst_pilllooks.cpp LIBRARIES highraven_ui)
 
 highraven_add_test(tst_noticestrip SOURCES tst_noticestrip.cpp LIBRARIES highraven_ui)
 
@@ -69,7 +69,8 @@ highraven_add_test(tst_mainwindow
     LIBRARIES highraven_ui)
 
 # The real panels, over the in-memory synchronous Board backend (no loopback HTTPS/TLS server).
-highraven_add_test(tst_manysessions PROCESSORS 2 LABELS slow
+# With the thread sanitizer it is the longest of all tests: 120 s.
+highraven_add_test(tst_manysessions COST 60 LABELS slow
     SOURCES tst_manysessions.cpp InMemoryPanels.h PanelTestHelpers.h UrlSink.h
     LIBRARIES highraven_ui highraven_collector_core highraven_test_samples)
 foreach(test tst_nextsession tst_outerfilters tst_selectsession tst_sessionwindows
