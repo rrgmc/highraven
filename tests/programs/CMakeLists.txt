@@ -8,7 +8,7 @@ highraven_add_test(tst_watchercommands LABELS slow
     SOURCES tst_watchercommands.cpp
     LIBRARIES highraven_test_support highraven_watcher_core)
 add_dependencies(tst_watchercommands fake_codex)
-highraven_add_test(tst_scriptedday LABELS slow
+highraven_add_test(tst_scriptedday COST 40 LABELS slow
     SOURCES tst_scriptedday.cpp
     LIBRARIES highraven_test_support highraven_watcher_core highraven_secure highraven_fake_forges
         Qt6::Sql)

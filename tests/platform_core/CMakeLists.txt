@@ -9,6 +9,7 @@ foreach(test tst_childprocess tst_processwatch)
         SOURCES ${test}.cpp
         LIBRARIES highraven_platform_core)
 endforeach()
+set_tests_properties(tst_childprocess PROPERTIES COST 50)
 highraven_add_test(tst_ecapplog
     SOURCES tst_ecapplog.cpp
     LIBRARIES highraven_platform_core Qt6::Network)
