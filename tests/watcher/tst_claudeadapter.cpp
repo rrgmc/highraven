@@ -468,9 +468,14 @@ void ClaudeAdapterTest::ourSkill_data()
     add("alone", u"/highraven-summary"_s, Report::Summary, true);
     add("with space and more", u"  /highraven-summary please\n"_s, Report::Summary, true);
     add("at an interval", u"/highraven-summary every 10 minutes"_s, Report::Summary, true);
+    add("until it is stopped", u"/highraven-summary forever"_s, Report::Summary, true);
     add("the end of that", u"/highraven-summary Stop "_s, Report::None, true);
     add("the progress", u"/highraven-progress"_s, Report::Progress, true);
     add("the progress at an interval", u"/highraven-progress\n5m"_s, Report::Progress, true);
+    add("the progress for a time", u"/highraven-progress every 10 minutes for 2 hours"_s,
+        Report::Progress, true);
+    add("the progress until it is stopped", u"/highraven-progress forever"_s, Report::Progress,
+        true);
     add("the end of the progress", u"/highraven-progress stop"_s, Report::None, true);
     add("another", u"/highraven-summary2"_s, Report::None, false);
     add("another that stops", u"/deploy stop"_s, Report::None, false);
