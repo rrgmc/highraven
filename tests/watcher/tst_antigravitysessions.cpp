@@ -353,6 +353,8 @@ void AntigravitySessionsTest::aQuestionIsNoApproval()
 
 void AntigravitySessionsTest::whatSaysNothingOfAnApproval()
 {
+    m_options.startHold = kNever; // however slow the computer is, each start is overtaken
+    start();
     line(1, true); // of a session that is not known
     QVERIFY(m_queues->isIdle());
     QVERIFY(!cached());
