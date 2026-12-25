@@ -353,6 +353,7 @@ The watcher can also write [how far a session is](protocol.md#progress), so that
 - `highraven-collector summary --text '…'` is for scripts and other agents. It finds the session in `CLAUDE_CODE_SESSION_ID`, Codex's `CODEX_SESSION_ID`, or Antigravity's `ANTIGRAVITY_CONVERSATION_ID`.
 - The command, and the one for a link, clear the mark, so a turn never sends two. The skill of older versions still runs the first one.
 - That turn is not cached and starts no automatic summary.
+- **A third skill opens the window:** `/highraven-open` has the agent run `highraven-collector open`, which has the UI on that computer [select the session](design.md#a-click-on-a-notification) as a clicked notification does, and starts the UI when none runs. The reply is only the line that the command printed. Its turn has [`for_report`](protocol.md#fields-by-type) too, but sends no report. The window is on the computer where the session runs, so for a session over SSH it is the other one.
 
 ## Sending
 
@@ -392,10 +393,11 @@ These are those about the watcher. `highraven-collector` has [the storing part's
 | `move [<address>]` | [move](protocol.md#a-computer-moving) to the collector that took the place of a silent one, after a yes for each, without pairing again. The address is where to look for it, as discovery finds it only on the same network. It needs the running watcher |
 | `collectors` | list them in their order, with whether each answers. `collectors main <which>` makes one the main one, `collectors use <which>` uses another one until the main one is back, `collectors address <which> [<address>…]` sets where else to look for it, and `collectors remove <which>` takes it off the list |
 | `summary`, `link` | run by a session |
+| `open` | show the session that runs it in the UI on this computer, which it starts when none runs. `--session <id>`, with `--agent` when it is not Claude Code's, names another one. The collector need not run |
 | `summarize --session <id> [--progress] [--dry-run]` | the automatic summary, or how far the session is, once, by hand |
 | `terminal --session <id>` | bring the terminal of a running session [to the front](design.md#showing-the-terminal). The UI runs it. It can take the front only when the program that starts it has it |
 | `renew` | for the installers: the hooks, the skills and the entry at sign-in name the programs that are there |
-| `skill` | write both skills into a config folder (`--dir`), or print one (`--name highraven-progress`, else the one for the summary). `--agent claude\|codex\|antigravity` says whose, else it is the agent whose hooks the folder has had, or Claude Code; a file someone else wrote is kept, unless `--force` |
+| `skill` | write the skills into a config folder (`--dir`), or print one (`--name highraven-progress`, else the one for the summary). `--agent claude\|codex\|antigravity` says whose, else it is the agent whose hooks the folder has had, or Claude Code; a file someone else wrote is kept, unless `--force` |
 
 The exit code is 0 when the command did its work, 1 when it could not, and 2 when the command line is wrong. `terminal` gives 3 when the window is in front, but maybe with another tab, and says why on stderr. `stop`, `status`, `summarize`, `terminal` and `autostart` reach the running watcher by a local socket that only its user can open. `summary` and `link` go the hooks' way, spool included.
 

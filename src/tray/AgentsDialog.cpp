@@ -190,14 +190,16 @@ void AgentsDialog::showCurrent()
         m_skill->setChecked(hasSkill && (isNew || folder->hasSkill));
         m_skill->setVisible(!folder || hasSkill);
         const QChar sign = folder ? agentOf(*folder).skillSign() : u'/';
-        m_skill->setText(
-            tr("&Add the commands %1 and %2").arg(sign + kSummarySkill, sign + kProgressSkill));
+        m_skill->setText(tr("&Add the commands %1, %2 and %3")
+                             .arg(sign + kSummarySkill, sign + kProgressSkill, sign + kOpenSkill));
         m_skill->setToolTip(
             !folder || agentOf(*folder).takesIntervals()
-                ? tr("Typed in a session, they have the session write its own status, or how far "
-                     "it is, for the dashboards: once, or \"every 10 minutes\".")
-                : tr("Typed in a session, they have the session write its own status, or how far "
-                     "it is, for the dashboards."));
+                ? tr("Typed in a session, the first two have the session write its own status, or "
+                     "how far it is, for the dashboards: once, or \"every 10 minutes\". The third "
+                     "shows the session in High Raven.")
+                : tr("Typed in a session, the first two have the session write its own status, or "
+                     "how far it is, for the dashboards. The third shows the session in High "
+                     "Raven."));
         const QSignalBlocker quietTasks(m_tasks);
         const bool hasTasks = folder && agentOf(*folder).hasTaskSetting();
         m_tasks->setChecked(hasTasks && isNew); // else as the agent says

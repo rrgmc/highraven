@@ -139,7 +139,7 @@ The other agents' events are in [other-agents.md](other-agents.md#events). `tool
 | `tasks` | any of the session's own | the list that the agent keeps of its work, whole: `[{"text", "status", "started_at"}]`, at most 30, each text one line of at most 160 characters. `status` is `pending`, `in_progress`, `completed` or `failed`, and one that is not known counts as `pending`. `started_at` is there for one in progress. It is sent when the list changed, and `[]` says that there is none any more |
 | `unreadable` | any of the session's own | what the watcher [cannot read](watcher.md#when-a-format-changes) of this session, since the agent writes it in another way than it did: below. It is sent when that changed, and `[]` says that all is well again |
 | `progress` | `progress` | [below](#progress) |
-| `for_report` | `turn.start` | `true` when the prompt only asks for a summary or for the progress, by hand or [at an interval](watcher.md#on-demand). The session works, but it was asked nothing new: what it reported before is not out of date for it |
+| `for_report` | `turn.start` | `true` when the prompt only asks for a summary or for the progress, by hand or [at an interval](watcher.md#on-demand), or to open the window. The session works, but it was asked nothing new: what it reported before is not out of date for it |
 | `own` | `turn.start` | `true` when the prompt is [the agent's own](watcher.md#a-turns-end) and not mine, such as the one with which it goes on after work in the background, or a message of another session. Left out otherwise, and by a watcher from before M25: then the prompt counts as mine |
 | `summary`, `summary_source` | `summary` | one line of at most 300 characters; `auto` or `manual` |
 

@@ -201,6 +201,8 @@ void AntigravityAdapterTest::ourSkills()
     QVERIFY(prompted("/highraven-progress every 10 minutes")->report == Report::Progress);
     read = prompted("/highraven-progress stop");
     QVERIFY(read->isForReport && read->report == Report::None);
+    read = prompted("/highraven-open");
+    QVERIFY(read->isForReport && read->report == Report::None);
     read = prompted("run /highraven-summary");
     QVERIFY(!read->isForReport && !read->event.title.isEmpty());
     QVERIFY(!prompted("/highraven-summary", 1)->isForReport); // the same turn goes on

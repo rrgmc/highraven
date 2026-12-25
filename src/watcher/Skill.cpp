@@ -81,6 +81,25 @@ Plain text only: no secrets, no file contents, no local folder paths (name the p
 
 %SCHEDULE%)");
 
+// The command prints only that it did it, or why not.
+const QString kOpenText = QStringLiteral(R"(---
+name: %NAME%
+description: Opens the High Raven window on this computer with this session selected. Use only when the user runs %SIGN%%NAME%, or asks to show this session in High Raven.
+---
+<!-- %MARK%. Running that again replaces this file, and edits here are lost then. -->
+<!-- The command line works in Git Bash and in PowerShell, the shells that %SHELLS% on Windows: forward slashes, and single quotes, which both take literally. -->
+
+# Show this session in High Raven
+
+Run this command once, as it is, and reply with only the line that it printed:
+
+```
+%COMMAND% open
+```
+%POWERSHELL%
+It finds this session by itself and opens a window, so a sandbox can stop it. Then ask to run the same command outside the sandbox. When it fails in another way, reply with its error, and try nothing else.
+)");
+
 // Claude Code's own scheduler does it, so nothing runs when the session is closed.
 const QString kScheduleText = QStringLiteral(R"(## At an interval, or stop
 
@@ -181,7 +200,8 @@ OurSkill ourSkill(QStringView name, QStringView arguments)
                           : name == kProgressSkill ? Report::Progress
                                                    : Report::None;
     const bool ends = arguments.trimmed().compare(kStopReports, Qt::CaseInsensitive) == 0;
-    return {.report = ends ? Report::None : report, .isOurs = report != Report::None};
+    return {.report = ends ? Report::None : report,
+            .isOurs = report != Report::None || name == kOpenSkill};
 }
 
 OurSkill ourSkillIn(const QString &prompt)
@@ -197,7 +217,7 @@ OurSkill ourSkillIn(const QString &prompt)
 
 QStringList ourSkills()
 {
-    return {kSummarySkill, kProgressSkill};
+    return {kSummarySkill, kProgressSkill, kOpenSkill};
 }
 
 QString skillText(const QString &name, const SkillSetup &setup, QString *error)
@@ -211,7 +231,9 @@ QString skillText(const QString &name, const SkillSetup &setup, QString *error)
             *error = u"a path with a quote in it cannot be written for both shells"_s;
         return {};
     }
-    QString text = name == kProgressSkill ? kProgressText : kSummaryText;
+    QString text = name == kProgressSkill ? kProgressText
+                   : name == kOpenSkill   ? kOpenText
+                                          : kSummaryText;
     for (const Part &part : partsOf(name, setup.atIntervals))
         text.replace(part.mark, part.text);
     text.replace("%SIGN%"_L1, setup.sign);

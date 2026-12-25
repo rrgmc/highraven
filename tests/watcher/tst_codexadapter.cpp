@@ -185,6 +185,7 @@ void CodexAdapterTest::ourSkills_data()
     row("a link and more",
         u"[$highraven-progress](C:\\a\\skills\\highraven-progress\\SKILL.md) stop"_s, Report::None,
         true);
+    row("the window", u"$highraven-open"_s, Report::None, true);
     row("codex exec", u"/highraven-summary"_s, Report::Summary, true);
     row("another", u"$highraven-summary2"_s, Report::None, false);
     row("another link", u"[$imagegen](/skills/imagegen/SKILL.md) a cart"_s, Report::None, false);

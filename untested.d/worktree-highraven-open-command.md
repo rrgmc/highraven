@@ -1,0 +1,1 @@
+- windows: `highraven-collector open`, with a UI that runs and one that it has to start (`UiOpener.cpp`). See `opensTheSession` in `tst_watchercommands`, and the skill `highraven-open` in `check-setup.ps1`.
