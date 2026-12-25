@@ -435,7 +435,7 @@ void CollectorStarterTest::leavesAServiceAlone()
     TestStarter starter(paths, options);
     starter.start();
     QCOMPARE(starter.state(), State::Service);
-    QTest::qWait(300); // to see that nothing happens
+    QVERIFY(testing::staysFalse([&] { return starter.state() != State::Service; }, 300ms));
     QCOMPARE(starter.state(), State::Service);
     QVERIFY(!isProgramRunning(paths, App::Collector));
 
@@ -491,7 +491,8 @@ void CollectorStarterTest::stopsAtASignOut()
     QCOMPARE(starter.state(), State::Off);
     QVERIFY(!isProgramRunning(paths, App::Collector));
     QVERIFY(isClosedProperly(paths));
-    QTest::qWait(100); // to see that nothing happens
+    QVERIFY(testing::staysFalse(
+        [&] { return !stopped.isEmpty() || starter.state() != State::Off; }, 100ms));
     QCOMPARE(stopped.size(), 0);
     QCOMPARE(starter.state(), State::Off);
 

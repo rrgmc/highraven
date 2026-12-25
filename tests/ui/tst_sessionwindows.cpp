@@ -32,7 +32,6 @@
 #include <QSignalSpy>
 #include <QSplitter>
 #include <QTemporaryDir>
-#include <QTimer>
 #include <QToolButton>
 
 #include <algorithm>
@@ -47,9 +46,9 @@ namespace
 // Answers the question that comes next, whether to show another collector, which exec() waits for.
 void answerNext(bool yes)
 {
-    QTimer::singleShot(0, qApp, [yes] {
-        auto *box = qobject_cast<QMessageBox *>(QApplication::activeModalWidget());
-        QVERIFY(box && box->objectName() == "confirmOther");
+    onDialogShown(QStringLiteral("confirmOther"), [yes](QWidget *widget) {
+        auto *box = qobject_cast<QMessageBox *>(widget);
+        QVERIFY(box);
         for (QAbstractButton *button : box->buttons()) {
             if ((box->buttonRole(button) == QMessageBox::AcceptRole) == yes) {
                 button->click();
@@ -423,7 +422,7 @@ private slots:
     {
         QVERIFY(live->connect());
         SessionDetails *details = live->panels.windows.open("claude:release");
-        QVERIFY(QTest::qWaitForWindowExposed(details));
+        QVERIFY(waitForWindowExposed(details));
         const auto part = [&](const char *name) { return details->findChild<QWidget *>(name); };
         const auto text = [&](const char *name) {
             return qobject_cast<QLabel *>(part(name))->text();
@@ -460,7 +459,7 @@ private slots:
         QVERIFY(live->connect());
         SessionDetails *details = live->panels.windows.open("claude:checkout");
         QCOMPARE(live->panels.windows.open("claude:checkout"), details);
-        QVERIFY(QTest::qWaitForWindowExposed(details));
+        QVERIFY(waitForWindowExposed(details));
         QCOMPARE(details->windowTitle(), QStringLiteral("Fix the login button on narrow phones"));
         const auto text = [&](const char *name) {
             const auto *label = details->findChild<QLabel *>(name);
@@ -649,7 +648,7 @@ private slots:
         live->board().apply({s.turn(live->now() - 5min)});
         QVERIFY(live->connect());
         SessionDetails *details = live->panels.windows.open(s.key());
-        QVERIFY(QTest::qWaitForWindowExposed(details));
+        QVERIFY(waitForWindowExposed(details));
         const auto *tags = details->findChild<PartsWidget *>("sessionTags");
         const auto badges = [&] {
             std::vector<RowPart> found;
@@ -819,7 +818,7 @@ private slots:
         MainWindow window(AppPaths(folder.path()), live->panels.registry, &live->data());
         live->data().start();
         window.start();
-        QVERIFY(QTest::qWaitForWindowExposed(&window));
+        QVERIFY(waitForWindowExposed(&window));
         QTRY_VERIFY(live->data().isLive());
         auto *button = window.findChild<NotificationsButton *>();
         QVERIFY(button && button->isVisible());
@@ -947,7 +946,7 @@ private slots:
         MainWindow window(AppPaths(folder.path()), live->panels.registry, &live->data());
         live->data().start();
         window.start();
-        QVERIFY(QTest::qWaitForWindowExposed(&window));
+        QVERIFY(waitForWindowExposed(&window));
         QTRY_COMPARE(live->data().usageState(), CollectorData::UsageState::Loaded);
         auto *bar = window.findChild<AppToolBar *>("appToolBar");
         auto *action = window.findChild<QAction *>("toolbarUsage");
@@ -1006,7 +1005,7 @@ private slots:
         MainWindow window(AppPaths(folder.path()), live->panels.registry, &live->data());
         live->data().start();
         window.start();
-        QVERIFY(QTest::qWaitForWindowExposed(&window));
+        QVERIFY(waitForWindowExposed(&window));
         auto *bar = window.findChild<AppToolBar *>("appToolBar");
         QVERIFY(bar && bar->isVisible());
         QVERIFY(window.findChild<QAction *>("toolbarPause"));
@@ -1171,7 +1170,7 @@ private slots:
         live->panels.windows.setAppActions(window.appActions());
         live->data().start();
         window.start();
-        QVERIFY(QTest::qWaitForWindowExposed(&window));
+        QVERIFY(waitForWindowExposed(&window));
         auto *sessions = window.findChild<RowListView *>("sessionList");
         auto *activity = window.findChild<RowListView *>("activityList");
         QVERIFY(sessions && activity);
@@ -1200,7 +1199,7 @@ private:
         panel = live->make(type);
         panel->resize(600, 400);
         panel->show();
-        QVERIFY(QTest::qWaitForWindowExposed(panel.get()));
+        QVERIFY(waitForWindowExposed(panel.get()));
     }
     RowListView *list(const char *name) const { return panel->findChild<RowListView *>(name); }
     static QString keyOf(const RowListView *view, int row)

@@ -1,6 +1,7 @@
 // The filters around the panels: the dashboard's, and the quick filters of the toolbar.
 #include "LivePanels.h"
 #include "platform/core/AppPaths.h"
+#include "support/Wait.h"
 #include "ui/AppToolBar.h"
 #include "ui/MainWindow.h"
 #include "ui/dashboard/DashboardStore.h"
@@ -25,7 +26,6 @@
 #include <QMenu>
 #include <QPushButton>
 #include <QTemporaryDir>
-#include <QTest>
 #include <QToolButton>
 
 #include <algorithm>
@@ -122,7 +122,7 @@ private slots:
                                               &live->data());
         window->resize(1500, 800);
         window->start();
-        QVERIFY(QTest::qWaitForWindowExposed(window.get()));
+        QVERIFY(waitForWindowExposed(window.get()));
         QVERIFY(live->connect());
         QTRY_COMPARE(titles(), all);
     }
