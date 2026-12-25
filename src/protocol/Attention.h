@@ -34,7 +34,7 @@ struct SessionAttention {
 struct AttentionChoice {
     QString id;
     QString name;
-    QString about; // one sentence
+    QString about; // one short sentence: iOS cuts it after three lines of a menu
     QString icon;  // an ID of the icon set (docs/pills.md, "The icon set")
     // The level of a session that has no SessionAttention.
     bool isDefault = false;

@@ -63,8 +63,7 @@ AttentionTable AttentionTable::builtIn()
     table.levels = {
         {.choice = {.id = u"priority"_s,
                     .name = u"Priority"_s,
-                    .about = u"Always notifies of questions, errors and a stuck session, until it "
-                             "has told you that the turn finished."_s,
+                    .about = u"Always notifies, until it has told you that the turn finished."_s,
                     .icon = u"lucide:bell-ring"_s},
          .questions = Always,
          .errors = Always,
@@ -79,8 +78,7 @@ AttentionTable AttentionTable::builtIn()
         // Good news comes through, as it may be what the session waits for.
         {.choice = {.id = u"on_hold"_s,
                     .name = u"On Hold"_s,
-                    .about = u"Waits for something outside: only new questions, errors and good "
-                             "news come through, until your next prompt."_s,
+                    .about = u"Only new questions, errors and good news, until your next prompt."_s,
                     .icon = u"lucide:circle-pause"_s},
          .stuck = Silent,
          .trouble = Silent,
@@ -108,8 +106,7 @@ AttentionTable AttentionTable::builtIn()
     table.switches = {
         {.choice = {.id = u"ongoing"_s,
                     .name = u"Ongoing"_s,
-                    .about = u"Work without an end: the session stays on the board, and reads "
-                             "\"Merged\" only until your next prompt."_s,
+                    .about = u"Stays on the board, and a merge does not finish it."_s,
                     .icon = u"lucide:infinity"_s},
          .isKept = true,
          .isMergeNews = true},

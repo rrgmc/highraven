@@ -739,16 +739,16 @@ How much a session may disturb me ([collector.md](collector.md#attention)). It h
 
 ```json
 {"levels": [
-  {"id": "priority", "name": "Priority", "about": "Always notifies of questions, errors and a stuck session, until it has told you that the turn finished.",
+  {"id": "priority", "name": "Priority", "about": "Always notifies, until it has told you that the turn finished.",
    "icon": "lucide:bell-ring"},
   {"id": "normal", "name": "Normal", "about": "Notifies and counts as your settings say.",
    "icon": "lucide:bell", "default": true},
-  {"id": "on_hold", "name": "On Hold", "about": "Waits for something outside: only new questions, errors and good news come through, until your next prompt.",
+  {"id": "on_hold", "name": "On Hold", "about": "Only new questions, errors and good news, until your next prompt.",
    "icon": "lucide:circle-pause"},
   {"id": "muted", "name": "Muted", "about": "Notifies nothing and never counts, until your next prompt.",
    "icon": "lucide:bell-off"}],
  "switches": [
-  {"id": "ongoing", "name": "Ongoing", "about": "Work without an end: the session stays on the board, and reads \"Merged\" only until your next prompt.",
+  {"id": "ongoing", "name": "Ongoing", "about": "Stays on the board, and a merge does not finish it.",
    "icon": "lucide:infinity"}]}
 ```
 
