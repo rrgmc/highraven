@@ -341,7 +341,10 @@ void ProgramTraysTest::watcher()
     FakeTrayPlace place;
     Tray tray(watcherTray(watcher, *m_paths), place.place(), Tray::Timing());
     QVERIFY(place.icon->toolTip.contains("No collector is paired"_L1));
-    const QString title = tray.menu().actions().first()->text();
+    const QList<QAction *> actions = tray.menu().actions();
+    const auto first = std::ranges::find_if(actions, &QAction::isVisible);
+    QVERIFY(first != actions.end());
+    const QString title = (*first)->text();
     QVERIFY(!title.startsWith("High Raven Collector "_L1 + QLatin1String(kVersion))); // a test copy
     QVERIFY2(title.endsWith(u' ' + QLatin1String(kVersion)), qPrintable(title));
 

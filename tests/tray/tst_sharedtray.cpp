@@ -163,9 +163,12 @@ void SharedTrayTest::oneMenu()
     QTRY_VERIFY(app.host->menu());
     QVERIFY(ui->isJoined());
     QCOMPARE(texts(app.tray->menu()),
-             (QStringList{u"Collector"_s, u"home: connected"_s, u"A && B"_s, u"-"_s,
-                          u"&Open High Raven"_s, u"Its settings"_s, u"Switch"_s, u"Quit it"_s,
+             (QStringList{u"High Raven"_s, u"A && B"_s, u"&Open High Raven"_s, u"Its settings"_s,
+                          u"Switch"_s, u"Quit it"_s, u"-"_s, u"Collector"_s, u"home: connected"_s,
                           u"-"_s, u"Settings"_s, u"-"_s, u"Stop"_s}));
+    QVERIFY(!entry(app.tray->menu(), u"High Raven"_s)->isEnabled());
+    QVERIFY(!entry(app.tray->menu(), u"Collector"_s)->isEnabled());
+    QCOMPARE(app.tray->menu().defaultAction(), entry(app.tray->menu(), u"&Open High Raven"_s));
     QVERIFY(entry(app.tray->menu(), u"Switch"_s)->isCheckable());
     QVERIFY(!entry(app.tray->menu(), u"Its settings"_s)->isCheckable());
 }
@@ -280,6 +283,7 @@ void SharedTrayTest::theUiEnds()
     QCOMPARE(texts(app.tray->menu()),
              (QStringList{u"Collector"_s, u"home: connected"_s, u"-"_s, u"&Open High Raven"_s,
                           u"Settings"_s, u"-"_s, u"Stop"_s}));
+    QCOMPARE(app.tray->menu().defaultAction(), entry(app.tray->menu(), u"&Open High Raven"_s));
 }
 
 void SharedTrayTest::anAppThatSaysNothing()
