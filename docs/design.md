@@ -362,7 +362,7 @@ Set Aside puts off one question. A **level** is about the session, and lasts: **
 
 On macOS the icon in the Dock can have two numbers, one at each upper corner. **File > Settings… > Dock Icon** turns each on or off, and gives each a [filter](#panel-settings) of its own.
 
-- **At first there is one:** at the right, in red, the sessions that need input and are neither [set aside](#setting-a-session-aside) nor left out by their level. The left one, in blue, is off, and set to the sessions whose pull request waits for me: blocked, ready to merge, or a draft or without checks.
+- **At first there is one:** at the right, in red, the sessions that need input and are neither [set aside](#setting-a-session-aside) nor left out by their level. The left one, in blue, is off, and set to the sessions whose pull request waits for me: blocked, or ready to merge. A draft, or one without checks, is not counted: that only says [how it stands](protocol.md#status).
 - **A number that is zero does not show,** and one above 99 shows as "99+".
 - **They count what their own filter lets in,** whatever the quick filters, the search and the dashboards say. Archived sessions never count. Nor does one that is [out of my way](#setting-a-session-aside), as a muted one, unless the filter asks for a level.
 - **With no collector reachable they stay as they were,** as the panels do.
