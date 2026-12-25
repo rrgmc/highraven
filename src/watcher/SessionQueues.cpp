@@ -420,8 +420,9 @@ void SessionQueues::lookBeside(const WorkPointer &work)
         return;
     }
     const CachedSession *session = m_cache.find(work->key);
-    const TranscriptPosition from{.offset =
-                                      session ? std::max<qint64>(session->promptsReadTo, 0) : 0};
+    TranscriptPosition from;
+    if (session)
+        from.offset = std::max<qint64>(session->promptsReadTo, 0);
     m_aside.run(
         m_options.transcriptLimit,
         [path = read.transcript, from, format, agent, asks = read.titleInNotes,
