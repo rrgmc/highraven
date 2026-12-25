@@ -365,8 +365,14 @@ void AgentsDialogTest::antigravity()
     QVERIFY(hooks.open(QIODevice::ReadOnly));
     QVERIFY(hooks.readAll().contains("--agent antigravity"));
     hooks.close();
+    QFile settings(m_home + u"/.gemini/antigravity-cli/settings.json"_s);
+    QVERIFY(settings.open(QIODevice::ReadOnly));
+    QVERIFY(settings.readAll().contains("--status-line"));
+    settings.close();
     part<QPushButton>(dialog, "removeHooks")->click();
     QTRY_COMPARE(textOf(dialog, 0, 2), u"not installed"_s);
+    QVERIFY(settings.open(QIODevice::ReadOnly));
+    QVERIFY(!settings.readAll().contains("highraven"));
 }
 
 void AgentsDialogTest::asksOnlyOnce()

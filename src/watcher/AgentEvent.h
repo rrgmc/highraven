@@ -93,6 +93,9 @@ struct AgentEvent {
     // The same for an approval and for the end of the call that it was about, where the agent can
     // run several at once.
     QString callId;
+    // The agent says over and over whether an approval of the session is open, and this is that:
+    // an InputRequired, or a ToolEnd when none is. It is news only when it has changed.
+    bool isApprovalState = false;
     QString subagentTranscript; // SubagentEnd: the subagent's own
     QString model;              // as the hook says, when it does
     qint64 window = 0;

@@ -1,5 +1,7 @@
 #pragma once
 
+#include "watcher/AgentFile.h"
+
 #include <QByteArray>
 #include <QJsonObject>
 #include <QList>
@@ -55,11 +57,7 @@ public:
     // `configFolder` is the one that holds the file: ~/.claude, or another account's.
     AgentHooks(const HooksFormat &format, const QString &configFolder, const Setup &setup);
 
-    struct Result {
-        bool changed = false;
-        QString error;  // why nothing was done; empty when all is well
-        QString backup; // a copy of the file as it was, when there was one and it has changed
-    };
+    using Result = FileChange;
     // Puts the hook in for every event that we use. Running it again changes nothing.
     Result install();
     // Takes all of ours out, and what is empty without them.

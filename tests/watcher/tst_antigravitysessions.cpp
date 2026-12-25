@@ -82,6 +82,11 @@ private slots:
     void aWholeTurn();
     void shortToolsHaveNoStart();
     void aToolThatWaits();
+    void anApproval();
+    void noGuessWhereItIsSaid();
+    void aQuestionIsNoApproval();
+    void whatSaysNothingOfAnApproval();
+    void aDeclinedApprovalThatWasSaid();
     void aToolBesideASubagents();
     void aQuestion();
     void aPlanToReview();
@@ -110,6 +115,11 @@ private:
         // A second apart, as the collector would see them.
         m_queues->take(antigravityHook(number, QString::fromLatin1(name), input, u"s1"_s,
                                        kMorning.addSecs(number)));
+    }
+    // What the status line hands over.
+    void line(int number, bool waits)
+    {
+        take(number, "StatusLine", {{"toolConfirmationPending"_L1, waits}});
     }
     void transcript(const QByteArray &text)
     {
@@ -238,6 +248,108 @@ void AntigravitySessionsTest::aToolThatWaits()
     QCOMPARE(timeline.session().state, SessionState::NeedsInput);
     QVERIFY(timeline.session().mayNeedInput());
     QCOMPARE(timeline.session().needs->tool, u"run_command"_s);
+}
+
+// The status line of the command line says when it opens and when I gave it.
+void AntigravitySessionsTest::anApproval()
+{
+    m_options.startHold = 300ms; // the line comes within that
+    start();
+    QStringList handled;
+    m_queues->setHandled([&handled](const QString &id) { handled.append(id.right(1)); });
+    take(1, "PreInvocation", model(0, 1));
+    line(2, false);
+    take(3, "PreToolUse", command("make install"));
+    line(4, true);
+    line(5, true); // it says so over and over
+    QTRY_VERIFY(m_queues->isIdle());
+    QCOMPARE(sent(), u"turn.start input.required"_s);
+    QCOMPARE(state(), u"needs_input"_s);
+    const Session waiting = timeline().session();
+    QCOMPARE(waiting.needs->reason, u"approval"_s);
+    QCOMPARE(waiting.needs->tool, u"run_command"_s);
+    QVERIFY(!waiting.mayNeedInput()); // no guess
+    line(6, false);
+    line(7, false);
+    QTRY_VERIFY(m_queues->isIdle());
+    QCOMPARE(sent(), u"turn.start input.required tool.end"_s);
+    QVERIFY(last().origin == EventOrigin::Protocol);
+    QCOMPARE(last().accountPlace, u"~/.gemini/config"_s);
+    QCOMPARE(state(), u"working"_s); // while the command runs
+    take(8, "PostToolUse", command("make install"));
+    QTRY_VERIFY(m_queues->isIdle());
+    QCOMPARE(state(), u"working"_s);
+    handled.sort();
+    QCOMPARE(handled.size(), 8);
+}
+
+void AntigravitySessionsTest::noGuessWhereItIsSaid()
+{
+    take(1, "PreInvocation", model(0, 1));
+    line(2, false);
+    take(3, "PreToolUse", command("make"));
+    QTRY_VERIFY(m_queues->isIdle());
+    QCOMPARE(sent(), u"turn.start"_s);
+    QCOMPARE(cached()->openTurn->callStep, 2);        // for a turn that is broken off
+    take(4, "PreToolUse", in(command("make"), "a1")); // it says nothing of a subagent's
+    QTRY_COMPARE(sent(), u"turn.start tool.start"_s);
+    // The app goes on with the session, and it has no status line.
+    transcript(reply(3, "Done."));
+    take(5, "Stop", stop());
+    line(6, false);
+    take(20, "PreInvocation", model(0, 5, "Go on"));
+    take(21, "PreToolUse", command("make"));
+    QTRY_COMPARE(sent(), u"turn.start tool.start turn.end turn.start tool.start"_s);
+}
+
+void AntigravitySessionsTest::aQuestionIsNoApproval()
+{
+    take(1, "PreInvocation", model(0, 1));
+    take(2, "PreToolUse", question());
+    line(3, true);
+    line(4, false);
+    QTRY_VERIFY(m_queues->isIdle());
+    QCOMPARE(sent(), u"turn.start input.required"_s);
+    QCOMPARE(asksMe(), u"Red or blue?"_s);
+}
+
+void AntigravitySessionsTest::whatSaysNothingOfAnApproval()
+{
+    line(1, true); // of a session that is not known
+    QVERIFY(m_queues->isIdle());
+    QVERIFY(!cached());
+    take(2, "PreInvocation", model(0, 1));
+    take(4, "PreToolUse", command("ls"));
+    take(5, "PostToolUse", command("ls"));
+    line(3, true); // from before the tool ended
+    QTRY_VERIFY(m_queues->isIdle());
+    QCOMPARE(sent(), u"turn.start"_s);
+    take(6, "PreToolUse", command("make"));
+    line(7, true);
+    line(6, false); // overtaken
+    QTRY_VERIFY(m_queues->isIdle());
+    QCOMPARE(state(), u"needs_input"_s);
+    transcript(reply(3, "Done."));
+    take(8, "Stop", stop());
+    line(9, false);
+    QTRY_VERIFY(m_queues->isIdle());
+    QCOMPARE(state(), u"finished"_s);
+}
+
+// The turn ends without a word, so its last step still counts once the line has said so.
+void AntigravitySessionsTest::aDeclinedApprovalThatWasSaid()
+{
+    watch();
+    take(1, "PreInvocation", model(0, 1));
+    take(2, "PreToolUse", command("make install", 2));
+    line(3, true);
+    line(4, false);
+    QTRY_COMPARE(state(), u"working"_s);
+    transcript(step(1, "PLANNER_RESPONSE", "DONE") + step(2, "GENERIC", "ERROR"));
+    QTRY_COMPARE(state(), u"finished"_s);
+    line(5, true);
+    line(6, false);
+    QTRY_VERIFY(m_queues->isIdle());
 }
 
 void AntigravitySessionsTest::aToolBesideASubagents()

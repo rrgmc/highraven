@@ -361,8 +361,7 @@ void SessionListPanel::fillMenu(QMenu *menu, const QModelIndex &index)
                 tr("Details..."), this, [this, id = session.id] { services().windows.open(id); });
             menu->setDefaultAction(details);
             SessionCommands::addOpen(menu, collector(), session);
-            SessionCommands::addPulls(menu, session);
-            SessionCommands::addRepositories(menu, session);
+            SessionCommands::addLinks(menu, session);
             menu->addSeparator();
         }
         SessionCommands::addCategory(menu, collector(), sessions);
