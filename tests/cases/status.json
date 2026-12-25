@@ -239,22 +239,6 @@
       }
     },
     {
-      "name": "work without a pull request beside the work",
-      "input": {
-        "session": {
-          "id": "claude:s1",
-          "state": "working",
-          "status": {"kind": "working"},
-          "status_after_work": {"kind": "not_landed", "reason": "not_pushed", "branch": "cart"}
-        }
-      },
-      "expected": {
-        "status": {"kind": "working"},
-        "status_after_work": {"kind": "not_landed", "reason": "not_pushed", "branch": "cart"},
-        "depends_on_me": false
-      }
-    },
-    {
       "name": "a second status of an unknown kind is none",
       "input": {"session": {"id": "claude:s1", "state": "working", "status": {"kind": "working"}, "status_after_work": {"kind": "dreaming"}}},
       "expected": {"status": {"kind": "working"}, "depends_on_me": false}

@@ -189,9 +189,8 @@ extension SessionStatus {
         guard let text = troubleText else { return nil }
         if first.kind == .needsYou || first.kind == .setAside { return "\(text) The session waits for you first." }
         // It asks for nothing, so no more is said of it.
-        if kind == .yourTurn { return text }
-        let rest = kind == .notLanded ? "30 minutes" : "a minute"
-        return "\(text) If it is still there \(rest) after the session stops, it becomes the session’s status."
+        return kind == .yourTurn
+            ? text : "\(text) If it is still there a minute after the session stops, it becomes the session’s status."
     }
 }
 
