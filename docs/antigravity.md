@@ -58,6 +58,8 @@ So the hook needs no answer for this agent. **Older versions could not be tried.
 | A plan to review | `PreToolUse` for `write_file` with `ArtifactMetadata.RequestFeedback` true, then an ordinary `Stop` |
 | Turn done | `Stop`, `NO_TOOL_CALL`, `fullyIdle` true |
 | Turn done, work goes on | `Stop` with `fullyIdle` false; when the work ends, `PreInvocation` with 0 and a second `Stop` |
+| A timer (app) | its turn ends with `fullyIdle` false; when it runs out, `PreInvocation` with 0, as for any work that ends |
+| A prompt into a turn that runs, or beside work in the background (app) | no hook of its own: the next `PreInvocation` |
 | A server left running | `Stop` with `fullyIdle` true; its `PostToolUse` when it ends, after the turn |
 | **Turn canceled** | **nothing**, also while a command runs (app: a `PostToolUse` with the error `context canceled`) |
 | **App closed, or agent killed** | **nothing** |
@@ -65,6 +67,8 @@ So the hook needs no answer for this agent. **Older versions could not be tried.
 | Subagent | a `conversationId` of its own, with its own `SessionStart` and `Stop`; `rootConversationId` is the parent's |
 
 - **`PreInvocation` with 0 is not always a prompt:** finished background work wakes the agent the same way, with the old `lastUserInput`.
+- **A prompt of mine is not always a `PreInvocation` with 0 and new words.** In a session of the app 2.43.1 on macOS, on 2026-12-25, three of ten prompts were not told so. Two were typed into a turn that ran, and one beside a command in the background. Their words came in `lastUserInput` with 0 only when work woke the agent, 4 to 9 minutes later. Which number and which words the call right after them had was not recorded. So [the transcript](#the-transcript) decides.
+- **There is a hook `UserPromptSubmit`,** but only for a plugin in the format Agent Plugins 1.1.0, and only the app is said to take those ([documentation](https://antigravity.google/docs/build-plugins)). Not tried.
 - **The parent can wake before the subagent's `Stop`:** the subagent reports to it with a tool, `send_message`, and then ends its own turn.
 - **`continuationActive` is not background work.** It says that an earlier `Stop` hook made the agent go on (changelog).
 
@@ -82,8 +86,8 @@ A skill is `skills/<name>/SKILL.md` in a config folder, with a `name` and a `des
 Tried on 2026-12-25 with `agy -p` 1.6.4 on macOS, with a skill in the project's own `.agents/skills`:
 
 - **A typed skill is a prompt as any other:** `PreInvocation` with 0 has `/highraven-summary` in `lastUserInput`, as I typed it. No tool ran to read the skill. The reply was the report and nothing else.
-- **The same words can be no new prompt:** when work in the background wakes the agent, `lastUserInput` is [still the last one](#what-happens-and-what-the-hooks-say). So a skill that ran beside such work gives no second report. If I type the same command again while that work still runs, it counts as such a wake, and sends none. The transcript would tell them apart, with a step `USER_INPUT` for what I typed, but it is not read for that.
-- **It has a tool `schedule`,** for timers and repeated runs in a session (changelog). We do not use it: what the hooks say of such a run was not seen.
+- **The same words can be no new prompt:** when work in the background wakes the agent, `lastUserInput` is [still the last one](#what-happens-and-what-the-hooks-say). So a skill that ran beside such work gives no second report. If I type the same command again while that work still runs, [the transcript](#the-transcript) tells it from such a wake.
+- **It has a tool `schedule`,** for timers and repeated runs in a session (changelog). We do not use it for our skills. [What the hooks say of a timer](#what-happens-and-what-the-hooks-say) was seen, of a repeated run not.
 - Not seen: the app, the terminal UI, Windows, and whether a running agent finds a new skill.
 
 ## Instructions
@@ -106,6 +110,7 @@ It reads `AGENTS.md`, `GEMINI.md` and `.agents/rules/*.md` in the workspace fold
 - A canceled reply has the status `CANCELED`, and so has the step of a command that was running. This is the only trace of a canceled turn outside the app's own database.
 - A denied call has the status `ERROR` and says that the user denied it. A tool that failed has that status too, but then the turn goes on.
 - Each reply has `model`, `input_tokens`, `cache_read_tokens` and `output_tokens`. `input_tokens` leaves out the cache. There is no window size.
+- **What I typed** is a step of the type `USER_INPUT` with the source `USER_EXPLICIT`, in `content` between `<USER_REQUEST>` and `</USER_REQUEST>`, with the time and more behind it. All 40 prompts on one Mac had that form, of the app and of `agy`. What the agent hears of its own work, its timers and its subagents is a `SYSTEM_MESSAGE`.
 - The last reply is there too, in `content`. The `Stop` hook does not carry it.
 
 ## The plan's limits
@@ -142,6 +147,13 @@ title:"Fix it"  archived:true  archival_status_timestamp:{seconds:1798214652  na
 - A conversation that was never archived has no `archived`, and may have no such file.
 - `antigravity-cli` has the same folder with the same kind of file, but none that was archived was seen. `antigravity-ide` had no such folder.
 - Not seen: what is written when an archive is taken back, what a new prompt in an archived conversation does to it, whether archiving stops a turn that runs, and Windows.
+
+### The title
+
+The same file has the title that the app shows, `title:"…"`, which it makes from the conversation. The watcher reads it when the model is called and at a turn's end, and sends a new one as a [custom title](protocol.md#the-event), which wins over the first prompt.
+
+- The command line wrote one too, in both of its two files that were there.
+- Not seen: how long after the first prompt it comes, whether a new name that I give the conversation goes there, and how a letter outside ASCII is written. The escapes of protobuf's text format are read.
 
 ### The status line
 
