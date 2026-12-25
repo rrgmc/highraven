@@ -1,3 +1,1 @@
-- windows: `SessionLayoutDialog`, `SessionLayoutsDialog`, `FilterForm` and `PanelSettingsDialog` were not compiled with MSVC, and `task clang-check` did not run. `tst_sessionlayoutsdialog` checks that the dialog of one layout fits 1000 by 600, which depends on the font and the style.
-- linux: not built. Look at the same test, for the same reason.
 - manual: the toolbar of **Session Layouts** and the dialog of one layout on Windows and on a small screen, with the keyboard alone and with a screen reader. **Edit Panel…**, tab **View**, on a screen too low for the preview.

@@ -16,11 +16,11 @@ namespace highraven
 
 // A look with a name, which session lists choose.
 struct SessionLayout {
-    QString id;
+    QString id = {};
     QString name;
-    SessionLook look;
-    bool isBuiltIn = false; // cannot be changed, renamed or deleted
-    QJsonObject stored;     // as it was read, with what a newer version put there
+    SessionLook look = {};
+    bool isBuiltIn = false;  // cannot be changed, renamed or deleted
+    QJsonObject stored = {}; // as it was read, with what a newer version put there
 
     // Its choices as they are saved. Two layouts that have the same ones look the same, also in a
     // newer version.

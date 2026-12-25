@@ -1,5 +1,3 @@
-- linux: `tests/cases/session.json` has new cases with `failure`. `tst_protocolcases` runs them, and passed on macOS.
-- windows: the same new cases, in `tst_protocolcases`.
 - manual: a session that really reached a limit, on a real phone and an iPad: its row, its details, and the change from "resets at" to "over since" while the app is open.
 - manual: TalkBack and VoiceOver on such a row and its details. Only the texts were checked.
 - manual: how the red line and its icon look on Android, in light and dark. No Android device or emulator was used.

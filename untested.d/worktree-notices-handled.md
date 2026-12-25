@@ -1,5 +1,3 @@
-- windows: the `Dismissed` handler in `Notifier_windows.cpp` was never compiled there.
-- linux: `Notifier_linux.cpp` tells of `NotificationClosed` with the reason 2, which was never compiled there.
 - sanitizers: `Notifier::dismissed()` is called from the system's own threads, and `NoticePresenter` hands it on; look at `tst_shownnotices` and `tst_noticeclaims`.
 - manual: close a notification on Windows, macOS and a Linux desktop: it goes away on another computer and on a phone within seconds. One whose banner ends by itself stays there. On macOS also one in the Notification Center, and Clear All.
 - manual: wipe a notification away on a phone with Android, with the app closed and the background service off: it goes away on the computer. The same on an iPhone or iPad, also with Clear All.

@@ -17,11 +17,11 @@ struct UsageLimit {
     static constexpr int kMostMinutes = 366 * 24 * 60;
     static constexpr int kMostText = 64;
 
-    int minutes = 0;         // how long it lasts; 0 when that is not known, and then it has a name
-    QString name;            // the agent's own, only without `minutes`
-    QString scope;           // the model or models that it is for; empty for everything
-    std::optional<int> used; // percent, 0 to 100; nothing when it could not be read
-    Time resetsAt{};         // when it starts again, when that is known
+    int minutes = 0;    // how long it lasts; 0 when that is not known, and then it has a name
+    QString name = {};  // the agent's own, only without `minutes`
+    QString scope = {}; // the model or models that it is for; empty for everything
+    std::optional<int> used = {}; // percent, 0 to 100; nothing when it could not be read
+    Time resetsAt{};              // when it starts again, when that is known
 
     // What there is to show of it at a moment. After it started again, what was used belongs to the
     // time before, and nobody knows what is used now.

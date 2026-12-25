@@ -400,8 +400,8 @@ private slots:
         live->data().layouts().change(set);
         const auto named = live->make("sessions", {{"layout", mine}});
         const auto other = live->make("sessions", {{"layout", "full"}});
-        const auto modelOf = [](const PanelWidget &one) {
-            return one.findChild<SessionListModel *>();
+        const auto modelOf = [](const PanelWidget &sessionPanel) {
+            return sessionPanel.findChild<SessionListModel *>();
         };
         const auto change = [&](QDialogButtonBox::StandardButton answer) {
             QMenu menu;

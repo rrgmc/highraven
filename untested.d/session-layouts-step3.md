@@ -1,2 +1,1 @@
-- windows: `tst_sessionlayoutsdialog`, `tst_panelsettings`, `tst_mainwindow` and `tst_listlayouts`, and the new sources in `src/ui/sessions`, were never compiled with MSVC. `task clang-check` did not run.
 - manual: on macOS, the menu item of **Session Layouts** and the keyboard: Tab through the window with full keyboard access on.

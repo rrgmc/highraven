@@ -1334,7 +1334,8 @@ private slots:
         change(&SessionLook::workingTime);
         change(&SessionLook::lastActivity);
         change(&SessionLook::spacing, SessionLook::Spacing::Medium);
-        for (const SessionLayout &layout : SessionLayoutSet().layouts())
+        const SessionLayoutSet builtIn;
+        for (const SessionLayout &layout : builtIn.layouts())
             looks.push_back(layout.look);
         looks.push_back({.repositories = SessionLook::Repositories::AtMost, .mostRepositories = 1});
         change(&SessionLook::highlightsLatest);

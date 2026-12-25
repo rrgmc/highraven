@@ -91,7 +91,8 @@ Time UsageWatch::dueAt(const Account &account, Time now) const
         return now;
     const std::chrono::milliseconds interval = m_config.usage.interval;
     if (account.failures > 0) {
-        const auto pause = interval * (qint64(1) << std::min(account.failures, 10));
+        const std::chrono::milliseconds pause =
+            interval * (qint64(1) << std::min(account.failures, 10));
         return account.asked + std::max(interval, std::min(pause, m_options.longest));
     }
     Time due = account.asked + interval;

@@ -1,2 +1,1 @@
-- windows: `ChromeFolders.cpp` and the changed source lists in `src/web/CMakeLists.txt` were never built there. `tst_sessionpages` shows it.
 - manual: with the signed macOS app, open a session's page in the built-in browser: macOS must not say "Data Access Blocked". Only the test build was tried, which looks whether the page gets Chrome's module.

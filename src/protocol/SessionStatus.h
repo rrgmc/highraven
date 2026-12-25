@@ -48,8 +48,8 @@ struct SessionStatus {
 
     Kind kind = Kind::Unknown;
     Reason reason = Reason::None;
-    QString pull;   // the address of the pull request that the reason is about
-    QString branch; // for NoPull and NotPushed
+    QString pull = {};   // the address of the pull request that the reason is about
+    QString branch = {}; // for NoPull and NotPushed
 
     QJsonObject toJson() const;
     static SessionStatus fromJson(const QJsonObject &json);

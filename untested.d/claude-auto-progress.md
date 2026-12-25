@@ -1,4 +1,3 @@
-- windows: `claude.cmd` with the longer instruction for the progress. `tst_summaries` has `throughAScript` for the summary only, and `howFarItIs` checks that the text has no `%` and no `!`.
-- windows: the page **Summaries** of the collector's settings, which has two more rows.
 - sanitizers: `tst_summaries`, for the timer and the queue that both kinds share.
 - manual: automatic progress reports over a day of real sessions: whether the figures are of use, and how much of the allowance they take.
+- manual: on Windows, how the page **Summaries** of the collector's settings looks with its two more rows.

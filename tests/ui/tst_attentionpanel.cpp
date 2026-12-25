@@ -11,6 +11,7 @@
 #include "ui/style/IconLibrary.h"
 
 #include <QComboBox>
+#include <QDebug>
 #include <QDialogButtonBox>
 #include <QJsonArray>
 #include <QLabel>
@@ -290,11 +291,11 @@ private slots:
             QTRY_VERIFY(session(*two).attention && session(*two).attention->level == level.id);
             QVERIFY2(iconWith(arranged("Second", 700), level.name), qPrintable(level.id));
         }
-        for (const AttentionChoice &one : choices.switches) {
-            QVERIFY2(iconlibrary::find(one.icon), qPrintable(one.id));
-            named(*menuOf({"Second"}), "switch-" + one.id)->trigger();
-            QTRY_VERIFY(session(*two).switches.contains(one.id));
-            QVERIFY2(iconWith(arranged("Second", 700), one.name), qPrintable(one.id));
+        for (const AttentionChoice &toggle : choices.switches) {
+            QVERIFY2(iconlibrary::find(toggle.icon), qPrintable(toggle.id));
+            named(*menuOf({"Second"}), "switch-" + toggle.id)->trigger();
+            QTRY_VERIFY(session(*two).switches.contains(toggle.id));
+            QVERIFY2(iconWith(arranged("Second", 700), toggle.name), qPrintable(toggle.id));
         }
         // The groups are in the order of the list. "First" keeps the default level.
         named(*menuOf({"Second"}), "level-" + choices.levels.first().id)->trigger();
@@ -453,6 +454,8 @@ private:
     // The menu of these sessions, which are selected.
     std::unique_ptr<QMenu> menuOf(const QStringList &titles) const
     {
+        if (!isListCurrent())
+            qWarning() << "The list does not follow";
         list()->setCurrentIndex(indexOf(list(), titles.first()));
         for (const QString &title : titles)
             list()->selectionModel()->select(indexOf(list(), title), QItemSelectionModel::Select);
@@ -479,13 +482,14 @@ private:
     }
     RowDrawing arranged(const QString &title, int width) const
     {
+        if (!isListCurrent())
+            qWarning() << "The list does not follow";
         const auto *delegate = qobject_cast<RowDelegate *>(list()->itemDelegate());
         return delegate->arrange(indexOf(list(), title), width, width, delegate->styleOf(*list()));
     }
     RowDrawing drawn(const Session &changed, int width) const
     {
         live->data().put(changed);
-        QCoreApplication::processEvents();
         return arranged(changed.title, width);
     }
     static std::optional<RowPart> iconWith(const RowDrawing &drawing, const QString &toolTip)

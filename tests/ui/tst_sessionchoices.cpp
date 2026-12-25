@@ -179,11 +179,11 @@ private slots:
 
             // A problem that is not shown is said.
             look({.repositories = Repositories::AtMost, .mostRepositories = 1});
-            const std::vector<RowPart> one = parts(width);
-            QCOMPARE(namesOf(one), QStringList{"r3"});
+            const std::vector<RowPart> alone = parts(width);
+            QCOMPARE(namesOf(alone), QStringList{"r3"});
             const auto more = std::ranges::find_if(
-                one, [](const RowPart &part) { return part.text.startsWith("+8"); });
-            QVERIFY(more != one.end());
+                alone, [](const RowPart &part) { return part.text.startsWith("+8"); });
+            QVERIFY(more != alone.end());
             QCOMPARE(more->colour, rowcolours::bad);
             if (width == kWide)
                 QCOMPARE(more->text, "+8 more, 2 with a problem");
@@ -320,26 +320,26 @@ private slots:
         for (const int width : {kWide, 590}) {
             look({});
             QCOMPARE(pillsOf(parts(width)), all);
-            for (const One &one :
+            for (const One &each :
                  {One{&SessionLook::project, "Project"}, One{&SessionLook::account, "Account"},
                   One{&SessionLook::agent, "Agent"}, One{&SessionLook::machine, "Machine"}}) {
                 SessionLook choice;
-                choice.*one.field = Field::Hidden;
+                choice.*each.field = Field::Hidden;
                 look(choice);
                 QStringList others = all;
-                others.removeOne(one.name);
+                others.removeOne(each.name);
                 QCOMPARE(pillsOf(parts(width)), others);
                 // Its tooltip still says it.
-                choice.*one.field = Field::Icon;
+                choice.*each.field = Field::Icon;
                 look(choice);
-                others << one.name + "*";
+                others << each.name + "*";
                 others.sort();
                 QCOMPARE(pillsOf(parts(width)), others);
-                choice.*one.field = Field::WhenDifferent;
+                choice.*each.field = Field::WhenDifferent;
                 look(choice);
                 // Only the third one is of another project.
-                others.removeOne(one.name + "*");
-                QCOMPARE(pillsOf(parts(width)), one.name == "Project" ? all : others);
+                others.removeOne(each.name + "*");
+                QCOMPARE(pillsOf(parts(width)), each.name == "Project" ? all : others);
             }
         }
     }
@@ -582,7 +582,8 @@ private slots:
         std::vector<SessionLook> looks{least};
         least.state = least.status = SessionLook::Mark::Hidden;
         looks.push_back(least);
-        for (const SessionLayout &layout : SessionLayoutSet().layouts())
+        const SessionLayoutSet builtIn;
+        for (const SessionLayout &layout : builtIn.layouts())
             looks.push_back(layout.look);
 
         Session asks = withRepositories({{.mergeable = "conflicting"}});
@@ -600,8 +601,8 @@ private slots:
         fails.failure.emplace().reason = "sign_in";
         const QString why = SessionParts::failureLine(fails, live->now());
         QVERIFY(!why.isEmpty());
-        for (const SessionLook &one : looks) {
-            look(one);
+        for (const SessionLook &asked : looks) {
+            look(asked);
             for (const int width : {kWide, kNarrow}) {
                 put(asks);
                 const QModelIndex index = indexOf(list(), "Second");
