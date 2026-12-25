@@ -8,6 +8,7 @@ highraven_add_library(highraven_ui
     CollectorCommands.cpp CollectorCommands.h
     DockCounts.cpp DockCounts.h
     ForgeBanner.cpp ForgeBanner.h
+    HiddenBanner.cpp HiddenBanner.h
     MainWindow.cpp MainWindow.h
     NotificationsButton.cpp NotificationsButton.h
     OfferBanner.cpp OfferBanner.h

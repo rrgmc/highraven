@@ -42,6 +42,7 @@ Every hook gets JSON on stdin with `session_id`, `transcript_path`, `cwd`, `hook
 { "type": "command", "command": "<absolute path>/highraven-hook", "args": ["--agent", "claude"], "async": true }
 ```
 
+- **No hook tells of an archive.** Archiving a session in the Desktop app gives a `SessionEnd` when the session still runs, as [seen on Windows](#how-hooks-are-killed), and nothing says that it was archived.
 - `SessionEnd` gets `--spool-first` as well, for its [short time](#how-hooks-are-killed).
 - **`async` keeps the session from waiting** for the hook. It cannot return decisions, which are never needed here.
 - **Exec form** (`command` with `args`, an absolute path) starts the program with no shell, the same on every system. A hook written as one string runs in Git Bash if it is there, else PowerShell, and a shell profile that prints something breaks it.

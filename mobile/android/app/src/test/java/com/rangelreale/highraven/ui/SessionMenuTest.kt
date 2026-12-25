@@ -155,13 +155,13 @@ class SessionMenuTest {
         obey()
         show()
         press("Speed up the tests")
-        inMenu("Archive").performClick()
-        text("Archived: Speed up the tests").assertIsDisplayed()
+        inMenu("Hide").performClick()
+        text("Hidden: Speed up the tests").assertIsDisplayed()
         assertEquals(listOf<Pair<String, SessionChange>>("claude:2" to archive), asked)
         text("1/2 Share the database").assertDoesNotExist()
         compose.onNodeWithText("Undo").performClick()
         text("1/2 Share the database").assertIsDisplayed()
-        text("Unarchived: Speed up the tests").assertIsDisplayed()
+        text("No longer hidden: Speed up the tests").assertIsDisplayed()
         assertEquals("claude:2" to SessionChange.Archive(false), asked.last())
     }
 
@@ -185,7 +185,7 @@ class SessionMenuTest {
     fun onlyWhatNeedsMeCanBeSetAside() {
         show()
         press("Speed up the tests")
-        inMenu("Archive").assertIsDisplayed()
+        inMenu("Hide").assertIsDisplayed()
         inMenu("Set aside").assertDoesNotExist()
     }
 
@@ -201,7 +201,7 @@ class SessionMenuTest {
     fun theMenuLeadsToTheCategory() {
         show()
         press("Add a search field")
-        inMenu("Archive").assertIsDisplayed()
+        inMenu("Hide").assertIsDisplayed()
         inMenu("Category…").performClick()
         text("For this session alone").assertIsDisplayed()
     }
@@ -215,7 +215,7 @@ class SessionMenuTest {
         val first = ViewList.byProjectView("By project")
         show(view = first.copy(settings = SessionListSettings(archived = true).toJson()))
         press("Write the install steps")
-        inMenu("Unarchive").assertIsDisplayed()
+        inMenu("Unhide").assertIsDisplayed()
     }
 
     @Test
@@ -223,9 +223,9 @@ class SessionMenuTest {
         show()
         val row = compose.onNode(hasText("Speed up the tests", substring = true) and hasClickAction())
         val actions = row.fetchSemanticsNode().config.getOrNull(SemanticsActions.CustomActions).orEmpty()
-        assertEquals(listOf("Archive or set the category…"), actions.map { it.label })
+        assertEquals(listOf("Hide or set the category…"), actions.map { it.label })
         compose.runOnUiThread { assertTrue(actions.single().action()) }
-        inMenu("Archive").assertIsDisplayed()
+        inMenu("Hide").assertIsDisplayed()
     }
 
     /** The row stays as it is until the collector has said so. */
@@ -235,14 +235,14 @@ class SessionMenuTest {
         answer { _, _ -> answers.await() }
         show()
         press("Speed up the tests")
-        inMenu("Archive").performClick()
-        text("Archiving…").assertIsDisplayed()
+        inMenu("Hide").performClick()
+        text("Hiding…").assertIsDisplayed()
         text("1/2 Share the database").assertIsDisplayed()
         press("Speed up the tests")
         inMenu("It leaves the views").assertIsNotEnabled()
         answers.complete(ChangeAnswer.Refused)
         text("Home did not take the change.").assertIsDisplayed()
-        text("Archiving…").assertDoesNotExist()
+        text("Hiding…").assertDoesNotExist()
         inMenu("It leaves the views").assertHasClickAction()
     }
 
@@ -272,7 +272,7 @@ class SessionMenuTest {
         press("Speed up the tests")
         board.state.value = board.state.value.copy(link = Link.Trying(SampleBoard.now, Trouble.NoAnswer))
         text("Nothing can be changed while Home is not connected.").assertIsDisplayed()
-        inMenu("Archive").assertIsNotEnabled()
+        inMenu("Hide").assertIsNotEnabled()
         inMenu("Category…").assertIsNotEnabled()
     }
 
@@ -283,13 +283,13 @@ class SessionMenuTest {
         change { all -> all.filter { it.id != archived.id } }
         answer { _, _ -> ChangeAnswer.Unknown }
         show(details = archived)
-        text("This session is archived.").assertIsDisplayed()
-        compose.onNodeWithText("Unarchive").performClick()
+        text("This session is hidden.").assertIsDisplayed()
+        compose.onNodeWithText("Unhide").performClick()
         assertEquals(listOf<Pair<String, SessionChange>>("claude:2" to SessionChange.Archive(false)), asked)
         // In the test no board comes to show it, so the refusal ends it.
         text("Home does not know this session any more.").assertIsDisplayed()
-        compose.onNodeWithContentDescription("Unarchive or set the category…").performClick()
-        inMenu("Unarchive").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Unhide or set the category…").performClick()
+        inMenu("Unhide").assertIsDisplayed()
     }
 
     private val held = sampleAttention.levels[2]
@@ -452,7 +452,7 @@ class SessionMenuTest {
     fun anOlderCollectorOffersNoneOfIt() {
         show()
         press("Speed up the tests")
-        inMenu("Archive").assertIsDisplayed()
+        inMenu("Hide").assertIsDisplayed()
         inMenu("Attention…").assertDoesNotExist()
         inMenu("Ongoing").assertDoesNotExist()
         text("Marked").assertDoesNotExist()
@@ -491,7 +491,7 @@ class SessionMenuTest {
     @Config(fontScale = 2f)
     fun everyChoiceCanBeReachedWithLargeText() {
         show(details = board.state.value.data.sessions.first().copy(title = "A very long title that goes on, ".repeat(8)))
-        compose.onNodeWithContentDescription("Archive or set the category…").performClick()
+        compose.onNodeWithContentDescription("Hide or set the category…").performClick()
         inMenu("Category…").performScrollTo().performClick()
         inMenu("The project's default").performScrollTo().assertIsDisplayed()
     }

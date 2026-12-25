@@ -42,6 +42,10 @@ struct FilterSettings {
     QJsonObject toJson() const;
 };
 
+// The group of the archived sessions among those by status, whose name is "Hidden". The collector
+// has no such status: an archived session keeps the one it has.
+inline const QString kHiddenStatus = QStringLiteral("hidden");
+
 // Finish: what may end soonest, by Session::timeLeft(), and then those that it cannot tell of.
 enum class SessionOrder { Status, Finish, LastActivity, Start, Title };
 inline constexpr SessionOrder kSessionOrders[] = {SessionOrder::Status, SessionOrder::Finish,
@@ -89,7 +93,7 @@ struct SessionListSettings {
     bool detailsBeside = false; // a click on a session shows its details at the right of the list
     int detailsShare = 50;      // how much of the width they have there, in percent
     bool archived = false;      // whether they show
-    // Then only they do, beside those in the states that the filter asks for. An older version
+    // Then only they do, beside those with the statuses that the filter asks for. An older version
     // shows them with the others: {"archived": true, "archived_only": true}.
     bool onlyArchived = false;
     QStringList collapsed; // the paths of groups; the newest last

@@ -52,7 +52,7 @@
     <string name="tag_stuck">Possibly stuck</string>
     <string name="tag_checks_failing">Checks failing</string>
     <string name="tag_stale">Stale</string>
-    <string name="tag_archived">Archived</string>
+    <string name="tag_archived">Hidden</string>
     <string name="step_out_of_date">%s (out of date?)</string>
     <string name="question_of_several">%1$s (1 of %2$d)</string>
     <string name="plan_to_approve">Plan to approve</string>
@@ -87,13 +87,13 @@
     <string name="branches_more_problems_spoken" tools:ignore="PluralsCandidate">and %1$d more, %2$d with a problem</string>
 
     <!-- What can be changed of a session -->
-    <string name="session_menu">Archive or set the category…</string>
-    <string name="session_menu_archived">Unarchive or set the category…</string>
-    <string name="archive">Archive</string>
-    <string name="archive_text">It leaves the views. Something new in the session brings it back.</string>
-    <string name="unarchive">Unarchive</string>
+    <string name="session_menu">Hide or set the category…</string>
+    <string name="session_menu_archived">Unhide or set the category…</string>
+    <string name="archive">Hide</string>
+    <string name="archive_text">It leaves the views until something new happens in it. Nothing changes in its agent\'s app.</string>
+    <string name="unarchive">Unhide</string>
     <string name="undo">Undo</string>
-    <string name="session_archived">This session is archived.</string>
+    <string name="session_archived">This session is hidden.</string>
     <string name="set_aside">Set aside</string>
     <string name="set_aside_text">For later: it no longer counts as one that needs you, until it asks something new.</string>
     <string name="take_back">Take back</string>
@@ -117,8 +117,8 @@
     <string name="category_scope">For this session alone. A project\'s default is chosen on a computer.</string>
     <string name="category_default">The project\'s default</string>
     <string name="category_default_is">%1$s: %2$s</string>
-    <string name="archiving">Archiving…</string>
-    <string name="unarchiving">Unarchiving…</string>
+    <string name="archiving">Hiding…</string>
+    <string name="unarchiving">Unhiding…</string>
     <string name="setting_aside">Setting aside…</string>
     <string name="taking_back">Taking back…</string>
     <string name="setting_category">Setting the category…</string>
@@ -126,8 +126,8 @@
     <string name="setting_note">Changing the note…</string>
     <string name="setting_switch">Marking the session…</string>
     <string name="clearing_switch">Removing the mark…</string>
-    <string name="archived_done">Archived: %s</string>
-    <string name="unarchived_done">Unarchived: %s</string>
+    <string name="archived_done">Hidden: %s</string>
+    <string name="unarchived_done">No longer hidden: %s</string>
     <string name="aside_done">Set aside: %s</string>
     <string name="taken_back_done">Taken back: %s</string>
     <string name="level_done">%1$s: %2$s</string>
@@ -177,7 +177,7 @@
     <string name="pause_not_kept">This could not be stored on this device. It lasts until the app ends.</string>
     <string name="view_not_kept">The change to your views could not be stored on this device. It lasts until the app ends.</string>
     <string name="view_change_filter">Change the filter…</string>
-    <string name="view_no_archived">The archived sessions are not loaded yet.</string>
+    <string name="view_no_archived">The hidden sessions are not loaded yet.</string>
     <plurals name="view_no_category">
         <item quantity="one">%1$s has no category “%2$s”.</item>
         <item quantity="other">%1$s has none of the categories “%2$s”.</item>
@@ -247,7 +247,7 @@
     <string name="form_order">Sort by</string>
     <string name="form_direction">Direction</string>
     <string name="form_needs_input_first">Needs input first</string>
-    <string name="form_archived">Archived</string>
+    <string name="form_archived">Hidden</string>
     <string name="form_choose">Choose another</string>
     <plurals name="form_shows">
         <item quantity="one">This shows %d session</item>

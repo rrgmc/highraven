@@ -198,7 +198,7 @@ void PairMachineDialog::showState(const PairingState &state)
                                    : tr("Allowed. Now it needs the same answer on that machine."))
                         : request.isViewer
                             ? tr("Refuse it when the numbers differ, or when nobody is at that "
-                                 "device. Once paired, it sees every session, can archive one and "
+                                 "device. Once paired, it sees every session, can hide one and "
                                  "set its category, and gets the tokens for GitHub and GitLab.")
                             : tr("Refuse it when the numbers differ, or when nobody is at that "
                                  "machine. Once paired, it sees every session and gets the tokens "

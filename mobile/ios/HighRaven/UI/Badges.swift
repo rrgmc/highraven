@@ -127,7 +127,7 @@ struct AttentionBadges: View {
             Badge("Checks failing", .bad)
         }
         if session.isStale { Badge("Stale", .neutral) }
-        if session.isArchived { Badge("Archived", .neutral) }
+        if session.isArchived { Badge(Texts.hidden, .neutral) }
     }
 }
 

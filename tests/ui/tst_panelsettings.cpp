@@ -242,9 +242,10 @@ private slots:
             QCOMPARE(scroll->verticalScrollBar()->maximum(), 0);
         }
         QVERIFY(!dialog.findChild<QWidget *>("ended")); // the filter says it
-        // Archived is among the states, and left out at first.
+        // Hidden is among the work statuses, and left out at first.
         ValueChip *archived = nullptr;
-        const auto states = dialog.findChild<QWidget *>("filterState")->findChildren<ValueChip *>();
+        const auto states =
+            dialog.findChild<QWidget *>("filterStatus")->findChildren<ValueChip *>();
         for (ValueChip *chip : states) {
             if (chip->value() == "archived")
                 archived = chip;
@@ -259,7 +260,7 @@ private slots:
         QVERIFY(!clear->isEnabled());
         archived->click();
         QVERIFY(dialog.settings().archived && dialog.settings().onlyArchived);
-        QVERIFY(dialog.settings().filter.isEmpty()); // it is none of the filter's own states
+        QVERIFY(dialog.settings().filter.isEmpty()); // it is none of the filter's own statuses
         clear->click();
         QVERIFY(!dialog.settings().archived);
         archived->click();

@@ -277,8 +277,8 @@ void CollectorPages::addLimits()
         &Rules::subagentQuiet);
     add(u"ciWait"_s, tr("Stop waiting for &checks after:"), never, &Rules::ciWait);
     add(u"stale"_s, tr("A &silent session is stale after:"), never, &Rules::stale);
-    add(u"archiveEnded"_s, tr("&Archive an ended session after:"), never, &Rules::archiveEnded);
-    add(u"archiveIdle"_s, tr("Archive any s&ilent session after:"), never, &Rules::archiveIdle);
+    add(u"archiveEnded"_s, tr("&Hide an ended session after:"), never, &Rules::archiveEnded);
+    add(u"archiveIdle"_s, tr("Hide any s&ilent session after:"), never, &Rules::archiveIdle);
     add(u"keepEvents"_s, tr("&Keep events for:"), tr("ever"), &Rules::keepEvents,
         tr("More than 30 days: a machine can still send what it kept for so long."));
     m_forms.append(page);

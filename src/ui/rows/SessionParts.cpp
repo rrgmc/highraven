@@ -679,7 +679,10 @@ std::vector<SessionParts::Tag> SessionParts::tagsOf(const Session &session)
         tags.push_back({tr("stale"), rowcolours::neutral,
                         tr("Nothing has come from it for so long that it may be gone."), false});
     if (session.archived)
-        tags.push_back({tr("archived"), rowcolours::neutral, {}, false});
+        tags.push_back({tr("hidden"), rowcolours::neutral,
+                        tr("Left out of the lists, by hand or as it was idle or over for long. "
+                           "Something new in the session brings it back."),
+                        false});
     return tags;
 }
 
