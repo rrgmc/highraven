@@ -1,14 +1,15 @@
 #pragma once
 
-#include "LivePanels.h"
+#include "InMemoryPanels.h"
+#include "support/Wait.h"
 #include "ui/panels/SessionListPanel.h"
 
 namespace highraven::testing
 {
 
-// A test of the session list, over the real collector with three sessions. Each topic has a file of
-// its own, so that changes to different ones do not meet in the same place.
-class SessionPanelFixture : public QObject
+// A test of the session list over an in-memory synchronous Board + CollectorData with three
+// sessions (no loopback HTTPS/TLS server, no QNetworkAccessManager thread, no SSE timers).
+class InMemorySessionPanelFixture : public QObject
 {
     Q_OBJECT
 
@@ -24,12 +25,11 @@ private slots:
     }
 
 protected:
-    // Over a collector whose config.json says that, in place of the one there is.
-    void setUp(const TestServer::Config &config)
+    void setUp(const InMemoryPanels::Config &config)
     {
         panel.reset();
         live.reset();
-        live = std::make_unique<LivePanels>(config);
+        live = std::make_unique<InMemoryPanels>(config);
         const Time now = live->now();
         one = std::make_unique<Script>("one");
         two = std::make_unique<Script>("two");
@@ -78,26 +78,13 @@ protected:
         const SessionPointer known = live->data().find(script.key());
         return known ? known->session : Session();
     }
-    // The list hears of a change a moment after session() has it. For what is read from its rows.
-    bool isListCurrent() const
-    {
-        const auto *model = qobject_cast<const SessionListModel *>(list()->model());
-        return waitUntil([this, model] {
-            for (int row = 0; row < model->rowCount(); ++row) {
-                const SessionPointer &shown = model->at(model->index(row, 0))->session;
-                if (shown && live->data().find(shown->session.id) != shown)
-                    return false;
-            }
-            return true;
-        });
-    }
     void click(const QString &text) const
     {
         QTest::mouseClick(list()->viewport(), Qt::LeftButton, Qt::NoModifier,
                           middleOf(list(), text));
     }
 
-    std::unique_ptr<LivePanels> live;
+    std::unique_ptr<InMemoryPanels> live;
     std::unique_ptr<Script> one;
     std::unique_ptr<Script> two;
     std::unique_ptr<Script> three;

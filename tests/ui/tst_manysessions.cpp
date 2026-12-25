@@ -1,13 +1,12 @@
 // Several hundred sessions in ten panels must stay quick. The times themselves are printed, to be
 // read in a quiet run of this test alone; timing assertions run only with HIGHRAVEN_CHECK_TIMINGS=1.
-#include "LivePanels.h"
+#include "InMemoryPanels.h"
 #include "samples/SampleSessions.h"
 
 #include <QElapsedTimer>
 #include <QJsonArray>
 #include <QPixmap>
 #include <QScrollBar>
-#include <QSignalSpy>
 
 using namespace highraven;
 using namespace highraven::testing;
@@ -135,7 +134,7 @@ private slots:
         const qint64 resize = time([&] {
             for (int i = 0; i < steps; ++i) {
                 panels.front()->resize(500 + i * 5, 900);
-                settle(true);
+                settle();
             }
         });
         qInfo("one step of resizing a panel: %.1f ms", double(resize) / steps);
@@ -156,18 +155,10 @@ private:
         does();
         return timer.elapsed();
     }
-    // Until the change has reached the panels and they are painted: the data tells of it from the
-    // event loop.
-    void settle(bool isResize = false)
-    {
-        if (!isResize) {
-            const QSignalSpy told(&live.data(), &CollectorData::sessionsChanged);
-            (void)waitUntil([&] { return !told.isEmpty(); }, std::chrono::seconds(5));
-        }
-        QCoreApplication::processEvents();
-    }
+    // Until the panels have processed and painted the change.
+    static void settle() { QCoreApplication::processEvents(); }
 
-    LivePanels live; // its collector is never asked
+    InMemoryPanels live; // its collector is never asked
     std::vector<std::unique_ptr<PanelWidget>> panels;
     QList<Session> sessions;
 };

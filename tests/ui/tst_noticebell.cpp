@@ -1,6 +1,7 @@
 // The bell in the line of a session that sent a notification: from the collector's notice to the
 // row, and until it was dismissed or its question answered.
-#include "SessionPanelFixture.h"
+#include "InMemorySessionPanelFixture.h"
+#include "support/VirtualTime.h"
 #include "ui/data/NoticeMarks.h"
 #include "ui/rows/RowDelegate.h"
 
@@ -14,9 +15,12 @@ using namespace highraven;
 using namespace highraven::testing;
 using namespace std::chrono_literals;
 
-class NoticeBellTest : public SessionPanelFixture
+class NoticeBellTest : public InMemorySessionPanelFixture
 {
     Q_OBJECT
+
+public:
+    static void initMain() { VirtualTime::installForGui(); }
 
 private slots:
     void untilTheAnswer()
@@ -24,7 +28,7 @@ private slots:
         start({{"group", QJsonArray()}});
         QVERIFY(!bellOf("First"));
         live->board().tick(); // it has asked for five minutes
-        QTRY_VERIFY(bellOf("First"));
+        QVERIFY(bellOf("First"));
         QVERIFY(!bellOf("Second"));
         const RowPart bell = *bellOf("First");
         QCOMPARE(bell.color, rowcolors::notified);
@@ -34,11 +38,11 @@ private slots:
         // It stays when all is loaded again.
         QSignalSpy reloaded(&live->data(), &CollectorData::reloaded);
         live->data().client().reconnect();
-        QTRY_VERIFY(!reloaded.isEmpty());
+        QVERIFY(!reloaded.isEmpty());
         QVERIFY(bellOf("First"));
 
         live->board().apply({one->turn(live->now())});
-        QTRY_VERIFY(!bellOf("First"));
+        QVERIFY(!bellOf("First"));
     }
 
     // Closed on any device, which tells the collector so.
@@ -46,16 +50,16 @@ private slots:
     {
         live->board().tick(); // before this program listens
         start({{"group", QJsonArray()}});
-        QTRY_VERIFY(bellOf("First"));
+        QVERIFY(bellOf("First"));
         const qint64 id = live->data().noticeOf(one->key())->id;
         live->data().client().send("POST", "/notices/handled", {{"notices", QJsonArray{id}}}, this,
                                    [](const auto &) {});
-        QTRY_VERIFY(!bellOf("First"));
+        QVERIFY(!bellOf("First"));
         QCOMPARE(session(*one).state, SessionState::NeedsInput); // which changes nothing else
         // Not when all is loaded again either.
         QSignalSpy reloaded(&live->data(), &CollectorData::reloaded);
         live->data().client().reconnect();
-        QTRY_VERIFY(!reloaded.isEmpty());
+        QVERIFY(!reloaded.isEmpty());
         QVERIFY(staysFalse([this] { return bellOf("First").has_value(); }, 200ms));
     }
 
@@ -65,7 +69,7 @@ private slots:
         start({{"group", QJsonArray()}});
         QCOMPARE(drawingOf("First").lasts, 0ms);
         live->board().tick();
-        QTRY_VERIFY(bellOf("First"));
+        QVERIFY(bellOf("First"));
         const auto lasts = drawingOf("First").lasts;
         QVERIFY(lasts > 0ms);
         QVERIFY(lasts <= NoticeMarks::kShown + 1min); // the collector's clock can be ahead

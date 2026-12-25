@@ -1,5 +1,5 @@
 // How the rows of the session list are drawn: their parts, their texts and their heights.
-#include "SessionPanelFixture.h"
+#include "InMemorySessionPanelFixture.h"
 #include "support/ShownText.h"
 #include "ui/data/Texts.h"
 #include "ui/rows/RowDelegate.h"
@@ -63,7 +63,7 @@ void sortFromLeft(std::vector<RowPart> &parts)
 
 } // namespace
 
-class SessionRowsTest : public SessionPanelFixture
+class SessionRowsTest : public InMemorySessionPanelFixture
 {
     Q_OBJECT
 
