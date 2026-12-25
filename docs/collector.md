@@ -199,7 +199,7 @@ One feed over all sessions, newest first: a session started, its state changed, 
 - It shows titles, projects, machines, states, summaries, and the question that a notice was about. Never prompts, replies or tool input.
 - It reaches as far back as the log, and says so where that cuts a session's start.
 
-A session's timeline is the same entries for that session alone.
+A session's timeline is the same entries for that session alone. An app can ask for [its details](protocol.md#the-details-of-a-timeline) too, which the feed never has: what the session asked, the steps it finished, its pull requests and tags, and its compactions.
 
 ## Working time
 

@@ -1,29 +1,35 @@
 #pragma once
 
-#include "ui/data/ActivityModel.h"
+#include "ui/data/TimelineModel.h"
 #include "ui/rows/RowDelegate.h"
 
 namespace highraven
 {
 
-// A line of one session's timeline: dots on a line that joins those of a day, what happened at
-// each, and how long a state lasted.
+// A line of a session's timeline: a day with the strip of how it was spent, a turn with what
+// happened in it, or one of its entries. The colors are explained above the newest day.
 class TimelineDelegate : public RowDelegate
 {
     Q_OBJECT
 
 public:
-    explicit TimelineDelegate(const ActivityModel &model, QObject *parent = nullptr);
+    TimelineDelegate(const TimelineModel &model, QObject *parent);
 
     RowDrawing arrange(const QModelIndex &index, int width, int viewWidth,
                        const RowStyle &style) const override;
     int heightOf(const QModelIndex &index, int viewWidth, const RowStyle &style) const override;
 
-private:
-    const ActivityRow *rowAt(int row) const; // null outside of the list
-    Time endOf(int row) const; // of the state that began there; not set while it lasts
+    static QColor colorOf(Spent spent);
 
-    const ActivityModel &m_model;
+private:
+    void arrangeDay(RowDrawing &drawing, const TimelineRow &row, int right,
+                    const RowStyle &style) const;
+    void arrangeTurn(RowDrawing &drawing, const TimelineRow &row, int right,
+                     const RowStyle &style) const;
+    void arrangeEntry(RowDrawing &drawing, const TimelineRow &row, int right,
+                      const RowStyle &style) const;
+
+    const TimelineModel &m_model;
 };
 
 } // namespace highraven

@@ -12,9 +12,12 @@ namespace
 {
 
 constexpr NameOf<ActivityKind> kKinds[] = {
-    {ActivityKind::Start, "start"_L1},   {ActivityKind::State, "state"_L1},
-    {ActivityKind::Stuck, "stuck"_L1},   {ActivityKind::Summary, "summary"_L1},
-    {ActivityKind::Notice, "notice"_L1}, {ActivityKind::End, "end"_L1},
+    {ActivityKind::Start, "start"_L1},     {ActivityKind::State, "state"_L1},
+    {ActivityKind::Stuck, "stuck"_L1},     {ActivityKind::Summary, "summary"_L1},
+    {ActivityKind::Notice, "notice"_L1},   {ActivityKind::End, "end"_L1},
+    {ActivityKind::Need, "need"_L1},       {ActivityKind::Steps, "steps"_L1},
+    {ActivityKind::Pull, "pull"_L1},       {ActivityKind::Tag, "tag"_L1},
+    {ActivityKind::Compact, "compact"_L1},
 };
 
 } // namespace
@@ -29,6 +32,26 @@ std::optional<ActivityKind> activityKindFromText(QStringView text)
     return valueOf(kKinds, text);
 }
 
+bool isDetail(ActivityKind kind)
+{
+    switch (kind) {
+    case ActivityKind::Need:
+    case ActivityKind::Steps:
+    case ActivityKind::Pull:
+    case ActivityKind::Tag:
+    case ActivityKind::Compact:
+        return true;
+    case ActivityKind::Start:
+    case ActivityKind::State:
+    case ActivityKind::Stuck:
+    case ActivityKind::Summary:
+    case ActivityKind::Notice:
+    case ActivityKind::End:
+        break;
+    }
+    return false;
+}
+
 QJsonObject Activity::toJson() const
 {
     QJsonObject json{{"cursor"_L1, cursor},
@@ -39,6 +62,7 @@ QJsonObject Activity::toJson() const
     put(json, "inferred"_L1, isInferred);
     if (from)
         json.insert("from"_L1, toText(*from));
+    put(json, "my_prompt"_L1, isMyPrompt);
     put(json, "summary"_L1, summary);
     put(json, "summary_source"_L1, toText(summarySource));
     put(json, "detail"_L1, detail);
@@ -46,6 +70,11 @@ QJsonObject Activity::toJson() const
     put(json, "reason"_L1, reason);
     if (failure)
         json.insert("failure"_L1, failure->toJson());
+    put(json, "tool"_L1, tool);
+    put(json, "steps"_L1, steps);
+    put(json, "pull"_L1, pull);
+    put(json, "repo"_L1, repo);
+    put(json, "tag"_L1, tag);
     if (status.kind != SessionStatus::Kind::Unknown)
         json.insert("status"_L1, status.toJson());
     put(json, "subagents"_L1, qint64(subagents));
@@ -69,6 +98,7 @@ Activity Activity::fromJson(const QJsonObject &json)
         sessionStateFromText(json.value("state"_L1).toString()).value_or(SessionState::Unknown);
     activity.isInferred = json.value("inferred"_L1).toBool();
     activity.from = sessionStateFromText(json.value("from"_L1).toString());
+    activity.isMyPrompt = json.value("my_prompt"_L1).toBool();
     activity.summary = json.value("summary"_L1).toString();
     activity.summarySource = summarySourceFromText(json.value("summary_source"_L1).toString());
     activity.detail = json.value("detail"_L1).toString();
@@ -76,6 +106,11 @@ Activity Activity::fromJson(const QJsonObject &json)
     activity.reason = json.value("reason"_L1).toString();
     if (json.value("failure"_L1).isObject())
         activity.failure = Failure::fromJson(json.value("failure"_L1).toObject());
+    activity.tool = json.value("tool"_L1).toString();
+    activity.steps = textsAt(json, "steps"_L1);
+    activity.pull = json.value("pull"_L1).toString();
+    activity.repo = json.value("repo"_L1).toString();
+    activity.tag = json.value("tag"_L1).toString();
     activity.status = SessionStatus::fromJson(json.value("status"_L1).toObject());
     activity.subagents = json.value("subagents"_L1).toInt();
     activity.waitPr = json.value("wait_pr"_L1).toString();

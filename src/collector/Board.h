@@ -234,7 +234,9 @@ public:
     // Of one kind, or of all.
     ActivityPage activity(const QString &before, int limit, const SessionFilter &filter = {},
                           std::optional<ActivityKind> kind = {});
-    SessionHistory history(const QString &sessionId, const QString &before, int limit);
+    // With the details of its timeline (protocol/Activity.h) only when they are asked for.
+    SessionHistory history(const QString &sessionId, const QString &before, int limit,
+                           bool hasDetails = false);
     // An invalid day is today. `count` says what counts as time, and which sessions an hour lists.
     HoursDay hours(QDate day, const SessionFilter &filter = {},
                    const HoursCount &count = HoursCount::asBefore());

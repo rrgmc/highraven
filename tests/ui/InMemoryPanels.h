@@ -620,7 +620,10 @@ private:
         if (const auto id = between(path, kSessions, "/history"_L1); id && method == "GET") {
             return {.status = 200,
                     .json =
-                        board.history(*id, parameter(query, u"before"_s), pageSize(query)).toJson(),
+                        board
+                            .history(*id, parameter(query, u"before"_s), pageSize(query),
+                                     parameter(query, u"details"_s) == "1"_L1)
+                            .toJson(),
                     .error = {}};
         }
         if (const auto id = between(path, kSessions, "/archived"_L1); id && method == "PUT") {

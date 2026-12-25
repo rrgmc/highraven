@@ -1669,12 +1669,18 @@ ActivityPage Board::pageOf(QList<Place> &places, const QString &before, int limi
         activity.state = place.entry->state;
         activity.isInferred = place.entry->isInferred;
         activity.from = place.entry->from;
+        activity.isMyPrompt = place.entry->isMyPrompt;
         activity.summary = place.entry->summary;
         activity.summarySource = place.entry->summarySource;
         activity.detail = place.entry->detail;
         activity.question = place.entry->question;
         activity.reason = place.entry->reason;
         activity.failure = place.entry->failure;
+        activity.tool = place.entry->tool;
+        activity.steps = place.entry->steps;
+        activity.pull = place.entry->pull;
+        activity.repo = place.entry->repo;
+        activity.tag = place.entry->tag;
         activity.status = place.entry->status;
         activity.subagents = place.entry->subagents;
         activity.waitPr = place.entry->waitPr;
@@ -1705,7 +1711,7 @@ ActivityPage Board::activity(const QString &before, int limit, const SessionFilt
         const Session session = filterable(member, filter);
         const auto add = [&](const auto &entries) {
             for (const SessionTimeline::Entry &entry : entries) {
-                if ((!kind || entry.kind == *kind) && entry.time >= oldest &&
+                if ((kind ? entry.kind == *kind : !isDetail(entry.kind)) && entry.time >= oldest &&
                     filter.matches(session, entry.state))
                     places.append({&entry, &member});
             }
@@ -1716,14 +1722,17 @@ ActivityPage Board::activity(const QString &before, int limit, const SessionFilt
     return pageOf(places, before, limit);
 }
 
-SessionHistory Board::history(const QString &sessionId, const QString &before, int limit)
+SessionHistory Board::history(const QString &sessionId, const QString &before, int limit,
+                              bool hasDetails)
 {
     const Time time = now();
     settle(time);
     const Member &found = member(sessionId);
     QList<Place> places;
-    for (const SessionTimeline::Entry &entry : found.timeline.entries())
-        places.append({&entry, &found});
+    for (const SessionTimeline::Entry &entry : found.timeline.entries()) {
+        if (hasDetails || !isDetail(entry.kind))
+            places.append({&entry, &found});
+    }
     for (const SessionTimeline::Entry &entry : found.notices)
         places.append({&entry, &found});
 

@@ -424,6 +424,19 @@ void ApiTest::pagesHistoryAndActivity()
     }
     QCOMPARE(server.get(u"/sessions/claude:s1/history"_s).json.value("days"_L1).toArray().size(),
              1);
+
+    // The details are only for who asks for them, and never in the feed.
+    server.board->apply({s.ask(kNoon - 30s, u"Merge?"_s)});
+    const auto needs = [&server](const QString &path) {
+        const QJsonArray entries = server.get(path).json.value("entries"_L1).toArray();
+        return std::count_if(entries.begin(), entries.end(), [](const QJsonValue &entry) {
+            return entry.toObject().value("question"_L1) == "Merge?"_L1 &&
+                   entry.toObject().value("kind"_L1) == "need"_L1;
+        });
+    };
+    QCOMPARE(needs(u"/sessions/claude:s1/history?details=1"_s), 1);
+    QCOMPARE(needs(u"/sessions/claude:s1/history"_s), 0);
+    QCOMPARE(needs(u"/activity"_s), 0);
 }
 
 void ApiTest::filters()

@@ -24,6 +24,8 @@ constexpr qsizetype kMaxPulls = 50; // the most recently linked
 constexpr qsizetype kMaxTags = 5;   // the most recently pushed
 constexpr qsizetype kMaxPastTurns = 20;
 constexpr qsizetype kMaxPastFinishes = 20;
+// An agent can tell of one compaction twice: as it begins, and as the session goes on after it.
+constexpr auto kSameCompaction = 10min;
 // Far more than any session has. One event has at most 4 KB of its agent's data, but each could
 // bring other names; and an end that never comes leaves its subagent for an hour.
 constexpr qsizetype kMaxAgentData = 16 * 1024; // of JSON
@@ -54,6 +56,29 @@ bool isCompaction(const Event &event)
     return event.subagentId.isEmpty() && (event.type == EventType::ContextCompact ||
                                           (event.type == EventType::SessionStart &&
                                            event.source == QLatin1String(kSourceCompact)));
+}
+
+// Not one for a report, nor the agent's own.
+bool isMyPrompt(const Event &event)
+{
+    return event.type == EventType::TurnStart && !event.forReport && !event.isOwnPrompt &&
+           event.subagentId.isEmpty();
+}
+
+// Those of `after` that are done and were not in `before`, by their texts.
+QStringList finishedSteps(const QList<Task> &before, const QList<Task> &after)
+{
+    QStringList done;
+    for (const Task &task : before) {
+        if (task.status == Task::Status::Completed)
+            done.append(task.text);
+    }
+    QStringList finished;
+    for (const Task &task : after) {
+        if (task.status == Task::Status::Completed && !done.removeOne(task.text))
+            finished.append(task.text);
+    }
+    return finished;
 }
 
 bool isNewProcess(const Event &event)
@@ -269,7 +294,9 @@ void SessionTimeline::apply(const Event &event, const Rules &rules)
         m_session.progress = event.progress; // not in the feed: one can come every few minutes
         m_session.progressAt = event.time;
     } else if (event.type == EventType::PullRequestLink) {
+        const Before known = before();
         link(event);
+        addNews(event, known);
     } else if (!m_session.waitPr.isEmpty() &&
                (event.waitPr.isEmpty() || event.waitPr == m_session.waitPr)) {
         endCiWait(event.time, plainWord(event.reason));
@@ -283,6 +310,8 @@ void SessionTimeline::act(const Event &event, const Rules &rules)
     const bool wasStuck = m_session.stuck;
     const SessionState previous = m_session.state;
     const bool wasGuessed = m_session.mayNeedInput();
+    const Before known = before();
+    bool isAskedAnew = false;
 
     rememberTurn(event);
     describe(event);
@@ -322,7 +351,7 @@ void SessionTimeline::act(const Event &event, const Rules &rules)
     // One for a report leaves the other report as new as it was, and what the session worked on.
     if (event.type == EventType::TurnStart && !event.forReport) {
         m_session.lastPromptAt = event.time;
-        if (!event.isOwnPrompt && event.subagentId.isEmpty())
+        if (isMyPrompt(event))
             m_session.myPromptAt = event.time;
     }
     m_session.stuck = false;
@@ -373,6 +402,7 @@ void SessionTimeline::act(const Event &event, const Rules &rules)
                 failure != m_session.failure) {
                 m_askEventId = event.id;
                 m_askedAt = event.time;
+                isAskedAnew = true;
             }
             m_session.needs = needs;
             m_session.failure = failure;
@@ -393,7 +423,11 @@ void SessionTimeline::act(const Event &event, const Rules &rules)
     } else if (isFirst || wasStuck || m_session.state != previous || isAnnouncedNow) {
         // A stuck spell has a visible end, also when the state is the same again.
         addStateEntry(event.time, previous);
+        m_entries.back().isMyPrompt = isMyPrompt(event);
     }
+    if (isAskedAnew)
+        addNeed(event.time);
+    addNews(event, known);
 }
 
 void SessionTimeline::describe(const Event &event)
@@ -628,6 +662,7 @@ void SessionTimeline::guessAWait(Time time)
     m_calls.erase(silent); // once for each
     mark(time);
     addStateEntry(time, previous);
+    addNeed(time);
 }
 
 bool SessionTimeline::advance(Time now, const Rules &rules)
@@ -747,6 +782,53 @@ void SessionTimeline::addStateEntry(Time time, SessionState from)
         entry.subagents = m_session.subagents;
         entry.waitPr = m_session.waitPr;
         entry.background = m_session.background;
+    }
+}
+
+void SessionTimeline::addNeed(Time time)
+{
+    if (!m_session.needs && !m_session.failure)
+        return;
+    Entry &entry = add(time, ActivityKind::Need);
+    if (const auto &needs = m_session.needs) {
+        entry.question = needs->message;
+        entry.reason = needs->reason;
+        entry.tool = needs->tool;
+    }
+    entry.failure = m_session.failure;
+}
+
+SessionTimeline::Before SessionTimeline::before() const
+{
+    return {m_session.pulls, m_session.tags, m_session.tasks, m_session.compactedAt};
+}
+
+void SessionTimeline::addNews(const Event &event, const Before &before)
+{
+    if (isCompaction(event) && (event.type == EventType::ContextCompact ||
+                                event.time - before.compactedAt > kSameCompaction))
+        add(event.time, ActivityKind::Compact);
+    if (event.tasks) {
+        if (const QStringList steps = finishedSteps(before.tasks, m_session.tasks);
+            !steps.isEmpty())
+            add(event.time, ActivityKind::Steps).steps = steps;
+    }
+    if (!event.prUrls.isEmpty()) {
+        for (const PullLink &pull : std::as_const(m_session.pulls)) {
+            if (event.prUrls.contains(pull.url) &&
+                std::ranges::find(before.pulls, pull.url, &PullLink::url) == before.pulls.end())
+                add(event.time, ActivityKind::Pull).pull = pull.url;
+        }
+    }
+    for (const TagLink &tag : event.tags) {
+        const bool isKnown = std::ranges::any_of(before.tags, [&tag](const TagLink &known) {
+            return known.repo == tag.repo && known.name == tag.name;
+        });
+        if (isKnown)
+            continue;
+        Entry &entry = add(event.time, ActivityKind::Tag);
+        entry.repo = tag.repo;
+        entry.tag = tag.name;
     }
 }
 

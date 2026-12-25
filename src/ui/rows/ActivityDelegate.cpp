@@ -93,9 +93,15 @@ QColor ActivityDelegate::markOf(const Activity &entry)
     switch (entry.kind) {
     case ActivityKind::Stuck:
         return rowcolors::attention;
+    case ActivityKind::Need:
+        return entry.failure ? rowcolors::bad : rowcolors::attention;
     case ActivityKind::Summary:
     case ActivityKind::Notice:
     case ActivityKind::End:
+    case ActivityKind::Steps:
+    case ActivityKind::Pull:
+    case ActivityKind::Tag:
+    case ActivityKind::Compact:
         return rowcolors::neutral;
     case ActivityKind::Start:
     case ActivityKind::State:

@@ -7,6 +7,7 @@
 #include "ui/data/HoursModel.h"
 #include "ui/data/SessionListModel.h"
 #include "ui/data/Texts.h"
+#include "ui/data/TimelineModel.h"
 
 #include <QHttpServerResponder>
 #include <QSignalSpy>
@@ -553,10 +554,57 @@ private slots:
         filter.state.include = {"working"};
         feed.setFilter(filter);
         QTRY_COMPARE(linesOf(feed), QStringList(4, "shop state working -1"));
+    }
 
-        // A timeline has every entry.
-        ActivityModel timeline(*data, shop.key());
-        QTRY_COMPARE(entriesOf(timeline), 8);
+    // A timeline has a row for each turn. A page that brings only more of the oldest turn is
+    // followed by the next one, or the view would never ask for it.
+    void timelineInPages()
+    {
+        Script shop("s1");
+        QList<Event> events{shop.start(kNoon - 10h), shop.turn(kNoon - 9h)};
+        for (int i = 0; i < 150; ++i) {
+            events << shop.ask(kNoon - 8h + i * 2min, "Go on?");
+            events << shop.tool(kNoon - 8h + i * 2min + 1min);
+        }
+        events << shop.turnEnd(kNoon - 2h) << shop.turn(kNoon - 1min);
+        apply(events);
+        data->start();
+        TimelineModel timeline(*data, shop.key());
+        QTRY_VERIFY(timeline.rowCount() > 0);
+        QVERIFY(!timeline.loader().isComplete());
+        // Midnight can be among them where this runs.
+        const auto isPartial = [&timeline] {
+            return std::ranges::any_of(timeline.rows(), &TimelineRow::isPartial);
+        };
+        QVERIFY(isPartial());
+        timeline.fetchMore({});
+        QTRY_VERIFY(timeline.loader().isComplete());
+        QTRY_VERIFY(!isPartial());
+        int turns = 0;
+        int turnsOfDays = 0;
+        int waits = 0;
+        for (const TimelineRow &row : timeline.rows()) {
+            turns += row.kind == TimelineRow::Kind::Turn;
+            turnsOfDays += row.kind == TimelineRow::Kind::Day ? row.turns : 0;
+            waits += row.kind == TimelineRow::Kind::Day ? row.waits : 0;
+        }
+        QCOMPARE(turns, 2);
+        QCOMPARE(turnsOfDays, 2);
+        QCOMPARE(waits, 150);
+
+        // It opens into its entries, and closes again.
+        const auto worked = std::ranges::find_if(timeline.rows(), [](const TimelineRow &row) {
+            return row.kind == TimelineRow::Kind::Turn && row.canOpen();
+        });
+        QVERIFY(worked != timeline.rows().end());
+        const QModelIndex index = timeline.index(int(worked - timeline.rows().begin()));
+        const int before = timeline.rowCount();
+        timeline.setOpen(index, true);
+        QVERIFY(timeline.at(index)->isOpen);
+        // Its state changed at each question and after it, and each question is an entry.
+        QVERIFY(timeline.rowCount() >= before + 1 + 150 * 3);
+        timeline.setOpen(index, false);
+        QCOMPARE(timeline.rowCount(), before);
     }
 
     // Silence is no work, and what went stuck stays in the feed.
@@ -611,12 +659,12 @@ private slots:
         Script site("s2");
         apply({shop.start(kNoon - 30min), shop.turn(kNoon - 15min), site.start(kNoon)});
         data->start();
-        ActivityModel timeline(*data, shop.key());
-        QTRY_COMPARE(entriesOf(timeline), 2);
-        QCOMPARE(timeline.days().size(), 1);
-        QCOMPARE(timeline.days().at(0).times.worked, 15 * 60);
-        ActivityModel nobody(*data, "claude:nobody");
-        QTRY_VERIFY(!nobody.error().isEmpty());
+        TimelineModel timeline(*data, shop.key());
+        QTRY_COMPARE(timeline.rowCount(), 3); // the day, the turn and the start
+        QCOMPARE(timeline.loader().days().size(), 1);
+        QCOMPARE(timeline.loader().days().at(0).times.worked, 15 * 60);
+        TimelineModel nobody(*data, "claude:nobody");
+        QTRY_VERIFY(!nobody.loader().error().isEmpty());
     }
 
     void hours()
