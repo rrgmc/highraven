@@ -18,6 +18,7 @@ class PillCasesTest(private val case: SharedCase) {
             Categories.fromJson(NoJson),
             settings,
             checkNotNull(case.input.time("now")),
+            accounts = accountsFrom(case.input),
         )
         case.expect(
             JsonObject(
@@ -32,6 +33,6 @@ class PillCasesTest(private val case: SharedCase) {
     companion object {
         @JvmStatic
         @Parameterized.Parameters(name = "{0}")
-        fun cases() = SharedCases.of("pills.json", setOf("now", "settings", "choices", "sessions"))
+        fun cases() = SharedCases.of("pills.json", setOf("now", "settings", "choices", "sessions"), setOf("accounts"))
     }
 }

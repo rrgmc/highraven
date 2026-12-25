@@ -282,6 +282,7 @@ private:
                     } catch (const RequestError &) {
                     }
                 }
+                emit accountsChanged(m_activeBoard->accounts());
             }));
         m_boardConnections.push_back(connect(board, &Board::sessionsDeleted, this, [this] {
             if (state() == State::Connected)

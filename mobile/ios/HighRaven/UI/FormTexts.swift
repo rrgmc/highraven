@@ -104,6 +104,9 @@ extension SessionLook.Field {
         case .hidden: "Hidden"
         }
     }
+
+    /// The account goes by those of the collector, not by the sessions of the list.
+    var accountTitle: String { self == .whenDifferent ? "With more than one account" : title }
 }
 
 extension SessionLook.Progress {

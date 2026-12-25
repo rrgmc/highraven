@@ -16,7 +16,7 @@ import Testing
     static let file = "pills.json"
 
     static func cases() throws -> [SharedCase] {
-        try SharedCases.of(file, keys: ["now", "settings", "choices", "sessions"])
+        try SharedCases.of(file, keys: ["now", "settings", "choices", "sessions"], optional: ["accounts"])
     }
 
     @Test(arguments: try cases())
@@ -25,7 +25,8 @@ import Testing
         let look = SessionLook(json: one.input.object("choices"))
         let list = SessionList(
             one.input.objects("sessions").map(Session.init(json:)), categories: Categories(json: [:]),
-            settings: settings, now: try #require(one.input.time("now")))
+            settings: settings, now: try #require(one.input.time("now")),
+            accounts: Account.list(from: one.input))
         var pills: JSONObject = [:]
         for case .session(let session, _) in list.rows {
             pills[session.id] = .texts(

@@ -34,7 +34,7 @@ struct SessionsView: View {
             ) {
                 SessionList(
                     sessions, categories: state.data.categories, attention: state.data.attention, settings: settings,
-                    now: moment.now, search: search)
+                    now: moment.now, search: search, accounts: state.data.accounts)
             }
             let shown = held.take(newest, isHeld: touch.isOn)
             let rowLook = parts?.layouts.layouts.used(settings.layout).look ?? SessionLook()

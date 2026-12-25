@@ -1,5 +1,6 @@
 #pragma once
 
+#include "protocol/Account.h"
 #include "protocol/Category.h"
 #include "protocol/EventStreamParser.h"
 #include "protocol/ForgeTrouble.h"
@@ -91,6 +92,7 @@ signals:
     void sessionChanged(const highraven::Session &session);
     void categoriesChanged(const highraven::Categories &categories);
     void looksChanged(const highraven::PillLooks &looks);
+    void accountsChanged(const QList<highraven::Account> &accounts);
     void activityChanged();
     void forgeTroublesChanged(const QList<highraven::ForgeTrouble> &troubles);
     void usageChanged(const QList<UsageReading> &usage);

@@ -7,6 +7,7 @@ public enum StreamEvent: Hashable, Sendable {
     case sessionChanged(Session)
     case categoriesChanged(Categories)
     case looksChanged(PillLooks)
+    case accountsChanged([Account])
     /// The feed has something new.
     case activityChanged
     case forgeTroublesChanged([ForgeTrouble])
@@ -30,6 +31,7 @@ public enum StreamEvent: Hashable, Sendable {
             case "session": read().map(Session.init(json:)).flatMap { $0.id.isEmpty ? nil : .sessionChanged($0) }
             case "categories": read().map { .categoriesChanged(Categories(json: $0)) }
             case "looks": read().map { .looksChanged(PillLooks(json: $0)) }
+            case "accounts": read().map { .accountsChanged(Account.list(from: $0)) }
             case "activity": .activityChanged
             case "forges": read().map { .forgeTroublesChanged(ForgeTrouble.list(from: $0)) }
             case "forge_access": .forgeAccessChanged

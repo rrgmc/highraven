@@ -391,6 +391,20 @@ private slots:
         QVERIFY(!shows("Project"));
     }
 
+    // By the accounts of the collector: those of the list are all alike.
+    void accountOfSeveral()
+    {
+        look({.account = Field::WhenDifferent});
+        start({{"group", QJsonArray()}});
+        const auto shows = [this] { return pillsOf(parts(kWide)).contains("Account"); };
+        live->data().setAccounts({{.id = "1", .name = "work"}});
+        QVERIFY(!shows());
+        live->data().setAccounts({{.id = "1", .name = "work"}, {.id = "2", .name = "home"}});
+        QVERIFY(shows());
+        live->data().setAccounts({{.id = "1", .name = "work"}});
+        QVERIFY(!shows());
+    }
+
     void context()
     {
         start({{"group", QJsonArray()}});

@@ -54,7 +54,7 @@ import Testing
         #expect(StreamEvent(event: "weather", data: "{}") == nil)
         #expect(StreamEvent(event: "settings", data: "{}") == nil)
         // Nothing that is there is replaced by what was not read.
-        for event in ["session", "categories", "looks", "forges", "notice", "handled"] {
+        for event in ["session", "categories", "looks", "accounts", "forges", "notice", "handled"] {
             #expect(StreamEvent(event: event, data: #"{"id""#) == nil, "\(event)")
         }
         #expect(StreamEvent(event: "session", data: #"{"state": "idle"}"#) == nil)

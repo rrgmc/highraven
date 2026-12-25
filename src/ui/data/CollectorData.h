@@ -1,5 +1,6 @@
 #pragma once
 
+#include "protocol/Account.h"
 #include "protocol/Category.h"
 #include "protocol/ForgeTrouble.h"
 #include "protocol/PillLook.h"
@@ -103,6 +104,8 @@ public:
     const PillLooks &looks() const override { return m_looks; }
     // The collector is new enough to keep looks.
     bool hasLooks() const { return m_hasLooks; }
+    // Those of all its sessions, also of the archived ones, whether they are loaded or not.
+    const QList<Account> &accounts() const { return m_accounts; }
     // What I can say of a session here (docs/protocol.md, "Attention"). Empty with a collector that
     // is too old for it, and then nothing offers it.
     const AttentionChoices &attention() const override { return m_attention; }
@@ -161,6 +164,7 @@ public:
     // For the client, and for pictures of what no collector says yet.
     void put(const Session &session);
     void setLooks(const PillLooks &looks);
+    void setAccounts(const QList<Account> &accounts);
     void setAttentionChoices(const AttentionChoices &choices);
     void setUsage(UsageState state, const QList<UsageReading> &usage = {});
     // Emits sessionsChanged() from put() at once instead of on a 0 ms timer (for synchronous
@@ -175,6 +179,7 @@ signals:
     void reloaded();
     void sessionsChanged(const QSet<QString> &ids);
     void categoriesChanged();
+    void accountsChanged();
     void usageChanged();
     void activityChanged();
     void forgeTroublesChanged();
@@ -200,6 +205,7 @@ private:
     void load();
     void loadForgeTroubles();
     void loadLooks();
+    void loadAccounts();
     void loadUsage();
     void loadAttention();
     void loadNotices();
@@ -233,6 +239,7 @@ private:
     Categories m_categories;
     PillLooks m_looks;
     bool m_hasLooks = false;
+    QList<Account> m_accounts;
     AttentionChoices m_attention;
     QList<ForgeTrouble> m_forgeTroubles;
     QList<UsageReading> m_usage;
@@ -248,6 +255,7 @@ private:
     QPointer<PinnedReply> m_forgesReply;    // on its own: the sessions do not wait for it
     QPointer<PinnedReply> m_roleReply;      // so is this
     QPointer<PinnedReply> m_looksReply;     // and this
+    QPointer<PinnedReply> m_accountsReply;  // and this
     QPointer<PinnedReply> m_usageReply;     // and this
     QPointer<PinnedReply> m_attentionReply; // and this
     QPointer<PinnedReply> m_noticesReply;   // and this

@@ -186,7 +186,8 @@ class LayoutsScreenTest {
         all("Space between the rows", SessionLook.Spacing.entries.zip(listOf("Small", "Medium", "Large")).map { (it, text) -> text to full.copy(spacing = it) })
         val fields = SessionLook.Field.entries.zip(listOf("Always", "When the sessions differ", "As an icon", "Hidden"))
         all("Project", fields.map { (it, text) -> text to full.copy(project = it) })
-        all("Account", fields.map { (it, text) -> text to full.copy(account = it) })
+        val ofAccount = SessionLook.Field.entries.zip(listOf("Always", "With more than one account", "As an icon", "Hidden"))
+        all("Account", ofAccount.map { (it, text) -> text to full.copy(account = it) })
         all("Machine", fields.map { (it, text) -> text to full.copy(machine = it) })
         check("Agent", "Always", full.copy(agent = SessionLook.Field.Always))
         check("Agent", "Hidden", full)
@@ -258,7 +259,7 @@ class LayoutsScreenTest {
         has(branches, "#41 conflict", "5 more")
         choose("Agent", "As an icon")
         has(asking, "Agent: Claude")
-        choose("Account", "When the sessions differ")
+        choose("Account", "With more than one account")
         assertTrue("Account" !in sample(asking))
         // At the last choices the first session is still at the top.
         row("Checks").assertIsDisplayed()

@@ -165,6 +165,40 @@ private slots:
         QCOMPARE(shown("laptop"), PillLook::Shows::Icon);
     }
 
+    // Loaded with the rest, and followed: a new one, and its name.
+    void followsTheAccounts()
+    {
+        const auto names = [this] {
+            QStringList names;
+            for (const Account &account : data->accounts())
+                names << account.id + "=" + account.name;
+            names.sort();
+            return names;
+        };
+        const auto start = [this](const QString &session, const QString &account) {
+            Event event = Script(session).start(kNoon);
+            event.accountId = account;
+            apply({event});
+        };
+        start("s1", "0a1b");
+        server->board->setAccountName("0a1b", "work");
+        data->start();
+        QTRY_COMPARE(names(), QStringList{"0a1b=work"});
+        QTRY_VERIFY(data->isLive());
+        QVERIFY(!areSeveral(data->accounts()));
+        start("s2", "2c3d");
+        QTRY_COMPARE(names(), (QStringList{"0a1b=work", "2c3d="}));
+        QVERIFY(areSeveral(data->accounts()));
+        server->board->setAccountName("2c3d", "work"); // then they show as one
+        QTRY_COMPARE(names(), (QStringList{"0a1b=work", "2c3d=work"}));
+        QVERIFY(!areSeveral(data->accounts()));
+
+        // Another collector has its own.
+        choice->known[0].id = "another";
+        emit choice->currentChanged();
+        QVERIFY(data->accounts().isEmpty());
+    }
+
     // Archived sessions are asked for only while someone shows them.
     void followsTheUsage()
     {

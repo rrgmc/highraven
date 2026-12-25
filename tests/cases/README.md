@@ -41,7 +41,7 @@ Sessions, settings, states and the other words are those of the [protocol](../..
 | `hours.json` | `answer`, what the collector gives for a day | `counted_seconds` of the day, and its `hours` | `tst_viewcases` |
 | `text.json` | `text`, which one it is; the rest depends on it | the text | `tst_viewcases` |
 | `look.json` | `choices` of a [session layout](../../docs/design.md#the-file), as a file has them; a `change` of some of them, when it matters | what is `shown`, and what is `written` back | `tst_lookcases` |
-| `pills.json` | `sessions`, in any order; `settings` of the view; `choices` of its layout; `now` | the pills of each session that has a row | `tst_lookcases` |
+| `pills.json` | `sessions`, in any order; `settings` of the view; `choices` of its layout; `now`; the `accounts` of the collector, when they matter | the pills of each session that has a row | `tst_lookcases` |
 | `branches.json` | `session`; `choices` of the layout, with `at_most` branches; `now` | the `lines` of its branches, how many `more` there are, and how many of those have `problems` | `tst_branchcases` |
 
 The files of the folder `attention` are about [what I say of a session by hand](../../docs/protocol.md#attention). The tests of both phone apps read them too, with the file of the same name beside the folder.
@@ -115,7 +115,7 @@ A line is a day's heading, `{"day": "2026-12-18"}`, or an entry by its `cursor`,
 
 ### pills.json
 
-`expected` has the ID of each session that has a row, with its pills in their order: `project`, `account`, `agent` and `machine`. One without its name is `icon:project`. A session in a collapsed group has no row, but counts when the sessions are compared.
+`expected` has the ID of each session that has a row, with its pills in their order: `project`, `account`, `agent` and `machine`. One without its name is `icon:project`. A session in a collapsed group has no row, but counts when the sessions are compared. With `when_different`, the account goes by the `accounts` instead: it shows when they have more than one name, and those without a name count as one.
 
 ### branches.json
 
