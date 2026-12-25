@@ -4,6 +4,7 @@
 #include "watcher/Projects.h"
 #include "watcher/ShellCommand.h"
 #include "watcher/ToolCall.h"
+#include "watcher/ToolPaths.h"
 
 #include <QDir>
 #include <QRegularExpression>
@@ -18,20 +19,6 @@ namespace
 {
 
 constexpr qsizetype kMaxTags = 5;
-
-// A folder that a command names, from `base`. Git Bash on Windows writes /c/Users for C:/Users.
-QString folderFrom(const QString &base, const QString &path)
-{
-    QString text = path;
-    if (text.startsWith(u'~'))
-        text = QDir::homePath() + text.sliced(1);
-#ifdef Q_OS_WIN
-    static const QRegularExpression msys(u"^/([A-Za-z])(/|$)"_s);
-    if (const auto match = msys.match(text); match.hasMatch())
-        text = match.captured(1).toUpper() + u":/"_s + text.sliced(match.capturedEnd());
-#endif
-    return QDir::cleanPath(QDir(base).absoluteFilePath(QDir::fromNativeSeparators(text)));
-}
 
 // What can stand before the command itself: a shell's own words and variables for it.
 bool isPrefix(const QString &word)
@@ -77,10 +64,15 @@ QString tagOfRefspec(const QString &refspec)
     return looksLikeVersion(spec) ? spec : QString();
 }
 
-// What git push wrote: the address it pushed to, and the tags that were new there.
+// What git push wrote: the address it pushed to, and the tags that were new there. More than one
+// push can have written it.
 struct PushOutput {
-    QString repo;
-    QStringList tags;
+    QString repo; // the first one's
+    struct Tag {
+        QString name;
+        QString repo; // empty when its push did not say
+    };
+    QList<Tag> tags;
 };
 
 PushOutput readPushOutput(const QStringList &texts)
@@ -90,12 +82,16 @@ PushOutput readPushOutput(const QStringList &texts)
         u"^\\s*[*+]?\\s*\\[new tag\\]\\s+(\\S+)\\s+->\\s+(\\S+)"_s);
     PushOutput output;
     for (const QString &text : texts) {
+        QString repo;
         for (const QStringView line : QStringView(text).split(u'\n')) {
             const QString plain = line.trimmed().toString();
-            if (const auto match = to.match(plain); match.hasMatch() && output.repo.isEmpty())
-                output.repo = repositoryFromRemote(match.captured(1));
-            else if (const auto tag = newTag.match(plain); tag.hasMatch())
-                output.tags.append(tag.captured(2));
+            if (const auto match = to.match(plain); match.hasMatch()) {
+                repo = repositoryFromRemote(match.captured(1));
+                if (output.repo.isEmpty())
+                    output.repo = repo;
+            } else if (const auto tag = newTag.match(plain); tag.hasMatch()) {
+                output.tags.append({tag.captured(2), repo});
+            }
         }
     }
     return output;
@@ -103,11 +99,13 @@ PushOutput readPushOutput(const QStringList &texts)
 
 void add(QList<TagPush> &pushes, const TagPush &push)
 {
+    if (push.folder.isEmpty() && push.repo.isEmpty())
+        return; // nobody knows where it went
     if (isTagName(push.name) && !pushes.contains(push) && pushes.size() < kMaxTags)
         pushes.append(push);
 }
 
-// git [-C folder]… push …, from words[at], which is git.
+// git [-C folder]… push …, from words[at], which is git. `folder` is empty when it is not known.
 void readGitPush(const QStringList &words, qsizetype at, const QString &folder,
                  const QStringList &output, QList<TagPush> &pushes)
 {
@@ -115,7 +113,7 @@ void readGitPush(const QStringList &words, qsizetype at, const QString &folder,
     qsizetype i = at + 1;
     while (i < words.size() && words[i].startsWith(u'-')) {
         if (words[i] == u"-C" && i + 1 < words.size()) {
-            where = folderFrom(where, words[i + 1]);
+            where = resolvedPath(words[i + 1], where);
             i += 2;
         } else if (words[i] == u"-c" && i + 1 < words.size()) {
             i += 2;
@@ -150,6 +148,12 @@ void readGitPush(const QStringList &words, qsizetype at, const QString &folder,
     } else if (!isOwn) {
         repo = said.repo;
     }
+    if (isOwn && where.isEmpty()) {
+        // Only what git itself said of a tag tells its repository.
+        for (const PushOutput::Tag &tag : said.tags)
+            add(pushes, {{}, tag.name, tag.repo});
+        return;
+    }
     if (!isOwn && repo.isEmpty())
         return;
     const auto push = [&](const QString &name) {
@@ -162,8 +166,8 @@ void readGitPush(const QStringList &words, qsizetype at, const QString &folder,
             push(name);
         }
     }
-    for (const QString &name : said.tags)
-        push(name);
+    for (const PushOutput::Tag &tag : said.tags)
+        push(tag.name);
 }
 
 // gh release create <tag> …, or glab's, from words[at].
@@ -235,12 +239,16 @@ QList<TagPush> tagPushesOf(const ToolCall &call, const QString &cwd)
     if (call.command.isEmpty())
         return pushes;
     const QStringList output = call.responseTexts();
-    QString folder = QDir::cleanPath(cwd);
-    for (const QStringList &words : splitCommand(call.command)) {
+    QString folder = QDir::cleanPath(cwd); // empty once it is not known
+    ShellVariables variables;
+    for (QStringList words : splitCommand(call.command)) {
+        variables.read(words);
+        for (QString &word : words)
+            word = variables.expanded(word);
         for (qsizetype i = 0; i < words.size(); ++i) {
             const QString name = commandName(words[i]);
             if (isChangeOfFolder(name) && i + 1 < words.size() && !cwd.isEmpty()) {
-                folder = folderFrom(folder, words[i + 1]);
+                folder = resolvedPath(changedFolder(words.sliced(i + 1)), folder);
                 break;
             }
             if (name == u"git") {

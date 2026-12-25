@@ -78,6 +78,24 @@ void PushedTagsTest::findsPushes_data()
         {here(u"v3.0.0"_s, QDir::cleanPath(kFolder + u"/../other"_s))});
     row("after cd", u"cd sub && git push origin v3.0.0"_s,
         {here(u"v3.0.0"_s, kFolder + u"/sub"_s)});
+    const QString other = QDir::cleanPath(QDir::tempPath() + u"/code/other"_s);
+    row("after cd to a variable",
+        u"set -e\nR=%1; W=$R/tree\ncd $W\ngit commit -m x\ncd $R; git push -q origin main\n"
+        "M=$(git rev-parse HEAD); git tag -a v1.13.0 $M; git push -q origin v1.13.0"_s.arg(other),
+        {here(u"v1.13.0"_s, other)});
+    row("git -C with a variable", u"R=%1; git -C \"$R\" push origin v3.0.0"_s.arg(other),
+        {here(u"v3.0.0"_s, other)});
+    row("a name from a variable", u"V=3.0.0; git push origin \"v$V\""_s, {here(u"v3.0.0"_s)});
+    row("a name that is not known", u"git push origin \"refs/tags/v$V\""_s, {});
+    row("after cd to a folder that is not known", u"cd $R && git push -q origin v3.0.0"_s, {});
+    row("after cd -", u"cd - && git push -q origin v3.0.0"_s, {});
+    row("after cd from a folder that is not known", u"cd $R; cd sub; git push origin v3.0.0"_s, {});
+    row("known again after cd", u"cd $R; cd %1; git push origin v3.0.0"_s.arg(other),
+        {here(u"v3.0.0"_s, other)});
+    row("not known, but named in the output", u"cd $R && git push origin v1.7.0"_s,
+        {at(kShop, u"v1.7.0"_s)}, newTag);
+    row("not known, and cut from the output", u"cd $R && git push origin v1.7.0 2>&1 | tail -1"_s,
+        {}, u" * [new tag]         v1.7.0 -> v1.7.0\n"_s);
     row("another remote, named in the output", u"git push upstream v1.7.0"_s,
         {at(kShop, u"v1.7.0"_s)}, newTag);
     row("another remote, not named", u"git push -q upstream v1.7.0"_s, {});

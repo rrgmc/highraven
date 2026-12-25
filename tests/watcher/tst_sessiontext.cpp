@@ -4,6 +4,7 @@
 #include "watcher/ShellCommand.h"
 #include "watcher/Text.h"
 
+#include <QDir>
 #include <QElapsedTimer>
 #include <QJsonArray>
 #include <QTest>
@@ -33,6 +34,8 @@ private slots:
     void findsTheQuestionOfAReply();
     void splitsCommands_data();
     void splitsCommands();
+    void fillsInVariables_data();
+    void fillsInVariables();
     void readsCommandNames();
 };
 
@@ -289,6 +292,46 @@ void SessionTextTest::splitsCommands()
     QFETCH(QString, command);
     QFETCH(QList<QStringList>, parts);
     QCOMPARE(splitCommand(command), parts);
+}
+
+void SessionTextTest::fillsInVariables_data()
+{
+    QTest::addColumn<QString>("command");
+    QTest::addColumn<QString>("last"); // the last word, filled in
+    const auto row = [](const char *name, const QString &command, const QString &last) {
+        QTest::newRow(name) << command << last;
+    };
+    row("plain", "R=/shop; cd $R", "/shop");
+    row("braces and quotes", R"(R="/my shop"; cd "${R}/sub")", "/my shop/sub");
+    row("one from another", "R=/shop; W=$R/tree; cd $W", "/shop/tree");
+    row("the longest name", "R=/shop; cd $RX", "$RX");
+    row("exported", "export R=/shop && cd $R", "/shop");
+    row("declared", "declare -r R=/shop; cd $R", "/shop");
+    row("set again", "R=/shop; R=/other; cd $R", "/other");
+    row("home", "cd $HOME", QDir::homePath());
+    row("not set", "cd $R", "$R");
+    row("only for a command", "R=/shop git status; cd $R", "$R");
+    row("from a command", "R=$(mktemp -d); cd $R", "$R");
+    row("from a command, in quotes", R"-(R="$(mktemp -d)"; cd $R)-", "$R");
+    row("from a command, in backquotes", "R=`mktemp -d`; cd $R", "$R");
+    row("no longer known", "R=/shop; R=$(mktemp -d); cd $R", "$R");
+    row("added to", "R=/shop; R+=/sub; cd $R", "$R");
+    row("in a loop", "R=/shop; for R in /a /b; do cd $R", "$R");
+    row("in a condition", "R=/shop; if true; then R=/a; fi; cd $R", "$R");
+    row("later in a condition", "if true; then\necho\nR=/a\nfi\ncd $R", "$R");
+    row("after a condition", "if true; then echo; fi; R=/shop; cd $R", "/shop");
+    row("another expansion", "R=/shop; cd ${R%/*}", "${R%/*}");
+}
+
+void SessionTextTest::fillsInVariables()
+{
+    QFETCH(QString, command);
+    QFETCH(QString, last);
+    ShellVariables variables;
+    const QList<QStringList> commands = splitCommand(command);
+    for (const QStringList &words : commands)
+        variables.read(words);
+    QCOMPARE(variables.expanded(commands.last().last()), last);
 }
 
 void SessionTextTest::readsCommandNames()
