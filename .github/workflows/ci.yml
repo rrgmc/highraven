@@ -122,7 +122,7 @@ jobs:
       # As tools/linux/Dockerfile has them.
       linux-packages: >-
         ninja-build libssl-dev libgssapi-krb5-2 libdbus-1-3 libegl-dev libfontconfig1 libfreetype6
-        libgl-dev libopengl-dev libxkbcommon0 fonts-dejavu-core
+        libgl-dev libopengl-dev libxkbcommon-dev fonts-dejavu-core
 
   # The address and the thread sanitizers, on Linux, only on a pull request with the
   # label ci:sanitizers or ci:full, whatever it changes. Their result counts in CI result.

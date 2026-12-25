@@ -1,0 +1,3 @@
+- windows: `tests/support/VirtualTime_gui.cpp` with `Qt6::GuiPrivate` was never compiled under MSVC. Look at `tst_guivirtualtime`, `tst_layoutview`, `tst_listcolors`, `tst_updatenotifier`, and `tst_tray`.
+- linux: `packaging/linux/Dockerfile` (`libxkbcommon-devel`) and `tools/linux/Dockerfile` / `.github/workflows/ci.yml` (`libxkbcommon-dev`) for `Qt6::GuiPrivate` were not built on Linux here. Look at `tst_guivirtualtime` and the Linux archive build.
+- sanitizers: `src/platform/core/WallClock.cpp` and `tests/support/VirtualTime_gui.cpp` were not run under ASan/TSan. Look at `tst_virtualtime` and `tst_guivirtualtime`.

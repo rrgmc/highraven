@@ -1,7 +1,11 @@
 # The layout, copied with its tests.
-foreach(test tst_headerpill tst_layoutedits tst_layoutjson tst_layoutview tst_normalize tst_presets)
+foreach(test tst_headerpill tst_layoutedits tst_layoutjson tst_normalize tst_presets)
     highraven_add_test(${test} SOURCES ${test}.cpp LIBRARIES highraven_ui)
 endforeach()
+
+highraven_add_test(tst_layoutview
+    SOURCES tst_layoutview.cpp
+    LIBRARIES highraven_ui highraven_gui_virtual_time)
 
 foreach(test tst_dashboardpage tst_dashboardstore tst_dropoverlay tst_layouteditor tst_listlayouts)
     highraven_add_test(${test} SOURCES ${test}.cpp FakePanels.h LIBRARIES highraven_ui)
@@ -37,7 +41,9 @@ highraven_add_test(tst_groupcolors SOURCES tst_groupcolors.cpp LIBRARIES highrav
 
 highraven_add_test(tst_uisettings SOURCES tst_uisettings.cpp LIBRARIES highraven_ui)
 
-highraven_add_test(tst_updatenotifier SOURCES tst_updatenotifier.cpp LIBRARIES highraven_ui)
+highraven_add_test(tst_updatenotifier
+    SOURCES tst_updatenotifier.cpp
+    LIBRARIES highraven_ui highraven_gui_virtual_time)
 
 highraven_add_test(tst_pilllooks SOURCES tst_pilllooks.cpp LIBRARIES highraven_ui)
 
@@ -80,12 +86,17 @@ highraven_add_test(tst_settlednotices LABELS slow
     LIBRARIES highraven_ui highraven_collector_core highraven_secure_test_support)
 
 # One file for each topic of the session list. A test of something new gets its own.
-foreach(test tst_applinks tst_attentionpanel tst_detailsbeside tst_dockcounts tst_listcolors tst_noticebell tst_paneldialogs tst_panelsettings tst_sessionchoices tst_sessionpanel tst_sessionrows)
+foreach(test tst_applinks tst_attentionpanel tst_detailsbeside tst_dockcounts tst_noticebell tst_paneldialogs tst_panelsettings tst_sessionchoices tst_sessionpanel tst_sessionrows)
     highraven_add_test(${test}
         SOURCES ${test}.cpp SessionPanelFixture.h LivePanels.h RealPanels.h UrlSink.h
         LIBRARIES highraven_ui highraven_collector_core highraven_secure_test_support
             highraven_test_samples)
 endforeach()
+
+highraven_add_test(tst_listcolors
+    SOURCES tst_listcolors.cpp SessionPanelFixture.h LivePanels.h RealPanels.h UrlSink.h
+    LIBRARIES highraven_ui highraven_collector_core highraven_secure_test_support
+        highraven_test_samples highraven_gui_virtual_time)
 
 highraven_add_test(tst_sessionsymbols
     SOURCES tst_sessionsymbols.cpp SessionPanelFixture.h LivePanels.h RealPanels.h UrlSink.h
