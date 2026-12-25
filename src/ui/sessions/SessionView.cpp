@@ -877,6 +877,7 @@ void SessionView::showProgress()
         RowPart bar;
         bar.kind = RowPart::Kind::Meter;
         bar.share = *progress.percent / 100.0;
+        bar.isBusy = isBusy() && !isOld;
         bar.colour = SessionParts::progressColour(*progress.percent, isOld);
         showBar(m_progressBar, bar);
         m_progressBar->setAccessibleName(tr("Progress"));

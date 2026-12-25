@@ -1040,8 +1040,7 @@ private slots:
                  delegate
                      ->arrange(indexOf(list(), "Second"), width, width, delegate->styleOf(*list()))
                      .parts) {
-                if (part.kind == RowPart::Kind::Icon ||
-                    (part.kind == RowPart::Kind::Busy && part.toolTip.contains("Build")))
+                if (part.kind == RowPart::Kind::Icon)
                     icons.push_back(part);
             }
             return icons;
@@ -1050,9 +1049,9 @@ private slots:
             session.state = SessionState::Working;
             const std::vector<RowPart> atWork = iconsAt(width);
             QCOMPARE(atWork.size(), size_t(2));
-            QCOMPARE(atWork[0].kind, RowPart::Kind::Busy); // fades in the place of the icon
+            QCOMPARE(atWork[0].icon, icons::Icon::Tasks); // the state's dot is the only one
             QCOMPARE(atWork[1].icon, icons::Icon::Branch);
-            QVERIFY(qAbs(atWork[1].rect.center().x() - atWork[0].rect.center().x()) <= 1);
+            QCOMPARE(atWork[1].rect.left(), atWork[0].rect.left());
 
             session.state = SessionState::Ready;
             const std::vector<RowPart> after = iconsAt(width);
