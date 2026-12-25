@@ -131,7 +131,7 @@ private slots:
     void detachAndReattach();
     void frameBody();
     void frameHeaderWidget();
-    void maximiseButton();
+    void maximizeButton();
 };
 
 void TestLayoutView::buildsWidgets()
@@ -642,7 +642,7 @@ void TestLayoutView::frameHeaderWidget()
 {
     CellFrame frame;
     frame.setTitle(QStringLiteral("Item"));
-    frame.setMaximiseButtonVisible(true);
+    frame.setMaximizeButtonVisible(true);
     frame.setEditMode(true);
     frame.resize(500, 200);
     frame.show();
@@ -656,15 +656,15 @@ void TestLayoutView::frameHeaderWidget()
     // Between the name and the menu button, which comes before the maximize button.
     QWidget *name = frame.findChild<QWidget *>(QStringLiteral("cellTitle"));
     QToolButton *menu = toolButton(&frame, QStringLiteral("Panel menu"));
-    QToolButton *maximise = frame.findChild<QToolButton *>(QStringLiteral("maximiseButton"));
-    QVERIFY(name && menu && maximise);
+    QToolButton *maximize = frame.findChild<QToolButton *>(QStringLiteral("maximizeButton"));
+    QVERIFY(name && menu && maximize);
     QTRY_VERIFY(toolbar->width() > 0);
     const auto x = [&frame](const QWidget *widget) {
         return widget->mapTo(&frame, QPoint(0, 0)).x();
     };
     QVERIFY(x(name) < x(toolbar.get()));
     QVERIFY(x(toolbar.get()) < x(menu));
-    QVERIFY(x(menu) < x(maximise));
+    QVERIFY(x(menu) < x(maximize));
 
     // Removing it leaves it to its owner.
     frame.setHeaderWidget(nullptr);
@@ -680,15 +680,15 @@ void TestLayoutView::frameHeaderWidget()
     frame.setHeaderWidget(nullptr);
 }
 
-void TestLayoutView::maximiseButton()
+void TestLayoutView::maximizeButton()
 {
     CellFrame frame;
     frame.setTitle(QStringLiteral("Item"));
-    auto *button = frame.findChild<QToolButton *>(QStringLiteral("maximiseButton"));
+    auto *button = frame.findChild<QToolButton *>(QStringLiteral("maximizeButton"));
     QVERIFY(button);
     QVERIFY(!button->isVisibleTo(&frame));
 
-    frame.setMaximiseButtonVisible(true);
+    frame.setMaximizeButtonVisible(true);
     QVERIFY(button->isVisibleTo(&frame));
     const QString shortcut =
         QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_M).toString(QKeySequence::NativeText);
@@ -696,24 +696,24 @@ void TestLayoutView::maximiseButton()
     QVERIFY(button->toolTip().contains(shortcut));
     QVERIFY(!button->icon().isNull());
 
-    QSignalSpy requested(&frame, &CellFrame::maximiseRequested);
+    QSignalSpy requested(&frame, &CellFrame::maximizeRequested);
     button->click();
     QCOMPARE(requested.count(), 1);
 
-    frame.setMaximised(true);
+    frame.setMaximized(true);
     QVERIFY(button->toolTip().startsWith(QStringLiteral("Restore")));
     QVERIFY(button->toolTip().contains(shortcut));
-    frame.setMaximised(false);
+    frame.setMaximized(false);
     QVERIFY(button->toolTip().startsWith(QStringLiteral("Maximize")));
 
-    frame.setMaximiseButtonVisible(false);
+    frame.setMaximizeButtonVisible(false);
     QVERIFY(!button->isVisibleTo(&frame));
 
     // A double click on the header does the same, while there is a button.
     auto *header = frame.findChild<QWidget *>(QStringLiteral("cellHeader"));
     QTest::mouseDClick(header, Qt::LeftButton);
     QCOMPARE(requested.count(), 1);
-    frame.setMaximiseButtonVisible(true);
+    frame.setMaximizeButtonVisible(true);
     QTest::mouseDClick(header, Qt::LeftButton);
     QCOMPARE(requested.count(), 2);
 }

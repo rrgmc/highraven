@@ -68,7 +68,7 @@ private slots:
     void searchFinds_data();
     void searchFinds();
     void searchPutsTheTitleFirst();
-    void aLogoKeepsItsColour();
+    void aLogoKeepsItsColor();
     void aPillShowsItsLook();
     void anIconAloneMakesTheColumnNarrow();
     void aNarrowPillStaysWholeWhenOthersAreCut();
@@ -138,7 +138,7 @@ void PillLooksTest::searchPutsTheTitleFirst()
     QVERIFY(iconlibrary::search(u"no such icon"_s).isEmpty());
 }
 
-void PillLooksTest::aLogoKeepsItsColour()
+void PillLooksTest::aLogoKeepsItsColor()
 {
     QCOMPARE(inkOf(drawn(u"brand:claude"_s, Qt::black, Qt::white)), QColor(0xd9, 0x77, 0x57));
     // It is black, which nobody would see there.

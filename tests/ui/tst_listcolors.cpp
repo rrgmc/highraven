@@ -14,7 +14,7 @@
 using namespace highraven;
 using namespace highraven::testing;
 
-class ListColoursTest : public SessionPanelFixture
+class ListColorsTest : public SessionPanelFixture
 {
     Q_OBJECT
 
@@ -120,7 +120,7 @@ private slots:
         QVERIFY(shadeOf("example/shop") >= 3 * shadeOf("Second"));
     }
 
-    void coloursOfTheGroups()
+    void colorsOfTheGroups()
     {
         start();
         QVERIFY(!drawn("example/shop").fill.isValid());
@@ -137,7 +137,7 @@ private slots:
         const auto choose = [&](const QString &name) {
             QMenu menu;
             sessions()->fillMenu(&menu, indexOf(list(), "example/shop"));
-            QAction *action = actionOf(*menu.findChild<QMenu *>("groupColourMenu"), name);
+            QAction *action = actionOf(*menu.findChild<QMenu *>("groupColorMenu"), name);
             QVERIFY(action);
             action->trigger();
         };
@@ -266,8 +266,8 @@ private:
     }
 };
 
-QTEST_MAIN(ListColoursTest)
-#include "tst_listcolours.moc"
+QTEST_MAIN(ListColorsTest)
+#include "tst_listcolors.moc"
 
 #include <algorithm>
 #include <chrono>

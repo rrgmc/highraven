@@ -17,7 +17,7 @@ namespace highraven
 // A window's place: its geometry without the frame, when it is neither maximized nor minimized.
 struct WindowPlace {
     QRect geometry;
-    bool maximised = false;
+    bool maximized = false;
 };
 
 // Where a window goes for each monitor setup.

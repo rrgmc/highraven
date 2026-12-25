@@ -35,7 +35,7 @@ signals:
     void panelPicked(QWidget *cell, const QString &type);
     void panelDragStarted(QWidget *cell, const QString &type);
     void editRequested(); // the button of an empty cell while the dashboard is locked
-    void maximiseRequested(QWidget *cell);
+    void maximizeRequested(QWidget *cell);
 
 private:
     void fillEmptyCell(CellFrame *frame);

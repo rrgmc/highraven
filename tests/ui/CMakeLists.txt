@@ -1,5 +1,5 @@
 # The layout, copied with its tests.
-foreach(test tst_headerpill tst_layoutedits tst_layoutjson tst_layoutview tst_normalise tst_presets)
+foreach(test tst_headerpill tst_layoutedits tst_layoutjson tst_layoutview tst_normalize tst_presets)
     highraven_add_test(${test} SOURCES ${test}.cpp LIBRARIES highraven_ui)
 endforeach()
 
@@ -33,7 +33,7 @@ highraven_add_test(tst_repositorypages SOURCES tst_repositorypages.cpp LIBRARIES
 
 highraven_add_test(tst_appstyle SOURCES tst_appstyle.cpp LIBRARIES highraven_ui)
 
-highraven_add_test(tst_groupcolours SOURCES tst_groupcolours.cpp LIBRARIES highraven_ui)
+highraven_add_test(tst_groupcolors SOURCES tst_groupcolors.cpp LIBRARIES highraven_ui)
 
 highraven_add_test(tst_uisettings SOURCES tst_uisettings.cpp LIBRARIES highraven_ui)
 
@@ -48,8 +48,8 @@ highraven_add_test(tst_hiding
     LIBRARIES highraven_ui)
 
 if(WIN32)
-    highraven_add_test(tst_minimising
-        SOURCES tst_minimising_windows.cpp FakePanels.h ../platform_gui/FakeHotkey.h
+    highraven_add_test(tst_minimizing
+        SOURCES tst_minimizing_windows.cpp FakePanels.h ../platform_gui/FakeHotkey.h
             ../tray/FakeTrayPlace.h
         LIBRARIES highraven_ui)
 endif()
@@ -76,7 +76,7 @@ highraven_add_test(tst_settlednotices
     LIBRARIES highraven_ui highraven_collector_core highraven_secure_test_support)
 
 # One file for each topic of the session list. A test of something new gets its own.
-foreach(test tst_applinks tst_attentionpanel tst_detailsbeside tst_dockcounts tst_listcolours tst_noticebell tst_paneldialogs tst_panelsettings tst_sessionchoices tst_sessionpanel tst_sessionrows)
+foreach(test tst_applinks tst_attentionpanel tst_detailsbeside tst_dockcounts tst_listcolors tst_noticebell tst_paneldialogs tst_panelsettings tst_sessionchoices tst_sessionpanel tst_sessionrows)
     highraven_add_test(${test}
         SOURCES ${test}.cpp SessionPanelFixture.h LivePanels.h RealPanels.h UrlSink.h
         LIBRARIES highraven_ui highraven_collector_core highraven_secure_test_support

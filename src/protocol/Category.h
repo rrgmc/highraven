@@ -12,7 +12,7 @@ namespace highraven
 struct Category {
     qint64 id = 0;
     QString name;
-    QString colour; // "#rrggbb"
+    QString color; // "#rrggbb"
 
     QJsonObject toJson() const;
     static Category fromJson(const QJsonObject &json);
@@ -40,7 +40,7 @@ struct SessionCategory {
 
     qint64 id = 0; // 0 is Uncategorized
     QString name;
-    QString colour;
+    QString color;
     Source source = Source::None;
 
     QJsonObject toJson() const;

@@ -8,7 +8,7 @@
 #include "protocol/Usage.h"
 #include "ui/data/CollectorClient.h"
 #include "ui/data/ForgeDesk.h"
-#include "ui/data/GroupColours.h"
+#include "ui/data/GroupColors.h"
 #include "ui/data/LinkTemplates.h"
 #include "ui/data/NoticeMarks.h"
 #include "ui/data/SessionContext.h"
@@ -87,10 +87,10 @@ public:
     void setMiddleClickCustom(bool isCustom) { m_middleClickCustom = isCustom; }
     bool isMiddleClickCustom() const { return m_middleClickCustom; }
     // The colors of the groups, in every session list. From there too, and the lists change them.
-    void setGroupColours(const GroupColours &colours);
-    const GroupColours &groupColours() const override { return m_groupColours; }
-    void chooseGroupColour(GroupLevel level, const QString &value, const QString &colour);
-    void giveGroupColour(GroupLevel level, const QString &value);
+    void setGroupColors(const GroupColors &colors);
+    const GroupColors &groupColors() const override { return m_groupColors; }
+    void chooseGroupColor(GroupLevel level, const QString &value, const QString &color);
+    void giveGroupColor(GroupLevel level, const QString &value);
 
     const QHash<QString, SessionPointer> &sessions() const { return m_sessions; }
     SessionPointer find(const QString &id) const { return m_sessions.value(id); }
@@ -222,7 +222,7 @@ private:
     bool m_showsPages = false;
     LinkTemplates m_linkTemplates;
     bool m_middleClickCustom = true;
-    GroupColours m_groupColours;
+    GroupColors m_groupColors;
     bool m_foldsBranches = false;
     Categories m_categories;
     PillLooks m_looks;

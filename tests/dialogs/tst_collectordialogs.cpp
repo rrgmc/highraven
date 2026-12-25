@@ -925,9 +925,9 @@ void CollectorDialogsTest::copiesCategories()
     QTRY_COMPARE(dialog.result(), int(QDialog::Accepted));
     const QList<Category> now = collector->board().categories().categories;
     QCOMPARE(now.size(), 3);
-    QCOMPARE(now[0].colour, u"#3b82f6"_s); // as it was
+    QCOMPARE(now[0].color, u"#3b82f6"_s); // as it was
     QCOMPARE(now[1].name, u"Side projects"_s);
-    QCOMPARE(now[1].colour, u"#22c55e"_s);
+    QCOMPARE(now[1].color, u"#22c55e"_s);
     QCOMPARE(now[2].name, u"Music"_s);
     QCOMPARE(other->board().categories().categories.size(), 3); // nothing went there
 }

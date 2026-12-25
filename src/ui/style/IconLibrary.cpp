@@ -77,9 +77,9 @@ QList<Icon> read()
     return icons;
 }
 
-QByteArray svgOf(const Icon &icon, const QColor &colour)
+QByteArray svgOf(const Icon &icon, const QColor &color)
 {
-    const QByteArray name = colour.name(QColor::HexRgb).toLatin1();
+    const QByteArray name = color.name(QColor::HexRgb).toLatin1();
     QByteArray svg = R"(<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">)";
     if (!icon.fill.isEmpty()) {
         svg += "<path fill=\"" + name + '"' + (icon.isEvenOdd ? " fill-rule=\"evenodd\"" : "") +
@@ -94,13 +94,13 @@ QByteArray svgOf(const Icon &icon, const QColor &colour)
 }
 
 // The relative luminance of WCAG 2, from 0 (black) to 1 (white).
-double luminance(const QColor &colour)
+double luminance(const QColor &color)
 {
     const auto channel = [](double value) {
         return value <= 0.04045 ? value / 12.92 : std::pow((value + 0.055) / 1.055, 2.4);
     };
-    return 0.2126 * channel(colour.redF()) + 0.7152 * channel(colour.greenF()) +
-           0.0722 * channel(colour.blueF());
+    return 0.2126 * channel(color.redF()) + 0.7152 * channel(color.greenF()) +
+           0.0722 * channel(color.blueF());
 }
 
 double contrast(const QColor &a, const QColor &b)
@@ -163,15 +163,14 @@ bool paint(QPainter &painter, const QRectF &rect, const QString &id, const QColo
     const Icon *icon = find(id);
     if (!icon)
         return false;
-    const bool ownColour =
-        icon->colour.isValid() && contrast(icon->colour, ground) >= kLeastContrast;
-    const QColor colour = ownColour ? icon->colour : ink;
+    const bool ownColor = icon->color.isValid() && contrast(icon->color, ground) >= kLeastContrast;
+    const QColor color = ownColor ? icon->color : ink;
 
     static QCache<std::pair<QString, QRgb>, QSvgRenderer> drawings(kKept);
-    const std::pair key(id, colour.rgb());
+    const std::pair key(id, color.rgb());
     QSvgRenderer *drawing = drawings.object(key);
     if (!drawing) {
-        drawing = new QSvgRenderer(svgOf(*icon, colour));
+        drawing = new QSvgRenderer(svgOf(*icon, color));
         drawings.insert(key, drawing);
     }
     const qreal side = std::min(rect.width(), rect.height());

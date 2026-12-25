@@ -41,7 +41,7 @@ constexpr std::chrono::days kQuietDays{31};
 constexpr qsizetype kMaxHistoryDays = 1000;
 
 // For new categories, in this order.
-constexpr QLatin1StringView kColours[] = {
+constexpr QLatin1StringView kColors[] = {
     "#0d6efd"_L1, "#198754"_L1, "#d63384"_L1, "#fd7e14"_L1,
     "#6f42c1"_L1, "#20c997"_L1, "#dc3545"_L1, "#6c757d"_L1,
 };
@@ -61,20 +61,20 @@ Wait waitFor(const SessionTimeline::Finish &finish)
     return {kTurnFinished, kTurnFinished + u':' + finish.eventId, finish.at};
 }
 
-QString unusedColour(const QList<Category> &categories)
+QString unusedColor(const QList<Category> &categories)
 {
-    for (const QLatin1StringView colour : kColours) {
+    for (const QLatin1StringView color : kColors) {
         if (std::none_of(categories.begin(), categories.end(),
-                         [colour](const Category &c) { return c.colour == colour; }))
-            return colour;
+                         [color](const Category &c) { return c.color == color; }))
+            return color;
     }
-    return kColours[static_cast<std::size_t>(categories.size()) % std::size(kColours)];
+    return kColors[static_cast<std::size_t>(categories.size()) % std::size(kColors)];
 }
 
-QString cleanColour(const QString &colour)
+QString cleanColor(const QString &color)
 {
     static const QRegularExpression pattern(u"^#[0-9a-f]{6}\\z"_s);
-    const QString clean = colour.trimmed().toLower();
+    const QString clean = color.trimmed().toLower();
     if (!pattern.match(clean).hasMatch())
         throw RequestError(RequestError::Kind::Invalid, u"the color is not #rrggbb"_s);
     return clean;
@@ -447,7 +447,7 @@ SessionCategory Board::categoryOf(const Member &member) const
     for (const Category &known : m_categories.categories) {
         if (known.id == category.id) {
             category.name = known.name;
-            category.colour = known.colour;
+            category.color = known.color;
         }
     }
     return category;
@@ -460,7 +460,7 @@ QString Board::accountOf(const Member &member) const
     return m_accountNames.value(session.accountId, session.account);
 }
 
-Session Board::labelled(const Member &member) const
+Session Board::labeled(const Member &member) const
 {
     Session session = member.timeline.session();
     session.category = categoryOf(member);
@@ -603,7 +603,7 @@ bool Board::counts(const Member &member, Time now) const
 
 Session Board::described(const Member &member, Time now) const
 {
-    Session session = labelled(member);
+    Session session = labeled(member);
     session.archived = isArchived(member);
     session.stale = isStale(member, now);
     // Old news is not a crash to look at now.
@@ -667,7 +667,7 @@ bool Board::isGraceOver(const Session &session, Time from, Time to) const
 
 Session Board::filterable(const Member &member, const SessionFilter &filter) const
 {
-    Session session = labelled(member);
+    Session session = labeled(member);
     if (!filter.status.isEmpty())
         addShownStatus(session, member);
     return session;
@@ -1391,25 +1391,24 @@ void Board::changeCategories(Change change)
         emit sessionsChanged(changed);
 }
 
-Category Board::addCategory(const QString &name, const QString &colour)
+Category Board::addCategory(const QString &name, const QString &color)
 {
     Category category{0, cleanCategoryName(name, 0),
-                      colour.isEmpty() ? unusedColour(m_categories.categories)
-                                       : cleanColour(colour)};
-    changeCategories([&] { category.id = m_store.addCategory(category.name, category.colour); });
+                      color.isEmpty() ? unusedColor(m_categories.categories) : cleanColor(color)};
+    changeCategories([&] { category.id = m_store.addCategory(category.name, category.color); });
     return category;
 }
 
 Category Board::updateCategory(qint64 id, const std::optional<QString> &name,
-                               const std::optional<QString> &colour)
+                               const std::optional<QString> &color)
 {
     for (Category category : std::as_const(m_categories.categories)) {
         if (category.id != id)
             continue;
         if (name)
             category.name = cleanCategoryName(*name, id);
-        if (colour)
-            category.colour = cleanColour(*colour);
+        if (color)
+            category.color = cleanColor(*color);
         changeCategories([&] { m_store.updateCategory(category); });
         return category;
     }

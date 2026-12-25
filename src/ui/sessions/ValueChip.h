@@ -24,7 +24,7 @@ public:
     Choice choice() const { return m_choice; }
     void setChoice(Choice choice);
     // A symbol of it before the text, where the mark of a choice goes.
-    void setDot(const QColor &colour, Symbol symbol = Symbol::Circle);
+    void setDot(const QColor &color, Symbol symbol = Symbol::Circle);
     Symbol symbol() const { return m_symbol; }
     // Nothing has this value any more.
     void setGone(bool isGone);

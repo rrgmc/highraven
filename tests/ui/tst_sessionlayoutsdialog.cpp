@@ -573,7 +573,7 @@ private:
             const RowDrawing drawing = drawingOf(row);
             to << '\n' << drawing.height << drawing.fill << drawing.edge;
             for (const RowPart &part : drawing.parts)
-                to << int(part.kind) << part.rect << part.text << part.colour << part.toolTip
+                to << int(part.kind) << part.rect << part.text << part.color << part.toolTip
                    << part.segments.size();
         }
         return all;

@@ -95,7 +95,7 @@ namespace
 {
 
 // One of the numbers on the Dock icon, as the system's own badge looks. `icon` has 128 points.
-void drawCount(int count, NSColor *colour, bool atLeft, NSRect icon)
+void drawCount(int count, NSColor *color, bool atLeft, NSRect icon)
 {
     if (count <= 0)
         return;
@@ -118,7 +118,7 @@ void drawCount(int count, NSColor *colour, bool atLeft, NSRect icon)
     const CGFloat width = qBound(height, size.width + 2 * padding, most);
     const NSRect badge = NSMakeRect(atLeft ? NSMinX(icon) : NSMaxX(icon) - width,
                                     NSMaxY(icon) - height, width, height);
-    [colour setFill];
+    [color setFill];
     [[NSBezierPath bezierPathWithRoundedRect:badge xRadius:height / 2 yRadius:height / 2] fill];
     [text drawAtPoint:NSMakePoint(NSMidX(badge) - size.width / 2, NSMidY(badge) - size.height / 2)
         withAttributes:attributes()];
@@ -434,12 +434,12 @@ bool macLook()
     return true;
 }
 
-bool tellsBeforeMinimising()
+bool tellsBeforeMinimizing()
 {
     return false;
 }
 
-bool asksToMinimise(const QByteArray & /*eventType*/, const void * /*message*/)
+bool asksToMinimize(const QByteArray & /*eventType*/, const void * /*message*/)
 {
     return false;
 }

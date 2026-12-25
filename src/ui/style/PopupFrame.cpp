@@ -1,6 +1,6 @@
 #include "ui/style/PopupFrame.h"
 
-#include "ui/style/Colours.h"
+#include "ui/style/Colors.h"
 
 #include <QPainter>
 #include <QScreen>
@@ -26,8 +26,8 @@ void PopupFrame::paintEvent(QPaintEvent * /*event*/)
 {
     QPainter painter(this);
     painter.fillRect(rect(), palette().color(QPalette::Window));
-    painter.setPen(colours::mix(palette().color(QPalette::Window),
-                                palette().color(QPalette::WindowText), 0.25));
+    painter.setPen(colors::mix(palette().color(QPalette::Window),
+                               palette().color(QPalette::WindowText), 0.25));
     painter.drawRect(rect().adjusted(0, 0, -1, -1));
 }
 

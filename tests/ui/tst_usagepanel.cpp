@@ -97,10 +97,10 @@ private slots:
         open();
         take({reading});
         QTRY_COMPARE(titles(), (QStringList{u"work"_s, u"Hour"_s, u"5 hours"_s, u"Day"_s}));
-        const QList<QColor> colours{rowcolours::busy, rowcolours::attention, rowcolours::bad};
+        const QList<QColor> colors{rowcolors::busy, rowcolors::attention, rowcolors::bad};
         for (int row = 1; row <= 3; ++row) {
             const RowPart meter = partOf(row, RowPart::Kind::Meter);
-            QCOMPARE(meter.colour, colours.at(row - 1));
+            QCOMPARE(meter.color, colors.at(row - 1));
             QCOMPARE(meter.share, *reading.limits.at(row - 1).used / 100.0);
             QCOMPARE(textOf(row, u"%1%"_s.arg(*reading.limits.at(row - 1).used)).look,
                      row == 1 ? Look::Plain : Look::Strong);

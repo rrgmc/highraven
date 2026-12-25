@@ -1,6 +1,6 @@
 #include "ui/dashboard/DashboardDialog.h"
 
-#include "dialogs/ColourChooser.h"
+#include "dialogs/ColorChooser.h"
 #include "ui/dashboard/DashboardStore.h"
 
 #include <QDialogButtonBox>
@@ -11,7 +11,7 @@
 namespace highraven
 {
 
-DashboardDialog::DashboardDialog(const QString &name, const QString &colour, QWidget *parent)
+DashboardDialog::DashboardDialog(const QString &name, const QString &color, QWidget *parent)
     : QDialog(parent)
 {
     setObjectName(QStringLiteral("dashboardDialog"));
@@ -20,14 +20,14 @@ DashboardDialog::DashboardDialog(const QString &name, const QString &colour, QWi
     m_name = new QLineEdit(name, this);
     m_name->setMinimumWidth(260);
     m_name->selectAll();
-    m_colour = new ColourChooser(this);
-    m_colour->setColour(colour);
+    m_color = new ColorChooser(this);
+    m_color->setColor(color);
     auto *buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, this);
 
     auto *form = new QFormLayout;
     form->setFieldGrowthPolicy(QFormLayout::AllNonFixedFieldsGrow);
     form->addRow(tr("&Name:"), m_name);
-    form->addRow(tr("Color:"), m_colour);
+    form->addRow(tr("Color:"), m_color);
     auto *layout = new QVBoxLayout(this);
     layout->addLayout(form);
     layout->addWidget(buttons);
@@ -45,9 +45,9 @@ QString DashboardDialog::name() const
     return m_name->text().trimmed();
 }
 
-QString DashboardDialog::colour() const
+QString DashboardDialog::color() const
 {
-    return m_colour->colour();
+    return m_color->color();
 }
 
 void DashboardDialog::edit(DashboardStore &store, const QString &dashboard, QWidget *parent)
@@ -55,9 +55,9 @@ void DashboardDialog::edit(DashboardStore &store, const QString &dashboard, QWid
     const Dashboard *found = store.find(dashboard);
     if (!found)
         return;
-    DashboardDialog dialog(found->name, found->colour, parent);
+    DashboardDialog dialog(found->name, found->color, parent);
     if (dialog.exec() == QDialog::Accepted)
-        store.setDetails(dashboard, dialog.name(), dialog.colour());
+        store.setDetails(dashboard, dialog.name(), dialog.color());
 }
 
 } // namespace highraven

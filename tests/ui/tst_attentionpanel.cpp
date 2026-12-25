@@ -323,16 +323,16 @@ private slots:
             const RowDrawing drawing = drawn(of, 1400);
             const auto found =
                 std::ranges::find(drawing.parts, RowPart::Kind::Badge, &RowPart::kind);
-            return found == drawing.parts.end() ? QColor() : found->colour;
+            return found == drawing.parts.end() ? QColor() : found->color;
         };
-        QCOMPARE(drawn(asks, 1400).edge, rowcolours::attention);
-        QCOMPARE(badge(asks), rowcolours::attention);
+        QCOMPARE(drawn(asks, 1400).edge, rowcolors::attention);
+        QCOMPARE(badge(asks), rowcolors::attention);
         asks.attention = SessionAttention{.level = "away", .since = live->now(), .dimmed = true};
         QVERIFY(!drawn(asks, 1400).edge.isValid());
-        QCOMPARE(badge(asks), rowcolours::neutral);
+        QCOMPARE(badge(asks), rowcolors::neutral);
         asks.attention->counts = true;
-        QCOMPARE(drawn(asks, 1400).edge, rowcolours::attention);
-        QCOMPARE(badge(asks), rowcolours::attention);
+        QCOMPARE(drawn(asks, 1400).edge, rowcolors::attention);
+        QCOMPARE(badge(asks), rowcolors::attention);
     }
 
     void groupsAndCounts()

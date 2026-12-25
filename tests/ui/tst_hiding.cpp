@@ -171,7 +171,7 @@ private slots:
     // onto the screens left, and when it returns the system moves back only the shown ones.
     void comingBackWhereTheyHid()
     {
-        start({.closeToTray = true, .minimiseToTray = true, .globalKey = key});
+        start({.closeToTray = true, .minimizeToTray = true, .globalKey = key});
         window->detach(window->current());
         QPointer<DetachedWindow> other = detached();
         QVERIFY(QTest::qWaitForWindowExposed(other));
@@ -206,7 +206,7 @@ private slots:
     // The icon is there for something else, so closing still ends the program.
     void closingEndsItOtherwise()
     {
-        start({.closeToTray = false, .minimiseToTray = true});
+        start({.closeToTray = false, .minimizeToTray = true});
         QVERIFY(endsTheProgram([this] { window->close(); }));
     }
 
@@ -226,7 +226,7 @@ private slots:
     void withoutAPlaceForTheIcon()
     {
         place.isThere = false;
-        start({.closeToTray = true, .minimiseToTray = true, .globalKey = key});
+        start({.closeToTray = true, .minimizeToTray = true, .globalKey = key});
         QVERIFY(QApplication::quitOnLastWindowClosed());
         window->hideApp();
         QCoreApplication::processEvents();
@@ -236,9 +236,9 @@ private slots:
         QVERIFY(!window->isVisible());
     }
 
-    void minimising()
+    void minimizing()
     {
-        start({.closeToTray = false, .minimiseToTray = true});
+        start({.closeToTray = false, .minimizeToTray = true});
         window->detach(window->current());
         window->showMinimized();
         QTRY_VERIFY(!window->isVisible());

@@ -39,7 +39,7 @@ private slots:
     void failures_data();
     void failures();
     void endsTheWholeTree();
-    void cancelling();
+    void canceling();
     void byHand();
     void aDryRun();
     void findsTheProgram();
@@ -400,7 +400,7 @@ void SummariesTest::endsTheWholeTree()
 #endif
 }
 
-void SummariesTest::cancelling()
+void SummariesTest::canceling()
 {
     tell(u"hang"_s);
     for (const QString &id : {u"s1"_s, u"s2"_s, u"s3"_s})

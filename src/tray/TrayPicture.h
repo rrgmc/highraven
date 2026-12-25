@@ -14,10 +14,10 @@ namespace highraven
 // has a collector too, and a raven on a summit for the UI. Each state differs in shape, not only in
 // color: with nothing to say it is plain, waiting adds a dot, trouble an exclamation mark, and
 // starting is pale.
-QIcon trayPicture(App app, TrayView::Health health, bool oneColour);
+QIcon trayPicture(App app, TrayView::Health health, bool oneColor);
 
 // The same, `size` units wide, on something transparent: it has holes.
 void paintTrayPicture(QPainter &painter, qreal size, App app, TrayView::Health health,
-                      bool oneColour);
+                      bool oneColor);
 
 } // namespace highraven

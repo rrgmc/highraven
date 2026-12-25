@@ -30,14 +30,14 @@ public:
     ~LayoutEditor() override;
 
     // What the menu of a cell asks of the page around the view.
-    struct Maximiser {
+    struct Maximizer {
         std::function<void(QWidget *cell)> toggle;
-        std::function<bool(QWidget *cell)> isMaximised;
+        std::function<bool(QWidget *cell)> isMaximized;
     };
 
     // Connects a view that shows the dashboard: its menus, drags, drops and the user's changes of
     // sizes and tabs. It is forgotten when it is destroyed.
-    void attach(LayoutView *view, const QString &dashboard, Maximiser maximiser = {});
+    void attach(LayoutView *view, const QString &dashboard, Maximizer maximizer = {});
 
     // The commands of the cell and tab menus. The menus ask before one that removes a panel; these
     // do not.
