@@ -19,7 +19,7 @@ The agent, project, machine and account of a session are [pills](design.md#a-ses
 - **The tooltip keeps the full name,** whatever the pill shows. So do the filters, the group headers, the notifications' texts and the quiet columns of Activity and Hours.
 - **Nothing changes without a look.** The icons of the agents stay our own drawings: a maker's logo shows only where I chose it.
 - **An icon that this version does not know** shows as the field's own, and the look keeps it. A short text that is empty shows the name.
-- **A line icon takes the field's colour,** and a logo its own, or the field's where it would hardly show on the pill.
+- **A line icon takes the field's color,** and a logo its own, or the field's where it would hardly show on the pill.
 - **A column is as wide as its widest pill,** so one machine without a look keeps the column wide.
 
 ## Where looks are kept
@@ -45,7 +45,7 @@ The agent, project, machine and account of a session are [pills](design.md#a-ses
 
 ## The icon set
 
-`resources/icons/icons.tsv` has general line icons (Lucide), and logos (Simple Icons, and a few of Lobe Icons). Their licences are in `licenses/icons.txt`. The set is favdir's, made from its `resources/actionicons/icons.tsv`:
+`resources/icons/icons.tsv` has general line icons (Lucide), and logos (Simple Icons, and a few of Lobe Icons). Their licenses are in `licenses/icons.txt`. The set is favdir's, made from its `resources/actionicons/icons.tsv`:
 
 ```bash
 python3 tools/icons/make_icons.py <favdir>/resources/actionicons/icons.tsv
@@ -57,7 +57,7 @@ Every shape is turned into SVG path data, which Qt and Compose both draw. A path
 |---|---|
 | ID | `lucide:laptop`, `brand:claude` |
 | title | "Laptop" |
-| colour | of a logo, as `RRGGBB`; empty for a line icon |
+| color | of a logo, as `RRGGBB`; empty for a line icon |
 | keywords | for the search |
 | rule | `evenodd`, or empty for `nonzero` |
 | lines | path data drawn with a round pen 2 wide, in a box of 24 by 24 |

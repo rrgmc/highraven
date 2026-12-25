@@ -15,7 +15,7 @@ namespace highraven
 class ColourChooser;
 struct Category;
 
-// The name and the colour of a category, new or not. The collector decides whether the name is
+// The name and the color of a category, new or not. The collector decides whether the name is
 // free, so the dialog stays until it has answered.
 class CategoryDialog : public QDialog
 {

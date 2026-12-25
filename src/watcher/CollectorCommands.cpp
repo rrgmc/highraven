@@ -54,7 +54,7 @@ public:
             if (m_isConfirmed)
                 return; // it has said all that was asked
             m_pairer.cancel();
-            end(failed(u"Cancelled."_s));
+            end(failed(u"Canceled."_s));
         });
     }
 

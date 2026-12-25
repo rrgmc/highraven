@@ -34,7 +34,7 @@ CategoryDialog::CategoryDialog(PinnedClient *client, const Category &category, Q
     auto *form = new QFormLayout;
     form->setFieldGrowthPolicy(QFormLayout::AllNonFixedFieldsGrow);
     form->addRow(tr("&Name:"), m_name);
-    form->addRow(tr("Colour:"), m_colour);
+    form->addRow(tr("Color:"), m_colour);
     auto *layout = new QVBoxLayout(this);
     layout->addLayout(form);
     layout->addWidget(m_problem);

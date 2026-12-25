@@ -60,9 +60,9 @@ HeaderPill::Fill HeaderPill::fill() const
     return m_fill;
 }
 
-// A colour of medium lightness and saturation is mixed into the header's
+// A color of medium lightness and saturation is mixed into the header's
 // background: a little in a light palette, a little more in a dark one, where
-// the same amount reads weaker. The text keeps the palette's text colour.
+// the same amount reads weaker. The text keeps the palette's text color.
 QColor HeaderPill::fillColour(const QPalette &palette) const
 {
     const QColor window = palette.color(QPalette::Window);

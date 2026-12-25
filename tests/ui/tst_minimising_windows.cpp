@@ -22,8 +22,8 @@ class Window : public MainWindow
 public:
     using MainWindow::MainWindow;
 
-    // What Windows sends when the user minimises the window, before it does so. Whether the window
-    // took it: otherwise Windows goes on and minimises it.
+    // What Windows sends when the user minimizes the window, before it does so. Whether the window
+    // took it: otherwise Windows goes on and minimizes it.
     bool takes(WPARAM command, UINT kind = WM_SYSCOMMAND)
     {
         MSG message{};
@@ -37,7 +37,7 @@ public:
 } // namespace
 
 // Hidden while Windows still draws it shrinking, a window can leave that picture on the screen. So
-// the window hides instead of being minimised (docs/platforms.md).
+// the window hides instead of being minimized (docs/platforms.md).
 class MinimisingTest : public QObject
 {
     Q_OBJECT

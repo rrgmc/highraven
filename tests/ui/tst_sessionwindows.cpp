@@ -562,7 +562,7 @@ private slots:
         // Only while it needs me.
         auto *aside = details->findChild<QToolButton *>("asideButton");
         QVERIFY(aside->isHidden());
-        Event asks = answered.question(live->now() + std::chrono::seconds(4), "Which colour?");
+        Event asks = answered.question(live->now() + std::chrono::seconds(4), "Which color?");
         asks.id = "asks-again";
         live->board().apply({asks});
         QTRY_VERIFY(aside->isVisible());

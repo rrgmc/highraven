@@ -12,7 +12,7 @@ namespace highraven
 namespace
 {
 
-constexpr qreal kStrength = 0.25; // how much of the accent colour is in it
+constexpr qreal kStrength = 0.25; // how much of the accent color is in it
 
 // Gives way to the buttons where the window is narrow.
 class Hint : public QLabel

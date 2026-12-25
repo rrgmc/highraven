@@ -268,7 +268,7 @@ extension WindowTests {
             #expect(!(try await said(at: SampleBoard.now.adding(seconds: 120)).contains("Sent a notification")))
         }
 
-        /// The colours stand out only while it counts, whatever the level is called.
+        /// The colors stand out only while it counts, whatever the level is called.
         @Test func oneThatDoesNotCountHasNoEdge() throws {
             let white: [UInt8] = [255, 255, 255]
             func edge(_ session: Session) throws -> [UInt8] {

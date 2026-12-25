@@ -233,8 +233,8 @@ Claude Code writes them into the transcript as lines of the type `user`, like mi
 | `peer` | `system` | the line `Another Claude session sent a message:`, then `<agent-message …>` | 2.1.272 to 2.1.355 | the agent's own |
 | `peer` | `system` | the same line, then `<cross-session-message …>` | 2.1.321 to 2.1.355 | the agent's own |
 | none | `sdk` | `<ci-monitor-event>`: the Desktop app tells of CI by itself | 2.1.321 to 2.1.347 | the agent's own |
-| `auto-continuation` | `system` | no tag | 2.1.345 to 2.1.355 | not recognised, counts as mine |
-| none | `system` | no tag, with `isMeta`: perhaps scheduled prompts | 2.1.317 to 2.1.355 | not recognised, counts as mine |
+| `auto-continuation` | `system` | no tag | 2.1.345 to 2.1.355 | not recognized, counts as mine |
+| none | `system` | no tag, with `isMeta`: perhaps scheduled prompts | 2.1.317 to 2.1.355 | not recognized, counts as mine |
 | none | `sdk` or none | anything, often `<system-reminder>` | 2.1.202 to 2.1.356 | not known whose, counts as mine |
 | `human` | `typed`, `sdk`, `queued`, `suggestion_accepted` or none | anything, also `<system-reminder>`, `<command-message>`, `<command-name>`, `<bash-input>` or `<pasted_content>` | 2.1.197 to 2.1.356 | mine |
 

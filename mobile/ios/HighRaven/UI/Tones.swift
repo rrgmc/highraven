@@ -2,8 +2,8 @@ import Meaning
 import SwiftUI
 import UIKit
 
-/// What a colour says. The same kinds and colours as on the desktop and on Android, and always beside a
-/// word: no state is told by its colour alone.
+/// What a color says. The same kinds and colors as on the desktop and on Android, and always beside a
+/// word: no state is told by its color alone.
 enum Tone: Hashable {
     /// Waits for me.
     case attention
@@ -17,7 +17,7 @@ enum Tone: Hashable {
     case notLanded
     case neutral
 
-    /// Of a dot, a bar, an outline or an icon on the screen's own colour.
+    /// Of a dot, a bar, an outline or an icon on the screen's own color.
     var mark: Color { shades.mark }
     /// Behind a word in `ink`.
     var fill: Color { shades.fill }

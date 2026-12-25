@@ -84,7 +84,7 @@ final class Following {
         if board.archivedNeeds > 0 && !hasArchived && hasBegun { startLoading() }
     }
 
-    /// Until its task is cancelled, or until this device has to be paired again.
+    /// Until its task is canceled, or until this device has to be paired again.
     func run() async {
         var since = board.clock()
         var trouble: Trouble?
@@ -121,7 +121,7 @@ final class Following {
             await board.hurry.wait(atMost: wait)
             wait = min(wait * 2, timing.lastWait)
         }
-        // In a task of its own, as this one is cancelled.
+        // In a task of its own, as this one is canceled.
         await Task { await leave() }.value
     }
 
@@ -337,7 +337,7 @@ final class Following {
         }
     }
 
-    /// Again after a pause when there was no answer or a failure, until its task is cancelled.
+    /// Again after a pause when there was no answer or a failure, until its task is canceled.
     private func sayItFollows() async {
         while !Task.isCancelled {
             switch await follow(true, limit: timing.answer) {

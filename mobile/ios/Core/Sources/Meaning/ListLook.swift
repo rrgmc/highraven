@@ -30,7 +30,7 @@ public struct RowGround: Hashable, Sendable {
     }
 }
 
-/// How the highlight of the last active session goes, as on the desktop (docs/design.md, "The colours of the
+/// How the highlight of the last active session goes, as on the desktop (docs/design.md, "The colors of the
 /// rows"). In seconds.
 public enum Highlight {
     /// After the last activity.

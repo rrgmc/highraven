@@ -483,7 +483,7 @@ void OwnCollectorTest::stopsAtTheEndOfTheSession()
     collector.sessionEnds();
     QCOMPARE(collector.starter().state(), State::Off);
     QVERIFY(!isProgramRunning(paths, App::Collector));
-    // The app is still there: the sign-out was cancelled.
+    // The app is still there: the sign-out was canceled.
     QTRY_COMPARE_WITH_TIMEOUT(collector.starter().state(), State::Running, kLimitMs);
     collector.stopNow();
     QVERIFY(!isProgramRunning(paths, App::Collector));

@@ -12,7 +12,7 @@ namespace
 
 using Health = TrayView::Health;
 
-// In a square of 16 units. These colours stand out on a dark and on a light taskbar.
+// In a square of 16 units. These colors stand out on a dark and on a light taskbar.
 constexpr QColor kBlue(0x5b, 0x7c, 0xfa);
 constexpr QColor kGrey(0x8a, 0x93, 0xa5);
 constexpr QColor kAmber(0xf5, 0x9e, 0x0b);

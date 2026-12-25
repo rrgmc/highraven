@@ -29,7 +29,7 @@ struct Badge: View {
         Text(text)
             .font(.caption.weight(.medium))
             .lineLimit(1)
-            // On the screen's own colour the words need no more than the usual ink.
+            // On the screen's own color the words need no more than the usual ink.
             .foregroundStyle(form == .filled ? tone.ink : .primary)
             .padding(.horizontal, 7)
             .padding(.vertical, 2)
@@ -237,13 +237,13 @@ struct Meter: View {
 }
 
 extension Meter {
-    /// How far a session is: grey for what may not be so any more.
+    /// How far a session is: gray for what may not be so any more.
     init(percent: Int, isOld: Bool) {
         self.init(share: Double(percent) / 100, tone: isOld ? .neutral : percent == 100 ? .good : .busy)
     }
 }
 
-/// My own colour, which can be any, so the name stands beside it and not on it.
+/// My own color, which can be any, so the name stands beside it and not on it.
 struct CategoryMark: View {
     let category: SessionCategory
 

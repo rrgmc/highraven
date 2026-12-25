@@ -29,7 +29,7 @@ public:
     // The levels and switches that the collector of these sessions has, with their names and icons.
     // Empty before they are loaded, and from a collector without them.
     virtual const AttentionChoices &attention() const = 0;
-    // The colours of the groups.
+    // The colors of the groups.
     virtual const GroupColours &groupColours() const = 0;
     // The last notice of this session, while its line has the bell for it (NoticeMarks). Null for
     // none, and only good until something changes.

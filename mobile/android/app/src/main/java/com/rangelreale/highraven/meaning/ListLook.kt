@@ -22,7 +22,7 @@ data class RowGround(
     val isLatest: Boolean = false,
 )
 
-/** How the highlight of the last active session goes, as on the desktop (docs/design.md, "The colours of the rows"). */
+/** How the highlight of the last active session goes, as on the desktop (docs/design.md, "The colors of the rows"). */
 object Highlight {
     /** After the last activity. */
     val STAYS = 15.seconds

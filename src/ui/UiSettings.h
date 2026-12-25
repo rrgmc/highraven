@@ -17,7 +17,7 @@ struct UiSettings {
     // Closing the window hides the app, and it goes on. So at first, as the notifications show only
     // while it runs.
     bool closeToTray = true;
-    bool minimiseToTray = false; // a minimised window leaves the taskbar or the Dock
+    bool minimiseToTray = false; // a minimized window leaves the taskbar or the Dock
     QKeySequence globalKey = {}; // shows or hides the app from any program
     QKeySequence nextKey = {};   // goes to the next session that needs the user, from there too
     DockCounts dock = DockCounts::standard();

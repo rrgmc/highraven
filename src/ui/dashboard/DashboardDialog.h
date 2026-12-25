@@ -10,7 +10,7 @@ namespace highraven
 class ColourChooser;
 class DashboardStore;
 
-// The name and the colour of a dashboard.
+// The name and the color of a dashboard.
 class DashboardDialog : public QDialog
 {
     Q_OBJECT

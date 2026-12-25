@@ -769,7 +769,7 @@ QColor SessionParts::statusColour(const Session &session)
     // What does not count is not to stand out.
     if (kind == Kind::NeedsYou && session.isLeftOut())
         return rowcolours::neutral;
-    // These two have states of different colours.
+    // These two have states of different colors.
     return kind == Kind::NeedsYou || kind == Kind::Working ? colourOf(session.state)
                                                            : colourOf(kind);
 }

@@ -59,7 +59,7 @@ bool canReverse(SessionOrder order);
 // "Newest first" and "Oldest first", or "A to Z" and "Z to A".
 QString directionName(SessionOrder order, bool reversed);
 
-// The colour of the rows of groups: none, the same for all, or another for each. One that was
+// The color of the rows of groups: none, the same for all, or another for each. One that was
 // chosen for a group (GroupColours) goes before all of them.
 enum class GroupColouring { None, One, Each };
 inline constexpr GroupColouring kGroupColourings[] = {GroupColouring::None, GroupColouring::One,

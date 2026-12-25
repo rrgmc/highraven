@@ -1,6 +1,6 @@
 // Copied from src/core/LayoutNormalise.cpp of mirante-core (https://github.com/rrgmc/mirante-core),
 // and adapted. Copyright (c) 2026 Rangel Reale, MIT license: licenses/mirante-core.txt The
-// normalisation rules of a layout tree:
+// normalization rules of a layout tree:
 // 1. a split with one child becomes that child;
 // 2. a split inside a split of the same direction is merged into it;
 // 3. a tab group with no tabs becomes an empty cell;
@@ -42,7 +42,7 @@ namespace highraven::layout
 namespace
 {
 
-// A tracked path relative to the node being normalised. nullopt once the
+// A tracked path relative to the node being normalized. nullopt once the
 // tracked node is gone.
 using Track = std::optional<NodePath>;
 
@@ -123,7 +123,7 @@ public:
     }
 
 private:
-    // Normalises the children of node. Returns true if any changed, and fills
+    // Normalizes the children of node. Returns true if any changed, and fills
     // inner with the tracked node's position, or clears track if it is gone.
     bool children(LayoutNode &node, Track *track, std::optional<ChildTrack> &inner)
     {

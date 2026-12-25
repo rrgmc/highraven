@@ -662,8 +662,8 @@
     <string name="layout_always">The title, a question and the reason of a failure always show. The details of a session have everything.</string>
     <string name="layout_rows">Title and rows</string>
     <string name="layout_label">Label</string>
-    <string name="layout_circle">Coloured circle</string>
-    <string name="layout_square">Coloured square</string>
+    <string name="layout_circle">Colored circle</string>
+    <string name="layout_square">Colored square</string>
     <string name="layout_hidden">Hidden</string>
     <string name="layout_space">Space between the rows</string>
     <string name="layout_small">Small</string>

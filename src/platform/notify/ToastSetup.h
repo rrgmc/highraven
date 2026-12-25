@@ -13,7 +13,7 @@ namespace highraven
 namespace toast
 {
 
-// Our app ID, which names the notifications in the notification centre and in the settings.
+// Our app ID, which names the notifications in the notification center and in the settings.
 extern const QString kAppId;
 // The group of all our toasts, which Windows wants beside the tag to take one away.
 extern const QString kGroup;

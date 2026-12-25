@@ -5,7 +5,7 @@
 #   sh packaging/macos/sign.sh <app> <identity>
 #
 # The identity "-" signs ad hoc: a downloaded copy then needs Open Anyway in System Settings. A
-# Developer ID gets the hardened runtime and the time stamp that notarising needs.
+# Developer ID gets the hardened runtime and the time stamp that notarizing needs.
 
 set -eu
 APP=$1

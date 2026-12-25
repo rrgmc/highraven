@@ -34,7 +34,7 @@ enum class Look {
     SmallFaint // said, but no longer true
 };
 
-// The fonts and colours of a view.
+// The fonts and colors of a view.
 class RowStyle
 {
 public:
@@ -52,7 +52,7 @@ public:
     int smallLineHeight() const { return m_smallLineHeight; } // of the small ones
     int clockWidth() const { return m_clockWidth; }           // of any "00:00" in a small look
 
-    // A colour that stands out from the base as text, and the pale fill for a badge of it.
+    // A color that stands out from the base as text, and the pale fill for a badge of it.
     QColor inked(const QColor &colour) const;
     QColor fill(const QColor &colour) const;
     // Half as strong as a badge's fill, and see-through, so that a selected row shows under it.
@@ -72,7 +72,7 @@ private:
     int m_clockWidth = 0;
 };
 
-// The shape of a small mark in a colour: a state is round, and a status is square.
+// The shape of a small mark in a color: a state is round, and a status is square.
 enum class Symbol { Circle, Square };
 // With the painter's pen and brush.
 void paintSymbol(QPainter &painter, const QRectF &rect, Symbol symbol);
@@ -80,14 +80,14 @@ void paintSymbol(QPainter &painter, const QRectF &rect, Symbol symbol);
 struct RowPart {
     enum class Kind {
         Text,
-        Badge,    // a text on a pale fill of its colour
-        Icon,     // alone, in the look's colour
-        Pill,     // an icon and a text, in an outline and a pale tint of its colour
-        Dot,      // filled with the colour, or only an outline for a guess
+        Badge,    // a text on a pale fill of its color
+        Icon,     // alone, in the look's color
+        Pill,     // an icon and a text, in an outline and a pale tint of its color
+        Dot,      // filled with the color, or only an outline for a guess
         Rail,     // the line that joins the dots of a timeline
         Arrow,    // of a group: `share` is 1 when it is open
         Meter,    // filled up to `share`
-        Done,     // a tick in a circle of the colour
+        Done,     // a tick in a circle of the color
         Failed,   // a cross in one
         Segments, // a bar made of `segments`, by their sizes
         Question, // the mark before one
@@ -130,7 +130,7 @@ struct RowDrawing {
     const RowPart *partAt(const QPoint &position) const; // relative to the row
 };
 
-// The state's colour, of medium lightness: for both themes, through RowStyle::inked() and fill().
+// The state's color, of medium lightness: for both themes, through RowStyle::inked() and fill().
 QColor colourOf(SessionState state);
 QColor colourOf(SessionStatus::Kind kind);
 namespace rowcolours
@@ -145,12 +145,12 @@ inline const QColor unlanded{0xa1, 0x62, 0x07}; // work without a pull request
 inline const QColor notified{0xea, 0xb3, 0x08}; // yellow, so that it is not the amber of a wait
 inline const QColor neutral{0x78, 0x78, 0x80};
 // Of what a session belongs to: only in outlines and pale tints, since the
-// states have colours like these.
+// states have colors like these.
 inline const QColor agent{0x64, 0x74, 0x8b}; // slate: a pink one looked like an error
 inline const QColor project{0x3b, 0x82, 0xf6};
 inline const QColor machine{0x14, 0xa0, 0x92};
 inline const QColor account{0xa8, 0x55, 0xf7};
-// How much of the text's colour the background of a row has. A group's is well above that of every
+// How much of the text's color the background of a row has. A group's is well above that of every
 // other row, or a shaded session looks like the heading of a group.
 inline qreal headingShade(bool isDark)
 {
@@ -187,7 +187,7 @@ public:
     RowPart *badge(const QString &text, const QColor &colour);
     RowPart *busyBadge(const QString &text, const QColor &colour);
     RowPart *busy(const QColor &colour, int size = kDot);
-    // Smaller, in an outline of its colour with no fill: what does not count yet.
+    // Smaller, in an outline of its color with no fill: what does not count yet.
     RowPart *outlineBadge(const QString &text, const QColor &colour);
     int outlineBadgeWidth(const QString &text) const;
     // Quieter than a badge: it names something, and says nothing of how it goes.

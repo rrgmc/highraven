@@ -22,7 +22,7 @@ The [website](https://rrgmc.github.io/highraven/) gives a short tour.
 
 The picture above has the layout **Full**, which shows every part of a session at once. You start with it, but you do not have to keep it. This is the same kind of list with the layout **Calm**:
 
-![A session list with the layout Calm: each session has a coloured dot, its title and at most a line or two](docs/images/layout-calm.png)
+![A session list with the layout Calm: each session has a colored dot, its title and at most a line or two](docs/images/layout-calm.png)
 
 To change it, open the menu of the session list (**⋮**), and choose another one under **Session Layout**:
 

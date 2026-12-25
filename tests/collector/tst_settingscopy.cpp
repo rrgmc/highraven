@@ -219,7 +219,7 @@ void SettingsCopyTest::changesNothingWithAMistake_data()
         << with(set, list, QJsonArray{category(7, u"Work"_s), category(8, u"work"_s)});
     QTest::newRow("no ID") << with(set, list, QJsonArray{category(0, u"A"_s)});
     QTest::newRow("no name") << with(set, list, QJsonArray{category(7, u" "_s)});
-    QTest::newRow("a colour") << with(set, list, QJsonArray{category(7, u"A"_s, u"red"_s)});
+    QTest::newRow("a color") << with(set, list, QJsonArray{category(7, u"A"_s, u"red"_s)});
     QTest::newRow("a project's default")
         << with(set, {u"categories"_s, u"projects"_s}, QJsonObject{{"example/shop"_L1, 3}});
     QTest::newRow("no categories") << with(set, {u"categories"_s}, QJsonArray());

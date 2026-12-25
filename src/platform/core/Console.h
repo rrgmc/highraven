@@ -16,7 +16,7 @@ QStringList programArguments(int argc, char *argv[]);
 void printLine(const QString &line);
 void printErrorLine(const QString &line);
 
-// How wide the terminal is that stdout goes to, when it shows colours set with ANSI codes. Nothing
+// How wide the terminal is that stdout goes to, when it shows colors set with ANSI codes. Nothing
 // for a pipe, a file, and a terminal without them.
 std::optional<int> terminalColumns();
 // Writes lines with such codes in them. Only for a terminal that has them.

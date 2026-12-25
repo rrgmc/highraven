@@ -31,7 +31,7 @@ public:
     // An entry with a tick.
     struct Switch {
         QString text;
-        // Nothing when it cannot be changed, which greys it.
+        // Nothing when it cannot be changed, which grays it.
         std::function<std::optional<bool>()> state;
         // Gives what went wrong, or an empty text.
         std::function<QString(bool on)> set;

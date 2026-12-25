@@ -27,7 +27,7 @@ public:
     bool isDark(int x, int y) const;
 
     // For a terminal, with the margin: each character is two squares, one above the other. The
-    // colours are set with ANSI codes, as the terminal's own may be light on dark, which not every
+    // colors are set with ANSI codes, as the terminal's own may be light on dark, which not every
     // camera reads. Every line is fullSize() characters wide.
     QStringList terminalLines() const;
 

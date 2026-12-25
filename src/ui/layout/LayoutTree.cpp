@@ -106,7 +106,7 @@ void insertTabAt(LayoutNode &tabs, int index, LayoutNode node, const QString &ti
 
 // Replaces the node at path with a split holding it and node, node on edge.
 // This always nests a new split, even when the parent split has the same
-// direction; normalisation rule 2 then merges it into the parent, giving each
+// direction; normalization rule 2 then merges it into the parent, giving each
 // part half of the old node's share.
 NodePath splitAt(LayoutNode &tree, const NodePath &path, Edge edge, LayoutNode node)
 {
@@ -271,7 +271,7 @@ LayoutNode removeNode(const LayoutNode &tree, const NodePath &path)
 
 // Zones:
 // - Edge splits the target, putting the moved node on that edge.
-// - Centre on an empty cell replaces the cell with the moved node.
+// - Center on an empty cell replaces the cell with the moved node.
 //   Elsewhere it adds the moved node as a tab, like addTab.
 // - TabBar inserts the moved node into the target tab group at tabIndex, an
 //   index in the tree before the move.
