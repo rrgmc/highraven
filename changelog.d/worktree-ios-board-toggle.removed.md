@@ -1,1 +1,1 @@
-- iPad: the setting **Session details** under **Collectors**, as the details no longer open over the list. On the board they still open over the columns.
+- iPad: the setting **Session details** under **Collectors**. The details of a session always open from the right, over the list or the board.

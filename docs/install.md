@@ -205,7 +205,7 @@ The app tells you when a newer version is out, and **Collectors > Updates** look
 
 ## iPhone and iPad
 
-iOS or iPadOS 17 or newer. The app watches the sessions of a collector on another computer, and reports nothing itself. It has views of your own: **Now**, with the sessions by status and what needs you at the top, **By project** and **Activity** to begin with. A tap on a session opens its details. In a wide window, as on an iPad, they are beside the list. Such a window can also show up to three views as the columns of a board.
+iOS or iPadOS 17 or newer. The app watches the sessions of a collector on another computer, and reports nothing itself. It has views of your own: **Now**, with the sessions by status and what needs you at the top, **By project** and **Activity** to begin with. A tap on a session opens its details. In a wide window, as on an iPad, they open over the list from the right. Such a window can also show up to three views as the columns of a board.
 
 It is not in the App Store. An iPhone or iPad only runs an app that was signed for it, so you sign this one with your own Apple account, on a Mac with Xcode. The account sets how long the app then runs:
 

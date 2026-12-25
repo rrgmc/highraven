@@ -9,7 +9,7 @@
     /// of a page. `-layout <ID>` makes a built-in session layout the default, such as `compact`, or one with the
     /// choices of a layout's file: `-layout '{"stripes": true}'`.
     enum Sample: String, CaseIterable {
-        case now, nowIdle, nothing, old, search, views, unknownView, many, live
+        case now, nowIdle, screenSettings, nothing, old, search, views, unknownView, many, live
         case board, boardOld, boardRemoved, boardNothing, boardOpen, boardSettings, boardMore, boardStill, boardLive
         case manyViews, form, formPlace, formView, viewLayout, addView, renameView, deleteView, nothingInView
         case activity, activityEmpty, activityOffline, notifications, activityForm
@@ -108,6 +108,7 @@
                         $0.change("now") { (one: inout SessionListSettings) in one.collapse(all: []) }
                     }
                 }
+            case .screenSettings: shell(SampleBoard.busy) { $0.look.showsScreenSettings = true }
             case .nothing:
                 shell(BoardState(collector: SampleBoard.home, link: .connected, dataAt: .now, isLoaded: true))
             case .old: shell(Self.oldBoard)
@@ -133,7 +134,7 @@
                 board(SampleBoard.busy) {
                     $0.open(SessionTarget("claude:search", of: SampleBoard.home.fingerprint))
                 }
-            case .boardSettings: board(SampleBoard.busy) { $0.look.showsBoardSettings = true }
+            case .boardSettings: board(SampleBoard.busy) { $0.look.showsScreenSettings = true }
             case .boardMore: board(SampleBoard.busy) { $0.look.column = 1 }
             case .boardStill: board(SampleBoard.many(600))
             case .boardLive: board(SampleBoard.many(600)) { Self.keepChanging($0) }

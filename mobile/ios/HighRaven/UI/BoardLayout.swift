@@ -45,8 +45,6 @@ struct BoardLayout: View {
                 .modifier(BoardBar(parts: parts, actions: actions, first: first, most: most) { turn(to: $0, most) })
             }
         }
-        .keepsScreenOn(choice.keepsScreenOn)
-        .onDisappear { parts.look.showsBoardSettings = false }
     }
 
     private func turn(to column: Int, _ most: Int) {
@@ -70,7 +68,6 @@ private struct BoardBar: ViewModifier {
             .navigationBarTitleDisplayMode(.inline)
             // No list is right below it, which would show it when scrolled.
             .toolbarBackground(.visible, for: .navigationBar)
-            .overlay(alignment: .topTrailing) { BoardSettingsPlace(parts: parts) }
             .toolbar {
                 PauseButton(parts: parts, actions: actions)
                 if most > 0 {
@@ -81,9 +78,6 @@ private struct BoardBar: ViewModifier {
                         Button("More columns", systemImage: "chevron.forward") { turn(first + 1) }
                             .disabled(first == most)
                     }
-                }
-                ToolbarItem(placement: .primaryAction) {
-                    Button("Board settings", systemImage: "gearshape") { parts.look.showsBoardSettings = true }
                 }
                 WindowButtons(parts: parts, actions: actions)
             }
@@ -109,28 +103,34 @@ struct BoardToggle: View {
     }
 }
 
-/// Where the settings open: below their button. Not from the button itself, as the system ends the app when a
-/// page opens from one that is not in the bar, such as before the bar is there.
-private struct BoardSettingsPlace: View {
+/// Where the settings of the screen open: below their button, at the same place in every layout. Not from the
+/// button itself, as the system ends the app when a page opens from one that is not in the bar, such as before
+/// the bar is there.
+struct ScreenSettingsPlace: View {
     /// To about the middle of the button, over the two after it. It differs a little between the systems.
     private static let end = 150.0
+    /// Of the bar.
+    private static let height = 50.0
 
     let parts: BoardParts
 
     var body: some View {
         @Bindable var look = parts.look
         Color.clear.frame(width: 1, height: 1)
-            .popover(isPresented: $look.showsBoardSettings, arrowEdge: .top) {
-                BoardSettings(keepsScreenOn: parts.settings.board.keepsScreenOn) { isOn in
+            .popover(isPresented: $look.showsScreenSettings, arrowEdge: .top) {
+                ScreenSettings(keepsScreenOn: parts.settings.board.keepsScreenOn) { isOn in
                     parts.changeBoard { $0.keepsScreenOn = isOn }
                 }
             }
             .padding(.trailing, Self.end)
+            .padding(.top, Self.height)
+            .allowsHitTesting(false)
             .accessibilityHidden(true)
+            .onDisappear { look.showsScreenSettings = false }
     }
 }
 
-struct BoardSettings: View {
+struct ScreenSettings: View {
     let keepsScreenOn: Bool
     let change: (Bool) -> Void
 
@@ -147,7 +147,7 @@ struct BoardSettings: View {
         VStack(alignment: .leading, spacing: 12) {
             Toggle("Keep the screen on", isOn: Binding(get: { keepsScreenOn }, set: { change($0) }))
             Text(
-                "Only while the board shows and High Raven is in front. This costs charge: an old iPad can lose it "
+                "Only in a wide window, and while High Raven is in front. This costs charge: an old iPad can lose it "
                     + "even on its charger. A darker screen helps."
             )
             .font(.subheadline)

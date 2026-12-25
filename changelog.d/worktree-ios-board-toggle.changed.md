@@ -1,2 +1,2 @@
 - iPad: one button, **Board**, turns the board on and off. It keeps its icon, size and place, and is highlighted while the board shows.
-- iPad: the details of a session are always beside the list.
+- iPad: the gear with **Keep the screen on** is in the list too, not only on the board, and keeps the screen on in both.

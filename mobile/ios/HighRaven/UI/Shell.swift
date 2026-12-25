@@ -25,8 +25,11 @@ struct Shell: View {
     var body: some View {
         GeometryReader { window in
             let isWide = sizeClass == .regular && window.size.width >= Browse.widthForTwo
+            let hasBoard = isWide && parts.board.state.collector != nil
             layout(isWide: isWide, width: window.size.width)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .overlay(alignment: .topTrailing) { if hasBoard { ScreenSettingsPlace(parts: parts) } }
+                .keepsScreenOn(hasBoard && parts.settings.board.keepsScreenOn)
         }
         .modifier(SessionMenus(parts: parts))
         .modifier(ViewPages(parts: parts))
@@ -46,7 +49,7 @@ struct Shell: View {
                 // With the largest text sizes a column of browse holds a word or two.
                 PhoneLayout(parts: parts, actions: actions, hasBoard: isWide && isPaired)
             } else if isPaired {
-                Browse(parts: parts, actions: actions)
+                Browse(parts: parts, actions: actions, width: width)
             } else if state.isLoaded {
                 NotPaired(pair: actions.pair)
             }
@@ -66,7 +69,7 @@ private struct PhoneLayout: View {
             BoardPage(parts: parts, actions: actions, hasTabs: true, hasBoard: hasBoard)
                 .saysChanges(parts)
                 .navigationDestination(for: SessionTarget.self) { _ in
-                    SessionPage(parts: parts, actions: actions, hasBanner: true)
+                    SessionPage(parts: parts, actions: actions)
                         .saysChanges(parts)
                         .navigationTitle("Session")
                         .navigationBarTitleDisplayMode(.inline)
@@ -141,8 +144,7 @@ struct BoardPage: View {
         }
         PauseButton(parts: parts, actions: actions)
         ToolbarItem(placement: .primaryAction) { ViewFormButton(view: view, parts: parts) }
-        // Browse has them at the end of the window, in the bar of the details.
-        if hasTabs { WindowButtons(parts: parts, actions: actions, hasBoard: hasBoard) }
+        WindowButtons(parts: parts, actions: actions, hasBoard: hasBoard)
     }
 }
 
@@ -179,7 +181,12 @@ struct WindowButtons: ToolbarContent {
     var hasBoard = true
 
     var body: some ToolbarContent {
-        if hasBoard { ToolbarItem(placement: .primaryAction) { BoardToggle(parts: parts) } }
+        if hasBoard {
+            ToolbarItem(placement: .primaryAction) {
+                Button("Screen settings", systemImage: "gearshape") { parts.look.showsScreenSettings = true }
+            }
+            ToolbarItem(placement: .primaryAction) { BoardToggle(parts: parts) }
+        }
         ToolbarItem(placement: .primaryAction) {
             Button("Collectors", systemImage: "desktopcomputer", action: actions.collectors)
         }
