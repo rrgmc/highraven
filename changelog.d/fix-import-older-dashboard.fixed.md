@@ -1,1 +1,0 @@
-- Importing a dashboard that an older version exported gives each of its session lists the right look. Before, only the first list was sure to follow your default session layout.
