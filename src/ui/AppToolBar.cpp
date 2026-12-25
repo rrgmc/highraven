@@ -1,6 +1,7 @@
 #include "ui/AppToolBar.h"
 
 #include "dialogs/AppStyle.h"
+#include "dialogs/FrameColor.h"
 #include "ui/CollectorCommands.h"
 #include "ui/UsagePopup.h"
 #include "ui/data/CollectorData.h"
@@ -9,6 +10,7 @@
 #include "ui/style/Icons.h"
 
 #include <QAction>
+#include <QApplication>
 #include <QEvent>
 #include <QLayout>
 #include <QLineEdit>
@@ -93,29 +95,16 @@ AppToolBar::AppToolBar(CollectorData &data, const PanelRegistry &registry, QMain
     connect(pause, &QAction::triggered, this, [this] { m_data.setPaused(!m_data.isPaused()); });
     connect(&data, &CollectorData::stateChanged, pause, showPause);
 
-    QAction *accounts = command(tr("Accounts"), u"toolbarAccounts"_s, icons::Icon::Account);
-    accounts->setToolTip(tr("Name the accounts"));
-    connect(accounts, &QAction::triggered, this,
+    m_accounts = command(tr("Accounts..."), u"toolbarAccounts"_s, icons::Icon::Account);
+    m_accounts->setToolTip(tr("Name the accounts"));
+    connect(m_accounts, &QAction::triggered, this,
             [this] { SessionCommands::manageAccounts(m_data, this->window()); });
 
     if (UsagePopup::isPossible(registry)) {
-        QAction *usage = command(tr("Usage"), u"toolbarUsage"_s, icons::Icon::Usage);
-        usage->setToolTip(tr("How much of each account's plan is used"));
-        connect(usage, &QAction::triggered, this, [this, usage] { showUsage(usage); });
+        m_usageAction = command(tr("Usage"), u"toolbarUsage"_s, icons::Icon::Usage);
+        m_usageAction->setToolTip(tr("How much of each account's plan is used"));
+        connect(m_usageAction, &QAction::triggered, this, &AppToolBar::showUsage);
     }
-
-    QAction *fold = command(tr("Fold Branches"), u"toolbarFoldBranches"_s, icons::Icon::Branch);
-    fold->setCheckable(true);
-    const auto showFold = [this, fold] {
-        fold->setChecked(m_data.foldsBranches());
-        fold->setToolTip(m_data.foldsBranches()
-                             ? tr("Show the lines of the repositories and branches again")
-                             : tr("Hide the lines of the repositories and branches in every "
-                                  "session list. Pull requests go beside the titles."));
-    };
-    showFold();
-    connect(fold, &QAction::triggered, this, [this](bool on) { m_data.setFoldsBranches(on); });
-    connect(&data, &CollectorData::foldsBranchesChanged, fold, showFold);
 
     QAction *layouts =
         command(tr("Session Layouts"), u"toolbarSessionLayouts"_s, icons::Icon::SessionLayout);
@@ -124,6 +113,20 @@ AppToolBar::AppToolBar(CollectorData &data, const PanelRegistry &registry, QMain
         SessionLayoutsDialog::edit(m_data.layouts(), m_data.looks(),
                                    m_data.layouts().set().standard().id, this->window());
     });
+
+    m_switches = addSeparator();
+    m_fold = command(tr("Fold Branches"), u"toolbarFoldBranches"_s, icons::Icon::Branch);
+    m_fold->setCheckable(true);
+    const auto showFold = [this] {
+        m_fold->setChecked(m_data.foldsBranches());
+        m_fold->setToolTip(m_data.foldsBranches()
+                               ? tr("Show the lines of the repositories and branches again")
+                               : tr("Hide the lines of the repositories and branches in every "
+                                    "session list. Pull requests go beside the titles."));
+    };
+    showFold();
+    connect(m_fold, &QAction::triggered, this, [this](bool on) { m_data.setFoldsBranches(on); });
+    connect(&data, &CollectorData::foldsBranchesChanged, m_fold, showFold);
 
     m_end = addSeparator();
     m_filters = new QuickFilters(data, look, this);
@@ -142,7 +145,7 @@ AppToolBar::AppToolBar(CollectorData &data, const PanelRegistry &registry, QMain
                            "request by its number."));
     m_field->setAccessibleName(tr("Search sessions"));
     m_field->setClearButtonEnabled(true);
-    m_field->addAction(icons::icon(icons::Icon::Search), QLineEdit::LeadingPosition);
+    m_searchIcon = m_field->addAction(icons::icon(icons::Icon::Search), QLineEdit::LeadingPosition);
     m_field->setMaximumWidth(kFieldWidth);
     m_field->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Fixed);
     m_field->setText(data.search().text());
@@ -188,12 +191,17 @@ AppToolBar::AppToolBar(CollectorData &data, const PanelRegistry &registry, QMain
 
 void AppToolBar::addCommand(QAction *action)
 {
-    insert(action);
+    insert(m_switches, action);
 }
 
-void AppToolBar::insert(QAction *action)
+void AppToolBar::addSwitch(QAction *action)
 {
-    insertAction(m_end, action); // before the end, once there is one
+    insert(m_end, action);
+}
+
+void AppToolBar::insert(QAction *before, QAction *action)
+{
+    insertAction(before, action); // at the end while there is none
     if (m_look == ToolBarLook::IconsOnly)
         return; // the title bar's buttons are the system's
     if (auto *button = qobject_cast<QToolButton *>(widgetForAction(action)))
@@ -283,14 +291,31 @@ QAction *AppToolBar::command(const QString &text, const QString &name, icons::Ic
     auto *action = new QAction(icons::icon(icon), text, this);
     action->setObjectName(name);
     action->setMenuRole(QAction::NoRole);
-    insert(action);
+    action->setIconVisibleInMenu(false);
+    insert(nullptr, action);
     return action;
 }
 
-void AppToolBar::showUsage(QAction *action)
+// The field draws its icon without the style, so AppStyle does not see it.
+void AppToolBar::setFieldColor(const QColor &color)
+{
+    const QIcon icon = icons::icon(icons::Icon::Search);
+    if (!color.isValid()) {
+        m_field->setPalette(QPalette());
+        m_searchIcon->setIcon(icon);
+        return;
+    }
+    QPalette palette = framecolor::palette(QApplication::palette(), color);
+    palette.setColor(QPalette::Base, color);
+    m_field->setPalette(palette);
+    m_searchIcon->setIcon(
+        framecolor::readableIcon(icon, QSize(16, 16), devicePixelRatioF(), palette));
+}
+
+void AppToolBar::showUsage()
 {
     if (!m_usage)
-        m_usage = new UsagePopup(m_registry, widgetForAction(action));
+        m_usage = new UsagePopup(m_registry, widgetForAction(m_usageAction));
     m_usage->open();
 }
 

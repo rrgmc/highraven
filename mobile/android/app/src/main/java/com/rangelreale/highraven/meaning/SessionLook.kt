@@ -9,15 +9,15 @@ import kotlinx.serialization.json.JsonPrimitive
  *
  * The keys and values are those of the desktop (docs/design.md, "The file"). What this version does
  * not know, or does not offer, shows as in Full and is written back: the place of the title, the
- * working time and the bar of the context are only the desktop's.
+ * working time, the bar of the context and the place of the pills are only the desktop's.
  */
 data class SessionLook(
     val state: Mark = Mark.Label,
     val status: Mark = Mark.Label,
-    val project: Field = Field.Always,
-    val account: Field = Field.Always,
+    val project: Field = Field.WhenDifferent,
+    val account: Field = Field.WhenDifferent,
     val agent: Field = Field.Hidden,
-    val machine: Field = Field.Always,
+    val machine: Field = Field.WhenDifferent,
     val progress: Progress = Progress.Bar,
     val summary: Boolean = true,
     val repositories: Repositories = Repositories.OneLine,
@@ -39,7 +39,7 @@ data class SessionLook(
     enum class Mark(override val wire: String) : Named {
         Label("label"),
 
-        /** Only the coloured shape. */
+        /** Only the colored shape. */
         Symbol("symbol"),
         Hidden("hidden"),
     }

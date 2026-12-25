@@ -9,7 +9,7 @@ namespace highraven
 // only the type, and the panel looks as every other.
 struct PanelLook {
     QString title;
-    QString colour; // "#4a7bd0"
+    QString color; // "#4a7bd0"
 
     bool operator==(const PanelLook &) const = default;
 };

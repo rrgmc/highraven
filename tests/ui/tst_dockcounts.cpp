@@ -1,6 +1,6 @@
 // The numbers on the icon in the Dock: what they count, and their page in the settings. Drawing
 // them needs a real Dock.
-#include "SessionPanelFixture.h"
+#include "InMemorySessionPanelFixture.h"
 #include "ui/DockCounts.h"
 #include "ui/SettingsDialog.h"
 #include "ui/UiSettings.h"
@@ -17,7 +17,7 @@
 using namespace highraven;
 using namespace highraven::testing;
 
-class DockCountsTest : public SessionPanelFixture
+class DockCountsTest : public InMemorySessionPanelFixture
 {
     Q_OBJECT
 
@@ -28,6 +28,8 @@ private slots:
         QCOMPARE(counts, DockCounts::standard());
         QVERIFY(counts.right.isOn && !counts.left.isOn);
         QCOMPARE(counts.right.filter.state.include, QStringList{"needs_input"});
+        // Not "your_turn", a draft or one without checks: it asks nothing of the user.
+        QCOMPARE(counts.left.filter.status.include, (QStringList{"pr_blocked", "ready_to_merge"}));
     }
 
     void comesBack()
@@ -51,12 +53,12 @@ private slots:
         counter.setCounts(DockCounts::standard());
         QCOMPARE(changes.size(), 0); // nothing is loaded
         QVERIFY(live->connect());
-        QTRY_COMPARE(counter.right(), 1); // "First" asks something
+        QCOMPARE(counter.right(), 1); // "First" asks something
         QCOMPARE(counter.left(), 0);
         QCOMPARE(changes.size(), 1);
 
         live->board().apply({two->question(live->now(), "And this?")});
-        QTRY_COMPARE(counter.right(), 2);
+        QCOMPARE(counter.right(), 2);
 
         // What narrows the panels for a while changes nothing here.
         SessionFilter nothing;
@@ -67,23 +69,23 @@ private slots:
 
         // Set aside, it still waits, and no longer counts.
         live->data().setAside(two->key(), live->data().find(two->key())->session.wait);
-        QTRY_COMPARE(counter.right(), 1);
+        QCOMPARE(counter.right(), 1);
         QCOMPARE(live->data().find(two->key())->session.state, SessionState::NeedsInput);
         live->data().setAside(two->key(), {});
-        QTRY_COMPARE(counter.right(), 2);
+        QCOMPARE(counter.right(), 2);
 
         live->data().setArchived(one->key(), true);
-        QTRY_COMPARE(counter.right(), 1);
+        QCOMPARE(counter.right(), 1);
         // Also while a panel has the archived ones in the copy.
         const auto need = live->data().needArchived();
-        QTRY_VERIFY(live->data().find(one->key()));
+        QVERIFY(live->data().find(one->key()));
         QCOMPARE(counter.right(), 1);
     }
 
     void whatALevelLeavesOut()
     {
         QVERIFY(live->connect());
-        QTRY_COMPARE(live->data().sessions().size(), 3);
+        QCOMPARE(live->data().sessions().size(), 3);
         DockCounter counter(live->data());
         DockCounts counts = DockCounts::standard();
         counts.left.isOn = true;
@@ -94,23 +96,23 @@ private slots:
         Session session = live->data().find(one->key())->session;
         session.attention = SessionAttention{.level = "any", .since = live->now()};
         live->data().put(session);
-        QTRY_COMPARE(counter.right(), 0); // what it asks does not count
+        QCOMPARE(counter.right(), 0); // what it asks does not count
         QCOMPARE(counter.left(), 3);
         session.attention->dimmed = true;
         live->data().put(session);
-        QTRY_COMPARE(counter.left(), 2); // nothing of it does
+        QCOMPARE(counter.left(), 2); // nothing of it does
         counts.left.filter.attention.include = {"any"};
         counter.setCounts(counts);
         QCOMPARE(counter.left(), 1); // but where the level is asked for
         session.attention->counts = true;
         live->data().put(session);
-        QTRY_COMPARE(counter.right(), 1);
+        QCOMPARE(counter.right(), 1);
     }
 
     void eachHasItsFilter()
     {
         QVERIFY(live->connect());
-        QTRY_COMPARE(live->data().sessions().size(), 3);
+        QCOMPARE(live->data().sessions().size(), 3);
         DockCounter counter(live->data());
         QSignalSpy changes(&counter, &DockCounter::changed);
         DockCounts counts;

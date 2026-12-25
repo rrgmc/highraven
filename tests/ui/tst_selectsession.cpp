@@ -1,6 +1,6 @@
 // A click on a notification: to the session's row in a list, wherever one has it, and to its
 // details window when none does.
-#include "LivePanels.h"
+#include "InMemoryPanels.h"
 #include "samples/SampleSessions.h"
 #include "ui/MainWindow.h"
 #include "ui/dashboard/DashboardPage.h"
@@ -27,16 +27,16 @@ private slots:
 
     void init()
     {
-        live = std::make_unique<LivePanels>();
+        live = std::make_unique<InMemoryPanels>();
         folder = std::make_unique<QTemporaryDir>();
         shop = std::make_unique<Script>("shop");
         site = std::make_unique<Script>("site", "example/site");
         live->board().apply({shop->start(live->now() - 9min), site->start(live->now() - 5min)});
-        window = std::make_unique<MainWindow>(AppPaths(folder->path()), live->panels.registry,
+        window = std::make_unique<MainWindow>(AppPaths(folder->path()), live->registry,
                                               &live->data());
         window->start();
         QVERIFY(live->connect());
-        live->panels.windows.setSelectInList(
+        live->windows.setSelectInList(
             [this](const QString &id) { return window->selectSession(id); });
         window->closeTab(window->current()); // each test has its own dashboards
     }
@@ -52,7 +52,7 @@ private slots:
         const QString id = add({cell("a", only("example/shop"))});
         const QString other = add({cell("b")});
         window->openDashboard(other);
-        live->panels.windows.show(shop->key());
+        live->windows.show(shop->key());
         QCOMPARE(window->current(), other); // not the other one that has it too
         QCOMPARE(selected(), shop->key());
         QVERIFY(!windowNamed("sessionDetails"));
@@ -63,7 +63,7 @@ private slots:
     {
         const QString id = add({cell("a", only("example/shop"))});
         window->openDashboard(add({cell("b", only("example/site"))}));
-        live->panels.windows.show(shop->key());
+        live->windows.show(shop->key());
         QCOMPARE(window->current(), id);
         QCOMPARE(selected(), shop->key());
     }
@@ -74,7 +74,7 @@ private slots:
         const QString current = add({cell("b", only("example/site"))});
         window->openDashboard(current);
         window->detach(id);
-        live->panels.windows.show(shop->key());
+        live->windows.show(shop->key());
         QCOMPARE(window->current(), current);
         QCOMPARE(window->detached(), QStringList{id});
         auto *list = qobject_cast<DetachedWindow *>(windowNamed("detachedWindow"))
@@ -92,7 +92,7 @@ private slots:
         tabs.children = {cell("a", {}, "activity"), cell("b", closed)};
         tabs.titles = {"One", "Two"};
         window->openDashboard(add(tabs));
-        live->panels.windows.show(shop->key());
+        live->windows.show(shop->key());
         QCOMPARE(selected(), shop->key());
         QTRY_VERIFY(list()->isVisible());
     }
@@ -100,7 +100,7 @@ private slots:
     void noListHasIt()
     {
         const QString current = add({cell("a", only("example/site"))});
-        live->panels.windows.show(shop->key());
+        live->windows.show(shop->key());
         auto *details = qobject_cast<SessionDetails *>(windowNamed("sessionDetails"));
         QVERIFY(details);
         QCOMPARE(details->session(), shop->key());
@@ -112,7 +112,7 @@ private slots:
     void withTheDetailsBeside()
     {
         window->openDashboard(add({cell("a", {{"details_beside", true}})}));
-        live->panels.windows.show(shop->key());
+        live->windows.show(shop->key());
         QCOMPARE(page()->findChild<SessionSide *>("sessionSide")->session(), shop->key());
     }
 
@@ -122,26 +122,26 @@ private slots:
         add({cell("a")});
         window.reset(); // which saves it
         live.reset();
-        live = std::make_unique<LivePanels>();
+        live = std::make_unique<InMemoryPanels>();
         live->board().apply({shop->start(live->now() - 9min)});
-        window = std::make_unique<MainWindow>(AppPaths(folder->path()), live->panels.registry,
+        window = std::make_unique<MainWindow>(AppPaths(folder->path()), live->registry,
                                               &live->data());
         window->start();
-        SessionWindows &windows = live->panels.windows;
+        SessionWindows &windows = live->windows;
         const auto select = [this](const QString &id) { return window->selectSession(id); };
         windows.setSelectInList(select);
         windows.show(shop->key());
         QVERIFY(!windowNamed("sessionDetails"));
         QVERIFY(live->connect());
-        QTRY_COMPARE(selected(), shop->key());
+        QCOMPARE(selected(), shop->key());
         QVERIFY(!windowNamed("sessionDetails"));
     }
 
     // Nothing answers: its window says so.
     void withoutACollector()
     {
-        RealPanels alone;
-        SessionWindows windows(alone.data);
+        InMemoryPanels alone;
+        SessionWindows windows(alone.data());
         windows.setSelectInList([](const QString &) { return false; }, 1ms);
         windows.show(shop->key());
         QTRY_VERIFY(windowNamed("sessionDetails"));
@@ -191,7 +191,7 @@ private:
         return row && row->session ? row->session->session.id : QString();
     }
 
-    std::unique_ptr<LivePanels> live;
+    std::unique_ptr<InMemoryPanels> live;
     std::unique_ptr<QTemporaryDir> folder;
     std::unique_ptr<Script> shop;
     std::unique_ptr<Script> site;

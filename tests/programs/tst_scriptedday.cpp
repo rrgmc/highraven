@@ -360,7 +360,7 @@ void ScriptedDayTest::sessionsAtWork()
     QVERIFY(late->process().waitForStarted());
     const QByteArray wrapUp =
         inputOf(u"PostToolUse"_s, u"overtaken"_s,
-                tool(u"mcp__ccd_turn__wrap_up"_s, {{"ask"_L1, "Which colour?"_L1}}));
+                tool(u"mcp__ccd_turn__wrap_up"_s, {{"ask"_L1, "Which color?"_L1}}));
     hook(u"overtaken"_s, u"Stop"_s, reply(u"There are two."_s));
     late->process().write(wrapUp);
     late->process().closeWriteChannel();
@@ -606,10 +606,19 @@ void ScriptedDayTest::watcherIsKilled()
 {
     const qint64 first = watcherStatus()["pid"_L1].toInteger();
     // While it holds a turn's end, which it answered for. What takes it long is in the spool then,
-    // but not before 20 ms, and the file of another session's event says nothing of this one.
-    hook(u"cut-off"_s, u"Stop"_s, reply(u"Done."_s));
-    QTRY_VERIFY(isSpooled(u"cut-off"_s, u"Stop"_s));
+    // but not before 20 ms, and the file of another session's event says nothing of this one. It
+    // holds it for 300 ms, and a hook can take as long to end: so look from the hook's start, and
+    // do not look again once it was seen.
+    const auto end = hookFor(u"Stop"_s);
+    end->start();
+    QVERIFY(end->process().waitForStarted());
+    end->process().write(inputOf(u"Stop"_s, u"cut-off"_s, reply(u"Done."_s)));
+    end->process().closeWriteChannel();
+    bool wasHeld = false;
+    QTRY_VERIFY(wasHeld = wasHeld || isSpooled(u"cut-off"_s, u"Stop"_s));
     QVERIFY(killProcess(first));
+    QVERIFY(end->process().state() == QProcess::NotRunning || end->process().waitForFinished());
+    QCOMPARE(end->process().exitCode(), 0);
     m_tray.reset();
     QTRY_VERIFY(!isWatcherRunning());
     // Hooks start it once a minute at most. That minute is over.
@@ -692,7 +701,7 @@ void ScriptedDayTest::everyEventOnce()
         QVERIFY2(session(state.key())["state"_L1] == state.value(),
                  qPrintable(state.key() + u" is "_s + session(state.key())["state"_L1].toString()));
     QCOMPARE(session(u"question"_s)["needs"_L1]["message"_L1].toString(), u"Shall I merge it?"_s);
-    QCOMPARE(session(u"overtaken"_s)["needs"_L1]["message"_L1].toString(), u"Which colour?"_s);
+    QCOMPARE(session(u"overtaken"_s)["needs"_L1]["message"_L1].toString(), u"Which color?"_s);
     QCOMPARE(session(u"asks"_s)["needs"_L1]["message"_L1].toString(), u"Blue or red?"_s);
     QCOMPARE(session(u"waits-on-ci"_s)["wait_pr"_L1].toString(),
              u"https://github.com/example/shop/pull/3"_s);

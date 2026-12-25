@@ -3,7 +3,7 @@
 #include "dialogs/PlainText.h"
 #include "ui/rows/RowDrawing.h"
 #include "ui/style/Card.h"
-#include "ui/style/Colours.h"
+#include "ui/style/Colors.h"
 
 #include <QPainter>
 
@@ -44,9 +44,9 @@ void ValueChip::setChoice(Choice choice)
     update();
 }
 
-void ValueChip::setDot(const QColor &colour, Symbol symbol)
+void ValueChip::setDot(const QColor &color, Symbol symbol)
 {
-    m_dot = colour;
+    m_dot = color;
     m_symbol = symbol;
     update();
 }
@@ -91,26 +91,26 @@ void ValueChip::paintEvent(QPaintEvent * /*event*/)
     const RowStyle style(font(), palette());
     const QColor surface = Card::fillOf(palette());
     const QColor ink = palette().color(QPalette::Active, QPalette::WindowText);
-    const QColor accent = m_choice == Choice::Only  ? rowcolours::busy
-                          : m_choice == Choice::Not ? rowcolours::bad
+    const QColor accent = m_choice == Choice::Only  ? rowcolors::busy
+                          : m_choice == Choice::Not ? rowcolors::bad
                                                     : QColor();
     QPainter painter(this);
     painter.setRenderHint(QPainter::Antialiasing);
 
-    QPen border(accent.isValid() ? colours::mix(surface, accent, 0.55)
-                                 : colours::mix(surface, ink, underMouse() ? 0.26 : 0.16));
+    QPen border(accent.isValid() ? colors::mix(surface, accent, 0.55)
+                                 : colors::mix(surface, ink, underMouse() ? 0.26 : 0.16));
     if (m_isGone)
         border.setStyle(Qt::DashLine);
     if (hasFocus() && window()->testAttribute(Qt::WA_KeyboardFocusChange))
         border = QPen(palette().color(QPalette::Active, QPalette::Accent), 2);
     painter.setPen(border);
     const qreal tint = (accent.isValid() ? 0.13 : 0.025) + (underMouse() ? 0.05 : 0);
-    painter.setBrush(colours::mix(surface, accent.isValid() ? accent : ink, tint));
+    painter.setBrush(colors::mix(surface, accent.isValid() ? accent : ink, tint));
     const QRectF edge = QRectF(rect()).adjusted(1, 1, -1, -1);
     painter.drawRoundedRect(edge, edge.height() / 2, edge.height() / 2);
 
     const QColor text =
-        accent.isValid() ? style.inked(accent) : (m_isGone ? colours::mix(surface, ink, 0.6) : ink);
+        accent.isValid() ? style.inked(accent) : (m_isGone ? colors::mix(surface, ink, 0.6) : ink);
     const QPointF mark(kPadding + kMark / 2.0 - 1, height() / 2.0);
     const bool hasMark = m_choice != Choice::Any || m_dot.isValid();
     if (m_choice == Choice::Any && m_dot.isValid()) {

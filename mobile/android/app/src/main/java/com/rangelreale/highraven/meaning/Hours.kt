@@ -206,7 +206,7 @@ data class HoursDay(
 
 /**
  * "14:00–15:00" in [zone], this device's. When that is another one than the collector's, an hour of
- * its [day] can begin on another day here, which it then says: "30 Nov 23:00–00:00".
+ * its [day] can begin on another day here, which it then says: "Nov 30 23:00–00:00".
  */
 fun Hour.span(day: LocalDate?, zone: ZoneId, to: String = "–"): String {
     val times = Texts.clock(start, zone) + to + Texts.clock(end, zone)

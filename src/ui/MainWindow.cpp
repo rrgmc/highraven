@@ -15,6 +15,7 @@
 #include "ui/OfferBanner.h"
 #include "ui/SettingsDialog.h"
 #include "ui/UiSettings.h"
+#include "ui/WindowColor.h"
 #include "ui/WindowMenu.h"
 #include "ui/dashboard/DashboardActions.h"
 #include "ui/dashboard/DashboardDialog.h"
@@ -126,7 +127,7 @@ void returnToPlace(QWidget *window, const HiddenPlace &place)
         !QGuiApplication::screenAt(place.geometry.center()))
         return;
     window->setGeometry(place.geometry);
-    // setGeometry() ends the maximised state.
+    // setGeometry() ends the maximized state.
     window->setWindowState((window->windowState() & ~(Qt::WindowMaximized | Qt::WindowFullScreen)) |
                            place.state);
 }
@@ -175,6 +176,7 @@ struct MainWindow::Private {
     DashboardTabBar *tabs = nullptr;
     QStackedWidget *stack = nullptr;
     PageTabs *pageTabs = nullptr;
+    WindowColor *windowColor = nullptr;
     QWidget *nothingOpen = nullptr;
     Banner *banner = nullptr;
     AppToolBar *appBar = nullptr;     // with a collector
@@ -273,10 +275,10 @@ void MainWindow::Private::load()
     if (onTopAction)
         onTopAction->setChecked(state.onTop.contains(mainWindow));
     settings = UiSettings::load(settingsFile());
+    windowColor->setColor(settings.windowColor);
     if (services.data) {
-        services.data->setGroupColours(settings.groupColours);
-        connect(services.data, &CollectorData::groupColoursChanged, q,
-                [this] { saveSoon.start(); });
+        services.data->setGroupColors(settings.groupColors);
+        connect(services.data, &CollectorData::groupColorsChanged, q, [this] { saveSoon.start(); });
         services.data->setFoldsBranches(state.foldsBranches);
         connect(services.data, &CollectorData::foldsBranchesChanged, q, [this] {
             state.foldsBranches = services.data->foldsBranches();
@@ -328,7 +330,7 @@ void MainWindow::Private::buildWindow()
         settingsAction->setIconVisibleInMenu(false);
         appBar->addCommand(settingsAction); // shown with the tray, as in the menu
         if (onTopAction)
-            appBar->addCommand(onTopAction);
+            appBar->addSwitch(onTopAction);
     }
     button(q->findChild<QAction *>(QStringLiteral("allDashboards")),
            QStringLiteral("dashboardsButton"), icons::Icon::Dashboards);
@@ -473,6 +475,13 @@ void MainWindow::Private::buildMenus()
             pause->setText(CollectorCommands::pauseText(known->isPaused()));
         });
         view->addAction(pause);
+        if (appBar) {
+            view->addAction(appBar->foldAction());
+            view->addSeparator();
+            view->addAction(appBar->accountsAction());
+            if (QAction *usage = appBar->usageAction())
+                view->addAction(usage);
+        }
         QAction *looks =
             action(MainWindow::tr("Session Layouts..."), {}, [this] { q->showSessionLayouts(); });
         looks->setObjectName(QStringLiteral("sessionLayouts"));
@@ -625,6 +634,7 @@ DashboardPage *MainWindow::Private::pageOf(const QString &id)
     DashboardPage *&slot = pages[id];
     if (!slot) {
         slot = new DashboardPage(services, id);
+        windowColor->add(slot);
         stack->addWidget(slot);
     }
     return slot;
@@ -699,8 +709,8 @@ void MainWindow::Private::saveState()
     QString error;
     if (!state.save(&error))
         banner->say(MainWindow::tr("The state of the windows could not be saved: %1").arg(error));
-    if (services.data && settings.groupColours != services.data->groupColours()) {
-        settings.groupColours = services.data->groupColours();
+    if (services.data && settings.groupColors != services.data->groupColors()) {
+        settings.groupColors = services.data->groupColors();
         saveSettings();
     }
 }
@@ -740,6 +750,8 @@ MainWindow::MainWindow(const AppPaths &paths, const PanelRegistry &registry, Col
     connect(&d->saveSoon, &QTimer::timeout, this, [this] { d->saveState(); });
 
     d->buildWindow();
+    d->windowColor = new WindowColor(this);
+    d->windowColor->add(this);
     d->keeper = d->keep(this, mainWindow);
 
     connect(&d->store, &DashboardStore::failed, this,
@@ -1059,6 +1071,7 @@ void MainWindow::detach(const QString &id)
     }
     if (desktop::canStayOnTop())
         window->addStayOnTop(d->stayOnTopAction(window, windowOf(id)));
+    d->windowColor->add(window);
     Private::Detached &detached = d->windows[id];
     detached = {window, d->keep(window, windowOf(id))};
     connect(window, &DetachedWindow::duplicateRequested, this, [this](const QString &original) {
@@ -1140,8 +1153,9 @@ void MainWindow::showSettings()
             }
             d->settings = settings;
             d->pageTabs->setLimits(settings.pages);
+            d->windowColor->setColor(settings.windowColor);
             if (d->services.data) // the lists set them
-                d->settings.groupColours = d->services.data->groupColours();
+                d->settings.groupColors = d->services.data->groupColors();
             if (d->services.data) {
                 d->services.data->setLinkTemplates(settings.linkTemplates);
                 d->services.data->setMiddleClickCustom(settings.middleClickCustom);
@@ -1240,20 +1254,20 @@ void MainWindow::changeEvent(QEvent *event)
     if (event->type() == QEvent::WindowStateChange)
         d->lookIfInSight();
     if (event->type() != QEvent::WindowStateChange || !isMinimized() ||
-        !d->settings.minimiseToTray || desktop::tellsBeforeMinimising())
+        !d->settings.minimizeToTray || desktop::tellsBeforeMinimizing())
         return;
-    // Later: the system is still minimising it.
+    // Later: the system is still minimizing it.
     QTimer::singleShot(0, this, [this] {
         if (isMinimized())
             d->hideThis();
     });
 }
 
-// Windows: hides instead of being minimised. A dialog that waits for an answer never hides, so its
+// Windows: hides instead of being minimized. A dialog that waits for an answer never hides, so its
 // window does not leave it alone.
 bool MainWindow::nativeEvent(const QByteArray &eventType, void *message, qintptr *result)
 {
-    if (desktop::asksToMinimise(eventType, message) && d->settings.minimiseToTray &&
+    if (desktop::asksToMinimize(eventType, message) && d->settings.minimizeToTray &&
         !isMinimized() && !QApplication::activeModalWidget() && d->hideThis()) {
         *result = 0;
         return true;

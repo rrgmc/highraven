@@ -1,7 +1,7 @@
 // Copied from tests/core/tst_layout_edits.cpp of mirante-core
 // (https://github.com/rrgmc/mirante-core), and adapted. Copyright (c) 2026 Rangel Reale, MIT
 // license: licenses/mirante-core.txt Tests the layout tree edit operations and sameShape, on raw
-// (not normalised) output.
+// (not normalized) output.
 #include "ui/layout/LayoutTree.h"
 
 #include <QTest>
@@ -68,7 +68,7 @@ DropZone edgeZone(Edge edge)
     return zone;
 }
 
-DropZone centreZone()
+DropZone centerZone()
 {
     return DropZone{};
 }
@@ -138,7 +138,7 @@ private slots:
         QVERIFY(layout::sameShape(tree, sample())); // input unchanged
     }
 
-    // Splitting in the parent's direction nests a new split; normalisation merges it.
+    // Splitting in the parent's direction nests a new split; normalization merges it.
     void splitCellNestsInSameDirection()
     {
         const EditResult r = layout::splitCell(sample(), {1, 0}, Edge::Bottom, std::nullopt);
@@ -241,7 +241,7 @@ private slots:
         QCOMPARE(itemAt(r, {2, 1}), QStringLiteral("f"));
         QVERIFY(r.children[2].titles == std::vector<QString>({"E", "F"}));
 
-        // Removing the only tab leaves an empty tab group for normalisation.
+        // Removing the only tab leaves an empty tab group for normalization.
         r = layout::removeNode(r, {2, 0});
         r = layout::removeNode(r, {2, 0});
         QVERIFY(r.children[2].children.empty());
@@ -282,11 +282,11 @@ private slots:
         QCOMPARE(itemAt(r.tree, r.path), QStringLiteral("b"));
     }
 
-    void moveCentreFillsEmptyCell()
+    void moveCenterFillsEmptyCell()
     {
         LayoutNode tree = sample();
         tree.children[0].panel.reset();
-        const EditResult r = layout::moveNode(tree, {1, 1}, {0}, centreZone());
+        const EditResult r = layout::moveNode(tree, {1, 1}, {0}, centerZone());
         QVERIFY(r.path == NodePath({0}));
         QCOMPARE(itemAt(r.tree, {0}), QStringLiteral("c"));
         QCOMPARE(layout::nodeAt(r.tree, {1})->children.size(), std::size_t(1));
@@ -307,21 +307,21 @@ private slots:
         QVERIFY(refused.path.empty());
     }
 
-    void moveCentreAddsTab()
+    void moveCenterAddsTab()
     {
         // Into a cell that is not in a tab group: wraps it first.
-        EditResult r = layout::moveNode(sample(), {0}, {1, 0}, centreZone());
+        EditResult r = layout::moveNode(sample(), {0}, {1, 0}, centerZone());
         QVERIFY(r.path == NodePath({0, 0, 1}));
         QCOMPARE(itemAt(r.tree, r.path), QStringLiteral("a"));
         QCOMPARE(itemAt(r.tree, {0, 0, 0}), QStringLiteral("b"));
 
         // A tab moved out of a tab group keeps its title.
-        r = layout::moveNode(sample(), {2, 0}, {0}, centreZone());
+        r = layout::moveNode(sample(), {2, 0}, {0}, centerZone());
         QVERIFY(r.path == NodePath({0, 1}));
         QVERIFY(layout::nodeAt(r.tree, {0})->titles == std::vector<QString>({QString(), "D"}));
 
         // Into a cell in a tab group: after that cell.
-        r = layout::moveNode(sample(), {1, 1}, {2, 0}, centreZone());
+        r = layout::moveNode(sample(), {1, 1}, {2, 0}, centerZone());
         QVERIFY(r.path == NodePath({2, 1}));
         QVERIFY(layout::nodeAt(r.tree, {2})->titles == std::vector<QString>({"D", QString(), "E"}));
     }

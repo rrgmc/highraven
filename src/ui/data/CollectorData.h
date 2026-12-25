@@ -1,5 +1,6 @@
 #pragma once
 
+#include "protocol/Account.h"
 #include "protocol/Category.h"
 #include "protocol/ForgeTrouble.h"
 #include "protocol/PillLook.h"
@@ -8,7 +9,7 @@
 #include "protocol/Usage.h"
 #include "ui/data/CollectorClient.h"
 #include "ui/data/ForgeDesk.h"
-#include "ui/data/GroupColours.h"
+#include "ui/data/GroupColors.h"
 #include "ui/data/LinkTemplates.h"
 #include "ui/data/NoticeMarks.h"
 #include "ui/data/SessionContext.h"
@@ -44,12 +45,14 @@ class CollectorData : public SessionContext
 public:
     explicit CollectorData(CollectorChoice &choice, const CollectorClient::Timing &timing = {},
                            QObject *parent = nullptr);
+    CollectorData(CollectorChoice &choice, std::unique_ptr<CollectorClient> client,
+                  QObject *parent = nullptr);
 
-    void start() { m_client.start(); }
+    void start() { m_client->start(); }
     CollectorChoice &choice() { return m_choice; }
     const CollectorChoice &choice() const { return m_choice; }
-    CollectorClient &client() { return m_client; }
-    const CollectorClient &client() const { return m_client; }
+    CollectorClient &client() { return *m_client; }
+    const CollectorClient &client() const { return *m_client; }
     // For questions to GitHub and GitLab from this computer.
     ForgeDesk &forges() { return m_forges; }
     // Of the collector, for a sentence.
@@ -59,7 +62,7 @@ public:
     // nobody is told that the collector does not answer. Until the user goes on, or the program
     // ends. No notification shows either (Notices). Watcher is another program, and does not stop.
     void setPaused(bool paused);
-    bool isPaused() const { return m_client.isPaused(); }
+    bool isPaused() const { return m_client->isPaused(); }
 
     // What the search field of the windows asks for, which every session list applies to its
     // copy. For the whole program, as there is one copy.
@@ -86,11 +89,11 @@ public:
     // Whether a middle click takes the account's custom link, where it has both. From there too.
     void setMiddleClickCustom(bool isCustom) { m_middleClickCustom = isCustom; }
     bool isMiddleClickCustom() const { return m_middleClickCustom; }
-    // The colours of the groups, in every session list. From there too, and the lists change them.
-    void setGroupColours(const GroupColours &colours);
-    const GroupColours &groupColours() const override { return m_groupColours; }
-    void chooseGroupColour(GroupLevel level, const QString &value, const QString &colour);
-    void giveGroupColour(GroupLevel level, const QString &value);
+    // The colors of the groups, in every session list. From there too, and the lists change them.
+    void setGroupColors(const GroupColors &colors);
+    const GroupColors &groupColors() const override { return m_groupColors; }
+    void chooseGroupColor(GroupLevel level, const QString &value, const QString &color);
+    void giveGroupColor(GroupLevel level, const QString &value);
 
     const QHash<QString, SessionPointer> &sessions() const { return m_sessions; }
     SessionPointer find(const QString &id) const { return m_sessions.value(id); }
@@ -101,6 +104,8 @@ public:
     const PillLooks &looks() const override { return m_looks; }
     // The collector is new enough to keep looks.
     bool hasLooks() const { return m_hasLooks; }
+    // Those of all its sessions, also of the archived ones, whether they are loaded or not.
+    const QList<Account> &accounts() const { return m_accounts; }
     // What I can say of a session here (docs/protocol.md, "Attention"). Empty with a collector that
     // is too old for it, and then nothing offers it.
     const AttentionChoices &attention() const override { return m_attention; }
@@ -159,8 +164,13 @@ public:
     // For the client, and for pictures of what no collector says yet.
     void put(const Session &session);
     void setLooks(const PillLooks &looks);
+    void setAccounts(const QList<Account> &accounts);
     void setAttentionChoices(const AttentionChoices &choices);
     void setUsage(UsageState state, const QList<UsageReading> &usage = {});
+    // Emits sessionsChanged() from put() at once instead of on a 0 ms timer (for synchronous
+    // in-memory tests). Production defaults to false.
+    void setImmediateNotifications(bool immediate) { m_immediateNotifications = immediate; }
+    void flushNotifications() { tell(); }
 
 signals:
     // Also those of SessionContext. stateChanged() tells of isLoaded() too, and of why not.
@@ -169,6 +179,7 @@ signals:
     void reloaded();
     void sessionsChanged(const QSet<QString> &ids);
     void categoriesChanged();
+    void accountsChanged();
     void usageChanged();
     void activityChanged();
     void forgeTroublesChanged();
@@ -194,6 +205,7 @@ private:
     void load();
     void loadForgeTroubles();
     void loadLooks();
+    void loadAccounts();
     void loadUsage();
     void loadAttention();
     void loadNotices();
@@ -211,7 +223,7 @@ private:
     void tell();
 
     CollectorChoice &m_choice;
-    CollectorClient m_client;
+    std::unique_ptr<CollectorClient> m_client;
     ForgeDesk m_forges;
     QString m_collector; // the ID of the one that the copy is from
 
@@ -222,11 +234,12 @@ private:
     bool m_showsPages = false;
     LinkTemplates m_linkTemplates;
     bool m_middleClickCustom = true;
-    GroupColours m_groupColours;
+    GroupColors m_groupColors;
     bool m_foldsBranches = false;
     Categories m_categories;
     PillLooks m_looks;
     bool m_hasLooks = false;
+    QList<Account> m_accounts;
     AttentionChoices m_attention;
     QList<ForgeTrouble> m_forgeTroubles;
     QList<UsageReading> m_usage;
@@ -242,6 +255,7 @@ private:
     QPointer<PinnedReply> m_forgesReply;    // on its own: the sessions do not wait for it
     QPointer<PinnedReply> m_roleReply;      // so is this
     QPointer<PinnedReply> m_looksReply;     // and this
+    QPointer<PinnedReply> m_accountsReply;  // and this
     QPointer<PinnedReply> m_usageReply;     // and this
     QPointer<PinnedReply> m_attentionReply; // and this
     QPointer<PinnedReply> m_noticesReply;   // and this
@@ -255,6 +269,7 @@ private:
     bool m_hasArchived = false; // what the copy was loaded with
 
     QSet<QString> m_changed; // not told yet
+    bool m_immediateNotifications = false;
     QTimer m_tell;
     QTimer m_clock;
 };

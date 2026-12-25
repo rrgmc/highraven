@@ -104,6 +104,9 @@ extension SessionLook.Field {
         case .hidden: "Hidden"
         }
     }
+
+    /// The account goes by those of the collector, not by the sessions of the list.
+    var accountTitle: String { self == .whenDifferent ? "With more than one account" : title }
 }
 
 extension SessionLook.Progress {
@@ -183,7 +186,7 @@ extension SessionLayout {
     func useText(_ uses: Int) -> String {
         if uses == 0 { return "No view uses this layout." }
         let text = "\(counted(uses, "view uses", "views use")) this layout."
-        return isBuiltIn || uses == 1 ? text : text + " A change shows in all of them."
+        return uses == 1 ? text : text + " A change shows in all of them."
     }
 
     /// Of the question before it is deleted.

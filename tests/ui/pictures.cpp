@@ -43,6 +43,7 @@
 #include "ui/NotificationsButton.h"
 #include "ui/SettingsDialog.h"
 #include "ui/UpdateNotifier.h"
+#include "ui/WindowColor.h"
 #include "ui/dashboard/DashboardDialog.h"
 #include "ui/dashboard/DashboardFilterDialog.h"
 #include "ui/dashboard/DashboardPage.h"
@@ -50,6 +51,7 @@
 #include "ui/dashboard/DashboardsDialog.h"
 #include "ui/dashboard/DetachedWindow.h"
 #include "ui/dashboard/PanelTypeList.h"
+#include "ui/data/TimelineModel.h"
 #include "ui/layout/DragMime.h"
 #include "ui/layout/LayoutView.h"
 #include "ui/layout/LockState.h"
@@ -150,7 +152,7 @@ void settle()
         QCoreApplication::processEvents();
 }
 
-// The icons of the programs in every state, on a taskbar of this theme: in colour, then as macOS
+// The icons of the programs in every state, on a taskbar of this theme: in color, then as macOS
 // shows them, each at 16 and 32 pixels and large.
 void drawTrayIcons(const QString &file, bool dark)
 {
@@ -161,23 +163,22 @@ void drawTrayIcons(const QString &file, bool dark)
     sheet.fill(dark ? QColor(0x20, 0x20, 0x20) : QColor(0xf0, 0xf0, 0xf0));
     QPainter painter(&sheet);
     int row = 0;
-    for (const bool oneColour : {false, true}) {
+    for (const bool oneColor : {false, true}) {
         for (const App app : {App::Ui, App::Watcher, App::Collector}) {
             int column = 0;
             for (const Health health :
                  {Health::Good, Health::Starting, Health::Waiting, Health::Trouble}) {
                 int x = column * kCell + 8;
                 for (const int size : {16, 32, 96}) {
-                    QImage icon = trayPicture(app, health, oneColour)
-                                      .pixmap(QSize(size, size), 1.0)
-                                      .toImage();
+                    QImage icon =
+                        trayPicture(app, health, oneColor).pixmap(QSize(size, size), 1.0).toImage();
                     if (size == 96) { // larger than any that the icon holds
                         icon = QImage(size, size, QImage::Format_ARGB32_Premultiplied);
                         icon.fill(Qt::transparent);
                         QPainter large(&icon);
-                        paintTrayPicture(large, size, app, health, oneColour);
+                        paintTrayPicture(large, size, app, health, oneColor);
                     }
-                    if (oneColour && dark)
+                    if (oneColor && dark)
                         icon.invertPixels(QImage::InvertRgb);
                     painter.drawImage(x, row * kRow + 24, icon);
                     x += size + 12;
@@ -424,7 +425,7 @@ struct Pictures {
 
         window.locks().setUnlocked(first, true);
         take(window, "editing");
-        drag(window, 0.5, 0.5, "drop-centre");
+        drag(window, 0.5, 0.5, "drop-center");
         drag(window, 0.95, 0.5, "drop-edge");
         drag(window, 0.5, 0.5, "drop-replace", Qt::ControlModifier);
         window.findChild<QToolButton *>("addPanelButton")->click();
@@ -434,13 +435,13 @@ struct Pictures {
         }
         window.locks().setUnlocked(first, false);
 
-        page(window)->toggleMaximised(page(window)->view()->cellAt({0}));
-        take(window, "maximised");
-        page(window)->toggleMaximised();
+        page(window)->toggleMaximized(page(window)->view()->cellAt({0}));
+        take(window, "maximized");
+        page(window)->toggleMaximized();
 
         Dashboard many;
         many.name = "Future";
-        many.colour = "#ec4899";
+        many.color = "#ec4899";
         many.layout = presets::build(3, *store.layout(first));
         for (LayoutNode &row : many.layout.children)
             row.panel = {};
@@ -496,6 +497,35 @@ struct Pictures {
         window.close();
     }
 
+    // The colors of the settings, on the main window and a detached one.
+    void windowColors() const
+    {
+        const QTemporaryDir data;
+        testing::RealPanels panels;
+        MainWindow window(AppPaths(data.path()), panels.registry, &panels.data);
+        window.start();
+        const QString first = window.current();
+        window.newDashboard();
+        window.detach(window.current());
+        window.newDashboard();
+        window.openDashboard(first);
+        DetachedWindow *detached = nullptr;
+        for (QWidget *widget : QApplication::topLevelWidgets()) {
+            if (auto *found = qobject_cast<DetachedWindow *>(widget))
+                detached = found;
+        }
+        window.findChild<QAction *>("toolbarFoldBranches")->trigger();
+        for (const QString &color : {QStringLiteral("#fae59a"), QStringLiteral("#d0e2f7"),
+                                     QStringLiteral("#2c3b57"), QStringLiteral("#4a3551")}) {
+            WindowColor painter;
+            painter.add(&window);
+            painter.add(detached);
+            painter.setColor(QColor(color));
+            take(window, "window-color-" + color.mid(1));
+            take(*detached, "window-color-detached-" + color.mid(1));
+        }
+    }
+
     // The panels and the details window, over a collector with invented sessions.
     void sessions() const
     {
@@ -537,7 +567,7 @@ struct Pictures {
             return feed && feed->model()->rowCount() > 10;
         });
         take(window, "sessions");
-        coloursAndDetails(window, panels);
+        colorsAndDetails(window, panels);
         PillLooks looks;
         for (const SessionPointer &known : panels.data.sessions().values()) {
             const Session &of = known->session;
@@ -683,6 +713,15 @@ struct Pictures {
             if (QLatin1String(id) == "checkout") {
                 details->resize(480, 760);
                 take(*details, "details-narrow");
+                details->resize(980, 700);
+                auto *turns = qobject_cast<TimelineModel *>(timeline->model());
+                for (int row = 0; row < turns->rowCount(); ++row) {
+                    if (turns->at(row)->canOpen()) {
+                        turns->setOpen(turns->index(row), true);
+                        break;
+                    }
+                }
+                take(*details, "details-turn-open");
             }
             details->close();
         }
@@ -702,8 +741,8 @@ struct Pictures {
         tabs->setCurrentIndex(2);
         take(form, "filter-form-view");
         tabs->setCurrentIndex(3);
-        form.findChild<QComboBox *>("groupColouring")->setCurrentIndex(1);
-        take(form, "filter-form-colours");
+        form.findChild<QComboBox *>("groupColoring")->setCurrentIndex(1);
+        take(form, "filter-form-colors");
         tabs->setCurrentIndex(0);
         form.resize(380, 620);
         take(form, "filter-form-narrow");
@@ -966,7 +1005,7 @@ struct Pictures {
     // A list of tasks that is fresh, old, and may be out of date after a compaction, in the details
     // window and in the session list.
     // The backgrounds of the rows, and the details beside the list and over it.
-    void coloursAndDetails(MainWindow &window, testing::RealPanels &panels) const
+    void colorsAndDetails(MainWindow &window, testing::RealPanels &panels) const
     {
         auto *panel = window.findChild<SessionListPanel *>();
         const QJsonObject original = panel->settings();
@@ -974,7 +1013,7 @@ struct Pictures {
         window.resize(1700, 950);
         panel->setSettings(
             {{"group", QJsonArray{"project"}}, {"order", "title"}, {"group_colouring", "each"}});
-        take(window, "sessions-colours");
+        take(window, "sessions-colors");
         panel->setSettings({{"group", QJsonArray{"project"}},
                             {"order", "title"},
                             {"group_colouring", "one"},
@@ -1069,6 +1108,17 @@ struct Pictures {
         take(window, "sessions-title-below");
         window.resize(560, 800);
         take(window, "sessions-title-below-narrow");
+        SessionLook left = testing::everyPart();
+        left.title = SessionLook::Title::Below;
+        left.pills = SessionLook::Pills::Left;
+        testing::useLook(panels.data, left);
+        take(window, "sessions-pills-left-narrow");
+        window.resize(1200, 760);
+        take(window, "sessions-pills-left");
+        left.title = SessionLook::Title::Beside;
+        testing::useLook(panels.data, left);
+        take(window, "sessions-pills-left-beside");
+        window.resize(560, 800);
         testing::useLook(panels.data, {.summary = false});
         take(window, "sessions-second-status-narrow");
         testing::useLook(panels.data,
@@ -1789,7 +1839,7 @@ int main(int argc, char *argv[])
         {"layouts", &Pictures::layouts},       {"layouts-window", &Pictures::layoutsWindow},
         {"collectors", &Pictures::collectors}, {"usage", &Pictures::usage},
         {"accounts", &Pictures::accounts},     {"settings", &Pictures::settings},
-        {"attention", &Pictures::attention}};
+        {"attention", &Pictures::attention},   {"window-colors", &Pictures::windowColors}};
     const QStringList wanted = application.arguments().sliced(1);
     const bool isKnown = std::ranges::all_of(wanted.mid(1), [&parts](const QString &name) {
         return std::ranges::any_of(parts, [&name](const auto &part) { return part.first == name; });
@@ -1797,7 +1847,7 @@ int main(int argc, char *argv[])
     if (wanted.isEmpty() || !isKnown) {
         qWarning(
             "usage: highraven_pictures <folder> [windows] [sessions] [layouts] [layouts-window] "
-            "[collectors] [usage] [accounts] [settings] [attention]");
+            "[collectors] [usage] [accounts] [settings] [attention] [window-colors]");
         return 2;
     }
     if (!useSystemTls())

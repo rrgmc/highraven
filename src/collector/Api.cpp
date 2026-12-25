@@ -267,7 +267,7 @@ qint64 idIn(const QJsonValue &value)
 }
 
 // Whether the request changes what a secondary copies from its primary (docs/one-app.md, "What is
-// copied"): the categories with their order and colours, the projects' defaults, the names of the
+// copied"): the categories with their order and colors, the projects' defaults, the names of the
 // accounts, the looks of the pills, the tokens for GitHub and GitLab, `rules` and `notify`. Not
 // ntfy, which is no copy, and not the marks of a session, its archive and category. Only reading is
 // left of them.
@@ -814,13 +814,14 @@ HttpResponse Api::sessionRoute(const HttpRequest &request)
 {
     constexpr auto kSessions = "/sessions/"_L1;
     if (const auto id = between(request.path, kSessions, "/history"_L1)) {
-        return byMethod(
-            request,
-            {{"GET", [&] {
-                  return json(
-                      m_board.history(*id, parameter(request, u"before"_s), pageSize(request))
-                          .toJson());
-              }}});
+        return byMethod(request,
+                        {{"GET", [&] {
+                              return json(m_board
+                                              .history(*id, parameter(request, u"before"_s),
+                                                       pageSize(request),
+                                                       parameter(request, u"details"_s) == "1"_L1)
+                                              .toJson());
+                          }}});
     }
     if (const auto id = between(request.path, kSessions, "/archived"_L1)) {
         return byMethod(request, {{"PUT", [&] {

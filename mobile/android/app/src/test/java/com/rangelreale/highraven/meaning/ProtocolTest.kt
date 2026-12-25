@@ -55,7 +55,7 @@ class ProtocolTest {
         assertNull(streamEventOf("weather", "{}"))
         assertNull(streamEventOf("settings", "{}"))
         // Nothing that is there is replaced by what was not read.
-        for (event in listOf("session", "categories", "forges", "notice", "handled")) assertNull(event, streamEventOf(event, "{\"id\""))
+        for (event in listOf("session", "categories", "accounts", "forges", "notice", "handled")) assertNull(event, streamEventOf(event, "{\"id\""))
         assertNull(streamEventOf("session", """{"state": "idle"}"""))
         // The stream has ended all the same.
         assertEquals(StreamEvent.Moved(null), streamEventOf("moved", ""))

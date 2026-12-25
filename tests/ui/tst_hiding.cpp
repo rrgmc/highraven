@@ -171,10 +171,10 @@ private slots:
     // onto the screens left, and when it returns the system moves back only the shown ones.
     void comingBackWhereTheyHid()
     {
-        start({.closeToTray = true, .minimiseToTray = true, .globalKey = key});
+        start({.closeToTray = true, .minimizeToTray = true, .globalKey = key});
         window->detach(window->current());
         QPointer<DetachedWindow> other = detached();
-        QVERIFY(QTest::qWaitForWindowExposed(other));
+        QVERIFY(testing::waitForWindowExposed(other));
         const QRect available = window->screen()->availableGeometry();
         const QRect mainPlace(available.topLeft() + QPoint(120, 90), QSize(700, 500));
         const QRect otherPlace(available.topLeft() + QPoint(300, 200), QSize(400, 300));
@@ -193,7 +193,7 @@ private slots:
         QTRY_COMPARE(window->geometry(), mainPlace);
         QTRY_COMPARE(other->geometry(), otherPlace);
 
-        // Minimised to the tray, alone.
+        // Minimized to the tray, alone.
         window->showMinimized();
         QTRY_VERIFY(!window->isVisible());
         QVERIFY(other->isVisible());
@@ -206,7 +206,7 @@ private slots:
     // The icon is there for something else, so closing still ends the program.
     void closingEndsItOtherwise()
     {
-        start({.closeToTray = false, .minimiseToTray = true});
+        start({.closeToTray = false, .minimizeToTray = true});
         QVERIFY(endsTheProgram([this] { window->close(); }));
     }
 
@@ -226,7 +226,7 @@ private slots:
     void withoutAPlaceForTheIcon()
     {
         place.isThere = false;
-        start({.closeToTray = true, .minimiseToTray = true, .globalKey = key});
+        start({.closeToTray = true, .minimizeToTray = true, .globalKey = key});
         QVERIFY(QApplication::quitOnLastWindowClosed());
         window->hideApp();
         QCoreApplication::processEvents();
@@ -236,13 +236,13 @@ private slots:
         QVERIFY(!window->isVisible());
     }
 
-    void minimising()
+    void minimizing()
     {
-        start({.closeToTray = false, .minimiseToTray = true});
+        start({.closeToTray = false, .minimizeToTray = true});
         window->detach(window->current());
         window->showMinimized();
         QTRY_VERIFY(!window->isVisible());
-        QVERIFY(detached()->isVisible()); // it has a minimise button of its own
+        QVERIFY(detached()->isVisible()); // it has a minimize button of its own
         window->showInFront();
         QVERIFY(window->isVisible());
         QVERIFY(!window->isMinimized());
@@ -254,7 +254,7 @@ private slots:
         QCOMPARE(keys.taken, key);
         QVERIFY(place.icon); // something to hide to
         window->activateWindow();
-        QVERIFY(QTest::qWaitForWindowActive(window.get()));
+        QVERIFY(testing::waitForWindowActive(window.get()));
         keys.press();
         QVERIFY(!window->isVisible());
         keys.press();
@@ -632,7 +632,7 @@ private:
                         withAutostart ? std::make_unique<FakeAutostart>(autostart) : nullptr,
                         notices, timing);
         window->start();
-        QVERIFY(QTest::qWaitForWindowExposed(window.get()));
+        QVERIFY(testing::waitForWindowExposed(window.get()));
     }
     void startHidden(const UiSettings &settings)
     {

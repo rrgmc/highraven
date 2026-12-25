@@ -165,7 +165,7 @@ import os
         #expect(found.title == "One, asked for")
         #expect(await board.session("claude:9") == .unknown)
         #expect(await board.history(of: "claude:1", before: "9")?.page.more == "7")
-        #expect(collector.queries["/sessions/claude:1/history"] == [["before": "9"]])
+        #expect(collector.queries["/sessions/claude:1/history"] == [["details": "1", "before": "9"]])
         #expect(await board.history(of: "claude:9", before: "") == nil)
 
         var filter = SessionFilter()
@@ -385,17 +385,13 @@ import os
         await end(board)
     }
 
-    @Test func aNewAccountIsAskedFor() async throws {
+    @Test func theAccountsAreFollowed() async throws {
         try pair()
         let board = board()
         board.setLookedAt(true)
         let stream = try await connected(board)
-        func asked() -> Int { collector.asked.count { $0 == "GET /accounts" } }
-        stream.event("session", session(1, "One", #","account_id": "a1""#))
-        try await shows(board, "One")
-        #expect(asked() == 1)
-        stream.event("session", session(2, "Two", #","account_id": "b2""#))
-        try await waitUntil("the accounts are asked for") { asked() == 2 }
+        stream.event("accounts", #"{"accounts": [{"id": "b2", "name": "home"}, {"id": "a1", "name": "work"}]}"#)
+        try await waitUntil("the accounts are there") { board.state.data.accounts.map(\.name) == ["home", "work"] }
         await end(board)
     }
 

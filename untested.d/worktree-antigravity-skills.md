@@ -1,0 +1,1 @@
+- windows: the two skills of Antigravity, typed in `agy` on Windows, and the command line in them that links a pull request.

@@ -45,7 +45,7 @@ public:
     QString freeName(const QString &name) const;
     // Deletes it with its file.
     void remove(const QString &id);
-    void setDetails(const QString &id, const QString &name, const QString &colour);
+    void setDetails(const QString &id, const QString &name, const QString &color);
     // The filter of the dashboard itself, which its panels follow.
     void setFilter(const QString &id, const QJsonObject &filter);
     // Puts these dashboards in this order, in the places that they have together. The others stay
@@ -54,12 +54,12 @@ public:
 
     // Null for an unknown ID.
     const LayoutNode *layout(const QString &id) const;
-    // Stores a layout, normalised. One undo step, unless only the current tab of a tab group is
+    // Stores a layout, normalized. One undo step, unless only the current tab of a tab group is
     // another, or a panel's title or settings are.
     void setLayout(const QString &id, const LayoutNode &tree);
     // The same for several dashboards, undone together: a panel that moved between two.
     void setLayouts(const std::vector<std::pair<QString, LayoutNode>> &trees);
-    // Sets the title, the colour and the settings of the panel with that ID.
+    // Sets the title, the color and the settings of the panel with that ID.
     void setPanel(const QString &dashboard, const Panel &panel);
 
     // Undoing brings the layout back, not the panels' settings: those of a panel that is still

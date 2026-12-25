@@ -36,12 +36,12 @@ bool isInFront()
     return QApplication::activeWindow() != nullptr;
 }
 
-bool tellsBeforeMinimising()
+bool tellsBeforeMinimizing()
 {
     return false;
 }
 
-bool asksToMinimise(const QByteArray & /*eventType*/, const void * /*message*/)
+bool asksToMinimize(const QByteArray & /*eventType*/, const void * /*message*/)
 {
     return false;
 }
@@ -53,6 +53,9 @@ void setDockCounts(int /*left*/, int /*right*/) {}
 void whenAppHides(QObject * /*context*/, std::function<void(bool isHidden)> /*changed*/) {}
 
 void whenReopened(std::function<void()> /*show*/) {}
+
+// The window manager draws it.
+void setTitleBarColor(QWidget * /*window*/, const QColor & /*color*/, const QColor & /*text*/) {}
 
 bool macLook()
 {

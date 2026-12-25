@@ -101,7 +101,7 @@ std::optional<Event> reportFrom(const Event &end, Report report, const QString &
     }
     event.id = id + u"-summary"_s;
     event.type = EventType::Summary;
-    event.summary = cleanLine(withoutSecrets(withoutLocalPaths(reply)));
+    event.summary = lineToSend(reply);
     event.summarySource = SummarySource::Manual;
     return event.summary.isEmpty() ? std::nullopt : std::optional(event);
 }
@@ -116,11 +116,15 @@ struct SessionQueues::Work {
     QStringList repositories; // the folders of event.repos, in the same order
     QList<TagPush> tagPushes; // of event.tags, whose repositories are named with the others
     bool looksOn = false;     // whether it goes out is up to the transcript
-    bool sawTokens = false;   // a line of the transcript that is about them, readable or not
+    // What I wrote since it was read last. Nothing when it cannot be read.
+    std::optional<TranscriptRead> prompts = std::nullopt;
+    QString title = {};     // that the agent shows, when it was looked for
+    bool sawTokens = false; // a line of the transcript that is about them, readable or not
     std::optional<ProcessIdentity> gone = std::nullopt; // an end that the agent did not say
     QString brokenOffAfter = {};                        // the same for a turn, which was this
     std::optional<CachedSession::OpenTurn> openTurn = std::nullopt;
     QString approvedAfter = {}; // the event whose approval was given
+    bool isArchived = false;    // an end that I made in the agent
 };
 
 // What the files say of the repositories that an event touches, and of those known before.
@@ -288,6 +292,22 @@ void SessionQueues::endSession(const QString &key, const ProcessIdentity &proces
     advance(key);
 }
 
+void SessionQueues::endArchived(const QString &key, const QDateTime &at)
+{
+    const CachedSession *session = m_cache.find(key);
+    if (!session || toTime(at) < session->newest)
+        return;
+    AgentEvent read;
+    read.event.type = EventType::SessionEnd;
+    read.event.agent = session->agent;
+    read.event.sessionId = session->id;
+    read.event.time = toTime(at);
+    Waiting end{{}, std::move(read), m_clock.elapsed()};
+    end.isArchived = true;
+    m_queues[key].waiting.append(std::move(end));
+    advance(key);
+}
+
 void SessionQueues::breakOffTurn(const QString &key, const QString &lastEventId,
                                  const QDateTime &at)
 {
@@ -379,7 +399,45 @@ void SessionQueues::advance(const QString &key)
     work->gone = next.gone;
     work->brokenOffAfter = next.brokenOffAfter;
     work->approvedAfter = next.approvedAfter;
-    findRepositories(work);
+    work->isArchived = next.isArchived;
+    lookBeside(work);
+}
+
+// What only the agent's files say: what I wrote since it called its model last, and its title.
+void SessionQueues::lookBeside(const WorkPointer &work)
+{
+    struct Beside {
+        std::optional<TranscriptRead> prompts;
+        QString title;
+    };
+    const AgentEvent &read = work->read;
+    const Agent *agent = agentNamed(read.event.agent);
+    const TranscriptFormat *format = agent && read.promptInTranscript && !read.transcript.isEmpty()
+                                         ? agent->transcript().prompts
+                                         : nullptr;
+    if (!agent || (!format && !read.titleInNotes)) {
+        findRepositories(work);
+        return;
+    }
+    const CachedSession *session = m_cache.find(work->key);
+    TranscriptPosition from;
+    if (session)
+        from.offset = std::max<qint64>(session->promptsReadTo, 0);
+    m_aside.run(
+        m_options.transcriptLimit,
+        [path = read.transcript, from, format, agent, asks = read.titleInNotes,
+         id = read.event.sessionId] {
+            return Beside{format ? readTranscript(path, from, TranscriptKind::Session, *format)
+                                 : std::nullopt,
+                          asks ? agent->titleOf(id) : QString()};
+        },
+        [this, work](std::optional<Beside> found) {
+            if (found) {
+                work->prompts = std::move(found->prompts);
+                work->title = found->title;
+            }
+            findRepositories(work);
+        });
 }
 
 // Every tool has a start, and most are over in a moment: what the same one says next says it all.
@@ -481,11 +539,15 @@ void SessionQueues::record(const WorkPointer &work, const std::optional<Found> &
     AgentEvent &read = work->read;
     Event &event = read.event;
     event.machine = m_config.machine;
-    if (work->gone) {
-        if (fillInEnd(event, *work->gone))
+    if (work->gone || work->isArchived) {
+        if (work->gone ? fillInEnd(event, *work->gone) : fillInArchive(event))
             finish(work);
         else
             end(work, true);
+        return;
+    }
+    if (isLeftOfArchived(event)) {
+        end(work, true);
         return;
     }
     if (!work->brokenOffAfter.isEmpty()) {
@@ -508,7 +570,7 @@ void SessionQueues::record(const WorkPointer &work, const std::optional<Found> &
             end(work, true);
             return;
         }
-        m_ends.insert(work->key, {event.time, std::nullopt});
+        m_ends.insert(work->key, {event.time, std::nullopt, false});
         if (const CachedSession *ended = m_cache.find(work->key))
             addTerminal(event, *ended, false, ended->inTerminal);
         forget(work->key);
@@ -534,11 +596,25 @@ void SessionQueues::record(const WorkPointer &work, const std::optional<Found> &
 
     const QString id = work->id.isEmpty() ? event.id : work->id;
     if (session->lastEventId != id) {
-        if (event.type == EventType::TurnStart && session->goesOn(read)) {
-            event.type = EventType::ToolEnd; // the work that it waited for is over
+        if (work->prompts)
+            session->takePrompts(read, *work->prompts);
+        if (!work->title.isEmpty() && work->title != session->title) {
+            session->title = work->title;
+            session->titleChanged = true;
+        }
+        const bool goesOn = event.type == EventType::TurnStart && session->goesOn(read);
+        if (goesOn || (event.type == EventType::TurnStart && session->isInOtherTurn(read))) {
+            // The work that it waited for is over, or the skill was typed into other work.
+            event.type = EventType::ToolEnd;
             event.title.clear();
             event.titleSource = TitleSource::None;
             read.prompt.clear();
+            // Nor is it a second report when that prompt was one of our skills.
+            event.forReport = false;
+            read.isForReport = false;
+            read.report = Report::None;
+            if (goesOn)
+                session->reportTurn = false;
         }
         session->agent = event.agent;
         session->id = event.sessionId;
@@ -641,6 +717,17 @@ bool SessionQueues::isAlreadyEnded(const AgentEvent &read) const
             read.process.process == *last->gone);
 }
 
+// Whether this comes from work that a session left when I archived it, such as the end of a
+// command. It would make a session that works out of one that is over.
+bool SessionQueues::isLeftOfArchived(const Event &event) const
+{
+    if (event.type == EventType::SessionStart || event.type == EventType::TurnStart ||
+        isReport(event) || event.type == EventType::PullRequestLink)
+        return false;
+    const auto last = m_ends.constFind(event.sessionKey());
+    return last != m_ends.constEnd() && last->isArchived && !m_cache.contains(event.sessionKey());
+}
+
 // The newest event says what runs the session, not the last one that came: hooks overlap, and what
 // was spooled comes late.
 void SessionQueues::noteProcess(CachedSession &session, const AgentEvent &read)
@@ -692,16 +779,42 @@ bool SessionQueues::fillInEnd(Event &event, const ProcessIdentity &gone) const
         u"-gone"_s;
     event.origin = EventOrigin::Liveness;
     event.reason = u"process_exit"_s;
-    event.accountId = session->accountId;
-    event.accountPlace = session->accountPlace;
-    if (session->localLink)
-        event.open = OpenLinks{.web = {}, .app = {}, .local = *session->localLink};
-    addTerminal(event, *session, false, session->inTerminal);
+    fillInPlaces(event, *session);
     // A hook notes its time once it runs, which can be just after the end of what started it.
     event.time = std::max(event.time, session->newest);
     if (isSet(event.lastSeenAt))
         event.lastSeenAt = session->newest;
     return true;
+}
+
+// The end of a session that I archived. False when it has gone on since, or has ended meanwhile.
+bool SessionQueues::fillInArchive(Event &event) const
+{
+    const CachedSession *session = m_cache.find(event.sessionKey());
+    if (!session || event.time < session->newest)
+        return false;
+    // The same for the same archiving, so that one that is sent twice counts once.
+    const QString what =
+        event.sessionKey() + u'\n' + QString::number(event.time.time_since_epoch().count());
+    event.id =
+        QString::fromLatin1(
+            QCryptographicHash::hash(what.toUtf8(), QCryptographicHash::Sha256).toHex().first(32)) +
+        u"-archived"_s;
+    event.origin = EventOrigin::Protocol;
+    event.confidence = Confidence::Announced;
+    event.reason = u"archived"_s;
+    fillInPlaces(event, *session);
+    return true;
+}
+
+// What an end that the agent did not say has from the session: whose it is, and where it opens.
+void SessionQueues::fillInPlaces(Event &event, const CachedSession &session)
+{
+    event.accountId = session.accountId;
+    event.accountPlace = session.accountPlace;
+    if (session.localLink)
+        event.open = OpenLinks{.web = {}, .app = {}, .local = *session.localLink};
+    addTerminal(event, session, false, session.inTerminal);
 }
 
 // The session has ended.
@@ -733,7 +846,7 @@ void SessionQueues::addTurnEnd(Event &event, const CachedSession &session,
 void SessionQueues::addReplyQuestion(Event &event, const CachedSession &session,
                                      const QString &reply) const
 {
-    if (event.type != EventType::TurnEnd || event.needs || session.reportTurn)
+    if (event.type != EventType::TurnEnd || event.needs || session.isOfReport(event))
         return;
     const QString question = replyQuestion(reply);
     if (question.isEmpty())
@@ -763,7 +876,7 @@ bool SessionQueues::fillInBreak(AgentEvent &read, const QString &after) const
         u"-broken"_s;
     event.origin = EventOrigin::Text;
     event.confidence = Confidence::Announced;
-    event.stopReason = kStopCancelled;
+    event.stopReason = kStopCanceled;
     event.accountId = session->accountId;
     event.accountPlace = session->accountPlace;
     event.cwd = session->folder;
@@ -963,7 +1076,7 @@ void SessionQueues::readTokensAgain(const WorkPointer &work, const QElapsedTimer
             const bool waits = event.failureInTranscript ? !failed
                                : event.failureReasonInTranscript
                                    ? !reading->read->failure
-                                   : ofTurn && !whole && event.event.stopReason != kStopCancelled;
+                                   : ofTurn && !whole && event.event.stopReason != kStopCanceled;
             if (waits && !since.hasExpired(m_options.transcriptWait.count())) {
                 QTimer::singleShot(
                     m_options.transcriptPause, Qt::PreciseTimer, this,
@@ -989,7 +1102,7 @@ void SessionQueues::readTokensAgain(const WorkPointer &work, const QElapsedTimer
             const bool isOut = !noFailure && !isReviewed &&
                                (!work->looksOn || goesOut(work->read, *session, found));
             if (event.replyInTranscript) {
-                session->noteReply(event.reply);
+                session->noteReply(event.event, event.reply);
                 addReplyQuestion(work->read.event, *session, event.reply);
             }
             m_cache.save(work->key);
@@ -1052,6 +1165,11 @@ bool SessionQueues::send(Event &event, CachedSession *session)
                        event.type != EventType::SessionEnd;
     if (isOwn && session && session->unreadableChanged)
         event.unreadable = session->unreadable;
+    const bool hasTitle = isOwn && session && session->titleChanged;
+    if (hasTitle) {
+        event.title = session->title;
+        event.titleSource = TitleSource::Custom;
+    }
     const bool safe = m_sink.send(event);
     if (!session)
         return safe;
@@ -1061,12 +1179,14 @@ bool SessionQueues::send(Event &event, CachedSession *session)
         return false;
     }
     emit sent(event);
-    if (!isOwn || (!event.tasks && !event.unreadable))
+    if (!isOwn || (!event.tasks && !event.unreadable && !hasTitle))
         return true;
     if (event.tasks)
         session->tasksChanged = false;
     if (event.unreadable)
         session->unreadableChanged = false;
+    if (hasTitle)
+        session->titleChanged = false;
     m_cache.save(event.sessionKey());
     return true;
 }
@@ -1078,7 +1198,9 @@ void SessionQueues::finish(const WorkPointer &work)
     CachedSession *session = m_cache.find(work->key);
     bool safe = send(event, session);
     if (event.type == EventType::TurnEnd && session) {
-        if (session->reportAsked != Report::None) {
+        // A turn without a prompt can end while that of the skill is still to end.
+        const bool ofReport = session->isOfReport(event);
+        if (session->reportAsked != Report::None && (ofReport || !session->reportTurn)) {
             if (const auto report = reportFrom(event, session->reportAsked, read.reply)) {
                 safe = m_sink.send(*report) && safe;
                 if (report->progress)
@@ -1088,18 +1210,19 @@ void SessionQueues::finish(const WorkPointer &work)
                 session->summarizedByHand(QDateTime::currentDateTimeUtc());
             session->reportAsked = Report::None;
             m_cache.save(work->key);
-        } else if (m_summaries && !session->reportTurn) {
+        } else if (m_summaries && !ofReport) {
             m_summaries->consider(work->key, event);
         }
     }
-    if (m_summaries && session && !work->gone)
+    const bool isEnd = work->gone || work->isArchived;
+    if (m_summaries && session && !isEnd)
         m_summaries->considerProgress(work->key);
     // Only now: until it is safe, the cache is all that knows of this end.
-    if (work->gone && safe) {
+    if (isEnd && safe) {
         qCInfo(watcherLog).noquote()
             << event.sessionId.first(std::min<qsizetype>(event.sessionId.size(), 8))
-            << "has ended: its process is gone";
-        m_ends.insert(work->key, {event.time, work->gone});
+            << (work->gone ? "has ended: its process is gone" : "has ended: it was archived");
+        m_ends.insert(work->key, {event.time, work->gone, work->isArchived});
         forget(work->key);
     }
     if (!work->brokenOffAfter.isEmpty() && !safe && session) {

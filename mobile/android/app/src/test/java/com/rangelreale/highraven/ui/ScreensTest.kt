@@ -271,10 +271,12 @@ class ScreensTest {
             .assertIsDisplayed()
     }
 
+    private val everyPill = SessionLook(project = SessionLook.Field.Always, account = SessionLook.Field.Always, machine = SessionLook.Field.Always)
+
     @Test
     fun aRowHasAPillForEachFieldThatItsGroupsDoNotName() {
         val placed = session("""{"id": "claude:1", "title": "One", "project": "example/shop", "machine": "laptop", "account": "work"}""")
-        show { SessionRow(placed, SessionListSettings(group = listOf(GroupLevel.Machine)), Instant.EPOCH, {}) }
+        show { SessionRow(placed, ListLook(everyPill, group = listOf(GroupLevel.Machine)), Instant.EPOCH, {}) }
         fun pill(spoken: String) = compose.onNodeWithContentDescription(spoken, useUnmergedTree = true)
         pill("Project: example/shop").assertIsDisplayed()
         pill("Account: work").assertIsDisplayed()
@@ -284,7 +286,7 @@ class ScreensTest {
     @Test
     fun thePillsAreInTheOrderOfTheDesktop() {
         val placed = session("""{"id": "claude:1", "title": "One", "project": "a", "machine": "b", "account": "c"}""")
-        show { SessionRow(placed, SessionListSettings(group = emptyList()), Instant.EPOCH, {}) }
+        show { SessionRow(placed, ListLook(everyPill), Instant.EPOCH, {}) }
         val places = listOf("Project: a", "Account: c", "Machine: b").map {
             compose.onNodeWithContentDescription(it, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot.left
         }
@@ -297,7 +299,7 @@ class ScreensTest {
     @Test
     fun thePillsAreOnTheFirstLineOnlyWhereTheyFit() {
         var machine by mutableStateOf("laptop")
-        var look by mutableStateOf(SessionLook(state = SessionLook.Mark.Symbol))
+        var look by mutableStateOf(everyPill.copy(state = SessionLook.Mark.Symbol))
         show {
             SessionRow(
                 session("""{"id": "claude:1", "title": "One", "state": "working", "machine": "$machine", "account": "work"}"""),
@@ -309,7 +311,7 @@ class ScreensTest {
             return pill.bottom <= text("One").fetchSemanticsNode().boundsInRoot.top
         }
         assertTrue(isAboveTheTitle())
-        look = SessionLook()
+        look = everyPill
         assertTrue("beside a label too", isAboveTheTitle())
         machine = "a machine with quite a long name in the office"
         assertFalse(isAboveTheTitle())
@@ -461,16 +463,31 @@ class ScreensTest {
     fun theDetailsHaveEverything() {
         val history = checkNotNull(
             jsonObjectOf(
-                """{"entries": [{"cursor": "2", "time": "2026-12-01T11:52:00Z", "kind": "state", "state": "finished", "from": "working"},
+                """{"entries": [
+                    {"cursor": "6", "time": "2026-12-01T11:52:00Z", "kind": "state", "state": "finished", "from": "working"},
+                    {"cursor": "5", "time": "2026-12-01T11:51:30Z", "kind": "pull", "state": "working", "pull": "https://github.com/example/shop/pull/8"},
+                    {"cursor": "4", "time": "2026-12-01T11:51:20Z", "kind": "state", "state": "working", "from": "needs_input"},
+                    {"cursor": "3", "time": "2026-12-01T11:50:10Z", "kind": "need", "state": "needs_input", "reason": "question", "question": "Which name?"},
+                    {"cursor": "2", "time": "2026-12-01T11:50:10Z", "kind": "state", "state": "needs_input", "from": "working"},
+                    {"cursor": "1b", "time": "2026-12-01T11:50:00Z", "kind": "state", "state": "working", "from": "idle", "my_prompt": true},
                     {"cursor": "1", "time": "2026-12-01T09:00:00Z", "kind": "start", "detail": "resume"}], "more": "1"}""",
             ),
         )
         details(full, timeline = Timeline().withNewest(SessionHistory.fromJson(history)))
         text("Add a search field").assertIsDisplayed()
         text("A check of #8 failed.").assertIsDisplayed()
-        for (part in listOf("Tasks: 1 of 2 done", "The field is there.", "1 passed, 2 failed", "Working time", "170k of 200k", "laptop", "was working", "Resumed", "Show older")) {
+        for (part in listOf("Tasks: 1 of 2 done", "The field is there.", "1 passed, 2 failed", "Working time", "170k of 200k", "laptop", "Worked 50 s", "Asked: Which name?", "Resumed", "Show older")) {
             scrollTo(part)
         }
+        scrollTo("Pull request example/shop#8")
+        text("Pull request example/shop#8").assertIsDisplayed()
+        // The turn opens into what happened in it, and closes.
+        text("was working").assertDoesNotExist()
+        text("Worked 50 s").performClick()
+        scrollTo("was needs input")
+        scrollTo("Worked 50 s")
+        text("Worked 50 s").performClick()
+        text("was needs input").assertDoesNotExist()
     }
 
     /** What another computer sent is opened only when it is a plain page. */

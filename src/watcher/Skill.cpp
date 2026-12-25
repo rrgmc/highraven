@@ -1,12 +1,12 @@
 #include "watcher/Skill.h"
 
-#include "watcher/ClaudeAdapter.h"
-
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
 #include <QRegularExpression>
 #include <QSaveFile>
+
+#include <algorithm>
 
 namespace highraven
 {
@@ -28,15 +28,14 @@ bool isOurs(const QString &text)
 
 const QString kSummaryText = QStringLiteral(R"(---
 name: %NAME%
-description: Sends a one- or two-line status of this session to the High Raven dashboard, once or at an interval. Use only when the user runs /%NAME%, or asks to send this session's status to High Raven, or to link a pull request to this session there.
-argument-hint: "[every <interval> [for <duration> | forever] | stop]"
----
+description: Sends a one- or two-line status of this session to the High Raven dashboard%OFTEN%. Use only when the user runs %SIGN%%NAME%%ASKS%.
+%HINT%---
 <!-- %MARK%. Running that again replaces this file, and edits here are lost then. -->
-<!-- The command lines work in Git Bash and in PowerShell, the shells that Claude Code uses on Windows: forward slashes, and single quotes, which both take literally. -->
+<!-- The command lines work in Git Bash and in PowerShell, the shells that %SHELLS% on Windows: forward slashes, and single quotes, which both take literally. -->
 
 # Send this session's status to High Raven
 
-Reply with one or two short lines about this session and nothing else: what is being worked on, where it stands, and what it is waiting for, if anything. Plain text only: no secrets, no file contents, no local folder paths (name the project or file instead). Run no command and use no tool, except those for an interval: High Raven takes the lines from your reply.
+Reply with one or two short lines about this session and nothing else: what is being worked on, where it stands, and what it is waiting for, if anything. Plain text only: no secrets, no file contents, no local folder paths (name the project or file instead). Run no command and use no tool%EXCEPT%: High Raven takes the lines from your reply.
 
 %SCHEDULE%
 ## Link a pull request instead
@@ -50,9 +49,8 @@ When the user asks to link a pull or merge request to this session because High 
 
 const QString kProgressText = QStringLiteral(R"(---
 name: %NAME%
-description: Sends how far this session's work is to the High Raven dashboard, once or at an interval. Use only when the user runs /%NAME%, or asks to send this session's progress to High Raven.
-argument-hint: "[every <interval> [for <duration> | forever] | stop]"
----
+description: Sends how far this session's work is to the High Raven dashboard%OFTEN%. Use only when the user runs %SIGN%%NAME%%ASKS%.
+%HINT%---
 <!-- %MARK%. Running that again replaces this file, and edits here are lost then. -->
 
 # Send this session's progress to High Raven
@@ -63,8 +61,7 @@ Reply with lines in this form and nothing else:
 Progress: 65%
 Steps: 13/20
 ETA: 45m
-Every: 10m
-Goal: Move the settings pages to the new layout
+%EVERY_LINE%Goal: Move the settings pages to the new layout
 Now: Accounts page
 Next: Notifications page
 - [x] General page (2)
@@ -72,40 +69,103 @@ Next: Notifications page
 - [ ] Notifications page (1)
 ```
 
-This is best effort, and must stay cheap. Use only what you already know from this conversation, and do not think it over: read no file, run no command, use no tool except those for an interval, and count or work out nothing for this. Roughly right is good enough. Every line is optional: send those that you have at hand and that make sense for this work, and leave out the others.
+This is best effort, and must stay cheap. Use only what you already know from this conversation, and do not think it over: read no file, run no command, use no tool%EXCEPT%, and count or work out nothing for this. Roughly right is good enough. Every line is optional: send those that you have at hand and that make sense for this work, and leave out the others.
 
 - `Progress`: how much of the work that the user asked for is done, from 0 to 100, only when a figure comes to mind at once. 100 only when nothing is left.
 - `Steps`: how many are done of how many, only when the work already has such a count.
 - `ETA`: how long until all of it is done, such as `45m` or `1h 30m`, only when a rough figure comes to mind at once. Leave it out when you do not know, and when nothing is left.
-- `Every`: the interval, such as `10m`, only while a scheduled task of this session runs this skill, also in the reply that sets it up, and not in the one that ends it. It is the one line that may tell of the schedule.
-- `Goal`, `Now`, `Next`: a few words each.
+%EVERY%- `Goal`, `Now`, `Next`: a few words each.
 - The list: only when the work already has one, at most 30 lines. `[x]` is done, `[~]` is in progress and `[ ]` is to do. The number in brackets is the size, from 1 (small) to 3 (large); leave it out when you do not know it.
 
 Plain text only: no secrets, no file contents, no local folder paths (name the project or file instead). High Raven reads the lines from your reply.
 
 %SCHEDULE%)");
 
+// The command prints only that it did it, or why not.
+const QString kOpenText = QStringLiteral(R"(---
+name: %NAME%
+description: Opens the High Raven window on this computer with this session selected. Use only when the user runs %SIGN%%NAME%, or asks to show this session in High Raven.
+---
+<!-- %MARK%. Running that again replaces this file, and edits here are lost then. -->
+<!-- The command line works in Git Bash and in PowerShell, the shells that %SHELLS% on Windows: forward slashes, and single quotes, which both take literally. -->
+
+# Show this session in High Raven
+
+Run this command once, as it is, and reply with only the line that it printed:
+
+```
+%COMMAND% open
+```
+%POWERSHELL%
+It finds this session by itself and opens a window, so a sandbox can stop it. Then ask to run the same command outside the sandbox. When it fails in another way, reply with its error, and try nothing else.
+)");
+
 // Claude Code's own scheduler does it, so nothing runs when the session is closed.
 const QString kScheduleText = QStringLiteral(R"(## At an interval, or stop
 
 Only when the user gave an interval, such as `every 10 minutes`, or `stop`. Use the tools CronList, CronDelete and CronCreate for it, which may have to be loaded first, and no others but the command in step 3:
 
-1. Delete each scheduled task of this session whose prompt is `/%NAME%`, `/%NAME% forever` or `/%NAME% stop`. Leave all others.
-2. For an interval, create a recurring one whose prompt is exactly `/%NAME%`, without the interval. Only when the user also wrote `forever`, the prompt is exactly `/%NAME% forever`. The shortest interval is one minute.
-3. Only when the user also gave a duration, such as `for 2 hours`: run the command `date` once for the time now, and create a second task that runs once, not recurring, when the duration is over. Its prompt is exactly `/%NAME% stop`.
+1. Delete each scheduled task of this session whose prompt is `%SIGN%%NAME%`, `%SIGN%%NAME% forever` or `%SIGN%%NAME% stop`. Leave all others.
+2. For an interval, create a recurring one whose prompt is exactly `%SIGN%%NAME%`, without the interval. Only when the user also wrote `forever`, the prompt is exactly `%SIGN%%NAME% forever`. The shortest interval is one minute.
+3. Only when the user also gave a duration, such as `for 2 hours`: run the command `date` once for the time now, and create a second task that runs once, not recurring, when the duration is over. Its prompt is exactly `%SIGN%%NAME% stop`.
 4. For an interval, reply as above, and do not mention the schedule: all of the reply is shown in High Raven. Only when it could not be set up, add one last line that says so.
 5. For `stop`, reply only with whether there was one to stop.
 
 ## When the work is done
 
-Only when this skill was run as `/%NAME%` with nothing after it, and nothing is left of the work that the user asked for: delete each scheduled task of this session whose prompt is exactly `/%NAME%` or `/%NAME% stop`, with CronList and CronDelete. Then reply as above, and do not mention the schedule.
+Only when this skill was run as `%SIGN%%NAME%` with nothing after it, and nothing is left of the work that the user asked for: delete each scheduled task of this session whose prompt is exactly `%SIGN%%NAME%` or `%SIGN%%NAME% stop`, with CronList and CronDelete. Then reply as above, and do not mention the schedule.
 
 Work is left while a step is still to do, while something runs in the background, or while the work waits for a result or for an answer that it needs to go on. An offer to do more, which the user has not taken up, is not work that is left. When you are not sure, leave the schedule as it is.
 )");
 
-QString textOf(const QString &name)
+// For an agent without one.
+const QString kOnceText = QStringLiteral(R"(## An interval, or stop
+
+There are none here. When the user gave an interval, such as `every 10 minutes`, reply as above once, and add one last line that says that it was sent only once. For `stop`, reply only that there is nothing to stop.
+
+## When the user asked in other words
+
+High Raven takes the reply only when the user typed `%SIGN%%NAME%` at the start of a prompt. When the user asked for the report in other words, send none, do not say that you sent one, and reply only that they can type `%SIGN%%NAME%` for it.
+)");
+
+struct Part {
+    QLatin1StringView mark;
+    QString text;
+};
+
+// What differs between an agent that can go on at an interval and one that cannot. Only the first
+// tells us when it takes a skill by itself, so only there can the user ask in other words.
+QList<Part> partsOf(const QString &name, bool atIntervals)
 {
-    return name == kProgressSkill ? kProgressText : kSummaryText;
+    const bool isProgress = name == kProgressSkill;
+    if (!atIntervals) {
+        return {{"%OFTEN%"_L1, {}},
+                {"%ASKS%"_L1, isProgress ? QString()
+                                         : u", or asks to link a pull request to this session in "
+                                           "High Raven"_s},
+                {"%HINT%"_L1, {}},
+                {"%SHELLS%"_L1, u"agents use"_s},
+                {"%EXCEPT%"_L1, {}},
+                {"%EVERY_LINE%"_L1, {}},
+                {"%EVERY%"_L1, {}},
+                {"%SCHEDULE%"_L1, kOnceText}};
+    }
+    return {
+        {"%OFTEN%"_L1, u", once or at an interval"_s},
+        {"%ASKS%"_L1, isProgress
+                          ? u", or asks to send this session's progress to High Raven"_s
+                          : u", or asks to send this session's status to High Raven, or to link a "
+                            "pull request to this session there"_s},
+        {"%HINT%"_L1,
+         u"argument-hint: \"[every <interval> [for <duration> | forever] | stop]\"\n"_s},
+        {"%SHELLS%"_L1, u"Claude Code uses"_s},
+        {"%EXCEPT%"_L1, (isProgress ? u" "_s : u", "_s) + u"except those for an interval"_s},
+        {"%EVERY_LINE%"_L1, u"Every: 10m\n"_s},
+        {"%EVERY%"_L1,
+         u"- `Every`: the interval, such as `10m`, only while a scheduled task of this session "
+         "runs this skill, also in the reply that sets it up, and not in the one that ends it. It "
+         "is the one line that may tell of the schedule.\n"_s},
+        {"%SCHEDULE%"_L1, kScheduleText}};
 }
 
 bool readOurs(const QString &path, QString *text)
@@ -134,9 +194,30 @@ std::optional<QString> sharedCommandLine(const QStringList &words)
     return line.join(u' ');
 }
 
+OurSkill ourSkill(QStringView name, QStringView arguments)
+{
+    const Report report = name == kSummarySkill    ? Report::Summary
+                          : name == kProgressSkill ? Report::Progress
+                                                   : Report::None;
+    const bool ends = arguments.trimmed().compare(kStopReports, Qt::CaseInsensitive) == 0;
+    return {.report = ends ? Report::None : report,
+            .isOurs = report != Report::None || name == kOpenSkill};
+}
+
+OurSkill ourSkillIn(const QString &prompt)
+{
+    const QStringView text = QStringView(prompt).trimmed();
+    if (!text.startsWith(u'/'))
+        return {};
+    const auto space =
+        std::ranges::find_if(text, [](QChar character) { return character.isSpace(); });
+    const qsizetype end = space - text.begin();
+    return ourSkill(text.sliced(1, end - 1), text.sliced(end));
+}
+
 QStringList ourSkills()
 {
-    return {kSummarySkill, kProgressSkill};
+    return {kSummarySkill, kProgressSkill, kOpenSkill};
 }
 
 QString skillText(const QString &name, const SkillSetup &setup, QString *error)
@@ -150,8 +231,12 @@ QString skillText(const QString &name, const SkillSetup &setup, QString *error)
             *error = u"a path with a quote in it cannot be written for both shells"_s;
         return {};
     }
-    QString text = textOf(name);
-    text.replace("%SCHEDULE%"_L1, kScheduleText);
+    QString text = name == kProgressSkill ? kProgressText
+                   : name == kOpenSkill   ? kOpenText
+                                          : kSummaryText;
+    for (const Part &part : partsOf(name, setup.atIntervals))
+        text.replace(part.mark, part.text);
+    text.replace("%SIGN%"_L1, setup.sign);
     text.replace("%NAME%"_L1, name);
     text.replace("%MARK%"_L1, kMark);
     text.replace("%COMMAND%"_L1, *command);

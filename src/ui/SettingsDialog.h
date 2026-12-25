@@ -18,6 +18,7 @@ namespace highraven
 
 class AppLinksPage;
 class CollectorData;
+class ColorChooser;
 class Notices;
 
 // "Settings…": those of the whole app, and its notifications. A panel has its own.
@@ -62,11 +63,12 @@ private:
     AppLinksPage *m_appLinks = nullptr; // null without its page
     QCheckBox *m_middleClick = nullptr;
     QCheckBox *m_close = nullptr;
-    QCheckBox *m_minimise = nullptr;
+    QCheckBox *m_minimize = nullptr;
     QCheckBox *m_startAtSignIn = nullptr;
     QKeySequenceEdit *m_key = nullptr;
     QKeySequenceEdit *m_nextKey = nullptr;
     QCheckBox *m_confirmCloseTab = nullptr;
+    ColorChooser *m_windowColor = nullptr;
     QCheckBox *m_checkForUpdates = nullptr;
     QCheckBox *m_notify = nullptr;
     QCheckBox *m_onlyInUse = nullptr;

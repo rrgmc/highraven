@@ -18,7 +18,7 @@ namespace
 {
 
 const QString CloseToTrayKey = QStringLiteral("closeToTray");
-const QString MinimiseToTrayKey = QStringLiteral("minimiseToTray");
+const QString MinimizeToTrayKey = QStringLiteral("minimiseToTray");
 const QString GlobalKeyKey = QStringLiteral("globalKey");
 const QString NextKeyKey = QStringLiteral("nextKey");
 const QString StateAsCircleKey = QStringLiteral("stateAsCircle");
@@ -31,7 +31,8 @@ const QString PagesLoadedKey = QStringLiteral("pagesLoaded");
 const QString UnloadPagesAfterKey = QStringLiteral("unloadPagesAfter"); // in minutes
 const QString LinkTemplatesKey = QStringLiteral("linkTemplates");
 const QString MiddleClickCustomKey = QStringLiteral("middleClickCustomLink");
-const QString GroupColoursKey = QStringLiteral("groupColours");
+const QString WindowColorKey = QStringLiteral("windowColor");
+const QString GroupColorsKey = QStringLiteral("groupColours");
 
 QJsonObject read(const QString &file)
 {
@@ -47,7 +48,7 @@ UiSettings UiSettings::load(const QString &file)
     const QJsonObject json = read(file);
     UiSettings settings;
     settings.closeToTray = json.value(CloseToTrayKey).toBool(settings.closeToTray);
-    settings.minimiseToTray = json.value(MinimiseToTrayKey).toBool();
+    settings.minimizeToTray = json.value(MinimizeToTrayKey).toBool();
     settings.globalKey =
         QKeySequence::fromString(json.value(GlobalKeyKey).toString(), QKeySequence::PortableText);
     settings.nextKey =
@@ -63,7 +64,8 @@ UiSettings UiSettings::load(const QString &file)
     settings.linkTemplates = LinkTemplates::fromJson(json.value(LinkTemplatesKey).toObject());
     settings.middleClickCustom =
         json.value(MiddleClickCustomKey).toBool(settings.middleClickCustom);
-    settings.groupColours = GroupColours::fromJson(json.value(GroupColoursKey).toObject());
+    settings.windowColor = QColor(json.value(WindowColorKey).toString());
+    settings.groupColors = GroupColors::fromJson(json.value(GroupColorsKey).toObject());
     return settings;
 }
 
@@ -86,7 +88,7 @@ bool UiSettings::save(const QString &file, QString *error) const
         return false;
     QJsonObject json = read(file);
     json.insert(CloseToTrayKey, closeToTray);
-    json.insert(MinimiseToTrayKey, minimiseToTray);
+    json.insert(MinimizeToTrayKey, minimizeToTray);
     json.insert(GlobalKeyKey, globalKey.toString(QKeySequence::PortableText));
     json.insert(NextKeyKey, nextKey.toString(QKeySequence::PortableText));
     json.insert(DockKey, dock.toJson(json.value(DockKey).toObject()));
@@ -97,7 +99,8 @@ bool UiSettings::save(const QString &file, QString *error) const
                 int(duration_cast<std::chrono::minutes>(pages.unloadAfter).count()));
     json.insert(LinkTemplatesKey, linkTemplates.toJson());
     json.insert(MiddleClickCustomKey, middleClickCustom);
-    json.insert(GroupColoursKey, groupColours.toJson());
+    json.insert(WindowColorKey, windowColor.isValid() ? windowColor.name() : QString());
+    json.insert(GroupColorsKey, groupColors.toJson());
     const QByteArray data = QJsonDocument(json).toJson();
     QSaveFile output(file);
     if (output.open(QIODevice::WriteOnly) && output.write(data) == data.size() && output.commit())

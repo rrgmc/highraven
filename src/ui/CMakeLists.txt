@@ -20,6 +20,7 @@ highraven_add_library(highraven_ui
     UiSettings.cpp UiSettings.h
     UpdateNotifier.cpp UpdateNotifier.h
     UsagePopup.cpp UsagePopup.h
+    WindowColor.cpp WindowColor.h
     WindowMenu.cpp WindowMenu.h
     dashboard/Dashboard.cpp dashboard/Dashboard.h
     dashboard/DashboardActions.cpp dashboard/DashboardActions.h
@@ -44,7 +45,7 @@ highraven_add_library(highraven_ui
     layout/DragMime.cpp layout/DragMime.h
     layout/DropOverlay.cpp layout/DropOverlay.h layout/DropOverlayTarget.h
     layout/HeaderPill.cpp layout/HeaderPill.h
-    layout/LayoutNormalise.cpp
+    layout/LayoutNormalize.cpp
     layout/LayoutTree.cpp layout/LayoutTree.h
     layout/LayoutTreeJson.cpp
     layout/LayoutView.cpp layout/LayoutView.h
@@ -103,7 +104,7 @@ highraven_add_library(highraven_ui
     sessions/UsageSettingsDialog.cpp sessions/UsageSettingsDialog.h
     sessions/ValueChip.cpp sessions/ValueChip.h
     style/Card.cpp style/Card.h
-    style/Colours.h
+    style/Colors.h
     style/CommandButton.cpp style/CommandButton.h
     style/FlowLayout.cpp style/FlowLayout.h
     style/IconLibrary.cpp style/IconLibrary.h

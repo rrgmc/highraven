@@ -1,5 +1,5 @@
 // Which session the key for the next one goes to.
-#include "LivePanels.h"
+#include "InMemoryPanels.h"
 #include "ui/sessions/NextSession.h"
 
 using namespace highraven;
@@ -13,7 +13,7 @@ class NextSessionTest : public QObject
 private slots:
     void init()
     {
-        live = std::make_unique<LivePanels>();
+        live = std::make_unique<InMemoryPanels>();
         QVERIFY(live->connect());
     }
     void cleanup() { live.reset(); }
@@ -126,7 +126,7 @@ private:
         put(made(id, state, since));
     }
 
-    std::unique_ptr<LivePanels> live;
+    std::unique_ptr<InMemoryPanels> live;
 };
 
 QTEST_MAIN(NextSessionTest)

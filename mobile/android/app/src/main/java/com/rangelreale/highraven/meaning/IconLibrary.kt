@@ -8,7 +8,7 @@ class LibraryIcon(
     val id: String,
     val title: String,
     /** A logo's, as "rrggbb"; empty for a line icon. */
-    val colour: String,
+    val color: String,
     val keywords: String,
     /** How [fill] is filled. */
     val isEvenOdd: Boolean,
@@ -53,7 +53,7 @@ class IconLibrary(
     }
 
     companion object {
-        /** Reads `icons.tsv`: a line for each, with its ID, title, colour, keywords, rule, lines and fill. */
+        /** Reads `icons.tsv`: a line for each, with its ID, title, color, keywords, rule, lines and fill. */
         fun read(from: InputStream): IconLibrary = IconLibrary(
             from.bufferedReader().useLines { lines ->
                 lines.mapNotNull { line ->

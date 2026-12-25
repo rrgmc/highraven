@@ -12,10 +12,10 @@ class QPushButton;
 namespace highraven
 {
 
-class ColourChooser;
+class ColorChooser;
 struct Category;
 
-// The name and the colour of a category, new or not. The collector decides whether the name is
+// The name and the color of a category, new or not. The collector decides whether the name is
 // free, so the dialog stays until it has answered.
 class CategoryDialog : public QDialog
 {
@@ -35,7 +35,7 @@ private:
     const QPointer<PinnedClient> m_client;
     const qint64 m_id;
     QLineEdit *m_name = nullptr;
-    ColourChooser *m_colour = nullptr;
+    ColorChooser *m_color = nullptr;
     QLabel *m_problem = nullptr;
     QPushButton *m_ok = nullptr;
 };

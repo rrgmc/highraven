@@ -490,6 +490,9 @@
     <string name="timeline_cut">The session is older than this: the log begins on %s.</string>
     <string name="timeline_cut_unknown">The session is older than this log.</string>
     <string name="timeline_guess">a guess</string>
+    <string name="timeline_now">now</string>
+    <string name="timeline_open">Show each change with its time</string>
+    <string name="timeline_close">Hide the times</string>
 
     <!-- The paired collectors -->
     <string name="collectors">Collectors</string>
@@ -657,13 +660,18 @@
         <item quantity="other">%1$d views use this layout, and follow the default then: %2$s.</item>
     </plurals>
     <string name="layout_delete_default">It is the default layout. %s takes its place.</string>
-    <string name="layout_built_in_text">This layout is built in. To change it, duplicate it.</string>
+    <string name="layout_is_changed">Changed</string>
+    <string name="layout_reset">Reset…</string>
+    <string name="layout_reset_title">Reset %s?</string>
+    <string name="layout_reset_text">It looks again as it came. This cannot be undone.</string>
+    <string name="layout_reset_yes">Reset</string>
+    <string name="layout_built_in_text">This layout is built in, so it keeps its name. After a change you can reset it to how it came.</string>
     <string name="layout_preview">Preview, with invented sessions</string>
     <string name="layout_always">The title, a question and the reason of a failure always show. The details of a session have everything.</string>
     <string name="layout_rows">Title and rows</string>
     <string name="layout_label">Label</string>
-    <string name="layout_circle">Coloured circle</string>
-    <string name="layout_square">Coloured square</string>
+    <string name="layout_circle">Colored circle</string>
+    <string name="layout_square">Colored square</string>
     <string name="layout_hidden">Hidden</string>
     <string name="layout_space">Space between the rows</string>
     <string name="layout_small">Small</string>
@@ -677,6 +685,7 @@
     <string name="layout_pills">Pills and numbers</string>
     <string name="layout_always_shown">Always</string>
     <string name="layout_when_different">When the sessions differ</string>
+    <string name="layout_with_several_accounts">With more than one account</string>
     <string name="layout_as_icon">As an icon</string>
     <string name="layout_context">Context size</string>
     <string name="layout_number">Number</string>

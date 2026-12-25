@@ -5,7 +5,7 @@
 
 #include "dialogs/PlainText.h"
 #include "ui/layout/HeaderPill.h"
-#include "ui/style/Colours.h"
+#include "ui/style/Colors.h"
 #include "ui/style/Icons.h"
 
 #include <QApplication>
@@ -28,8 +28,8 @@ namespace
 
 constexpr int borderWidth = 2; // the widest one, so nothing moves when it changes
 constexpr qreal radius = 6;
-constexpr qreal headerStrength = 0.12; // how much highlight colour is in the header
-constexpr qreal colourStrength = 0.3;  // how much of the panel's own colour is in its header
+constexpr qreal headerStrength = 0.12; // how much highlight color is in the header
+constexpr qreal colorStrength = 0.3;   // how much of the panel's own color is in its header
 
 QRectF outline(const QWidget *frame)
 {
@@ -104,7 +104,7 @@ QToolButton *headerButton(const QString &name, QWidget *parent)
 struct CellFrame::Private {
     bool editMode = false;
     bool focused = false;
-    QColor colour; // invalid for none
+    QColor color; // invalid for none
 
     QVBoxLayout *layout = nullptr;
     CellHeader *header = nullptr;
@@ -115,7 +115,7 @@ struct CellFrame::Private {
     HeaderPill *counts = nullptr;
     QPointer<QWidget> headerWidget; // not owned
     QToolButton *menuButton = nullptr;
-    QToolButton *maximiseButton = nullptr;
+    QToolButton *maximizeButton = nullptr;
     QPointer<QWidget> body;
 };
 
@@ -132,8 +132,8 @@ CellFrame::CellFrame(QWidget *parent) : QFrame(parent), d(std::make_unique<Priva
     d->header->setObjectName(QStringLiteral("cellHeader"));
     d->header->onDrag = [this] { emit dragStarted(); };
     d->header->onDoubleClick = [this] {
-        if (!d->maximiseButton->isHidden())
-            emit maximiseRequested();
+        if (!d->maximizeButton->isHidden())
+            emit maximizeRequested();
     };
     d->headerLayout = new QHBoxLayout(d->header);
     d->headerLayout->setContentsMargins(6, 1, 2, 1);
@@ -167,11 +167,11 @@ CellFrame::CellFrame(QWidget *parent) : QFrame(parent), d(std::make_unique<Priva
     d->menuButton->setSizePolicy(keepsItsPlace);
     d->headerLayout->addWidget(d->menuButton);
 
-    d->maximiseButton = headerButton(QStringLiteral("maximiseButton"), d->header);
-    d->maximiseButton->hide();
-    connect(d->maximiseButton, &QToolButton::clicked, this, &CellFrame::maximiseRequested);
-    d->headerLayout->addWidget(d->maximiseButton);
-    setMaximised(false);
+    d->maximizeButton = headerButton(QStringLiteral("maximizeButton"), d->header);
+    d->maximizeButton->hide();
+    connect(d->maximizeButton, &QToolButton::clicked, this, &CellFrame::maximizeRequested);
+    d->headerLayout->addWidget(d->maximizeButton);
+    setMaximized(false);
 
     d->layout->addWidget(d->header);
     setBody(new QWidget);
@@ -257,17 +257,17 @@ bool CellFrame::isCellFocused() const
     return d->focused;
 }
 
-void CellFrame::setColour(const QColor &colour)
+void CellFrame::setColor(const QColor &color)
 {
-    if (d->colour == colour)
+    if (d->color == color)
         return;
-    d->colour = colour;
+    d->color = color;
     update();
 }
 
-QColor CellFrame::colour() const
+QColor CellFrame::color() const
 {
-    return d->colour;
+    return d->color;
 }
 
 void CellFrame::setBody(QWidget *body)
@@ -304,9 +304,9 @@ void CellFrame::setHeaderWidget(QWidget *widget)
     }
 }
 
-void CellFrame::setMaximiseButtonVisible(bool visible)
+void CellFrame::setMaximizeButtonVisible(bool visible)
 {
-    d->maximiseButton->setVisible(visible);
+    d->maximizeButton->setVisible(visible);
 }
 
 void CellFrame::setMenuButtonVisible(bool visible)
@@ -314,15 +314,15 @@ void CellFrame::setMenuButtonVisible(bool visible)
     d->menuButton->setVisible(visible);
 }
 
-void CellFrame::setMaximised(bool maximised)
+void CellFrame::setMaximized(bool maximized)
 {
     const QString key =
         QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_M).toString(QKeySequence::NativeText);
-    d->maximiseButton->setIcon(
-        icons::icon(maximised ? icons::Icon::Restore : icons::Icon::Maximise));
-    d->maximiseButton->setToolTip(maximised ? tr("Restore (%1)").arg(key)
-                                            : tr("Maximise (%1)").arg(key));
-    d->maximiseButton->setAccessibleName(maximised ? tr("Restore") : tr("Maximise"));
+    d->maximizeButton->setIcon(
+        icons::icon(maximized ? icons::Icon::Restore : icons::Icon::Maximize));
+    d->maximizeButton->setToolTip(maximized ? tr("Restore (%1)").arg(key)
+                                            : tr("Maximize (%1)").arg(key));
+    d->maximizeButton->setAccessibleName(maximized ? tr("Restore") : tr("Maximize"));
 }
 
 void CellFrame::paintEvent(QPaintEvent * /*event*/)
@@ -340,13 +340,13 @@ void CellFrame::paintEvent(QPaintEvent * /*event*/)
     painter.save();
     painter.setClipPath(path);
     painter.fillRect(QRect(0, 0, width(), d->header->geometry().bottom() + 1),
-                     d->colour.isValid() ? colours::mix(window, d->colour, colourStrength)
-                                         : colours::mix(window, highlight, headerStrength));
+                     d->color.isValid() ? colors::mix(window, d->color, colorStrength)
+                                        : colors::mix(window, highlight, headerStrength));
     painter.restore();
 
-    QPen pen(colours::mix(window, p.color(QPalette::WindowText), 0.15), 1);
-    if (d->colour.isValid())
-        pen = QPen(d->colour, borderWidth);
+    QPen pen(colors::mix(window, p.color(QPalette::WindowText), 0.15), 1);
+    if (d->color.isValid())
+        pen = QPen(d->color, borderWidth);
     if (d->focused || d->editMode)
         pen = QPen(highlight, d->focused && d->editMode ? 2 : 1,
                    d->editMode && !d->focused ? Qt::DashLine : Qt::SolidLine);

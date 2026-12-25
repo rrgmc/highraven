@@ -41,7 +41,7 @@ OwnCollector::Options quickOptions()
     options.starter.pauses = {200ms, 400ms, 800ms};
     options.starter.lookEvery = 20ms;
     options.starter.hasService = [] { return false; };
-    options.afterCancelledEnd = 200ms;
+    options.afterCanceledEnd = 200ms;
     return options;
 }
 
@@ -434,7 +434,7 @@ void OwnCollectorTest::restarts()
     QVERIFY(collector.setRole(CollectorRole::Off, &error));
     QTRY_VERIFY_WITH_TIMEOUT(
         collector.starter().state() == State::Off && !collector.starter().isStopping(), kLimitMs);
-    QTest::qWait(300); // to see that it does not start
+    QVERIFY(testing::staysFalse([&] { return collector.starter().state() != State::Off; }, 300ms));
     QCOMPARE(collector.starter().state(), State::Off);
     QVERIFY(!isProgramRunning(paths, App::Collector));
 }
@@ -483,7 +483,7 @@ void OwnCollectorTest::stopsAtTheEndOfTheSession()
     collector.sessionEnds();
     QCOMPARE(collector.starter().state(), State::Off);
     QVERIFY(!isProgramRunning(paths, App::Collector));
-    // The app is still there: the sign-out was cancelled.
+    // The app is still there: the sign-out was canceled.
     QTRY_COMPARE_WITH_TIMEOUT(collector.starter().state(), State::Running, kLimitMs);
     collector.stopNow();
     QVERIFY(!isProgramRunning(paths, App::Collector));

@@ -2,11 +2,15 @@
 #include "QueueFixture.h"
 #include "collector/SessionTimeline.h"
 #include "support/Wait.h"
+#include "watcher/ArchivedSessions.h"
 #include "watcher/BrokenTurns.h"
 #include "watcher/SessionQueues.h"
 
+#include <QDir>
+#include <QFile>
 #include <QJsonArray>
 #include <QJsonDocument>
+#include <QRegularExpression>
 
 #include <memory>
 
@@ -71,6 +75,17 @@ QByteArray reply(int number, const char *text)
            text + "\"}\n";
 }
 
+// What I wrote, as the agent wraps it.
+QByteArray typed(int number, const char *prompt)
+{
+    return "{\"step_index\":" + QByteArray::number(number) +
+           ",\"source\":\"USER_EXPLICIT\",\"type\":\"USER_INPUT\",\"status\":\"DONE\","
+           "\"content\":\"<USER_REQUEST>\\n" +
+           prompt +
+           "\\n</USER_REQUEST>\\n<ADDITIONAL_METADATA>\\nThe time is: now.\\n"
+           "</ADDITIONAL_METADATA>\"}\n";
+}
+
 } // namespace
 
 class AntigravitySessionsTest : public QObject
@@ -94,9 +109,18 @@ private slots:
     void aPlanWinsOverTheReply();
     void aSlowCommand();
     void aNewPromptBesideWork();
+    void aPromptIntoATurn();
+    void aPromptThatTheHookDoesNotName();
+    void theSameWordsBesideWork();
+    void aPromptBeforeItsLine();
+    void ourSkillIntoATurn();
+    void aPromptAfterARestart();
+    void theAppsTitle();
     void aServer();
     void aSubagent();
     void theReplyStaysHere();
+    void ourSkills();
+    void ourSkillBesideWork();
     void aReplyBrokenOff();
     void aDeclinedApproval();
     void aToolThatFailed();
@@ -104,10 +128,34 @@ private slots:
     void whichStepsCount();
     void afterARestart();
     void aBreakThatCannotBeQueued();
+    void anArchivedSession();
+    void archivedWhileWatcherWasAway();
+    void whatAnArchivedSessionLeft();
+    void aPromptAfterTheArchive();
+    void anArchiveThatCannotBeQueued();
 
 private:
     void start();
     void watch();
+    void followArchives();
+    // The app's own note of s1, archived that many seconds after kMorning.
+    static QString note()
+    {
+        return QDir::homePath() + u"/.gemini/antigravity/annotations/s1.pbtxt"_s;
+    }
+    static void archive(int number)
+    {
+        annotate("title:\"Fix it\"  archived:true  archival_status_timestamp:{seconds:" +
+                 QByteArray::number(kMorning.addSecs(number).toSecsSinceEpoch()) +
+                 "  nanos:5000000}");
+    }
+    static void annotate(const QByteArray &text)
+    {
+        QFile file(note());
+        QDir().mkpath(QFileInfo(file).path());
+        if (!file.open(QIODevice::WriteOnly) || file.write(text) != text.size())
+            qFatal("cannot write the note");
+    }
     void take(int number, const char *name, QJsonObject input = {})
     {
         if (!input.contains("conversationId"_L1))
@@ -150,11 +198,14 @@ private:
     std::unique_ptr<QueueFixture> m_fixture;
     std::unique_ptr<SessionQueues> m_queues;
     std::unique_ptr<BrokenTurns> m_brokenTurns;
+    std::unique_ptr<ArchivedSessions> m_archivedSessions;
     SessionQueues::Options m_options;
 };
 
 void AntigravitySessionsTest::init()
 {
+    QFile::remove(note());
+    m_archivedSessions.reset();
     m_brokenTurns.reset();
     m_queues.reset();
     m_fixture = std::make_unique<QueueFixture>();
@@ -181,6 +232,14 @@ void AntigravitySessionsTest::watch()
     options.settle = 0ms;
     m_brokenTurns = std::make_unique<BrokenTurns>(m_fixture->cache, *m_queues, options);
     m_brokenTurns->start();
+}
+
+void AntigravitySessionsTest::followArchives()
+{
+    ArchivedSessions::Options options;
+    options.pause = 10ms;
+    m_archivedSessions = std::make_unique<ArchivedSessions>(m_fixture->cache, *m_queues, options);
+    m_archivedSessions->start();
 }
 
 void AntigravitySessionsTest::aWholeTurn()
@@ -497,6 +556,145 @@ void AntigravitySessionsTest::aNewPromptBesideWork()
     QCOMPARE(sent(), u"turn.start turn.end turn.start turn.end turn.start"_s);
 }
 
+// The hook says nothing of it, and work that ends later wakes the agent with the same words.
+void AntigravitySessionsTest::aPromptIntoATurn()
+{
+    transcript(typed(0, "Fix it"));
+    take(1, "PreInvocation", model(0, 1));
+    QTRY_VERIFY(m_queues->isIdle());
+    transcript(typed(3, "Skip the queue"));
+    take(2, "PreInvocation", model(1, 4));
+    QTRY_VERIFY(m_queues->isIdle());
+    QCOMPARE(sent(), u"turn.start turn.start"_s);
+    QCOMPARE(cached()->prompts, QStringList({u"Fix it"_s, u"Skip the queue"_s}));
+    const Time asked = last().time;
+    transcript(reply(4, "Two of them look."));
+    take(3, "Stop", stop(false));
+    take(500, "PreInvocation", model(0, 6, "Skip the queue"));
+    QTRY_VERIFY(m_queues->isIdle());
+    QCOMPARE(sent(), u"turn.start turn.start turn.end tool.end"_s);
+    QCOMPARE(state(), u"working"_s);
+    QVERIFY(timeline().session().myPromptAt == asked);
+    QCOMPARE(timeline().session().title, u"Fix it"_s);
+    QCOMPARE(cached()->prompts.size(), 2);
+}
+
+// Beside work that goes on, the hook can still have the prompt before.
+void AntigravitySessionsTest::aPromptThatTheHookDoesNotName()
+{
+    transcript(typed(0, "Fix it"));
+    take(1, "PreInvocation", model(0, 1));
+    transcript(reply(2, "CI runs."));
+    take(2, "Stop", stop(false));
+    QTRY_VERIFY(m_queues->isIdle());
+    transcript(typed(3, "CI failed"));
+    take(3, "PreInvocation", model(0, 4));
+    QTRY_VERIFY(m_queues->isIdle());
+    QCOMPARE(sent(), u"turn.start turn.end turn.start"_s);
+    QCOMPARE(cached()->prompts.last(), u"CI failed"_s);
+    take(4, "PreInvocation", model(1, 6, "CI failed"));
+    transcript(reply(6, "I look at it."));
+    take(5, "Stop", stop(false));
+    take(300, "PreInvocation", model(0, 7, "CI failed"));
+    QTRY_VERIFY(m_queues->isIdle());
+    QCOMPARE(sent(), u"turn.start turn.end turn.start turn.end tool.end"_s);
+}
+
+void AntigravitySessionsTest::theSameWordsBesideWork()
+{
+    transcript(typed(0, "Go on"));
+    take(1, "PreInvocation", model(0, 1, "Go on"));
+    transcript(reply(2, "It runs."));
+    take(2, "Stop", stop(false));
+    QTRY_VERIFY(m_queues->isIdle());
+    transcript(typed(3, "Go on"));
+    take(3, "PreInvocation", model(0, 4, "Go on"));
+    QTRY_VERIFY(m_queues->isIdle());
+    QCOMPARE(sent(), u"turn.start turn.end turn.start"_s);
+    QCOMPARE(cached()->prompts.size(), 2);
+}
+
+// Its line can come after the hook that names it. It is still one prompt.
+void AntigravitySessionsTest::aPromptBeforeItsLine()
+{
+    transcript(typed(0, "Fix it"));
+    take(1, "PreInvocation", model(0, 1));
+    transcript(reply(2, "Done."));
+    take(2, "Stop", stop());
+    take(3, "PreInvocation", model(0, 3, "And now this"));
+    QTRY_VERIFY(m_queues->isIdle());
+    QCOMPARE(sent(), u"turn.start turn.end turn.start"_s);
+    transcript(typed(3, "And now this"));
+    take(4, "PreInvocation", model(1, 5, "And now this"));
+    QTRY_VERIFY(m_queues->isIdle());
+    QCOMPARE(sent(), u"turn.start turn.end turn.start"_s);
+    transcript(typed(6, "And now this")); // once more
+    take(5, "PreInvocation", model(2, 7, "And now this"));
+    QTRY_VERIFY(m_queues->isIdle());
+    QCOMPARE(sent(), u"turn.start turn.end turn.start turn.start"_s);
+}
+
+// Its reply is that of the work, so it is no report, and no prompt later on either.
+void AntigravitySessionsTest::ourSkillIntoATurn()
+{
+    transcript(typed(0, "Fix it"));
+    take(1, "PreInvocation", model(0, 1));
+    QTRY_VERIFY(m_queues->isIdle());
+    transcript(typed(2, "/highraven-summary"));
+    take(2, "PreInvocation", model(1, 3));
+    transcript(reply(3, "It builds."));
+    take(3, "Stop", stop(false));
+    take(4, "PreInvocation", model(0, 5, "/highraven-summary"));
+    QTRY_VERIFY(m_queues->isIdle());
+    QCOMPARE(sent(), u"turn.start turn.end tool.end"_s);
+    QCOMPARE(cached()->prompts, QStringList(u"Fix it"_s));
+    QCOMPARE(cached()->reply, u"It builds."_s);
+}
+
+void AntigravitySessionsTest::aPromptAfterARestart()
+{
+    transcript(typed(0, "Fix it"));
+    take(1, "PreInvocation", model(0, 1));
+    QTRY_VERIFY(m_queues->isIdle());
+    const CachedSession kept = CachedSession::fromJson(cached()->toJson());
+    QCOMPARE(kept.promptsReadTo, cached()->promptsReadTo);
+    QVERIFY(kept.promptsReadTo > 0);
+    m_fixture->cache.at(u"antigravity:s1"_s) = kept;
+    transcript(typed(3, "Skip the queue"));
+    take(2, "PreInvocation", model(1, 4));
+    QTRY_VERIFY(m_queues->isIdle());
+    QCOMPARE(sent(), u"turn.start turn.start"_s);
+    // One that ran before its transcript was ever read for this: what is there can be old.
+    m_fixture->cache.at(u"antigravity:s1"_s).promptsReadTo = -1;
+    take(3, "PreInvocation", model(2, 6));
+    QTRY_VERIFY(m_queues->isIdle());
+    QCOMPARE(sent(), u"turn.start turn.start"_s);
+}
+
+// It is there some time after the first prompt, and I can change it.
+void AntigravitySessionsTest::theAppsTitle()
+{
+    take(1, "PreInvocation", model(0, 1));
+    QTRY_VERIFY(m_queues->isIdle());
+    QCOMPARE(timeline().session().title, u"Fix it"_s);
+    annotate("title:\"Repair The Shop\"");
+    transcript(reply(2, "Done."));
+    take(2, "Stop", stop());
+    QTRY_VERIFY(m_queues->isIdle());
+    QCOMPARE(sent(), u"turn.start turn.end"_s);
+    QCOMPARE(timeline().session().title, u"Repair The Shop"_s);
+    QVERIFY(!cached()->titleChanged);
+    QCOMPARE(CachedSession::fromJson(cached()->toJson()).title, u"Repair The Shop"_s);
+    take(3, "PreInvocation", model(0, 4, "And now this"));
+    QTRY_VERIFY(m_queues->isIdle());
+    QCOMPARE(timeline().session().title, u"Repair The Shop"_s);
+    annotate("title:\"The Shop\"");
+    transcript(reply(5, "Done."));
+    take(4, "Stop", stop());
+    QTRY_VERIFY(m_queues->isIdle());
+    QCOMPARE(timeline().session().title, u"The Shop"_s);
+}
+
 // The turn's end says nothing of it, and its own end comes whenever that is.
 void AntigravitySessionsTest::aServer()
 {
@@ -555,6 +753,55 @@ void AntigravitySessionsTest::theReplyStaysHere()
     QCOMPARE(cached()->reply, u"A private reply."_s);
     for (const Event &event : std::as_const(m_fixture->sink.events))
         QVERIFY(!QJsonDocument(event.toJson()).toJson().contains("private"));
+}
+
+// The report is in the transcript, as every reply is.
+void AntigravitySessionsTest::ourSkills()
+{
+    take(1, "PreInvocation", model(0, 1));
+    transcript(reply(1, "Done."));
+    take(2, "Stop", stop());
+    take(3, "PreInvocation", model(0, 3, "/highraven-summary"));
+    QTRY_VERIFY(m_queues->isIdle());
+    transcript(reply(3, "The cart works.\\nTests next."));
+    take(4, "Stop", stop());
+    QTRY_VERIFY(m_queues->isIdle());
+    QCOMPARE(sent(), u"turn.start turn.end turn.start turn.end summary"_s);
+    QCOMPARE(last().summary, u"The cart works. Tests next."_s);
+    QVERIFY(last().summarySource == SummarySource::Manual);
+    QCOMPARE(state(), u"finished"_s);
+    QCOMPARE(cached()->prompts, QStringList(u"Fix it"_s));
+    QCOMPARE(cached()->reply, u"Done."_s);
+    take(5, "PreInvocation", model(0, 5, "/highraven-progress"));
+    QTRY_VERIFY(m_queues->isIdle());
+    transcript(reply(5, "Steps: 3/4\\nNow: Tests"));
+    take(6, "Stop", stop());
+    QTRY_VERIFY(m_queues->isIdle());
+    QVERIFY(sent().endsWith(u"turn.end progress"_s));
+    QCOMPARE(last().progress->percent.value_or(-1), 75);
+}
+
+// The agent wakes with the old prompt when its work in the background is over. That reply is none.
+void AntigravitySessionsTest::ourSkillBesideWork()
+{
+    take(1, "PreInvocation", model(0, 1));
+    transcript(reply(1, "The build runs."));
+    take(2, "Stop", stop(false));
+    take(3, "PreInvocation", model(0, 3, "/highraven-summary"));
+    QTRY_VERIFY(m_queues->isIdle());
+    transcript(reply(3, "The build runs, tests next."));
+    take(4, "Stop", stop(false));
+    QTRY_VERIFY(m_queues->isIdle());
+    QCOMPARE(sent(), u"turn.start turn.end turn.start turn.end summary"_s);
+    QCOMPARE(state(), u"background"_s);
+    take(5, "PreInvocation", model(0, 5, "/highraven-summary"));
+    QTRY_VERIFY(m_queues->isIdle());
+    transcript(reply(5, "The build is done."));
+    take(6, "Stop", stop());
+    QTRY_VERIFY(m_queues->isIdle());
+    QCOMPARE(sent(), u"turn.start turn.end turn.start turn.end summary tool.end turn.end"_s);
+    QCOMPARE(state(), u"finished"_s);
+    QCOMPARE(cached()->reply, u"The build is done."_s); // of the session's own work again
 }
 
 void AntigravitySessionsTest::aReplyBrokenOff()
@@ -658,6 +905,88 @@ void AntigravitySessionsTest::aBreakThatCannotBeQueued()
     QTRY_VERIFY(m_fixture->sink.refused >= 2); // it tries again
     m_fixture->sink.isFull = false;
     QTRY_COMPARE(sent(), u"turn.start turn.end"_s);
+}
+
+// The app says nothing of it, and its process goes on with the other conversations.
+void AntigravitySessionsTest::anArchivedSession()
+{
+    followArchives();
+    take(1, "PreInvocation", model(0, 1));
+    transcript(reply(2, "Done."));
+    take(2, "Stop", stop());
+    QTRY_VERIFY(m_queues->isIdle());
+    QVERIFY(staysFalse([this] { return sent().contains("session.end"_L1); }, 100ms));
+    archive(60);
+    QTRY_COMPARE(sent(), u"turn.start turn.end session.end"_s);
+    QCOMPARE(last().reason, u"archived"_s);
+    QVERIFY(last().origin == EventOrigin::Protocol);
+    QVERIFY(last().confidence == Confidence::Announced);
+    QCOMPARE(timeToText(last().time), u"2026-12-18T09:01:00.005Z"_s);
+    QCOMPARE(last().accountPlace, u"~/.gemini/config"_s);
+    QCOMPARE(state(), u"ended"_s);
+    QCOMPARE(timeline().session().title, u"Fix it"_s);
+    QTRY_VERIFY(m_queues->isIdle());
+    QVERIFY(!cached());
+}
+
+void AntigravitySessionsTest::archivedWhileWatcherWasAway()
+{
+    take(1, "PreInvocation", model(0, 1));
+    QTRY_VERIFY(m_queues->isIdle());
+    archive(60);
+    followArchives();
+    QTRY_COMPARE(sent(), u"turn.start session.end"_s);
+}
+
+// Else the end of a command would set it working again.
+void AntigravitySessionsTest::whatAnArchivedSessionLeft()
+{
+    followArchives();
+    take(1, "PreInvocation", model(0, 1));
+    QTRY_VERIFY(m_queues->isIdle());
+    archive(60);
+    QTRY_COMPARE(sent(), u"turn.start session.end"_s);
+    QTRY_VERIFY(m_queues->isIdle());
+    take(61, "PostToolUse", command("serve"));
+    take(62, "PreInvocation", model(1, 4));
+    take(63, "Stop", stop());
+    QTRY_VERIFY(m_queues->isIdle());
+    QCOMPARE(sent(), u"turn.start session.end"_s);
+    QVERIFY(!cached());
+}
+
+void AntigravitySessionsTest::aPromptAfterTheArchive()
+{
+    followArchives();
+    take(1, "PreInvocation", model(0, 1));
+    QTRY_VERIFY(m_queues->isIdle());
+    archive(60);
+    QTRY_COMPARE(sent(), u"turn.start session.end"_s);
+    take(120, "PreInvocation", model(0, 4, "One more thing"));
+    QTRY_COMPARE(sent(), u"turn.start session.end turn.start"_s);
+    QCOMPARE(state(), u"working"_s);
+    // The note is still there, and older than the prompt.
+    QVERIFY(staysFalse([this] { return sent().endsWith("session.end"_L1); }, 100ms));
+    take(121, "PostToolUse", command("make"));
+    QTRY_VERIFY(m_queues->isIdle());
+    QVERIFY(cached());
+    archive(180);
+    QTRY_VERIFY(sent().endsWith("session.end"_L1));
+    QVERIFY(last().id != m_fixture->sink.events.at(1).id);
+}
+
+void AntigravitySessionsTest::anArchiveThatCannotBeQueued()
+{
+    followArchives();
+    take(1, "PreInvocation", model(0, 1));
+    QTRY_VERIFY(m_queues->isIdle());
+    m_fixture->sink.isFull = true;
+    QTest::ignoreMessage(QtWarningMsg, QRegularExpression(u"could not be queued"_s));
+    archive(60);
+    QTRY_VERIFY(m_fixture->sink.refused >= 2); // it tries again
+    QVERIFY(cached());
+    m_fixture->sink.isFull = false;
+    QTRY_COMPARE(sent(), u"turn.start session.end"_s);
 }
 
 QTEST_GUILESS_MAIN(AntigravitySessionsTest)

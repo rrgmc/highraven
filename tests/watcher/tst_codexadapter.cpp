@@ -48,6 +48,8 @@ private slots:
     void whatSaysNothing();
     void common();
     void aPrompt();
+    void ourSkills_data();
+    void ourSkills();
     void theAnswerToAQuestion();
     void approvals();
     void questions();
@@ -78,7 +80,7 @@ void CodexAdapterTest::types_data()
     row("a question in plan mode", "PreToolUse", tool("request_user_input"), "input.required");
     row("its answer", "PostToolUse", tool("request_user_input"), "tool.end");
     row("the turn is done", "Stop", {}, "turn.end");
-    row("the turn is cancelled", "Interrupt", {}, "turn.end");
+    row("the turn is canceled", "Interrupt", {}, "turn.end");
     row("a request failed", "PostModelRequest", {{"status"_L1, "failed"_L1}}, "turn.error");
     row("a subagent begins", "SubagentStart", {{"agent_id"_L1, "a1"_L1}}, "subagent.start");
     row("a subagent ends", "SubagentStop", {{"agent_id"_L1, "a1"_L1}}, "subagent.end");
@@ -163,6 +165,48 @@ void CodexAdapterTest::aPrompt()
     QCOMPARE(read->prompt, u"Fix the cart\nand its tests"_s);
     QCOMPARE(read->event.turnId, u"t1"_s);
     QVERIFY(!read->question);
+}
+
+void CodexAdapterTest::ourSkills_data()
+{
+    QTest::addColumn<QString>("prompt");
+    QTest::addColumn<Report>("report");
+    QTest::addColumn<bool>("isOurs");
+    const auto row = [](const char *title, const QString &prompt, Report report, bool isOurs) {
+        QTest::newRow(title) << prompt << report << isOurs;
+    };
+    row("the summary", u"$highraven-summary"_s, Report::Summary, true);
+    row("with space and more", u" $highraven-summary please\n"_s, Report::Summary, true);
+    row("the progress", u"$highraven-progress"_s, Report::Progress, true);
+    row("an interval", u"$highraven-progress every 10 minutes"_s, Report::Progress, true);
+    row("stop", u"$highraven-progress stop"_s, Report::None, true);
+    row("a link", u"[$highraven-summary](/a b/(c)/skills/highraven-summary/SKILL.md)"_s,
+        Report::Summary, true);
+    row("a link and more",
+        u"[$highraven-progress](C:\\a\\skills\\highraven-progress\\SKILL.md) stop"_s, Report::None,
+        true);
+    row("the window", u"$highraven-open"_s, Report::None, true);
+    row("codex exec", u"/highraven-summary"_s, Report::Summary, true);
+    row("another", u"$highraven-summary2"_s, Report::None, false);
+    row("another link", u"[$imagegen](/skills/imagegen/SKILL.md) a cart"_s, Report::None, false);
+    row("only the name", u"highraven-summary"_s, Report::None, false);
+    row("talked about", u"run $highraven-summary"_s, Report::None, false);
+    row("nothing", QString(), Report::None, false); // a skill that came as an input of its own
+}
+
+void CodexAdapterTest::ourSkills()
+{
+    QFETCH(const QString, prompt);
+    QFETCH(const Report, report);
+    QFETCH(const bool, isOurs);
+    const auto read = readAgentEvent(
+        codexHook(1, u"UserPromptSubmit"_s, {{"prompt"_L1, prompt}, {"turn_id"_L1, "t1"_L1}}));
+    QVERIFY(read);
+    QCOMPARE(read->event.type, EventType::TurnStart);
+    QCOMPARE(read->report, report);
+    QCOMPARE(read->isForReport, isOurs);
+    QCOMPARE(read->event.forReport, isOurs);
+    QCOMPARE(read->event.title.isEmpty(), isOurs || prompt.isEmpty());
 }
 
 // It comes as a prompt, and is neither a new turn nor a title.
@@ -312,7 +356,7 @@ void CodexAdapterTest::folders()
     QCOMPARE(codex.foldersIn(home), QStringList({home + u"/.codex"_s, home + u"/.codex-work"_s}));
     QVERIFY(codex.hasUsed(home + u"/.codex-work"_s));
     QVERIFY(!codex.hasUsed(home + u"/.codex-empty"_s));
-    QVERIFY(!codex.takesSkill());
+    QVERIFY(codex.takesSkill() && !codex.takesIntervals());
 
     qputenv("CODEX_HOME", "/somewhere/else/");
     QCOMPARE(codex.usualFolder(), u"/somewhere/else"_s);

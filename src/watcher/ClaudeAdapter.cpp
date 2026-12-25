@@ -6,6 +6,7 @@
 #include "watcher/ClaudeTranscript.h"
 #include "watcher/ClaudeUsage.h"
 #include "watcher/HandOver.h"
+#include "watcher/Skill.h"
 #include "watcher/Text.h"
 
 #include <QDir>
@@ -56,33 +57,6 @@ std::optional<EventType> notificationType(const QString &type, Needs &needs)
     else
         return std::nullopt;
     return EventType::InputRequired;
-}
-
-// One of our skills, as a prompt or the agent itself runs it.
-struct OurSkill {
-    Report report = Report::None; // which its reply is: none when it only ends its schedule
-    bool isOurs = false;
-};
-
-OurSkill ourSkill(QStringView name, QStringView arguments)
-{
-    const Report report = name == kSummarySkill    ? Report::Summary
-                          : name == kProgressSkill ? Report::Progress
-                                                   : Report::None;
-    const bool ends = arguments.trimmed().compare(kStopReports, Qt::CaseInsensitive) == 0;
-    return {.report = ends ? Report::None : report, .isOurs = report != Report::None};
-}
-
-// "/highraven-summary", alone or with more behind it.
-OurSkill ourSkillIn(const QString &prompt)
-{
-    const QStringView text = QStringView(prompt).trimmed();
-    if (!text.startsWith(u'/'))
-        return {};
-    const auto space =
-        std::ranges::find_if(text, [](QChar character) { return character.isSpace(); });
-    const qsizetype end = space - text.begin();
-    return ourSkill(text.sliced(1, end - 1), text.sliced(end));
 }
 
 QString cleanPath(const QJsonValue &path)
@@ -256,6 +230,7 @@ public:
         return qEnvironmentVariable("CLAUDE_CODE_SESSION_ID").trimmed();
     }
     bool takesSkill() const override { return true; }
+    bool takesIntervals() const override { return true; }
     bool saysUsage() const override { return true; }
     std::optional<ChildCommand> usageCommand(const UsageCall &call, QString *error) const override
     {
@@ -360,7 +335,7 @@ std::optional<AgentEvent> readClaudeEvent(const HandOver &handOver)
     }
     if (const QString title = input.value("session_title"_L1).toString();
         !title.trimmed().isEmpty()) {
-        event.title = title;
+        event.title = withoutSecrets(title); // its paths stay, as I chose it
         event.titleSource = TitleSource::Custom;
     }
 

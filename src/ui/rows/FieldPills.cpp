@@ -17,7 +17,7 @@ namespace
 
 struct FieldLook {
     icons::Icon icon;
-    QColor colour;
+    QColor color;
     QString toolTip;
 };
 
@@ -25,13 +25,13 @@ FieldLook lookOf(const SessionField &field)
 {
     switch (field.level) {
     case GroupLevel::Machine:
-        return {icons::Icon::Machine, rowcolours::machine,
+        return {icons::Icon::Machine, rowcolors::machine,
                 FieldPills::tr("Machine: %1").arg(field.text)};
     case GroupLevel::Account:
-        return {icons::Icon::Account, rowcolours::account,
+        return {icons::Icon::Account, rowcolors::account,
                 FieldPills::tr("Account: %1").arg(field.text)};
     case GroupLevel::Agent:
-        return {icons::forAgent(field.text), rowcolours::agent,
+        return {icons::forAgent(field.text), rowcolors::agent,
                 FieldPills::tr("Agent: %1")
                     .arg(u"%1 %2"_s.arg(texts::agent(field.text), field.version).trimmed())};
     case GroupLevel::Project:
@@ -41,7 +41,7 @@ FieldLook lookOf(const SessionField &field)
     case GroupLevel::Attention:
         break;
     }
-    return {icons::Icon::Project, rowcolours::project,
+    return {icons::Icon::Project, rowcolors::project,
             FieldPills::tr("Project: %1").arg(field.text)};
 }
 
@@ -80,7 +80,7 @@ PillFace FieldPills::faceOf(const SessionField &field, const PillLooks &looks)
     const PillLook chosen = looks.of(toText(field.level), field.text);
     const FieldLook own = lookOf(field);
     const QString name = field.level == GroupLevel::Agent ? texts::agent(field.text) : field.text;
-    return {field.isIcon ? QString() : chosen.labelFor(name), own.icon, chosen.icon, own.colour};
+    return {field.isIcon ? QString() : chosen.labelFor(name), own.icon, chosen.icon, own.color};
 }
 
 int FieldPills::width(const RowLine &line, const std::vector<SessionField> &fields,
@@ -113,7 +113,7 @@ void FieldPills::add(RowLine &line, const std::vector<SessionField> &fields, con
                 if (RowPart *icon = line.icon(face.icon, Look::SmallDim)) {
                     icon->chosenIcon = face.chosenIcon;
                     icon->toolTip = toolTip;
-                    icon->colour = face.colour;
+                    icon->color = face.color;
                 }
             }
         }
@@ -171,17 +171,27 @@ std::vector<FieldPills::Column> FieldPills::fitted(const RowLine &line, std::vec
 }
 
 void FieldPills::addInColumns(RowLine &line, const std::vector<SessionField> &fields,
-                              const std::vector<Column> &columns, const PillLooks &looks)
+                              const std::vector<Column> &columns, const PillLooks &looks,
+                              SessionLook::Pills place)
 {
-    for (auto column = columns.rbegin(); column != columns.rend(); ++column) {
-        const auto field = std::ranges::find(fields, column->level, &SessionField::level);
+    const bool isLeft = place == SessionLook::Pills::Left;
+    const auto add = [&](const Column &column) {
+        const auto field = std::ranges::find(fields, column.level, &SessionField::level);
         if (field == fields.end()) {
-            line.reserve(column->width + RowLine::kGap);
-            continue;
+            if (isLeft)
+                line.skip(column.width + RowLine::kGap);
+            else
+                line.reserve(column.width + RowLine::kGap);
+            return;
         }
-        if (RowPart *pill = line.pillInColumn(faceOf(*field, looks), column->width))
+        if (RowPart *pill = line.pillInColumn(faceOf(*field, looks), column.width, !isLeft))
             pill->toolTip = lookOf(*field).toolTip;
-    }
+    };
+    // From the end where they start.
+    if (isLeft)
+        std::ranges::for_each(columns, add);
+    else
+        std::for_each(columns.rbegin(), columns.rend(), add);
 }
 
 } // namespace highraven

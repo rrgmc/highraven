@@ -235,6 +235,8 @@ class LiveBoardTest {
         assertEquals("One, asked for", (board.session("claude:1") as FoundSession.Here).session.title)
         assertEquals(FoundSession.Unknown, board.session("claude:9"))
         assertEquals("7", board.history("claude:1")?.page?.more)
+        assertEquals("7", board.history("claude:1", "9")?.page?.more)
+        assertEquals(listOf("details=1", "details=1&before=9"), collector.historyQueries)
         assertNull(board.history("claude:9"))
 
         val query = FeedQuery(
@@ -420,16 +422,14 @@ class LiveBoardTest {
     }
 
     @Test
-    fun aNewAccountIsAskedFor() = test {
+    fun theAccountsAreLoadedAndFollowed() = test {
         pair()
         val board = board()
         board.setLookedAt(true)
         val stream = connected(board)
-        val before = collector.asked.count { it == "GET /accounts" }
-        stream.event("session", session(1, "One", ""","account_id": "a1""""))
-        board.titles("One")
-        stream.event("session", session(2, "Two", ""","account_id": "b2""""))
-        waitUntil("the accounts are asked for") { collector.asked.count { it == "GET /accounts" } > before }
+        assertEquals(listOf("work"), board.state.value.data.accounts.map { it.name })
+        stream.event("accounts", """{"accounts": [{"id": "b2", "name": "home"}, {"id": "a1", "name": "work"}]}""")
+        board.state.waitFor { state -> state.data.accounts.map { it.name } == listOf("home", "work") }
     }
 
     @Test

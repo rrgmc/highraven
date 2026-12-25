@@ -16,7 +16,7 @@ namespace highraven
 //
 // Qt's platform styles draw these controls in very different ways. The macOS
 // style frames every tool button and fills the current tab with the accent
-// colour, which looks out of place on a Mac. This style draws them the same
+// color, which looks out of place on a Mac. This style draws them the same
 // way on every platform, as quiet rounded shapes that show on hover. Every
 // other control keeps the platform look.
 //
@@ -25,14 +25,14 @@ namespace highraven
 // - A tool button given to setRaised() has a border and a face of its own, so
 //   that it looks like a button before the mouse is over it.
 // - A tab is a rounded fill, light when the mouse is over it, and in the
-//   highlight colour when it is the current tab.
+//   highlight color when it is the current tab.
 // - Tabs given to setTabTrack() or setFormTabs() lie on a tinted track as wide as their bar, so
 //   that they look like tabs before the mouse is over them. The dashboards' own have none.
 // - A tab's close button is on the right. It shows on the current tab and on
 //   the tab under the mouse only.
 // - The wheel scrolls the tabs of a bar (TabWheel), in every bar of the program.
 // - Form layouts fill their dialog and sit at its top left, as on Windows and
-//   Linux, instead of keeping fields at their natural width in a centred form.
+//   Linux, instead of keeping fields at their natural width in a centered form.
 class AppStyle : public QProxyStyle
 {
     Q_OBJECT

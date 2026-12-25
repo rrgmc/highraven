@@ -30,4 +30,8 @@ struct Account {
     bool operator==(const Account &) const = default;
 };
 
+// Whether these are more than one, as pills and groups show them: those of one name are one, and so
+// are all those without a name.
+bool areSeveral(const QList<Account> &accounts);
+
 } // namespace highraven

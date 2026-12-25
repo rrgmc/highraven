@@ -1,5 +1,6 @@
 #pragma once
 
+#include "platform/core/WallClock.h"
 #include "support/TestClock.h"
 
 #include <QAbstractEventDispatcher>
@@ -13,8 +14,9 @@
 namespace highraven::testing
 {
 
-// Time that the test moves, for the QTimers of the main thread and for SteadyClock. A slow machine
-// then cannot make a limit of the product run out, and a test of a long pause takes no time.
+// Time that the test moves, for the QTimers of the main thread and for SteadyClock and WallClock.
+// A slow machine then cannot make a limit of the product run out, and a test of a long pause takes
+// no time.
 //
 // It stands still, also in QTRY_* and the other waits of Wait.h, until advance() moves it. For code
 // that asks again and again, passWhileWaiting() lets it pass in these waits: each turn of the event
@@ -24,16 +26,21 @@ namespace highraven::testing
 // Sockets, posted events and processes work as always, in the system's time: after advance(), wait
 // with QTRY_* for what they bring. The rest goes by the system's clock too: QElapsedTimer,
 // QDeadlineTimer, QDateTime, the timers of other threads, those inside of Qt's HTTP client, and
-// QTest::qWait(), in which no time of the test passes. Not for a test with windows.
+// QTest::qWait(), in which no time of the test passes.
 //
 // The test class installs it, as Qt takes it only before there is an application:
 //     static void initMain() { VirtualTime::install(); }
+// For a test with widgets (under QT_QPA_PLATFORM=offscreen), link highraven_gui_virtual_time and
+// install it with installForGui() so that window-system events are flushed in processEvents().
 class VirtualTime final : public QAbstractEventDispatcherV2, public TestClock
 {
     Q_OBJECT
 
 public:
-    static VirtualTime &install();
+    using WindowEvents = bool (*)(QEventLoop::ProcessEventsFlags);
+
+    static VirtualTime &install(WindowEvents windowEvents = nullptr);
+    static VirtualTime &installForGui();
     static VirtualTime &get();
     ~VirtualTime() override;
 
@@ -42,6 +49,7 @@ public:
     void passWhileWaiting(bool passes = true) { m_passes = passes; }
 
     SteadyClock::time_point time() const override;
+    WallClock::time_point wallTime() const;
     void handleNextEvents(Passing passing) override;
 
     bool processEvents(QEventLoop::ProcessEventsFlags flags) override;
@@ -68,13 +76,15 @@ private:
         bool isFiring = false;
     };
 
-    VirtualTime();
+    explicit VirtualTime(WindowEvents windowEvents);
     bool fireDue();
     void handleAll();
 
     // The system's own, for all but the timers.
     const std::unique_ptr<QAbstractEventDispatcher> m_system;
+    const WindowEvents m_windowEvents;
     const Duration m_start;
+    const WallClock::time_point m_wallStart;
     std::atomic<Duration::rep> m_now; // other threads may ask for it
     std::map<Qt::TimerId, Timer> m_timers;
     quint64 m_order = 0;

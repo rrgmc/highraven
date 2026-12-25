@@ -35,13 +35,14 @@ Sessions, settings, states and the other words are those of the [protocol](../..
 | `pairing_link.json` | `link`, the text of a QR code | `hosts`, `port`, `name` and `key`, or `refused` with why ([its rules](../../docs/protocol.md#the-pairing-link)) | `tst_pairinglinkcases` |
 | `view.json` | `sessions`, in any order; `settings` of the view; `now`; `categories` in my order, when it matters | `count` and `needs_input`, over all that show, and the `list` | `tst_viewcases` |
 | `feed.json` | `entries` of the activity, newest first; what `shows`, `activity` or `notifications`; `utc_offset` of the place | the lines, from the top | `tst_viewcases` |
+| `timeline.json` | `entries` of one session's [timeline](../../docs/design.md#the-timeline) with its details, newest first; `now`; `utc_offset` of the place; `is_complete`, whether nothing older can be loaded, which is so when it is missing; `open`, the cursors of the first entries of the turns that are open | its rows, from the top ([below](#timelinejson)) | `tst_viewcases` |
 | `search.json` | `search`, as it was typed; `session` | whether it is found | `tst_viewcases` |
 | `times.json` | `session`, when it was received (`received_at`), `now` | the seconds of its life until now: `worked`, `waiting`, `idle`, and `background`, which is a part of `worked` | `tst_viewcases` |
 | `hours_settings.json` | `settings` of a view of the hours | what it asks the collector for: `filter` and `count`, whole; and its `columns` | `tst_viewcases` |
 | `hours.json` | `answer`, what the collector gives for a day | `counted_seconds` of the day, and its `hours` | `tst_viewcases` |
 | `text.json` | `text`, which one it is; the rest depends on it | the text | `tst_viewcases` |
 | `look.json` | `choices` of a [session layout](../../docs/design.md#the-file), as a file has them; a `change` of some of them, when it matters | what is `shown`, and what is `written` back | `tst_lookcases` |
-| `pills.json` | `sessions`, in any order; `settings` of the view; `choices` of its layout; `now` | the pills of each session that has a row | `tst_lookcases` |
+| `pills.json` | `sessions`, in any order; `settings` of the view; `choices` of its layout; `now`; the `accounts` of the collector, when they matter | the pills of each session that has a row | `tst_lookcases` |
 | `branches.json` | `session`; `choices` of the layout, with `at_most` branches; `now` | the `lines` of its branches, how many `more` there are, and how many of those have `problems` | `tst_branchcases` |
 
 The files of the folder `attention` are about [what I say of a session by hand](../../docs/protocol.md#attention). The tests of both phone apps read them too, with the file of the same name beside the folder.
@@ -115,7 +116,7 @@ A line is a day's heading, `{"day": "2026-12-18"}`, or an entry by its `cursor`,
 
 ### pills.json
 
-`expected` has the ID of each session that has a row, with its pills in their order: `project`, `account`, `agent` and `machine`. One without its name is `icon:project`. A session in a collapsed group has no row, but counts when the sessions are compared.
+`expected` has the ID of each session that has a row, with its pills in their order: `project`, `account`, `agent` and `machine`. One without its name is `icon:project`. A session in a collapsed group has no row, but counts when the sessions are compared. With `when_different`, the account goes by the `accounts` instead: it shows when they have more than one name, and those without a name count as one.
 
 ### branches.json
 
@@ -145,9 +146,21 @@ What the desktop does in another way, or not at all ([M24](../../docs/milestones
 - **The IDs of new layouts** are `new-1`, `new-2` and so on, as the test gives them.
 - **A conversion** runs a second time in the test, and must change nothing. The old switches must be as they were.
 
+### timeline.json
+
+Each row has the key of its kind first:
+
+| Row | Its other keys |
+|---|---|
+| `day` | `text` with how many turns it had, or `partial` when more of it can be loaded; `spells`, the strip: each is `spent` in one way, `from` a time `to` another, which is missing while it goes on |
+| `turn`, the cursor of its first entry | `text`, `waited` when it did, `open`, and the `lines` of what happened, each with its `kind`, `text` and `link` |
+| `entry`, the cursor of one in the open turn above | `seconds` that its state lasted |
+| `idle`, the text of a long rest | |
+| `moment`, the cursor of what is outside of any turn | `text` |
+
 ### text.json
 
-The texts are English, with the days and months of British English ("7 Sept"), whatever the language of the system.
+The texts are English, in US spelling, with the days and months of US English ("Sep 7"), whatever the language of the system.
 
 | `text` | From | |
 |---|---|---|

@@ -3,7 +3,7 @@
 #include "dialogs/DialogParts.h"
 #include "dialogs/PlainText.h"
 #include "watcher/Agent.h"
-#include "watcher/ClaudeAdapter.h"
+#include "watcher/Skill.h"
 
 #include <QCheckBox>
 #include <QDialogButtonBox>
@@ -76,11 +76,8 @@ AgentsDialog::AgentsDialog(const AppPaths &paths, const QString &home, QWidget *
     m_list->header()->setSectionResizeMode(0, QHeaderView::ResizeToContents);
     m_list->header()->setSectionResizeMode(1, QHeaderView::Stretch);
     m_hint = dialogs::makeText(this, u"hint"_s);
-    m_skill =
-        new QCheckBox(tr("&Add the commands /%1 and /%2").arg(kSummarySkill, kProgressSkill), this);
+    m_skill = new QCheckBox(this);
     m_skill->setObjectName(u"skill"_s);
-    m_skill->setToolTip(tr("Typed in a session, they have the session write its own status, or how "
-                           "far it is, for the dashboards: once, or \"every 10 minutes\"."));
     m_tasks = new QCheckBox(this);
     m_tasks->setObjectName(u"tasks"_s);
     m_tasks->setToolTip(tr("The dashboards show the step that a session works on, and the whole "
@@ -192,6 +189,17 @@ void AgentsDialog::showCurrent()
         const bool hasSkill = folder && agentOf(*folder).takesSkill();
         m_skill->setChecked(hasSkill && (isNew || folder->hasSkill));
         m_skill->setVisible(!folder || hasSkill);
+        const QChar sign = folder ? agentOf(*folder).skillSign() : u'/';
+        m_skill->setText(tr("&Add the commands %1, %2 and %3")
+                             .arg(sign + kSummarySkill, sign + kProgressSkill, sign + kOpenSkill));
+        m_skill->setToolTip(
+            !folder || agentOf(*folder).takesIntervals()
+                ? tr("Typed in a session, the first two have the session write its own status, or "
+                     "how far it is, for the dashboards: once, or \"every 10 minutes\". The third "
+                     "shows the session in High Raven.")
+                : tr("Typed in a session, the first two have the session write its own status, or "
+                     "how far it is, for the dashboards. The third shows the session in High "
+                     "Raven."));
         const QSignalBlocker quietTasks(m_tasks);
         const bool hasTasks = folder && agentOf(*folder).hasTaskSetting();
         m_tasks->setChecked(hasTasks && isNew); // else as the agent says

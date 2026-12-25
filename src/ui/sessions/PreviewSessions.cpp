@@ -135,9 +135,9 @@ Session atWork(Time now)
     session.tokens = tokens(43000);
     session.times = {.worked = 134 * 60};
     addTasks(session,
-             {tr("Find every fixed colour"), tr("Choose the dark colours"), tr("Use them in pages"),
+             {tr("Find every fixed color"), tr("Choose the dark colors"), tr("Use them in pages"),
               tr("Use them in the code examples"), tr("Compare both themes"),
-              tr("Write down how to add a colour")},
+              tr("Write down how to add a color")},
              3, now - 12min);
     addSummary(session, tr("The pages have both themes. The code examples come next."),
                now - 13min);

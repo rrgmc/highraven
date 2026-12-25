@@ -61,7 +61,7 @@ private slots:
         view->resize(800, 600);
         view->setTree(sample());
         view->show();
-        QVERIFY(QTest::qWaitForWindowExposed(view.get()));
+        QVERIFY(testing::waitForWindowExposed(view.get()));
         view->setEditMode(true);
         mime = dragMimeData({"beta", std::nullopt});
     }
@@ -101,7 +101,7 @@ private slots:
         auto hit = zoneAt(0.5, 0.5);
         QVERIFY(hit);
         QCOMPARE(hit->target.path, NodePath{0});
-        QCOMPARE(hit->target.zone.kind, DropZone::Kind::Centre);
+        QCOMPARE(hit->target.zone.kind, DropZone::Kind::Center);
         QVERIFY(rect.contains(hit->highlight));
 
         const auto checkEdge = [&](double x, double y, Edge expected) {
@@ -158,7 +158,7 @@ private slots:
     {
         auto *overlay = new DropOverlay(view.get());
         QSignalSpy spy(overlay, &DropOverlay::dropped);
-        const QPoint at = centreOf(view->cellAt({0}));
+        const QPoint at = centerOf(view->cellAt({0}));
 
         QVERIFY(send<QDragEnterEvent>(view.get(), at, mime.get()));
         QVERIFY(overlay->isVisible());
@@ -238,7 +238,7 @@ private slots:
             ++asked;
             return false;
         });
-        const QPoint at = centreOf(view->cellAt({0}));
+        const QPoint at = centerOf(view->cellAt({0}));
         send<QDragEnterEvent>(view.get(), at, mime.get());
         QVERIFY(!send<QDragMoveEvent>(view.get(), at, mime.get())); // the cursor shows it
         QVERIFY(asked > 0);
@@ -247,7 +247,7 @@ private slots:
     }
 
 private:
-    QPoint centreOf(const QWidget *cell) const
+    QPoint centerOf(const QWidget *cell) const
     {
         return cell->mapTo(view.get(), cell->rect().center());
     }

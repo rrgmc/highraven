@@ -6,13 +6,13 @@ FROM --platform=linux/amd64 almalinux:9
 
 # As in tools/linux/Dockerfile: the second group is what Qt Gui and Widgets need, as the tests of
 # the windows run here too. The third is what the plugins of the desktop load, some of which goes into
-# its archive. The last one is there for its licence: the ICU itself comes with Qt.
+# its archive. The last one is there for its license: the ICU itself comes with Qt.
 RUN dnf install -y --setopt=install_weak_deps=False epel-release dnf-plugins-core \
     && dnf config-manager --set-enabled crb \
     && dnf install -y --setopt=install_weak_deps=False \
         ccache cmake gcc-toolset-14-gcc-c++ ninja-build openssl-devel python3-pip \
         brotli glib2 krb5-libs libzstd zlib \
-        dbus-libs dejavu-sans-fonts fontconfig freetype libglvnd-devel libxkbcommon \
+        dbus-libs dejavu-sans-fonts fontconfig freetype libglvnd-devel libxkbcommon-devel \
         gtk3 libX11-xcb libwayland-client libwayland-cursor libwayland-egl libxkbcommon-x11 \
         xcb-util xcb-util-cursor xcb-util-image xcb-util-keysyms xcb-util-renderutil xcb-util-wm \
         libicu \

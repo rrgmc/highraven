@@ -47,7 +47,7 @@ Every hook has `session_id`, `transcript_path`, `cwd` and `model`, and all but `
 | Approval given | nothing until the next call of the model or the command's end |
 | Several calls in one reply | they run at once, and more than one can wait on an approval (stand-in) |
 | Approval declined | no `PostToolUse`; the turn goes on and ends with `Stop` |
-| Turn cancelled, also from an approval | `Interrupt` |
+| Turn canceled, also from an approval | `Interrupt` |
 | Turn done | `Stop` with `last_assistant_message` |
 | A question | `PreToolUse` and at once `PostToolUse` for `request_user_input_async`, with the question and its options |
 | A question in plan mode | `PreToolUse` for `request_user_input`, and `PostToolUse` only with the answer (stand-in) |
@@ -81,6 +81,23 @@ The watcher leaves the file to Codex, over `codex app-server` (0.179.0, Windows,
 - `config/value/write` with the `keyPath` `tools.update_plan.enabled` changes only that. Comments and all else stay, except that an inline `tools = {…}` becomes a section. A file that is not valid TOML is refused and left alone.
 - `config/read` leaves the setting out of its merged `config`. With `includeLayers` it is in `layers`, the strongest first.
 - Either one puts Codex's databases into a folder that it has not used yet.
+
+## Skills
+
+A skill is `skills/<name>/SKILL.md` in `CODEX_HOME`, so ours are beside the hooks. The docs name only `~/.agents/skills` for a user's own, which all accounts share. Codex's own skill installer writes to `CODEX_HOME/skills` too.
+
+Tried on 2026-12-25 with 0.179.0 on macOS. The hooks were seen with the stand-in, and the replies with OpenAI's model and no hooks:
+
+- **It is typed as `$<name>`,** or picked from the list that `$` opens. The terminal refuses `/<name>` as an unknown command, and no hook says so.
+- **`UserPromptSubmit` has the text as typed,** and Codex gives the model the skill's text by itself, so no tool runs to read it. The reply was the report and nothing else.
+- `codex exec '/<name>'` goes to the model as any text. It then found the skill by its name and read the file with a command.
+- **Over the app server** a client can send the text `$<name>`, a link `[$<name>](<path>/SKILL.md)`, or the skill as an input of its own. The desktop app's code reads such links in prompts. With only such an input, `prompt` is empty, so we cannot know it.
+- **Typed into a running turn,** it comes with that turn's `turn_id`, and Codex does not add the skill's text. In the terminal, Enter does that, and Tab has it wait for a turn of its own.
+- **An old prompt did not come again** after a resume, a fork, a compaction or a failed request.
+- **With a goal, turn follows turn with a `Stop` each and no `UserPromptSubmit`.** Each has a `turn_id` of its own.
+- A `Stop` hook that has the turn go on makes a second `Stop` with the same `turn_id` and `stop_hook_active` true.
+- **The desktop app can run a prompt in a chat at an interval** (docs), and the command line cannot. By the app's code such a prompt is wrapped in `<heartbeat>`. We do not use it.
+- Not seen: the desktop app, the IDE extension, Windows.
 
 ## Processes
 

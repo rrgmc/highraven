@@ -186,6 +186,7 @@ private slots:
     void startsAtTheNewestNotice();
     void tellsAWatcherOnlyNotices();
     void tellsAViewerWhatItMayRead();
+    void tellsWhichAccountsThereAre();
     void givesTheNoticesAlone();
     void tellsAViewerWhoWaits();
     void tellsWhatWasHandled();
@@ -479,6 +480,41 @@ void LiveStreamTest::tellsAWatcherOnlyNotices()
     server.board->addNotice(aNotice(kNoon));
     QTRY_COMPARE(reader.count("notice"), 1);
     QCOMPARE(reader.messages().size(), 2);
+}
+
+// Only when one comes or gets another name, not with everything that their sessions do.
+void LiveStreamTest::tellsWhichAccountsThereAre()
+{
+    const auto of = [](Event event, const QString &account) {
+        event.accountId = account;
+        return event;
+    };
+    Script one(u"s1"_s);
+    Script two(u"s2"_s);
+    TestServer server(kQuick);
+    addViewer(server);
+    server.board->apply({of(one.start(kNoon), u"0a1b"_s)});
+    const Reader ui(server);
+    const Reader phone(server, {}, kViewerToken);
+    QTRY_VERIFY(ui.count("reset") == 1 && phone.count("reset") == 1);
+    server.board->apply({of(one.turn(kNoon + 1min), u"0a1b"_s)});
+    QTRY_VERIFY(ui.count("session") >= 1 && phone.count("session") >= 1);
+    QCOMPARE(ui.count("accounts"), 0);
+
+    const auto last = [](const Reader &reader) {
+        QJsonObject data;
+        for (const Reader::Message &message : reader.messages()) {
+            if (message.event == "accounts")
+                data = message.data;
+        }
+        return data;
+    };
+    server.board->apply({of(two.start(kNoon + 2min), u"2c3d"_s)});
+    QTRY_VERIFY(ui.count("accounts") == 1 && phone.count("accounts") == 1);
+    QCOMPARE(last(ui), server.get(u"/accounts"_s).json);
+    server.board->setAccountName(u"2c3d"_s, u"home"_s);
+    QTRY_VERIFY(ui.count("accounts") == 2 && phone.count("accounts") == 2);
+    QCOMPARE(last(phone), server.get(u"/accounts"_s).json);
 }
 
 // docs/protocol.md, "A viewer's token": the board and the notices, and that the tokens for GitHub

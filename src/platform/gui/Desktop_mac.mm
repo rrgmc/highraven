@@ -3,8 +3,10 @@
 #include "platform/gui/Desktop.h"
 
 #import <AppKit/AppKit.h>
+#import <objc/runtime.h>
 
 #include <QApplication>
+#include <QColor>
 #include <QDialog>
 #include <QEvent>
 #include <QPointer>
@@ -95,7 +97,7 @@ namespace
 {
 
 // One of the numbers on the Dock icon, as the system's own badge looks. `icon` has 128 points.
-void drawCount(int count, NSColor *colour, bool atLeft, NSRect icon)
+void drawCount(int count, NSColor *color, bool atLeft, NSRect icon)
 {
     if (count <= 0)
         return;
@@ -118,7 +120,7 @@ void drawCount(int count, NSColor *colour, bool atLeft, NSRect icon)
     const CGFloat width = qBound(height, size.width + 2 * padding, most);
     const NSRect badge = NSMakeRect(atLeft ? NSMinX(icon) : NSMaxX(icon) - width,
                                     NSMaxY(icon) - height, width, height);
-    [colour setFill];
+    [color setFill];
     [[NSBezierPath bezierPathWithRoundedRect:badge xRadius:height / 2 yRadius:height / 2] fill];
     [text drawAtPoint:NSMakePoint(NSMidX(badge) - size.width / 2, NSMidY(badge) - size.height / 2)
         withAttributes:attributes()];
@@ -429,17 +431,56 @@ void whenReopened(std::function<void()> show)
                 }];
 }
 
+void setTitleBarColor(QWidget *window, const QColor &color, const QColor &text)
+{
+    NSWindow *native = window->testAttribute(Qt::WA_WState_Created) ? nativeWindow(window) : nil;
+    if (!native)
+        return;
+    const bool hasColor = color.isValid();
+    // What the window had, to give it back: Qt sets both for a unified toolbar.
+    static const char plainKey = 0;
+    NSDictionary *plain = objc_getAssociatedObject(native, &plainKey);
+    if (hasColor) {
+        if (!plain) {
+            objc_setAssociatedObject(
+                native, &plainKey, @{
+                    @"transparent" : @(native.titlebarAppearsTransparent),
+                    @"background" : native.backgroundColor
+                },
+                OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        }
+        // A see-through title bar shows the window's background, which the content covers
+        // elsewhere.
+        native.titlebarAppearsTransparent = YES;
+        native.backgroundColor = [NSColor colorWithSRGBRed:color.redF()
+                                                     green:color.greenF()
+                                                      blue:color.blueF()
+                                                     alpha:1];
+    } else if (plain) {
+        native.titlebarAppearsTransparent = [plain[@"transparent"] boolValue];
+        native.backgroundColor = plain[@"background"];
+        objc_setAssociatedObject(native, &plainKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
+    // The title's color follows the appearance. Only the title bar gets one: the window's would
+    // reach the controls that Qt draws.
+    NSView *titleBar = [native standardWindowButton:NSWindowCloseButton].superview;
+    titleBar.appearance =
+        hasColor ? [NSAppearance appearanceNamed:text.lightnessF() > 0.5F ? NSAppearanceNameDarkAqua
+                                                                          : NSAppearanceNameAqua]
+                 : nil;
+}
+
 bool macLook()
 {
     return true;
 }
 
-bool tellsBeforeMinimising()
+bool tellsBeforeMinimizing()
 {
     return false;
 }
 
-bool asksToMinimise(const QByteArray & /*eventType*/, const void * /*message*/)
+bool asksToMinimize(const QByteArray & /*eventType*/, const void * /*message*/)
 {
     return false;
 }

@@ -4,7 +4,6 @@
 #include "platform/core/ChildProcess.h"
 #include "platform/core/Programs.h"
 #include "watcher/Agent.h"
-#include "watcher/ClaudeAdapter.h"
 #include "watcher/Skill.h"
 
 #include <QDir>
@@ -21,11 +20,6 @@ using namespace Qt::StringLiterals;
 
 namespace
 {
-
-SkillSetup skillFor(const AppPaths &paths)
-{
-    return {.program = programFile(u"highraven-collector"_s), .dataOption = paths.arguments()};
-}
 
 // The same folder can have two names, by a link or by its case.
 void addOnce(QList<AgentFolder> &folders, const AgentFolder &folder)
@@ -46,6 +40,14 @@ const Agent &agentOf(const AgentFolder &folder)
     const Agent *agent = agentNamed(folder.agent);
     Q_ASSERT(agent);
     return *agent;
+}
+
+SkillSetup skillFor(const AppPaths &paths, const AgentFolder &folder)
+{
+    return {.program = programFile(u"highraven-collector"_s),
+            .dataOption = paths.arguments(),
+            .atIntervals = agentOf(folder).takesIntervals(),
+            .sign = agentOf(folder).skillSign()};
 }
 
 AgentHooks::Setup hookSetup(const AppPaths &paths)
@@ -124,7 +126,7 @@ AgentAccount lookAtAgentFolder(const AppPaths &paths, const AgentFolder &folder)
         found.hooks = AgentHooks::State::Outdated;
     if (!agentOf(folder).takesSkill())
         return found;
-    const SkillState skill = skillState(folder.path, skillFor(paths));
+    const SkillState skill = skillState(folder.path, skillFor(paths, folder));
     found.hasSkill = skill != SkillState::Absent;
     if (skill == SkillState::Outdated && found.hooks == AgentHooks::State::Installed)
         found.hooks = AgentHooks::State::Outdated;
@@ -174,7 +176,7 @@ HooksChange uninstallAgentHooks(const AppPaths &paths, const AgentFolder &folder
 bool setUpAgentFolder(const AppPaths &paths, const AgentFolder &folder, bool withSkill,
                       std::optional<bool> keepTasks, QString *error)
 {
-    const SkillSetup skill = skillFor(paths);
+    const SkillSetup skill = skillFor(paths, folder);
     // Before anything is written: a path that the skill cannot have stops all of it.
     if (withSkill && skillText(kSummarySkill, skill, error).isEmpty())
         return false;

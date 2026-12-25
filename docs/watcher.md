@@ -117,10 +117,25 @@ A tool's end that is kept back and has a pull request link goes out as `pr.link`
 - **A question that closes the reply** counts as one that the turn ends with ([the rule](claude-code.md#questions-at-the-end-of-a-turn)), when the agent has asked nothing itself. Codex's `Stop` carries the reply, and Antigravity's is read from the transcript. The event then says that it is a guess, with the origin `text` and the confidence `inferred`, whatever the agent. Only that question leaves the machine, as a question always does, and nothing else of the reply.
 - **Work that goes on after it** is `background` on the event, when the agent says so, at every turn's end, with a question or without (M20). From Claude Code's `background_tasks`: a task that is not a subagent and is `running` is `background`, except a command that [watches CI](#waits-on-ci); the subagents that are not over are counted, as `running_subagents`. The key's absence says nothing, and sends neither. Nothing else of the list leaves the machine: no command, and no description. Antigravity starts again by itself when that work is over, in a way that looks like my last prompt sent once more. Then it goes out as a `tool.end`, and is no new prompt. A real prompt with the same words just then is taken for it too. The end of a tool that comes after such an agent's turn says nothing of the session, so it is not sent.
 - **The agent's own prompt.** When its work in the background ends, Claude Code goes on by itself with a prompt that begins with `<task-notification>`. The Desktop app begins one with `<ci-monitor-event>` when it tells of CI, and a message of another session or agent has [a first line of its own](claude-code.md#prompts-that-nobody-typed). That is a `turn.start` as any other, so the session is `working` again, but with `own`. It is no title, it is not kept among my prompts, and it leaves the session's waits on CI and its list alone: I asked nothing. A prompt that is not surely the agent's own counts as mine. The beginnings were seen in transcripts, not in the hook's input: they are `kOwnPromptTags`, `kPeerPreamble` and `kPeerTags` in `src/watcher/ClaudeAdapter.cpp`. Whether `Stop` counts subagents was not checked on a real session (M20 step 1), and is `kStopCountsSubagents` there. Codex and Antigravity have no such prompts that are known, so nothing is sent for them: when Antigravity goes on by itself, that is a `tool.end`, as above.
+- **A prompt that no hook tells of.** Antigravity has no hook for a prompt, and calls its model as before when I type one into a turn that runs. So at each call the watcher reads what is new in the transcript, and looks for [what I typed](antigravity.md#the-transcript). A new one is a `turn.start`, with the time of that call. The same words count as often as I type them.
+  - **The hook counts where the transcript says nothing:** at the first look, as what is there can be old, and when the file cannot be read. When the hook names a prompt before the transcript has it, the two are one.
+  - **One of our skills** that is typed into a turn that runs begins none: its reply is that of the work.
 
 ### A tool that is about to run
 
 Only [an agent that cannot announce an approval](protocol.md#guessed-waits) has a hook before every tool, and sends `tool.start` with the time for which silence means nothing. It waits 1 s here: when the tool has ended by then, nothing was asked, and it is dropped. So a session that reads a hundred files does not send a hundred events. A later `tool.start` that went out lets the tool's end pass the throttle, or the collector would guess a wait that is over.
+
+### A session that was archived
+
+Antigravity's app has no hook for a conversation that I archive, and its process goes on with the others. So the session would stay on the board until the app is closed. The app [notes the archive in a file](antigravity.md#the-archive), and the watcher looks there (`src/watcher/ArchivedSessions`):
+
+- **Every 10 s,** at all sessions of such an agent that the watcher knows, and only while there is one. A look has 2 s. What was archived while the watcher was not running is found after its start.
+- The end is a `session.end` with the reason `archived`, the origin `protocol` and the time of the archive. The same archive gives the same event ID, so one that is sent again counts once. From then on the session is [hidden after an hour](collector.md#clocks), as any that ended.
+- **Only an archive that is newer than the session's last event counts,** so a session that went on after it stays.
+- **What the session left says nothing any more,** such as the end of a command that still ran, or of its turn: it would set the session working again. Only a new turn brings it back. The watcher knows this for a day, and not after a restart.
+- When the file cannot be read, the session stays, as before.
+
+Claude's Desktop app needs none of this: archiving a session there [ends it](claude-code.md#hooks).
 
 ### Turns that end without a word
 
@@ -133,7 +148,7 @@ How it looks:
 
 - **Only while a turn is open and silent.** The first look is 3 s after the session's last event, and the next ones each after a tenth of the silence so far, between 3 s and 5 min. A wait of an hour is some 60 looks.
 - **Only at the last step,** in the last 256 KB, and only when the file has changed since the last look. For Antigravity that is the last line. Claude Code writes lines of other kinds behind it, so there the search goes back to the last one of the conversation. A look has 2 s.
-- **What counts** for Antigravity: a step that was cancelled and is not older than the turn, or the failed step of the very call that nothing was heard of since. A tool that fails is no end. For Claude Code: the line that says so, when it is not older than the turn's prompt and nothing of the conversation follows it. A command such as `/model` is nothing of the conversation. The line has to be 2 s old, since another one may follow it.
+- **What counts** for Antigravity: a step that was canceled and is not older than the turn, or the failed step of the very call that nothing was heard of since. A tool that fails is no end. For Claude Code: the line that says so, when it is not older than the turn's prompt and nothing of the conversation follows it. A command such as `/model` is nothing of the conversation. The line has to be 2 s old, since another one may follow it.
 - The end is a `turn.end` with `cancelled` and the origin `text`. It has the time of that line, and the same ID for the same turn, so one that is sent again after a crash counts once. When the session goes on meanwhile, nothing is sent.
 - **Not known:** whether Claude Code reports the end of the subagents that such a break takes with it. If it does not, the session shows "Background" until the collector [drops them](protocol.md#background).
 
@@ -196,15 +211,15 @@ Per session, in a file readable by its owner only, and **never sent**:
 - whether either changed since the last summary, and when summaries were tried and sent, and the same for how far it is, with the last report;
 - the open question, and the CI waits;
 - the list of tasks with when it began, what cannot be read, and whether the collector was told of both;
-- the repositories, the transcript positions, the token totals, and the ID of Remote Control;
+- the repositories, the transcript positions, the token totals, the ID of Remote Control, and the title that the agent's app shows, where [only its file has it](antigravity.md#the-title);
 - the process that runs it, whether that is in a terminal, the time of its newest event, and its link in the agent's own app;
-- for an agent whose turns can end without a word: the open turn's place in the transcript, and a hash of the last prompt.
+- for an agent whose turns can end without a word: the open turn's place in the transcript, a hash of the last prompt, and how far the transcript was read for prompts.
 
 An entry goes when the session ends, or after 24 hours without an event. With a process to watch it stays for 30 days, or the end of a session that was left open over a weekend would be missed. Nothing that outlives the session may create it again.
 
 ## Accounts
 
-The watcher says which account a session runs under, and the collector has [its name](collector.md#accounts). An event carries an ID and a place to recognise it by, such as `~/.claude-work` (`src/watcher/AccountIds`):
+The watcher says which account a session runs under, and the collector has [its name](collector.md#accounts). An event carries an ID and a place to recognize it by, such as `~/.claude-work` (`src/watcher/AccountIds`):
 
 - **The ID is a hash** (SHA-256, cut to 32 digits) of the agent, the email address and the organization's ID that the config folder is signed in to. So it is the same on every machine, whatever the folder is called. The address itself stays on the machine, also out of the log. Who knows an address and its organization's ID can check whether an ID is theirs, so it is no secret, only not readable.
 - **Claude Code is asked,** with [`claude auth status --json`](claude-code.md#accounts): for each folder with our hooks when the watcher starts, at a session's start when the last answer is over a minute old, and else once an hour. The program is the one that [writes the summaries](#automatic).
@@ -256,6 +271,7 @@ A release is set off by pushing a tag, and it holds no pull request. So the tags
 
 - **Which calls count.** `git push` of `refs/tags/<name>`, of `tag <name>`, or of a name that looks like a version (`v1.7.0`, `2.0`), also after `-C`, `cd` or `pushd`; and `gh release create <tag>` or `glab release create <tag>`, which push it, but not a `--draft`, nor a deletion.
 - **Which repository.** The remote's, from the folder that the push ran in, as for [repositories](#repositories). A remote other than `origin` counts only when the output names its address. A release names it in its output.
+- **Variables.** `R=/code/shop; cd "$R"` is followed when the same call sets the variable to a plain text, with or without `export`; `$HOME` is known too. A variable that is set inside a condition or a loop, or from the output of a command, is not known, and neither is one set PowerShell's way. While the folder is not known, a tag counts only when the output names both the tag and its address: no tag is better than one on another repository.
 - `[new tag]` lines of the output are read too, so a tag pushed by `--tags`, `--follow-tags` or a name of its own is found, but only one that the remote did not have. A `-q` push has no output, and is found by its command alone.
 - At most 5 per event. The name leaves the machine as a branch's does, and nothing of the output.
 
@@ -300,10 +316,10 @@ One line per session, written on its own machine, saying what is being worked on
 
 - On a `Stop`, when the session changed since its last summary, and none was tried or sent within **15 minutes** (a setting). A summary sent by hand also holds automatic ones back for that time. Failed tries count, so a broken `claude` is not run over and over.
 - The input is the cached prompts and the last reply; the call is in [claude-code.md](claude-code.md#running-claude--p-for-a-summary), run with the session's `CLAUDE_CONFIG_DIR`, so its own account pays. A hook names that folder, so it must be the usual one, a noted one or one that has our hooks: `claude` runs what a folder's settings say.
-- **The prompts and the reply can hold text of others,** such as a pasted page. Each is a part of its own between lines with a random mark, and the instruction says to describe it and not to follow it. What has the form of a known key or token is replaced by `[secret]`, there and in the summary. That finds the common ones, not every secret.
+- **The prompts and the reply can hold text of others,** such as a pasted page. Each is a part of its own between lines with a random mark, and the instruction says to describe it and not to follow it. [Known kinds of secrets](#what-is-hidden-in-a-text) are hidden there and in the summary.
 - Two at once; the rest wait, one per session. 60 s each.
 - The instruction asks for one line of plain text of at most 300 characters, with no preamble and no secrets, file contents or local folder paths. The first non-empty line of the output is the summary.
-- It goes out after its `Stop`. The end of the session ends its call, so a lone `claude -p` gets no summary. A run cancelled when the watcher stops counts as a try.
+- It goes out after its `Stop`. The end of the session ends its call, so a lone `claude -p` gets no summary. A run canceled when the watcher stops counts as a try.
 - **A session of another agent** is summarized by Claude Code too, under its usual account, and the instruction names the agent.
 - Off by default, set per machine: it uses the account's allowance, though little of it (about 2,200 tokens of Haiku each).
 
@@ -322,15 +338,22 @@ The watcher can also write [how far a session is](protocol.md#progress), so that
 
 ### On demand
 
-- Two skills have the session's own Claude reply with a report and nothing else: `/highraven-summary` with its status, and `/highraven-progress` with [how far it is](protocol.md#progress). Claude knows the whole conversation, and it costs no extra call. A prompt that starts with the skill's name, or the agent's own call of the skill, marks the session, and on the turn's `Stop` the reply goes out as that report.
-- **At an interval:** after the name, `every 10 minutes` has Claude Code's own scheduler run the skill again, in that session and while it is open ([claude-code.md](claude-code.md#scheduled-prompts)). It is one report at once and one at each interval. Another interval takes the place of the first, and `stop` ends it. The skill tells Claude how, and the watcher knows only the interval that the reply names: a scheduled prompt comes as a typed one does. The reply to `stop` is no report.
+- Two skills have the session's own agent reply with a report and nothing else: `/highraven-summary` with its status, and `/highraven-progress` with [how far it is](protocol.md#progress). It knows the whole conversation, and it costs no extra call. A prompt that starts with the skill's name, or Claude's own call of the skill, marks the session, and on the turn's `Stop` the reply goes out as that report.
+- **In Antigravity they send one report,** when I type the command. [No hook says](antigravity.md#skills) that the agent took a skill by itself, and an interval would need another way to know its runs. So the text of its skills has neither, and says so when I ask for an interval.
+- **In Codex they send one report** too, and are typed with a `$`: [`$highraven-summary`](codex.md#skills). As a link to the skill's file, a form that its desktop app knows, it counts as well. Three things differ:
+  - Typed into a turn that runs, it becomes a part of that turn, whose reply is that of the work. So it sends no report, and the turn counts as before.
+  - While Codex works towards a goal, its turns begin without a prompt. One that follows a report is work again, which its `turn_id` tells.
+  - The same prompt and end can come twice for one turn. They send one report.
+- **Asked for in other words,** Antigravity and Codex can take the skill, but no report goes out. The skill has them say what to type.
+- **At an interval,** in Claude Code: after the name, `every 10 minutes` has Claude Code's own scheduler run the skill again, in that session and while it is open ([claude-code.md](claude-code.md#scheduled-prompts)). It is one report at once and one at each interval. Another interval takes the place of the first, and `stop` ends it. The skill tells Claude how, and the watcher knows only the interval that the reply names: a scheduled prompt comes as a typed one does. The reply to `stop` is no report.
 - **It ends by itself:** when a scheduled run finds that nothing is left of the work, it deletes its own schedule and sends a last report, without `Every`. Work that waits for a result, or for an answer that it needs, is not done. New work after that needs the command again. `every 10 minutes forever` goes on until `stop`: its scheduled prompt is the skill's name and `forever`, which tells the two apart. `every 10 minutes for 2 hours` ends after that time at the latest: Claude asks `date` once for the time, and schedules one `stop` for the end, as a scheduled run does not know the time. Claude judges this, as nothing else knows when the work is done.
 - **The progress is best effort.** The skill asks for what Claude already knows, with no file read and nothing counted for it, and lets it leave out every line. `ProgressText` reads the lines: `Progress: 65%`, `Steps: 13/20`, `ETA: 1h 30m`, `Every: 10m`, `Goal:`, `Now:`, `Next:`, and a checklist whose steps can have a size, `- [x] Read the form (2)`. The percentage comes from the count, or else from the checklist by its sizes, where a step in progress counts half, or else it is Claude's own figure, marked as a guess. A reply with none of these lines sends nothing.
 - **The time left and the interval** are sent as [seconds](protocol.md#progress). `ETA` is asked for only when a rough figure comes to mind. A range, `30-45m`, counts as its middle. One without a unit, one that is not understood as a whole (`1h30`, `14:30`) and one of more than 7 days are left out, and the rest of the reply counts. `Every` is written only while a scheduled task runs the skill.
 - **It runs no command for that:** the text would be part of a command line, where a quote in it ends the argument and the rest is run. Only linking a pull request does, with an address.
-- `highraven-collector summary --text '…'` is for scripts and other agents. It finds the session in `CLAUDE_CODE_SESSION_ID`, Codex's `CODEX_SESSION_ID`, or Antigravity's `ANTIGRAVITY_CONVERSATION_ID`. The skill itself is for Claude Code only.
+- `highraven-collector summary --text '…'` is for scripts and other agents. It finds the session in `CLAUDE_CODE_SESSION_ID`, Codex's `CODEX_SESSION_ID`, or Antigravity's `ANTIGRAVITY_CONVERSATION_ID`.
 - The command, and the one for a link, clear the mark, so a turn never sends two. The skill of older versions still runs the first one.
 - That turn is not cached and starts no automatic summary.
+- **A third skill opens the window:** `/highraven-open` has the agent run `highraven-collector open`, which has the UI on that computer [select the session](design.md#a-click-on-a-notification) as a clicked notification does, and starts the UI when none runs. The reply is only the line that the command printed. Its turn has [`for_report`](protocol.md#fields-by-type) too, but sends no report. The window is on the computer where the session runs, so for a session over SSH it is the other one.
 
 ## Sending
 
@@ -344,6 +367,16 @@ The watcher can also write [how far a session is](protocol.md#progress), so that
 - **Limits: 30 days and 256 MB per collector,** the oldest first. Real events are about 560 bytes each, 2,400 at most, and a busy day had some 4,200 of them, so 30 such days fill under a third of it.
 - The queue is files of JSON lines, 4 MB each, in `watcher/queues/<the first 16 digits of its fingerprint>`, with the place of the last event sent in a file beside them. After a crash some events can go twice, which the collector does not count twice.
 - With no collector paired, events are dropped, and `status` says so. A queue goes when its collector is taken off the list.
+
+### What is hidden in a text
+
+Titles, questions, the names of answers, the steps of a task list, summaries and progress are texts that I or an agent wrote, so a key can be in any of them. Before one becomes part of an event, `[secret]` takes the place of (`withoutSecrets()` in `src/watcher/Text.cpp`):
+
+- what has the form of a known kind of key or token, such as those of Anthropic, GitHub, GitLab, AWS, Google, Slack and Stripe, a JSON Web Token or a private key;
+- the password in a URL;
+- the value after a name such as `PASSWORD=`, `API_KEY=` or `?token=`, from 8 characters on, and after `Bearer`. The name stays.
+
+This finds the common ones, not every secret: "the password is …" stays as it is. A new text goes through `lineToSend()`, which also takes local paths out. Texts that a collector already has are not changed.
 
 ## Commands
 
@@ -360,10 +393,11 @@ These are those about the watcher. `highraven-collector` has [the storing part's
 | `move [<address>]` | [move](protocol.md#a-computer-moving) to the collector that took the place of a silent one, after a yes for each, without pairing again. The address is where to look for it, as discovery finds it only on the same network. It needs the running watcher |
 | `collectors` | list them in their order, with whether each answers. `collectors main <which>` makes one the main one, `collectors use <which>` uses another one until the main one is back, `collectors address <which> [<address>…]` sets where else to look for it, and `collectors remove <which>` takes it off the list |
 | `summary`, `link` | run by a session |
+| `open` | show the session that runs it in the UI on this computer, which it starts when none runs. `--session <id>`, with `--agent` when it is not Claude Code's, names another one. The collector need not run |
 | `summarize --session <id> [--progress] [--dry-run]` | the automatic summary, or how far the session is, once, by hand |
 | `terminal --session <id>` | bring the terminal of a running session [to the front](design.md#showing-the-terminal). The UI runs it. It can take the front only when the program that starts it has it |
 | `renew` | for the installers: the hooks, the skills and the entry at sign-in name the programs that are there |
-| `skill` | write both skills into a config folder (`--dir`), or print one (`--name highraven-progress`, else the one for the summary); a file someone else wrote is kept, unless `--force` |
+| `skill` | write the skills into a config folder (`--dir`), or print one (`--name highraven-progress`, else the one for the summary). `--agent claude\|codex\|antigravity` says whose, else it is the agent whose hooks the folder has had, or Claude Code; a file someone else wrote is kept, unless `--force` |
 
 The exit code is 0 when the command did its work, 1 when it could not, and 2 when the command line is wrong. `terminal` gives 3 when the window is in front, but maybe with another tab, and says why on stderr. `stop`, `status`, `summarize`, `terminal` and `autostart` reach the running watcher by a local socket that only its user can open. `summary` and `link` go the hooks' way, spool included.
 
@@ -379,7 +413,7 @@ The exit code is 0 when the command did its work, 1 when it could not, and 2 whe
 - **Codex runs a hook only after the user has trusted it.** `install` says so. `status` asks `codex app-server`, for 10 s at most, and says how many are skipped or turned off. Without an answer it says that it does not know.
 - **Codex's [list of tasks](codex.md#the-list-of-tasks) is off by default,** so the window offers to turn it on and `install` and `status` say how. Codex writes the setting itself. It changes only when the user asks: a ticked box and the button, or `--task-list`. Taking the hooks out leaves it.
 - The hook is then started once with `--version`: the first start of a new program is slow on macOS, and an agent could end the hook before it runs.
-- **Coding Agents**, a page of the collector's settings, does the same in a window (`src/tray/AgentsDialog`, over `src/watcher/AgentSetup`, which the commands use too). It lists `.claude` and the folders beside it, or in `.config`, that Claude Code has used, `.codex` and the folders beside it that Codex has used, `.gemini/config` where Antigravity has been used, with those noted. It does not ask Codex about trust, only says what is left to do, but asks for its list of tasks where the hooks are in. It opens by itself once, when no folder was ever noted, and at each start while the hooks of a noted one are out of date. A test copy opens it only from the menu. What it installs or removes counts at once, also when the window is then cancelled.
+- **Coding Agents**, a page of the collector's settings, does the same in a window (`src/tray/AgentsDialog`, over `src/watcher/AgentSetup`, which the commands use too). It lists `.claude` and the folders beside it, or in `.config`, that Claude Code has used, `.codex` and the folders beside it that Codex has used, `.gemini/config` where Antigravity has been used, with those noted. It does not ask Codex about trust, only says what is left to do, but asks for its list of tasks where the hooks are in. It opens by itself once, when no folder was ever noted, and at each start while the hooks of a noted one are out of date. A test copy opens it only from the menu. What it installs or removes counts at once, also when the window is then canceled.
 
 ## Configuration and log
 
@@ -404,14 +438,14 @@ What the watcher logs is in `watcher/watcher.log` too, since a program that a ho
 
 The app, `highraven-collector-tray`, has one icon for the watcher and for [this computer's collector](design.md#executables), which it runs as a program of its own while the collector's [role](collector.md#configuration-and-commands) is not Off. Its code is in `src/tray`: `OwnCollector` holds the role, and `CollectorStarter` starts the collector and stops it.
 
-- **The icon shows the state by its shape, not only its colour,** since macOS gives it one colour: plain when all is well, pale while starting, a dot when something waits (a collector that is not reached, or none paired), and an exclamation mark for trouble (events lost, a database that fails, a collector that keeps ending). It shows the worse state of the two.
+- **The icon shows the state by its shape, not only its color,** since macOS gives it one color: plain when all is well, pale while starting, a dot when something waits (a collector that is not reached, or none paired), and an exclamation mark for trouble (events lost, a database that fails, a collector that keeps ending). It shows the worse state of the two.
 - **Where this computer has a collector, the raven sits over a server.** With the role Off it is the raven alone.
 - The first lines of the menu say the same in words, the watcher's first and then the collector's: running, starting, stopping, a service, or when it starts again and why it ended. So does the tool tip. One also says what the watcher [cannot read](#when-a-format-changes), which changes no icon. A secondary says what it is for, "Stands in for Home when it cannot be reached", and not that it runs; how many other computers report to it follows only while it takes any. Above them is the app's name with its version. While this computer's collector runs, a line counts the sessions that [depend on me](milestones.md#depends-on-me-or-not): "2 sessions depend on you".
 - The menu opens High Raven, pairs (**Connect to a Collector…**, and **Pair a Machine…** while the collector runs and listens beyond this computer), has the switch [**Pause tracking**](#pausing), opens the settings, and stops. Stopping here keeps hooks from starting the watcher again. While a [new primary](install.md#a-new-primary) waits for this computer's yes, it has **Use Laptop in Place of Home…**, and while a secondary asks this computer's collector to [step down](protocol.md#stepping-down), **Answer Laptop About the Primary…**.
 - **Settings…** is one window with pages, and nothing in it counts before **OK**, but for the lists, whose own buttons act at once. Starting at logon is on the first page.
   - The watcher's (`src/tray/WatcherSettingsDialog`): General, Coding Agents, Summaries.
   - **Collector**: the role, Primary, Secondary or Off, the collector's state, and its name, address and port; on a secondary also the primary it copies from, how the copying goes, the switch for [other computers](one-app.md#a-secondary-for-other-computers) and [**Make This the Primary…**](one-app.md#when-the-primary-is-gone-for-good). While it is not Off, also [the collector's](collector.md#configuration-and-commands) Paired Machines, Categories, GitHub and GitLab, Notifications and Time Limits (`src/tray/CollectorPages`). They go through the collector's API with the owner's token. Changing the role starts or stops the collector at **OK**.
-- In a test copy, starting at logon is grey.
+- In a test copy, starting at logon is gray.
 - **While High Raven runs on this computer, its menu is in this icon too,** above the app's own ([one icon for both](design.md#one-icon-for-both)).
 - A click on the icon opens High Raven on Windows and Linux. On macOS it opens the menu.
 - With no place for an icon, it looks again every 2 s for a minute, then goes on without one.
@@ -421,7 +455,7 @@ The app, `highraven-collector-tray`, has one icon for the watcher and for [this 
 - **It starts again when it ends by itself,** after 5 s, then 1 min, then every 5 min, as [the Windows service](collector.md#the-windows-service) does. Meanwhile the icon shows trouble, and the menu the collector's last words.
 - **One that runs already is used as it is,** such as one started in a terminal, or by the app before it crashed: the lock says so. One that the app finds running at its first start after the upgrade from 0.4.0 is taken over the same way. When the app crashes, the collector goes on, and the next start finds it.
 - **Stopping the app stops both,** from the menu (**Stop Collector**) or with `highraven-collector stop`. With other computers that report to this one, the menu asks first and says how many.
-- **At the end of the session the app stops the collector** before it ends itself, asking it again until it answers, for 5 s at most, and never with a question. On Windows nothing else tells the collector of a sign-out ([why](platforms.md#ending-with-the-app-and-at-a-sign-out-windows)). On macOS an ordinary quit arrives the same way. Past the limit, one that the app started is ended the hard way, which loses nothing. When the app still runs a minute later, the sign-out was cancelled, and it starts the collector again.
+- **At the end of the session the app stops the collector** before it ends itself, asking it again until it answers, for 5 s at most, and never with a question. On Windows nothing else tells the collector of a sign-out ([why](platforms.md#ending-with-the-app-and-at-a-sign-out-windows)). On macOS an ordinary quit arrives the same way. Past the limit, one that the app started is ended the hard way, which loses nothing. When the app still runs a minute later, the sign-out was canceled, and it starts the collector again.
 - **A collector that runs as a Windows service** is shown, and left alone, and the app starts none of its own.
 - **A headless watcher starts the storing part too,** when [both are wanted](one-app.md#the-two-parts). When a hook started it first, the app [takes over](design.md#the-watcher), and starts the collector then.
 

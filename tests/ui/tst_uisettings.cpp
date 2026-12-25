@@ -36,10 +36,11 @@ private slots:
         settings.checkForUpdates = false;
         settings.confirmCloseTab = false;
         settings.middleClickCustom = false;
-        settings.groupColours.choose(GroupLevel::Project, "example/shop", "#112233");
-        settings.groupColours.give(GroupLevel::Machine, "laptop");
+        settings.groupColors.choose(GroupLevel::Project, "example/shop", "#112233");
+        settings.groupColors.give(GroupLevel::Machine, "laptop");
         settings.linkTemplates.set("0a1b", "switcher://open/work/{link}");
         settings.pages = {.loaded = 3, .unloadAfter = std::chrono::minutes(20)};
+        settings.windowColor = QColor("#2c3b57");
         settings.dock.left.isOn = true;
         settings.dock.right.filter.machine.include = {"laptop"};
         QString error;
@@ -68,7 +69,7 @@ private slots:
     {
         QVERIFY(!UiSettings{.closeToTray = false}.needsTray());
         QVERIFY((UiSettings{.closeToTray = true}.needsTray()));
-        QVERIFY((UiSettings{.closeToTray = false, .minimiseToTray = true}.needsTray()));
+        QVERIFY((UiSettings{.closeToTray = false, .minimizeToTray = true}.needsTray()));
         QVERIFY((UiSettings{.closeToTray = false, .globalKey = QKeySequence("F9")}.needsTray()));
         QVERIFY(!(UiSettings{.closeToTray = false, .nextKey = QKeySequence("F9")}.needsTray()));
     }
@@ -84,7 +85,7 @@ private slots:
         UiSettings settings = UiSettings::load(path);
         QVERIFY(settings.closeToTray);
         settings.closeToTray = false;
-        settings.minimiseToTray = true;
+        settings.minimizeToTray = true;
         QVERIFY(settings.save(path));
         QVERIFY(file.open(QIODevice::ReadOnly));
         const QJsonObject json = QJsonDocument::fromJson(file.readAll()).object();

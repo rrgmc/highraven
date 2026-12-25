@@ -150,7 +150,7 @@ private struct FieldValues: View {
         case .status: StatusKind(rawValue: value).map { Tone($0).mark }
         case .category:
             data.categories.categories.first { $0.name.lowercased() == value.lowercased() }
-                .flatMap { RGB(text: $0.colour) }.map(Color.init)
+                .flatMap { RGB(text: $0.color) }.map(Color.init)
         default: nil
         }
     }

@@ -99,8 +99,13 @@ public enum Texts {
     }
 
     /// What happened, in a few words: "Started", "was working".
-    public static func activity(_ entry: Activity) -> String {
+    public static func activity(_ entry: Activity, in zone: TimeZone) -> String {
         switch entry.kind {
+        case .need: return need(entry, in: zone)
+        case .steps: return steps(entry.steps)
+        case .pull: return pullRequest(entry.pull)
+        case .tag: return "Pushed the tag \(entry.tag)"
+        case .compact: return "The context was compacted"
         case .start:
             switch entry.detail {
             case "resume": return "Resumed"
@@ -127,6 +132,62 @@ public enum Texts {
         }
     }
 
+    /// "Asked: Which one?", "Asked for approval: Bash", "Failed: The model's server failed"
+    private static func need(_ entry: Activity, in zone: TimeZone) -> String {
+        if let failure = entry.failure {
+            // As it was then, so a limit says when it is over.
+            let why = self.failure(failure, now: entry.time.orOldest, in: zone)
+            return why.isEmpty ? "Failed" : "Failed: \(why)"
+        }
+        let asked = asked(reason: entry.reason, question: entry.question)
+        if !asked.isEmpty { return "Asked: \(asked)" }
+        let what = entry.reason == "approval" ? "Asked for approval" : "Asked for an answer"
+        return entry.tool.isEmpty ? what : "\(what): \(entry.tool)"
+    }
+
+    /// "Finished: Draw it", "Finished 2 steps: Draw it, Test it"
+    static func steps(_ steps: [String]) -> String {
+        let names = steps.joined(separator: ", ")
+        return steps.count == 1 ? "Finished: \(names)" : "Finished \(steps.count) steps: \(names)"
+    }
+
+    /// "Pull request example/shop#8"
+    private static func pullRequest(_ url: String) -> String {
+        guard mayOpen(.pullRequest, url) else { return "Pull request" }
+        // https:, nothing, the host, the repository, "pull" or "-/merge_requests", the number
+        let parts = url.split(separator: "/", omittingEmptySubsequences: false)
+        let after = parts[parts.count - 2] == "pull" ? 2 : 3
+        return "Pull request \(parts[3..<(parts.count - after)].joined(separator: "/"))\(pullNumber(url))"
+    }
+
+    /// What a turn does or did: "Working for 5 min", "Worked 35 s".
+    public static func turn(_ turn: SessionTurn, now: Instant) -> String {
+        // What came before its first entry is not known.
+        if !turn.goesOn { return turn.isCut ? "Worked" : "Worked \(silence(turn.workedSeconds))" }
+        if turn.last.kind == .stuck { return "Possibly stuck" }
+        let seconds = turn.since.seconds(to: now)
+        return seconds < minute ? state(turn.last) : "\(state(turn.last)) for \(duration(seconds: seconds))"
+    }
+
+    /// "waited 26 s". Empty when it did not.
+    public static func waited(_ turn: SessionTurn) -> String {
+        turn.waitedSeconds > 0 ? "waited \(silence(turn.waitedSeconds))" : ""
+    }
+
+    public static func idle(for seconds: Int) -> String { "Idle for \(duration(seconds: seconds))" }
+
+    /// "2 turns, waited for you once". Empty without any.
+    public static func turnsOfDay(_ turns: Int, waits: Int) -> String {
+        if turns <= 0 { return "" }
+        let text = turns == 1 ? "1 turn" : "\(turns) turns"
+        if waits <= 0 { return text }
+        return waits == 1 ? "\(text), waited for you once" : "\(text), waited for you \(waits) times"
+    }
+
+    static func times(_ text: String, _ count: Int) -> String { "\(text) (\(count) times)" }
+
+    static func more(_ count: Int) -> String { "and \(count) more" }
+
     /// Of a change of state, what there is to say besides the two states: "waits on CI". Mostly empty.
     public static func activityReason(_ entry: Activity) -> String {
         switch entry.detail {
@@ -148,8 +209,8 @@ public enum Texts {
 
     /// The state of a line of the activity: "Idle after 2 min", or what happened when that is no change of
     /// state. `worked` is that of the line (`Feed.Row.entry`).
-    public static func feed(_ entry: Activity, worked: Int?) -> String {
-        guard entry.kind == .state else { return activity(entry) }
+    public static func feed(_ entry: Activity, worked: Int?, in zone: TimeZone) -> String {
+        guard entry.kind == .state else { return activity(entry, in: zone) }
         let state = state(entry)
         if entry.isForMe { return state }
         let reason = activityReason(entry)
@@ -165,18 +226,22 @@ public enum Texts {
     /// Why the last turn of a session failed. Empty when it did not, and when nothing is known of it.
     public static func failure(_ session: Session, now: Instant, in zone: TimeZone) -> String {
         guard session.state == .error, let failure = session.failure else { return "" }
+        return self.failure(failure, now: now, in: zone)
+    }
+
+    private static func failure(_ failure: Failure, now: Instant, in zone: TimeZone) -> String {
         switch failure.reason {
-        case Failure.limitReason: return limit(failure, now: now, in: zone)
-        case "too_many": return "Too many requests at once"
-        case "sign_in": return "Its sign-in does not work"
-        case "billing": return "Trouble with the payment"
-        case "server": return "The model's server failed"
-        case "model": return "The model is not available"
-        case "too_long": return "The reply was too long"
-        case "refused": return "The request was refused"
-        case "max_steps": return "It reached its limit of steps"
-        case "max_tokens": return "It reached its limit of tokens"
-        default: return ""
+        case Failure.limitReason: limit(failure, now: now, in: zone)
+        case "too_many": "Too many requests at once"
+        case "sign_in": "Its sign-in does not work"
+        case "billing": "Trouble with the payment"
+        case "server": "The model's server failed"
+        case "model": "The model is not available"
+        case "too_long": "The reply was too long"
+        case "refused": "The request was refused"
+        case "max_steps": "It reached its limit of steps"
+        case "max_tokens": "It reached its limit of tokens"
+        default: ""
         }
     }
 
@@ -271,7 +336,7 @@ public enum Texts {
         return "\(digits(minutes / 60)):\(digits(minutes % 60))"
     }
 
-    /// The same, with its day when that is another one than today: "7 Sept 10:00".
+    /// The same, with its day when that is another one than today: "Sep 7 10:00".
     public static func moment(_ time: Instant?, now: Instant, in zone: TimeZone) -> String {
         guard let time else { return "" }
         let day = LocalDate(time, in: zone)
@@ -279,15 +344,15 @@ public enum Texts {
         return day == LocalDate(now, in: zone) ? clock : "\(shortDay(day)) \(clock)"
     }
 
-    /// "7 Sept"
-    public static func shortDay(_ day: LocalDate) -> String { "\(day.day) \(shortMonths[day.month - 1])" }
+    /// "Sep 7"
+    public static func shortDay(_ day: LocalDate) -> String { "\(shortMonths[day.month - 1]) \(day.day)" }
 
-    /// A heading: "Today", "Yesterday", "Monday 14 December".
+    /// A heading: "Today", "Yesterday", "Monday, December 14".
     public static func day(_ day: LocalDate, today: LocalDate) -> String {
         if day == today { return "Today" }
         if day.adding(days: 1) == today { return "Yesterday" }
-        let name = "\(days[day.weekday]) \(day.day) \(months[day.month - 1])"
-        return day.year == today.year ? name : "\(name) \(day.year)"
+        let name = "\(days[day.weekday]), \(months[day.month - 1]) \(day.day)"
+        return day.year == today.year ? name : "\(name), \(day.year)"
     }
 
     /// "On Hold", of the ID of a level: of the default one for "", which a session has that I said nothing of.
@@ -349,7 +414,7 @@ public enum Texts {
         "November", "December",
     ]
     private static let shortMonths = [
-        "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sept", "Oct", "Nov", "Dec",
+        "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
     ]
 
     /// Rounded down, and without the decimal when it is zero.

@@ -122,7 +122,7 @@ bool askToRemove(QWidget *parent, const QString &question)
 struct LayoutEditor::Private {
     struct Attached {
         QString dashboard;
-        Maximiser maximiser;
+        Maximizer maximizer;
     };
 
     LayoutEditor *q = nullptr;
@@ -198,7 +198,7 @@ std::optional<EditResult> LayoutEditor::Private::insert(const LayoutNode &tree,
     case DropZone::Kind::Edge:
         return layout::splitCell(tree, target.path, target.zone.edge, panel);
 
-    case DropZone::Kind::Centre:
+    case DropZone::Kind::Center:
         if (node->kind == Kind::Cell && !node->panel)
             return EditResult{layout::setPanel(tree, target.path, panel), target.path};
         if (node->kind == Kind::Tabs)
@@ -285,7 +285,7 @@ void LayoutEditor::Private::showCellMenu(LayoutView *view, const NodePath &path,
     if (found == views.end())
         return;
     const QString dashboard = found->second.dashboard;
-    const Maximiser &maximiser = found->second.maximiser;
+    const Maximizer &maximizer = found->second.maximizer;
     const LayoutNode *tree = store.layout(dashboard);
     const LayoutNode *node = tree ? layout::nodeAt(*tree, path) : nullptr;
     if (!node)
@@ -306,10 +306,10 @@ void LayoutEditor::Private::showCellMenu(LayoutView *view, const NodePath &path,
                 ->setObjectName(QStringLiteral("editPanel"));
             menu.fillFrom(widget);
         }
-        if (maximiser.toggle) {
-            menu.add(maximiser.isMaximised(cell) ? LayoutEditor::tr("Restore")
-                                                 : LayoutEditor::tr("Maximise"),
-                     [toggle = maximiser.toggle, cell] {
+        if (maximizer.toggle) {
+            menu.add(maximizer.isMaximized(cell) ? LayoutEditor::tr("Restore")
+                                                 : LayoutEditor::tr("Maximize"),
+                     [toggle = maximizer.toggle, cell] {
                          if (cell)
                              toggle(cell);
                      });
@@ -476,10 +476,10 @@ LayoutEditor::~LayoutEditor()
     }
 }
 
-void LayoutEditor::attach(LayoutView *view, const QString &dashboard, Maximiser maximiser)
+void LayoutEditor::attach(LayoutView *view, const QString &dashboard, Maximizer maximizer)
 {
     Q_ASSERT(!d->views.contains(view));
-    d->views[view] = {dashboard, std::move(maximiser)};
+    d->views[view] = {dashboard, std::move(maximizer)};
 
     connect(view, &QObject::destroyed, this, [this, view] { d->views.erase(view); });
     connect(view, &LayoutView::cellMenuRequested, this,
@@ -586,7 +586,7 @@ void LayoutEditor::tabCommand(const QString &dashboard, const NodePath &tabsPath
         edited = layout::moveTab(*tree, tabsPath, index, index + 1);
         break;
     case TabCommand::Ungroup:
-        // Normalisation replaces a collapsing group of one tab by its content.
+        // Normalization replaces a collapsing group of one tab by its content.
         if (tabs->children.size() != 1)
             return;
         edited = layout::setCollapseSingle(*tree, tabsPath, true);

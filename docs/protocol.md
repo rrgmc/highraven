@@ -42,7 +42,7 @@ The envelope uses [CloudEvents](https://cloudevents.io/) attribute names, withou
 - **The session's key** is the pair (agent, the agent's own session ID), written `claude:<id>` in the API, which treats it as opaque. The machine and the account are attributes for grouping, not part of the key.
 - **The time** is the machine's own. One that is more than 10 minutes ahead of the collector's clock is wrong, and the event then [counts with the time it arrived](collector.md#late-events). None is refused for its time.
 - **The account** is [an ID that the watcher makes](watcher.md#accounts), opaque to everyone else and the same for one account on every machine. It can be missing: then what the session had counts. An event may have `account` in its place, a label, from a watcher of 0.3 or older. In a session and in the feed `account` is the name that the collector shows, left out while there is none, and a session has `account_id` and `account_place` too.
-- **The title** is the custom one when the session has it (`title_source` `custom`), else the first line of its first prompt (`prompt`), at most 80 characters. A custom title always wins; a prompt title is used only while the session has none.
+- **The title** is the custom one when the session has it (`title_source` `custom`), which I gave it or [the agent's app shows](antigravity.md#the-title), else the first line of its first prompt (`prompt`), at most 80 characters. A custom title always wins; a prompt title is used only while the session has none.
 
 ### Whose a session is
 
@@ -59,7 +59,7 @@ The collector goes by the token that an event came with, not by what the event s
 | Field | What |
 |---|---|
 | `native_event` | the agent's own name of the event behind this one. It is only shown: no rule compares it |
-| `origin` | where it comes from: `hook`, `protocol` (the agent's own protocol, as a side source), `timer`, `text` (read from a reply or a transcript), `process` (the agent's process) or `liveness` (looking whether the session is still there) |
+| `origin` | where it comes from: `hook`, `protocol` (the agent's own protocol or notes, as a side source), `timer`, `text` (read from a reply or a transcript), `process` (the agent's process) or `liveness` (looking whether the session is still there) |
 | `confidence` | `announced` when the agent said it, `inferred` when it is a guess |
 
 Each may be left out, and then nothing is known of it: an event without `confidence` counts as announced. An end by `liveness` has none: the agent did not say it, and it is no guess. An unknown value is as one left out, and never a reason to refuse the event. `origin` is not called `source`, because that says how a session was opened.
@@ -112,7 +112,7 @@ One hook call can make two events, such as a turn's end and the summary taken fr
 | `turn.error` | the turn ended with an error; carries `failure` when it is known why | `StopFailure` |
 | `subagent.start`, `subagent.end` | a subagent started, finished | `SubagentStart`, `SubagentStop` |
 | `context.compact` | the context was compacted | `PreCompact` |
-| `session.end` | the session closed; `reason` says why. `process_exit` is the watcher's own: [the agent's process is gone](watcher.md#when-the-process-ends) | `SessionEnd`, the watcher |
+| `session.end` | the session closed; `reason` says why. Two are the watcher's own: `process_exit`, [the agent's process is gone](watcher.md#when-the-process-ends), and `archived`, [I archived it in the agent](watcher.md#a-session-that-was-archived) | `SessionEnd`, the watcher |
 | `summary` | a one-line summary | the watcher |
 | `progress` | [how far the session says that it is](#progress) | the watcher |
 | `pr.link` | pull requests linked by hand | the watcher |
@@ -139,7 +139,7 @@ The other agents' events are in [other-agents.md](other-agents.md#events). `tool
 | `tasks` | any of the session's own | the list that the agent keeps of its work, whole: `[{"text", "status", "started_at"}]`, at most 30, each text one line of at most 160 characters. `status` is `pending`, `in_progress`, `completed` or `failed`, and one that is not known counts as `pending`. `started_at` is there for one in progress. It is sent when the list changed, and `[]` says that there is none any more |
 | `unreadable` | any of the session's own | what the watcher [cannot read](watcher.md#when-a-format-changes) of this session, since the agent writes it in another way than it did: below. It is sent when that changed, and `[]` says that all is well again |
 | `progress` | `progress` | [below](#progress) |
-| `for_report` | `turn.start` | `true` when the prompt only asks for a summary or for the progress, by hand or [at an interval](watcher.md#on-demand). The session works, but it was asked nothing new: what it reported before is not out of date for it |
+| `for_report` | `turn.start` | `true` when the prompt only asks for a summary or for the progress, by hand or [at an interval](watcher.md#on-demand), or to open the window. The session works, but it was asked nothing new: what it reported before is not out of date for it |
 | `own` | `turn.start` | `true` when the prompt is [the agent's own](watcher.md#a-turns-end) and not mine, such as the one with which it goes on after work in the background, or a message of another session. Left out otherwise, and by a watcher from before M25: then the prompt counts as mine |
 | `summary`, `summary_source` | `summary` | one line of at most 300 characters; `auto` or `manual` |
 
@@ -279,7 +279,7 @@ A session can end its turn with a question and still have work that goes on, suc
 - **When that work is over, the session is `needs_input`,** from then on, and notifies [after a minute](collector.md#how-long-a-wait-is-left-alone). Usually the agent goes on by itself before, and may ask again.
 - **After 20 min of silence it is `needs_input` too** (`background_stuck` in the [rules](collector.md#clocks)), in place of possibly stuck: a server that was left running never ends. One that waits only on CI has the limit of [that wait](#waiting-on-ci).
 - A subagent that needs an approval meanwhile takes the place of the question.
-- The UI shows the state as "Background", with the question in grey below the title, not in the colour of what waits for me. It is not counted as one that needs input. "Needs input first" puts it after those, and before the rest.
+- The UI shows the state as "Background", with the question in gray below the title, not in the color of what waits for me. It is not counted as one that needs input. "Needs input first" puts it after those, and before the rest.
 - An older UI shows only "Background", and an older collector `needs_input` at once.
 
 ### Guessed waits
@@ -350,7 +350,7 @@ HTTPS with JSON bodies, checked against the collector's [fingerprint](design.md#
 | `POST /events` | `{"events": […]}`, oldest first, applied in one transaction; answers which were refused, such as those for [another machine's session](#whose-a-session-is), and why: `{"refused": [{"index", "id", "error"}]}` |
 | `GET /sessions` | every session with all its fields, as a flat list: the UI groups it. Archived ones too with `?archived=1` |
 | `GET /sessions/{id}` | one session, for the details window |
-| `GET /sessions/{id}/history?before=…&limit=…` | its timeline, in pages, and how it spent each day |
+| `GET /sessions/{id}/history?before=…&limit=…&details=1` | its timeline, in pages, and how it spent each day. With `details=1` it has [its details](#the-details-of-a-timeline) too |
 | `PUT /sessions/{id}/archived`, `PUT /sessions/{id}/category` | `{"archived": true}`; `{"category": id}`, with `0` for Uncategorized and `null` for the project's default |
 | `PUT /sessions/{id}/aside` | `{"wait": "<id>"}` [sets it aside](#setting-a-session-aside), and `{"wait": null}` takes it back |
 | `GET /attention` | [the levels and switches](#attention) that the collector has |
@@ -397,6 +397,22 @@ HTTPS with JSON bodies, checked against the collector's [fingerprint](design.md#
 - **A page goes on** from the `cursor` of its last entry, in `before`. `log_start` says how far back the log reaches, and `start_is_cut` that a session began before it.
 - **The filter** is JSON in the query: `state`, `status`, `project`, `machine`, `account`, `category` and `agent`, each `{"include": […], "exclude": […]}`, and `max_age_seconds`. `status` is the one that the session has now, also for an entry of the feed and for the hours.
 - **Times** are UTC with milliseconds, and durations are whole seconds (`worked_seconds`, `waiting_seconds`, `idle_seconds`). `worked_seconds` holds `background_seconds`: the time while only subagents, a task of the agent's own or a wait on CI went on.
+
+#### The details of a timeline
+
+With `details=1`, a session's history also has entries of these kinds, each after the change of state that came with it:
+
+| `kind` | When | Fields |
+|---|---|---|
+| `need` | the session asked me something else than before, or its turn failed and it is known why | `question`, `reason` and `tool`, as in [`needs`](#fields-by-type); `failure` |
+| `steps` | steps of its list of tasks are done that were not before | `steps`, their texts |
+| `pull` | it linked a pull request for the first time | `pull`, the URL |
+| `tag` | it pushed a tag | `repo`, `tag` |
+| `compact` | its own context was compacted; a second word of it within 10 minutes is of the same one | |
+
+- **Only for who asks:** the feed never has them, and an app that does not know them would show each as a change of state. `kind=` of `GET /activity` can name one of them.
+- They come from the event log like every other entry, so they reach back as far, also for what happened before the collector knew them. They hold nothing that `GET /sessions` does not give of a session as it is now.
+- **`my_prompt`** is `true` on the entry of a change of state that a prompt of mine made, by the rule of `my_prompt_at` ([fields by type](#fields-by-type)), with the details or without. The UI begins [a turn](design.md#the-timeline) there.
 
 #### What an hour counts
 
@@ -473,7 +489,7 @@ A session has the last one as `progress`, with `progress_at`:
 
 - The list counts only while the session works on a step of it. Its percentage is the steps done of all, rounded down, so that only a list that is all done has 100%.
 - With both, the newer one shows. A list that [may be out of date](#how-old-a-list-of-tasks-is) gives way to the report, and a report gives way to the list when I asked something else since.
-- A report that is out of date is greyed. One of 100% is left out as soon as I asked something else, also at an interval: it says nothing of that.
+- A report that is out of date is grayed. One of 100% is left out as soon as I asked something else, also at an interval: it says nothing of that.
 
 ### Pull requests in a session
 
@@ -661,7 +677,7 @@ How it ends:
 
 - **It finds its primary** as the watcher does: its computer's list of collectors (`watcher/collectors.json`) has the primary's token, its last address and those set by hand, and discovery looks for its fingerprint. The secondary reads the list itself, as a program of the same user, and looks at it again when it changes, so a new token counts at once. It keeps an address that it found in memory, and never writes the list.
 - **It follows the stream** with its token, and asks `GET /settings` at the first message of each connection, and again at each `settings`. Without the primary it goes on with the last copy, and tries again with growing pauses, from 2 s to 30 s.
-- **It takes the whole set in one transaction:** the categories with the primary's IDs, order and colours, the projects' defaults and the names of accounts in its database, and `rules`, `notify` and `forges` in its `config.json`, written before the transaction ends and put back if it fails, then `copied_at`. A set with a mistake in it changes nothing: an unknown kind of forge, a category without a name, a colour that is not `#rrggbb`, a project's default that is no category of the set, a rule that the secondary knows with a wrong value. Rules and notices that it does not know are kept in `config.json` and not used.
+- **It takes the whole set in one transaction:** the categories with the primary's IDs, order and colors, the projects' defaults and the names of accounts in its database, and `rules`, `notify` and `forges` in its `config.json`, written before the transaction ends and put back if it fails, then `copied_at`. A set with a mistake in it changes nothing: an unknown kind of forge, a category without a name, a color that is not `#rrggbb`, a project's default that is no category of the set, a rule that the secondary knows with a wrong value. Rules and notices that it does not know are kept in `config.json` and not used.
 - **Its own categories go** at the first copy from a primary. A session given a category by hand keeps it where the primary has one of the same name, with the primary's ID; any other loses it, and follows its project's default again, as when a category is deleted. After that, the IDs are the primary's, so a session keeps its category by ID.
 - **An older primary** answers 404 to `GET /settings`: the secondary says that it needs an upgrade, and goes on with what it has. One that is a secondary itself answers 409 `read_only`, to the stream too, and is not copied from: the copy says "failed", naming it a secondary itself, and the stream is asked again with the same pauses, in case it becomes a primary. One that is a secondary with its [switch for other computers](one-app.md#a-secondary-for-other-computers) off answers 503 `others_off`, even to `/healthz`, which the secondary takes the same way: its copy says "failed", naming it a secondary itself.
 - **`revoked` or `removed`** on the stream, or 401 with either: it looks in its list for a newer token for 15 s, as a machine that asked again writes the new one after the old one's streams ended. With none, it deletes the copied tokens for GitHub and GitLab, keeps the rest, and stops copying until the list has a new token. Its settings stay read-only, as it is still a secondary: [**Make This the Primary…**](one-app.md#when-the-primary-is-gone-for-good) or Off are what its user can do.
@@ -876,6 +892,7 @@ Server-sent events:
 | `session` | one session, as `GET /sessions` gives it |
 | `categories` | all of them, as `GET /categories` gives them |
 | `looks` | all of them, as `GET /looks` gives them |
+| `accounts` | all of them, as `GET /accounts` gives them. Only when one comes, goes or gets another name |
 | `usage` | as `GET /usage` gives it |
 | `activity` | empty: the feed has something new |
 | `forges` | the tokens that do not work now, as `GET /forges` gives them. Only when that changes |
@@ -1214,7 +1231,7 @@ A collector with no watcher beside it, as on a server, has no computer that coul
 
 **When Home comes back later,** Laptop, which looks for Home's last addresses and its fingerprint in discovery once a minute for 30 days, sends it `POST /machines/this/primary` with its token at Home and `{"since": "…"}`: it took its place then.
 
-- Home at once takes no changes of its settings, as in 3 above, and asks on its own computer: "Laptop took the place of this one on 21 December. Make this a secondary of Laptop, or turn it off?" There is no third answer: a no would make two roots.
+- Home at once takes no changes of its settings, as in 3 above, and asks on its own computer: "Laptop took the place of this one on December 21. Make this a secondary of Laptop, or turn it off?" There is no third answer: a no would make two roots.
 - After the answer it does 4 and 5 above. Until then its computers that have not moved still send it events, which it takes and keeps.
 - **Two that say so** ([below](#two-secondaries-that-both-became-the-primary)): Home names the one that is first by the rule there, and answers the other `stepped_down` with that one's name.
 
@@ -1246,7 +1263,7 @@ Taken back, or its machine removed, a secondary that still holds the list of mac
 - **Home's word changes first.** The revision grows at once: computers leave it out of their list of successors at their next look, within 30 s while they reach Home, and do not even connect to it. Its token gets 401 `revoked` or `removed`, its stream ends, and an honest one deletes the list with the copied tokens.
 - **A computer only moves while Home is silent.** While Home answers, a claim is not shown at all.
 - **Its word does not reach Home:** a revoked token cannot ask Home to step down, nor tell it that it was replaced.
-- **What remains:** a computer that missed the change, offline from before it until Home was lost, still has the old list. It shows the question, and only a yes moves it. A removed secondary that kept its list also recognises the machines that it had. The user sees it as a question naming a collector that was taken back, and as a machine with an old date in **Paired Machines…** there.
+- **What remains:** a computer that missed the change, offline from before it until Home was lost, still has the old list. It shows the question, and only a yes moves it. A removed secondary that kept its list also recognizes the machines that it had. The user sees it as a question naming a collector that was taken back, and as a machine with an old date in **Paired Machines…** there.
 
 #### Two secondaries that both became the primary
 

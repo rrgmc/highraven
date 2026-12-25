@@ -60,16 +60,16 @@ private slots:
         QCOMPARE(panelToJson(panelFromJson(parse(R"({ "id": 4, "type": "x", "title": null })"))),
                  parse(R"({ "id": "", "type": "x", "settings": {} })"));
 
-        // A colour is kept in lower case; one that does not parse is none, and is not written.
+        // A color is kept in lower case; one that does not parse is none, and is not written.
         const QJsonObject plain{{"id", "c"}, {"type", "x"}, {"settings", QJsonObject()}};
-        QJsonObject withColour = plain;
-        withColour.insert("colour", QStringLiteral("#3B82F6"));
-        const Panel coloured = panelFromJson(withColour);
-        QCOMPARE(coloured.colour, QStringLiteral("#3b82f6"));
-        withColour.insert("colour", coloured.colour);
-        QCOMPARE(panelToJson(coloured), withColour);
-        withColour.insert("colour", QStringLiteral("blurple"));
-        QCOMPARE(panelToJson(panelFromJson(withColour)), plain);
+        QJsonObject withColor = plain;
+        withColor.insert("colour", QStringLiteral("#3B82F6"));
+        const Panel colored = panelFromJson(withColor);
+        QCOMPARE(colored.color, QStringLiteral("#3b82f6"));
+        withColor.insert("colour", colored.color);
+        QCOMPARE(panelToJson(colored), withColor);
+        withColor.insert("colour", QStringLiteral("blurple"));
+        QCOMPARE(panelToJson(panelFromJson(withColor)), plain);
 
         // A later version's keys are written back.
         const QJsonObject later =
@@ -225,7 +225,7 @@ private slots:
         QCOMPARE(layoutToJson(noDir), parse(R"({ "type": "split", "dir": "h", "sizes": [1, 1],
             "children": [ { "type": "cell", "panel": null }, { "type": "cell", "panel": { "id": "a", "type": "test", "settings": {} } } ] })"));
 
-        // A split without children stays empty, for normalisation to handle.
+        // A split without children stays empty, for normalization to handle.
         const LayoutNode empty = layoutFromJson(parse(R"({ "type": "split", "dir": "v" })"));
         QCOMPARE(empty.kind, LayoutNode::Kind::Split);
         QVERIFY(empty.children.empty());

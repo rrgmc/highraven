@@ -17,7 +17,6 @@ final class Following {
         case stream(StreamPart)
         /// The load with this number has ended, with the board or with the answer that kept it from it.
         case loaded(Int, Result<Loaded, NotLoaded>)
-        case accounts([Account])
         case networkChanged
     }
 
@@ -66,7 +65,6 @@ final class Following {
     private var loading: Task<Void, Never>?
     private var loads = 0
     private var meanwhile: [StreamEvent] = []
-    private var isAskingForAccounts = false
 
     init(_ board: LiveBoard, _ collector: PairedCollector, _ token: Token) {
         self.board = board
@@ -84,7 +82,7 @@ final class Following {
         if board.archivedNeeds > 0 && !hasArchived && hasBegun { startLoading() }
     }
 
-    /// Until its task is cancelled, or until this device has to be paired again.
+    /// Until its task is canceled, or until this device has to be paired again.
     func run() async {
         var since = board.clock()
         var trouble: Trouble?
@@ -121,7 +119,7 @@ final class Following {
             await board.hurry.wait(atMost: wait)
             wait = min(wait * 2, timing.lastWait)
         }
-        // In a task of its own, as this one is cancelled.
+        // In a task of its own, as this one is canceled.
         await Task { await leave() }.value
     }
 
@@ -146,7 +144,6 @@ final class Following {
             for task in tasks { task.cancel() }
             tasks = []
             meanwhile = []
-            isAskingForAccounts = false
         }
         // Where it was a moment ago is the likeliest.
         let places = ((place.map { [$0] } ?? []) + collector.addresses.literalsFirst).withoutRepeats
@@ -169,9 +166,6 @@ final class Following {
                 case .success(let loaded): await show(loaded)
                 case .failure(let failed): return .lost(failed.why)
                 }
-            case .accounts(let accounts):
-                isAskingForAccounts = false
-                board.state.data.accounts = accounts
             }
         }
         return .lost(nil)
@@ -211,7 +205,7 @@ final class Following {
         // Nothing here uses the tokens for GitHub and GitLab yet. What will use them keeps them in
         // memory alone, and asks for them again here (docs/mobile.md, "What a viewer may do").
         case .forgeAccessChanged: break
-        case .sessionChanged, .categoriesChanged, .looksChanged, .forgeTroublesChanged:
+        case .sessionChanged, .categoriesChanged, .looksChanged, .accountsChanged, .forgeTroublesChanged:
             if loading == nil { apply(change) } else { meanwhile.append(change) }
         }
         return nil
@@ -223,9 +217,9 @@ final class Following {
             keep(session)
             putSessions(into: &board.state.data)
             mark { $0.look(at: session.id, session.isArchived ? nil : session) }
-            askForAccount(of: session)
         case .categoriesChanged(let categories): board.state.data.categories = categories
         case .looksChanged(let looks): board.state.data.looks = looks
+        case .accountsChanged(let accounts): board.state.data.accounts = accounts
         case .forgeTroublesChanged(let troubles): board.state.data.forgeTroubles = troubles
         default: break
         }
@@ -325,19 +319,7 @@ final class Following {
         await save()
     }
 
-    /// The stream does not tell of accounts, but a session of a new one comes with it.
-    private func askForAccount(of session: Session) {
-        let isKnown = session.accountId.isEmpty || board.state.data.accounts.contains { $0.id == session.accountId }
-        guard !isKnown, !isAskingForAccounts, let place, let tell else { return }
-        isAskingForAccounts = true
-        let known = board.state.data.accounts
-        begin { [client, token, timing] in
-            let answer = await client.send("GET", place, ["accounts"], token: token, limit: timing.answer)
-            tell.yield(.accounts(answer.json.map(Account.list(from:)) ?? known))
-        }
-    }
-
-    /// Again after a pause when there was no answer or a failure, until its task is cancelled.
+    /// Again after a pause when there was no answer or a failure, until its task is canceled.
     private func sayItFollows() async {
         while !Task.isCancelled {
             switch await follow(true, limit: timing.answer) {

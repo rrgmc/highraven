@@ -1,8 +1,8 @@
 package com.rangelreale.highraven.meaning
 
 import java.time.Instant
-import java.time.LocalDate
 import java.time.ZoneOffset
+import kotlin.math.roundToInt
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -66,20 +66,59 @@ class TimelineTest {
         assertTrue(first.withOlder(page(6 downTo 4, isStartCut = true)).isCut)
     }
 
+    /** The rules are in tests/cases/timeline.json. Only what a phone has besides is tested here. */
     @Test
-    fun aStateLastsUntilTheNextOne() {
-        val entries = listOf(entry(9), entry(8, ActivityKind.Notice), entry(5), entry(3, ActivityKind.Start))
-        val rows = Timeline(entries).rows(ZoneOffset.UTC).filterIsInstance<Timeline.Row.Entry>()
-        // The first goes on, and neither a notice nor a start has a length.
-        assertEquals(listOf(null, null, 240L, null), rows.map { it.lasted })
+    fun noTwoRowsHaveTheSameKey() {
+        val entries = listOf(60, -1441, 10).map { entry(it).copy(isMyPrompt = true) } + entry(0, ActivityKind.Start)
+        val rows = Timeline(entries).rows(ZoneOffset.UTC)
+        // The clock was set back in between.
+        assertEquals(3, rows.count { it is Timeline.Row.Day })
+        assertEquals(rows.size, rows.map { it.key }.toSet().size)
     }
 
     @Test
-    fun aDayIsThatOfTheTimeZone() {
-        val entries = listOf(entry(60), entry(0))
-        val days = { zone: ZoneOffset -> Timeline(entries).rows(zone).filterIsInstance<Timeline.Row.Day>().map { it.day } }
-        assertEquals(listOf(LocalDate.of(2026, 12, 1)), days(ZoneOffset.UTC))
-        // Noon and one o'clock are on both sides of midnight there.
-        assertEquals(listOf(LocalDate.of(2026, 12, 2), LocalDate.of(2026, 12, 1)), days(ZoneOffset.ofHoursMinutes(11, 30)))
+    fun aSpellThatGoesOnEndsWithTheDay() {
+        val day = Timeline(listOf(entry(0))).rows(ZoneOffset.UTC).first() as Timeline.Row.Day
+        assertTrue(day.goesOn)
+        fun end(now: Instant) = day.spellsUntil(now, ZoneOffset.UTC).last().to
+        assertEquals(start.plusSeconds(60), end(start.plusSeconds(60)))
+        assertEquals(Instant.parse("2026-12-02T00:00:00Z"), end(start.plusSeconds(86_400)))
+        // The clock of the session's computer is ahead.
+        assertEquals(start, end(start.minusSeconds(60)))
     }
+
+    @Test
+    fun aStripGivesEachSpellItsShare() {
+        assertEquals(
+            listOf(StripPart(0f, 74f, Spent.Working), StripPart(75f, 99f, Spent.Waiting)),
+            // A gap of 1 after each, and 2 that each has at least.
+            stripOf(listOf(spell(0, 216, Spent.Working), spell(216, 282, Spent.Waiting)), 100f) { 0f }.map { it.rounded() },
+        )
+    }
+
+    @Test
+    fun aLongRestIsOnlyItsDuration() {
+        val spells = listOf(spell(0, 60, Spent.Working), spell(60, 7_260, Spent.Idle), spell(7_260, 7_320, Spent.Working))
+        assertEquals(
+            listOf(StripPart(0f, 39f, Spent.Working), StripPart(40f, 60f, Spent.Idle, 7_200), StripPart(60f, 99f, Spent.Working)),
+            stripOf(spells, 100f) { 20f },
+        )
+        // No room for the text: only a gap.
+        assertEquals(
+            listOf(StripPart(0f, 46f, Spent.Working), StripPart(53f, 99f, Spent.Working)),
+            stripOf(spells, 100f) { 60f },
+        )
+    }
+
+    @Test
+    fun aCrowdedStripShowsWhatTookTheMostTime() {
+        val crowd = (0L until 400L).map { spell(it * 10, it * 10 + 10, if (it % 4 == 3L) Spent.Waiting else Spent.Working) }
+        val parts = stripOf(crowd, 60f) { 0f }
+        assertEquals(setOf(Spent.Working), parts.map { it.spent }.toSet())
+        assertTrue(parts.all { it.left in 0f..60f && it.right in it.left..60f })
+    }
+
+    private fun spell(from: Long, to: Long, spent: Spent) = Spell(start.plusSeconds(from), start.plusSeconds(to), spent)
+
+    private fun StripPart.rounded() = copy(left = left.roundToInt().toFloat(), right = right.roundToInt().toFloat())
 }

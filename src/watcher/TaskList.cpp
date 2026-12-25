@@ -39,8 +39,7 @@ std::optional<QList<Task>> readSteps(const QJsonValue &steps, const TaskFormat &
     for (const QJsonValue &step : all) {
         const QString word = step["status"_L1].toString();
         const bool isDone = word == format.completed;
-        const Task task{.text =
-                            cleanLine(withoutLocalPaths(step[format.text].toString()), kMaxTask),
+        const Task task{.text = lineToSend(step[format.text].toString(), kMaxTask),
                         .status = isDone ? Status::Completed : taskStatusFromText(word),
                         .startedAt = {}};
         const bool isKnown =

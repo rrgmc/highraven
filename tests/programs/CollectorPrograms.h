@@ -283,7 +283,7 @@ inline void pairWith(const Machine &machine, const CollectorProgram &collector,
     Program there(u"highraven-collector"_s, collector.command({u"pair"_s}));
     there.start();
     QVERIFY2(there.waitForOutput("Open for pairing"), there.errorOutput().constData());
-    QVERIFY(!there.output().contains('\x1b')); // no QR code, nor colours, where nobody looks
+    QVERIFY(!there.output().contains('\x1b')); // no QR code, nor colors, where nobody looks
     const auto here = machine.command(QStringList{u"connect"_s} + arguments);
     here->start();
     if (!choice.isEmpty()) {

@@ -1,0 +1,1 @@
+- A prompt that you type while an Antigravity session works, or while it waits for work in the background, now counts from when you send it. Before, it could show minutes late, once that work ended.

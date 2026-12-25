@@ -101,6 +101,11 @@ void CachedSession::record(const AgentEvent &read, int maxPrompts)
         model = read.model;
     if (read.window > 0 && event.subagentId.isEmpty())
         window = read.window;
+    // Not from a failed request, which can come late, nor from a compaction, which has a turn of
+    // its own.
+    if (!event.turnId.isEmpty() && event.subagentId.isEmpty() &&
+        event.type != EventType::TurnError && event.type != EventType::ContextCompact)
+        turn = event.turnId;
     noteTurn(read);
     switch (event.type) {
     case EventType::ContextCompact:
@@ -111,8 +116,10 @@ void CachedSession::record(const AgentEvent &read, int maxPrompts)
         return;
     case EventType::TurnStart:
         if (read.isForReport) { // not a turn of the session's work, so its waits go on
-            reportAsked = read.report;
+            if (event.turnId.isEmpty() || !isOfReport(event)) // else the same prompt again
+                reportAsked = read.report;
             reportTurn = true;
+            reportTurnId = event.turnId;
             return;
         }
         if (read.isOwnPrompt) {
@@ -192,13 +199,13 @@ void CachedSession::record(const AgentEvent &read, int maxPrompts)
         return;
     case EventType::TurnEnd:
         approvals.clear();
-        if (event.stopReason == kStopCancelled) { // by me, so I have seen what it asked
+        if (event.stopReason == kStopCanceled) { // by me, so I have seen what it asked
             question.clear();
             options.clear();
             questions = 0;
             questionOpen = false;
         }
-        noteReply(read.reply);
+        noteReply(event, read.reply);
         return;
     default:
         return;
@@ -220,10 +227,10 @@ void CachedSession::note(const FormatCheck &check)
     }
 }
 
-void CachedSession::noteReply(const QString &text)
+void CachedSession::noteReply(const Event &event, const QString &text)
 {
     const QString last = shortened(text, kMaxReply);
-    if (last.isEmpty() || reportTurn)
+    if (last.isEmpty() || isOfReport(event))
         return;
     reply = last;
     ++changes;
@@ -234,6 +241,45 @@ void CachedSession::noteReply(const QString &text)
 bool CachedSession::goesOn(const AgentEvent &read) const
 {
     return read.mayGoOnByItself && turnLeftWork && hashOf(read.prompt) == lastPrompt;
+}
+
+void CachedSession::takePrompts(AgentEvent &read, const TranscriptRead &found)
+{
+    const bool isFirst = promptsReadTo < 0 || found.restarted;
+    promptsReadTo = found.position.offset;
+    QStringList typed = found.prompts;
+    const bool begins = read.event.type == EventType::TurnStart && !goesOn(read);
+    if (isFirst) { // what is there can be old, so what the hook says counts
+        promptAhead = begins && typed.isEmpty();
+        return;
+    }
+    if (promptAhead && !typed.isEmpty()) {
+        if (hashOf(typed.first()) == lastPrompt)
+            typed.removeFirst();
+        promptAhead = false;
+    }
+    if (typed.isEmpty()) {
+        promptAhead = promptAhead || begins;
+        return;
+    }
+    const QString &prompt = typed.last();
+    const bool runs = read.event.type != EventType::TurnStart;
+    AgentEvent begun = read;
+    begun.event.type = EventType::TurnStart;
+    begun.mayGoOnByItself = true;
+    setPrompt(begun, prompt);
+    // Known from now on either way: work that ends later wakes the agent with the same words.
+    lastPrompt = hashOf(prompt);
+    if (runs && begun.isForReport)
+        return;
+    turnLeftWork = false; // so it is no wake
+    read = begun;
+}
+
+bool CachedSession::isInOtherTurn(const AgentEvent &read) const
+{
+    return read.isForReport && !read.event.turnId.isEmpty() && read.event.turnId == turn &&
+           !isOfReport(read.event);
 }
 
 // What says whether the turn is still open, and where its transcript was when it last went on.
@@ -433,6 +479,8 @@ QJsonObject CachedSession::toJson() const
         json.insert("progress"_L1, progress->toJson());
     put(json, "report_asked"_L1, toText(reportAsked));
     put(json, "report_turn"_L1, reportTurn);
+    put(json, "report_turn_id"_L1, reportTurnId);
+    put(json, "turn"_L1, turn);
     put(json, "question"_L1, question);
     if (!options.isEmpty())
         json.insert("question_options"_L1, QJsonArray::fromStringList(options));
@@ -449,6 +497,9 @@ QJsonObject CachedSession::toJson() const
         json.insert("capabilities"_L1, capabilities->toJson());
     put(json, "failed_turn"_L1, failedTurn);
     put(json, "last_prompt"_L1, QString::fromLatin1(lastPrompt));
+    if (promptsReadTo >= 0)
+        json.insert("prompts_read_to"_L1, promptsReadTo);
+    put(json, "prompt_ahead"_L1, promptAhead);
     put(json, "turn_left_work"_L1, turnLeftWork);
     put(json, "turn_over"_L1, turnOver);
     if (openTurn) {
@@ -479,6 +530,8 @@ QJsonObject CachedSession::toJson() const
         json.insert("repositories"_L1, touched);
     json.insert("tokens"_L1, tokens.toJson());
     put(json, "model"_L1, model);
+    put(json, "title"_L1, title);
+    put(json, "title_changed"_L1, titleChanged);
     json.insert("window"_L1, window);
     return json;
 }
@@ -517,6 +570,8 @@ CachedSession CachedSession::fromJson(const QJsonObject &json)
     session.progress = Progress::fromJson(json.value("progress"_L1).toObject());
     session.reportAsked = reportFromText(json.value("report_asked"_L1).toString());
     session.reportTurn = json.value("report_turn"_L1).toBool();
+    session.reportTurnId = json.value("report_turn_id"_L1).toString();
+    session.turn = json.value("turn"_L1).toString();
     session.question = json.value("question"_L1).toString();
     session.options = json.value("question_options"_L1).toVariant().toStringList();
     session.questions = json.value("questions"_L1).toInt();
@@ -529,6 +584,8 @@ CachedSession CachedSession::fromJson(const QJsonObject &json)
         session.capabilities = Capabilities::fromJson(json.value("capabilities"_L1).toObject());
     session.failedTurn = json.value("failed_turn"_L1).toString();
     session.lastPrompt = json.value("last_prompt"_L1).toString().toLatin1();
+    session.promptsReadTo = json.value("prompts_read_to"_L1).toInteger(-1);
+    session.promptAhead = json.value("prompt_ahead"_L1).toBool();
     session.turnLeftWork = json.value("turn_left_work"_L1).toBool();
     session.turnOver = json.value("turn_over"_L1).toBool();
     if (const QJsonValue turn = json.value("open_turn"_L1); turn.isObject()) {
@@ -556,6 +613,8 @@ CachedSession CachedSession::fromJson(const QJsonObject &json)
     }
     session.tokens = SessionTokens::fromJson(json.value("tokens"_L1).toObject());
     session.model = json.value("model"_L1).toString();
+    session.title = json.value("title"_L1).toString();
+    session.titleChanged = json.value("title_changed"_L1).toBool();
     session.window = json.value("window"_L1).toInteger();
     return session;
 }

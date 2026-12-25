@@ -1,6 +1,6 @@
 #include "dialogs/CopyCategoriesDialog.h"
 
-#include "dialogs/ColourDot.h"
+#include "dialogs/ColorDot.h"
 #include "dialogs/DialogParts.h"
 
 #include <QComboBox>
@@ -61,7 +61,7 @@ CopyCategoriesDialog::CopyCategoriesDialog(PinnedClient *client, const AppPaths 
     auto *layout = new QVBoxLayout(this);
     layout->addWidget(dialogs::makeText(
         this, u"intro"_s,
-        tr("Copies the names and colours to \"%1\", once. The two stay apart after that.")
+        tr("Copies the names and colors to \"%1\", once. The two stay apart after that.")
             .arg(dialogs::shortName(this, name))));
     layout->addLayout(form);
     layout->addWidget(m_list, 1);
@@ -153,7 +153,7 @@ void CopyCategoriesDialog::showCategories(const QList<Category> &categories)
         const bool isHere = hasAlready(category);
         isAnyNew = isAnyNew || !isHere;
         auto *item = new QListWidgetItem(
-            icons::colourDot(QColor(category.colour)),
+            icons::colorDot(QColor(category.color)),
             isHere ? tr("%1 (already here)").arg(category.name) : category.name, m_list);
         if (isHere)
             item->setFlags(Qt::NoItemFlags);
@@ -176,7 +176,7 @@ void CopyCategoriesDialog::copyNext()
     }
     const Category next = m_left.takeFirst();
     connect(m_client->send("POST", "/categories",
-                           {{"name"_L1, next.name}, {"colour"_L1, next.colour}}, 10s),
+                           {{"name"_L1, next.name}, {"colour"_L1, next.color}}, 10s),
             &PinnedReply::finished, this, [this, next](const PinnedAnswer &answer) {
                 if (!isVisible())
                     return;

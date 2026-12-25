@@ -5,6 +5,7 @@
 #include "collector/HttpServer.h"
 #include "platform/core/SteadyClock.h"
 
+#include <QHash>
 #include <QJsonObject>
 #include <QObject>
 #include <QSet>
@@ -103,6 +104,7 @@ private:
         bool notices = true;
         bool categories = false;
         bool looks = false;
+        bool accounts = false;
         bool usage = false;
         bool activity = false;
         bool forges = false;
@@ -127,8 +129,8 @@ private:
         bool hearsNotices() const { return kind != Kind::Settings; }
         bool hasNews() const
         {
-            return reset || notices || categories || looks || usage || activity || forges ||
-                   settings || forgeAccess || successors || waiting || allHandled ||
+            return reset || notices || categories || looks || accounts || usage || activity ||
+                   forges || settings || forgeAccess || successors || waiting || allHandled ||
                    !sessions.isEmpty() || !handled.isEmpty();
         }
     };
@@ -142,6 +144,8 @@ private:
                 const QJsonObject &data = QJsonObject());
     void gather();
     void flush();
+    // Notes it when an account came, went or got another name since the last look.
+    void lookAtAccounts();
     void flushTo(Client &client, QHash<QString, QByteArray> &sessions);
     void look(); // at the clock
     void remove(const Client *client);
@@ -150,7 +154,9 @@ private:
     Board &m_board;
     const Timing m_timing;
     Clients m_clients;
-    QSet<qint64> m_followers; // by Access::machine, 0 for the owner
+    QSet<qint64> m_followers;           // by Access::machine, 0 for the owner
+    QHash<QString, QString> m_accounts; // the names by the IDs, as the clients know them
+    bool m_accountsMayDiffer = false;
     QTimer m_gather;
     QTimer m_look;
     bool m_ended = false;

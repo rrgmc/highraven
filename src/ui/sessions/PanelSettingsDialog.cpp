@@ -1,7 +1,7 @@
 #include "ui/sessions/PanelSettingsDialog.h"
 
 #include "dialogs/AppStyle.h"
-#include "dialogs/ColourChooser.h"
+#include "dialogs/ColorChooser.h"
 #include "dialogs/TabList.h"
 #include "ui/data/CollectorData.h"
 #include "ui/panels/PanelLookForm.h"
@@ -183,7 +183,7 @@ void PanelSettingsDialog::addPages()
     if (m_isList || !m_offered.isEmpty())
         addView();
     if (m_isList)
-        addColours();
+        addColors();
     if (!m_isList && m_filterSettings.count)
         addTime(*m_filterSettings.count);
 }
@@ -260,39 +260,39 @@ void PanelSettingsDialog::addView()
 }
 
 // The backgrounds of the rows, and where the details show.
-void PanelSettingsDialog::addColours()
+void PanelSettingsDialog::addColors()
 {
-    QVBoxLayout *column = addPage(u"coloursPage"_s, tr("Colours and details"));
+    QVBoxLayout *column = addPage(u"colorsPage"_s, tr("Colors and details"));
     QWidget *content = column->parentWidget();
     auto *form = new CardForm(content);
-    m_groupColouring = new QComboBox(content);
-    m_groupColouring->setObjectName(u"groupColouring"_s);
-    m_groupColouring->setAttribute(Qt::WA_LayoutUsesWidgetRect);
-    m_groupColouring->addItem(tr("No colour"), int(GroupColouring::None));
-    m_groupColouring->addItem(tr("The same colour for all"), int(GroupColouring::One));
-    m_groupColouring->addItem(tr("Another colour for each"), int(GroupColouring::Each));
-    m_groupColouring->setCurrentIndex(m_groupColouring->findData(int(m_settings.groupColouring)));
-    m_groupColouring->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
-    m_groupColouring->setToolTip(tr("A group can also have a colour of its own, from its menu. "
-                                    "That one goes before what is chosen here."));
-    m_groupColour = new ColourChooser(content);
-    m_groupColour->setObjectName(u"groupColour"_s);
-    m_groupColour->setColour(m_settings.groupColour);
-    auto *colouring = new QWidget(content);
-    auto *colouringColumn = new QVBoxLayout(colouring);
-    colouringColumn->setContentsMargins(0, 0, 0, 0);
-    colouringColumn->addWidget(m_groupColouring);
-    colouringColumn->addWidget(m_groupColour);
-    colouring->setFocusProxy(m_groupColouring);
-    const auto showColour = [this] {
-        const bool isOne = m_groupColouring->currentData().toInt() == int(GroupColouring::One);
-        if (isOne && m_groupColour->colour().isEmpty())
-            m_groupColour->setColour(QString::fromLatin1(kGroupPalette.front().colour));
-        m_groupColour->setVisible(isOne);
+    m_groupColoring = new QComboBox(content);
+    m_groupColoring->setObjectName(u"groupColoring"_s);
+    m_groupColoring->setAttribute(Qt::WA_LayoutUsesWidgetRect);
+    m_groupColoring->addItem(tr("No color"), int(GroupColoring::None));
+    m_groupColoring->addItem(tr("The same color for all"), int(GroupColoring::One));
+    m_groupColoring->addItem(tr("Another color for each"), int(GroupColoring::Each));
+    m_groupColoring->setCurrentIndex(m_groupColoring->findData(int(m_settings.groupColoring)));
+    m_groupColoring->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
+    m_groupColoring->setToolTip(tr("A group can also have a color of its own, from its menu. "
+                                   "That one goes before what is chosen here."));
+    m_groupColor = new ColorChooser(content);
+    m_groupColor->setObjectName(u"groupColor"_s);
+    m_groupColor->setColor(m_settings.groupColor);
+    auto *coloring = new QWidget(content);
+    auto *coloringColumn = new QVBoxLayout(coloring);
+    coloringColumn->setContentsMargins(0, 0, 0, 0);
+    coloringColumn->addWidget(m_groupColoring);
+    coloringColumn->addWidget(m_groupColor);
+    coloring->setFocusProxy(m_groupColoring);
+    const auto showColor = [this] {
+        const bool isOne = m_groupColoring->currentData().toInt() == int(GroupColoring::One);
+        if (isOne && m_groupColor->color().isEmpty())
+            m_groupColor->setColor(QString::fromLatin1(kGroupPalette.front().color));
+        m_groupColor->setVisible(isOne);
     };
-    showColour();
-    connect(m_groupColouring, &QComboBox::currentIndexChanged, this, showColour);
-    form->addRow(tr("Rows of groups"), colouring);
+    showColor();
+    connect(m_groupColoring, &QComboBox::currentIndexChanged, this, showColor);
+    form->addRow(tr("Rows of groups"), coloring);
     m_detailsBeside = addSwitch(form, tr("One click shows the details beside the list"),
                                 u"detailsBeside"_s, m_settings.detailsBeside);
     m_detailsBeside->setToolTip(tr("They open at the right, inside of this panel. A double "
@@ -493,10 +493,9 @@ SessionListSettings PanelSettingsDialog::settings() const
         settings.archived = m_stateFilter->archived() != ValueChip::Choice::Not;
         settings.onlyArchived = m_stateFilter->archived() == ValueChip::Choice::Only;
         settings.detailsBeside = m_detailsBeside->isChecked();
-        settings.groupColouring = GroupColouring(m_groupColouring->currentData().toInt());
-        settings.groupColour = settings.groupColouring == GroupColouring::One
-                                   ? m_groupColour->colour()
-                                   : m_settings.groupColour;
+        settings.groupColoring = GroupColoring(m_groupColoring->currentData().toInt());
+        settings.groupColor = settings.groupColoring == GroupColoring::One ? m_groupColor->color()
+                                                                           : m_settings.groupColor;
     }
     return settings;
 }

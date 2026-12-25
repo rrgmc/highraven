@@ -1,6 +1,6 @@
 # Installing High Raven
 
-The installers for Windows and macOS and the archives for Linux are the files of a [release](https://github.com/rrgmc/highraven/releases). The installer for macOS is signed and notarised, the one for Windows is not signed yet. For Linux there are [two archives](#linux-and-wsl), and the collector also comes as a [container](#the-collector-in-a-container). For a phone or tablet there is an [app for Android](#android) and [one for iPhone and iPad](#iphone-and-ipad), which you sign yourself.
+The installers for Windows and macOS and the archives for Linux are the files of a [release](https://github.com/rrgmc/highraven/releases). The installer for macOS is signed and notarized, the one for Windows is not signed yet. For Linux there are [two archives](#linux-and-wsl), and the collector also comes as a [container](#the-collector-in-a-container). For a phone or tablet there is an [app for Android](#android) and [one for iPhone and iPad](#iphone-and-ipad), which you sign yourself.
 
 ## Windows
 
@@ -310,11 +310,13 @@ The collector hears of the sessions once its hooks are in the agent's settings. 
 
 1. Choose **Settings…** in the menu of the collector's icon, and then **Coding Agents**. The window also opens by itself when the collector starts for the first time, and when the hooks have to be put right, as after moving the apps.
 2. Pick a config folder.
-3. Press **Install Hooks**. With **Add the commands /highraven-summary and /highraven-progress** ticked, a session can also send its status, or how far it is, when you type one of them.
+3. Press **Install Hooks**. With **Add the commands /highraven-summary, /highraven-progress and /highraven-open** ticked, a session can also send its status, or how far it is, or show itself in High Raven, when you type one of them.
 
 Sessions that already run take the hooks at their next start.
 
-Both commands can go on by themselves, in the session where you type them and while it is open:
+`/highraven-open` opens the High Raven window on the computer where the session runs, with that session selected. The agent runs a command for it, so it can ask you to allow that.
+
+In Claude Code, the other two can go on by themselves, in the session where you type them and while it is open:
 
 - `/highraven-progress every 10 minutes` sends the progress now and then every 10 minutes. Each one is a short turn of that session, so it uses a little of your plan.
 - Both end by themselves when the work is done, after a last report. Type the command again for new work. With `forever` after the interval, as in `/highraven-progress every 10 minutes forever`, it goes on until you stop it. With a duration, as in `every 10 minutes for 2 hours`, it ends after that time, or before it when the work is done.
@@ -322,11 +324,17 @@ Both commands can go on by themselves, in the session where you type them and wh
 - The progress is what the session has at hand: a percentage, a count such as 13 of 20, a rough time left, the goal, the next step and a checklist, or only some of these.
 - After an update that changes these commands, High Raven says that the hooks are out of date. Press **Update Hooks**, or run `highraven-collector skill --dir <config folder>`.
 
+In Antigravity, those two send one report when you type them, and intervals do not work.
+
+In Codex, type `$highraven-summary`, `$highraven-progress` or `$highraven-open`: its terminal refuses them with a `/`. The first two send one report, and intervals do not work. Type it when Codex is done with its turn, or press Tab in the terminal to have it wait for that. Typed into a running turn, it sends nothing.
+
+If the hooks of Antigravity or Codex were there before the commands, tick the box and press **Update Hooks**.
+
 With more than one account, give each a name in a dashboard: **Name Accounts…** in the menu of its collector. The window lists an account once it has had a session, with the computers and folders where it is signed in. The same Claude account is one entry, whatever its folder is called on each computer, and every dashboard of that collector shows the names.
 
 If a program on your computer keeps several accounts of Claude's desktop app, **Open in Claude** can go through it. Open **Settings…** in the dashboard, then **App Links**, choose an account, and type what to open, with `{link}` where the link goes. For [AI Account Switch](https://github.com/rrgmc/ai-account-switch), an account with the ID `work` has `ai-account-switch://open/work/{link}`. This is set on each computer, on Windows and macOS. The menu of a session then has both: **Open in Claude with the Custom Link** and **Open in Claude**, which opens the app itself. A middle click on a session takes the custom link, unless you turn that off on the same page.
 
-On a computer without a display, or in a script, the commands do the same. `skill` in place of `install` adds the two commands for sessions.
+On a computer without a display, or in a script, the commands do the same. `skill` in place of `install` adds the commands for sessions.
 
 ```powershell
 & "$env:LOCALAPPDATA\Programs\HighRaven\highraven-collector.exe" install --dir "$HOME\.claude"
@@ -360,7 +368,7 @@ A laptop that leaves the network of the collector can have a collector of its ow
 
 1. On the laptop, choose **Connect to a Collector…**, tick **Work without it too**, and pick the primary. A laptop that is paired already chooses **Secondary** on the page **Role** of the collector's settings instead, picks the primary under **Copies from:**, and presses **OK**: the window waits for the yes.
 2. On the primary's computer, tick **Let "Laptop" work as a secondary** beside **Allow** while pairing, or later choose the laptop in **Paired Machines…** and **Allow as Secondary…**. Without a desktop, `highraven-collector machines allow-secondary <number or name>`.
-3. The laptop's collector starts as a secondary. Its page **Role** says when it last copied, and the copied pages are grey: change them on the primary.
+3. The laptop's collector starts as a secondary. Its page **Role** says when it last copied, and the copied pages are gray: change them on the primary.
 
 - **Going over** to the laptop's collector needs a yes, and coming back happens by itself, as for [any other collector](design.md#the-main-collector).
 - **Its pull requests and checks** are asked of GitHub and GitLab only while High Raven shows that collector, so the tokens are not used twice at home.

@@ -118,7 +118,7 @@ SessionListPanel::SessionListPanel(const PanelServices &services, QWidget *paren
     connect(m_model, &SessionListModel::lookChanged, m_view, &RowListView::placeAgain);
     connect(&services.data, &CollectorData::looksChanged, this, repaint);
     connect(&services.data, &CollectorData::attentionChanged, this, repaint);
-    connect(&services.data, &CollectorData::groupColoursChanged, this, repaint);
+    connect(&services.data, &CollectorData::groupColorsChanged, this, repaint);
     connect(&services.data, &CollectorData::noticesChanged, this, repaint);
     // One row can make the columns of all wider.
     connect(m_model, &RowModel::updated, this, repaint);
@@ -127,7 +127,7 @@ SessionListPanel::SessionListPanel(const PanelServices &services, QWidget *paren
 void SessionListPanel::setSettings(const QJsonObject &settings)
 {
     m_model->setSettings(SessionListSettings::fromJson(settings));
-    m_view->viewport()->update(); // the colours are in no row
+    m_view->viewport()->update(); // the colors are in no row
     if (!m_model->settings().detailsBeside)
         m_side->close();
     placeSide();
@@ -352,7 +352,7 @@ void SessionListPanel::fillMenu(QMenu *menu, const QModelIndex &index)
             (row->level == GroupLevel::Project || row->level == GroupLevel::Machine ||
              row->level == GroupLevel::Account || row->level == GroupLevel::Agent))
             SessionCommands::addLooks(menu, collector(), {{row->level, row->value}});
-        SessionCommands::addGroupColour(menu, collector(), row->level, row->value);
+        SessionCommands::addGroupColor(menu, collector(), row->level, row->value);
         menu->addSeparator();
     } else if (row) {
         const QList<SessionPointer> sessions = selected();

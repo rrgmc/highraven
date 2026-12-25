@@ -6,12 +6,14 @@
 #include "watcher/CodexTranscript.h"
 #include "watcher/CodexUsage.h"
 #include "watcher/HandOver.h"
+#include "watcher/Skill.h"
 #include "watcher/Text.h"
 
 #include <QCryptographicHash>
 #include <QDir>
 #include <QFileInfo>
 #include <QJsonArray>
+#include <QRegularExpression>
 
 #include <algorithm>
 
@@ -45,6 +47,20 @@ constexpr HookName kHooks[] = {
 
 // How the answer to a question of kCodexAsks begins, which comes as a prompt.
 constexpr QLatin1StringView kAnswer = "<send_user_message_question_reply>"_L1;
+
+// One of our skills at the start of a prompt: "$highraven-summary", or as a link to its file, a
+// form that the desktop app knows. "/highraven-summary" too: `codex exec` sends that as any other
+// text, and the model then looks for the skill itself.
+OurSkill codexSkillIn(const QString &prompt)
+{
+    static const QRegularExpression typed(
+        uR"(\A\s*(?:\[\$([^\s\]]+)\]\([^\n]*?SKILL\.md>?\)|[$/](\S+))(?=\s|\z))"_s);
+    const auto match = typed.match(prompt);
+    if (!match.hasMatch())
+        return {};
+    return ourSkill(match.hasCaptured(1) ? match.capturedView(1) : match.capturedView(2),
+                    QStringView(prompt).sliced(match.capturedEnd()));
+}
 
 QString cleanPath(const QJsonValue &path)
 {
@@ -150,6 +166,8 @@ public:
     {
         return codexTrust(hooks, QProcessEnvironment::systemEnvironment());
     }
+    bool takesSkill() const override { return true; }
+    QChar skillSign() const override { return u'$'; }
     bool saysUsage() const override { return true; }
     std::optional<ChildCommand> usageCommand(const UsageCall &call, QString *error) const override
     {
@@ -244,6 +262,12 @@ std::optional<AgentEvent> readCodexEvent(const HandOver &handOver)
             read.question = QString();
             break;
         }
+        if (const OurSkill skill = codexSkillIn(read.prompt); skill.isOurs) {
+            read.report = skill.report;
+            read.isForReport = true;
+            event.forReport = true;
+            break;
+        }
         event.title = promptTitle(read.prompt);
         event.titleSource = TitleSource::Prompt;
         break;
@@ -282,7 +306,7 @@ std::optional<AgentEvent> readCodexEvent(const HandOver &handOver)
     case EventType::TurnEnd:
         if (!ofSession)
             return std::nullopt; // a subagent has an end of its own
-        event.stopReason = hook == "Interrupt"_L1 ? kStopCancelled : u"end_turn"_s;
+        event.stopReason = hook == "Interrupt"_L1 ? kStopCanceled : u"end_turn"_s;
         read.reply = input.value("last_assistant_message"_L1).toString();
         break;
     case EventType::TurnError:

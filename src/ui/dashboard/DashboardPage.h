@@ -1,5 +1,6 @@
 #pragma once
 
+#include <QColor>
 #include <QPointer>
 #include <QString>
 #include <QWidget>
@@ -53,18 +54,25 @@ public:
 
     // Shows a cell over the whole dashboard, or puts it back. With null, the focused cell, or the
     // only one.
-    void toggleMaximised(QWidget *cell = nullptr);
-    bool isMaximised(const QWidget *cell = nullptr) const;
-    bool canMaximise() const;
+    void toggleMaximized(QWidget *cell = nullptr);
+    bool isCellMaximized(const QWidget *cell = nullptr) const;
+    bool canMaximize() const;
+
+    // Of the gaps between the panels and around them. None is that of the system. Again after a
+    // change of the app's palette.
+    void setFrameColor(const QColor &color);
 
 signals:
-    void maximisedChanged();
+    void maximizedChanged();
+
+protected:
+    void paintEvent(QPaintEvent *event) override;
 
 private:
     void focusMovedTo(QWidget *widget);
     void showFocus();
     void restore();
-    QWidget *cellToMaximise() const;
+    QWidget *cellToMaximize() const;
     CellFrame *cellWith(const QString &session) const;
 
     DashboardServices m_services;
@@ -72,7 +80,8 @@ private:
     std::unique_ptr<PanelCellFactory> m_factory;
     LayoutView *m_view = nullptr;
     QPointer<QWidget> m_focused;
-    QPointer<QWidget> m_maximised;
+    QPointer<QWidget> m_maximized;
+    QColor m_frameColor;
 };
 
 } // namespace highraven

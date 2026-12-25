@@ -1,0 +1,1 @@
+- linux: the function `add_licenses` in `packaging/linux/package.sh` was never run. Look at the Linux archive build.

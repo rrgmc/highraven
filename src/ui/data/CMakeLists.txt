@@ -1,12 +1,13 @@
 # What the panels show, without a widget: the connection to the collector, the one copy of its
 # sessions, and the models made from it.
 highraven_add_library(highraven_ui_data
+    ActivityLoader.cpp ActivityLoader.h
     ActivityModel.cpp ActivityModel.h
     CollectorChoice.h
     CollectorClient.cpp CollectorClient.h
     CollectorData.cpp CollectorData.h
     ForgeDesk.cpp ForgeDesk.h
-    GroupColours.cpp GroupColours.h
+    GroupColors.cpp GroupColors.h
     HoursModel.cpp HoursModel.h
     LinkTemplates.cpp LinkTemplates.h
     NoticeMarks.cpp NoticeMarks.h
@@ -19,8 +20,10 @@ highraven_add_library(highraven_ui_data
     SessionListModel.cpp SessionListModel.h
     SessionLook.cpp SessionLook.h
     SessionSearch.cpp SessionSearch.h
+    SessionTurns.cpp SessionTurns.h
     SymbolLook.h
     Texts.cpp Texts.h
+    TimelineModel.cpp TimelineModel.h
     UsageModel.cpp UsageModel.h)
 target_link_libraries(highraven_ui_data PUBLIC
     highraven_forge highraven_paired highraven_platform_core highraven_protocol highraven_secure

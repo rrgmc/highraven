@@ -19,7 +19,7 @@ namespace highraven::iconlibrary
 struct Icon {
     QString id; // "lucide:laptop", "brand:claude"
     QString title;
-    QColor colour; // a logo's; none for a line icon
+    QColor color; // a logo's; none for a line icon
     QString keywords;
     bool isEvenOdd = false; // how `fill` is filled
     // Path data in a box of 24 by 24.

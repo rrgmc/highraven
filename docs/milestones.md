@@ -56,7 +56,7 @@ Done when each check has its answer written down, in [claude-code.md](claude-cod
 
 ## M1 Skeleton
 
-- The repository: CMake with presets, the Qt setup scripts, the `LICENSE` (the GPLv3 then, [now MIT](design.md#the-license)), formatting, and the commands in `CLAUDE.md`.
+- The repository: CMake with presets, the Qt setup scripts, the `LICENSE` (the GPLv3 then, [now MIT](design.md#the-license)), formatting, and the commands in `AGENTS.md`.
 - The libraries, split so that headless code never sees the GUI: the protocol, the watcher, the collector, the UI, and the platform code behind its own headers.
 - All six executables, each starting and printing its version, with the `--data <folder>` test mode.
 - Qt pinned at 6.10.3, as in the other apps.
@@ -184,7 +184,7 @@ Done when a laptop with its own collector is taken off the network, keeps a live
 **As built** (checked on Windows 11, on macOS 27.3 and in a Debian 13 container):
 
 - A new panel kind is a `PanelType` and a `PanelWidget` (`src/ui/panels/PanelType.h` describes both), added to the `PanelRegistry` in `apps/highraven/main.cpp`. The Sessions, Activity and Hours panels are placeholders under the IDs they will have, so M6 replaces them without touching a dashboard's file.
-- Dashboards are changed only through `DashboardStore`, which saves them and keeps the undo steps; the windows follow its signals. A panel's widget lives as long as it is shown: a filter, an edit of the layout, maximising and detaching never make it again.
+- Dashboards are changed only through `DashboardStore`, which saves them and keeps the undo steps; the windows follow its signals. A panel's widget lives as long as it is shown: a filter, an edit of the layout, maximizing and detaching never make it again.
 - [The channel to the running UI](design.md#one-ui) is in `src/platform/channel`, with no Gui, so the watcher can use it for a clicked notification (M7).
 - Closing the main window ends the program, with its detached windows, which come back at the next start.
 - The target `highraven_pictures` draws the windows to files, in both themes, without showing them: `cmake --build --preset <preset> --target highraven_pictures`, then run it with a folder.
@@ -205,7 +205,7 @@ Done when a laptop with its own collector is taken off the network, keeps a live
 - `{"do":"openSession","id":"…"}` opens the details window, for the notifications of M7.
 - With 600 sessions in ten panels on the Windows PC, a change of one session costs each panel about 1 ms, and 5 to 6 ms to paint it. Filling all ten takes 55 to 80 ms (`tst_manysessions` prints them).
 - `highraven_seed <folder>` fills the collector of a scratch data folder with invented sessions in every state. `highraven_pictures` draws the panels, the forms and the details window with the same ones.
-- macOS has a Window menu in every window (Minimise, Zoom, Bring All to Front), which the others do not.
+- macOS has a Window menu in every window (Minimize, Zoom, Bring All to Front), which the others do not.
 - On macOS the programs themselves were tried with a scratch folder: the panels fill, a collector that ends or is killed is shown at once and found again, and `openSession` brings the details window to the front, also with every window in the Dock and another app in front.
 - Dragging a session was tested with made-up drag events, not with a mouse.
 
@@ -237,7 +237,7 @@ Done when a question left unanswered for a minute shows one notification on the 
 1. Start `highraven-collector run` in a terminal and `highraven-collector-tray` after it. The terminal one ends, and one icon shows. Choose **Primary** on the page **Role** of its settings, if it is not: the app starts the collector (since [M14](#m14-one-app), which took the collector's own icon away). On macOS the app is a bundle, started with `open <folder>/highraven-collector-tray.app`.
 2. Look at the icon in a light and a dark taskbar or menu bar, and open its menu. Choose **Off** on the page **Role**: the icon gets a dot within some seconds, and its menu says why. Then **Primary** again.
 3. Start High Raven, on macOS allow its notifications, and close its window: its icon stays. With the hooks installed, let a session ask something and leave it for a minute. One notification shows, named "High Raven".
-4. Click it with the window closed, then one with the window open, one with it minimised, and one with it on another virtual desktop or Space. The session's window comes to the front where you are.
+4. Click it with the window closed, then one with the window open, one with it minimized, and one with it on another virtual desktop or Space. The session's window comes to the front where you are.
 5. Let three wait, and click the middle one: it opens its own session.
 6. Answer a question within 5 seconds: nothing shows.
 7. Turn the app's notifications off in the system's settings: the menu of High Raven's icon says so. Quit High Raven, and let a session ask: nothing shows. Click an old notification: it starts High Raven at that session.
@@ -282,11 +282,11 @@ To try it with real tokens:
   - In a folder whose name has no version, since the hooks hold its path.
   - Built on an older distribution than the Debian 13 of `task linux`: a program may not start where glibc is older than where it was built.
   - Its install steps say to set `machine` in WSL, which has the host name of its Windows.
-- The macOS apps signed with a Developer ID and notarised.
+- The macOS apps signed with a Developer ID and notarized.
 - Upgrading in place while the apps run.
 - Install steps for each system, and the [trademark search](design.md#the-name) before the first release.
 
-**Built so far:** the Windows setup, the macOS installer, the [archives for Linux](install.md#linux-and-wsl) (the desktop apps, the headless collector and the headless watcher), the [collector's container](install.md#the-collector-in-a-container), the [install steps](install.md), upgrading in place, and a [workflow](../.github/workflows/release.yml) that makes a GitHub release of them from a version tag, with the macOS installer signed and notarised, and then publishes the container. The Windows setup is not signed. The first full release, 0.3.0, was made with it on 2026-12-19, with every job passing. The archives for Linux have not been tried in WSL, on a real desktop or with systemd. The [Windows service](collector.md#the-windows-service) works on Windows 11: `packaging/windows/check-service.ps1` passed there as administrator (December 2026). A computer with it still has to be shut down and started with nobody signed in. The [name](design.md#the-name) stays.
+**Built so far:** the Windows setup, the macOS installer, the [archives for Linux](install.md#linux-and-wsl) (the desktop apps, the headless collector and the headless watcher), the [collector's container](install.md#the-collector-in-a-container), the [install steps](install.md), upgrading in place, and a [workflow](../.github/workflows/release.yml) that makes a GitHub release of them from a version tag, with the macOS installer signed and notarized, and then publishes the container. The Windows setup is not signed. The first full release, 0.3.0, was made with it on 2026-12-19, with every job passing. The archives for Linux have not been tried in WSL, on a real desktop or with systemd. The [Windows service](collector.md#the-windows-service) works on Windows 11: `packaging/windows/check-service.ps1` passed there as administrator (December 2026). A computer with it still has to be shut down and started with nobody signed in. The [name](design.md#the-name) stays.
 
 ## M10 Other agents
 
@@ -294,9 +294,9 @@ The adapters and their own steps are in [other-agents.md](other-agents.md#steps)
 
 ## M11 Custom notifications
 
-Looks and behaviour of my own, beyond what M7 shows, on code made to be customized. A proposal, to design when its turn comes:
+Looks and behavior of my own, beyond what M7 shows, on code made to be customized. A proposal, to design when its turn comes:
 
-- **Styles** turn a notice into what to show: lines, icon, colour, image, sound, buttons, how long it stays, what it replaces. Rules on the notice's fields (kind, project, category, machine) choose one. Both are settings, not code, with an editor in the UI.
+- **Styles** turn a notice into what to show: lines, icon, color, image, sound, buttons, how long it stays, what it replaces. Rules on the notice's fields (kind, project, category, machine) choose one. Both are settings, not code, with an editor in the UI.
 - **Presenters** show it, one per system behind M7's interface, and leave out what that system cannot do. Windows of our own, drawn with Qt, can be one more.
 - **Buttons** name an action from one list (open the session, snooze, mute the session). A snooze would be an end time for [setting a session aside](collector.md#set-aside), which has none now.
 - A notice is replaced when its session moves on. That it goes when the question is answered is [built](design.md#notifications).
@@ -346,7 +346,7 @@ Each is a pull request into `next`, and the apps work after each.
 
 1. [x] **The reading:** `src/protocol/Usage`, with the rules for what is shown. Its cases are in the C++ test, since the phone apps have to run every file of `tests/cases`. Tests: a round trip, wrong and unknown fields, a limit whose time has passed, a reading that is old, one without a percentage, and each trouble.
 2. [x] **The collector:** the table, `POST` and `GET /usage`, and `usage` on the stream. Tests: a database of before is upgraded, each token gets what it may, the newest reading of two machines counts, a trouble does not hide a fresh reading of another machine, a clock that is ahead, a removed machine, and the limits on sizes.
-3. [x] **The watcher:** the call and the reader of each agent, the timer, the sender, the setting with its place in the window, and `status`. Tests with invented answers: both wordings of Claude's time, no year around New Year, minutes, a zone, a line that is not known, no plan, an answer that is another command's, and that nothing after the limits is sent or logged. With a stand-in for the programs and [time that the test moves](../CLAUDE.md): only accounts in use are asked, one call at a time, one that hangs is ended, the pause after a failure doubles, an account that changed gets no reading of the one before, and an older collector's 404. A day by hand is still left.
+3. [x] **The watcher:** the call and the reader of each agent, the timer, the sender, the setting with its place in the window, and `status`. Tests with invented answers: both wordings of Claude's time, no year around New Year, minutes, a zone, a line that is not known, no plan, an answer that is another command's, and that nothing after the limits is sent or logged. With a stand-in for the programs and [time that the test moves](../AGENTS.md): only accounts in use are asked, one call at a time, one that hangs is ended, the pause after a failure doubles, an account that changed gets no reading of the one before, and an older collector's 404. A day by hand is still left.
 4. [x] **The panel,** with its settings, its samples for `highraven_pictures`, and the changelog. Tests: wide and narrow, light and dark, an old reading, one whose time has passed while the panel is open, each trouble, an older collector, and the filters.
 5. [x] **The documents** say what there is, without "planned", and `untested.d/` what Windows and Linux should look at.
 
@@ -415,7 +415,7 @@ The [switch](one-app.md#a-secondary-for-other-computers) that lets other compute
 
 Done when a second computer is paired with a secondary only, shows its sessions there with the primary's categories, cannot change them, and goes on after the switch was off for a while, with its events caught up.
 
-**Built:** all five steps (December 2026), as [one-app.md](one-app.md#a-secondary-for-other-computers) describes them: [the switch](protocol.md#its-own-settings) `other_computers`, with `secondary_of` in discovery, pairing only while it is on, and 503 `others_off` for other computers' tokens while it is off, with the list kept; a secondary named "Laptop, secondary of Home" in the list of collectors, with **Work without it too** greyed for it, and the dialog that says so after pairing at a typed address; settings that the others cannot change, and a poller that works while any computer follows; the limits, among them migration 9, which keeps whether a session had an event with another computer's token, so that a secondary never sends or takes the marks of those whatever their name; and the steps for [a second home](install.md#a-second-home). The tests: `tst_api` (what another computer's UI, the computer's own UI and the owner may change, and no secondary of a secondary), `tst_collector` (the switch on, off and on again with the same list and tokens, on a second loopback address, and the poller with two followers), `tst_discoveryrules`, `tst_collectordialogs`, `tst_programtrays`, `tst_secondarylimits` with three collectors as the real programs, and `tst_othersoff`, the "done when" end to end: a computer paired with a secondary alone, with its watcher as the real program, fed from the hook, sees its sessions there with the primary's categories and cannot change them; the switch off through `/settings/own` and a restart, the watcher is answered 503 `others_off` and keeps its events; on again, they arrive once and in order, with the same tokens, and none of it reaches the primary. Left:
+**Built:** all five steps (December 2026), as [one-app.md](one-app.md#a-secondary-for-other-computers) describes them: [the switch](protocol.md#its-own-settings) `other_computers`, with `secondary_of` in discovery, pairing only while it is on, and 503 `others_off` for other computers' tokens while it is off, with the list kept; a secondary named "Laptop, secondary of Home" in the list of collectors, with **Work without it too** grayed for it, and the dialog that says so after pairing at a typed address; settings that the others cannot change, and a poller that works while any computer follows; the limits, among them migration 9, which keeps whether a session had an event with another computer's token, so that a secondary never sends or takes the marks of those whatever their name; and the steps for [a second home](install.md#a-second-home). The tests: `tst_api` (what another computer's UI, the computer's own UI and the owner may change, and no secondary of a secondary), `tst_collector` (the switch on, off and on again with the same list and tokens, on a second loopback address, and the poller with two followers), `tst_discoveryrules`, `tst_collectordialogs`, `tst_programtrays`, `tst_secondarylimits` with three collectors as the real programs, and `tst_othersoff`, the "done when" end to end: a computer paired with a secondary alone, with its watcher as the real program, fed from the hook, sees its sessions there with the primary's categories and cannot change them; the switch off through `/settings/own` and a restart, the watcher is answered 503 `others_off` and keeps its events; on again, they arrive once and in order, with the same tokens, and none of it reaches the primary. Left:
 
 - Done when, on real machines: a second computer paired with a secondary only, through the switch off for a while and on again.
 - On real machines: the firewall's and the local network's question for a secondary that turns the switch on.
@@ -454,7 +454,7 @@ An agent can stop keeping its [list of tasks](protocol.md#fields-by-type), most 
 1. **The documents:** the fields and the rule in [protocol.md](protocol.md#how-old-a-list-of-tasks-is), and what the session's line and the details window show in [design.md](design.md#a-sessions-line).
 2. **The collector:** `tasks_at` and `compacted_at` in a session, from the events that it has already. They are kept in the session's base, so nothing new is stored, and no migration is needed. The watcher sends nothing new.
 3. **The rule** in `src/protocol`, which every app uses: `Session::tasksMayBeOutOfDate()`.
-4. **The UI:** in the session's line the age in the tooltip, and the count and the step greyed with "out of date?" when the list may be out of date; the same in the tooltip of the "2/4" beside the title; in the details window "Updated 3 h ago" under the list, and the list greyed with the reason.
+4. **The UI:** in the session's line the age in the tooltip, and the count and the step grayed with "out of date?" when the list may be out of date; the same in the tooltip of the "2/4" beside the title; in the details window "Updated 3 h ago" under the list, and the list grayed with the reason.
 5. **The tests:** the timeline (a compaction of the agent and of a subagent, a list after it, a base kept across a restart), the API's answer, the rule, the session's line and the details window offscreen, and `highraven_pictures` with a list that is fresh, old and out of date, in both themes.
 
 Done when a session whose context was compacted while a step was in progress shows its list as possibly out of date, in the panel and in the details window, with how old it is; when it is shown as before once the agent changes the list again; and when a collector that is started again says the same.
@@ -485,7 +485,7 @@ Every session reads as one or the other: in the list, the panels, the counts of 
 | | a draft, or an open one with no check that passed (`your_turn`): it says how the pull request stands, and nothing has to be done now. It counted until December 2026 |
 | | a pull request that is blocked (`pr_blocked`) or ready to merge (`ready_to_merge`), and work left on a branch without one (`not_landed`): they ask for no decision, and can wait for as long as I like. They counted until December 2026. The lists have them under their status |
 
-**Only what waits for a decision of mine depends on me.** The status still says how a pull request or a branch stands, and its notices, colours, filters and groups are not changed by this. The rest of M19 and M20 was written while such a trouble still counted.
+**Only what waits for a decision of mine depends on me.** The status still says how a pull request or a branch stands, and its notices, colors, filters and groups are not changed by this. The rest of M19 and M20 was written while such a trouble still counted.
 
 ### Idle
 
@@ -530,7 +530,7 @@ Done when a session whose turn finished reads "Idle" with a tooltip that says si
 **Built** (December 2026, Windows 11): all four steps.
 
 - **The status:** a finished turn is `idle`, or `ended`; `your_turn` is said only of a pull request. `dependsOnMe()` in `src/protocol/SessionStatus` holds the table, and the collector's status gives `depend_on_you` in place of `waiting`, which the tray's line shows as "1 session depends on you" or "2 sessions depend on you", only while there is one.
-- **The words:** the state `ready` reads "Idle", in a neutral colour, the filter has no "Ready", and the state's groups take both as one; a filter saved with `ready` still lets in a finished turn. The tooltip leaves out "(worked …)" when the session never worked.
+- **The words:** the state `ready` reads "Idle", in a neutral color, the filter has no "Ready", and the state's groups take both as one; a filter saved with `ready` still lets in a finished turn. The tooltip leaves out "(worked …)" when the session never worked.
 - **The time:** a wait is a run of waiting stretches one after the other, and counts from its start, also across the hours; a wait limit of 0 is no limit. Without `count` the collector answers as before M19 (`least` 0, and the summaries listed), so an older UI sees what it saw.
 - **The card Time:** "Count", "Longest wait" (only with waiting), the switch of the background, "An hour lists" and "Least time". A panel saved before M19 has no `count`, takes the default, and stays as saved until one of these changes. The tooltip of a session's time leaves out a time that is not there.
 - `tst_sessionstatus`, `tst_sessiontimeline`, `tst_board` (`countsWhatAnHoursPanelAsks`), `tst_api` (`countsHours`), `tst_session`, `tst_sessionlist`, `tst_collectordata`, `tst_tray`, `tst_programtrays` (`countsWhatDependsOnMe`, through the real collector), `tst_panels` (`hoursCountAsTheySay`: each setting, and two panels of the same day) and `tst_panelsettings` (`hoursSavedBeforeM19`, `timeCard`). `highraven_pictures` has `hours-two`, `filter-form-hours` and `tooltips-idle-and-hours`, and the "Idle" badges in `sessions`. Not seen yet with real sessions.
@@ -576,7 +576,7 @@ A session is **at work** while its state is `working`, or `background` with a su
 
 **The look:**
 
-- **The second badge** follows the status's badge, with the same words ("PR blocked", "Ready to merge", "Your turn", "Not landed"): smaller, with an outline in their colour and no fill. Its outline is whole, as a broken one is "May need you". In a narrow panel it is a ring in its colour beside the state's dot.
+- **The second badge** follows the status's badge, with the same words ("PR blocked", "Ready to merge", "Your turn", "Not landed"): smaller, with an outline in their color and no fill. Its outline is whole, as a broken one is "May need you". In a narrow panel it is a ring in its color beside the state's dot.
 - **Its tooltip** says what it is and why it waits: "#123 has a conflict. The session is still at work and may fix it. If it is still there a minute after the session stops, it becomes the session's status."
 - **Once it is the status,** the tooltip says since when: "#123 has a conflict. The session stopped 3 min ago and left it."
 - **The red edge** of a blocked pull request is drawn only when it is the status. The "checks failing" badge is left out while the second badge says the same.
@@ -677,7 +677,7 @@ ClaudeSessionMonitor shows how little can be enough: a dot and the title, the st
 | Checks | always, unless all passed, or hidden | always |
 | Rows | the space between them, stripes, and the highlight of the last active session | tight, no stripes, highlight |
 
-- **Always there:** the title, a question that waits for me, why a session failed, the badges such as "possibly stuck", and the coloured edge of a row. No layout can hide what needs me. The state must not be told by its colour alone, so a symbol keeps its shape and its tooltip.
+- **Always there:** the title, a question that waits for me, why a session failed, the badges such as "possibly stuck", and the colored edge of a row. No layout can hide what needs me. The state must not be told by its color alone, so a symbol keeps its shape and its tooltip.
 - **With a limit on the branches,** those with a problem come first, then the order of today. The last line ends with "+5 more", which has their names in its tooltip, and says so when one of them has a problem.
 - **A problem** of a pull request is a conflict, a request for changes, or a failed check.
 - **"Only when the sessions differ"** looks at all sessions of the list, also those in collapsed groups, so that a pill does not come and go with a click. A field that the list is grouped by stays hidden, as today.
@@ -689,7 +689,7 @@ ClaudeSessionMonitor shows how little can be enough: a dot and the title, the st
 
 - **Built-in layouts** cannot be changed or deleted, only duplicated: **Full**, which looks as the list does before this milestone, **Compact**, **Calm** and **Pull requests**. What the last three choose was decided on pictures, in step 2: [the built-in layouts](design.md#the-built-in-layouts).
 - **One layout is the default.** New lists follow it, and so does a list whose layout is gone. At first it is **Full**.
-- **A list keeps** its filter, groups, order, group colours, archived sessions, and the details beside the list. In its settings, one choice **Layout** with a button **Edit…** takes the place of the switches. Its menu has the layouts too, to change them without a dialog.
+- **A list keeps** its filter, groups, order, group colors, archived sessions, and the details beside the list. In its settings, one choice **Layout** with a button **Edit…** takes the place of the switches. Its menu has the layouts too, to change them without a dialog.
 - **Fold Branches** stays, on top of every layout.
 - **The window Session Layouts…** has the list of layouts, a preview, and the choices of the one that is selected. It can add, duplicate, rename and delete, and set the default. It says how many panels use a layout, as a change shows in all of them. **Cancel** drops every change.
 - **The preview** is drawn by the code of the real list, wide or narrow, and follows each choice at once. Its sessions are invented, so that every part shows: one that asks something, one at work with a list of tasks, one with many branches and a conflict, and one that failed.
@@ -705,7 +705,7 @@ ClaudeSessionMonitor shows how little can be enough: a dot and the title, the st
 ### How it is built
 
 - **One list of lines for a row.** `SessionDelegate` works out the height and the drawing of a row apart from each other. With more choices the two could disagree, so both have to come from one list of the lines that the row has. This comes before any new choice, and changes no picture.
-- **The preview needs no collector.** `rowsOf()` already makes rows from any sessions. The delegate takes little from `CollectorData`: the time, whether it is live, the looks of the pills, and the colours of the groups. It gets these through a small interface, which the preview fills by itself. The sessions in `tests/samples` are not part of the program, so the preview brings its own few.
+- **The preview needs no collector.** `rowsOf()` already makes rows from any sessions. The delegate takes little from `CollectorData`: the time, whether it is live, the looks of the pills, and the colors of the groups. It gets these through a small interface, which the preview fills by itself. The sessions in `tests/samples` are not part of the program, so the preview brings its own few.
 - **The speed test holds.** The limit and the check for sessions that differ are worked out once for a list, not for each drawing.
 
 ### Steps
@@ -735,7 +735,7 @@ The keys and values are [the desktop's](design.md#the-file), with one value more
 | Part | Choices | In **Full** |
 |---|---|---|
 | Agent state, and work status | a label, a symbol, or hidden, for each | labels |
-| Project, account, machine | for each: always, only when the sessions differ in it, as an icon, or hidden | always |
+| Project, account, machine | for each: always, only when the sessions differ in it, as an icon, or hidden | when the sessions differ |
 | Agent | the same; its pill is new in the apps | hidden |
 | Progress | bar and step, only the count, or hidden | bar and step |
 | Summary | shown or hidden | shown |
@@ -748,8 +748,8 @@ The keys and values are [the desktop's](design.md#the-file), with one value more
 
 - **One line** is the line of today: one repository with one pull request, and "+2" for the others. It is saved as `"repositories": "one_line"`, which the desktop does not know and shows as in its Full.
 - **With "at most",** those with a problem come first, and the last line says how many more there are, as on the desktop.
-- **Not offered:** the place of the title, which always has a line of its own; the working time, which is in the details; the bar of the context size; and all branches, as one session could then fill the screen. A layout of a file that has them shows what comes nearest: the context as a number, and at most five branches for "all" or for a larger number.
-- **Always there,** as on the desktop: the title, a question that waits for me, why a session failed, the badges such as "possibly stuck", and the coloured edge of a row.
+- **Not offered:** the place of the title, which always has a line of its own; the place of the pills, which are at the left; the working time, which is in the details; the bar of the context size; and all branches, as one session could then fill the screen. A layout of a file that has them shows what comes nearest: the context as a number, and at most five branches for "all" or for a larger number.
+- **Always there,** as on the desktop: the title, a question that waits for me, why a session failed, the badges such as "possibly stuck", and the colored edge of a row.
 - **A symbol, an icon and what is hidden** have no tooltip here. TalkBack and VoiceOver say the full name of a symbol or an icon, and the details have everything.
 - **Without the state and the status,** what is left of the first line stays there. When nothing is left, the line goes.
 - **A tablet** has the same choices, as its columns are about as wide as a phone.

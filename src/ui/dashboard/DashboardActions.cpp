@@ -54,8 +54,8 @@ DashboardActions::DashboardActions(const DashboardServices &services, QWidget *w
     m_undo->setIcon(icons::icon(icons::Icon::Undo));
     m_redo = add(tr("Redo Layout Change"), QKeySequence::Redo, &DashboardActions::redo);
     m_redo->setIcon(icons::icon(icons::Icon::Redo));
-    m_maximise = add(tr("Maximise Panel"), QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_M),
-                     &DashboardActions::toggleMaximised);
+    m_maximize = add(tr("Maximize Panel"), QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_M),
+                     &DashboardActions::toggleMaximized);
     m_filter = add(tr("Dashboard Filter..."), {}, &DashboardActions::editFilter);
     m_filter->setObjectName(QStringLiteral("dashboardFilter"));
     m_filter->setVisible(services.data);
@@ -108,7 +108,7 @@ void DashboardActions::setPage(DashboardPage *page)
         disconnect(m_page, nullptr, this, nullptr);
     m_page = page;
     if (page)
-        connect(page, &DashboardPage::maximisedChanged, this, &DashboardActions::update);
+        connect(page, &DashboardPage::maximizedChanged, this, &DashboardActions::update);
     update();
 }
 
@@ -124,7 +124,7 @@ void DashboardActions::fillDashboardMenu(QMenu *menu) const
     menu->addAction(m_addPanel);
     menu->addMenu(m_layouts);
     menu->addSeparator();
-    menu->addAction(m_maximise);
+    menu->addAction(m_maximize);
     menu->addAction(m_filter);
 }
 
@@ -188,9 +188,9 @@ void DashboardActions::update()
     m_layouts->menuAction()->setEnabled(unlocked);
     m_undo->setEnabled(unlocked && m_services.store.canUndo(dashboard));
     m_redo->setEnabled(unlocked && m_services.store.canRedo(dashboard));
-    m_maximise->setEnabled(m_page);
-    m_maximise->setText(m_page && m_page->isMaximised() ? tr("Restore Panel")
-                                                        : tr("Maximise Panel"));
+    m_maximize->setEnabled(m_page);
+    m_maximize->setText(m_page && m_page->isCellMaximized() ? tr("Restore Panel")
+                                                            : tr("Maximize Panel"));
     const Dashboard *shown = m_page ? m_services.store.find(dashboard) : nullptr;
     const SessionFilter filter = SessionFilter::fromJson(shown ? shown->filter : QJsonObject());
     m_filter->setEnabled(m_page);
@@ -245,10 +245,10 @@ void DashboardActions::redo()
         m_services.store.redo(m_page->dashboard());
 }
 
-void DashboardActions::toggleMaximised()
+void DashboardActions::toggleMaximized()
 {
     if (m_page)
-        m_page->toggleMaximised();
+        m_page->toggleMaximized();
 }
 
 void DashboardActions::editDetails()

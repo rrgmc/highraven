@@ -82,7 +82,7 @@ My own labels, such as "client work" or "side projects". Claude never sees them.
 - One category per session, so it works as a level of grouping.
 - **The effective one** is the session's own, else its project's default, else Uncategorized. A session can be put in Uncategorized by hand, which wins over the project's default.
 - Deleting a category removes it from projects and sessions; those sessions follow their project's default again.
-- Names are unique whatever their case, of at most 64 characters. They have a colour and an order.
+- Names are unique whatever their case, of at most 64 characters. They have a color and an order.
 - **They are managed at the collector:** on the page **Categories** of its settings, in the menu of the app's icon on its computer, and with `highraven-collector categories` where there is no screen. The UI only gives them to sessions and projects, from any computer. On a secondary the page shows the primary's, and changes nothing.
 
 ## Set aside
@@ -142,7 +142,7 @@ The level **Priority** (`priority`) is for a session that I wait for. It tells o
 | It fails | no: that is an error, with a notice of its own. The turn counts that finishes after that |
 | The session ends while it works, asks or has failed | yes |
 | I break it off | no, nor does what it left in the background: I was there. The level stays for my next prompt |
-| It only gave a summary or the progress (`for_report`) | no. A turn that finished just before is still told, once the report is over |
+| It only gave a summary or the progress, or opened the window (`for_report`) | no. A turn that finished just before is still told, once the report is over |
 | The agent goes on by itself (`own`) within the 15 seconds | not yet: the turn that it goes on with counts. A later one comes after the notice |
 | A new process takes the session over, as after a crash | no |
 
@@ -199,7 +199,7 @@ One feed over all sessions, newest first: a session started, its state changed, 
 - It shows titles, projects, machines, states, summaries, and the question that a notice was about. Never prompts, replies or tool input.
 - It reaches as far back as the log, and says so where that cuts a session's start.
 
-A session's timeline is the same entries for that session alone.
+A session's timeline is the same entries for that session alone. An app can ask for [its details](protocol.md#the-details-of-a-timeline) too, which the feed never has: what the session asked, the steps it finished, its pull requests and tags, and its compactions.
 
 ## Working time
 
@@ -330,7 +330,7 @@ What it does not reach:
 - **ntfy's own notifications** stay as they are, and closing one tells the collector nothing. A tap that opens the app counts.
 - **An iPhone or iPad whose app is closed** takes its notifications away [once the app is open again](mobile.md#ios-only-while-the-app-is-open).
 - **Devices that follow another collector.** A [secondary](one-app.md#what-is-copied) does not copy it from its primary.
-- **A clear in the notification centre of Windows,** of which [Windows tells nothing](platforms.md#windows). A click there counts.
+- **A clear in the notification center of Windows,** of which [Windows tells nothing](platforms.md#windows). A click there counts.
 - **Notices from before the update** that brought this are not found by their session.
 
 ### ntfy
@@ -415,6 +415,8 @@ What was known before stays on the screen meanwhile. Token trouble is in [`GET /
 ### GitHub
 
 One GraphQL query per token per tick, with up to 20 items as aliases and the values as variables: per pull request `state`, `mergedAt`, `isDraft`, `title`, `headRefName`, `headRefOid`, `reviewDecision`, `mergeable`, `mergeQueueEntry { position }` and the head commit's `statusCheckRollup` with its `contexts`. Of more than 100 checks it reads the first 100, and counts and judges the rest by the `state` and `totalCount` that GitHub gives for all. A `NOT_FOUND` or `FORBIDDEN` on an alias is "no access" for that item alone. Enterprise servers answer at `https://<host>/api/graphql`.
+
+**Only the newest run of a workflow counts.** GitHub lists the checks of every run on a commit, also of a failed one that a newer run replaced, such as after a label was added. Runs replace each other when their workflow, event, and branch or tag are the same (`checkSuite { branch workflowRun { runNumber event workflow } }`), so a tag's run and a branch's at one commit both count. A check without a run always counts: another app's, or one that the token may not read. Of more than 100 checks, the replaced ones past the first 100 still count.
 
 ### GitLab
 

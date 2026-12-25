@@ -1,5 +1,5 @@
 // How the rows of the session list are drawn: their parts, their texts and their heights.
-#include "SessionPanelFixture.h"
+#include "InMemorySessionPanelFixture.h"
 #include "support/ShownText.h"
 #include "ui/data/Texts.h"
 #include "ui/rows/RowDelegate.h"
@@ -63,7 +63,7 @@ void sortFromLeft(std::vector<RowPart> &parts)
 
 } // namespace
 
-class SessionRowsTest : public SessionPanelFixture
+class SessionRowsTest : public InMemorySessionPanelFixture
 {
     Q_OBJECT
 
@@ -97,6 +97,7 @@ private slots:
     void guessesAndAgents()
     {
         start({{"group", QJsonArray()}});
+        useLook(live->data(), everyPart());
         Session session = live->data().find(two->key())->session;
         const auto *delegate = qobject_cast<RowDelegate *>(list()->itemDelegate());
         const RowStyle &style = delegate->styleOf(*list());
@@ -239,7 +240,7 @@ private slots:
         drawing = arranged(500);
         const std::vector<RowPart> dots = partsOf(drawing, RowPart::Kind::Dot);
         QVERIFY(std::ranges::any_of(dots, [](const RowPart &dot) {
-            return dot.isOutline && dot.colour == colourOf(SessionStatus::Kind::PullBlocked) &&
+            return dot.isOutline && dot.color == colorOf(SessionStatus::Kind::PullBlocked) &&
                    dot.toolTip.startsWith("A check of #7 failed.");
         }));
         // Even where the status is only a dot.
@@ -278,7 +279,7 @@ private slots:
         QVERIFY(std::ranges::none_of(badges, [](const RowPart &badge) { return badge.isOutline; }));
         QVERIFY(badges.at(0).toolTip.contains(
             "#7 has a conflict. The session stopped 3 min ago and left it."));
-        QCOMPARE(drawing.edge, rowcolours::bad);
+        QCOMPARE(drawing.edge, rowcolors::bad);
     }
 
     void whyItFailed()
@@ -343,17 +344,17 @@ private slots:
         session.needs.emplace().message = "Merge it?";
         session.state = SessionState::NeedsInput;
         const RowDrawing urgent = arranged();
-        QCOMPARE(urgent.edge, rowcolours::attention);
-        QCOMPARE(partOf(urgent, isMark).colour, rowcolours::attention);
-        QCOMPARE(partOf(urgent, isText).colour, rowcolours::attention);
+        QCOMPARE(urgent.edge, rowcolors::attention);
+        QCOMPARE(partOf(urgent, isMark).color, rowcolors::attention);
+        QCOMPARE(partOf(urgent, isText).color, rowcolors::attention);
 
         session.state = SessionState::Background;
         const RowDrawing calm = arranged();
         QCOMPARE(calm.height, urgent.height);
         QCOMPARE(delegate->heightOf(indexOf(list(), "Second"), 1400, style), calm.height);
         QVERIFY(!calm.edge.isValid());
-        QCOMPARE(partOf(calm, isMark).colour, rowcolours::neutral);
-        QVERIFY(!partOf(calm, isText).colour.isValid());
+        QCOMPARE(partOf(calm, isMark).color, rowcolors::neutral);
+        QVERIFY(!partOf(calm, isText).color.isValid());
         QVERIFY(partOf(calm, isText).toolTip.contains("This can wait"));
 
         // The answers follow it, and a plan has no question of its own.
@@ -381,6 +382,7 @@ private slots:
     void fieldPills()
     {
         start({{"group", QJsonArray()}});
+        useLook(live->data(), everyPart());
         Session session = live->data().find(two->key())->session;
         session.project = "example/a-project-with-a-rather-long-name";
         session.machine = "laptop";
@@ -459,6 +461,7 @@ private slots:
     {
         constexpr int kWide = 3000; // the font of the tests is a wide one
         start({{"group", QJsonArray()}});
+        useLook(live->data(), everyPart());
         const auto change = [&](const QString &key, const QString &machine, const QString &account,
                                 qint64 context) {
             Session session = live->data().find(key)->session;
@@ -581,7 +584,129 @@ private slots:
         QVERIFY(pillOf(arranged("Second", kWide), "Agent: ")->rect.left() < before);
     }
 
-    // A release: the tag, coloured by its checks, which take the place of its commit's.
+    // Left of the numbers, and right after the title or the status. With the title on a line of its
+    // own they start at one place in all rows, which never goes back to the left.
+    void pillsAtTheLeft()
+    {
+        constexpr int kWide = 3000; // the font of the tests is a wide one
+        start({{"group", QJsonArray()}});
+        const auto change = [&](const QString &key, SessionState state, const QString &machine,
+                                const QString &account) {
+            Session session = live->data().find(key)->session;
+            session.project = "shop";
+            session.machine = machine;
+            session.account = account;
+            session.state = state;
+            session.status = {};
+            session.status.kind = state == SessionState::NeedsInput ? SessionStatus::Kind::NeedsYou
+                                                                    : SessionStatus::Kind::Idle;
+            session.statusAfterWork.reset();
+            live->data().put(session);
+            QCoreApplication::processEvents();
+        };
+        change(one->key(), SessionState::Idle, "pc", {});
+        change(two->key(), SessionState::NeedsInput, "a-laptop", "work");
+        const auto *delegate = qobject_cast<RowDelegate *>(list()->itemDelegate());
+        const RowStyle &style = delegate->styleOf(*list());
+        const auto partOf = [&](const QString &title, int width, auto isIt) {
+            const auto parts = delegate->arrange(indexOf(list(), title), width, width, style).parts;
+            const auto found = std::ranges::find_if(parts, isIt);
+            return found == parts.end() ? QRect() : found->rect;
+        };
+        const auto pill = [&](const QString &title, int width, const QString &toolTip) {
+            return partOf(title, width, [&toolTip](const RowPart &part) {
+                return part.kind == RowPart::Kind::Pill && part.toolTip.startsWith(toolTip);
+            });
+        };
+        const auto text = [&](const QString &title, int width) {
+            return partOf(title, width,
+                          [&title](const RowPart &part) { return part.text == title; });
+        };
+
+        // Beside the title, each row by itself.
+        SessionLook look = everyPart();
+        useLook(live->data(), look);
+        const int atTheRight = pill("Second", kWide, "Project: ").left();
+        look.pills = SessionLook::Pills::Left;
+        useLook(live->data(), look);
+        for (const QString title : {"First", "Second"}) {
+            const QRect project = pill(title, kWide, "Project: ");
+            QVERIFY(project.isValid() && project.left() < atTheRight);
+            QVERIFY(project.left() > text(title, kWide).right());
+            QVERIFY(pill(title, kWide, "Machine: ").left() > project.right());
+        }
+
+        // A tag that finds no place leaves its room to the title.
+        Session tagged = live->data().find(one->key())->session;
+        const Session untagged = tagged;
+        tagged.title = QStringLiteral("First of the titles that are so long that they are cut");
+        tagged.category = {.id = 5, .name = "A category with a long name", .color = {}};
+        live->data().put(tagged);
+        QCoreApplication::processEvents();
+        int seen = 0;
+        for (int width = 2000; width < 4200; width += 100) {
+            const auto parts =
+                delegate->arrange(indexOf(list(), tagged.title), width, width, style).parts;
+            int beforePills = 0;
+            int start = width;
+            for (const RowPart &part : parts) {
+                if (part.kind == RowPart::Kind::Pill)
+                    start = std::min(start, part.rect.left());
+            }
+            if (start == width)
+                continue; // no room for one
+            ++seen;
+            for (const RowPart &part : parts) {
+                if (part.rect.right() < start && part.rect.top() < style.lineHeight())
+                    beforePills = std::max(beforePills, part.rect.right());
+            }
+            QVERIFY2(start - beforePills <= 2 * RowLine::kGap,
+                     qPrintable(QString("%1: %2, %3").arg(width).arg(beforePills).arg(start)));
+        }
+        QVERIFY(seen > 5);
+        live->data().put(untagged);
+        QCoreApplication::processEvents();
+
+        // Under it, all at one place, with a column for each.
+        look.title = SessionLook::Title::Below;
+        useLook(live->data(), look);
+        const auto startOf = [&](const QString &title, int width) {
+            return pill(title, width, "Project: ").left();
+        };
+        for (const int width : {kWide, 2000, 590, 480}) {
+            const int start = startOf("First", width);
+            QVERIFY(start > 0);
+            QCOMPARE(startOf("Second", width), start);
+            QVERIFY(start <= width / 2 + 40); // half of the line, which has an indent
+            QVERIFY(pill("First", width, "Project: ").bottom() <= text("First", width).top());
+        }
+        for (const QString field : {"Agent: ", "Machine: "})
+            QCOMPARE(pill("First", kWide, field).left(), pill("Second", kWide, field).left());
+        QVERIFY(!pill("First", kWide, "Account: ").isValid());
+
+        // A longer status moves all, and they stay there when it goes.
+        const int before = startOf("First", kWide);
+        Session session = live->data().find(two->key())->session;
+        session.status.kind = SessionStatus::Kind::NeedsYou;
+        session.statusAfterWork = SessionStatus();
+        session.statusAfterWork->kind = SessionStatus::Kind::ReadyToMerge;
+        session.state = SessionState::Background;
+        live->data().put(session);
+        QCoreApplication::processEvents();
+        const int moved = startOf("First", kWide);
+        QVERIFY2(moved > before, qPrintable(QString("%1, %2").arg(moved).arg(before)));
+        QCOMPARE(startOf("Second", kWide), moved);
+        change(two->key(), SessionState::Idle, "a-laptop", "work");
+        QCOMPARE(startOf("First", kWide), moved);
+        QCOMPARE(startOf("Second", kWide), moved);
+        // Another layout starts anew.
+        look.status = look.state = SessionLook::Mark::Symbol;
+        useLook(live->data(), look);
+        QVERIFY(startOf("First", kWide) < before);
+        QCOMPARE(startOf("Second", kWide), startOf("First", kWide));
+    }
+
+    // A release: the tag, colored by its checks, which take the place of its commit's.
     void showsATag()
     {
         using Repos = SessionParts::Repos;
@@ -628,14 +753,14 @@ private slots:
         QCOMPARE(of(parts, RowPart::Kind::Badge).size(), size_t(1));
         const RowPart chip = of(parts, RowPart::Kind::Badge).front();
         QCOMPARE(chip.text, QStringLiteral("v1.7.0"));
-        QCOMPARE(chip.colour, rowcolours::busy);
+        QCOMPARE(chip.color, rowcolors::busy);
         QCOMPARE(chip.link, QUrl(tag.url));
         QVERIFY(chip.toolTip.contains("checks running"));
         QCOMPARE(of(parts, RowPart::Kind::Segments).size(), size_t(1)); // not the commit's too
 
         session.forge[0].tags[0].checks->running = 0;
         session.forge[0].tags[0].checks->failed = 2;
-        QCOMPARE(of(draw(Repos::All), RowPart::Kind::Badge).front().colour, rowcolours::bad);
+        QCOMPARE(of(draw(Repos::All), RowPart::Kind::Badge).front().color, rowcolors::bad);
         QVERIFY(hasFailingChecks(session.forge));
         QCOMPARE(SessionParts::failingToolTip(session), QStringLiteral("A check failed"));
         session.forge[0].tags[0].url = "javascript:alert(1)";
@@ -1124,7 +1249,7 @@ private slots:
 
         // One that is over shows when there is nothing else.
         session.forge[0].pulls = {pull(6, "merged")};
-        QCOMPARE(partOf(arranged(1000), "#6").colour, rowcolours::merged);
+        QCOMPARE(partOf(arranged(1000), "#6").color, rowcolors::merged);
 
         // A branch without one has its checks while they run, and when they failed.
         session.forge[0].pulls.clear();
@@ -1330,6 +1455,7 @@ private slots:
         for (const auto field : {&SessionLook::project, &SessionLook::account, &SessionLook::agent,
                                  &SessionLook::machine})
             change(field, Field::WhenDifferent, Field::Icon);
+        change(&SessionLook::pills, SessionLook::Pills::Left);
         change(&SessionLook::progress, SessionLook::Progress::Count);
         change(&SessionLook::summary);
         change(&SessionLook::repositories, SessionLook::Repositories::AtMost);
@@ -1391,7 +1517,7 @@ private slots:
         RowListView view(&model, new FoldingDelegate(&model));
         view.resize(500, 300);
         view.show();
-        QVERIFY(QTest::qWaitForWindowExposed(&view));
+        QVERIFY(waitForWindowExposed(&view));
         const auto tops = [&view, &model] {
             QList<int> all;
             for (int row = 0; row < model.rowCount(); ++row)

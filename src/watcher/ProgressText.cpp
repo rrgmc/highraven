@@ -22,7 +22,7 @@ constexpr qsizetype kMaxLineToRead = 1000; // the rest of a longer one is no par
 
 QString clean(const QString &text)
 {
-    return cleanLine(withoutSecrets(withoutLocalPaths(text)), kMaxTask);
+    return lineToSend(text, kMaxTask);
 }
 
 // The task that a line of the list says, and its size.

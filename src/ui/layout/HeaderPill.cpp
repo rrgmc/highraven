@@ -2,7 +2,7 @@
 // and adapted. Copyright (c) 2026 Rangel Reale, MIT license: licenses/mirante-core.txt
 #include "ui/layout/HeaderPill.h"
 
-#include "ui/style/Colours.h"
+#include "ui/style/Colors.h"
 
 #include <QEvent>
 #include <QFontMetricsF>
@@ -19,8 +19,8 @@ namespace highraven
 namespace
 {
 
-using colours::isDark;
-using colours::mix;
+using colors::isDark;
+using colors::mix;
 
 const QString ellipsis = QString(QChar(0x2026));
 
@@ -60,10 +60,10 @@ HeaderPill::Fill HeaderPill::fill() const
     return m_fill;
 }
 
-// A colour of medium lightness and saturation is mixed into the header's
+// A color of medium lightness and saturation is mixed into the header's
 // background: a little in a light palette, a little more in a dark one, where
-// the same amount reads weaker. The text keeps the palette's text colour.
-QColor HeaderPill::fillColour(const QPalette &palette) const
+// the same amount reads weaker. The text keeps the palette's text color.
+QColor HeaderPill::fillColor(const QPalette &palette) const
 {
     const QColor window = palette.color(QPalette::Window);
     switch (m_fill) {
@@ -164,7 +164,7 @@ void HeaderPill::paintEvent(QPaintEvent *)
                         : textLeft + int(std::ceil(QFontMetricsF(font()).horizontalAdvance(shown)));
     const int pillWidth = std::min(area.width(), contentRight + pad - area.left());
 
-    const QColor background = fillColour(palette());
+    const QColor background = fillColor(palette());
     if (background.isValid()) {
         painter.setRenderHint(QPainter::Antialiasing);
         painter.setPen(Qt::NoPen);

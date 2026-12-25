@@ -1,6 +1,8 @@
 #include "ui/SettingsDialog.h"
 
+#include "dialogs/ColorChooser.h"
 #include "dialogs/DialogParts.h"
+#include "dialogs/FrameColor.h"
 #include "notices/Notices.h"
 #include "platform/gui/Desktop.h"
 #include "secure/ShownName.h"
@@ -81,14 +83,14 @@ void SettingsDialog::addGeneral(const UiSettings &settings, std::optional<bool> 
     m_close->setObjectName(u"closeToTray"_s);
     m_close->setChecked(settings.closeToTray);
     m_close->setToolTip(tr("Notifications show only while High Raven runs."));
-    m_minimise = new QCheckBox(isMac ? tr("&Minimising the window moves it to the menu bar")
-                                     : tr("&Minimising the window moves it to the "
+    m_minimize = new QCheckBox(isMac ? tr("&Minimizing the window moves it to the menu bar")
+                                     : tr("&Minimizing the window moves it to the "
                                           "notification area"),
                                page);
-    m_minimise->setObjectName(u"minimiseToTray"_s);
-    m_minimise->setChecked(settings.minimiseToTray);
+    m_minimize->setObjectName(u"minimizeToTray"_s);
+    m_minimize->setChecked(settings.minimizeToTray);
     m_close->setEnabled(hasTray);
-    m_minimise->setEnabled(hasTray);
+    m_minimize->setEnabled(hasTray);
 
     m_startAtSignIn = new QCheckBox(tr("Start High Raven when I &sign in"), page);
     m_startAtSignIn->setObjectName(u"startAtSignIn"_s);
@@ -116,7 +118,7 @@ void SettingsDialog::addGeneral(const UiSettings &settings, std::optional<bool> 
     about->setForegroundRole(QPalette::PlaceholderText);
 
     form->addRow(m_close);
-    form->addRow(m_minimise);
+    form->addRow(m_minimize);
     if (!hasTray) {
         form->addRow(
             dialogs::makeText(page, u"noTray"_s, tr("This desktop has no place for the icon.")));
@@ -125,6 +127,15 @@ void SettingsDialog::addGeneral(const UiSettings &settings, std::optional<bool> 
     form->addRow(tr("&Key that shows or hides High Raven:"), m_key);
     form->addRow(tr("Key for the &next session that needs you:"), m_nextKey);
     form->addRow(about);
+
+    m_windowColor = new ColorChooser(framecolor::presets(), tr("Window color"), page);
+    m_windowColor->setObjectName(u"windowColor"_s);
+    m_windowColor->setColor(settings.windowColor.isValid() ? settings.windowColor.name()
+                                                           : QString());
+    m_windowColor->setToolTip(tr("Of the title bar, the toolbar, the row of the dashboards' tabs "
+                                 "and the gaps between the panels, in every window of High Raven "
+                                 "on this computer."));
+    form->addRow(tr("Window color:"), m_windowColor);
 
     m_confirmCloseTab = new QCheckBox(tr("Ask &before a dashboard's tab closes"), page);
     m_confirmCloseTab->setObjectName(u"confirmCloseTab"_s);
@@ -204,7 +215,7 @@ void SettingsDialog::addPages()
     m_unloadPagesAfter->setSpecialValueText(tr("Never"));
     m_unloadPagesAfter->setValue(
         int(std::chrono::duration_cast<std::chrono::minutes>(m_pages.unloadAfter).count()));
-    m_unloadPagesAfter->setToolTip(tr("While the window is minimised or hidden."));
+    m_unloadPagesAfter->setToolTip(tr("While the window is minimized or hidden."));
     form->addRow(tr("&Unload them all when hidden for:"), m_unloadPagesAfter);
 }
 
@@ -290,7 +301,7 @@ QString SettingsDialog::apply()
         m_isMiddleClickCustom = m_middleClick->isChecked();
     }
     const QString problem = m_apply({.closeToTray = m_close->isChecked(),
-                                     .minimiseToTray = m_minimise->isChecked(),
+                                     .minimizeToTray = m_minimize->isChecked(),
                                      .globalKey = m_key->keySequence(),
                                      .nextKey = m_nextKey->keySequence(),
                                      .dock = m_dock,
@@ -298,7 +309,8 @@ QString SettingsDialog::apply()
                                      .confirmCloseTab = m_confirmCloseTab->isChecked(),
                                      .pages = m_pages,
                                      .linkTemplates = m_linkTemplates,
-                                     .middleClickCustom = m_isMiddleClickCustom},
+                                     .middleClickCustom = m_isMiddleClickCustom,
+                                     .windowColor = QColor(m_windowColor->color())},
                                     m_startAtSignIn->isChecked());
     if (!problem.isEmpty()) {
         showPage(u"general"_s);

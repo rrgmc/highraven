@@ -56,15 +56,15 @@ Toasts through WinRT.
 - **Register it before the first toast.** Windows remembers an ID's name from its first toast, and keeps showing the old one.
 - **A click** can open a URL (protocol activation) with no COM activator in the program. An address of our own works the same way (M0): Windows starts the program registered for it under `HKCU\Software\Classes`, which hands the session to the UI already running over a local socket. The window comes to the front when the new process first calls `AllowSetForegroundWindow` for the running one.
 - **A click names its notification** (M0): with three showing, a click on the middle one opened its own session, with the window in front.
-- Notices of one app are grouped in the notification centre.
+- Notices of one app are grouped in the notification center.
 - `Show` succeeds even when nothing appears. Only `IToastNotifier.Setting` tells that the user turned the app's notifications off, which the UI's tray menu should say.
 - Until an ID's first toast, `Setting` fails with "element not found". That means "not known yet", not "off".
-- With the screen locked, or under Do Not Disturb, notices wait in the notification centre.
+- With the screen locked, or under Do Not Disturb, notices wait in the notification center.
 - **An action in the menu of a right click** is an `<action>` with `placement="contextMenu"`, which adds no row of buttons. With `activationType="protocol"` Windows opens its `arguments` as an address. As documented; not tried yet.
-- **Taking one away:** `ToastNotificationManager::History().Remove(tag, group, app ID)`, on the screen and in the notification centre, also after a restart of the program. A toast needs a tag for it, of 16 characters at most before Windows 10 1703. As documented; not tried yet.
-- **Closing one** raises the toast's `Dismissed` with `UserCanceled`, and a banner that ends by itself with `TimedOut`. The documentation says nothing of a clear in the notification centre, and the object of a toast is gone after a restart of the program. As documented; not tried yet.
-- **A toast cannot style its text**: no colours, fills or rounded labels. What should look like the app is drawn as a picture. An `<image>` with no `placement`, given as a `file:///` path, shows below the text as wide as the toast; drawn as wide as the toast with the parts at its left, the badge and pills of the session rows kept their size (Windows 11 build 26300, dark notifications, seen in December 2026). The large `appLogoOverride` picture beside the text was tried first and judged too big.
-- **Toasts follow the Windows mode, not the app mode**: `SystemUsesLightTheme` under `HKCU\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize`. Qt's colour scheme follows the apps' one, so a picture for a toast asks the registry.
+- **Taking one away:** `ToastNotificationManager::History().Remove(tag, group, app ID)`, on the screen and in the notification center, also after a restart of the program. A toast needs a tag for it, of 16 characters at most before Windows 10 1703. As documented; not tried yet.
+- **Closing one** raises the toast's `Dismissed` with `UserCanceled`, and a banner that ends by itself with `TimedOut`. The documentation says nothing of a clear in the notification center, and the object of a toast is gone after a restart of the program. As documented; not tried yet.
+- **A toast cannot style its text**: no colors, fills or rounded labels. What should look like the app is drawn as a picture. An `<image>` with no `placement`, given as a `file:///` path, shows below the text as wide as the toast; drawn as wide as the toast with the parts at its left, the badge and pills of the session rows kept their size (Windows 11 build 26300, dark notifications, seen in December 2026). The large `appLogoOverride` picture beside the text was tried first and judged too big.
+- **Toasts follow the Windows mode, not the app mode**: `SystemUsesLightTheme` under `HKCU\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize`. Qt's color scheme follows the apps' one, so a picture for a toast asks the registry.
 
 ### The last input
 
@@ -138,7 +138,7 @@ The entry stays, so it has to be looked for, or the menu would say "on":
 - **Windows:** Task Manager and the Settings write a value of the same name under `…\CurrentVersion\Explorer\StartupApproved\Run`, 12 bytes whose first is odd for "off". Deleting it allows the entry again.
 - **macOS:** `launchctl print-disabled gui/<uid>` lists the job as disabled. `launchctl enable` allows it again.
 
-These come from the systems' behaviour as documented or known, and were not tried on real ones yet (M7). On macOS 27.3 the list has lines such as `"<label>" => disabled`, and `launchctl print` has `pid = ` for a job exactly when it runs (77 jobs). Whether switching an app off under Login Items puts it in that list is still to be tried.
+These come from the systems' behavior as documented or known, and were not tried on real ones yet (M7). On macOS 27.3 the list has lines such as `"<label>" => disabled`, and `launchctl print` has `pid = ` for a job exactly when it runs (77 jobs). Whether switching an app off under Login Items puts it in that list is still to be tried.
 
 ## Windows services
 
@@ -181,7 +181,7 @@ How [a session's terminal](design.md#showing-the-terminal) is found on Windows (
 - **From the process to the window.** After `FreeConsole` and `AttachConsole(<process>)`, `GetConsoleWindow` gives the console's window. In a classic console that is the visible one (`ConsoleWindowClass`). In Windows Terminal it is an unseen `PseudoConsoleWindow`, whose `GetAncestor(…, GA_ROOTOWNER)` is the terminal's (`CASCADIA_HOSTING_WINDOW_CLASS`). Two others were seen that had no owner, so nothing leads on from them. A process started with no window has a console and no console window.
 - **Joining a console is for the whole process,** and closing that console ends all of its members. So only a program that ends at once does it.
 - **All consoles of one terminal window can be listed:** `EnumWindows` gives every `PseudoConsoleWindow`, and `GetWindowThreadProcessId` of one gives a program that runs in it, not the terminal. Joining each gives its title, in 0.4 to 11 ms.
-- **UI Automation lists the tabs** as `TabItem`, with their names, in 11 to 250 ms, once 3 s with the window just opened. All of 30 tabs were there, also those out of sight, and also while the window was minimised. `SelectionItemPattern.Select()` works then too. Nothing in a tab leads to its process: `AutomationId` is empty.
+- **UI Automation lists the tabs** as `TabItem`, with their names, in 11 to 250 ms, once 3 s with the window just opened. All of 30 tabs were there, also those out of sight, and also while the window was minimized. `SelectionItemPattern.Select()` works then too. Nothing in a tab leads to its process: `AutomationId` is empty.
 - **A tab is known by its title only,** the console's title against the tab's name. Three things make that unsure, and each can be seen: another console of the window has the same title; no tab has it, as one that was renamed (`--title` with `--suppressApplicationTitle`) or shows another of its panes, since a tab has the name of the pane in use; or several tabs have it, as a tab whose program has ended stays with its last name. The panes themselves are all called after the profile.
 - **A tab that was sure once is remembered,** so that it is found again when its title says nothing. Each search notes what the titles tell of every console in the window, in `terminal-tabs.json` in the watcher's cache folder: the tab's `GetRuntimeId`, with the window, and the console's window with a program in it and when that was started. By Microsoft's documentation the ID stays the same while the element is there. The titles count first, and the memory only when they are not sure. A tab that was moved to another window has to be told by its title again. A console that never had a title of its own when a terminal of its window was searched for is not known.
 - **A tab that is selected already is not selected again.** By [ClaudeSessionMonitor](https://github.com/avatorl/ClaudeSessionMonitor), that takes the keyboard from the terminal to the row of tabs. Not seen here.
@@ -388,9 +388,9 @@ On the iPad, measured in the same way: **0.7 to 0.9 s** in five cold starts of a
 Seen on Windows 11 (10.0.26300), 2026-12-22, with the code of the [pairing link](protocol.md#the-pairing-link). The camera of a real iPad (iPadOS 17) read the code of a real collector on 2026-12-23. No phone's camera has read one yet.
 
 - **Two decoders of others read it,** zxing-cpp and OpenCV, and gave back the link: from pictures of the dialog in light and dark, at 100%, 125% and 150%, with a short name and one of 60 characters.
-- **In a terminal** the real `pair` ran in a pseudo console, and a picture was made of the cells that it left. Both decoders read it, on a dark and on a light background, as the code sets black on white itself (colours 16 and 231, which themes leave alone).
+- **In a terminal** the real `pair` ran in a pseudo console, and a picture was made of the cells that it left. Both decoders read it, on a dark and on a light background, as the code sets black on white itself (colors 16 and 231, which themes leave alone).
 - A link with two addresses and a short name takes 53 columns and 27 lines, with the margin.
-- **A Windows console takes the colours only after `ENABLE_VIRTUAL_TERMINAL_PROCESSING`,** which `pair` sets while it draws and then sets back.
+- **A Windows console takes the colors only after `ENABLE_VIRTUAL_TERMINAL_PROCESSING`,** which `pair` sets while it draws and then sets back.
 
 ### Not tried yet
 
@@ -516,6 +516,16 @@ Seen on macOS 27.3 with Qt 6.10.3, for [Stay on Top](design.md#the-toolbar).
 - **Full screen has the usual level,** and AppKit leaves it on the window afterwards. Qt's change of the window's state comes before the end of full screen, so `NSWindowDidExitFullScreenNotification` is what to wait for.
 - **A modal dialog** goes to the level of its window, or it would open under it.
 
+### macOS: a window with a color
+
+Seen on macOS 27.3 with Qt 6.10.3, for the [window color](design.md#window-color).
+
+- **With the toolbar in one area with the title bar,** Qt makes the title bar see-through (`titlebarAppearsTransparent`) and does not paint behind the content. The `backgroundColor` of the `NSWindow` then shows in the title bar and wherever no widget paints.
+- **Taking a color away** means giving back both values that the window had. `NSColor.windowBackgroundColor` is not what it had: the window turned white, with a line under the title bar.
+- **The title** follows the `appearance` of the title bar's view. One set on the window would reach the controls that Qt draws.
+- **Qt's macOS style** draws the text of a tool button with a shadow, and that of a tab in document mode in gray when the system is dark, whatever the palette says. `AppStyle` draws both itself on a color.
+- **A press through accessibility** toggles a button that can be checked, and Qt sends `toggled` without `clicked`. So follow `toggled`, or a choice made with VoiceOver is lost.
+
 ## Qt
 
 - Qt's tray icon on Windows needs a window and a message loop, not a console.
@@ -526,7 +536,7 @@ Seen on macOS 27.3 with Qt 6.10.3, for [Stay on Top](design.md#the-toolbar).
 - `QSystemTrayIcon::messageClicked` does not say which message it was.
 - **Tooltips take text that looks like HTML for HTML**, with no way to turn it off (Qt 6.10.3). An `<img>` in a name from another computer would be fetched, on Windows also from a file server. So every tooltip with such a text goes through `dialogs::plainToolTip()`. A `QLabel` and a `QMessageBox` need `setTextFormat(Qt::PlainText)`, which in a `QMessageBox` also reaches the informative text, whichever of the two is set first.
 - Check again after every Qt upgrade whatever needed a workaround.
-- **`QSettings` with an organisation's name** always uses the system's own format, so on Windows the registry, whatever `setDefaultFormat` says. Only a `QSettings()` without arguments follows it (M1).
+- **`QSettings` with an organization's name** always uses the system's own format, so on Windows the registry, whatever `setDefaultFormat` says. Only a `QSettings()` without arguments follows it (M1).
 - **`QCommandLineParser` shows a message box** for `--version` and for errors in a program without a console on Windows. The programs read their common options themselves, before the application object, so `--version` also works with no display.
 
 ### Qt WebEngine
@@ -547,23 +557,23 @@ The [guide](https://github.com/RangelReale/personal-ai-shared/blob/master/app-gu
 - **The tray may not be there yet at sign-in.** Windows says there is none while the taskbar starts. Try again every 2 s for a minute before going on without an icon.
 - **A test mode from the start.** `--data <folder>` moves the settings, the data, the cache and the spool into that folder, adds it to the names of the single-instance locks and sockets, and takes its own ports. Without it the installed copy swallows every trial run. A test copy shows its folder in its title and tray, and stays off the logon entry and the notifications' registration.
 - **Windows started at sign-in have a stale environment.** The programs that the watcher and the tray apps start (`claude`, `git`, the UI, the collector) get the `PATH` of a new sign-in (`CreateEnvironmentBlock`, the user's token, not inheriting) behind their own, and `git` is looked up on it (`withSignInPath()`). Their own folders stay first, so nothing that is found now changes, and the tests' `PATH` still holds. The other variables stay those of the program, without a session's.
-- **Bringing a window to the front** takes more than raising it: restore it when minimised, then move it to the current virtual desktop (`IVirtualDesktopManager`) or Space (`NSWindowCollectionBehaviorMoveToActiveSpace`). A click on a notification depends on it. In M0 macOS switched to the window's Space by itself; on Windows it was tried on one desktop only.
+- **Bringing a window to the front** takes more than raising it: restore it when minimized, then move it to the current virtual desktop (`IVirtualDesktopManager`) or Space (`NSWindowCollectionBehaviorMoveToActiveSpace`). A click on a notification depends on it. In M0 macOS switched to the window's Space by itself; on Windows it was tried on one desktop only.
 - **`NSWindowCollectionBehaviorMoveToActiveSpace` stays on the window until it is removed.** Every later activation then moves the window too, also one by a click on the Dock icon. High Raven keeps it on purpose, and sets it on the main window at the start, so that the Dock icon does the same before and after the window was brought to the front. The user can still drag the window to another Space (macOS 27.3).
-- **A window that hides when minimised must hide before, not after** (Windows). Hidden right after `WindowStateChange`, while the system still drew it shrinking, High Raven's window most likely left that picture on the screen, above all windows: no window was there any more, and neither ending the program nor resetting the graphics driver removed it (Windows 11 26H2, build 26300.10253; seen once, not reproduced). `WM_SYSCOMMAND` with `SC_MINIMIZE` comes first, from the title bar, the taskbar and the window's menu. Take it in `QWidget::nativeEvent()`: an application-wide `QAbstractNativeEventFilter` did not get it (Qt 6.10.3).
+- **A window that hides when minimized must hide before, not after** (Windows). Hidden right after `WindowStateChange`, while the system still drew it shrinking, High Raven's window most likely left that picture on the screen, above all windows: no window was there any more, and neither ending the program nor resetting the graphics driver removed it (Windows 11 26H2, build 26300.10253; seen once, not reproduced). `WM_SYSCOMMAND` with `SC_MINIMIZE` comes first, from the title bar, the taskbar and the window's menu. Take it in `QWidget::nativeEvent()`: an application-wide `QAbstractNativeEventFilter` did not get it (Qt 6.10.3).
 - **Window positions are kept per monitor setup,** not with `saveGeometry()` alone, which opens windows on the wrong screen after a monitor was away. Save on hiding to the tray too, and not when the setup changed while hidden. Detached dashboards and details windows need it as much as the main one.
-- **A window hidden to the tray comes back on another monitor** after its monitor was switched off or taken by a KVM switch, on Windows 11: the system pushes it onto the screens left and does not move it back, as it does a shown window. So each window that hides to the tray keeps its `normalGeometry()` and its maximised and full-screen state, and gets them back with `setGeometry()` before it shows, if the screens are the same as at the hiding and one holds the rectangle's centre (`QGuiApplication::screenAt()`). Not `restoreGeometry()`, which finds the screen by its index in `QGuiApplication::screens()` (Qt 6.10.3). To try it: put the window on the primary monitor, right of the second one's width, hide it, run `DisplaySwitch.exe /external` and then `/extend`, and show it again.
+- **A window hidden to the tray comes back on another monitor** after its monitor was switched off or taken by a KVM switch, on Windows 11: the system pushes it onto the screens left and does not move it back, as it does a shown window. So each window that hides to the tray keeps its `normalGeometry()` and its maximized and full-screen state, and gets them back with `setGeometry()` before it shows, if the screens are the same as at the hiding and one holds the rectangle's center (`QGuiApplication::screenAt()`). Not `restoreGeometry()`, which finds the screen by its index in `QGuiApplication::screens()` (Qt 6.10.3). To try it: put the window on the primary monitor, right of the second one's width, hide it, run `DisplaySwitch.exe /external` and then `/extend`, and show it again.
 - **A key for every program** (`RegisterHotKey` on Windows, `RegisterEventHotKey` on macOS) needs no permission. `QKeySequenceEdit` leaves Shift out of a key such as "@", so it must be added again from `VkKeyScan`. macOS 15 refuses a key with only Option and Shift.
-- **Dialogs** are centred on the screen of their window, and on macOS kept at the normal level. Wrapped text needs `totalHeightForWidth`.
+- **Dialogs** are centered on the screen of their window, and on macOS kept at the normal level. Wrapped text needs `totalHeightForWidth`.
 - **A window that comes out of the Dock** does not bring its app to the front on macOS: `raise()` activates the app only for a window that is already on screen. Activate it with AppKit as well (M5).
 - **The app's menu on macOS** holds the About and Quit of the window in front only, so every window's menu bar needs both actions (M5).
 - **Tab names** are cut by the macOS style, which asks for a tab narrower than it then needs, by 16 points beside an icon. `AppStyle` adds what is missing (M5).
 - **Qt does not tell that the user hid the app** with Cmd+H (macOS 27.3, Qt 6.10.3): the state of the application becomes `Qt::ApplicationInactive`, never `Qt::ApplicationHidden`, and its windows still count as visible. `desktop::whenAppHides()` asks AppKit.
-- **`grab()` of a window with a unified toolbar** is see-through on macOS, so draw it over the window's colour (M5).
+- **`grab()` of a window with a unified toolbar** is see-through on macOS, so draw it over the window's color (M5).
 - **A refused `GET` goes unnoticed over plain HTTP** on macOS 27.3 with Qt 6.10.3 (M6). When Qt asks the refused socket again, the system says that it is already connected. `QTcpSocket` then reports `connected` and an error right after it, and `QNetworkAccessManager` nothing at all: a request without a time limit waits for ever. Give every request one. A refused `POST` is told, as is anything over TLS, though there as a failed handshake (M8).
 - **`QProcess` can miss the end of a child that was frozen** on macOS (M3, Qt 6.10.3). It happens when another child ends while this one is stopped by `SIGSTOP`. Freeze only programs that are nobody's children.
 - **The system font of macOS has digits of different widths,** so make a column of times as wide as its widest digits (M6).
 - **Boxes and buttons reach out of their place in a layout** with the macOS style, and a container of their size cuts them. `Qt::WA_LayoutUsesWidgetRect` prevents it (M6).
-- **The alternate base colour** of the dark theme of macOS is too light to write on (M6).
+- **The alternate base color** of the dark theme of macOS is too light to write on (M6).
 - **Check boxes in item views** are misplaced on macOS 27 up to Qt 6.10: look at the filter form there.
 - **SVG and WebP images** need the `qtsvg` archive and the `qtimageformats` module in the setup scripts and the package, or they load as nothing, with no error.
 - **The Windows setup** must read the start-at-sign-in choice before the old version's uninstaller removes it. This one installs for one user, so it is not elevated and starts the apps itself.

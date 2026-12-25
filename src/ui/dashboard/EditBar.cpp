@@ -1,6 +1,6 @@
 #include "ui/dashboard/EditBar.h"
 
-#include "ui/style/Colours.h"
+#include "ui/style/Colors.h"
 
 #include <QHBoxLayout>
 #include <QLabel>
@@ -12,7 +12,7 @@ namespace highraven
 namespace
 {
 
-constexpr qreal kStrength = 0.25; // how much of the accent colour is in it
+constexpr qreal kStrength = 0.25; // how much of the accent color is in it
 
 // Gives way to the buttons where the window is narrow.
 class Hint : public QLabel
@@ -53,7 +53,7 @@ void EditBar::paintEvent(QPaintEvent * /*event*/)
     // Also while another window is in front: the layout is still being edited.
     const QColor accent = palette().color(QPalette::Active, QPalette::Accent);
     QPainter painter(this);
-    painter.fillRect(rect(), colours::mix(palette().color(QPalette::Window), accent, kStrength));
+    painter.fillRect(rect(), colors::mix(palette().color(QPalette::Window), accent, kStrength));
     painter.fillRect(QRect(0, height() - 2, width(), 2), accent);
 }
 

@@ -156,7 +156,7 @@ class LiveBoard(
 
     override suspend fun history(sessionId: String, before: String): SessionHistory? {
         val now = connection ?: return null
-        val query = if (before.isEmpty()) emptyMap() else mapOf("before" to before)
+        val query = mapOf("details" to "1") + (if (before.isEmpty()) emptyMap() else mapOf("before" to before))
         val path = listOf("sessions", sessionId, "history")
         val answer = now.client.send("GET", now.address, path, query, token = now.token, limit = timing.answer)
         return (answer as? Answer.Ok)?.let { SessionHistory.fromJson(it.json) }
@@ -271,7 +271,6 @@ class LiveBoard(
         // was the newer one, the stream says so again.
         private var loading: Job? = null
         private val meanwhile = mutableListOf<StreamEvent>()
-        private var askingForAccounts: Job? = null
 
         /** Says that this device follows, until the collector has answered. It ends with the stream too. */
         private var telling: Job? = null
@@ -407,10 +406,10 @@ class LiveBoard(
                     keep(change.session)
                     val now = change.session.takeUnless { it.isArchived }
                     told.update { it.copy(data = it.data.withSessions(), notices = it.notices.lookedAt(change.session.id, now)) }
-                    askForNewAccount(change.session)
                 }
                 is StreamEvent.CategoriesChanged -> told.update { it.copy(data = it.data.copy(categories = change.categories)) }
                 is StreamEvent.LooksChanged -> told.update { it.copy(data = it.data.copy(looks = change.looks)) }
+                is StreamEvent.AccountsChanged -> told.update { it.copy(data = it.data.copy(accounts = change.accounts)) }
                 is StreamEvent.ForgeTroublesChanged -> told.update { it.copy(data = it.data.copy(forgeTroubles = change.troubles)) }
                 else -> Unit
             }
@@ -461,22 +460,12 @@ class LiveBoard(
             save()
         }
 
-        /** The stream does not tell of accounts, but a session of a new one comes with it. */
-        private fun CoroutineScope.askForNewAccount(session: Session) {
-            val isKnown = session.accountId.isEmpty() || told.value.data.accounts.any { it.id == session.accountId }
-            if (isKnown || askingForAccounts?.isActive == true) return
-            askingForAccounts = launch {
-                val accounts = (get("accounts") as? Answer.Ok)?.json?.let(::accountsFrom) ?: return@launch
-                told.update { it.copy(data = it.data.copy(accounts = accounts)) }
-            }
-        }
-
         private suspend fun get(what: String, query: Map<String, String> = emptyMap()): Answer {
             val address = place ?: return Answer.Unreachable
             return client.send("GET", address, listOf(what), query, token = token, limit = timing.answer)
         }
 
-        /** Again after a pause when there was no answer or a failure, until it is cancelled. */
+        /** Again after a pause when there was no answer or a failure, until it is canceled. */
         private suspend fun sayItFollows() {
             while (true) {
                 when (val answer = follow(true, timing.answer)) {

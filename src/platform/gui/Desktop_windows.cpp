@@ -121,7 +121,7 @@ void moveTo(IVirtualDesktopManager *manager, QWidget *window, const GUID &target
 // Marks a dialog this filter placed, until it hides.
 constexpr char placedProperty[] = "highraven_placedOnWindowScreen";
 
-// Qt centres a dialog on its parent window, then keeps it inside the screen it has on record for
+// Qt centers a dialog on its parent window, then keeps it inside the screen it has on record for
 // that window. That record can be stale: a window created while Windows reported one screen, as
 // at sign-in before a monitor wakes, keeps the wrong one, and the dialog opens on another
 // monitor. Placed here on the Show event, before Qt's own placement and before the native window
@@ -146,8 +146,8 @@ void placeOnWindowScreen(QDialog *dialog)
     if (QWindow *handle = dialog->windowHandle())
         handle->setScreen(screen);
     // move() sets WA_Moved, so QDialog::showEvent leaves the place alone.
-    dialog->move(highraven::desktop::centredOnWindow(window, dialog->size(), frame,
-                                                     screen->availableGeometry()));
+    dialog->move(highraven::desktop::centeredOnWindow(window, dialog->size(), frame,
+                                                      screen->availableGeometry()));
     dialog->setProperty(placedProperty, true);
 }
 
@@ -225,6 +225,26 @@ void changeStaysOnTop(QWidget *window, bool isOnTop)
                  0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
 }
 
+void setTitleBarColor(QWidget *window, const QColor &color, const QColor &text)
+{
+    if (QGuiApplication::platformName() != QLatin1String("windows") ||
+        !window->testAttribute(Qt::WA_WState_Created))
+        return;
+    // DWMWA_CAPTION_COLOR, DWMWA_TEXT_COLOR and DWMWA_COLOR_DEFAULT, which only the SDK of Windows
+    // 11 names. Older systems refuse them, without harm.
+    constexpr DWORD kCaption = 35;
+    constexpr DWORD kText = 36;
+    constexpr COLORREF kOfSystem = 0xFFFFFFFF;
+    const auto set = [hwnd = reinterpret_cast<HWND>(window->winId())](DWORD part,
+                                                                      const QColor &chosen) {
+        const COLORREF value =
+            chosen.isValid() ? RGB(chosen.red(), chosen.green(), chosen.blue()) : kOfSystem;
+        DwmSetWindowAttribute(hwnd, part, &value, sizeof value);
+    };
+    set(kCaption, color);
+    set(kText, color.isValid() ? text : QColor());
+}
+
 bool canStayOnTop()
 {
     return true;
@@ -237,13 +257,13 @@ bool isInFront()
     return isOwnWindow(GetForegroundWindow());
 }
 
-bool tellsBeforeMinimising()
+bool tellsBeforeMinimizing()
 {
     // The offscreen platform of the tests has no such messages.
     return QGuiApplication::platformName() == QLatin1String("windows");
 }
 
-bool asksToMinimise(const QByteArray &eventType, const void *message)
+bool asksToMinimize(const QByteArray &eventType, const void *message)
 {
     if (eventType != "windows_generic_MSG")
         return false;

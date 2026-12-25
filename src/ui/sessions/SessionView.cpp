@@ -2,8 +2,8 @@
 
 #include "dialogs/PlainText.h"
 #include "protocol/NoticeText.h"
-#include "ui/data/ActivityModel.h"
 #include "ui/data/Texts.h"
+#include "ui/data/TimelineModel.h"
 #include "ui/rows/FieldPills.h"
 #include "ui/rows/PartsWidget.h"
 #include "ui/rows/RowListView.h"
@@ -46,12 +46,12 @@ constexpr int kMostDays = 14;
 constexpr int kMargin = 16;
 constexpr int kBarHeight = 6;
 
-// What a session spends its time on, in the colours of its states: working, waiting, idle.
-const std::array<QColor, 3> &timeColours()
+// What a session spends its time on, in the colors of its states: working, waiting, idle.
+const std::array<QColor, 3> &timeColors()
 {
-    static const std::array<QColor, 3> colours{rowcolours::busy, rowcolours::attention,
-                                               rowcolours::neutral};
-    return colours;
+    static const std::array<QColor, 3> colors{rowcolors::busy, rowcolors::attention,
+                                              rowcolors::neutral};
+    return colors;
 }
 
 // The top of the window, on the surface of a card, over its whole width.
@@ -107,7 +107,7 @@ void showBar(PartsWidget *widget, const RowPart &part)
 struct StepsLook {
     bool isBusy = false;    // a dot fades before the step in progress
     bool isWorking = false; // the step in progress goes on
-    bool mayBeOver = false; // greyed, ticks and dots too
+    bool mayBeOver = false; // grayed, ticks and dots too
     Time now{};
 };
 
@@ -126,19 +126,19 @@ RowDrawing arrangeSteps(const QList<Task> &tasks, const StepsLook &look, int wid
         const bool isDone = task.status == Task::Status::Completed;
         if (isDone) {
             if (RowPart *tick = line.shape(RowPart::Kind::Done, mark, mark))
-                tick->colour = mayBeOver ? rowcolours::neutral : rowcolours::good;
+                tick->color = mayBeOver ? rowcolors::neutral : rowcolors::good;
         } else if (task.status == Task::Status::Failed) {
             if (RowPart *cross = line.shape(RowPart::Kind::Failed, mark, mark))
-                cross->colour = mayBeOver ? rowcolours::neutral : rowcolours::bad;
+                cross->color = mayBeOver ? rowcolors::neutral : rowcolors::bad;
         } else if (isCurrent && isBusy && !mayBeOver) {
             line.skip((mark - dot) / 2);
-            line.busy(rowcolours::busy, dot);
+            line.busy(rowcolors::busy, dot);
             line.skip((mark - dot) / 2);
         } else {
             line.skip((mark - dot) / 2);
             if (RowPart *step = line.shape(RowPart::Kind::Dot, dot, dot)) {
-                step->colour =
-                    isCurrent && isWorking && !mayBeOver ? rowcolours::busy : rowcolours::neutral;
+                step->color =
+                    isCurrent && isWorking && !mayBeOver ? rowcolors::busy : rowcolors::neutral;
                 step->isGuess = !isCurrent;
             }
             line.skip((mark - dot) / 2);
@@ -439,7 +439,7 @@ QWidget *SessionView::makeInfo()
     column->setSpacing(6);
 
     auto *question = new Card(info);
-    question->setTint(rowcolours::attention);
+    question->setTint(rowcolors::attention);
     m_question = textLabel(question, u"question"_s);
     inside(question)->addWidget(m_question);
     m_questionSection = addSection(column, tr("Waits for an answer"), question);
@@ -498,11 +498,11 @@ QWidget *SessionView::makeInfo()
         numbers->addWidget(time, 0, at);
         auto *what = new PartsWidget(times);
         what->setArrange(
-            [text, colour = timeColours()[size_t(at)]](int width, const RowStyle &style) {
+            [text, color = timeColors()[size_t(at)]](int width, const RowStyle &style) {
                 RowDrawing drawing;
                 drawing.height = style.smallLineHeight();
                 RowLine line(drawing, style, 0, width, 0, drawing.height);
-                line.dot(colour);
+                line.dot(color);
                 line.text(text, Look::SmallDim);
                 return drawing;
             });
@@ -589,10 +589,20 @@ QWidget *SessionView::makeTimeline()
     auto *inCard = new QVBoxLayout(card);
     inCard->setContentsMargins(1, 8, 1, 8); // inside of its round corners
     inCard->setSpacing(0);
-    m_timeline = new ActivityModel(m_data, m_session, this);
+    m_timeline = new TimelineModel(m_data, m_session, this);
     auto *view = new RowListView(m_timeline, new TimelineDelegate(*m_timeline, this), card);
     view->setObjectName(u"timeline"_s);
     view->setAccessibleName(tr("Timeline"));
+    const auto turnOver = [this](const QModelIndex &index) {
+        if (const TimelineRow *row = m_timeline->at(index))
+            m_timeline->setOpen(index, !row->isOpen);
+    };
+    connect(view, &RowListView::clicked, this, [view, turnOver](const QModelIndex &index) {
+        if (!view->isOnLink())
+            turnOver(index);
+    });
+    connect(view, &RowListView::returnPressed, this, turnOver);
+    connect(view, &RowListView::expandRequested, m_timeline, &TimelineModel::setOpen);
     inCard->addWidget(view, 1);
     m_timelineNote = new QLabel(card);
     m_timelineNote->setObjectName(u"timelineNote"_s);
@@ -602,7 +612,7 @@ QWidget *SessionView::makeTimeline()
     m_timelineNote->setForegroundRole(QPalette::PlaceholderText);
     m_timelineNote->hide();
     inCard->addWidget(m_timelineNote);
-    connect(m_timeline, &ActivityModel::changed, this, [this] {
+    connect(m_timeline, &TimelineModel::changed, this, [this] {
         showTimes();
         showTimelineEnd();
     });
@@ -880,7 +890,7 @@ void SessionView::showProgress()
         bar.kind = RowPart::Kind::Meter;
         bar.share = *progress.percent / 100.0;
         bar.isBusy = isBusy() && !isOld;
-        bar.colour = SessionParts::progressColour(*progress.percent, isOld);
+        bar.color = SessionParts::progressColor(*progress.percent, isOld);
         showBar(m_progressBar, bar);
         m_progressBar->setAccessibleName(tr("Progress"));
         m_progressBar->setAccessibleDescription(known.first());
@@ -915,7 +925,7 @@ void SessionView::showTasks()
     const Session &session = m_known->session;
     const Time asOf = m_data.asOf();
     const bool isWorking = session.state == SessionState::Working;
-    // Greyed, ticks and dots too: the agent may have lost it with its context.
+    // Grayed, ticks and dots too: the agent may have lost it with its context.
     const bool mayBeOver = session.tasksMayBeOutOfDate();
     showSteps(m_tasks, tasks, tr("Tasks"),
               {.isBusy = isBusy(), .isWorking = isWorking, .mayBeOver = mayBeOver, .now = asOf});
@@ -976,9 +986,9 @@ void SessionView::showTokens()
     RowPart meter;
     meter.kind = RowPart::Kind::Meter;
     meter.share = hasWindow ? std::min(1.0, double(tokens.context) / double(tokens.window)) : 0;
-    meter.colour = SessionParts::contextColour(tokens);
-    if (meter.colour == rowcolours::neutral)
-        meter.colour = rowcolours::busy;
+    meter.color = SessionParts::contextColor(tokens);
+    if (meter.color == rowcolors::neutral)
+        meter.color = rowcolors::busy;
     meter.toolTip = toolTip;
     showBar(m_contextBar, meter);
     m_contextBar->setVisible(hasWindow);
@@ -999,7 +1009,7 @@ void SessionView::showTimes()
     if (!m_known)
         return;
     const WorkTimes times = timesAt(*m_known, m_data.asOf());
-    m_timesSection.setVisible(!times.isEmpty() || !m_timeline->days().isEmpty());
+    m_timesSection.setVisible(!times.isEmpty() || !m_timeline->loader().days().isEmpty());
     const std::array<qint64, 3> spent{times.worked, times.waiting, times.idle};
     RowPart parts;
     parts.kind = RowPart::Kind::Segments;
@@ -1007,12 +1017,12 @@ void SessionView::showTimes()
     for (size_t i = 0; i < spent.size(); ++i) {
         m_times.at(qsizetype(i))->setText(texts::duration(spent[i]));
         if (spent[i] > 0)
-            parts.segments.emplace_back(timeColours()[i], int(spent[i]));
+            parts.segments.emplace_back(timeColors()[i], int(spent[i]));
     }
     showBar(m_timesBar, parts);
     m_timesBar->setVisible(!parts.segments.empty());
     clear(m_days);
-    const QList<WorkDay> &days = m_timeline->days();
+    const QList<WorkDay> &days = m_timeline->loader().days();
     m_daysLine->setVisible(days.size() >= 2);
     if (days.size() < 2) // the total says the same
         return;
@@ -1041,10 +1051,10 @@ void SessionView::showTimes()
 
 void SessionView::showTimelineEnd()
 {
-    const bool isCut = m_timeline->isStartCut() && m_timeline->isComplete();
+    const bool isCut = m_timeline->loader().isStartCut() && m_timeline->loader().isComplete();
     if (isCut) {
         m_timelineNote->setText(tr("The session is older than this: the log begins on %1.")
-                                    .arg(texts::fullMoment(m_timeline->logStart())));
+                                    .arg(texts::fullMoment(m_timeline->loader().logStart())));
     }
     m_timelineNote->setVisible(isCut);
 }

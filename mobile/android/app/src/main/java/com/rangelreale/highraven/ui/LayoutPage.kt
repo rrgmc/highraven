@@ -14,7 +14,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -33,7 +32,7 @@ import com.rangelreale.highraven.meaning.SessionLook
 
 /**
  * What a layout chooses, with the preview at the top while the choices scroll below it. With large text
- * or in a low window it scrolls with them. A built-in one has only its preview, and offers a copy.
+ * or in a low window it scrolls with them. A built-in one keeps its name.
  */
 @Composable
 internal fun LayoutChoices(
@@ -41,18 +40,10 @@ internal fun LayoutChoices(
     modifier: Modifier,
     onLook: ((SessionLook) -> SessionLook) -> Unit,
     onRename: () -> Unit,
-    onDuplicate: () -> Unit,
 ) = BoxWithConstraints(modifier.fillMaxSize()) {
     val height = maxHeight
     val hasRoom = height >= ROOM_FOR_BOTH && LocalDensity.current.fontScale <= LARGEST_FOR_BOTH
     when {
-        layout.isBuiltIn -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-            ReadingColumn(Modifier.align(Alignment.CenterHorizontally)) {
-                Explanation(stringResource(R.string.layout_built_in_text))
-                OutlinedButton(onDuplicate) { Text(stringResource(R.string.view_duplicate)) }
-            }
-            Preview(layout.look)
-        }
         hasRoom -> Column(Modifier.fillMaxSize()) {
             Preview(layout.look, height * PART_OF_PREVIEW)
             Reading(Modifier.weight(1f)) { Choices(layout, onLook, onRename) }
@@ -116,7 +107,8 @@ private fun Choices(layout: SessionLayout, onLook: ((SessionLook) -> SessionLook
     fun Switch(title: Int, isOn: Boolean, hint: Int? = null, isEnabled: Boolean = true, with: SessionLook.(Boolean) -> SessionLook) =
         SwitchRow(stringResource(title), isOn, hint?.let { stringResource(it) }, isEnabled) { value -> onLook { it.with(value) } }
 
-    Column(
+    if (layout.isBuiltIn) Explanation(stringResource(R.string.layout_built_in_text))
+    else Column(
         Modifier
             .fillMaxWidth()
             .clickable(onClickLabel = stringResource(R.string.layout_rename_action), role = Role.Button, onClick = onRename)
@@ -137,7 +129,7 @@ private fun Choices(layout: SessionLayout, onLook: ((SessionLook) -> SessionLook
     }
     Section(R.string.layout_pills) {
         Choice(R.string.field_project, FIELDS, look.project) { copy(project = it) }
-        Choice(R.string.field_account, FIELDS, look.account) { copy(account = it) }
+        Choice(R.string.field_account, ACCOUNT_FIELDS, look.account) { copy(account = it) }
         Choice(R.string.field_agent, FIELDS, look.agent) { copy(agent = it) }
         Choice(R.string.field_machine, FIELDS, look.machine) { copy(machine = it) }
         Choice(R.string.layout_context, CONTEXTS, look.context) { copy(context = it) }
@@ -167,9 +159,12 @@ private val SPACINGS = listOf(
     SessionLook.Spacing.Wide to R.string.layout_large,
 )
 
-private val FIELDS = listOf(
+private val FIELDS = fieldsWith(R.string.layout_when_different)
+private val ACCOUNT_FIELDS = fieldsWith(R.string.layout_with_several_accounts)
+
+private fun fieldsWith(whenDifferent: Int) = listOf(
     SessionLook.Field.Always to R.string.layout_always_shown,
-    SessionLook.Field.WhenDifferent to R.string.layout_when_different,
+    SessionLook.Field.WhenDifferent to whenDifferent,
     SessionLook.Field.Icon to R.string.layout_as_icon,
     SessionLook.Field.Hidden to R.string.layout_hidden,
 )

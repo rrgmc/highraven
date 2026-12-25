@@ -9,6 +9,7 @@
 #include <QJsonObject>
 #include <QList>
 #include <QString>
+#include <QStringList>
 
 #include <optional>
 
@@ -17,8 +18,9 @@ namespace highraven
 
 // Counting tokens in the transcripts that agents keep, a JSON object on each line. Only the counts,
 // the model's name, who answers approvals, which turn failed or was broken off and the session's ID
-// for remote use are taken from them, and the last reply where the agent's hook does not have it.
-// Nothing else of a transcript goes anywhere, and the reply never leaves the machine.
+// for remote use are taken from them, and where the agent's hooks do not have them the last reply
+// and what I wrote. Nothing else of a transcript goes anywhere, and neither of the two leaves the
+// machine, but for the title that a prompt gives its session.
 
 struct TokenUse {
     qint64 input = 0; // without the cache
@@ -60,7 +62,8 @@ struct TranscriptRead {
     std::optional<Failure> failure; // why the last new one that failed did, when it is known
     QString reply; // the last one, when the turn can end with it: only for this machine
     bool anyReply = false;
-    FormatCheck check;      // of the new lines
+    QStringList prompts; // the new ones, as I wrote them: only read with TranscriptFormat::prompts
+    FormatCheck check;   // of the new lines
     bool restarted = false; // the file had become shorter, so it was read from its start
     bool pending = false;   // it ends in a line that is still being written
 };
@@ -93,6 +96,9 @@ struct TranscriptFormat {
     std::optional<TranscriptStep> (*stepOf)(const QByteArray &line) = nullptr;
     // The agent writes lines of other kinds behind its steps, so the last step can be further back.
     bool stepsAreBetweenOthers = false;
+    // Reads what I wrote and nothing else, for an agent whose hooks do not always say that I wrote
+    // something. Else null.
+    const TranscriptFormat *prompts = nullptr;
 };
 
 // The last line of a transcript, and when it was written.

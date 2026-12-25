@@ -2,7 +2,7 @@ import Meaning
 import Observation
 import SwiftUI
 
-/// The shapes of an icon, ready to be drawn in any size and colour.
+/// The shapes of an icon, ready to be drawn in any size and color.
 struct DrawnIcon {
     let fill: Path
     let isEvenOdd: Bool
@@ -96,7 +96,7 @@ enum OwnIcon: String, CaseIterable {
 }
 
 extension DrawnIcon {
-    /// For a menu, which takes no view. In the colour of its line.
+    /// For a menu, which takes no view. In the color of its line.
     @MainActor
     var menuImage: Image {
         let side = 20.0
@@ -118,13 +118,13 @@ extension DrawnIcon {
 /// Says nothing by itself: what it stands for is always beside it, or said by what holds it.
 struct IconPicture: View {
     let icon: DrawnIcon
-    let colour: Color
+    let color: Color
     /// It grows with the text.
     @ScaledMetric(relativeTo: .caption) private var side = 12.0
 
-    init(_ icon: DrawnIcon, _ colour: Color, size: Double) {
+    init(_ icon: DrawnIcon, _ color: Color, size: Double) {
         self.icon = icon
-        self.colour = colour
+        self.color = color
         _side = ScaledMetric(wrappedValue: size, relativeTo: .caption)
     }
 
@@ -132,8 +132,8 @@ struct IconPicture: View {
         let scale = side / icon.box
         let pen = StrokeStyle(lineWidth: icon.pen * scale, lineCap: .round, lineJoin: .round)
         ZStack {
-            Scaled(path: icon.fill, scale: scale).fill(colour, style: FillStyle(eoFill: icon.isEvenOdd))
-            Scaled(path: icon.lines, scale: scale).stroke(colour, style: pen)
+            Scaled(path: icon.fill, scale: scale).fill(color, style: FillStyle(eoFill: icon.isEvenOdd))
+            Scaled(path: icon.lines, scale: scale).stroke(color, style: pen)
         }
         .frame(width: side, height: side)
         .accessibilityHidden(true)

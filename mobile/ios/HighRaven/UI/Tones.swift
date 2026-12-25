@@ -2,8 +2,8 @@ import Meaning
 import SwiftUI
 import UIKit
 
-/// What a colour says. The same kinds and colours as on the desktop and on Android, and always beside a
-/// word: no state is told by its colour alone.
+/// What a color says. The same kinds and colors as on the desktop and on Android, and always beside a
+/// word: no state is told by its color alone.
 enum Tone: Hashable {
     /// Waits for me.
     case attention
@@ -17,7 +17,7 @@ enum Tone: Hashable {
     case notLanded
     case neutral
 
-    /// Of a dot, a bar, an outline or an icon on the screen's own colour.
+    /// Of a dot, a bar, an outline or an icon on the screen's own color.
     var mark: Color { shades.mark }
     /// Behind a word in `ink`.
     var fill: Color { shades.fill }
@@ -129,7 +129,9 @@ extension Tone {
     init(_ entry: Activity) {
         switch entry.kind {
         case .stuck: self = .attention
-        case .summary, .notice, .end: self = .neutral
+        case .need: self = entry.failure == nil ? .attention : .bad
+        case .steps: self = .good
+        case .summary, .notice, .end, .pull, .tag, .compact: self = .neutral
         case .start, .state: self.init(entry.state)
         }
     }
@@ -147,13 +149,13 @@ extension RowGround {
     func fill(_ strength: Double = 1) -> some View {
         let share = isLatest ? strength : 0
         return ZStack {
-            if isStriped { Self.stripeColour.opacity(1 - share) }
-            if isLatest { Self.latestColour.opacity(share) }
+            if isStriped { Self.stripeColor.opacity(1 - share) }
+            if isLatest { Self.latestColor.opacity(share) }
         }
     }
 
-    private static let stripeColour = Color(light: 0x000000, 0.04, dark: 0xFFFFFF, 0.06)
-    private static let latestColour = Color(light: 0x06B6D4, 0.06, dark: 0x06B6D4, 0.09)
+    private static let stripeColor = Color(light: 0x000000, 0.04, dark: 0xFFFFFF, 0.06)
+    private static let latestColor = Color(light: 0x06B6D4, 0.06, dark: 0x06B6D4, 0.09)
 }
 
 extension Color {

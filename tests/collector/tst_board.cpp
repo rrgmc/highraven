@@ -875,8 +875,8 @@ void BoardTest::categorizes()
     const Category work = board->addCategory(u"  Work  "_s, {});
     QCOMPARE(work.name, u"Work"_s);
     const Category home = board->addCategory(u"Home"_s, u"#ABCDEF"_s);
-    QCOMPARE(home.colour, u"#abcdef"_s);
-    QVERIFY(board->addCategory(u"Third"_s, {}).colour != work.colour);
+    QCOMPARE(home.color, u"#abcdef"_s);
+    QVERIFY(board->addCategory(u"Third"_s, {}).color != work.color);
     QCOMPARE(categories.count(), 3);
     QCOMPARE(sessions.count(), 0); // none of them changed
 
@@ -896,7 +896,7 @@ void BoardTest::categorizes()
 
     board->updateCategory(work.id, u"Job"_s, std::nullopt);
     QCOMPARE(board->session(s.key()).category.name, u"Job"_s);
-    QCOMPARE(board->session(s.key()).category.colour, work.colour);
+    QCOMPARE(board->session(s.key()).category.color, work.color);
     board->setProjectCategory(u"example/shop"_s, 0);
     QCOMPARE(board->session(s.key()).category.source, Source::None);
     QList<qint64> order;

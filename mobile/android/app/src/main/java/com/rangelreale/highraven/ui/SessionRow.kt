@@ -143,7 +143,7 @@ private fun NoticeBell(notice: Notice, now: Instant) {
         contentAlignment = Alignment.Center,
     ) {
         // It grows with the text.
-        Icon(painterResource(R.drawable.ic_bell), spoken, Modifier.size(with(LocalDensity.current) { 14.sp.toDp() }), tint = notifiedColour)
+        Icon(painterResource(R.drawable.ic_bell), spoken, Modifier.size(with(LocalDensity.current) { 14.sp.toDp() }), tint = notifiedColor)
     }
 }
 
@@ -208,7 +208,7 @@ private fun RowLines(
 }
 
 /**
- * A colour at the row's beginning, for what the badges say too. Not for what does not count as mine to
+ * A color at the row's beginning, for what the badges say too. Not for what does not count as mine to
  * do, nor for the pull requests of one that is out of my way.
  */
 @Composable
@@ -223,10 +223,10 @@ private val Session.isBlocked: Boolean
     get() = status.kind == StatusKind.PullBlocked ||
         forge.hasFailingChecks && statusAfterWork?.kind != StatusKind.PullBlocked
 
-private fun Modifier.edge(colour: Color?): Modifier = if (colour == null) this else drawBehind {
+private fun Modifier.edge(color: Color?): Modifier = if (color == null) this else drawBehind {
     val width = 4.dp.toPx()
     val left = if (layoutDirection == LayoutDirection.Ltr) 0f else size.width - width
-    drawRect(colour, Offset(left, 0f), Size(width, size.height))
+    drawRect(color, Offset(left, 0f), Size(width, size.height))
 }
 
 @Composable
@@ -305,10 +305,10 @@ private fun AgentsLine(session: Session, look: SessionLook, now: Instant, hasSum
 
 @Composable
 private fun FailureLine(text: String, isQuiet: Boolean) {
-    val colour = if (isQuiet) MaterialTheme.colorScheme.onSurfaceVariant else Tone.Bad.shades.mark
+    val color = if (isQuiet) MaterialTheme.colorScheme.onSurfaceVariant else Tone.Bad.shades.mark
     val style = MaterialTheme.typography.bodyMedium
-    IconLine(R.drawable.ic_failure, colour, with(LocalDensity.current) { style.lineHeight.toDp() }) {
-        Text(text, Modifier.weight(1f), color = colour, style = style, maxLines = 2, overflow = TextOverflow.Ellipsis)
+    IconLine(R.drawable.ic_failure, color, with(LocalDensity.current) { style.lineHeight.toDp() }) {
+        Text(text, Modifier.weight(1f), color = color, style = style, maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -393,7 +393,7 @@ private fun Place(session: Session, list: ListLook) {
     if (pills.isEmpty() && category == null && tokens == null) return
     BadgeLine {
         for (pill in pills) Field.of(pill.level)?.let { FieldPill(it, pill.value, isIcon = pill.isIcon) }
-        if (category != null) CategoryMark(category.name, category.colour)
+        if (category != null) CategoryMark(category.name, category.color)
         if (tokens != null) ContextSize(tokens)
     }
 }
@@ -409,21 +409,21 @@ internal fun SmallText(
     text: String,
     modifier: Modifier = Modifier,
     maxLines: Int = 1,
-    colour: Color = MaterialTheme.colorScheme.onSurfaceVariant,
+    color: Color = MaterialTheme.colorScheme.onSurfaceVariant,
 ) = Text(
     text,
     modifier,
-    color = colour,
+    color = color,
     style = MaterialTheme.typography.bodySmall,
     maxLines = maxLines,
     overflow = TextOverflow.Ellipsis,
 )
 
-/** My own colour, which can be any, so the name stands beside it and not on it. */
+/** My own color, which can be any, so the name stands beside it and not on it. */
 @Composable
-internal fun CategoryMark(name: String, colour: String) =
+internal fun CategoryMark(name: String, color: String) =
     Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-        Dot(colourFrom(colour) ?: Tone.Neutral.shades.mark)
+        Dot(colorFrom(color) ?: Tone.Neutral.shades.mark)
         SmallText(name)
     }
 
@@ -468,7 +468,7 @@ private fun MoreBranches(more: Int, problems: Int) {
     SmallText(
         if (hasProblem) stringResource(R.string.branches_more_problems, more, problems) else stringResource(R.string.branches_more, more),
         Modifier.semantics { contentDescription = spoken },
-        colour = if (hasProblem) Tone.Bad.shades.mark else quiet,
+        color = if (hasProblem) Tone.Bad.shades.mark else quiet,
     )
 }
 

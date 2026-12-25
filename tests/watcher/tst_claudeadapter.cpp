@@ -228,6 +228,10 @@ void ClaudeAdapterTest::titles()
         1, u"UserPromptSubmit"_s, {{"prompt"_L1, "Fix it"_L1}, {"session_title"_L1, "Login"_L1}}));
     QCOMPARE(named->event.title, u"Login"_s);
     QCOMPARE(named->event.titleSource, TitleSource::Custom);
+    // One that I chose is no place for a key either, but keeps its paths.
+    const auto secret = readAgentEvent(
+        hook(1, u"Stop"_s, {{"session_title"_L1, "/home/me/shop TOKEN=abcd1234"_L1}}));
+    QCOMPARE(secret->event.title, u"/home/me/shop TOKEN=[secret]"_s);
 
     QCOMPARE(readAgentEvent(hook(1, u"Stop"_s))->event.titleSource, TitleSource::None);
 }
@@ -479,6 +483,7 @@ void ClaudeAdapterTest::ourSkill_data()
     add("the progress until it is stopped", u"/highraven-progress forever"_s, Report::Progress,
         true);
     add("the end of the progress", u"/highraven-progress stop"_s, Report::None, true);
+    add("the window", u"/highraven-open"_s, Report::None, true);
     add("another", u"/highraven-summary2"_s, Report::None, false);
     add("another that stops", u"/deploy stop"_s, Report::None, false);
     add("talked about", u"run /highraven-summary"_s, Report::None, false);

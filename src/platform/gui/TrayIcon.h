@@ -39,8 +39,8 @@ struct TrayPlace {
     // Shows an icon with this menu, until the object goes. The menu says aboutToShow() each time it
     // opens, and is then read again.
     std::function<std::unique_ptr<TrayIcon>(const QIcon &icon, QMenu *menu)> show;
-    // The icon is one colour that the system chooses (a template image), so it has no other.
-    bool oneColour = false;
+    // The icon is one color that the system chooses (a template image), so it has no other.
+    bool oneColor = false;
 };
 TrayPlace systemTray();
 

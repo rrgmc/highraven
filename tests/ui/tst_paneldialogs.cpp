@@ -1,5 +1,5 @@
 // The window for the names of the accounts, over a session list.
-#include "SessionPanelFixture.h"
+#include "InMemorySessionPanelFixture.h"
 #include "ui/sessions/PillsDialog.h"
 #include "ui/sessions/SessionCommands.h"
 
@@ -18,7 +18,7 @@
 using namespace highraven;
 using namespace highraven::testing;
 
-class PanelDialogsTest : public SessionPanelFixture
+class PanelDialogsTest : public InMemorySessionPanelFixture
 {
     Q_OBJECT
 
@@ -89,7 +89,7 @@ private slots:
             auto *accounts = dialog->findChild<QTreeWidget *>("accounts");
             auto *name = dialog->findChild<QLineEdit *>("name");
             auto *save = dialog->findChild<QPushButton *>("save");
-            QTRY_COMPARE(accounts->topLevelItemCount(), 2);
+            QCOMPARE(accounts->topLevelItemCount(), 2);
             QVERIFY(accounts->currentItem()); // one that wants a name
             QVERIFY(!save->isEnabled());
             for (int row = 0; row < 2; ++row) {
@@ -108,9 +108,8 @@ private slots:
             QCOMPARE(name->text(), QStringLiteral("my office"));
             QVERIFY(save->isEnabled());
             QTest::keyClick(name, Qt::Key_Return);
-            QTRY_COMPARE(accounts->currentItem()->text(0), QStringLiteral("my office"));
-            QTRY_COMPARE(live->data().find(one->key())->session.account,
-                         QStringLiteral("my office"));
+            QCOMPARE(accounts->currentItem()->text(0), QStringLiteral("my office"));
+            QCOMPARE(live->data().find(one->key())->session.account, QStringLiteral("my office"));
             QVERIFY(!save->isEnabled());
             QVERIFY(dialog->isVisible()); // Enter closes nothing
             done = true;
@@ -127,7 +126,7 @@ private slots:
     void customizesPills()
     {
         start();
-        QTRY_VERIFY(live->data().hasLooks());
+        QVERIFY(live->data().hasLooks());
         // From a session its own come first.
         inPills(menuOf("First").get(), [&](QDialog *dialog) {
             const QStringList rows = rowsOf(dialog);
@@ -146,10 +145,10 @@ private slots:
             QVERIFY(dialog->findChild<QRadioButton *>("showsIcon")->isChecked());
             QVERIFY(live->board().looks().isEmpty()); // until OK
             okOf(dialog)->click();
-            QTRY_VERIFY(!dialog->isVisible());
+            QVERIFY(!dialog->isVisible());
         });
         const PillLook icon{{}, PillLook::Shows::Icon, {}};
-        QTRY_COMPARE(live->data().looks().size(), 2);
+        QCOMPARE(live->data().looks().size(), 2);
         QCOMPARE(live->board().looks().of("machine", "laptop"), icon);
         QCOMPARE(live->board().looks().of("project", "example/site"),
                  (PillLook{{}, PillLook::Shows::Text, "Site"}));
@@ -162,9 +161,9 @@ private slots:
             QCOMPARE(dialog->findChild<QLineEdit *>("text")->text(), QStringLiteral("Site"));
             dialog->findChild<QRadioButton *>("showsName")->click();
             okOf(dialog)->click();
-            QTRY_VERIFY(!dialog->isVisible());
+            QVERIFY(!dialog->isVisible());
         });
-        QTRY_COMPARE(live->data().looks().size(), 1);
+        QCOMPARE(live->data().looks().size(), 1);
 
         // Cancel saves nothing.
         inPills(menuOf("example/site").get(), [&](QDialog *dialog) {
@@ -177,10 +176,10 @@ private slots:
     void searchesPills()
     {
         start();
-        QTRY_VERIFY(live->data().hasLooks());
+        QVERIFY(live->data().hasLooks());
         // Of a machine that has no session any more.
         live->board().setLook({"machine", "old-desktop", {{}, PillLook::Shows::Icon, {}}});
-        QTRY_COMPARE(live->data().looks().size(), 1);
+        QCOMPARE(live->data().looks().size(), 1);
         PillsDialog dialog(live->data());
         dialog.show();
         auto *list = dialog.findChild<QListWidget *>("pills");
@@ -213,15 +212,15 @@ private slots:
     {
         start();
         live->board().setArchived(three->key(), true);
-        QTRY_VERIFY(!live->data().find(three->key()));
+        QVERIFY(!live->data().find(three->key()));
         PillsDialog dialog(live->data());
-        QTRY_VERIFY(rowsOf(&dialog).contains("example/site"));
+        QVERIFY(rowsOf(&dialog).contains("example/site"));
     }
 
     void keepsThePillsThatFailed()
     {
         start();
-        QTRY_VERIFY(live->data().hasLooks());
+        QVERIFY(live->data().hasLooks());
         // The collector takes no name this long.
         const QString tooLong(ChosenLook::kMostValue + 1, 'x');
         PillsDialog dialog(live->data(), {{GroupLevel::Project, tooLong}});
@@ -230,14 +229,16 @@ private slots:
         dialog.findChild<QRadioButton *>("showsIcon")->click();
         choose(&dialog, "laptop");
         dialog.findChild<QRadioButton *>("showsIcon")->click();
+        live->client().setHoldRequests(true);
         okOf(&dialog)->click();
         QVERIFY(!okOf(&dialog)->isEnabled()); // until all have answered
-        QTRY_VERIFY(problem->isVisible());
+        live->client().setHoldRequests(false);
+        QVERIFY(problem->isVisible());
         QVERIFY(dialog.isVisible());
         QVERIFY(okOf(&dialog)->isEnabled());
         QCOMPARE(dialog.findChild<QListWidget *>("pills")->currentItem()->text(), tooLong);
         QVERIFY(dialog.findChild<QRadioButton *>("showsIcon")->isChecked());
-        QTRY_VERIFY(!live->data().looks().of("machine", "laptop").isPlain());
+        QVERIFY(!live->data().looks().of("machine", "laptop").isPlain());
         // As it was: nothing is left to save.
         dialog.findChild<QRadioButton *>("showsName")->click();
         QVERIFY(!problem->isVisible());
@@ -249,47 +250,48 @@ private slots:
     void pillsFollowTheCollector()
     {
         start();
-        QTRY_VERIFY(live->data().hasLooks());
+        QVERIFY(live->data().hasLooks());
         PillsDialog dialog(live->data(), {{GroupLevel::Machine, "laptop"}});
         dialog.show();
         auto *text = dialog.findChild<QLineEdit *>("text");
         live->board().setLook({"machine", "laptop", {{}, PillLook::Shows::Text, "Lap"}});
-        QTRY_COMPARE(text->text(), QStringLiteral("Lap"));
+        QCOMPARE(text->text(), QStringLiteral("Lap"));
         text->clear();
         QTest::keyClicks(text, "Mine");
         live->board().setLook({"machine", "laptop", {{}, PillLook::Shows::Text, "Theirs"}});
-        QTRY_COMPARE(live->data().looks().of("machine", "laptop").text, QStringLiteral("Theirs"));
+        QCOMPARE(live->data().looks().of("machine", "laptop").text, QStringLiteral("Theirs"));
         QCOMPARE(text->text(), QStringLiteral("Mine"));
 
         // Another collector has looks of its own.
-        TestServer other;
-        live->panels.choice.known.append({"two", "The office", other.place(), true, {}});
-        live->panels.choice.choose("two");
-        QTRY_VERIFY(dialog.findChild<QLabel *>("problem")->isVisible());
-        QTRY_VERIFY(live->data().isLive());
+        TestBoard otherBoard;
+        live->addBoard(QStringLiteral("other"), otherBoard);
+        live->choice.known.append({"two", "The office", QStringLiteral("other"), true, {}});
+        live->choice.choose("two");
+        QVERIFY(dialog.findChild<QLabel *>("problem")->isVisible());
+        QVERIFY(live->data().isLive());
         QVERIFY(text->text().isEmpty());
-        QVERIFY(other.board->looks().isEmpty());
+        QVERIFY(otherBoard->looks().isEmpty());
     }
 
     // A secondary copies them from its primary, which is where they are changed. Its sessions' own
     // marks stay (docs/one-app.md, "What is copied").
     void onASecondary()
     {
-        setUp(TestServer::secondary());
+        setUp(InMemoryPanels::secondary());
         live->board().addCategory("Work", "#3b82f6");
         Event event = one->tool(live->now());
         event.accountId = "0a1b";
         event.accountPlace = "~/.claude-work";
         live->board().apply({event});
         start();
-        QTRY_VERIFY(live->data().isCopy());
+        QVERIFY(live->data().isCopy());
         QCOMPARE(live->data().copiedFrom(), QStringLiteral("Home"));
         QVERIFY(!live->data().canChangeSettings());
 
         bool done = false;
         inDialog("accountsDialog", [&](QWidget *dialog) {
             auto *accounts = dialog->findChild<QTreeWidget *>("accounts");
-            QTRY_COMPARE(accounts->topLevelItemCount(), 1);
+            QCOMPARE(accounts->topLevelItemCount(), 1);
             accounts->setCurrentItem(accounts->topLevelItem(0));
             QVERIFY(!dialog->findChild<QLineEdit *>("name")->isEnabled());
             QVERIFY(!dialog->findChild<QPushButton *>("save")->isEnabled());
@@ -313,7 +315,7 @@ private slots:
         }
         const auto session = menuOf("First");
         QVERIFY(session->findChild<QMenu *>("categoryMenu")->isEnabled());
-        QTRY_VERIFY(live->data().hasLooks());
+        QVERIFY(live->data().hasLooks());
         const auto pills = menuOf("First");
         inPills(pills.get(), [](QDialog *dialog) {
             QVERIFY(dialog->findChild<QLabel *>("copied")->isVisible());
@@ -323,11 +325,11 @@ private slots:
         QAction *work = actionOf(*session->findChild<QMenu *>("categoryMenu"), "Work");
         QVERIFY(work->isEnabled());
         work->trigger();
-        QTRY_COMPARE(live->data().find(one->key())->session.category.name, QStringLiteral("Work"));
+        QCOMPARE(live->data().find(one->key())->session.category.name, QStringLiteral("Work"));
         QAction *archive = session->findChild<QAction *>("archive");
         QVERIFY(archive->isEnabled());
         archive->trigger();
-        QTRY_VERIFY(live->board().session(one->key()).archived);
+        QVERIFY(live->board().session(one->key()).archived);
     }
 };
 

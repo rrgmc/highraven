@@ -48,7 +48,7 @@ QByteArray json(const LayoutNode &tree)
     return QJsonDocument(layoutToJson(tree)).toJson();
 }
 
-DropTarget centre(const NodePath &path)
+DropTarget center(const NodePath &path)
 {
     return {path, {}};
 }
@@ -150,7 +150,7 @@ private slots:
         QCOMPARE(node({0}).titles, (std::vector<QString>{"Alpha", ""}));
         QCOMPARE(node({0}).current, 1);
         // A panel put in the empty tab names it.
-        QVERIFY(editor->drop(work, centre({0, 1}), added("beta")));
+        QVERIFY(editor->drop(work, center({0, 1}), added("beta")));
         QCOMPARE(node({0}).titles, (std::vector<QString>{"Alpha", "Beta"}));
     }
 
@@ -159,7 +159,7 @@ private slots:
         Panel a = *node({0}).panel;
         a.settings = {{"filter", "x"}};
         a.title = "Mine";
-        a.colour = "#14b8a6";
+        a.color = "#14b8a6";
         store->setPanel(work, a);
         editor->cellCommand(work, {0}, Cell::Duplicate);
         QCOMPARE(tree().children.size(), std::size_t(3));
@@ -167,7 +167,7 @@ private slots:
         QVERIFY(copy.id != "a" && !copy.id.isEmpty());
         QCOMPARE(copy.settings, a.settings);
         QCOMPARE(copy.title, a.title);
-        QCOMPARE(copy.colour, a.colour);
+        QCOMPARE(copy.color, a.color);
 
         // One in a tab gets the next tab.
         editor->cellCommand(work, {2, 0}, Cell::Duplicate);
@@ -234,7 +234,7 @@ private slots:
 
     void addsAPanel()
     {
-        QVERIFY(editor->drop(work, centre({1, 1, 1}), added("beta")));
+        QVERIFY(editor->drop(work, center({1, 1, 1}), added("beta")));
         const Panel added1 = *node({1, 1, 1}).panel;
         QCOMPARE(added1.type, QStringLiteral("beta"));
         QVERIFY(!added1.id.isEmpty());
@@ -252,23 +252,23 @@ private slots:
         QCOMPARE(node({1, 0}).panel->type, QStringLiteral("alpha"));
         QVERIFY(!layout::findPanel(tree(), "b"));
 
-        // A tab in the centre of a cell with a panel.
-        QVERIFY(editor->drop(other, centre({}), added("beta")));
+        // A tab in the center of a cell with a panel.
+        QVERIFY(editor->drop(other, center({}), added("beta")));
         QCOMPARE(store->layout(other)->titles, (std::vector<QString>{"Alpha", "Beta"}));
     }
 
     void refuses()
     {
         const LayoutNode before = tree();
-        QVERIFY(!editor->drop(work, centre({0}), added("gamma")));
-        QVERIFY(!editor->drop(work, centre({9}), added("beta")));
+        QVERIFY(!editor->drop(work, center({0}), added("gamma")));
+        QVERIFY(!editor->drop(work, center({9}), added("beta")));
         QVERIFY(!editor->drop(work, tabBar({1}, 9), added("beta")));
         QVERIFY(!editor->drop(work, tabBar({0}, 0), added("beta")));
         QVERIFY(!editor->drop(work, replace({1}), added("beta")));
-        QVERIFY(!editor->drop("nothing", centre({0}), added("beta")));
+        QVERIFY(!editor->drop("nothing", center({0}), added("beta")));
         // Onto itself, and from where something else is by now.
-        QVERIFY(!editor->drop(work, centre({0}), moved(work, {0}, "a")));
-        QVERIFY(!editor->drop(work, centre({1, 0}), moved(work, {0}, "gone")));
+        QVERIFY(!editor->drop(work, center({0}), moved(work, {0}, "a")));
+        QVERIFY(!editor->drop(work, center({1, 0}), moved(work, {0}, "gone")));
         QCOMPARE(json(tree()), json(before));
         QVERIFY(!store->canUndo(work));
     }
@@ -289,7 +289,7 @@ private slots:
 
     void movesBetweenDashboards()
     {
-        QVERIFY(editor->drop(other, centre({}), moved(work, {1, 0}, "b")));
+        QVERIFY(editor->drop(other, center({}), moved(work, {1, 0}, "b")));
         QVERIFY(!layout::findPanel(tree(), "b"));
         const LayoutNode target = *store->layout(other);
         QCOMPARE(target.kind, Kind::Tabs);
@@ -301,8 +301,8 @@ private slots:
         QCOMPARE(json(*store->layout(other)), json(panelCell("z")));
 
         // Only a panel goes to another dashboard.
-        QVERIFY(!editor->drop(other, centre({}), moved(work, {1}, QString())));
-        QVERIFY(!editor->drop(other, centre({}), moved(work, {1, 1, 1}, QString())));
+        QVERIFY(!editor->drop(other, center({}), moved(work, {1}, QString())));
+        QVERIFY(!editor->drop(other, center({}), moved(work, {1, 1, 1}, QString())));
     }
 
     // The view
@@ -327,15 +327,15 @@ private slots:
         PlainFactory factory;
         LayoutView view(&factory);
         view.setTree(tree());
-        bool maximised = false;
+        bool maximized = false;
         editor->attach(&view, work,
-                       {[&](QWidget *cell) { maximised = cell == view.cellAt({0}); },
-                        [&](QWidget * /*cell*/) { return maximised; }});
+                       {[&](QWidget *cell) { maximized = cell == view.cellAt({0}); },
+                        [&](QWidget * /*cell*/) { return maximized; }});
 
         // Locked: what leaves the layout alone.
-        QCOMPARE(cellMenuTexts(view, {0}), QStringList{"Maximise"});
-        choose(view, "Maximise");
-        QTRY_VERIFY(maximised);
+        QCOMPARE(cellMenuTexts(view, {0}), QStringList{"Maximize"});
+        choose(view, "Maximize");
+        QTRY_VERIFY(maximized);
         QCOMPARE(cellMenuTexts(view, {0}), QStringList{"Restore"});
         // An empty cell has nothing then.
         QCOMPARE(cellMenuTexts(view, {1, 1, 1}), QStringList());

@@ -21,6 +21,7 @@ Start with the design, then the milestones. The rest is detail to read when work
 | [mobile.md](mobile.md) | the plan for the Android and iOS apps |
 | [one-app.md](one-app.md) | The watcher and the collector as one app, and secondary collectors, as built |
 | [running-sessions.md](running-sessions.md) | research: what it would take to run full sessions in High Raven, and whether it is allowed. Not planned |
+| [flaky-tests.md](flaky-tests.md) | review of our tests against Qt's advice on flaky tests, what failed in CI, and what to do |
 | [security-review.md](security-review.md) | source-code security review, findings, what became of each, and the decisions |
 
 Where documents disagree, the design wins, and the other one is corrected. When a build shows something different from what is written, correct the document in the same change.

@@ -22,7 +22,7 @@ namespace highraven
 class Card;
 class Hairline;
 class NoteBar;
-class ActivityModel;
+class TimelineModel;
 class PartsWidget;
 
 // Everything about one session: what it is, its summary, repositories, pull requests, tokens and
@@ -133,7 +133,7 @@ private:
     Section m_reposSection;
     Section m_tokensSection;
     Section m_timesSection;
-    ActivityModel *m_timeline = nullptr;
+    TimelineModel *m_timeline = nullptr;
     QLabel *m_timelineNote = nullptr;
 };
 

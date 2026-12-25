@@ -1,6 +1,6 @@
 #pragma once
 
-#include "dialogs/ColourDot.h"
+#include "dialogs/ColorDot.h"
 
 #include <QColor>
 #include <QIcon>
@@ -8,7 +8,7 @@
 
 class QPainter;
 
-// Line icons drawn in code, in the text colour of the palette at the time they are painted, so they
+// Line icons drawn in code, in the text color of the palette at the time they are painted, so they
 // follow a change between light and dark.
 namespace highraven::icons
 {
@@ -23,7 +23,7 @@ enum class Icon {
     Default, // the one that is used when no other is chosen
     Dashboards,
     AddPanel,
-    Maximise,
+    Maximize,
     Restore,
     More,
     Detach,
@@ -78,7 +78,7 @@ QIcon icon(Icon which);
 // it.
 QIcon chosenIcon(const QString &id, Icon plain);
 
-// The same drawing in a colour of the caller's, as part of something that paints itself.
-void paint(QPainter &painter, const QRectF &rect, Icon which, const QColor &colour);
+// The same drawing in a color of the caller's, as part of something that paints itself.
+void paint(QPainter &painter, const QRectF &rect, Icon which, const QColor &color);
 
 } // namespace highraven::icons

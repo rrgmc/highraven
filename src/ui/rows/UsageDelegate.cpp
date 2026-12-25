@@ -18,15 +18,15 @@ constexpr int kIndent = 8;
 constexpr int kMeterHeight = 6;
 constexpr int kLeastMeter = 48;
 constexpr int kMostMeter = 240;
-// In percent. The number is bold from the first on, so that the colour says nothing alone.
+// In percent. The number is bold from the first on, so that the color says nothing alone.
 constexpr int kNearlyFull = 80;
 constexpr int kFull = 95;
 
-QColor colourOf(int used)
+QColor colorOf(int used)
 {
-    return used >= kFull         ? rowcolours::bad
-           : used >= kNearlyFull ? rowcolours::attention
-                                 : rowcolours::busy;
+    return used >= kFull         ? rowcolors::bad
+           : used >= kNearlyFull ? rowcolors::attention
+                                 : rowcolors::busy;
 }
 
 QString readToolTip(const UsageRow &row)
@@ -165,7 +165,7 @@ void UsageDelegate::arrangeLimit(RowDrawing &drawing, const UsageRow &row, int r
         RowLine bar(drawing, style, at, at + meterWidth, kPadding, height);
         if (RowPart *meter = bar.shape(RowPart::Kind::Meter, meterWidth, kMeterHeight)) {
             meter->share = share / 100.0;
-            meter->colour = colourOf(share);
+            meter->color = colorOf(share);
             meter->toolTip = toolTip;
         }
         at += meterWidth + RowLine::kGap;
@@ -176,7 +176,7 @@ void UsageDelegate::arrangeLimit(RowDrawing &drawing, const UsageRow &row, int r
                                       shareWidth)) {
         text->toolTip = toolTip;
         if (share >= kNearlyFull)
-            text->colour = colourOf(share);
+            text->color = colorOf(share);
     }
     if (timeWidth == 0 || !isSet(row.limit.resetsAt))
         return;

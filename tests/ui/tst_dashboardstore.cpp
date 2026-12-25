@@ -87,7 +87,7 @@ private slots:
         QCOMPARE(names(store), (QStringList{"First", "Two"}));
         const Dashboard *loaded = store.find(first);
         QVERIFY(loaded);
-        QCOMPARE(loaded->colour, QStringLiteral("#4a7bd0"));
+        QCOMPARE(loaded->color, QStringLiteral("#4a7bd0"));
         const Panel *panel = layout::findPanel(loaded->layout, "a");
         QVERIFY(panel);
         QCOMPARE(panel->title, QStringLiteral("Mine"));
@@ -217,7 +217,7 @@ private slots:
             DashboardStore store(folder);
             store.load();
             Dashboard work = dashboard("Work", splitOf({panelCell("a"), panelCell("b")}));
-            work.colour = "#4a7bd0";
+            work.color = "#4a7bd0";
             work.filter = {{"account", QJsonObject{{"include", QJsonArray{"office"}}}}};
             const QString id = store.add(work);
             store.add(dashboard("Other"));
@@ -229,7 +229,7 @@ private slots:
             copy = store.duplicate(id);
             QCOMPARE(names(store), (QStringList{"Work", "Work 2", "Other", "Last"}));
             const Dashboard made = *store.find(copy);
-            QCOMPARE(made.colour, work.colour);
+            QCOMPARE(made.color, work.color);
             QCOMPARE(made.filter, work.filter);
             const QStringList ids = panelIds(made.layout);
             QCOMPARE(ids.size(), 2);
@@ -354,7 +354,7 @@ private slots:
         QCOMPARE(again.detached, state.detached);
         QCOMPARE(again.current, state.current);
         QVERIFY(again.foldsBranches);
-        QVERIFY(again.place("main", "desk")->maximised);
+        QVERIFY(again.place("main", "desk")->maximized);
         // A setup never seen starts from the last one.
         QCOMPARE(again.place("main", "train")->geometry, QRect(10, 20, 300, 200));
         again.setPlace("main", "train", {QRect(0, 0, 100, 100), false});

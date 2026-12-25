@@ -86,12 +86,12 @@ A **view** is a tab with one panel: a name, a [panel type](design.md#panel-types
 A layout says which parts of a session show in a list, and how, as [on the desktop](design.md#session-layouts). [What a layout says](milestones.md#what-a-layout-says-there) has every choice, and [the built-in ones](#what-the-built-in-layouts-show) are below.
 
 - **A view follows the default layout** until it chooses one, and so does a view whose layout is gone. **Default (Full)** names the one that it follows now. Below the choice, the form shows the preview of the layout.
-- **The page Session layouts** is below the collectors, and the form of a view leads there too. It adds, duplicates, renames and deletes layouts, and sets the default. Each says how many views use it, and the ones that follow the default count for the default layout. Deleting asks first, and the views of the deleted one follow the default then. When it was the default itself, Full takes its place.
-- **The page of a layout** has its name, a preview and the choices, in sections like the groups of the desktop's window. A change counts at once, in every view that uses the layout. A built-in one cannot be changed and offers **Duplicate**. On Android it shows only its preview, and on iOS its choices too.
+- **The page Session layouts** is below the collectors, and the form of a view leads there too. It adds, duplicates, renames and deletes layouts, resets the built-in ones, and sets the default. Each says how many views use it, and the ones that follow the default count for the default layout. Deleting asks first, and the views of the deleted one follow the default then. When it was the default itself, Full takes its place.
+- **The page of a layout** has its name, a preview and the choices, in sections like the groups of the desktop's window. A change counts at once, in every view that uses the layout. A built-in one keeps its name and cannot be deleted. **Reset**, which asks first, puts it back as it came.
 - **The preview** stays at the top, in about a third of the height. With large text, or on a phone held sideways, it scrolls with the choices. In a wide window of the iPad it stands beside them. Its rows are those of the real list, with invented sessions, and nothing in them can be tapped.
 - **The branches** show as one line, as at most 1 to 5 lines, or not at all. A layout with a larger number shows five and keeps its number until another is chosen. So does one with "all", and one with the bar of the context size, which shows as a number.
 - **The checks** cannot be chosen while the pull requests are hidden, as they show only beside them.
-- **The title is always on a line of its own,** so there is no choice for it.
+- **The title is always on a line of its own,** and the pills are at the left, so there is no choice for either.
 - **TalkBack and VoiceOver** say the full name of a symbol or an icon, as a phone has no tooltips. A session's details have it in words.
 
 **The file** is `layouts.json` beside `views.json`, in [the desktop's format](design.md#the-file), on this device alone. A file that a newer version made is never written over: changes last until the app ends. A broken one is set aside as `layouts.json.broken`, at the first change. Until then the lists look as in Full.
@@ -158,7 +158,7 @@ Built on iOS:
 - **At first the columns are the first three views.** A header can also add a column, up to three, and remove one. What a header chooses that another column shows changes places with it, so no two columns show the same. A column goes when its view is deleted.
 - **A column is at least 300 points wide,** and more with a larger text: then fewer of them fit, and each still holds whole words. The other columns are reached by a swipe or with two buttons in the bar. One that is not seen does no work.
 - **The details** are on the right, over the board. A tap beside them closes them. A tap on a notification opens them there too.
-- **From afar:** without a connection the words that say why are large, on a coloured ground, and the columns lose their colours. The first try of a connection says so in small words only.
+- **From afar:** without a connection the words that say why are large, on a colored ground, and the columns lose their colors. The first try of a connection says so in small words only.
 - **The search is not on the board,** and what was typed in browse does not count there: a session that it leaves out would be missed.
 - **Keep the screen on** is behind the gear, in browse too, with what it costs. It holds only in a wide window and while the app is in front.
 - **Nothing moves or ticks without a reason:** the times change once a minute, so an age can be a minute late, and a change draws only the session that it is about.
@@ -169,7 +169,7 @@ What the [desktop's row](design.md#a-sessions-line) has, in the order of its nar
 
 1. the status and the age, with [the second one](design.md#a-sessions-line) as a badge with an outline beside it, and below them the title, which so has the whole width. A guessed wait has a broken outline;
 2. [why it failed](design.md#a-sessions-line), when its agent says so, or the question, when the session waits on one, else [how far it is](protocol.md#progress) with a bar, the count, the time left ("~45 min left") and the step, else the summary, at most two lines, but up to four for a question that waits for me. The summary stays under what the session reported. This line and the last ones start with [the desktop's icon](design.md#a-sessions-line) for what they are about, but those of a question and of a failure are rings, not filled. A failure is red. No layout hides a failure or a question;
-3. the project, account and machine that the groups don't name, in this order, as pills in the desktop's colours and with its icons, the category, and the context size. A [layout](#what-the-built-in-layouts-show) can add the agent, whose pill says its short name, such as "claude";
+3. the project, account and machine that the groups don't name, in this order, as pills in the desktop's colors and with its icons, the category, and the context size. A [layout](#what-the-built-in-layouts-show) can add the agent, whose pill says its short name, such as "claude";
 4. the most recent repository's pull request and checks, with "+2" for the others, or a line for each branch, up to a number of them. Then those with a problem come first, each with what is wrong ("#21 conflict"), and the last line ends with "+5 more", or in red "+5 more, 2 with a problem". [Old pull requests](design.md#a-sessions-line) are left out as they are there.
 
 - **What a row has comes from a [session layout](milestones.md#what-a-layout-says-there),** the one of [its view](#session-layouts). Its list works it out once (`ListLook`), and not each row.
@@ -187,7 +187,7 @@ Their values were chosen on pictures of a busy day on a phone and a tablet, and 
 
 | Layout | For | What it shows |
 |---|---|---|
-| **Full** | everything | the row as it always was |
+| **Full** | everything | Every part but the agent. The project, the account and the machine show when they differ. |
 | **Compact** | as many sessions as fit | The state and the status are symbols, and the progress is a count. There is no summary and no branch, but for a pull request with a problem. Of the pills, the project and the machine show when they differ. The context size shows from 80%. |
 | **Calm** | what matters now | The status is in words, but a state alone is a symbol. "Needs input" is in words too beside a trouble of its pull request. The summary stays. There are no branches, pull requests or progress, and the context size shows from 80%. The only pill is the project, when it differs. The rows have more space. |
 | **Pull requests** | how the branches stand | At most five branches have a line each, those with a problem first, with all their checks. There is no summary, progress or context size. The only pill is the project, when it differs. |
@@ -201,6 +201,9 @@ Their values were chosen on pictures of a busy day on a phone and a tablet, and 
 
 From the top: the state and its question in full, with the names of [its answers](protocol.md#questions), or [why its turn failed](protocol.md#why-a-turn-failed), as far as it is known, the summary, the progress that it reported, the repositories with their pull requests and checks, working time, tokens, and the timeline. A pull request or a failing check opens in the browser.
 
+- **The timeline** has [a row for each turn](design.md#the-timeline) under a strip of the day, as on the desktop. A tap on a turn opens it into its changes.
+  - **No tooltips on a phone,** so an open turn also has what the desktop says in them. A text under a turn takes up to three lines.
+  - **Show older** loads the next page. It can add only to the oldest turn, which then begins earlier.
 - **It follows the session** while it is open. One that ended or was archived stays, and says so. One that the collector does not know any more stays as it was last, with a line that says it.
 - **The address of a failing check** comes from GitHub or GitLab, and whoever sends a status to a commit can choose it. So it opens only when it is `https`, has a host, and has no user name or password in it: the same strict rule as for every web page here (`LinkKind.Check`, with its cases in `tests/cases/mobile/check_link.json`). Otherwise the check is a name without a link. The host can be any, since CI runs anywhere, and the desktop, which links to no check, is as it was.
 - **Open in Claude** uses only [`open.web`](design.md#opening-a-session-in-its-own-app), as the other two addresses are for computers. It names the account when the agent has several.
@@ -226,7 +229,7 @@ The [levels and the switches](design.md#setting-a-session-aside) of a session wo
 - **In the menu,** **Attention** has the levels in the collector's order, with a tick at the current one, what each does below its name, and **Note…** under them, which is off for the default level. Each switch, such as **Ongoing**, is a line of its own with a tick. A choice counts at once and closes the menu. The current level again changes nothing. On Android **Attention…** is a page of the menu, and the switches are on it too. On iOS it is a submenu, where the system cuts a long sentence after three lines. The details have all of it.
 - **The note** has a page or a dialog of its own, with a count up to 200 characters. An empty note is removed. If the level ends while one writes, it says so and saves nothing.
 - **A message after a change of the level offers no Undo,** as the former level would begin anew: it would leave out what the session asks now. iOS offers it when the session had the default level before, which has nothing to begin anew.
-- **A row** has the icon of the level, but for the default one, and of each switch that is on, after the badges. The note has the place of the summary, with the age of the level, also below a question or a progress, where the [layout](#session-layouts) shows summaries. A row that the level dims is grey, and what the level leaves out has no edge and no strong colour. An icon that the app does not have shows as a flag.
+- **A row** has the icon of the level, but for the default one, and of each switch that is on, after the badges. The note has the place of the summary, with the age of the level, also below a question or a progress, where the [layout](#session-layouts) shows summaries. A row that the level dims is gray, and what the level leaves out has no edge and no strong color. An icon that the app does not have shows as a flag.
 - **The details** say it in words below the title: "On Hold for 12 days: waits for the design team", with what the level does, and the same for the switches. On Android **Attention…** is there too, and on iOS it is in the menu of the page.
 - **TalkBack and VoiceOver** say "Attention: On Hold for 12 days" and "Marked as Ongoing" for a row, with the note, also where the layout shows none. VoiceOver has each other level, the note and the switches as actions of the row, such as "Attention: Muted" and "Turn on Ongoing".
 - **In the form of a view,** "Attention" and "Marked as" are under **Agent and work**, and "Attention" is among the groups.
@@ -473,7 +476,7 @@ What other work leaves for the app is in the bullets `- ios:` of `untested.d/`.
 |---|---|
 | Rules and connection | A Swift package, `mobile/ios/Core`, without UIKit and SwiftUI. Its tests run on the Mac with `swift test`, so they need no simulator |
 | Its parts | `Meaning`, which needs only Foundation and CryptoKit, and `Board`, with the connection, the live board and what is stored. They follow the Android packages of the same work, name by name, so that a change is easy to carry over |
-| Screens | `mobile/ios/HighRaven`, in SwiftUI. The Xcode project is in git and has synchronised folders, so a new file does not change it |
+| Screens | `mobile/ios/HighRaven`, in SwiftUI. The Xcode project is in git and has synchronized folders, so a new file does not change it |
 | Libraries of others | None. The system has TLS, the Keychain, the camera and the hashes |
 | Language | Swift 6 with its checks for data races. Warnings are errors |
 | Bundle ID | `com.rangelreale.highraven`, as on Android and macOS. It cannot change later without losing what is paired |

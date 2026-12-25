@@ -1,5 +1,7 @@
 // The cases of the session layouts that the phone apps share (tests/cases/README.md): the choices
 // as a file has them, and which pills the sessions of a list have.
+#include "protocol/Account.h"
+#include "protocol/Json.h"
 #include "support/SharedCases.h"
 #include "ui/data/PanelSettings.h"
 #include "ui/data/SessionListModel.h"
@@ -53,7 +55,8 @@ private slots:
 
     void choosesPills_data()
     {
-        addSharedCases(u"pills.json"_s, {u"now"_s, u"settings"_s, u"choices"_s, u"sessions"_s});
+        addSharedCases(u"pills.json"_s, {u"now"_s, u"settings"_s, u"choices"_s, u"sessions"_s},
+                       {u"accounts"_s});
     }
 
     void choosesPills()
@@ -68,9 +71,9 @@ private slots:
             sessions.insert(session.id,
                             std::make_shared<const KnownSession>(KnownSession{session}));
         }
-        SessionRows shown =
-            rowsOf(sessions, {},
-                   SessionListSettings::fromJson(input.value("settings"_L1).toObject()), {}, now);
+        SessionRows shown = rowsOf(
+            sessions, {}, SessionListSettings::fromJson(input.value("settings"_L1).toObject()), {},
+            now, {}, {}, fromJsonArray<Account>(input.value("accounts"_L1).toArray()));
         takeFields(shown, SessionLook::fromJson(input.value("choices"_L1).toObject()));
         QJsonObject pills;
         for (const SessionRow &row : shown.rows) {

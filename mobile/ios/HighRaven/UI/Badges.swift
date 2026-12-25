@@ -29,7 +29,7 @@ struct Badge: View {
         Text(text)
             .font(.caption.weight(.medium))
             .lineLimit(1)
-            // On the screen's own colour the words need no more than the usual ink.
+            // On the screen's own color the words need no more than the usual ink.
             .foregroundStyle(form == .filled ? tone.ink : .primary)
             .padding(.horizontal, 7)
             .padding(.vertical, 2)
@@ -158,15 +158,15 @@ struct CountBadge: View {
 /// Says nothing by itself: what it stands for is written beside it, or said by `SymbolAlone`. As on the
 /// desktop, a status is square, and a state is round.
 struct Dot: View {
-    let colour: Color
+    let color: Color
     var isOutline: Bool
     var isSquare: Bool
     /// Of an outline: that of a guess.
     var isBroken: Bool
     @ScaledMetric(relativeTo: .caption) private var side = 10.0
 
-    init(_ colour: Color, size: Double = 10, isOutline: Bool = false, isSquare: Bool = false, isBroken: Bool = false) {
-        self.colour = colour
+    init(_ color: Color, size: Double = 10, isOutline: Bool = false, isSquare: Bool = false, isBroken: Bool = false) {
+        self.color = color
         self.isOutline = isOutline
         self.isSquare = isSquare
         self.isBroken = isBroken
@@ -177,9 +177,9 @@ struct Dot: View {
         let shape = RoundedRectangle(cornerRadius: isSquare ? side / 5 : side / 2)
         Group {
             if isOutline {
-                shape.strokeBorder(colour, style: StrokeStyle(lineWidth: 2, dash: isBroken ? [3, 2] : []))
+                shape.strokeBorder(color, style: StrokeStyle(lineWidth: 2, dash: isBroken ? [3, 2] : []))
             } else {
-                shape.fill(colour)
+                shape.fill(color)
             }
         }
         .frame(width: side, height: side)
@@ -237,19 +237,19 @@ struct Meter: View {
 }
 
 extension Meter {
-    /// How far a session is: grey for what may not be so any more.
+    /// How far a session is: gray for what may not be so any more.
     init(percent: Int, isOld: Bool) {
         self.init(share: Double(percent) / 100, tone: isOld ? .neutral : percent == 100 ? .good : .busy)
     }
 }
 
-/// My own colour, which can be any, so the name stands beside it and not on it.
+/// My own color, which can be any, so the name stands beside it and not on it.
 struct CategoryMark: View {
     let category: SessionCategory
 
     var body: some View {
         HStack(spacing: 4) {
-            Dot(RGB(text: category.colour).map(Color.init) ?? Tone.neutral.mark)
+            Dot(RGB(text: category.color).map(Color.init) ?? Tone.neutral.mark)
             Text(category.name).quiet()
         }
         .accessibilityElement(children: .combine)

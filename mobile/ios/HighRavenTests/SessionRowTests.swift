@@ -91,7 +91,8 @@ extension WindowTests {
                 }
             }
             let docs = try session("codex:docs")
-            let alike = ListLook(listLook { ($0.project, $0.agent) = (.whenDifferent, .hidden) }.look)
+            let alike = ListLook(
+                listLook { ($0.project, $0.agent, $0.machine) = (.whenDifferent, .hidden, .always) }.look)
             let text = try await said(docs, alike)
             #expect(!text.contains("Project:") && !text.contains("Agent:"), "\(text)")
             #expect(text.contains("Machine: desk"))
@@ -112,9 +113,9 @@ extension WindowTests {
                 }
             }
             #expect(try alone(.count) < alone(.bar))
-            let left = try await said("claude:colours") { $0.progress = .count }
+            let left = try await said("claude:colors") { $0.progress = .count }
             #expect(left.contains("Tasks: 1 of 2 done"), "\(left)")
-            for id in ["claude:tests", "claude:colours", "claude:links"] {
+            for id in ["claude:tests", "claude:colors", "claude:links"] {
                 #expect(!(try await said(id) { $0.progress = .hidden }.contains(" done")))
             }
         }
@@ -202,7 +203,7 @@ extension WindowTests {
             let hidden = try await said(aside, listLook { $0.status = .hidden })
             #expect(hidden.contains("Needs input") && hidden.contains("Should the search also look"), "\(hidden)")
             // It has no edge.
-            #expect(try colours(row(aside, listLook(hidingAll)), [1]) == [[255, 255, 255]])
+            #expect(try colors(row(aside, listLook(hidingAll)), [1]) == [[255, 255, 255]])
         }
 
         // MARK: Levels and switches
@@ -268,11 +269,11 @@ extension WindowTests {
             #expect(!(try await said(at: SampleBoard.now.adding(seconds: 120)).contains("Sent a notification")))
         }
 
-        /// The colours stand out only while it counts, whatever the level is called.
+        /// The colors stand out only while it counts, whatever the level is called.
         @Test func oneThatDoesNotCountHasNoEdge() throws {
             let white: [UInt8] = [255, 255, 255]
             func edge(_ session: Session) throws -> [UInt8] {
-                try #require(try colours(row(session, listLook(hidingAll)), [1]).first)
+                try #require(try colors(row(session, listLook(hidingAll)), [1]).first)
             }
             for id in ["claude:search", "claude:export"] {
                 #expect(try edge(marked(id)) == white && edge(marked(id, counts: true, dimmed: true)) != white)
@@ -350,7 +351,7 @@ extension WindowTests {
         }
 
         /// Of the first points from the left, in the middle of the row.
-        private func colours(_ content: some View, _ points: [Int]) throws -> [[UInt8]] {
+        private func colors(_ content: some View, _ points: [Int]) throws -> [[UInt8]] {
             let image = try #require(ImageRenderer(content: content.background(.white)).cgImage)
             var pixels = [UInt8](repeating: 0, count: image.width * image.height * 4)
             let context = try #require(
@@ -369,10 +370,10 @@ extension WindowTests {
             let asking = try session("claude:search")
             let bare = listLook(hidingAll)
             let white: [UInt8] = [255, 255, 255]
-            let plain = try colours(row(asking, bare), [1, 10])
+            let plain = try colors(row(asking, bare), [1, 10])
             #expect(plain[0] != white && plain[1] == white)
-            let striped = try colours(row(asking, bare, ground: RowGround(isStriped: true)), [1, 10])
-            let latest = try colours(row(asking, bare, ground: RowGround(isStriped: true, isLatest: true)), [1, 10])
+            let striped = try colors(row(asking, bare, ground: RowGround(isStriped: true)), [1, 10])
+            let latest = try colors(row(asking, bare, ground: RowGround(isStriped: true, isLatest: true)), [1, 10])
             #expect(striped[1] != white && latest[1] != white && striped[1] != latest[1])
         }
     }

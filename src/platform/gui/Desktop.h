@@ -3,6 +3,7 @@
 #pragma once
 
 #include <QByteArray>
+#include <QColor>
 #include <QMargins>
 #include <QPoint>
 #include <QRect>
@@ -22,7 +23,7 @@ namespace highraven::desktop
 // normal level, instead of floating above every other app.
 void install();
 
-// Shows `window` to the user: out of the taskbar or the Dock when it is minimised, on the virtual
+// Shows `window` to the user: out of the taskbar or the Dock when it is minimized, on the virtual
 // desktop or Space that they look at, in front, and with the keyboard. Windows lets only some
 // programs take the keyboard: one that was asked to by the program in front must be allowed by it
 // first (allowForeground() in platform/channel/Foreground.h).
@@ -54,15 +55,15 @@ bool canStayOnTop();
 // notice that another program took over.
 bool isInFront();
 
-// Whether a window hears that the user minimises it before it is (asksToMinimise()), and not only
+// Whether a window hears that the user minimizes it before it is (asksToMinimize()), and not only
 // afterwards, as a change of its state.
-bool tellsBeforeMinimising();
+bool tellsBeforeMinimizing();
 
-// For QWidget::nativeEvent(): whether the message is the user's command to minimise the window,
+// For QWidget::nativeEvent(): whether the message is the user's command to minimize the window,
 // which has not happened yet. Windows only, where a window that is to hide must do it now: hidden
 // while the system still draws it shrinking, it can leave that picture on the screen, above all
-// windows. Minimising all windows at once (Win+D, Win+M) gives no such command.
-bool asksToMinimise(const QByteArray &eventType, const void *message);
+// windows. Minimizing all windows at once (Win+D, Win+M) gives no such command.
+bool asksToMinimize(const QByteArray &eventType, const void *message);
 
 // macOS: whether the app has an icon in the Dock and a menu bar. Without them it is like an app
 // that lives in the menu bar, for while all of its windows are hidden. Elsewhere nothing.
@@ -83,6 +84,11 @@ void whenAppHides(QObject *context, std::function<void(bool isHidden)> changed);
 // macOS: calls `show` when the app is opened again while it runs, from the Finder or the Dock. No
 // second process starts there that could ask for the window. Once, before the event loop starts.
 void whenReopened(std::function<void()> show);
+
+// Paints the title bar of a window that is shown in `color`, with its title in `text`, or gives it
+// back to the system without a color. Windows 11 and macOS; elsewhere nothing. The system forgets
+// it with the window, so call it again after a Show event and after QEvent::WinIdChange.
+void setTitleBarColor(QWidget *window, const QColor &color, const QColor &text);
 
 // Whether windows follow the macOS conventions: one toolbar with the title bar, and one menu bar
 // for the app.
@@ -105,11 +111,11 @@ bool wantsLessMotion();
 // without it would ask the user to look for an app, or do nothing.
 bool hasProgramFor(const QString &scheme);
 
-// The top-left corner of a dialog's frame, centred on its window's frame and kept inside
+// The top-left corner of a dialog's frame, centered on its window's frame and kept inside
 // `available`, the free area of the screen that holds the window. `size` is the dialog without
 // its frame, `frame` the frame's width on each side. A dialog larger than `available` keeps its
 // top-left corner inside.
-QPoint centredOnWindow(const QRect &window, const QSize &size, const QMargins &frame,
-                       const QRect &available);
+QPoint centeredOnWindow(const QRect &window, const QSize &size, const QMargins &frame,
+                        const QRect &available);
 
 } // namespace highraven::desktop

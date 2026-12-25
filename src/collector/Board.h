@@ -178,11 +178,11 @@ public:
     QString categoriesFrom() const { return m_store.categoriesFrom(); }
 
     const Categories &categories() const { return m_categories; }
-    // An empty colour takes one that no category has.
-    Category addCategory(const QString &name, const QString &colour);
+    // An empty color takes one that no category has.
+    Category addCategory(const QString &name, const QString &color);
     // What is not given stays as it is.
     Category updateCategory(qint64 id, const std::optional<QString> &name,
-                            const std::optional<QString> &colour);
+                            const std::optional<QString> &color);
     void deleteCategory(qint64 id);
     // `ids` names every category once.
     void orderCategories(const QList<qint64> &ids);
@@ -234,7 +234,9 @@ public:
     // Of one kind, or of all.
     ActivityPage activity(const QString &before, int limit, const SessionFilter &filter = {},
                           std::optional<ActivityKind> kind = {});
-    SessionHistory history(const QString &sessionId, const QString &before, int limit);
+    // With the details of its timeline (protocol/Activity.h) only when they are asked for.
+    SessionHistory history(const QString &sessionId, const QString &before, int limit,
+                           bool hasDetails = false);
     // An invalid day is today. `count` says what counts as time, and which sessions an hour lists.
     HoursDay hours(QDate day, const SessionFilter &filter = {},
                    const HoursCount &count = HoursCount::asBefore());
@@ -387,7 +389,7 @@ private:
     bool isToDelete(const Member &member, Time now) const;
     // A mark made here that the primary has not taken, and that is not too old to wait for it.
     static bool hasMarkToSend(const Member &member, Time now);
-    // labelled(), with its status when `filter` asks for that.
+    // labeled(), with its status when `filter` asks for that.
     Session filterable(const Member &member, const SessionFilter &filter) const;
     // What it needs me for now. A stale one that may be stuck is old news.
     QString waitOf(const Member &member, Time now) const;
@@ -401,7 +403,7 @@ private:
     SessionCategory categoryOf(const Member &member) const;
     QString accountOf(const Member &member) const;
     // With what is not the timeline's to know, and a filter asks for.
-    Session labelled(const Member &member) const;
+    Session labeled(const Member &member) const;
     bool isStale(const Member &member, Time now) const;
     ActivityPage pageOf(QList<Place> &places, const QString &before, int limit) const;
     Hour hour(Time start, Time end, Time now, const SessionFilter &filter,

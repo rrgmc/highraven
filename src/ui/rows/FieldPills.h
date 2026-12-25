@@ -29,7 +29,7 @@ public:
     // each, the last ones are left out, and at the least the icon of the first one stays.
     static void add(RowLine &line, const std::vector<SessionField> &fields, const PillLooks &looks);
 
-    // At the right end of a line, in columns, so that they line up from row to row.
+    // In columns, so that they line up from row to row.
     struct Column {
         GroupLevel level = GroupLevel::Project;
         int width = 0;
@@ -42,9 +42,11 @@ public:
     static int width(const std::vector<Column> &columns);
     // Cut to this room, as add() does it: the widest first, and then without the last ones.
     static std::vector<Column> fitted(const RowLine &line, std::vector<Column> columns, int room);
-    // The place of a field that this session has nothing for stays empty.
+    // At the right end of a line, or where its left end is now. The place of a field that this
+    // session has nothing for stays empty.
     static void addInColumns(RowLine &line, const std::vector<SessionField> &fields,
-                             const std::vector<Column> &columns, const PillLooks &looks);
+                             const std::vector<Column> &columns, const PillLooks &looks,
+                             SessionLook::Pills place = SessionLook::Pills::Right);
 };
 
 } // namespace highraven

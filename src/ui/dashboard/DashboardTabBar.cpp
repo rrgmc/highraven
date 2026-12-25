@@ -82,7 +82,7 @@ void DashboardTabBar::showDetails(int index, const Dashboard &dashboard)
 {
     setTabText(index, plainTabText(dashboard.name));
     setTabToolTip(index, dialogs::plainToolTip(dashboard.name));
-    setTabIcon(index, icons::colourDot(QColor(dashboard.colour)));
+    setTabIcon(index, icons::colorDot(QColor(dashboard.color)));
 }
 
 QString DashboardTabBar::dashboardAt(int index) const

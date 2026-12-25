@@ -141,7 +141,7 @@ class SessionRowTest {
                 "Project: example/docs", "Agent: Codex", "Machine: desk",
             )
         }
-        val alike = ListLook(SessionLook(project = Field.WhenDifferent, agent = Field.Hidden))
+        val alike = ListLook(SessionLook(project = Field.WhenDifferent, agent = Field.Hidden, machine = Field.Always))
         val text = said(sample("codex:docs"), alike)
         hasNot(text, "Project:", "Agent:")
         has(text, "Machine: desk")
@@ -158,10 +158,10 @@ class SessionRowTest {
         hasNot(text, "Share the database")
         fun alone(progress: SessionLook.Progress) = height(sample("claude:tests"), hidesAll.copy(state = Mark.Label, progress = progress))
         assertTrue(alone(SessionLook.Progress.Count) < alone(SessionLook.Progress.Bar))
-        has(said("claude:colours", count), "Tasks: 1 of 2 done")
+        has(said("claude:colors", count), "Tasks: 1 of 2 done")
         has(said("claude:links", SessionLook()), "13/20 · ~30 min left · The pages about maps · 10 min")
         has(said("claude:links", count), "13 of 20 done, ~30 min left")
-        for (id in listOf("claude:tests", "claude:colours", "claude:links")) {
+        for (id in listOf("claude:tests", "claude:colors", "claude:links")) {
             hasNot(said(id, SessionLook(progress = SessionLook.Progress.Hidden)), " done")
         }
     }
@@ -346,24 +346,24 @@ class SessionRowTest {
         assertEquals(ground(sample("claude:keys"), latest = true), ground(dimmed, latest = true))
     }
 
-    /** What a level leaves out does not stand out: no edge, no strong badge, and grey where the row is dimmed. */
+    /** What a level leaves out does not stand out: no edge, no strong badge, and gray where the row is dimmed. */
     @Test
     fun oneThatIsLeftOutIsQuiet() {
         attention = sampleAttention
         val amber = 0xFFD97706.toInt()
         val red = 0xFFDC2626.toInt()
-        fun hasColour(colour: Int, one: Session, look: SessionLook = hidesAll): Boolean {
+        fun hasColor(color: Int, one: Session, look: SessionLook = hidesAll): Boolean {
             show(one, ListLook(look))
-            return picture().let { shown -> (0 until shown.width).any { x -> (0 until shown.height).any { shown.getPixel(x, it) == colour } } }
+            return picture().let { shown -> (0 until shown.width).any { x -> (0 until shown.height).any { shown.getPixel(x, it) == color } } }
         }
         for (status in listOf(Mark.Symbol, Mark.Hidden)) {
             val look = hidesAll.copy(state = Mark.Symbol, status = status)
-            assertFalse(hasColour(amber, held("claude:search", counts = false, dimmed = false), look))
-            assertTrue("a new question", hasColour(amber, held("claude:search", counts = true, dimmed = false), look))
+            assertFalse(hasColor(amber, held("claude:search", counts = false, dimmed = false), look))
+            assertTrue("a new question", hasColor(amber, held("claude:search", counts = true, dimmed = false), look))
         }
         val failed = held("claude:export", counts = false, dimmed = true)
-        assertTrue(hasColour(red, failed.copy(attention = null)))
-        assertFalse(hasColour(red, failed))
+        assertTrue(hasColor(red, failed.copy(attention = null)))
+        assertFalse(hasColor(red, failed))
         // A blocked pull request keeps its edge, unless the session is out of my way.
         fun edge(one: Session): Int {
             show(one, ListLook(hidesAll))
@@ -380,12 +380,12 @@ class SessionRowTest {
     fun theEdgeStaysAndTheGroundIsBehindTheRow() {
         show(sample("claude:search"), ListLook(hidesAll))
         /** Of the edge, and of what is beside it. */
-        fun colours(): Pair<Int, Int> = compose.runOnIdle {}.let { picture() }.let { it.getPixel(1, 30) to it.getPixel(10, 30) }
-        val plain = colours()
+        fun colors(): Pair<Int, Int> = compose.runOnIdle {}.let { picture() }.let { it.getPixel(1, 30) to it.getPixel(10, 30) }
+        val plain = colors()
         assertNotEquals(plain.first, plain.second)
         val grounds = listOf(RowGround(isStriped = true), RowGround(isStriped = true, isLatest = true)).map {
             ground = it
-            colours().second
+            colors().second
         }
         assertEquals(3, (grounds + plain.second).distinct().size)
     }

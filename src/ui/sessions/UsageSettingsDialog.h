@@ -23,7 +23,7 @@ class UsageSettingsDialog : public QDialog
     Q_OBJECT
 
 public:
-    // Without a look there is no title or colour to set, as for a panel that is on no dashboard.
+    // Without a look there is no title or color to set, as for a panel that is on no dashboard.
     UsageSettingsDialog(const CollectorData &collector, const UsageSettings &settings,
                         QWidget *parent, const std::optional<PanelLook> &look = {});
 

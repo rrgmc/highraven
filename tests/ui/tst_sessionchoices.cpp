@@ -1,5 +1,5 @@
 // What each choice of a session layout shows and hides in the rows of a list.
-#include "SessionPanelFixture.h"
+#include "InMemorySessionPanelFixture.h"
 #include "ui/rows/RowDelegate.h"
 #include "ui/rows/SessionParts.h"
 
@@ -34,7 +34,7 @@ struct Trouble {
 
 } // namespace
 
-class SessionChoicesTest : public SessionPanelFixture
+class SessionChoicesTest : public InMemorySessionPanelFixture
 {
     Q_OBJECT
 
@@ -173,7 +173,7 @@ private slots:
             QCOMPARE(namesOf(parts(width)), (QStringList{"r3", "r7", "r9", "r1"}));
             const auto four = partOf(parts(width), "+5 more");
             QVERIFY(four);
-            QVERIFY(!four->colour.isValid());
+            QVERIFY(!four->color.isValid());
             QCOMPARE(four->toolTip.split(u'\n'),
                      (QStringList{"r2 · b", "r4 · b", "r5 · b", "r6 · b", "r8 · b"}));
 
@@ -184,7 +184,7 @@ private slots:
             const auto more = std::ranges::find_if(
                 alone, [](const RowPart &part) { return part.text.startsWith("+8"); });
             QVERIFY(more != alone.end());
-            QCOMPARE(more->colour, rowcolours::bad);
+            QCOMPARE(more->color, rowcolors::bad);
             if (width == kWide)
                 QCOMPARE(more->text, "+8 more, 2 with a problem");
             QCOMPARE(more->toolTip.split(u'\n').first(3),
@@ -318,12 +318,12 @@ private slots:
             QString name;
         };
         for (const int width : {kWide, 590}) {
-            look({});
+            look(everyPart());
             QCOMPARE(pillsOf(parts(width)), all);
             for (const One &each :
                  {One{&SessionLook::project, "Project"}, One{&SessionLook::account, "Account"},
                   One{&SessionLook::agent, "Agent"}, One{&SessionLook::machine, "Machine"}}) {
-                SessionLook choice;
+                SessionLook choice = everyPart();
                 choice.*each.field = Field::Hidden;
                 look(choice);
                 QStringList others = all;
@@ -391,6 +391,22 @@ private slots:
         QVERIFY(!shows("Project"));
     }
 
+    // By the accounts of the collector: those of the list are all alike.
+    void accountOfSeveral()
+    {
+        look({.account = Field::WhenDifferent});
+        start({{"group", QJsonArray()}});
+        const auto shows = [this] { return pillsOf(parts(kWide)).contains("Account"); };
+        const Account work{.id = "1", .agent = "claude", .name = "work", .places = {}};
+        const Account home{.id = "2", .agent = "claude", .name = "home", .places = {}};
+        live->data().setAccounts({work});
+        QVERIFY(!shows());
+        live->data().setAccounts({work, home});
+        QVERIFY(shows());
+        live->data().setAccounts({work});
+        QVERIFY(!shows());
+    }
+
     void context()
     {
         start({{"group", QJsonArray()}});
@@ -410,18 +426,18 @@ private slots:
         with(*two, 79);
         with(*three, 30);
         for (const int width : {kWide, kNarrow}) {
-            look({.context = Context::Number});
+            look({.context = Context::Number, .workingTime = true});
             QVERIFY(partOf(parts(width), "158k"));
             QCOMPARE(countOf(parts(width), RowPart::Kind::Meter), 0);
-            look({.context = Context::From80});
+            look({.context = Context::From80, .workingTime = true});
             QVERIFY(!partOf(parts(width), "158k"));
         }
         // With none, there is no column.
         const int without = partOf(parts(kWide), "25 min")->rect.left();
-        look({.context = Context::Hidden});
+        look({.context = Context::Hidden, .workingTime = true});
         QCOMPARE(partOf(parts(kWide), "25 min")->rect.left(), without);
 
-        look({.context = Context::From80});
+        look({.context = Context::From80, .workingTime = true});
         with(*two, 80);
         for (const int width : {kWide, kNarrow})
             QVERIFY(partOf(parts(width), "160k"));
@@ -438,25 +454,29 @@ private slots:
     void hiddenColumnsTakeNoRoom()
     {
         start({{"group", QJsonArray()}});
-        const auto lastOf = [this](const SessionLook &choice, RowPart::Kind kind) {
-            look(choice);
+        const auto with = [](const auto &change) {
+            SessionLook look = everyPart();
+            change(look);
+            return look;
+        };
+        const auto lastPill = [&](const auto &change) {
+            look(with(change));
             int right = 0;
             for (const RowPart &part : parts(kWide)) {
-                if (part.kind == kind)
+                if (part.kind == RowPart::Kind::Pill)
                     right = std::max(right, part.rect.right());
             }
             return right;
         };
-        const auto pill = RowPart::Kind::Pill;
-        const int full = lastOf({}, pill);
-        QVERIFY(lastOf({.context = Context::Number}, pill) > full);
-        QVERIFY(lastOf({.context = Context::Hidden}, pill) >
-                lastOf({.context = Context::Number}, pill));
-        QVERIFY(lastOf({.workingTime = false}, pill) > full);
-        QVERIFY(lastOf({.lastActivity = false}, pill) > full);
-        QVERIFY(lastOf({.machine = Field::Hidden}, pill) > 0);
-        const auto firstPill = [this](const SessionLook &choice) {
-            look(choice);
+        const int full = lastPill([](SessionLook &) {});
+        const int number = lastPill([](SessionLook &look) { look.context = Context::Number; });
+        QVERIFY(number > full);
+        QVERIFY(lastPill([](SessionLook &look) { look.context = Context::Hidden; }) > number);
+        QVERIFY(lastPill([](SessionLook &look) { look.workingTime = false; }) > full);
+        QVERIFY(lastPill([](SessionLook &look) { look.lastActivity = false; }) > full);
+        QVERIFY(lastPill([](SessionLook &look) { look.machine = Field::Hidden; }) > 0);
+        const auto firstPill = [&](Field machine) {
+            look(with([machine](SessionLook &look) { look.machine = machine; }));
             int left = kWide;
             for (const RowPart &part : parts(kWide)) {
                 if (part.kind == RowPart::Kind::Pill)
@@ -464,9 +484,8 @@ private slots:
             }
             return left;
         };
-        const int first = firstPill({});
-        QVERIFY(firstPill({.machine = Field::Icon}) > first);
-        QVERIFY(firstPill({.machine = Field::Hidden}) > firstPill({.machine = Field::Icon}));
+        QVERIFY(firstPill(Field::Icon) > firstPill(Field::Always));
+        QVERIFY(firstPill(Field::Hidden) > firstPill(Field::Icon));
     }
 
     void progress()
@@ -619,11 +638,11 @@ private slots:
                 QVERIFY(partOf(parts(width), "Which of the two?"));
                 QVERIFY(partOf(parts(width), "Errands"));
                 QCOMPARE(delegate()->arrange(index, width, width, style()).edge,
-                         rowcolours::attention);
+                         rowcolors::attention);
                 put(fails);
                 QVERIFY(partOf(parts(width), why));
                 QVERIFY(partOf(parts(width), "checks failing"));
-                QCOMPARE(delegate()->arrange(index, width, width, style()).edge, rowcolours::bad);
+                QCOMPARE(delegate()->arrange(index, width, width, style()).edge, rowcolors::bad);
             }
         }
     }

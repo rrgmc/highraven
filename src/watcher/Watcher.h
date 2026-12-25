@@ -21,6 +21,7 @@ class AccountIds;
 class CollectorMover;
 class CollectorWatch;
 class AnsweredApprovals;
+class ArchivedSessions;
 class BrokenTurns;
 class Liveness;
 class Outbox;
@@ -42,7 +43,7 @@ public:
     struct Options {
         bool tray = false;                    // it has an icon
         std::unique_ptr<Autostart> autostart; // null stays off the logon entries
-        UiOpener::Start startUi;              // empty for the real one
+        UiStart startUi;                      // empty for the real one
     };
     // The real ones, as far as this copy may have them.
     static Options systemOptions(const AppPaths &paths, bool tray);
@@ -121,6 +122,7 @@ private:
     std::unique_ptr<Intake> m_intake;
     std::unique_ptr<Liveness> m_liveness;
     std::unique_ptr<BrokenTurns> m_brokenTurns;
+    std::unique_ptr<ArchivedSessions> m_archivedSessions;
     std::unique_ptr<AnsweredApprovals> m_answeredApprovals;
     std::unique_ptr<UiOpener> m_ui;
     std::unique_ptr<ProgramChannel> m_channel;

@@ -69,6 +69,8 @@ struct CachedSession {
     // first, which the skill of older versions runs.
     Report reportAsked = Report::None;
     bool reportTurn = false; // the turn of that prompt, whose reply is no work of the session
+    QString reportTurnId;    // empty for an agent that names no turns
+    QString turn;            // the last one that it named
 
     QString question;    // asked through a tool, for the turn's end
     QStringList options; // as AgentEvent has it, and so the next two
@@ -86,7 +88,10 @@ struct CachedSession {
     std::optional<Capabilities> capabilities; // what the collector was told of the agent
     QString failedTurn;                       // the last one whose error was reported
 
-    QByteArray lastPrompt;     // a hash of it, to know it when the agent names it again
+    QByteArray lastPrompt; // a hash of it, to know it when the agent names it again
+    // How far its transcript was read for what I wrote, or -1 when it never was.
+    qint64 promptsReadTo = -1;
+    bool promptAhead = false;  // the hook named the last prompt before the transcript had it
     bool turnLeftWork = false; // something that it began went on after the last turn's end
     bool turnOver = false;     // the agent says when the next one begins, or when it goes on
     // What BrokenTurns needs, for an agent that says nothing of a turn that is broken off.
@@ -110,15 +115,27 @@ struct CachedSession {
     SessionTokens tokens;
     QString model;
     qint64 window = 0;
+    QString title;             // as Agent::titleOf() has it
+    bool titleChanged = false; // since the collector was told of it
 
     // Takes what an event says of the session. Keeps the last `maxPrompts` prompts.
     void record(const AgentEvent &event, int maxPrompts);
     // What was and what was not as it is known to be.
     void note(const FormatCheck &check);
     // The whole last reply of a turn, when it came from the transcript.
-    void noteReply(const QString &text);
+    void noteReply(const Event &event, const QString &text);
     // Whether the turn that seems to begin is the last one, which goes on by itself.
     bool goesOn(const AgentEvent &event) const;
+    // Takes what the transcript has that I wrote, for a call of the model. When some of it is new,
+    // `event` becomes the turn of that prompt. One of our skills in a turn that runs does not: its
+    // reply is that of the work.
+    void takePrompts(AgentEvent &event, const TranscriptRead &found);
+    // Whether it is of the turn that reports. An agent that works towards a goal begins the next
+    // turns with no prompt, and those are work.
+    bool isOfReport(const Event &event) const { return reportTurn && event.turnId == reportTurnId; }
+    // Whether one of our skills was typed into a turn that works on something else, so that its
+    // reply is that work's.
+    bool isInOtherTurn(const AgentEvent &event) const;
     // The session worked in these repositories, the most important one first.
     void touch(const QStringList &touched, const QDateTime &at);
     // These repositories are no longer there.

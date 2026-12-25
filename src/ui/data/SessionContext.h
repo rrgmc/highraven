@@ -4,7 +4,7 @@
 #include "protocol/Notice.h"
 #include "protocol/PillLook.h"
 #include "protocol/Time.h"
-#include "ui/data/GroupColours.h"
+#include "ui/data/GroupColors.h"
 
 #include <QObject>
 
@@ -29,8 +29,8 @@ public:
     // The levels and switches that the collector of these sessions has, with their names and icons.
     // Empty before they are loaded, and from a collector without them.
     virtual const AttentionChoices &attention() const = 0;
-    // The colours of the groups.
-    virtual const GroupColours &groupColours() const = 0;
+    // The colors of the groups.
+    virtual const GroupColors &groupColors() const = 0;
     // The last notice of this session, while its line has the bell for it (NoticeMarks). Null for
     // none, and only good until something changes.
     virtual const Notice *noticeOf(const QString &session) const = 0;
@@ -40,7 +40,7 @@ signals:
     void stateChanged(); // isLive(), or whatever else a list says of its data
     void looksChanged();
     void attentionChanged();
-    void groupColoursChanged();
+    void groupColorsChanged();
     void noticesChanged();
 };
 

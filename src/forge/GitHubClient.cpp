@@ -1,5 +1,6 @@
 #include "forge/ForgeClient.h"
 
+#include <QHash>
 #include <QJsonArray>
 #include <QJsonDocument>
 
@@ -24,7 +25,8 @@ constexpr auto kPullFragment =
 constexpr auto kRollupFragment =
     "fragment Rollup on StatusCheckRollup { state contexts(first: 100) { totalCount nodes { "
     "__typename "
-    "... on CheckRun { name status conclusion startedAt completedAt detailsUrl } "
+    "... on CheckRun { name status conclusion startedAt completedAt detailsUrl checkSuite { "
+    "branch { prefix name } workflowRun { runNumber event workflow { id } } } } "
     "... on StatusContext { context state targetUrl createdAt } } } }"_L1;
 
 QString aliasOf(qsizetype index)
@@ -129,7 +131,7 @@ State runState(const QString &status, const QString &conclusion)
         return State::Passed;
     if (conclusion == "SKIPPED"_L1 || conclusion == "STALE"_L1)
         return State::Skipped;
-    return State::Failed; // FAILURE, TIMED_OUT, CANCELLED, ACTION_REQUIRED, STARTUP_FAILURE
+    return State::Failed; // FAILURE, TIMED_OUT, CANCELED, ACTION_REQUIRED, STARTUP_FAILURE
 }
 
 State statusState(const QString &state)
@@ -141,11 +143,42 @@ State statusState(const QString &state)
     return state == "PENDING"_L1 ? State::Running : State::Queued; // EXPECTED
 }
 
+// The run of a workflow that a check is of. A new run for the same event and the same branch or tag
+// replaces the one before. A tag and a branch at one commit have a run each, and both count.
+struct WorkflowRun {
+    QStringList series; // the same for the runs that replace each other, empty when not known
+    int number = 0;     // the higher, the newer
+};
+
+WorkflowRun workflowRunOf(const QJsonObject &check)
+{
+    const QJsonValue suite = check.value("checkSuite"_L1);
+    const QJsonValue run = suite["workflowRun"_L1];
+    const QString workflow = run["workflow"_L1]["id"_L1].toString();
+    const int number = run["runNumber"_L1].toInt();
+    if (workflow.isEmpty() || number <= 0) // of another app, or the token may not read it
+        return {};
+    // GitHub gives no branch for one that was deleted or is a fork's.
+    const QJsonValue branch = suite["branch"_L1];
+    return {{workflow, run["event"_L1].toString(), branch["prefix"_L1].toString(),
+             branch["name"_L1].toString()},
+            number};
+}
+
+// GitHub lists the checks of every run on the commit, also of those that a newer run replaced.
+// Only those of the newest are given.
 QList<ForgeCheck> checksOf(const QJsonObject &rollup)
 {
     QList<ForgeCheck> checks;
     const QJsonObject contexts = rollup.value("contexts"_L1).toObject();
     const QJsonArray nodes = contexts.value("nodes"_L1).toArray();
+    QHash<QStringList, int> newest;
+    for (const auto &node : nodes) {
+        const WorkflowRun run = workflowRunOf(node.toObject());
+        int &number = newest[run.series];
+        number = std::max(number, run.number);
+    }
+    bool isFailureListed = false; // also a replaced one, which GitHub's own word counts
     for (const auto &node : nodes) {
         const QJsonObject json = node.toObject();
         const auto text = [&json](QLatin1StringView key) { return json.value(key).toString(); };
@@ -164,7 +197,10 @@ QList<ForgeCheck> checksOf(const QJsonObject &rollup)
         } else {
             continue;
         }
-        checks.append(check);
+        isFailureListed = isFailureListed || check.state == State::Failed;
+        const WorkflowRun run = workflowRunOf(json);
+        if (run.number == newest.value(run.series))
+            checks.append(check);
     }
     // Of more than a page of them, GitHub's own word on all together says how the others are, so
     // that a failure among them never looks like a pass.
@@ -172,8 +208,6 @@ QList<ForgeCheck> checksOf(const QJsonObject &rollup)
         std::min(contexts.value("totalCount"_L1).toInt(), 10'000) - static_cast<int>(nodes.size());
     if (others > 0) {
         const State all = statusState(rollup.value("state"_L1).toString());
-        const bool isFailureListed = std::ranges::any_of(
-            checks, [](const ForgeCheck &check) { return check.state == State::Failed; });
         ForgeCheck other;
         other.state = all == State::Failed ? State::Passed : all;
         if (other.state == State::Running) // which ones run is not known

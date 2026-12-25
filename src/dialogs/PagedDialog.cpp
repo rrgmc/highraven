@@ -85,7 +85,7 @@ QFormLayout *PagedDialog::addForm(const QString &name, const QString &title, con
 void PagedDialog::addDialog(QDialog *page)
 {
     page->setParent(m_tabs, Qt::Widget);
-    page->setAttribute(Qt::WA_Moved); // or it centres itself on its parent when it shows
+    page->setAttribute(Qt::WA_Moved); // or it centers itself on its parent when it shows
     if (const auto *box = page->findChild<QDialogButtonBox *>()) {
         if (QPushButton *close = box->button(QDialogButtonBox::Close))
             close->hide();

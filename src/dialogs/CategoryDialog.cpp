@@ -1,6 +1,6 @@
 #include "dialogs/CategoryDialog.h"
 
-#include "dialogs/ColourChooser.h"
+#include "dialogs/ColorChooser.h"
 #include "dialogs/DialogParts.h"
 #include "protocol/Category.h"
 
@@ -24,8 +24,8 @@ CategoryDialog::CategoryDialog(PinnedClient *client, const Category &category, Q
     m_name = new QLineEdit(category.name, this);
     m_name->setMinimumWidth(260);
     m_name->selectAll();
-    m_colour = new ColourChooser(this);
-    m_colour->setColour(m_id == 0 ? u"#3b82f6"_s : category.colour);
+    m_color = new ColorChooser(this);
+    m_color->setColor(m_id == 0 ? u"#3b82f6"_s : category.color);
     m_problem = dialogs::makeText(this, u"problem"_s);
     m_problem->hide();
     auto *buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, this);
@@ -34,7 +34,7 @@ CategoryDialog::CategoryDialog(PinnedClient *client, const Category &category, Q
     auto *form = new QFormLayout;
     form->setFieldGrowthPolicy(QFormLayout::AllNonFixedFieldsGrow);
     form->addRow(tr("&Name:"), m_name);
-    form->addRow(tr("Colour:"), m_colour);
+    form->addRow(tr("Color:"), m_color);
     auto *layout = new QVBoxLayout(this);
     layout->addLayout(form);
     layout->addWidget(m_problem);
@@ -65,7 +65,7 @@ void CategoryDialog::save()
         failed(tr("This computer does not know that collector any more."));
         return;
     }
-    const QJsonObject body{{"name"_L1, name()}, {"colour"_L1, m_colour->colour()}};
+    const QJsonObject body{{"name"_L1, name()}, {"colour"_L1, m_color->color()}};
     PinnedReply *reply =
         m_id == 0 ? m_client->send("POST", "/categories", body, 10s)
                   : m_client->send("PATCH", "/categories/" + QByteArray::number(m_id), body, 10s);

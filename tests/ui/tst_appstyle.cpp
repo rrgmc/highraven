@@ -43,12 +43,12 @@ public:
     }
 };
 
-Dashboard named(const QString &name, const QString &colour)
+Dashboard named(const QString &name, const QString &color)
 {
     Dashboard dashboard;
     dashboard.id = name;
     dashboard.name = name;
-    dashboard.colour = colour;
+    dashboard.color = color;
     return dashboard;
 }
 
@@ -65,7 +65,7 @@ private slots:
     void formTabsFillTheirTrack_data() { bases(); }
     void tabGroupsKeepTheEmptyPart_data() { bases(); }
 
-    // Also in a window behind another, which Windows gives the window's colour as accent in the
+    // Also in a window behind another, which Windows gives the window's color as accent in the
     // dark.
     void ticksKeepTheirFill()
     {
@@ -87,7 +87,7 @@ private slots:
         }
     }
 
-    // With room for all, no name is cut, with a colour dot or without.
+    // With room for all, no name is cut, with a color dot or without.
     void tabsShowTheirNames()
     {
         QFETCH(QString, base);

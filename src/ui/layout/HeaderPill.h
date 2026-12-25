@@ -12,7 +12,7 @@ namespace highraven
 
 // A label for cell headers. It cuts its text with an ellipsis to fit its
 // width, may show an icon before the text, and may have a rounded background,
-// which makes it a "pill". The colours come from the palette when painting,
+// which makes it a "pill". The colors come from the palette when painting,
 // so they follow a change between light and dark.
 class HeaderPill : public QLabel
 {
@@ -21,8 +21,8 @@ class HeaderPill : public QLabel
 public:
     enum class Fill {
         None,    // plain text, such as the panel's title
-        Neutral, // grey, for counts and for unknown panel types
-        Type,    // a calm colour chosen by panel type
+        Neutral, // gray, for counts and for unknown panel types
+        Type,    // a calm color chosen by panel type
     };
 
     explicit HeaderPill(QWidget *parent = nullptr);
@@ -33,8 +33,8 @@ public:
     void setFill(Fill fill, const QString &typeId = QString());
     Fill fill() const;
 
-    // The background of the pill in palette, or an invalid colour for Fill::None.
-    QColor fillColour(const QPalette &palette) const;
+    // The background of the pill in palette, or an invalid color for Fill::None.
+    QColor fillColor(const QPalette &palette) const;
 
     // True if there is nothing to show: no text and no icon.
     bool isBlank() const;

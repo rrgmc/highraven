@@ -35,12 +35,12 @@ signals:
     void panelPicked(QWidget *cell, const QString &type);
     void panelDragStarted(QWidget *cell, const QString &type);
     void editRequested(); // the button of an empty cell while the dashboard is locked
-    void maximiseRequested(QWidget *cell);
+    void maximizeRequested(QWidget *cell);
 
 private:
     void fillEmptyCell(CellFrame *frame);
     void setFilters(PanelWidget *widget) const; // those around the panel
-    // The title and the colour.
+    // The title and the color.
     static void showLook(CellFrame *frame, PanelWidget *widget, const Panel &panel);
 
     DashboardStore &m_store;

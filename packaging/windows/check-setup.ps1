@@ -374,7 +374,7 @@ try {
     Test-That 'stops everything' (-not (Get-Running))
     Test-That 'takes the hooks out' ((Get-Settings) -notmatch 'highraven')
     Test-That 'and leaves the rest of the settings' ((Get-Settings) -match 'some-model')
-    foreach ($name in 'highraven-summary', 'highraven-progress') {
+    foreach ($name in 'highraven-summary', 'highraven-progress', 'highraven-open') {
         Test-That "takes the skill $name out" (-not (Test-Path (Join-Path $claude "skills\$name\SKILL.md")))
     }
     Test-That 'is off the list of installed programs' (-not (Test-Path $key))

@@ -30,7 +30,7 @@ class PillIconsTest {
                 }
                 assertTrue(icon.id, nodes.size > 1)
             }
-            if (icon.colour.isNotEmpty()) assertNotNull(icon.id, colourFrom("#${icon.colour}"))
+            if (icon.color.isNotEmpty()) assertNotNull(icon.id, colorFrom("#${icon.color}"))
         }
     }
 
@@ -49,11 +49,11 @@ class PillIconsTest {
     }
 
     @Test
-    fun aLogoKeepsItsColourWhereItShows() {
+    fun aLogoKeepsItsColorWhereItShows() {
         val ink = Color(0xFF123456)
-        fun colour(id: String, ground: Color) = colourOf(checkNotNull(library.find(id)), ink, ground)
-        assertEquals(Color(0xFFD97757), colour("brand:claude", Color.White))
-        assertEquals("black on black", ink, colour("brand:openai", Color.Black))
-        assertEquals("a line icon", ink, colour("lucide:laptop", Color.White))
+        fun color(id: String, ground: Color) = colorOf(checkNotNull(library.find(id)), ink, ground)
+        assertEquals(Color(0xFFD97757), color("brand:claude", Color.White))
+        assertEquals("black on black", ink, color("brand:openai", Color.Black))
+        assertEquals("a line icon", ink, color("lucide:laptop", Color.White))
     }
 }

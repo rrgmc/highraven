@@ -83,7 +83,7 @@ internal fun Badge(text: String, tone: Tone, modifier: Modifier = Modifier, form
     }
     Text(
         text,
-        // On the screen's own colour the words need no more than the usual ink.
+        // On the screen's own color the words need no more than the usual ink.
         color = if (form == BadgeForm.Filled) shades.ink else MaterialTheme.colorScheme.onSurface,
         style = MaterialTheme.typography.labelMedium,
         maxLines = 1,
@@ -200,7 +200,7 @@ internal fun BadgeLine(modifier: Modifier = Modifier, content: @Composable () ->
  */
 @Composable
 internal fun Dot(
-    colour: Color,
+    color: Color,
     modifier: Modifier = Modifier,
     isOutline: Boolean = false,
     isSquare: Boolean = false,
@@ -213,7 +213,7 @@ internal fun Dot(
                 val width = 2.dp.toPx()
                 val dashes = if (isBroken) PathEffect.dashPathEffect(floatArrayOf(3.dp.toPx(), 2.dp.toPx())) else null
                 drawRoundRect(
-                    colour,
+                    color,
                     Offset(width / 2, width / 2),
                     Size(size.width - width, size.height - width),
                     CornerRadius(if (isSquare) 2.dp.toPx() else size.minDimension / 2),
@@ -221,7 +221,7 @@ internal fun Dot(
                 )
             }
         } else {
-            Modifier.background(colour, if (isSquare) RoundedCornerShape(2.dp) else CircleShape)
+            Modifier.background(color, if (isSquare) RoundedCornerShape(2.dp) else CircleShape)
         },
     ),
 )
@@ -232,12 +232,12 @@ internal fun PartsBar(parts: List<Pair<Color, Long>>, modifier: Modifier = Modif
     val shown = parts.filter { it.second > 0 }
     if (shown.isEmpty()) return
     Row(modifier.height(6.dp).clip(CircleShape), horizontalArrangement = Arrangement.spacedBy(1.dp)) {
-        shown.forEach { (colour, count) -> Part(colour, count.toFloat()) }
+        shown.forEach { (color, count) -> Part(color, count.toFloat()) }
     }
 }
 
 @Composable
-private fun RowScope.Part(colour: Color, weight: Float) = Box(Modifier.weight(weight).fillMaxHeight().background(colour))
+private fun RowScope.Part(color: Color, weight: Float) = Box(Modifier.weight(weight).fillMaxHeight().background(color))
 
 /** The checks by how they are. Skipped ones have no part. */
 @Composable

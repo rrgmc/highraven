@@ -3,6 +3,7 @@
 #include "platform/channel/AutostartCommand.h"
 #include "platform/channel/ProgramChannel.h"
 #include "platform/channel/StopProgram.h"
+#include "platform/channel/UiOpener.h"
 #include "platform/core/AppPaths.h"
 #include "platform/core/ChildProcess.h"
 #include "platform/core/Console.h"
@@ -471,14 +472,23 @@ int changeHooks(Command &command, bool install)
 int skill(Command &command)
 {
     command.option(u"dir"_s, u"config folder"_s);
+    command.option(u"agent"_s, agentNames(u"|"_s));
     command.option(u"name"_s, u"skill"_s);
     command.option(u"force"_s);
     if (!command.parse())
         return command.wrong();
-    const SkillSetup setup{.program = programFile(u"highraven-collector"_s),
-                           .dataOption = command.paths().arguments()};
-    QString error;
+    if (!isAgentKnown(command))
+        return wrongAgent(command);
     const QString folder = command.value(u"dir"_s);
+    const AgentFolder place = folderOf(command, folder);
+    const Agent &agent = *agentNamed(place.agent);
+    if (!agent.takesSkill())
+        return command.wrong(u"%1 has no use for our skills"_s.arg(agent.title()));
+    const SkillSetup setup{.program = programFile(u"highraven-collector"_s),
+                           .dataOption = command.paths().arguments(),
+                           .atIntervals = agent.takesIntervals(),
+                           .sign = agent.skillSign()};
+    QString error;
     if (folder.isEmpty()) {
         const QString named = command.value(u"name"_s);
         const QString name = named.isEmpty() ? kSummarySkill : named;
@@ -490,7 +500,7 @@ int skill(Command &command)
     }
     if (!QFileInfo(folder).isDir())
         return command.failed(u"%1 is no folder"_s.arg(native(folder)));
-    if (!noteAgentFolder(command.paths(), {claudeAgent().name(), folder}, &error) ||
+    if (!noteAgentFolder(command.paths(), place, &error) ||
         !writeSkills(folder, setup, command.isSet(u"force"_s), &error))
         return command.failed(error);
     QStringList files;
@@ -588,7 +598,7 @@ int summary(Command &command)
     if (!command.parse())
         return command.wrong();
     SessionCommand event;
-    event.summary = cleanLine(withoutSecrets(withoutLocalPaths(command.value(u"text"_s))));
+    event.summary = lineToSend(command.value(u"text"_s));
     if (event.summary.isEmpty())
         return command.wrong(u"--text is missing"_s);
     return sendForSession(command, event, u"summary"_s);
@@ -616,6 +626,27 @@ int link(Command &command)
     return sendForSession(command, event,
                           count == 1 ? u"link to the pull request"_s
                                      : u"links to %1 pull requests"_s.arg(count));
+}
+
+// Shows the session in the window on this computer. The collector need not run.
+int open(Command &command)
+{
+    command.option(u"session"_s, u"id"_s);
+    command.option(u"agent"_s, agentNames(u"|"_s));
+    if (!command.parse())
+        return command.wrong();
+    if (!isAgentKnown(command))
+        return wrongAgent(command);
+    const QString session = sessionOf(command);
+    if (session.isEmpty())
+        return command.failed(kNoSession);
+    QString error;
+    if (openInUi(command.paths(), agentOf(command) + u':' + session, {}, &error))
+        return Command::done(u"opened in High Raven"_s);
+    // The headless package of Linux has none.
+    if (!QFileInfo(programFile(u"highraven"_s)).isFile())
+        error = u"the High Raven window is not installed on this computer"_s;
+    return command.failed(error);
 }
 
 int summarize(Command &command)
@@ -687,10 +718,10 @@ int terminal(Command &command)
 
 bool isWatcherCommand(const QString &command)
 {
-    static const QStringList all{u"terminal"_s,  u"start"_s,     u"stop"_s,       u"status"_s,
-                                 u"pause"_s,     u"resume"_s,    u"install"_s,    u"skill"_s,
-                                 u"uninstall"_s, u"summary"_s,   u"link"_s,       u"connect"_s,
-                                 u"move"_s,      u"summarize"_s, u"collectors"_s, u"autostart"_s};
+    static const QStringList all{
+        u"terminal"_s, u"start"_s,     u"stop"_s,       u"status"_s,    u"pause"_s, u"resume"_s,
+        u"install"_s,  u"skill"_s,     u"uninstall"_s,  u"summary"_s,   u"link"_s,  u"connect"_s,
+        u"move"_s,     u"summarize"_s, u"collectors"_s, u"autostart"_s, u"open"_s};
     return all.contains(command);
 }
 
@@ -733,6 +764,7 @@ int runWatcherCommand(const QString &program, const AppPaths &paths, const QStri
         {"skill"_L1, skill},
         {"summary"_L1, summary},
         {"link"_L1, link},
+        {"open"_L1, open},
         {"summarize"_L1, summarize},
         {"terminal"_L1, terminal},
     };

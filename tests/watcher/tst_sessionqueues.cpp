@@ -63,6 +63,7 @@ private slots:
     void anEndForgets();
     void theSkillsReply();
     void theProgressSkillsReply();
+    void theSkillThatOpensTheWindow();
     void theSkillsCommand();
     void theSkillWithoutItsName();
     void theAccountStays();
@@ -683,6 +684,17 @@ void SessionQueuesTest::theProgressSkillsReply()
     QVERIFY(known && known->progressByHand.isValid()); // which holds automatic ones back
     QCOMPARE(known->progress, report.progress);
     QVERIFY(!report.accountId.isEmpty());
+}
+
+// It only opens the window, so its reply is neither a report nor work.
+void SessionQueuesTest::theSkillThatOpensTheWindow()
+{
+    take(hook(1, u"UserPromptSubmit"_s, {{"prompt"_L1, "/highraven-open"_L1}}));
+    take(hook(2, u"Stop"_s, {{"last_assistant_message"_L1, "opened in High Raven"_L1}}));
+    QTRY_VERIFY(isDone());
+    QCOMPARE(m_fixture->sink.types(), u"turn.start turn.end"_s);
+    QVERIFY(m_fixture->sink.events[0].forReport);
+    QCOMPARE(m_fixture->sink.events[0].title, QString());
 }
 
 void SessionQueuesTest::theSkillsCommand()

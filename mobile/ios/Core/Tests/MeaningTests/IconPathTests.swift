@@ -113,16 +113,16 @@ import Testing
         }
     }
 
-    @Test func aLogoKeepsItsColourWhereItShows() throws {
+    @Test func aLogoKeepsItsColorWhereItShows() throws {
         let library = IconLibrary(
             tsv: try Data(contentsOf: Repository.folder.appending(path: "resources/icons/icons.tsv")))
         let (ink, white, black) = (RGB(0x123456), RGB(0xFFFFFF), RGB(0))
-        #expect(try #require(library.icon("brand:claude")).colour(ink: ink, ground: white) == RGB(0xD97757))
-        #expect(try #require(library.icon("brand:openai")).colour(ink: ink, ground: black) == ink, "black on black")
-        #expect(try #require(library.icon("lucide:laptop")).colour(ink: ink, ground: white) == ink, "a line icon")
+        #expect(try #require(library.icon("brand:claude")).color(ink: ink, ground: white) == RGB(0xD97757))
+        #expect(try #require(library.icon("brand:openai")).color(ink: ink, ground: black) == ink, "black on black")
+        #expect(try #require(library.icon("lucide:laptop")).color(ink: ink, ground: white) == ink, "a line icon")
     }
 
-    @Test func readsColours() {
+    @Test func readsColors() {
         #expect(RGB(text: "#ff8000") == RGB(red: 1, green: 128 / 255, blue: 0))
         for wrong in ["", "ff8000", "#ff80", "#ff80zz", "#-f8000"] { #expect(RGB(text: wrong) == nil) }
         #expect(abs(RGB(0).contrast(with: RGB(0xFFFFFF)) - 21) < 1e-9)

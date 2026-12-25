@@ -424,6 +424,19 @@ void ApiTest::pagesHistoryAndActivity()
     }
     QCOMPARE(server.get(u"/sessions/claude:s1/history"_s).json.value("days"_L1).toArray().size(),
              1);
+
+    // The details are only for who asks for them, and never in the feed.
+    server.board->apply({s.ask(kNoon - 30s, u"Merge?"_s)});
+    const auto needs = [&server](const QString &path) {
+        const QJsonArray entries = server.get(path).json.value("entries"_L1).toArray();
+        return std::count_if(entries.begin(), entries.end(), [](const QJsonValue &entry) {
+            return entry.toObject().value("question"_L1) == "Merge?"_L1 &&
+                   entry.toObject().value("kind"_L1) == "need"_L1;
+        });
+    };
+    QCOMPARE(needs(u"/sessions/claude:s1/history?details=1"_s), 1);
+    QCOMPARE(needs(u"/sessions/claude:s1/history"_s), 0);
+    QCOMPARE(needs(u"/activity"_s), 0);
 }
 
 void ApiTest::filters()
@@ -1444,7 +1457,7 @@ void ApiTest::refusesChangesOfACopy_data()
         << QByteArray("POST") << u"/categories"_s << QJsonObject{{"name"_L1, "Garden"_L1}};
     QTest::newRow("a category's name")
         << QByteArray("PATCH") << u"/categories/1"_s << QJsonObject{{"name"_L1, "Job"_L1}};
-    QTest::newRow("a category's colour")
+    QTest::newRow("a category's color")
         << QByteArray("PATCH") << u"/categories/1"_s << QJsonObject{{"colour"_L1, "#123456"_L1}};
     QTest::newRow("deleting a category")
         << QByteArray("DELETE") << u"/categories/1"_s << QJsonObject();

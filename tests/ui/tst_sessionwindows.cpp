@@ -1,6 +1,6 @@
 // Activity, Hours, the details windows and the button of the collector, over the real collector.
 #include "../collector/FakeForges.h"
-#include "LivePanels.h"
+#include "InMemoryPanels.h"
 #include "UrlSink.h"
 #include "platform/gui/Desktop.h"
 #include "samples/SampleSessions.h"
@@ -15,6 +15,7 @@
 #include "ui/panels/SessionListPanel.h"
 #include "ui/rows/PartsWidget.h"
 #include "ui/rows/RowDelegate.h"
+#include "ui/rows/TimelineDelegate.h"
 #include "ui/sessions/SessionDetails.h"
 #include "ui/style/MessageView.h"
 
@@ -27,12 +28,10 @@
 #include <QMenuBar>
 #include <QMessageBox>
 #include <QPushButton>
-#include <QRegularExpression>
 #include <QScrollBar>
 #include <QSignalSpy>
 #include <QSplitter>
 #include <QTemporaryDir>
-#include <QTimer>
 #include <QToolButton>
 
 #include <algorithm>
@@ -47,9 +46,9 @@ namespace
 // Answers the question that comes next, whether to show another collector, which exec() waits for.
 void answerNext(bool yes)
 {
-    QTimer::singleShot(0, qApp, [yes] {
-        auto *box = qobject_cast<QMessageBox *>(QApplication::activeModalWidget());
-        QVERIFY(box && box->objectName() == "confirmOther");
+    onDialogShown(QStringLiteral("confirmOther"), [yes](QWidget *widget) {
+        auto *box = qobject_cast<QMessageBox *>(widget);
+        QVERIFY(box);
         for (QAbstractButton *button : box->buttons()) {
             if ((box->buttonRole(button) == QMessageBox::AcceptRole) == yes) {
                 button->click();
@@ -70,7 +69,7 @@ private slots:
 
     void init()
     {
-        live = std::make_unique<LivePanels>();
+        live = std::make_unique<InMemoryPanels>();
         live->board().apply(samples::events(live->now()));
         live->board().tick();
     }
@@ -93,8 +92,8 @@ private slots:
     {
         QFETCH(bool, isNewDay);
         if (isNewDay) {
-            live = std::make_unique<LivePanels>();
-            live->server.board.setTime(Time(
+            live = std::make_unique<InMemoryPanels>();
+            live->setTime(Time(
                 std::chrono::milliseconds(QDate::currentDate().startOfDay().toMSecsSinceEpoch())));
         }
         live->board().apply(samples::manyEvents(100, live->now()));
@@ -102,7 +101,7 @@ private slots:
         RowListView *list = this->list("activityList");
         QTRY_VERIFY(list->model()->rowCount() > 1);
         const int first = list->model()->rowCount();
-        QVERIFY(first <= ActivityModel::kPageSize + 3); // and the headings of the days
+        QVERIFY(first <= ActivityLoader::kPageSize + 3); // and the headings of the days
         QTRY_VERIFY_WITH_TIMEOUT(scrollToEnd(list), 15000);
         QVERIFY(list->model()->rowCount() > first);
 
@@ -110,7 +109,7 @@ private slots:
         const int rows = list->model()->rowCount();
         const QString last = keyOf(list, rows - 1);
         Script fresh("fresh");
-        live->server.board.setTime(live->now() + 1s); // later than the notices
+        live->setTime(live->now() + 1s); // later than the notices
         live->board().apply({fresh.start(live->now())});
         // The first of a day comes with the day's heading.
         const auto *model = qobject_cast<ActivityModel *>(list->model());
@@ -252,13 +251,13 @@ private slots:
             for (const RowPart &part : drawing.parts)
                 texts << part.text;
         }
-        QVERIFY2(texts.contains("Merge?"), qPrintable(texts.join(u'|')));
+        QVERIFY2(texts.contains("Asked: Merge?"), qPrintable(texts.join(u'|')));
         details->close();
     }
 
     void noNotifications()
     {
-        live = std::make_unique<LivePanels>();
+        live = std::make_unique<InMemoryPanels>();
         Script shop("quiet");
         live->board().apply({shop.start(live->now() - 1min)});
         start("notifications");
@@ -422,8 +421,8 @@ private slots:
     void detailsHaveTheProgress()
     {
         QVERIFY(live->connect());
-        SessionDetails *details = live->panels.windows.open("claude:release");
-        QVERIFY(QTest::qWaitForWindowExposed(details));
+        SessionDetails *details = live->windows.open("claude:release");
+        QVERIFY(waitForWindowExposed(details));
         const auto part = [&](const char *name) { return details->findChild<QWidget *>(name); };
         const auto text = [&](const char *name) {
             return qobject_cast<QLabel *>(part(name))->text();
@@ -458,9 +457,9 @@ private slots:
     void details()
     {
         QVERIFY(live->connect());
-        SessionDetails *details = live->panels.windows.open("claude:checkout");
-        QCOMPARE(live->panels.windows.open("claude:checkout"), details);
-        QVERIFY(QTest::qWaitForWindowExposed(details));
+        SessionDetails *details = live->windows.open("claude:checkout");
+        QCOMPARE(live->windows.open("claude:checkout"), details);
+        QVERIFY(waitForWindowExposed(details));
         QCOMPARE(details->windowTitle(), QStringLiteral("Fix the login button on narrow phones"));
         const auto text = [&](const char *name) {
             const auto *label = details->findChild<QLabel *>(name);
@@ -480,7 +479,7 @@ private slots:
         for (const char *name : {"timeWorking", "timeWaiting", "timeIdle"})
             QVERIFY2(!text(name).isEmpty(), name);
         auto *timeline = details->findChild<RowListView *>("timeline");
-        QTRY_VERIFY(timeline->model()->rowCount() > 5);
+        QTRY_VERIFY(timeline->model()->rowCount() > 2);
 
         // Remote Control is off, and it says so instead of a button that does nothing.
         auto *open = details->findChild<QToolButton *>("openButton");
@@ -540,7 +539,7 @@ private slots:
         auto *terminal = details->findChild<QToolButton *>("terminalButton");
         auto *terminalNote = details->findChild<QLabel *>("terminalNote");
         QVERIFY(terminal->isHidden());
-        live->panels.choice.self = "laptop";
+        live->choice.self = "laptop";
         Event inTerminal =
             answered.event(EventType::ToolEnd, live->now() + std::chrono::seconds(3));
         inTerminal.id = "in-a-terminal";
@@ -562,7 +561,7 @@ private slots:
         // Only while it needs me.
         auto *aside = details->findChild<QToolButton *>("asideButton");
         QVERIFY(aside->isHidden());
-        Event asks = answered.question(live->now() + std::chrono::seconds(4), "Which colour?");
+        Event asks = answered.question(live->now() + std::chrono::seconds(4), "Which color?");
         asks.id = "asks-again";
         live->board().apply({asks});
         QTRY_VERIFY(aside->isVisible());
@@ -593,44 +592,115 @@ private slots:
         QTRY_VERIFY(!guard);
     }
 
-    // Each line has its dot, says how long a state lasted, and stays inside of the row.
+    // Whatever is in a row stays inside of it, at every width, and each turn has its dot.
     void timelineRows()
     {
         QVERIFY(live->connect());
-        SessionDetails *details = live->panels.windows.open("claude:checkout");
+        SessionDetails *details = live->windows.open("claude:checkout");
         const auto *view = details->findChild<RowListView *>("timeline");
-        QTRY_VERIFY(view->model()->rowCount() > 5);
-        const auto *model = qobject_cast<ActivityModel *>(view->model());
+        auto *model = qobject_cast<TimelineModel *>(view->model());
+        QTRY_VERIFY(model->loader().isComplete() && model->rowCount() > 2);
+        for (int row = model->rowCount() - 1; row >= 0; --row)
+            model->setOpen(model->index(row), true);
         const auto *delegate = qobject_cast<RowDelegate *>(view->itemDelegate());
         const RowStyle &style = delegate->styleOf(*view);
-        for (const int width : {60, 120, 200, 400, 900}) {
-            int states = 0;
+        for (const int width : {30, 60, 120, 200, 400, 900}) {
+            QSet<TimelineRow::Kind> kinds;
             for (int row = 0; row < model->rowCount(); ++row) {
-                const QModelIndex index = model->index(row, 0);
+                const QModelIndex index = model->index(row);
+                const TimelineRow *shown = model->at(index);
                 const RowDrawing drawing = delegate->arrange(index, width, width, style);
                 QCOMPARE(drawing.height, delegate->heightOf(index, width, style));
                 int dots = 0;
-                QStringList texts;
                 for (const RowPart &part : drawing.parts) {
-                    QVERIFY(part.rect.left() >= 0 && part.rect.right() < width);
+                    QVERIFY2(part.rect.left() >= 0 && part.rect.right() < width,
+                             qPrintable(part.text));
                     QVERIFY(part.rect.top() >= 0 && part.rect.bottom() < drawing.height);
-                    dots += part.kind == RowPart::Kind::Dot ? 1 : 0;
-                    if (part.kind == RowPart::Kind::Text)
-                        texts << part.text;
+                    dots += part.kind == RowPart::Kind::Dot || part.kind == RowPart::Kind::Busy;
                 }
-                if (width < 900)
-                    continue;
-                const ActivityRow *shown = model->at(index);
-                QCOMPARE(dots, shown->isDay() ? 0 : 1);
-                if (shown->isDay() || shown->entry.kind != ActivityKind::State)
-                    continue;
-                // The newest is the state that it is in, and lasts.
-                const QString last = texts.filter(QRegularExpression("^\\d+ (s|min|h)")).join(' ');
-                QCOMPARE(last.isEmpty(), states++ == 0);
-                QVERIFY(texts.filter("was ").isEmpty());
+                kinds.insert(shown->kind);
+                if (width == 900 && (shown->kind == TimelineRow::Kind::Turn ||
+                                     shown->kind == TimelineRow::Kind::Entry))
+                    QCOMPARE(dots, 1);
             }
-            QVERIFY(width < 900 || states > 2);
+            QVERIFY(kinds.contains(TimelineRow::Kind::Day));
+            QVERIFY(kinds.contains(TimelineRow::Kind::Turn));
+            QVERIFY(kinds.contains(TimelineRow::Kind::Entry));
         }
+        details->close();
+    }
+
+    // The strip of a day shows each spell in its color and in order, and cuts a long rest out.
+    void timelineStrip()
+    {
+        Script shop("strip");
+        const Time now = live->now();
+        live->board().apply({shop.turn(now - 60min), shop.ask(now - 50min, "Which?"),
+                             shop.tool(now - 49min), shop.turnEnd(now - 48min),
+                             shop.turn(now - 10min)});
+        QVERIFY(live->connect());
+        SessionDetails *details = live->windows.open(shop.key());
+        const auto *view = details->findChild<RowListView *>("timeline");
+        const auto *model = qobject_cast<TimelineModel *>(view->model());
+        QTRY_VERIFY(model->loader().isComplete() && model->rowCount() > 2);
+        if (model->at(0)->spells.size() < 5)
+            QSKIP("Midnight was in the last hour");
+        const auto *delegate = qobject_cast<RowDelegate *>(view->itemDelegate());
+        const RowDrawing drawing =
+            delegate->arrange(model->index(0), 700, 700, delegate->styleOf(*view));
+        std::vector<RowPart> spells;
+        for (const RowPart &part : drawing.parts) {
+            if (part.kind == RowPart::Kind::Segments)
+                spells.push_back(part);
+        }
+        QCOMPARE(spells.size(), size_t(4));
+        const QColor working = TimelineDelegate::colorOf(Spent::Working);
+        const QColor waiting = TimelineDelegate::colorOf(Spent::Waiting);
+        const QList<QColor> colors{working, waiting, working, working};
+        for (size_t i = 0; i < spells.size(); ++i) {
+            QCOMPARE(spells[i].segments.front().first, colors.at(qsizetype(i)));
+            QVERIFY(i == 0 || spells[i].rect.left() > spells[i - 1].rect.right());
+        }
+        QVERIFY(spells[0].rect.width() > 5 * spells[1].rect.width());
+        QVERIFY(spells[1].toolTip.startsWith("Waiting for you for 60 s, from "));
+        const auto rest =
+            std::ranges::find(drawing.parts, QStringLiteral("38 min"), &RowPart::text);
+        QVERIFY(rest != drawing.parts.end());
+        QVERIFY(rest->rect.left() > spells[2].rect.right());
+        QVERIFY(rest->rect.right() < spells[3].rect.left());
+        details->close();
+    }
+
+    // A click opens a turn into its entries, and the keys do too.
+    void timelineOpens()
+    {
+        QVERIFY(live->connect());
+        SessionDetails *details = live->windows.open("claude:checkout");
+        QVERIFY(waitForWindowExposed(details));
+        auto *view = details->findChild<RowListView *>("timeline");
+        const auto *model = qobject_cast<TimelineModel *>(view->model());
+        const auto turn = [model] {
+            for (int row = 0; row < model->rowCount(); ++row) {
+                if (model->at(row)->canOpen())
+                    return model->index(row);
+            }
+            return QModelIndex();
+        };
+        QTRY_VERIFY(turn().isValid());
+        const int before = model->rowCount();
+        view->scrollTo(turn());
+        const QRect place = view->visualRect(turn());
+        QTest::mouseClick(view->viewport(), Qt::LeftButton, Qt::NoModifier,
+                          place.topLeft() + QPoint(20, 10));
+        QVERIFY(model->at(turn())->isOpen);
+        QCOMPARE(model->rowCount(), before + int(model->at(turn())->turn.entries.size()));
+        QTest::keyClick(view, Qt::Key_Left);
+        QVERIFY(!model->at(turn())->isOpen);
+        QCOMPARE(model->rowCount(), before);
+        QTest::keyClick(view, Qt::Key_Right);
+        QVERIFY(model->at(turn())->isOpen);
+        QTest::keyClick(view, Qt::Key_Return);
+        QVERIFY(!model->at(turn())->isOpen);
         details->close();
     }
 
@@ -648,8 +718,8 @@ private slots:
         live->board().setForges(&forges);
         live->board().apply({s.turn(live->now() - 5min)});
         QVERIFY(live->connect());
-        SessionDetails *details = live->panels.windows.open(s.key());
-        QVERIFY(QTest::qWaitForWindowExposed(details));
+        SessionDetails *details = live->windows.open(s.key());
+        QVERIFY(waitForWindowExposed(details));
         const auto *tags = details->findChild<PartsWidget *>("sessionTags");
         const auto badges = [&] {
             std::vector<RowPart> found;
@@ -682,7 +752,7 @@ private slots:
     void detailsOfAGuess()
     {
         QVERIFY(live->connect());
-        SessionDetails *details = live->panels.windows.open("antigravity:tides");
+        SessionDetails *details = live->windows.open("antigravity:tides");
         const auto text = [&](const char *name) {
             const auto *label = details->findChild<QLabel *>(name);
             return label->isHidden() ? QString() : label->text();
@@ -698,11 +768,11 @@ private slots:
         details->close();
 
         // One that is announced needs no explanation.
-        details = live->panels.windows.open("codex:import");
+        details = live->windows.open("codex:import");
         QCOMPARE(text("question"), QStringLiteral("It wants to use Bash."));
         details->close();
         // And an agent that said nothing of itself looks as it always did.
-        details = live->panels.windows.open("claude:release");
+        details = live->windows.open("claude:release");
         QVERIFY(!factsOf(*details).contains("Not reported"));
         details->close();
     }
@@ -710,7 +780,7 @@ private slots:
     void detailsOfAnUnknownSession()
     {
         // Asked for before there is an answer, as by a click on a notification that starts the UI.
-        SessionDetails *details = live->panels.windows.open("claude:nobody/ever?");
+        SessionDetails *details = live->windows.open("claude:nobody/ever?");
         QVERIFY(details->isVisible());
         QVERIFY(!details->known());
         QVERIFY(live->connect());
@@ -725,28 +795,29 @@ private slots:
         QTRY_COMPARE(details->windowTitle(), QStringLiteral("Here it is"));
 
         // And not any more with another collector.
-        TestServer other;
-        live->panels.choice.known.append({"two", "Office", other.place(), true, {}});
-        live->panels.choice.choose("two");
-        QTRY_VERIFY(messageOf(*details).contains("Office does not know this session"));
+        TestBoard other;
+        live->addBoard(QStringLiteral("other"), other);
+        live->choice.known.append({"two", "Office", QStringLiteral("other"), true, {}});
+        live->choice.choose("two");
+        QVERIFY(messageOf(*details).contains("Office does not know this session"));
         QVERIFY(!details->known());
         details->close();
     }
 
     void detailsWithoutTheCollector()
     {
-        live->panels.choice.known[0].address = "127.0.0.1:1";
+        live->choice.known[0].address = "127.0.0.1:1";
         live->data().start();
-        SessionDetails *details = live->panels.windows.open("claude:checkout");
-        QTRY_VERIFY(messageOf(*details).contains("Home does not answer"));
-        live->panels.choice.known[0].address = live->server.place();
+        SessionDetails *details = live->windows.open("claude:checkout");
+        QVERIFY(messageOf(*details).contains("Home does not answer"));
+        live->choice.known[0].address = live->place();
         live->data().client().reconnect();
-        QTRY_VERIFY(details->known());
+        QVERIFY(details->known());
 
-        live->panels.choice.known[0].address = "127.0.0.1:1";
+        live->choice.known[0].address = "127.0.0.1:1";
         live->data().client().reconnect();
         auto *note = details->findChild<QLabel *>("panelNote");
-        QTRY_VERIFY(note->isVisible());
+        QVERIFY(note->isVisible());
         QVERIFY(details->known()); // with what it had
         QVERIFY(!details->findChild<QToolButton *>("archiveButton")->isEnabled());
         details->close();
@@ -761,14 +832,15 @@ private slots:
         QVERIFY(button.toolTip().contains("Connected"));
         QVERIFY(button.toolTip().contains("The main collector"));
 
-        TestServer other;
-        live->panels.choice.known.append({"two", "The office", other.place(), true, {}});
+        TestBoard other;
+        live->addBoard(QStringLiteral("other"), other);
+        live->choice.known.append({"two", "The office", QStringLiteral("other"), true, {}});
         QMenu *menu = button.menu();
         emit menu->aboutToShow();
         QVERIFY(actionOf(*menu, "Home (main)")->isChecked());
         QVERIFY(!menu->findChild<QAction *>("reconnect"));
         QVERIFY(menu->findChild<QAction *>("nameAccounts"));
-        QTRY_VERIFY(live->data().hasLooks());
+        QVERIFY(live->data().hasLooks());
         emit menu->aboutToShow();
         QVERIFY(menu->findChild<QAction *>("customizePills"));
         // The main one answers, so it asks.
@@ -778,33 +850,33 @@ private slots:
         answerNext(true);
         actionOf(*menu, "The office")->trigger();
         QCOMPARE(button.text(), QStringLiteral("The office"));
-        QTRY_VERIFY(live->data().isLive());
+        QVERIFY(live->data().isLive());
         QVERIFY(live->data().sessions().isEmpty());
         QVERIFY(button.toolTip().contains("Only here"));
         emit menu->aboutToShow();
         QVERIFY(actionOf(*menu, "The office")->isChecked());
 
-        live->panels.choice.known[1].address = "127.0.0.1:1";
+        live->choice.known[1].address = "127.0.0.1:1";
         live->data().client().reconnect();
-        QTRY_VERIFY(button.toolTip().contains("Does not answer"));
+        QVERIFY(button.toolTip().contains("Does not answer"));
         emit menu->aboutToShow();
-        live->panels.choice.known[1].address = other.place();
+        live->choice.known[1].address = QStringLiteral("other");
         QAction *retry = menu->findChild<QAction *>("reconnect");
         QVERIFY(retry);
         retry->trigger();
-        QTRY_VERIFY(live->data().isLive());
+        QVERIFY(live->data().isLive());
 
         // Going back asks nothing.
         emit menu->aboutToShow();
         actionOf(*menu, "Home (main)")->trigger();
         QCOMPARE(button.text(), QStringLiteral("Home"));
-        QVERIFY(live->panels.choice.automatic);
+        QVERIFY(live->choice.automatic);
         // Nor does another one while the main one is away.
-        live->panels.choice.known[0].isAnswering = false;
+        live->choice.known[0].isAnswering = false;
         emit menu->aboutToShow();
         actionOf(*menu, "The office")->trigger();
         QCOMPARE(button.text(), QStringLiteral("The office"));
-        QVERIFY(live->panels.choice.automatic);
+        QVERIFY(live->choice.automatic);
         QVERIFY(button.toolTip().contains("Used until \"Home\" is back"));
     }
 
@@ -816,10 +888,10 @@ private slots:
             {shop.start(live->now() - 3min), shop.ask(live->now() - 2min, "Merge?")});
         live->board().tick();
         const QTemporaryDir folder;
-        MainWindow window(AppPaths(folder.path()), live->panels.registry, &live->data());
+        MainWindow window(AppPaths(folder.path()), live->registry, &live->data());
         live->data().start();
         window.start();
-        QVERIFY(QTest::qWaitForWindowExposed(&window));
+        QVERIFY(waitForWindowExposed(&window));
         QTRY_VERIFY(live->data().isLive());
         auto *button = window.findChild<NotificationsButton *>();
         QVERIFY(button && button->isVisible());
@@ -888,7 +960,7 @@ private slots:
     void pausesAndResumes()
     {
         const QTemporaryDir folder;
-        MainWindow window(AppPaths(folder.path()), live->panels.registry, &live->data());
+        MainWindow window(AppPaths(folder.path()), live->registry, &live->data());
         window.start();
         auto *button = window.findChild<CollectorButton *>();
         auto *pause = window.findChild<QAction *>("pauseUpdates");
@@ -944,10 +1016,10 @@ private slots:
             return reading;
         };
         const QTemporaryDir folder;
-        MainWindow window(AppPaths(folder.path()), live->panels.registry, &live->data());
+        MainWindow window(AppPaths(folder.path()), live->registry, &live->data());
         live->data().start();
         window.start();
-        QVERIFY(QTest::qWaitForWindowExposed(&window));
+        QVERIFY(waitForWindowExposed(&window));
         QTRY_COMPARE(live->data().usageState(), CollectorData::UsageState::Loaded);
         auto *bar = window.findChild<AppToolBar *>("appToolBar");
         auto *action = window.findChild<QAction *>("toolbarUsage");
@@ -990,6 +1062,50 @@ private slots:
         // It goes with the toolbar.
         window.findChild<QAction *>("showToolbar")->trigger();
         QVERIFY(!popup->isVisible());
+        // The menu still opens it then, at the top of the window, and the toolbar stays hidden.
+        action->trigger();
+        QVERIFY(popup->isVisible() && !bar->isVisible());
+        const QWidget *central = window.centralWidget();
+        QCOMPARE(popup->y(), central->mapToGlobal(QPoint(0, 0)).y());
+        popup->close();
+        window.close();
+    }
+
+    // What the toolbar opens comes first, then its switches. The View menu has all of it.
+    void toolbarSections()
+    {
+        const QTemporaryDir folder;
+        MainWindow window(AppPaths(folder.path()), live->registry, &live->data());
+        window.start();
+        const auto *bar = window.findChild<AppToolBar *>("appToolBar");
+        QStringList names;
+        for (const QAction *action : bar->actions()) {
+            if (action->isSeparator())
+                names << QStringLiteral("|");
+            else if (!action->objectName().isEmpty())
+                names << action->objectName();
+        }
+        QStringList expected{"toolbarPause",          "toolbarAccounts", "toolbarUsage",
+                             "toolbarSessionLayouts", "settings",        "|",
+                             "toolbarFoldBranches",   "stayOnTop",       "|"};
+        if (!desktop::canStayOnTop())
+            expected.removeOne("stayOnTop");
+        QCOMPARE(names, expected);
+
+        const QMenu *view = nullptr;
+        for (const QAction *menu : window.menuBar()->actions()) {
+            if (menu->text() == QLatin1String("&View"))
+                view = menu->menu();
+        }
+        QVERIFY(view);
+        for (const char *name : {"toolbarAccounts", "toolbarUsage", "toolbarFoldBranches"}) {
+            auto *action = window.findChild<QAction *>(name);
+            QVERIFY2(view->actions().contains(action), name);
+            QVERIFY(!action->isIconVisibleInMenu());
+        }
+        auto *accounts = window.findChild<QAction *>("toolbarAccounts");
+        QCOMPARE(accounts->text(), QStringLiteral("Accounts..."));
+        QCOMPARE(accounts->iconText(), QStringLiteral("Accounts")); // on the button
         window.close();
     }
 
@@ -1003,10 +1119,10 @@ private slots:
         start.titleSource = TitleSource::Custom;
         live->board().apply({start});
         const QTemporaryDir folder;
-        MainWindow window(AppPaths(folder.path()), live->panels.registry, &live->data());
+        MainWindow window(AppPaths(folder.path()), live->registry, &live->data());
         live->data().start();
         window.start();
-        QVERIFY(QTest::qWaitForWindowExposed(&window));
+        QVERIFY(waitForWindowExposed(&window));
         auto *bar = window.findChild<AppToolBar *>("appToolBar");
         QVERIFY(bar && bar->isVisible());
         QVERIFY(window.findChild<QAction *>("toolbarPause"));
@@ -1081,15 +1197,16 @@ private slots:
     void asksBeforeAnotherCollector()
     {
         const QTemporaryDir folder;
-        MainWindow window(AppPaths(folder.path()), live->panels.registry, &live->data());
+        MainWindow window(AppPaths(folder.path()), live->registry, &live->data());
         window.start();
         QVERIFY(live->connect());
         auto *banner = window.findChild<Banner *>("offerBanner");
         QVERIFY(banner);
         QVERIFY(!banner->isVisible());
-        TestServer other;
-        FakeChoice &choice = live->panels.choice;
-        choice.known.append({"two", "The office", other.place(), true, {}});
+        TestBoard other;
+        live->addBoard(QStringLiteral("other"), other);
+        InMemoryChoice &choice = live->choice;
+        choice.known.append({"two", "The office", QStringLiteral("other"), true, {}});
         choice.known[0].isAnswering = false;
         const auto offer = [&](qsizetype index) {
             choice.offer = index;
@@ -1118,7 +1235,7 @@ private slots:
         FakeForges forges;
         live->board().setForges(&forges);
         const QTemporaryDir folder;
-        MainWindow window(AppPaths(folder.path()), live->panels.registry, &live->data());
+        MainWindow window(AppPaths(folder.path()), live->registry, &live->data());
         window.start();
         auto *banner = window.findChild<Banner *>("forgeBanner");
         QVERIFY(banner);
@@ -1128,7 +1245,7 @@ private slots:
         const auto tell = [&](const QList<ForgeTrouble> &troubles) {
             forges.trouble = troubles;
             live->board().tellForgeTroubles();
-            return waitUntil([&] { return live->data().forgeTroubles() == troubles; });
+            return live->data().forgeTroubles() == troubles;
         };
         const Time now = currentTime();
         const ForgeTrouble github{"github.com", "github", {"example"}, "rejected", now + 1h};
@@ -1156,7 +1273,7 @@ private slots:
         QVERIFY(banner->isVisible());
 
         // Without the collector nobody knows.
-        live->panels.choice.known[0].address = "127.0.0.1:1";
+        live->choice.known[0].address = "127.0.0.1:1";
         live->data().client().reconnect();
         QTRY_VERIFY(!banner->isVisible());
         window.close();
@@ -1167,11 +1284,11 @@ private slots:
     void mainWindow()
     {
         const QTemporaryDir folder;
-        MainWindow window(AppPaths(folder.path()), live->panels.registry, &live->data());
-        live->panels.windows.setAppActions(window.appActions());
+        MainWindow window(AppPaths(folder.path()), live->registry, &live->data());
+        live->windows.setAppActions(window.appActions());
         live->data().start();
         window.start();
-        QVERIFY(QTest::qWaitForWindowExposed(&window));
+        QVERIFY(waitForWindowExposed(&window));
         auto *sessions = window.findChild<RowListView *>("sessionList");
         auto *activity = window.findChild<RowListView *>("activityList");
         QVERIFY(sessions && activity);
@@ -1200,7 +1317,7 @@ private:
         panel = live->make(type);
         panel->resize(600, 400);
         panel->show();
-        QVERIFY(QTest::qWaitForWindowExposed(panel.get()));
+        QVERIFY(waitForWindowExposed(panel.get()));
     }
     RowListView *list(const char *name) const { return panel->findChild<RowListView *>(name); }
     static QString keyOf(const RowListView *view, int row)
@@ -1233,7 +1350,7 @@ private:
         return texts.join(QLatin1Char('\n'));
     }
 
-    std::unique_ptr<LivePanels> live;
+    std::unique_ptr<InMemoryPanels> live;
     std::unique_ptr<PanelWidget> panel;
 };
 

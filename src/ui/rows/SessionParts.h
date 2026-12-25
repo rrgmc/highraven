@@ -64,7 +64,7 @@ public:
     // What stands beside a title.
     struct Tag {
         QString text;
-        QColor colour;
+        QColor color;
         QString toolTip;
         bool isItalic = false;
     };
@@ -85,7 +85,7 @@ public:
     // the default level.
     static QString attentionToolTip(const Session &session, const AttentionChoices &choices,
                                     Time now);
-    // Its status, "PR blocked" in its colour, or "May need you" in a broken outline. Then the state
+    // Its status, "PR blocked" in its color, or "May need you" in a broken outline. Then the state
     // that the agent reported, when that says something else: a badge, or only a dot. What `look`
     // asks for is a symbol alone, or nothing. A status that says the same as the state counts as
     // the state, but shows as the status where the state is hidden. One that needs me is in words
@@ -98,10 +98,10 @@ public:
     // Whether it does something now, as far as is known.
     static bool isBusy(const Session &session);
     // The trouble of its pull requests that waits beside the status while it is at work
-    // (Session::statusAfterWork): a badge in an outline of its colour, or the outline of a square.
+    // (Session::statusAfterWork): a badge in an outline of its color, or the outline of a square.
     static void addAfterWork(RowLine &line, const Session &session, Time now, AgentState state,
                              const SymbolLook &look = {});
-    static QColor statusColour(const Session &session);
+    static QColor statusColor(const Session &session);
     // A circle when the status says only the state, else a square.
     static Symbol statusSymbol(const Session &session);
     // Whether the red edge of a blocked pull request is drawn: only when that is the status.
@@ -138,13 +138,13 @@ public:
 
     // A bar with "87%", when that is known, "7/8", "~45 min" for the time left, the step that it
     // works on, and for how long or how old: from its agent's list of tasks or from what it
-    // reported (Session::shownProgress()). Greyed when that may no longer be true. "~60%" is a
+    // reported (Session::shownProgress()). Grayed when that may no longer be true. "~60%" is a
     // guess. With `isBusy`, a dot fades before the step.
     static void addProgress(RowLine &line, const Session &session, const ShownProgress &shown,
                             Time now, bool isBusy = false);
     // "~60%".
     static QString percent(int percent, bool isGuess);
-    static QColor progressColour(int percent, bool isOld);
+    static QColor progressColor(int percent, bool isOld);
     // "The next report is due in ~5 min." Empty for one that reports only when it is asked.
     static QString nextReport(const Session &session, Time now);
     // "Reported 5 min ago", with why it may not be true. Empty without a report.
@@ -170,7 +170,7 @@ public:
     static QString failingToolTip(const Session &session);
 
     // Amber from 80% of the window, red from 90%.
-    static QColor contextColour(const Tokens &tokens);
+    static QColor contextColor(const Tokens &tokens);
     static bool isContextHigh(const Session &session); // from 80%
     static QString checksToolTip(const Checks &checks, Time polledAt, Time now);
 };

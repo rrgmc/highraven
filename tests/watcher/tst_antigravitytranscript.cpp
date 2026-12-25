@@ -40,6 +40,7 @@ private slots:
     void theLastStep();
     void aFileThatStaysTheSame();
     void aLongFile();
+    void whatIWrote();
 
 private:
     QString write(const QByteArray &text, QIODevice::OpenMode mode = QIODevice::WriteOnly) const
@@ -65,6 +66,29 @@ void AntigravityTranscriptTest::countsWhatIsNew()
     QCOMPARE(tokens.context(), 110);
     QCOMPARE(tokens.window(), 0); // it says none
     QCOMPARE(tokens.model(), QStringLiteral("gemini-x"));
+}
+
+void AntigravityTranscriptTest::whatIWrote()
+{
+    const auto promptsIn = [this](const QByteArray &text) {
+        return readTranscript(write(text), {}, TranscriptKind::Session,
+                              *antigravityTranscript().prompts)
+            ->prompts;
+    };
+    const auto input = [](const char *source, const QByteArray &content) {
+        return "{\"step_index\":3,\"source\":\"" + QByteArray(source) +
+               "\",\"type\":\"USER_INPUT\",\"status\":\"DONE\",\"content\":\"" + content + "\"}\n";
+    };
+    QCOMPARE(
+        promptsIn(input("USER_EXPLICIT",
+                        "<USER_REQUEST>\\nFix it\\nsoon\\n</USER_REQUEST>\\n<ADDITIONAL_METADATA>"
+                        "\\nThe time.\\n</ADDITIONAL_METADATA>") +
+                  reply(4, 1, 0, 1, "What is a \\\"USER_INPUT\\\"?") +
+                  input("USER_EXPLICIT", "Unwrapped")),
+        QStringList({QStringLiteral("Fix it\nsoon"), QStringLiteral("Unwrapped")}));
+    QCOMPARE(promptsIn(input("SYSTEM", "Not mine") + input("USER_EXPLICIT", "") +
+                       step(5, "SYSTEM_MESSAGE", "DONE", ",\"content\":\"A task is over\"")),
+             QStringList());
 }
 
 void AntigravityTranscriptTest::theLastReply()

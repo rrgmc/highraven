@@ -1,10 +1,11 @@
 // The session list as a widget, over the real collector: its groups, menus, clicks and dragging,
 // and how it keeps its place.
-#include "SessionPanelFixture.h"
+#include "InMemorySessionPanelFixture.h"
 #include "UrlSink.h"
 #include "platform/gui/Desktop.h"
 #include "ui/HiddenBanner.h"
 #include "ui/rows/RowDelegate.h"
+#include "ui/sessions/SessionCommands.h"
 #include "ui/sessions/SessionDetails.h"
 
 #include <QDropEvent>
@@ -18,7 +19,7 @@
 using namespace highraven;
 using namespace highraven::testing;
 
-class SessionPanelTest : public SessionPanelFixture
+class SessionPanelTest : public InMemorySessionPanelFixture
 {
     Q_OBJECT
 
@@ -31,7 +32,7 @@ private slots:
         QCOMPARE(panel->counts(), QStringLiteral("3 · 1 needs input"));
         QSignalSpy counts(panel.get(), &PanelWidget::countsChanged);
         live->board().apply({two->ask(live->now(), "May I?")});
-        QTRY_COMPARE(panel->counts(), QStringLiteral("3 · 2 need input"));
+        QCOMPARE(panel->counts(), QStringLiteral("3 · 2 need input"));
         QVERIFY(!counts.isEmpty());
     }
 
@@ -49,7 +50,7 @@ private slots:
 
         panel = live->make("sessions", settings); // as after a restart
         show();
-        QTRY_COMPARE(titles(), (QStringList{"example/shop", "example/site", "Third"}));
+        QCOMPARE(titles(), (QStringList{"example/shop", "example/site", "Third"}));
 
         // By the keys, too.
         list()->setCurrentIndex(indexOf(list(), "example/shop"));
@@ -118,7 +119,7 @@ private slots:
             OpenLinks{"https://claude.ai/code/session_01AB", "claude://claude.ai/code/session_01AB",
                       "claude://claude.ai/epitaxy/local_1a"};
         live->board().apply({open});
-        live->panels.choice.self = "laptop"; // where the session is
+        live->choice.self = "laptop"; // where the session is
         start();
         QVERIFY(!menuOf("Second")->findChild<QAction *>("openInApp")); // has no links
 
@@ -143,8 +144,8 @@ private slots:
         Event start = other.start(live->now());
         start.account = "home";
         live->board().apply({start});
-        QTRY_COMPARE(menuOf("First")->findChild<QAction *>("openInApp")->text(),
-                     QStringLiteral("Open in Claude (work)"));
+        QCOMPARE(menuOf("First")->findChild<QAction *>("openInApp")->text(),
+                 QStringLiteral("Open in Claude (work)"));
     }
 
     void opensItsPageHere()
@@ -236,7 +237,7 @@ private slots:
         onlyPage.open = OpenLinks{
             .web = "https://claude.ai/code/session_02CD", .app = {}, .local = {}, .terminal = true};
         live->board().apply({inTerminal, onlyPage});
-        live->panels.choice.self = "laptop"; // where the sessions are
+        live->choice.self = "laptop"; // where the sessions are
         start();
         UrlSink sink;
         QSignalSpy wanted(&live->data(), &CollectorData::terminalWanted);
@@ -270,7 +271,7 @@ private slots:
     {
         const Category work = live->board().addCategory("Client & work", "#3b82f6");
         start();
-        QTRY_COMPARE(live->data().categories().categories.size(), 1);
+        QCOMPARE(live->data().categories().categories.size(), 1);
         {
             const auto menu = menuOf("First");
             QAction *choice = actionOf(*menu, "Client && work");
@@ -278,12 +279,11 @@ private slots:
             QVERIFY(actionOf(*menu, "The Project's Default")->isChecked());
             choice->trigger();
         }
-        QTRY_COMPARE(session(*one).category.id, work.id);
+        QCOMPARE(session(*one).category.id, work.id);
         QCOMPARE(session(*one).category.source, SessionCategory::Source::Manual);
-        // The lists hear of a change a moment after the data has it.
-        QTRY_VERIFY(actionOf(*menuOf("First"), "Client && work")->isChecked());
+        QVERIFY(actionOf(*menuOf("First"), "Client && work")->isChecked());
         actionOf(*menuOf("First"), "The Project's Default")->trigger();
-        QTRY_COMPARE(session(*one).category.id, qint64(0));
+        QCOMPARE(session(*one).category.id, qint64(0));
 
         // Of the project, from its header: for all its sessions.
         {
@@ -292,7 +292,7 @@ private slots:
             QVERIFY(choices);
             actionOf(*choices, "Client && work")->trigger();
         }
-        QTRY_COMPARE(session(*two).category.id, work.id);
+        QCOMPARE(session(*two).category.id, work.id);
         QCOMPARE(session(*one).category.source, SessionCategory::Source::Project);
         QCOMPARE(session(*three).category.id, qint64(0));
     }
@@ -303,13 +303,16 @@ private slots:
             {"state", QJsonObject{{"include", QJsonArray{"needs_input"}}}}};
         live->board().apply({three->question(live->now(), "And this?")});
         start({{"filter", onlyAsking}});
-        QTRY_VERIFY(rowOf(list(), "First") >= 0 && rowOf(list(), "Third") >= 0);
+        QVERIFY(rowOf(list(), "First") >= 0 && rowOf(list(), "Third") >= 0);
         {
             const auto menu = menuOf("Third");
             QVERIFY(!menu->findChild<QAction *>("takeBack"));
-            menu->findChild<QAction *>("setAside")->trigger();
+            auto *aside = menu->findChild<QAction *>("setAside");
+            QVERIFY(menu->toolTipsVisible());
+            QCOMPARE(aside->toolTip(), SessionCommands::asideToolTip(false));
+            aside->trigger();
         }
-        QTRY_VERIFY(rowOf(list(), "Third") < 0); // of a panel with only what needs input
+        QVERIFY(rowOf(list(), "Third") < 0); // of a panel with only what needs input
         QVERIFY(rowOf(list(), "First") >= 0);
         panel->setSettings({});
         QVERIFY(rowOf(list(), "Third") >= 0);
@@ -318,8 +321,11 @@ private slots:
         QVERIFY(!menuOf("Second")->findChild<QAction *>("setAside"));
         const auto menu = menuOf("Third");
         QVERIFY(!menu->findChild<QAction *>("setAside"));
-        menu->findChild<QAction *>("takeBack")->trigger();
-        QTRY_VERIFY(!session(*three).isSetAside());
+        auto *back = menu->findChild<QAction *>("takeBack");
+        QVERIFY(menu->toolTipsVisible());
+        QCOMPARE(back->toolTip(), SessionCommands::asideToolTip(true));
+        back->trigger();
+        QVERIFY(!session(*three).isSetAside());
     }
 
     void archiving()
@@ -332,26 +338,26 @@ private slots:
         sessions()->fillMenu(&menu, indexOf(list(), "First"));
         QVERIFY(!actionOf(menu, "Details...")); // of several
         menu.findChild<QAction *>("archive")->trigger();
-        QTRY_COMPARE(titles(), (QStringList{"example/site", "Third"}));
+        QCOMPARE(titles(), (QStringList{"example/site", "Third"}));
 
         // Undo brings all of them back.
-        QTRY_VERIFY(!banner.isHidden());
+        QVERIFY(!banner.isHidden());
         QCOMPARE(banner.text(), QStringLiteral("2 sessions hidden"));
         banner.findChild<QPushButton *>("undoHide")->click();
         QVERIFY(banner.isHidden());
-        QTRY_VERIFY(!session(*one).archived && !session(*two).archived);
-        QTRY_VERIFY(rowOf(list(), "First") >= 0 && rowOf(list(), "Second") >= 0);
+        QVERIFY(!session(*one).archived && !session(*two).archived);
+        QVERIFY(rowOf(list(), "First") >= 0 && rowOf(list(), "Second") >= 0);
         // One that is refused is not named, nor brought back.
         live->data().setArchived(QStringList{QStringLiteral("claude:nobody"), one->key()}, true);
-        QTRY_VERIFY(!banner.isHidden());
+        QVERIFY(!banner.isHidden());
         QCOMPARE(banner.text(), QStringLiteral("Hidden: First"));
         live->data().setArchived(QStringList{one->key(), two->key()}, true);
-        QTRY_COMPARE(titles(), (QStringList{"example/site", "Third"}));
+        QCOMPARE(titles(), (QStringList{"example/site", "Third"}));
 
         // Asked for, they show alone, or beside those in the states that are asked for.
         const QString status = toText(session(*three).status.kind);
         panel->setSettings({{"archived", true}, {"archived_only", true}});
-        QTRY_VERIFY(rowOf(list(), "First") >= 0);
+        QVERIFY(rowOf(list(), "First") >= 0);
         QVERIFY(rowOf(list(), "Second") >= 0 && rowOf(list(), "Third") < 0);
         QVERIFY(panel->settings().value("archived_only").toBool());
         panel->setSettings(
@@ -366,10 +372,10 @@ private slots:
 
         // Or with the others, with the way back.
         panel->setSettings({{"archived", true}});
-        QTRY_VERIFY(rowOf(list(), "First") >= 0);
+        QVERIFY(rowOf(list(), "First") >= 0);
         QVERIFY(rowOf(list(), "Third") >= 0);
         menuOf("First")->findChild<QAction *>("bringBack")->trigger();
-        QTRY_VERIFY(!session(*one).archived);
+        QVERIFY(!session(*one).archived);
     }
 
     // The list itself never moves or removes a row: the collector says where a session is.
@@ -385,18 +391,20 @@ private slots:
 
         drop(*mime, "First"); // where they are already
         QCOMPARE(titles().size(), 5);
+        live->client().setHoldRequests(true);
         QVERIFY(drop(*mime, "Work"));
         QCOMPARE(titles().size(), 5);
-        QTRY_COMPARE(session(*one).category.id, work.id);
-        QTRY_COMPARE(session(*two).category.id, work.id);
-        QTRY_COMPARE(titles().size(), 4);
+        live->client().setHoldRequests(false);
+        QCOMPARE(session(*one).category.id, work.id);
+        QCOMPARE(session(*two).category.id, work.id);
+        QCOMPARE(titles().size(), 4);
         // Onto a session: the group that it is in. Uncategorized has gone with its last session.
         live->board().setSessionCategory(three->key(), 0);
-        QTRY_COMPARE(titles(), (QStringList{"Work", "First", "Second", "Uncategorized", "Third"}));
+        QCOMPARE(titles(), (QStringList{"Work", "First", "Second", "Uncategorized", "Third"}));
         const std::unique_ptr<QMimeData> other(
             list()->model()->mimeData({indexOf(list(), "First")}));
         QVERIFY(drop(*other, "Third"));
-        QTRY_COMPARE(session(*one).category.id, qint64(0));
+        QCOMPARE(session(*one).category.id, qint64(0));
 
         // With other groups there is nowhere to drop.
         panel->setSettings({{"group", QJsonArray{"project"}}});
@@ -428,7 +436,7 @@ private slots:
         event.title = "An early one";
         event.titleSource = TitleSource::Custom;
         live->board().apply({event});
-        QTRY_VERIFY(rowOf(list(), "An early one") >= 0);
+        QVERIFY(rowOf(list(), "An early one") >= 0);
         QCOMPARE(list()->visualRect(indexOf(list(), "claude:s30")).top(), top);
         QCOMPARE(list()->currentIndex().data().toString(), QStringLiteral("claude:s31"));
         QCOMPARE(list()->selectionModel()->selectedIndexes().size(), 1);
@@ -439,9 +447,9 @@ private slots:
         start();
         auto *note = panel->findChild<QLabel *>("panelNote");
         QVERIFY(!note->isVisible());
-        live->panels.choice.known[0].address = "127.0.0.1:1";
+        live->choice.known[0].address = "127.0.0.1:1";
         live->data().client().reconnect();
-        QTRY_VERIFY(note->isVisible());
+        QVERIFY(note->isVisible());
         QVERIFY(note->text().startsWith("Home does not answer. This is from "));
         QCOMPARE(list()->model()->rowCount(), 5); // still there
         const auto menu = menuOf("First");
@@ -449,9 +457,9 @@ private slots:
         QVERIFY(!menu->findChild<QMenu *>("categoryMenu")->isEnabled());
         QVERIFY(!(list()->model()->flags(indexOf(list(), "First")) & Qt::ItemIsDropEnabled));
 
-        live->panels.choice.known[0].address = live->server.place();
+        live->choice.known[0].address = live->place();
         live->data().client().reconnect();
-        QTRY_VERIFY(!note->isVisible());
+        QVERIFY(!note->isVisible());
     }
 
 private:

@@ -7,14 +7,15 @@ highraven_add_library(highraven_dialogs
     CategoriesDialog.cpp CategoriesDialog.h
     CategoryDialog.cpp CategoryDialog.h
     CollectorsDialog.cpp CollectorsDialog.h
-    ColourChooser.cpp ColourChooser.h
-    ColourDot.cpp ColourDot.h
+    ColorChooser.cpp ColorChooser.h
+    ColorDot.cpp ColorDot.h
     ConnectDialog.cpp ConnectDialog.h
     CopyCategoriesDialog.cpp CopyCategoriesDialog.h
     DialogParts.cpp DialogParts.h
     DurationField.cpp DurationField.h
     ForgeTokenDialog.cpp ForgeTokenDialog.h
     ForgeTokensDialog.cpp ForgeTokensDialog.h
+    FrameColor.cpp FrameColor.h
     MachinesDialog.cpp MachinesDialog.h
     PagedDialog.cpp PagedDialog.h
     PaintedIconEngine.h

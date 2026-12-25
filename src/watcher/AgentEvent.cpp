@@ -3,6 +3,8 @@
 #include "watcher/Agent.h"
 #include "watcher/HandOver.h"
 #include "watcher/SessionCommand.h"
+#include "watcher/Skill.h"
+#include "watcher/Text.h"
 
 namespace highraven
 {
@@ -17,6 +19,17 @@ std::optional<AgentEvent> readAgentEvent(const HandOver &handOver)
     if (read && !read->isApprovalState)
         read->process = agent->process(handOver);
     return read;
+}
+
+void setPrompt(AgentEvent &read, const QString &prompt)
+{
+    const OurSkill skill = ourSkillIn(prompt);
+    read.prompt = prompt;
+    read.report = skill.report;
+    read.isForReport = skill.isOurs;
+    read.event.forReport = skill.isOurs;
+    read.event.title = skill.isOurs ? QString() : promptTitle(prompt);
+    read.event.titleSource = skill.isOurs ? TitleSource::None : TitleSource::Prompt;
 }
 
 void addRemoteLinks(Event &event, const QString &remoteSession)

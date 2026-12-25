@@ -40,7 +40,7 @@ QWidget *PanelCellFactory::createCell(const std::optional<Panel> &panel, QWidget
     frame->setBody(widget);
     frame->setHeaderWidget(widget->headerWidget());
     frame->setCounts(widget->counts());
-    frame->setMaximiseButtonVisible(true);
+    frame->setMaximizeButtonVisible(true);
     showLook(frame, widget, *panel);
 
     connect(widget, &PanelWidget::settingsChanged, this, [this, widget, id = panel->id] {
@@ -59,7 +59,7 @@ QWidget *PanelCellFactory::createCell(const std::optional<Panel> &panel, QWidget
             return;
         Panel changed = *stored;
         changed.title = look.title;
-        changed.colour = look.colour;
+        changed.color = look.color;
         m_store.setPanel(m_dashboard, changed);
     });
     connect(&m_store, &DashboardStore::filterChanged, widget, [this, widget](const QString &id) {
@@ -71,8 +71,8 @@ QWidget *PanelCellFactory::createCell(const std::optional<Panel> &panel, QWidget
                 [this, widget] { setFilters(widget); });
     connect(widget, &PanelWidget::countsChanged, frame,
             [frame, widget] { frame->setCounts(widget->counts()); });
-    connect(frame, &CellFrame::maximiseRequested, this,
-            [this, frame] { emit maximiseRequested(frame); });
+    connect(frame, &CellFrame::maximizeRequested, this,
+            [this, frame] { emit maximizeRequested(frame); });
     return frame;
 }
 
@@ -97,9 +97,9 @@ void PanelCellFactory::setFilters(PanelWidget *widget) const
 // Without a title the header has only the type.
 void PanelCellFactory::showLook(CellFrame *frame, PanelWidget *widget, const Panel &panel)
 {
-    frame->setColour(QColor(panel.colour));
+    frame->setColor(QColor(panel.color));
     frame->setTitle(panel.title, true);
-    widget->setLook({panel.title, panel.colour});
+    widget->setLook({panel.title, panel.color});
 }
 
 // While editing, the list of panel types. While locked, only a way to start editing.

@@ -4,6 +4,7 @@
 
 #include "ui/layout/LayoutTree.h"
 
+#include <QColor>
 #include <QWidget>
 
 #include <memory>
@@ -40,6 +41,9 @@ public:
     void setEditMode(bool on);
     bool editMode() const;
 
+    // Of what is behind the view, which the tabs are on. None is that of the system.
+    void setFrameColor(const QColor &color);
+
     QWidget *cellAt(const NodePath &path) const;
     // The widget of any node: a cell, a splitter or a tab widget.
     QWidget *widgetAt(const NodePath &path) const;
@@ -48,7 +52,7 @@ public:
     // Opens every tab that the cell is in.
     void bringToFront(const NodePath &path);
 
-    // Takes a cell widget out of its place, for maximising, and leaves a gap
+    // Takes a cell widget out of its place, for maximizing, and leaves a gap
     // until reattachCell() puts it back.
     QWidget *detachCell(const NodePath &path);
     void reattachCell(QWidget *cell);

@@ -1,6 +1,7 @@
 // The filters around the panels: the dashboard's, and the quick filters of the toolbar.
-#include "LivePanels.h"
+#include "InMemoryPanels.h"
 #include "platform/core/AppPaths.h"
+#include "support/Wait.h"
 #include "ui/AppToolBar.h"
 #include "ui/MainWindow.h"
 #include "ui/dashboard/DashboardStore.h"
@@ -25,7 +26,6 @@
 #include <QMenu>
 #include <QPushButton>
 #include <QTemporaryDir>
-#include <QTest>
 #include <QToolButton>
 
 #include <algorithm>
@@ -38,13 +38,12 @@ using namespace std::chrono_literals;
 class NamedToolBar
 {
 public:
-    NamedToolBar(LivePanels &live, int percent) : m_window(std::make_unique<QMainWindow>())
+    NamedToolBar(InMemoryPanels &live, int percent) : m_window(std::make_unique<QMainWindow>())
     {
         QFont font = m_window->font();
         font.setPointSizeF(QFontInfo(font).pointSizeF() * percent / 100);
         m_window->setFont(font);
-        m_bar =
-            new AppToolBar(live.data(), live.panels.registry, m_window.get(), ToolBarLook::Names);
+        m_bar = new AppToolBar(live.data(), live.registry, m_window.get(), ToolBarLook::Names);
         m_bar->addCommand(
             new QAction(icons::icon(icons::Icon::Settings), QStringLiteral("Settings..."), m_bar));
         m_window->addToolBar(m_bar);
@@ -102,7 +101,7 @@ private slots:
 
     void init()
     {
-        live = std::make_unique<LivePanels>();
+        live = std::make_unique<InMemoryPanels>();
         const Time now = live->now();
         Script one("one");
         Script two("two");
@@ -118,13 +117,13 @@ private slots:
         add(three.start(now - 30min), "Third");
         live->board().apply(events);
         folder = std::make_unique<QTemporaryDir>();
-        window = std::make_unique<MainWindow>(AppPaths(folder->path()), live->panels.registry,
+        window = std::make_unique<MainWindow>(AppPaths(folder->path()), live->registry,
                                               &live->data());
         window->resize(1500, 800);
         window->start();
-        QVERIFY(QTest::qWaitForWindowExposed(window.get()));
+        QVERIFY(waitForWindowExposed(window.get()));
         QVERIFY(live->connect());
-        QTRY_COMPARE(titles(), all);
+        QCOMPARE(titles(), all);
     }
 
     void cleanup()
@@ -139,7 +138,7 @@ private slots:
     {
         auto *activity = window->findChild<ActivityPanel *>();
         auto *feed = window->findChild<RowListView *>("activityList");
-        QTRY_COMPARE(entries(feed), 3);
+        QCOMPARE(entries(feed), 3);
         const QJsonObject before = sessions()->settings();
         auto *button = window->findChild<QToolButton *>("quickFilter-project");
         auto *clear = window->findChild<QToolButton *>("clearQuickFilters");
@@ -154,12 +153,12 @@ private slots:
         QVERIFY(!chipOf(popup, "laptop")); // of its field alone
         shop->click();
         QCOMPARE(titles(), (QStringList{"example/shop", "Second", "First"}));
-        QTRY_COMPARE(entries(feed), 2);
+        QCOMPARE(entries(feed), 2);
         QCOMPARE(button->text(), QStringLiteral("example/shop"));
         QVERIFY(clear->isVisible());
         shop->click(); // left out
         QCOMPARE(titles(), (QStringList{"example/site", "Third"}));
-        QTRY_COMPARE(entries(feed), 1);
+        QCOMPARE(entries(feed), 1);
         popup->close();
 
         QCOMPARE(sessions()->settings(), before);
@@ -183,7 +182,7 @@ private slots:
 
         clear->click();
         QCOMPARE(titles(), all);
-        QTRY_COMPARE(entries(feed), 3);
+        QCOMPARE(entries(feed), 3);
         QVERIFY(!clear->isVisible());
         QCOMPARE(button->text(), QStringLiteral("Project"));
     }
@@ -468,7 +467,7 @@ private:
     }
 
     const QStringList all{"example/shop", "Second", "First", "example/site", "Third"};
-    std::unique_ptr<LivePanels> live;
+    std::unique_ptr<InMemoryPanels> live;
     std::unique_ptr<QTemporaryDir> folder;
     std::unique_ptr<MainWindow> window;
 };

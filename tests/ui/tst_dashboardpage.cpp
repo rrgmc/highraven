@@ -75,10 +75,10 @@ private slots:
         QCOMPARE(a->timesSet, timesSet + 1);
         QCOMPARE(a->settings().value("filter").toString(), QStringLiteral("idle"));
 
-        QVERIFY(!frame({0})->colour().isValid());
+        QVERIFY(!frame({0})->color().isValid());
         emit a->lookChanged({"Mine", "#ec4899"});
         QCOMPARE(frame({0})->title(), QStringLiteral("Mine"));
-        QCOMPARE(frame({0})->colour(), QColor("#ec4899"));
+        QCOMPARE(frame({0})->color(), QColor("#ec4899"));
         QCOMPARE(a->look(), (PanelLook{"Mine", "#ec4899"}));
         QCOMPARE(FakePanel::made, 0); // the same panel, with a new header
         QVERIFY(!store->canUndo(id)); // not an edit of the layout
@@ -216,15 +216,15 @@ private slots:
         QVERIFY(layout::findPanel(tree(), "a")->title.isEmpty());
     }
 
-    void maximise()
+    void maximize()
     {
         show(splitOf({panelCell("a"), panelCell("b")}));
         FakePanel *a = panel({0});
         FakePanel *b = panel({1});
-        QSignalSpy spy(page.get(), &DashboardPage::maximisedChanged);
+        QSignalSpy spy(page.get(), &DashboardPage::maximizedChanged);
 
-        frame({0})->findChild<QToolButton *>("maximiseButton")->click();
-        QVERIFY(page->isMaximised());
+        frame({0})->findChild<QToolButton *>("maximizeButton")->click();
+        QVERIFY(page->isCellMaximized());
         QCOMPARE(spy.count(), 1);
         QTRY_VERIFY(a->width() > page->width() * 3 / 4);
         QVERIFY(!b->isVisible());
@@ -232,25 +232,25 @@ private slots:
         a->choose("x");
         QCOMPARE(layout::findPanel(tree(), "a")->settings.value("filter").toString(),
                  QStringLiteral("x"));
-        QVERIFY(page->isMaximised());
+        QVERIFY(page->isCellMaximized());
 
-        page->toggleMaximised();
-        QVERIFY(!page->isMaximised());
+        page->toggleMaximized();
+        QVERIFY(!page->isCellMaximized());
         QVERIFY(b->isVisible());
         QCOMPARE(panel({0}), a);
         QTRY_VERIFY(a->width() < page->width() * 3 / 4);
 
         // Editing shows the whole layout.
-        page->toggleMaximised(frame({1}));
-        QVERIFY(page->isMaximised());
+        page->toggleMaximized(frame({1}));
+        QVERIFY(page->isCellMaximized());
         locks->setUnlocked(id, true);
-        QVERIFY(!page->isMaximised());
+        QVERIFY(!page->isCellMaximized());
 
-        // An edit that takes the panel away while it is maximised.
-        page->toggleMaximised(frame({0}));
+        // An edit that takes the panel away while it is maximized.
+        page->toggleMaximized(frame({0}));
         const QPointer<FakePanel> guard(a);
         editor->cellCommand(id, {0}, LayoutEditor::CellCommand::RemoveCell);
-        QVERIFY(!page->isMaximised());
+        QVERIFY(!page->isCellMaximized());
         QTRY_VERIFY(!guard);
         QVERIFY(b->isVisible());
     }
@@ -259,23 +259,23 @@ private slots:
     {
         show(splitOf({panelCell("a"), panelCell("b")}));
         page->activateWindow();
-        QVERIFY(QTest::qWaitForWindowActive(page.get()));
+        QVERIFY(testing::waitForWindowActive(page.get()));
         frame({1})->setFocus();
         QTRY_VERIFY(frame({1})->isCellFocused());
         QVERIFY(!frame({0})->isCellFocused());
-        QVERIFY(page->canMaximise());
+        QVERIFY(page->canMaximize());
         // One cell is not marked.
         editor->cellCommand(id, {0}, LayoutEditor::CellCommand::RemoveCell);
         QVERIFY(!frame({})->isCellFocused());
-        QVERIFY(page->canMaximise());
+        QVERIFY(page->canMaximize());
     }
 
     // It may move to another window, or go, at any time.
-    void goesWhileMaximised()
+    void goesWhileMaximized()
     {
         show(splitOf({panelCell("a"), panelCell("b")}));
         const QPointer<FakePanel> a(panel({0}));
-        page->toggleMaximised(frame({0}));
+        page->toggleMaximized(frame({0}));
         page.reset();
         QVERIFY(!a);
     }
@@ -287,17 +287,14 @@ private:
         auto *edit = page->findChild<QAction *>("editPanel");
         QVERIFY(edit);
         bool done = false;
-        QTimer waiting;
-        connect(&waiting, &QTimer::timeout, this, [&] {
-            auto *dialog = qobject_cast<QDialog *>(QApplication::activeModalWidget());
-            if (!dialog)
-                return;
-            waiting.stop();
-            dialog->findChild<QLineEdit *>("panelTitle")->setText(title);
-            done = true;
-            dialog->accept();
-        });
-        waiting.start(10);
+        testing::onDialogShown(
+            [](QWidget *widget) { return qobject_cast<QDialog *>(widget) != nullptr; },
+            [&](QWidget *widget) {
+                auto *dialog = qobject_cast<QDialog *>(widget);
+                dialog->findChild<QLineEdit *>("panelTitle")->setText(title);
+                done = true;
+                dialog->accept();
+            });
         edit->trigger();
         QTRY_VERIFY(done);
         for (QMenu *menu : page->findChildren<QMenu *>("layoutMenu"))
@@ -314,7 +311,7 @@ private:
             DashboardServices{*store, *registry, *editor, *locks, nullptr}, id);
         page->resize(900, 600);
         page->show();
-        QVERIFY(QTest::qWaitForWindowExposed(page.get()));
+        QVERIFY(testing::waitForWindowExposed(page.get()));
     }
     LayoutNode tree() const { return *store->layout(id); }
     CellFrame *frame(const NodePath &path) const

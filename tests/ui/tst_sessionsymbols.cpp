@@ -1,6 +1,6 @@
 // What a list shows of each session, and where: the state and the status as labels or as symbols
 // alone, the title beside them or below, the context and the times: what its layout says.
-#include "SessionPanelFixture.h"
+#include "InMemorySessionPanelFixture.h"
 #include "platform/core/AppPaths.h"
 #include "ui/MainWindow.h"
 #include "ui/dashboard/DashboardStore.h"
@@ -21,7 +21,7 @@
 using namespace highraven;
 using namespace highraven::testing;
 
-class SessionSymbolsTest : public SessionPanelFixture
+class SessionSymbolsTest : public InMemorySessionPanelFixture
 {
     Q_OBJECT
 
@@ -46,7 +46,7 @@ private slots:
         QCOMPARE(labels(), QStringList{"PR blocked"});
         QCOMPARE(symbols().size(), size_t(1));
         QCOMPARE(symbols()[0].symbol, Symbol::Circle);
-        QCOMPARE(symbols()[0].colour, colourOf(SessionState::Working));
+        QCOMPARE(symbols()[0].color, colorOf(SessionState::Working));
         QVERIFY(symbols()[0].toolTip.startsWith("Working"));
 
         useLook(live->data(), {.status = Mark::Symbol});
@@ -66,9 +66,9 @@ private slots:
         QCOMPARE(labels(), QStringList());
         QCOMPARE(symbols().size(), size_t(2));
         QCOMPARE(symbols()[0].symbol, Symbol::Circle);
-        QCOMPARE(symbols()[0].colour, colourOf(SessionState::Finished));
+        QCOMPARE(symbols()[0].color, colorOf(SessionState::Finished));
         QCOMPARE(symbols()[1].symbol, Symbol::Square);
-        QCOMPARE(symbols()[1].colour, colourOf(Kind::PullBlocked));
+        QCOMPARE(symbols()[1].color, colorOf(Kind::PullBlocked));
         QVERIFY(symbols()[1].toolTip.startsWith("PR blocked"));
 
         // A status that says the same as the state is the state.
@@ -92,7 +92,7 @@ private slots:
             Kind::PullBlocked, Reason::Conflict, "https://github.com/example/shop/pull/7", {}};
         QCOMPARE(order(), (QStringList{"circle", "Needs input", "PR blocked"}));
         QCOMPARE(order(500), (QStringList{"circle", "square"})); // narrow: no trouble in words
-        QCOMPARE(symbols()[0].colour, colourOf(SessionState::NeedsInput));
+        QCOMPARE(symbols()[0].color, colorOf(SessionState::NeedsInput));
         session.state = SessionState::Error;
         QCOMPARE(order(), (QStringList{"circle", "Error", "PR blocked"}));
 
@@ -192,7 +192,7 @@ private slots:
         for (PanelWidget *other : {second.get(), third.get()}) {
             other->resize(1400, 400);
             other->show();
-            QVERIFY(QTest::qWaitForWindowExposed(other));
+            QVERIFY(waitForWindowExposed(other));
         }
         QCOMPARE(labels(), (QStringList{"PR blocked", "Idle"})); // the default is Full
         sessions()->setSettings({{"layout", calm}, {"group", QJsonArray()}});
@@ -356,9 +356,9 @@ private slots:
                        (hasMeter == context || (context && width < 600)) &&
                        shown.contains("25 min") == times && shown.contains(age) == times;
             };
-            useLook(live->data(), {});
+            useLook(live->data(), {.workingTime = true});
             QVERIFY(shows(true, true));
-            useLook(live->data(), {.context = SessionLook::Context::Hidden});
+            useLook(live->data(), {.context = SessionLook::Context::Hidden, .workingTime = true});
             QVERIFY(shows(false, true));
             useLook(live->data(), {.workingTime = false, .lastActivity = false});
             QVERIFY(shows(true, false));
@@ -389,7 +389,7 @@ private slots:
         old.layout.panel->settings = {{"title_below", false}};
         QVERIFY(write("ui/dashboards/main.json", QJsonDocument(dashboardToJson(old)).toJson()));
         const auto open = [&] {
-            auto window = std::make_unique<MainWindow>(paths, live->panels.registry, &live->data());
+            auto window = std::make_unique<MainWindow>(paths, live->registry, &live->data());
             window->start();
             return window;
         };

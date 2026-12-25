@@ -9,7 +9,7 @@ data class SessionList(
     /** How many sessions there are, also in the collapsed groups. */
     val count: Int,
     val needsInput: Int,
-    /** The [PILL_LEVELS] in which these sessions, also those in the collapsed groups, are not all alike. */
+    /** The [PILL_LEVELS] in which these sessions, also those in the collapsed groups, are not all alike ([differingIn]). */
     val differing: Set<GroupLevel>,
 ) {
     sealed interface Row {
@@ -34,7 +34,7 @@ data class SessionList(
         val value: String,
         val label: String,
         /** Of a category; empty otherwise. */
-        val colour: String,
+        val color: String,
         /** Of the groups down to it: its name in the settings' `collapsed` and `pinned`. */
         val path: String,
         val count: Int,
@@ -61,6 +61,8 @@ fun sessionListOf(
     /** After the filter, and never saved with a view. */
     search: SessionSearch = SessionSearch(),
     attention: AttentionChoices = AttentionChoices(),
+    /** All that the collector has, which say whether a session's account needs its pill. */
+    accounts: List<Account> = emptyList(),
 ): SessionList {
     val shown = sessions
         .filter { settings.letsIn(it, now) && search.matches(it) }
@@ -77,7 +79,7 @@ fun sessionListOf(
                 listOf(row) + if (row.isCollapsed) emptyList() else rowsOf(members, depth + 1, row.path)
             }
     }
-    return SessionList(rowsOf(shown, 0, ""), shown.size, shown.count { it.countsAsNeedingInput }, differingIn(shown))
+    return SessionList(rowsOf(shown, 0, ""), shown.size, shown.count { it.countsAsNeedingInput }, differingIn(shown, accounts))
 }
 
 private fun SessionListSettings.letsIn(session: Session, now: Instant): Boolean {
@@ -171,7 +173,7 @@ private fun groupOf(
         level = level,
         value = value,
         label = labelOf(level, value, members.first(), attention),
-        colour = if (level == GroupLevel.Category) members.first().category.colour else "",
+        color = if (level == GroupLevel.Category) members.first().category.color else "",
         path = path,
         count = members.size,
         needsInput = members.count { it.countsAsNeedingInput },

@@ -35,11 +35,11 @@ import com.rangelreale.highraven.meaning.PillLook
 import com.rangelreale.highraven.meaning.PillLooks
 import com.rangelreale.highraven.meaning.Texts
 
-/** What a session belongs to, in the desktop's colours (`rowcolours` in src/ui/rows/RowDrawing.h). */
+/** What a session belongs to, in the desktop's colors (`rowcolors` in src/ui/rows/RowDrawing.h). */
 internal enum class Field(
     /** What the collector calls it. */
     val wire: String,
-    val colour: Color,
+    val color: Color,
     @param:DrawableRes private val icon: Int,
     @param:StringRes private val spoken: Int,
 ) {
@@ -90,10 +90,10 @@ internal fun FieldPill(
     val ink = MaterialTheme.colorScheme.onSurface
     val spoken = field.spoken(text)
     val label = if (isIcon) "" else look.labelFor(text)
-    val fill = field.colour.copy(alpha = if (isDark) 0.16f else 0.08f)
+    val fill = field.color.copy(alpha = if (isDark) 0.16f else 0.08f)
     val shape = Modifier
         .background(fill, CircleShape)
-        .border(1.dp, field.colour.copy(alpha = 0.5f), CircleShape)
+        .border(1.dp, field.color.copy(alpha = 0.5f), CircleShape)
         .padding(horizontal = 8.dp, vertical = 2.dp)
     Row(
         if (label.isEmpty()) shape.clearAndSetSemantics { contentDescription = spoken } else shape,
@@ -102,11 +102,11 @@ internal fun FieldPill(
     ) {
         // It grows with the text.
         val size = Modifier.size(with(LocalDensity.current) { 12.sp.toDp() })
-        val tint = lerp(field.colour, ink, if (isDark) 0.45f else 0.25f)
+        val tint = lerp(field.color, ink, if (isDark) 0.45f else 0.25f)
         // Until the set is read, and for one that only a newer version has, the field's own.
         val chosen = iconLibrary(look.icon.isNotEmpty())?.find(look.icon)
         if (chosen != null) {
-            PillIcon(chosen, colourOf(chosen, tint, fill.compositeOver(MaterialTheme.colorScheme.surface)), size)
+            PillIcon(chosen, colorOf(chosen, tint, fill.compositeOver(MaterialTheme.colorScheme.surface)), size)
         } else {
             Icon(painterResource(field.iconOf(text)), contentDescription = null, size, tint = tint)
         }

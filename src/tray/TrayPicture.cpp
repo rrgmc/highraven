@@ -12,9 +12,9 @@ namespace
 
 using Health = TrayView::Health;
 
-// In a square of 16 units. These colours stand out on a dark and on a light taskbar.
+// In a square of 16 units. These colors stand out on a dark and on a light taskbar.
 constexpr QColor kBlue(0x5b, 0x7c, 0xfa);
-constexpr QColor kGrey(0x8a, 0x93, 0xa5);
+constexpr QColor kGray(0x8a, 0x93, 0xa5);
 constexpr QColor kAmber(0xf5, 0x9e, 0x0b);
 constexpr QColor kRed(0xe1, 0x3c, 0x3c);
 
@@ -52,20 +52,20 @@ QPainterPath ravenHead()
     return shape;
 }
 
-void paintRaven(QPainter &painter, const QColor &colour)
+void paintRaven(QPainter &painter, const QColor &color)
 {
-    painter.fillPath(ravenHead(), colour);
+    painter.fillPath(ravenHead(), color);
     clear(painter, disc(8.3, 5.6, 1.15));
 }
 
 // Watcher's raven over a server, as one app is both.
-void paintRavenOnServer(QPainter &painter, const QColor &colour)
+void paintRavenOnServer(QPainter &painter, const QColor &color)
 {
     // Whole pixels at 16 and 32, so that the gap stays sharp.
     for (const qreal top : {9.0, 13.0}) {
         QPainterPath bar;
         bar.addRoundedRect(QRectF(1, top, 14, 3), 1, 1);
-        painter.fillPath(bar, colour);
+        painter.fillPath(bar, color);
         clear(painter, disc(12.5, top + 1.5, 0.75));
     }
     painter.save();
@@ -76,12 +76,12 @@ void paintRavenOnServer(QPainter &painter, const QColor &colour)
     painter.setCompositionMode(QPainter::CompositionMode_Clear);
     painter.strokePath(raven, QPen(Qt::black, 2.5, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
     painter.setCompositionMode(QPainter::CompositionMode_SourceOver);
-    paintRaven(painter, colour);
+    paintRaven(painter, color);
     painter.restore();
 }
 
 // The small drawing of the app icon (paintSmallUi() in AppPicture.cpp), without its sky.
-void paintRavenOnSummit(QPainter &painter, const QColor &colour)
+void paintRavenOnSummit(QPainter &painter, const QColor &color)
 {
     painter.save();
     painter.translate(0, -1.6);
@@ -106,23 +106,23 @@ void paintRavenOnSummit(QPainter &painter, const QColor &colour)
     bird.lineTo(60, 446);
     bird.closeSubpath();
     shape.addPath(bird);
-    painter.fillPath(shape, colour);
+    painter.fillPath(shape, color);
     clear(painter, disc(312, 166, 32));
     painter.restore();
 }
 
-void paintBadge(QPainter &painter, Health health, bool oneColour)
+void paintBadge(QPainter &painter, Health health, bool oneColor)
 {
     clear(painter, disc(12, 12, 4.9)); // a gap around it, so that it stands apart
     if (health == Health::Waiting) {
-        painter.fillPath(disc(12, 12, 3.2), oneColour ? QColor(Qt::black) : kAmber);
+        painter.fillPath(disc(12, 12, 3.2), oneColor ? QColor(Qt::black) : kAmber);
         return;
     }
-    painter.fillPath(disc(12, 12, 4), oneColour ? QColor(Qt::black) : kRed);
+    painter.fillPath(disc(12, 12, 4), oneColor ? QColor(Qt::black) : kRed);
     QPainterPath mark;
     mark.addRect(QRectF(11.3, 9.4, 1.4, 3.2));
     mark.addRect(QRectF(11.3, 13.2, 1.4, 1.4));
-    if (oneColour)
+    if (oneColor)
         clear(painter, mark);
     else
         painter.fillPath(mark, Qt::white);
@@ -130,31 +130,31 @@ void paintBadge(QPainter &painter, Health health, bool oneColour)
 
 } // namespace
 
-void paintTrayPicture(QPainter &painter, qreal size, App app, Health health, bool oneColour)
+void paintTrayPicture(QPainter &painter, qreal size, App app, Health health, bool oneColor)
 {
     painter.save();
     painter.setRenderHint(QPainter::Antialiasing);
     painter.scale(size / 16, size / 16);
-    QColor colour = oneColour ? QColor(Qt::black) : health == Health::Starting ? kGrey : kBlue;
-    if (oneColour && health == Health::Starting)
-        colour.setAlphaF(0.45F);
+    QColor color = oneColor ? QColor(Qt::black) : health == Health::Starting ? kGray : kBlue;
+    if (oneColor && health == Health::Starting)
+        color.setAlphaF(0.45F);
     switch (app) {
     case App::Ui:
-        paintRavenOnSummit(painter, colour);
+        paintRavenOnSummit(painter, color);
         break;
     case App::Watcher:
-        paintRaven(painter, colour);
+        paintRaven(painter, color);
         break;
     case App::Collector:
-        paintRavenOnServer(painter, colour);
+        paintRavenOnServer(painter, color);
         break;
     }
     if (health == Health::Waiting || health == Health::Trouble)
-        paintBadge(painter, health, oneColour);
+        paintBadge(painter, health, oneColor);
     painter.restore();
 }
 
-QIcon trayPicture(App app, Health health, bool oneColour)
+QIcon trayPicture(App app, Health health, bool oneColor)
 {
     QIcon icon;
     // What the systems ask for, at their scales.
@@ -162,11 +162,11 @@ QIcon trayPicture(App app, Health health, bool oneColour)
         QPixmap pixmap(size, size);
         pixmap.fill(Qt::transparent);
         QPainter painter(&pixmap);
-        paintTrayPicture(painter, size, app, health, oneColour);
+        paintTrayPicture(painter, size, app, health, oneColor);
         painter.end();
         icon.addPixmap(pixmap);
     }
-    icon.setIsMask(oneColour);
+    icon.setIsMask(oneColor);
     return icon;
 }
 

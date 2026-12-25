@@ -284,6 +284,7 @@ void SessionCacheTest::survivesARestart()
         session.compactedAt = Time(3s);
         session.reportAsked = Report::Progress;
         session.reportTurn = true;
+        session.reportTurnId = session.turn = u"t1"_s;
         session.model = u"some-model"_s;
         session.window = 5;
         session.newest = Time(std::chrono::milliseconds(kMorning.toMSecsSinceEpoch() + 1));

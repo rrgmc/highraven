@@ -6,6 +6,7 @@
 #include "watcher/AntigravityTools.h"
 
 #include <QDir>
+#include <QFile>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QTemporaryDir>
@@ -65,6 +66,7 @@ private slots:
     void whatSaysNothing();
     void common();
     void aPrompt();
+    void ourSkills();
     void goingOn();
     void commands();
     void questions();
@@ -79,6 +81,11 @@ private slots:
     void folders();
     void shells();
     void whatItCanReport();
+    void archives_data();
+    void archives();
+    void titles_data();
+    void titles();
+    void whereArchivesAre();
 };
 
 void AntigravityAdapterTest::types_data()
@@ -175,6 +182,30 @@ void AntigravityAdapterTest::aPrompt()
     QVERIFY(read->mayGoOnByItself);
     QCOMPARE(read->knownSteps, 3);
     QVERIFY(!read->event.toJson().contains("prompt"_L1));
+}
+
+// As typed: the hook gets it unchanged.
+void AntigravityAdapterTest::ourSkills()
+{
+    const auto prompted = [](const char *prompt, int number = 0) {
+        return readAgentEvent(antigravityHook(1, u"PreInvocation"_s,
+                                              {{"invocationNum"_L1, number},
+                                               {"initialNumSteps"_L1, 3},
+                                               {"lastUserInput"_L1, QLatin1StringView(prompt)}}));
+    };
+    auto read = prompted("/highraven-summary");
+    QVERIFY(read->report == Report::Summary);
+    QVERIFY(read->isForReport && read->event.forReport);
+    QCOMPARE(read->event.title, QString());
+    QCOMPARE(read->knownSteps, 3);
+    QVERIFY(prompted("/highraven-progress every 10 minutes")->report == Report::Progress);
+    read = prompted("/highraven-progress stop");
+    QVERIFY(read->isForReport && read->report == Report::None);
+    read = prompted("/highraven-open");
+    QVERIFY(read->isForReport && read->report == Report::None);
+    read = prompted("run /highraven-summary");
+    QVERIFY(!read->isForReport && !read->event.title.isEmpty());
+    QVERIFY(!prompted("/highraven-summary", 1)->isForReport); // the same turn goes on
 }
 
 void AntigravityAdapterTest::goingOn()
@@ -371,6 +402,94 @@ void AntigravityAdapterTest::whatItCanReport()
     QVERIFY(can->question == Capabilities::Wait::Announced);
     QVERIFY(can->background && can->subagents);
     QVERIFY(!can->contextWindow);
+    QVERIFY(antigravityAgent().takesSkill() && !antigravityAgent().takesIntervals());
+}
+
+void AntigravityAdapterTest::archives_data()
+{
+    QTest::addColumn<QByteArray>("note");
+    QTest::addColumn<qint64>("at"); // 0: not archived
+    // As the app 2.43.1 wrote it.
+    QTest::newRow("archived")
+        << QByteArray(
+               "title:\"Fix it\"  archived:true  archival_status_timestamp:{seconds:1798214652  "
+               "nanos:225503000}  last_user_view_time:{seconds:1798214700  nanos:250000000}")
+        << qint64(1798214652225);
+    QTest::newRow("other spaces")
+        << QByteArray("archived: true\narchival_status_timestamp {\n  seconds: 1798214652\n}\n")
+        << qint64(1798214652000);
+    QTest::newRow("not archived")
+        << QByteArray("title:\"Fix it\"  last_user_view_time:{seconds:1798215249}") << qint64(0);
+    QTest::newRow("taken back")
+        << QByteArray("archived:false  archival_status_timestamp:{seconds:1798214652}")
+        << qint64(0);
+    QTest::newRow("only its title says so")
+        << QByteArray("title:\"a \\\" archived:true archival_status_timestamp:{seconds:5}\"")
+        << qint64(0);
+    QTest::newRow("not when") << QByteArray(
+                                     "archived:true  last_user_view_time:{seconds:1798214652}")
+                              << qint64(0);
+    QTest::newRow("empty") << QByteArray() << qint64(0);
+}
+
+void AntigravityAdapterTest::archives()
+{
+    QFETCH(QByteArray, note);
+    QFETCH(qint64, at);
+    const QDateTime found = antigravityArchivedAt(note);
+    QCOMPARE(found.isValid(), at > 0);
+    if (at > 0)
+        QCOMPARE(found.toMSecsSinceEpoch(), at);
+}
+
+void AntigravityAdapterTest::titles_data()
+{
+    QTest::addColumn<QByteArray>("note");
+    QTest::addColumn<QString>("title");
+    // As the app 2.43.1 wrote it.
+    QTest::newRow("as it is") << QByteArray(
+                                     "title:\"Test The Shop\"  last_user_view_time:{seconds:1}")
+                              << u"Test The Shop"_s;
+    QTest::newRow("behind others")
+        << QByteArray("archived: true\nother { title: \"no\" }\ntitle: 'It is \"one\"'\n")
+        << u"It is \"one\""_s;
+    QTest::newRow("escaped") << QByteArray(R"(title:"Caf\303\251 \"A\\B\" \u00e9\nmore")")
+                             << u"Caf\u00e9 \"A\\B\" \u00e9 more"_s;
+    QTest::newRow("in a text") << QByteArray(R"(note:"title:\"no\"" archived:true)") << QString();
+    QTest::newRow("another field") << QByteArray("subtitle:\"no\"") << QString();
+    QTest::newRow("no title") << QByteArray("last_user_view_time:{seconds:1}") << QString();
+    QTest::newRow("empty") << QByteArray("title:\"\"") << QString();
+}
+
+void AntigravityAdapterTest::titles()
+{
+    QFETCH(QByteArray, note);
+    QFETCH(QString, title);
+    QCOMPARE(antigravityTitle(note), title);
+}
+
+void AntigravityAdapterTest::whereArchivesAre()
+{
+    const Agent &agent = antigravityAgent();
+    QVERIFY(agent.notesArchives());
+    for (const char *program : {"antigravity", "antigravity-cli", "antigravity-ide"}) {
+        const QString id = u"of-"_s + QLatin1StringView(program);
+        QVERIFY(!agent.archivedAt(id).isValid());
+        const QString folder =
+            QDir::homePath() + u"/.gemini/"_s + QLatin1StringView(program) + u"/annotations/"_s;
+        QVERIFY(QDir().mkpath(folder));
+        QFile file(folder + id + u".pbtxt"_s);
+        QVERIFY(file.open(QIODevice::WriteOnly));
+        file.write("title:\"Fix it\" archived:true "
+                   "archival_status_timestamp:{seconds:1798214652}");
+        file.close();
+        QVERIFY(agent.archivedAt(id).isValid());
+        // The ID comes from a hook, and is no path.
+        QVERIFY(!agent.archivedAt(u"../annotations/"_s + id).isValid());
+        QCOMPARE(agent.titleOf(id), u"Fix it"_s);
+        QCOMPARE(agent.titleOf(u"../annotations/"_s + id), QString());
+        QVERIFY(file.remove());
+    }
 }
 
 QTEST_GUILESS_MAIN(AntigravityAdapterTest)

@@ -30,7 +30,7 @@ function(highraven_harden target)
         target_compile_options(${target} PRIVATE -fstack-clash-protection)
     endif()
     target_link_options(${target} PRIVATE LINKER:-z,relro,-z,now)
-    # It needs optimisation, and hides calls from the sanitizers. Some distributions have it on by
+    # It needs optimization, and hides calls from the sanitizers. Some distributions have it on by
     # themselves, and a second value would be a warning. One in the flags of who builds stays.
     if(NOT HIGHRAVEN_SANITIZE AND NOT CMAKE_CXX_FLAGS MATCHES "_FORTIFY_SOURCE")
         set(level 3)
@@ -222,14 +222,18 @@ function(highraven_test_environment test)
 endfunction()
 
 # highraven_add_test(<test> [LIMIT <seconds>] [PACE <times>] [COST <seconds>] [PARTS <number>]
+#                    [PROCESSORS <number>] [LABELS <label>...]
 #                    SOURCES <sources>... LIBRARIES <libraries>...)
 # A Qt Test program, run by ctest. LIMIT is ctest's limit for it (highraven_test_environment). PACE
 # makes the pauses of our programs, which it cannot set, that many times shorter
 # (platform/core/Pace.h). COST is about how long a slow one takes: a new build folder has no times
 # yet, so ctest would start it among the last ones, and then wait for it alone. PARTS runs its
-# functions as that many tests side by side, <test>_1 and so on (support/TestParts.h).
+# functions as that many tests side by side, <test>_1 and so on (support/TestParts.h). PROCESSORS
+# reserves that many slots in parallel ctest runs. LABELS tags the test for ctest -L (defaults to
+# "fast").
 function(highraven_add_test test)
-    cmake_parse_arguments(PARSE_ARGV 1 arg "" "LIMIT;PACE;COST;PARTS" "SOURCES;LIBRARIES")
+    cmake_parse_arguments(PARSE_ARGV 1 arg "" "LIMIT;PACE;COST;PARTS;PROCESSORS"
+        "LABELS;SOURCES;LIBRARIES")
     qt_add_executable(${test} ${arg_SOURCES})
     target_link_libraries(${test} PRIVATE ${arg_LIBRARIES} highraven_test_limits Qt6::Test)
     # For support/Wait.h, which every test that waits includes in place of <QTest>, and the limits
@@ -261,6 +265,14 @@ function(highraven_add_test test)
         endif()
         if(arg_COST)
             set_tests_properties(${name} PROPERTIES COST ${arg_COST})
+        endif()
+        if(arg_PROCESSORS)
+            set_tests_properties(${name} PROPERTIES PROCESSORS ${arg_PROCESSORS})
+        endif()
+        if(arg_LABELS)
+            set_tests_properties(${name} PROPERTIES LABELS "${arg_LABELS}")
+        else()
+            set_tests_properties(${name} PROPERTIES LABELS "fast")
         endif()
     endforeach()
 endfunction()

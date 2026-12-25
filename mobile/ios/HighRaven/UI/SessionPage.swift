@@ -104,10 +104,13 @@ private struct Details: View {
     let open: OpenSession
     let session: Session
     @State private var timelineRows = Memo<TimelineKey, [Timeline.Row]>()
+    /// The IDs of the turns that show their entries.
+    @State private var openTurns: Set<String> = []
 
     private struct TimelineKey: Equatable {
         var timeline: Timeline?
         var zone: TimeZone
+        var open: Set<String>
     }
 
     var body: some View {
@@ -135,10 +138,12 @@ private struct Details: View {
                 }
                 .inColumn()
                 ForEach(
-                    timelineRows(TimelineKey(timeline: open.timeline, zone: moment.zone)) {
-                        open.timeline?.rows(in: moment.zone) ?? []
+                    timelineRows(TimelineKey(timeline: open.timeline, zone: moment.zone, open: openTurns)) {
+                        open.timeline?.rows(in: moment.zone, open: openTurns) ?? []
                     }
-                ) { TimelineLine(row: $0, moment: moment).inColumn() }
+                ) { row in
+                    TimelineRow(row: row, moment: moment) { openTurns.formSymmetricDifference([row.id]) }.inColumn()
+                }
                 TimelineEnd(state: state, open: open, desk: parts.desk, moment: moment).inColumn().id("end")
             }
         }
@@ -526,13 +531,13 @@ private struct ChecksInFull: View {
 private struct Number: View {
     let name: String
     let number: String
-    var colour: Color?
+    var color: Color?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             Text(number).font(.headline)
             HStack(spacing: 6) {
-                if let colour { Dot(colour) }
+                if let color { Dot(color) }
                 Text(name).quiet()
             }
         }
@@ -551,11 +556,11 @@ private struct WorkingTime: View {
     var body: some View {
         Part("Working time") {
             Flow(spacing: 24, lineSpacing: 8) {
-                Number(name: "Working", number: Texts.duration(seconds: times.worked), colour: Tone.busy.mark)
+                Number(name: "Working", number: Texts.duration(seconds: times.worked), color: Tone.busy.mark)
                 Number(
                     name: "Waiting for you", number: Texts.duration(seconds: times.waiting),
-                    colour: Tone.attention.mark)
-                Number(name: "Idle", number: Texts.duration(seconds: times.idle), colour: Tone.neutral.mark)
+                    color: Tone.attention.mark)
+                Number(name: "Idle", number: Texts.duration(seconds: times.idle), color: Tone.neutral.mark)
             }
             PartsBar(parts: [(.busy, times.worked), (.attention, times.waiting), (.neutral, times.idle)])
             // Of one day the total says the same.
@@ -633,44 +638,6 @@ private struct About: View {
             }
             .accessibilityElement(children: .combine)
         }
-    }
-}
-
-private struct TimelineLine: View {
-    let row: Timeline.Row
-    let moment: Moment
-
-    var body: some View {
-        switch row {
-        case .day(let day, _):
-            Text(Texts.day(day, today: LocalDate(moment.now, in: moment.zone)))
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(.secondary)
-                .accessibilityAddTraits(.isHeader)
-                .padding(.horizontal, 16)
-                .padding(.vertical, 8)
-        case .entry(let entry, let lasted): line(entry, lasted)
-        }
-    }
-
-    private func line(_ entry: Activity, _ lasted: Int?) -> some View {
-        let isState = entry.kind == .state
-        let more = joined(
-            isState ? Texts.activity(entry) : nil, entry.isInferred && isState ? "a guess" : nil,
-            lasted.map { "for \(Texts.duration(seconds: $0))" })
-        return HStack(alignment: .firstTextBaseline, spacing: 10) {
-            Text(Texts.clock(entry.time, in: moment.zone)).quiet().monospacedDigit()
-            // An outline for a guess, and for what changed nothing.
-            Dot(Tone(entry).mark, isOutline: entry.isInferred || !entry.changesState).asLetter()
-            VStack(alignment: .leading, spacing: 2) {
-                Text(isState ? Texts.state(entry) : Texts.activity(entry)).font(.subheadline)
-                if !more.isEmpty { Text(more).quiet(lines: 3) }
-                if !entry.longText.isEmpty { Text(entry.longText).quiet(lines: 12) }
-            }
-        }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 6)
-        .accessibilityElement(children: .combine)
     }
 }
 

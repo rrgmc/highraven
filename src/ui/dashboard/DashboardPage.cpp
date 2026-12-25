@@ -9,6 +9,8 @@
 #include "ui/panels/PanelType.h"
 
 #include <QApplication>
+#include <QPaintEvent>
+#include <QPainter>
 #include <QVBoxLayout>
 
 #include <algorithm>
@@ -49,14 +51,14 @@ DashboardPage::DashboardPage(const DashboardServices &services, const QString &d
         m_view->setTree(*tree);
     m_view->setEditMode(services.locks.isUnlocked(dashboard));
     services.editor.attach(m_view, dashboard,
-                           {[this](QWidget *cell) { toggleMaximised(cell); },
-                            [this](QWidget *cell) { return isMaximised(cell); }});
+                           {[this](QWidget *cell) { toggleMaximized(cell); },
+                            [this](QWidget *cell) { return isCellMaximized(cell); }});
 
     connect(&services.store, &DashboardStore::layoutChanged, this, [this](const QString &id) {
         const LayoutNode *tree = id == m_dashboard ? m_services.store.layout(id) : nullptr;
         if (!tree)
             return;
-        if (m_maximised && !layout::sameShape(m_view->tree(), *tree))
+        if (m_maximized && !layout::sameShape(m_view->tree(), *tree))
             restore();
         m_view->setTree(*tree);
         showFocus();
@@ -86,8 +88,8 @@ DashboardPage::DashboardPage(const DashboardServices &services, const QString &d
             });
     connect(m_factory.get(), &PanelCellFactory::editRequested, this,
             [this] { m_services.locks.setUnlocked(m_dashboard, true); });
-    connect(m_factory.get(), &PanelCellFactory::maximiseRequested, this,
-            [this](QWidget *cell) { toggleMaximised(cell); });
+    connect(m_factory.get(), &PanelCellFactory::maximizeRequested, this,
+            [this](QWidget *cell) { toggleMaximized(cell); });
 
     connect(qApp, &QApplication::focusChanged, this,
             [this](QWidget * /*old*/, QWidget *now) { focusMovedTo(now); });
@@ -95,11 +97,24 @@ DashboardPage::DashboardPage(const DashboardServices &services, const QString &d
 
 DashboardPage::~DashboardPage()
 {
-    // The view goes before the factory that it uses. It still knows a maximised cell, which is this
+    // The view goes before the factory that it uses. It still knows a maximized cell, which is this
     // page's by now, so that one goes after it.
     disconnect(qApp, nullptr, this, nullptr);
     delete m_view;
-    delete m_maximised.data();
+    delete m_maximized.data();
+}
+
+void DashboardPage::setFrameColor(const QColor &color)
+{
+    m_frameColor = color;
+    m_view->setFrameColor(color);
+    update();
+}
+
+void DashboardPage::paintEvent(QPaintEvent *event)
+{
+    if (m_frameColor.isValid())
+        QPainter(this).fillRect(event->rect(), m_frameColor);
 }
 
 void DashboardPage::focusMovedTo(QWidget *widget)
@@ -140,7 +155,7 @@ void DashboardPage::addPanel(const QString &type)
         if (found != cells.end())
             target = *found;
     }
-    DropZone zone; // the centre
+    DropZone zone; // the center
     if (!target && !cells.empty()) {
         target = *std::ranges::max_element(cells, {}, area);
         zone.kind = DropZone::Kind::Edge;
@@ -154,8 +169,8 @@ void DashboardPage::addPanel(const QString &type)
 CellFrame *DashboardPage::cellWith(const QString &session) const
 {
     std::vector<QWidget *> cells = m_view->visibleCells();
-    if (m_maximised)
-        cells.insert(cells.begin(), m_maximised);
+    if (m_maximized)
+        cells.insert(cells.begin(), m_maximized);
     for (const NodePath &path : layout::cellPaths(m_view->tree()))
         cells.push_back(m_view->cellAt(path));
     for (QWidget *cell : cells) {
@@ -172,14 +187,14 @@ void DashboardPage::showSession(const QString &session)
     CellFrame *cell = cellWith(session);
     if (!cell)
         return;
-    if (cell != m_maximised)
+    if (cell != m_maximized)
         restore();
     if (const auto path = m_view->pathOf(cell))
         m_view->bringToFront(*path);
     qobject_cast<PanelWidget *>(cell->body())->showSession(session);
 }
 
-QWidget *DashboardPage::cellToMaximise() const
+QWidget *DashboardPage::cellToMaximize() const
 {
     const std::vector<QWidget *> cells = m_view->visibleCells();
     QWidget *cell = m_focused;
@@ -188,24 +203,24 @@ QWidget *DashboardPage::cellToMaximise() const
     return isEmptyCell(*m_view, cell) ? nullptr : cell;
 }
 
-bool DashboardPage::canMaximise() const
+bool DashboardPage::canMaximize() const
 {
-    return m_maximised || cellToMaximise();
+    return m_maximized || cellToMaximize();
 }
 
-bool DashboardPage::isMaximised(const QWidget *cell) const
+bool DashboardPage::isCellMaximized(const QWidget *cell) const
 {
-    return cell ? cell == m_maximised : !m_maximised.isNull();
+    return cell ? cell == m_maximized : !m_maximized.isNull();
 }
 
-void DashboardPage::toggleMaximised(QWidget *cell)
+void DashboardPage::toggleMaximized(QWidget *cell)
 {
-    if (m_maximised) {
+    if (m_maximized) {
         restore();
         return;
     }
     if (!cell)
-        cell = cellToMaximise();
+        cell = cellToMaximize();
     const std::optional<NodePath> path = cell ? m_view->pathOf(cell) : std::nullopt;
     if (!path)
         return;
@@ -214,27 +229,27 @@ void DashboardPage::toggleMaximised(QWidget *cell)
     m_view->hide();
     layout()->addWidget(cell);
     cell->show();
-    m_maximised = cell;
+    m_maximized = cell;
     if (auto *frame = qobject_cast<CellFrame *>(cell))
-        frame->setMaximised(true);
+        frame->setMaximized(true);
     if (hadFocus)
         cell->setFocus();
-    emit maximisedChanged();
+    emit maximizedChanged();
 }
 
 void DashboardPage::restore()
 {
-    QWidget *cell = m_maximised;
+    QWidget *cell = m_maximized;
     if (!cell)
         return;
-    m_maximised.clear();
+    m_maximized.clear();
     layout()->removeWidget(cell);
     if (auto *frame = qobject_cast<CellFrame *>(cell))
-        frame->setMaximised(false);
+        frame->setMaximized(false);
     m_view->reattachCell(cell);
     cell->show();
     m_view->show();
-    emit maximisedChanged();
+    emit maximizedChanged();
 }
 
 } // namespace highraven

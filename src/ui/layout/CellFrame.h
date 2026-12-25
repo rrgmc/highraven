@@ -13,7 +13,7 @@ namespace highraven
 {
 
 // A cell: a header with a pill for the panel's type, its title, its counts, the cell menu and the
-// maximise button, over a body. The colours come from the palette when painting, so they follow a
+// maximize button, over a body. The colors come from the palette when painting, so they follow a
 // change between light and dark.
 class CellFrame : public QFrame
 {
@@ -30,7 +30,7 @@ public:
     // user gave the panel is named: it is bold, to stand out from the type and the counts.
     void setTitle(const QString &text, bool named = false);
     QString title() const;
-    // A grey pill after the title, such as "3 running". Empty hides it.
+    // A gray pill after the title, such as "3 running". Empty hides it.
     void setCounts(const QString &text);
     QString counts() const;
 
@@ -42,11 +42,11 @@ public:
     void setCellFocused(bool focused);
     bool isCellFocused() const;
 
-    // A colour the user gave the panel, to make it stand out: its border is drawn wider in it, and
-    // its header is tinted with it. An invalid colour gives the usual ones back. The focus and edit
+    // A color the user gave the panel, to make it stand out: its border is drawn wider in it, and
+    // its header is tinted with it. An invalid color gives the usual ones back. The focus and edit
     // mode still draw their own border over it.
-    void setColour(const QColor &colour);
-    QColor colour() const;
+    void setColor(const QColor &color);
+    QColor color() const;
 
     // The widget under the header. The frame takes ownership, and deletes the one before.
     void setBody(QWidget *body);
@@ -57,17 +57,17 @@ public:
     void setHeaderWidget(QWidget *widget);
 
     // Off in an empty cell.
-    void setMaximiseButtonVisible(bool visible);
+    void setMaximizeButtonVisible(bool visible);
     // Off in a cell whose menu has nothing to offer.
     void setMenuButtonVisible(bool visible);
-    // Switches the button between "Maximise" and "Restore".
-    void setMaximised(bool maximised);
+    // Switches the button between "Maximize" and "Restore".
+    void setMaximized(bool maximized);
 
 signals:
     void menuRequested(const QPoint &globalPos);
     void dragStarted(); // the header was dragged in edit mode
-    // The maximise button was clicked, or the header was double-clicked.
-    void maximiseRequested();
+    // The maximize button was clicked, or the header was double-clicked.
+    void maximizeRequested();
     void editModeChanged(bool on);
 
 protected:

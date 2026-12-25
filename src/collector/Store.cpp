@@ -374,11 +374,11 @@ Categories Store::categories() const
     return all;
 }
 
-qint64 Store::addCategory(const QString &name, const QString &colour)
+qint64 Store::addCategory(const QString &name, const QString &color)
 {
     return run(u"INSERT INTO categories (name, colour, position) "
                "VALUES (?, ?, (SELECT coalesce(max(position), 0) + 1 FROM categories))"_s,
-               {name, colour})
+               {name, color})
         .lastInsertId()
         .toLongLong();
 }
@@ -386,7 +386,7 @@ qint64 Store::addCategory(const QString &name, const QString &colour)
 void Store::updateCategory(const Category &category)
 {
     run(u"UPDATE categories SET name = ?, colour = ? WHERE id = ?"_s,
-        {category.name, category.colour, category.id});
+        {category.name, category.color, category.id});
 }
 
 void Store::deleteCategory(qint64 id)
@@ -427,7 +427,7 @@ void Store::replaceCopied(const Categories &categories, const QHash<QString, QSt
     for (qsizetype i = 0; i < categories.categories.size(); ++i) {
         const Category &category = categories.categories.at(i);
         run(u"INSERT INTO categories (id, name, colour, position) VALUES (?, ?, ?, ?)"_s,
-            {category.id, category.name, category.colour, i + 1});
+            {category.id, category.name, category.color, i + 1});
     }
     for (auto it = categories.projects.cbegin(); it != categories.projects.cend(); ++it)
         setProjectCategory(it.key(), it.value());

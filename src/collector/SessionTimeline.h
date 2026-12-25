@@ -29,16 +29,22 @@ public:
         SessionState state;
         bool isInferred = false;
         std::optional<SessionState> from;
+        bool isMyPrompt = false; // a prompt of mine changed the state
         QString summary;
         SummarySource summarySource = SummarySource::None;
         QString detail;
         int subagents = 0;
         QString waitPr;
         bool background = false;
-        QString question;               // of a notice, which the board adds
-        QString reason;                 // of a notice too
+        QString question;               // of a need, or of a notice, which the board adds
+        QString reason;                 // of both too
         std::optional<Failure> failure; // the same
-        SessionStatus status;           // the same
+        QString tool;                   // of a need
+        QStringList steps;              // those that it finished
+        QString pull;                   // the URL of one that it linked
+        QString repo;                   // of the tag
+        QString tag;
+        SessionStatus status; // of a notice
     };
 
     // How the session was at some moment.
@@ -84,6 +90,7 @@ public:
     Time newestEventAt() const { return m_last.time; }
     // When a tool that is silent now counts as waiting for me; kNoTime for never.
     Time nextGuess() const;
+    // The details among them too (protocol/Activity.h).
     const std::vector<Entry> &entries() const { return m_entries; }
 
     // That the last turn finished: nothing of what it was asked goes on or waits for me. Not one
@@ -145,6 +152,16 @@ private:
 
     Entry &add(Time time, ActivityKind kind);
     void addStateEntry(Time time, SessionState from);
+    void addNeed(Time time);
+    // What is new in the session since it was like this.
+    struct Before {
+        QList<PullLink> pulls;
+        QList<TagLink> tags;
+        QList<Task> tasks;
+        Time compactedAt;
+    };
+    Before before() const;
+    void addNews(const Event &event, const Before &before);
     void mark(Time time);
     Spent spent() const;
     Rules::Duration stuckLimit(const Rules &rules) const;

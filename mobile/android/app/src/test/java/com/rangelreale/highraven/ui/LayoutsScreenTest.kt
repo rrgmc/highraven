@@ -4,7 +4,6 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
@@ -146,28 +145,43 @@ class LayoutsScreenTest {
     }
 
     @Test
-    fun aBuiltInOneOffersACopy() {
+    fun aBuiltInOneIsChangedAndReset() {
+        val came = checkNotNull(layouts["compact"])
         show()
         open("Compact")
-        compose.onNodeWithText("This layout is built in. To change it, duplicate it.").assertIsDisplayed()
-        compose.onAllNodesWithText("Agent state").assertCountEquals(0)
-        compose.onAllNodes(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Switch)).assertCountEquals(0)
+        compose.onNodeWithText("This layout is built in, so it keeps its name.", substring = true).performScrollTo().assertIsDisplayed()
+        compose.onAllNodesWithText("Name").assertCountEquals(0)
         assertTrue(sample(atWork), "3 of 6" in sample(atWork))
+        compose.onNodeWithContentDescription("More for Compact").performClick()
+        for (missing in listOf("Rename…", "Delete…", "Reset…")) compose.onAllNodesWithText(missing).assertCountEquals(0)
         compose.onNodeWithText("Duplicate").performClick()
         val copy = layouts.own.last()
-        assertEquals("Compact 2" to layouts["compact"]?.look, copy.name to copy.look)
-        row("Agent state").assert(hasText("Coloured circle"))
+        assertEquals("Compact 2" to came.look, copy.name to copy.look)
         back()
-        compose.onNodeWithContentDescription("More for Compact").performScrollTo().performClick()
-        compose.onAllNodesWithText("Delete…").assertCountEquals(0)
+
+        open("Compact")
+        row("Show the summary").performClick()
+        assertEquals(came.look.copy(summary = true), layouts["compact"]?.look)
+        assertEquals("the copy stays", came.look, layouts.own.last().look)
+        back()
+        row("Compact").assert(hasText("Changed"))
+        more("Compact", "Reset…")
+        inDialog("Cancel").performClick()
+        assertTrue(layouts.isChanged("compact"))
+        more("Compact", "Reset…")
+        inDialog("Reset").performClick()
+        assertEquals(came, layouts["compact"])
+        compose.onAllNodesWithText("Changed").assertCountEquals(0)
     }
 
     /** With the words of docs/milestones.md, M24, and nothing that it does not offer. */
     @Test
     fun everyChoiceCounts() {
+        // With the first one of each menu.
+        val full = SessionLook(project = SessionLook.Field.Always, account = SessionLook.Field.Always, machine = SessionLook.Field.Always)
+        layouts = layouts.withLook("mine", full)
         show()
         open("Mine")
-        val full = SessionLook()
         fun check(row: String, choice: String, expected: SessionLook) {
             choose(row, choice)
             assertEquals("$row: $choice", expected, mine)
@@ -181,12 +195,13 @@ class LayoutsScreenTest {
             assertEquals(row, choices.map { it.first }, offered)
             compose.onNode(hasText(choices.first().first) and SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Chosen")).performClick()
         }
-        all("Agent state", SessionLook.Mark.entries.zip(listOf("Label", "Coloured circle", "Hidden")).map { (it, text) -> text to full.copy(state = it) })
-        all("Work status", SessionLook.Mark.entries.zip(listOf("Label", "Coloured square", "Hidden")).map { (it, text) -> text to full.copy(status = it) })
+        all("Agent state", SessionLook.Mark.entries.zip(listOf("Label", "Colored circle", "Hidden")).map { (it, text) -> text to full.copy(state = it) })
+        all("Work status", SessionLook.Mark.entries.zip(listOf("Label", "Colored square", "Hidden")).map { (it, text) -> text to full.copy(status = it) })
         all("Space between the rows", SessionLook.Spacing.entries.zip(listOf("Small", "Medium", "Large")).map { (it, text) -> text to full.copy(spacing = it) })
         val fields = SessionLook.Field.entries.zip(listOf("Always", "When the sessions differ", "As an icon", "Hidden"))
         all("Project", fields.map { (it, text) -> text to full.copy(project = it) })
-        all("Account", fields.map { (it, text) -> text to full.copy(account = it) })
+        val ofAccount = SessionLook.Field.entries.zip(listOf("Always", "With more than one account", "As an icon", "Hidden"))
+        all("Account", ofAccount.map { (it, text) -> text to full.copy(account = it) })
         all("Machine", fields.map { (it, text) -> text to full.copy(machine = it) })
         check("Agent", "Always", full.copy(agent = SessionLook.Field.Always))
         check("Agent", "Hidden", full)
@@ -240,6 +255,7 @@ class LayoutsScreenTest {
 
     @Test
     fun thePreviewFollowsEachChoiceAndStaysInSight() {
+        layouts = layouts.withLook("mine", SessionLook(account = SessionLook.Field.Always))
         show(PillLooks().with(ChosenLook("agent", "claude", PillLook(shows = PillLook.Shows.Text, text = "Cl"))))
         open("Mine")
         compose.onNodeWithText("Preview, with invented sessions").assertIsDisplayed()
@@ -250,15 +266,15 @@ class LayoutsScreenTest {
         has(branches, "All seven repositories", "shop · tax-rates", "+6")
         has(failed, "5-hour limit, resets")
 
-        choose("Agent state", "Coloured circle")
-        choose("Work status", "Coloured square")
+        choose("Agent state", "Colored circle")
+        choose("Work status", "Colored square")
         // Without a word on the screen TalkBack still has it.
         has(asking, "Needs input")
         choose("Branches", "At most 2")
         has(branches, "#41 conflict", "5 more")
         choose("Agent", "As an icon")
         has(asking, "Agent: Claude")
-        choose("Account", "When the sessions differ")
+        choose("Account", "With more than one account")
         assertTrue("Account" !in sample(asking))
         // At the last choices the first session is still at the top.
         row("Checks").assertIsDisplayed()

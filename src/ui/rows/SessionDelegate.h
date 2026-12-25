@@ -18,7 +18,8 @@ namespace highraven
 
 // A line of the session list (docs/design.md, "A session's line"). A wide one has its pills and
 // numbers in columns at the right; a narrow one has them on a second line. The title can have a
-// line of its own under the status; then those of a narrow one are on the first.
+// line of its own under the status; then those of a narrow one are on the first. A layout can have
+// the pills of a wide one at the left too.
 class SessionDelegate : public RowDelegate
 {
     Q_OBJECT
@@ -69,10 +70,23 @@ private:
     };
     const Widest &widest(const RowLine &line, const RowStyle &style) const;
 
+    // Where the pills start that follow the status on its own line, from where the line does: one
+    // place for all rows. It is a guess of the widest status, and grows when a row needs more. It
+    // never goes back while the list keeps its layout, so that the pills do not jump each time
+    // that a status changes. Up to half of the `room`; a longer status has its pills after it.
+    int pillsStart(bool isNarrow, int room, const RowStyle &style) const;
+    int widestStatus(bool isNarrow, const RowStyle &style) const; // of the guess and every row
+
     const SessionRowModel &m_model;
     const SessionContext &m_context;
     mutable std::optional<Widest> m_widest; // until the rows change
     mutable std::vector<bool> m_stripes;    // as long
+    struct PillsStart {
+        QFont font;
+        int width = 0;
+        bool isMeasured = false; // since the rows changed
+    };
+    mutable PillsStart m_pillsStart[2]; // wide and narrow, until the look changes
 
     // Of a session, so that its repositories are not put in order for each drawing.
     struct Lines {

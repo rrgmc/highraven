@@ -1,0 +1,1 @@
+- linux: `packaging/linux/Dockerfile` (`libxkbcommon-devel`), for `Qt6::GuiPrivate`, was not built. Look at the Linux archive build.

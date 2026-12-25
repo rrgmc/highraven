@@ -142,7 +142,7 @@ class NoticeWatch(
         wakes.trySend(Unit)
     }
 
-    /** Until it is cancelled. */
+    /** Until it is canceled. */
     suspend fun run() = withContext(Dispatchers.Default.limitedParallelism(1)) {
         try {
             launch { networkChanges.collect { networkChanged.trySend(Unit) } }
