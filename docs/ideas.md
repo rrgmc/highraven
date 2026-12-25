@@ -75,6 +75,44 @@ Seen in [easelbot](https://github.com/jscr3ator/easelbot)'s page **Usage**, whic
 - **To keep in mind:** a reply can be in several files, since [a fork begins with a copy](claude-code.md#the-transcript), and a session that moves to another folder can leave its old file behind. On one Mac, counting each file by itself gave 17% too much, nearly all of it from moved sessions. So each reply counts once, by its ID, over all files.
 - **To check:** how long the first read takes, with files of over 100 MB.
 
+## When a plan's limit will be reached
+
+The [Usage panel](design.md#account-usage) says how much of a limit is used and when it starts again. It could also say whether the limit will be reached before that, and when: "full at about 16:30, starts again at 18:00".
+
+Seen in [claudeMon](https://github.com/todddube/claudeMon), a terminal dashboard for Claude Code. It gives three estimates: from the recent use (the last hour of a 5-hour limit, the last day of a weekly one), from the average since the limit started, and from its busiest stretch.
+
+- **What is there already:** a reading every 10 minutes for each account in use. The collector [keeps only the newest one](collector.md#account-usage), so it would have to keep a short history. No new kind of data would leave the machine.
+- **To keep in mind:** nobody reads while an account is not in use here, and it can be used on a phone or on the web meanwhile. claudeMon leaves a rise of a point or more after 15 minutes without a reading out of the rate, and shows it as use that it cannot place. Our gap has to be longer than the interval, which can be up to 60 minutes.
+- **To keep in mind:** within one limit the use never falls, so a lower reading is an old one. After the limit started again, the readings from before say nothing.
+- **To keep in mind:** with too few readings it should say so, and give no time.
+- **To decide:** whether to show one estimate or a range, and whether it comes before or with the notice of [M13](milestones.md#later) for a limit that is nearly used up.
+- **Why it waits:** M13 needs its day of use with real accounts first.
+
+## When a session's cache goes cold
+
+Claude Code keeps a session's context in a cache, which goes cold when the session is not used for some time. The next prompt then writes the whole context again, which counts for more than reading it. A session could say until when its cache is warm, and how many tokens a later prompt would write.
+
+Seen in claudeMon too, with the time left for each session.
+
+- **How often it happens:** on one Mac, in 7 days of December 2026, main sessions had 61 such rewrites of more than 20,000 tokens. They came to 8.4 million tokens, 11% of all that these sessions wrote to the cache. The middle one was 109,000 tokens. 24 of them came less than an hour after the cache went cold.
+- **What is there already:** the watcher reads the lines of the transcript that say it. `message.usage.cache_creation` has the tokens written for an hour (`ephemeral_1h_input_tokens`) and for 5 minutes (`ephemeral_5m_input_tokens`). There, nearly all replies of main sessions wrote for an hour, and those of subagents for 5 minutes. The time counts from the last reply, and the size is the context's.
+- **To decide:** where it shows. The details window and the tooltip of the context size need no room on the line. No notification: there are enough of them.
+- **To decide:** the time when the cache goes cold would leave the machine, so the list in [Security and privacy](design.md#security-and-privacy) would change.
+- **To check:** whether other agents say how long their cache lasts. Without that they show nothing.
+- **To keep in mind:** a warm cache is no reason to send a prompt that is not needed.
+
+## The effort beside the model
+
+A session shows its model, and not the effort that it runs with, such as `medium` or `high`. Both decide how fast it uses up a plan, and a wrong effort is easy to miss.
+
+Seen in claudeMon too. Its plans have a warning for a subagent that runs with a higher effort than its session.
+
+- **What is there already:** each reply in Claude Code's transcript has it, in `effort` beside `message`. The field is not documented. Seen in December 2026.
+- **A first version** could show it after the model in the tooltip and in the details window. The list of [subagents](#subagents-in-the-details-window) could show it for each of them.
+- **No warning:** on one Mac, in 7 days, 28 of 416 subagents ran with a higher effort than their session, all of them `high` under `medium`.
+- **To decide:** it is one more word that leaves the machine, so the list in [Security and privacy](design.md#security-and-privacy) would change.
+- **To check:** whether a hook's input has it, which would be better than the transcript, and what the other agents say.
+
 ## Seen and unseen
 
 A session counts as unseen from the moment it starts to need me, finishes its turn or fails, until I open it, click its notice or prompt it. A mark on its line shows it. The collector already knows which [notices were handled](collector.md#handled-on-one-device), on any device. So I can tell what is new since I last looked, which matters more as the board fills up.
