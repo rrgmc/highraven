@@ -1,3 +1,4 @@
+#include "support/VirtualTime.h"
 #include "support/Wait.h"
 #include "ui/UpdateNotifier.h"
 
@@ -35,6 +36,9 @@ const QString setup = QStringLiteral("https://example.com/highraven.exe");
 class UpdateNotifierTest : public QObject
 {
     Q_OBJECT
+
+public:
+    static void initMain() { VirtualTime::installForGui(); }
 
 private slots:
     void init()
@@ -86,7 +90,8 @@ private slots:
         QVERIFY(!box("updateAnswer"));
         publish(newer);
         make().start(); // the next start of the program
-        QVERIFY(staysFalse([this] { return box("updateNotice"); }, 200ms));
+        m_time.advance(200ms);
+        QVERIFY(!box("updateNotice"));
 
         store({{"lastCheck", QDateTime::currentDateTimeUtc().addDays(-2).toString(Qt::ISODate)}});
         make().start();
@@ -117,7 +122,8 @@ private slots:
         isOn = false;
         publish(newer);
         make().start();
-        QVERIFY(staysFalse([this] { return box("updateNotice"); }, 200ms));
+        m_time.advance(200ms);
+        QVERIFY(!box("updateNotice"));
         QVERIFY(!stored("lastCheck").isValid());
         notifier->checkNow();
         QTRY_VERIFY(box("updateNotice"));
@@ -148,7 +154,8 @@ private slots:
     void failures()
     {
         make().start();
-        QVERIFY(staysFalse([this] { return box("updateAnswer"); }, 200ms));
+        m_time.advance(200ms);
+        QVERIFY(!box("updateAnswer"));
         QVERIFY(!stored("lastCheck").isValid());
         notifier->checkNow();
         QTRY_VERIFY(box("updateAnswer"));
@@ -167,16 +174,21 @@ private slots:
         QTRY_VERIFY(stored("lastCheck").isValid());
         QVERIFY(!box("updateNotice"));
         window->showMinimized();
-        QVERIFY(staysFalse([this] { return box("updateNotice"); }, 50ms));
+        m_time.advance(50ms);
+        QVERIFY(!box("updateNotice"));
         window->showNormal();
         QTRY_VERIFY(box("updateNotice"));
     }
 
     void looksAgainWhileItRuns()
     {
-        make({}, 0ms, 20ms).start(); // no manifest yet
-        QVERIFY(staysFalse([this] { return box("updateNotice"); }, 50ms));
+        make({}, 0ms, 1h).start(); // no manifest yet
+        m_time.advance(59min);
+        QVERIFY(!box("updateNotice"));
         publish(newer);
+        m_time.advance(59s);
+        QVERIFY(!box("updateNotice"));
+        m_time.advance(1s);
         QTRY_VERIFY(box("updateNotice"));
     }
 
@@ -287,6 +299,7 @@ private:
     std::unique_ptr<UpdateNotifier> notifier;
     QList<QUrl> opened;
     bool isOn = true;
+    VirtualTime &m_time = VirtualTime::get();
 };
 
 QTEST_MAIN(UpdateNotifierTest)

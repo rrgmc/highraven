@@ -12,7 +12,7 @@ RUN dnf install -y --setopt=install_weak_deps=False epel-release dnf-plugins-cor
     && dnf install -y --setopt=install_weak_deps=False \
         ccache cmake gcc-toolset-14-gcc-c++ ninja-build openssl-devel python3-pip \
         brotli glib2 krb5-libs libzstd zlib \
-        dbus-libs dejavu-sans-fonts fontconfig freetype libglvnd-devel libxkbcommon \
+        dbus-libs dejavu-sans-fonts fontconfig freetype libglvnd-devel libxkbcommon-devel \
         gtk3 libX11-xcb libwayland-client libwayland-cursor libwayland-egl libxkbcommon-x11 \
         xcb-util xcb-util-cursor xcb-util-image xcb-util-keysyms xcb-util-renderutil xcb-util-wm \
         libicu \

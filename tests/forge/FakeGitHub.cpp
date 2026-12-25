@@ -220,13 +220,27 @@ QJsonValue FakeGitHub::rollup(const QList<Check> &checks) const
                                      {"createdAt"_L1, textOrNull(timeToText(check.startedAt))}});
             continue;
         }
-        nodes.append(QJsonObject{{"__typename"_L1, "CheckRun"_L1},
-                                 {"name"_L1, check.name},
-                                 {"status"_L1, check.status},
-                                 {"conclusion"_L1, textOrNull(check.conclusion)},
-                                 {"startedAt"_L1, textOrNull(timeToText(check.startedAt))},
-                                 {"completedAt"_L1, textOrNull(timeToText(check.completedAt))},
-                                 {"detailsUrl"_L1, textOrNull(check.url)}});
+        QJsonValue run;
+        if (!check.workflow.isEmpty()) {
+            run = QJsonObject{{"runNumber"_L1, check.runNumber},
+                              {"event"_L1, check.event},
+                              {"workflow"_L1, QJsonObject{{"id"_L1, check.workflow}}}};
+        }
+        QJsonValue branch;
+        if (!check.ref.isEmpty()) {
+            const qsizetype name = check.ref.indexOf(u'/', 5) + 1; // after "refs/tags/"
+            branch = QJsonObject{{"prefix"_L1, check.ref.first(name)},
+                                 {"name"_L1, check.ref.sliced(name)}};
+        }
+        nodes.append(QJsonObject{
+            {"__typename"_L1, "CheckRun"_L1},
+            {"name"_L1, check.name},
+            {"status"_L1, check.status},
+            {"conclusion"_L1, textOrNull(check.conclusion)},
+            {"startedAt"_L1, textOrNull(timeToText(check.startedAt))},
+            {"completedAt"_L1, textOrNull(timeToText(check.completedAt))},
+            {"detailsUrl"_L1, textOrNull(check.url)},
+            {"checkSuite"_L1, QJsonObject{{"branch"_L1, branch}, {"workflowRun"_L1, run}}}});
     }
     return QJsonObject{{"state"_L1, rollupState},
                        {"contexts"_L1, QJsonObject{{"totalCount"_L1, nodes.size() + hiddenChecks},
