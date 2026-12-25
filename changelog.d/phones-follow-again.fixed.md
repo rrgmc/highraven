@@ -1,1 +1,0 @@
-- The phone apps tell a secondary collector again that you are looking at it when the first try fails. Before, it could stay quiet until the app connected again, and did not ask GitHub and GitLab for news.

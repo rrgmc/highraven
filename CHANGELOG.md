@@ -4,6 +4,79 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.5.0] - 2026-12-25
+
+### Added
+
+- **Account usage** is a new panel. It shows how much of each account's plan is used, with a bar for each limit, and when each limit starts again. It works for Claude Code, Codex and Antigravity.
+- The collector reads the usage every 10 minutes from the agents' own programs, only for accounts that are at work on that computer. It uses none of the allowance. **Collector Settings > Account Usage** turns it off or sets how often.
+- **Attention on Android:** the app can now set how much a session may disturb you, such as **Priority**, **On Hold** or **Muted**, with **Attention…** in the menu of a session or on its page. **Note…** keeps one line on why, which shows in the session's row. A session can be marked as **Ongoing** there too. Each view can filter by both and group by attention, and the search finds the note. The collector needs this version.
+- On Android, the notification that a session with the level Priority has finished its turn says "Turn finished".
+- **On Hold and Muted:** you can now say how much a session may disturb you, with **Attention** in its menu or its details on the desktop. Put a session **On Hold** when it waits for something outside: only new questions, errors and good news come through. **Muted** notifies nothing, never counts, and moves the session out of your way. Both end at your next prompt, and nothing is sent to the agent. **Note…** keeps one line on why, which shows in the session's line with how long it has been so. You can search for the note, filter a panel by level, and group a list by it. The collector and the desktop app need this version.
+- The iOS app has the **levels of attention**, Priority, On Hold and Muted, and the switch **Ongoing**, in the menu of a session. **Note…** keeps one line on why, which shows in the session's row. The details say what the level does and for how long the session has had it. A view can filter by level and by "Marked as", and group by level. The collector needs this version.
+- The iOS app names the notification of a finished turn, "Turn finished".
+- A session's level of attention, On Hold or Muted, and its note go between a primary collector and its secondary, as the archive and the category do. The later change counts on both.
+- **Ongoing sessions:** a session whose work has no end, such as one that coordinates a project, can be marked as "Ongoing". It then stays on the board, and "Merged" shows only until your next prompt. Another merge shows again.
+- **Priority:** a session that you wait for can get the level "Priority". Its questions, errors and silences always notify, also when these are off in the settings. High Raven tells you once when its turn has finished, and then the session is "Normal" again.
+- High Raven can write how far each session is by itself, with a rough time left where one is known, and nothing shows in the session. It asks a small model in a call of its own, after a turn or when the list of tasks changes. Turn it on with **Write the progress automatically** in the collector's settings, under **Summaries**. It is off by default, as it uses a little of the account's allowance.
+- Android: **Open in Claude** can open Claude's own notification of the session, which offers to change to the session's account. Turn it on under **Collectors > Claude's accounts**; it needs Android's notification access. Without such a notification the link opens as before.
+- iPad: **Session details**, under **Collectors**, chooses where a session opens in a wide window: over the list, or in a column beside it as before.
+- A session layout can hide the state and the status.
+- A session list can show only archived sessions: **Archived** is now among the states in **Edit Panel…**, in place of the switch **Show archived sessions**.
+- The Android and iOS apps say why a session failed, in its row and in its details: "5-hour limit, resets at 07:00", and "over since 07:00" once it can go on.
+- The Android app has session layouts, as the desktop does. A layout says which parts of a session show in a list, and how, and several views can share one. Choose it under **View** in a view's filter and groups, or in the menu of its tab.
+- On Android, the page **Session layouts** has four built-in layouts: Full, Compact, Calm and Pull requests. Add your own there, and change them with a preview at the top. It takes the place of **Agent state and work status**.
+- On Android, a layout can do more than the switches before it: hide the state or the status, show a pill only when the sessions differ in it, or as an icon, show the agent, show up to five branches with a line each, show only the pull requests with a problem, shade every other row and highlight the last active session.
+- After the update, every view of the Android app looks as it did. Your switches became layouts of your own.
+- On Android, **Customize pills…** in the menu of a session offers the agent's pill too.
+- The iOS app has **session layouts**, as the desktop does: they say how the sessions look in a list, and which parts they have. Choose one in the form of a view or in the menu of its tab. **Full**, **Compact**, **Calm** and **Pull requests** are built in.
+- On iOS, make layouts of your own under **Collectors > Session layouts**, with a preview beside every choice. They take the place of the switches in a view's form and of the page "Agent state and work status". What you chose there becomes a layout, so your views look as before.
+- On iOS, **Customize Pills** offers the agent's pill too.
+- **Pause button on Android and iOS.** One tap in the bar at the top stops updates and notifications, and another resumes them. The pause lasts until you resume, even after the app or the phone restarts.
+- A notification on the desktop can open its session in the agent's own app at once, with **Open in Claude**: on macOS it shows while the pointer is on the notification, on Windows it is in the menu of a right click, and on Linux the desktop shows it in its own way. It opens the custom link of an account that has one. A plain click still goes to High Raven.
+- `/highraven-progress` can also send a rough time left, and High Raven shows it beside the progress, such as "~45 min". It goes down while the session works. Write the command again for it, with **Update Hooks** in **Coding Agents** or `highraven-collector skill`.
+- When a session sends its progress at an interval, High Raven says when the next report is due.
+- On Android, High Raven tells you when it has not been connected for 15 minutes, while it is closed. Choose 5, 15, 30 or 60 minutes, or never, under **Collectors > Notifications**.
+- Session layouts: how the sessions look in a list has a name, and several lists can share it. Choose one in **Edit Panel…**, under **View**, or in the panel's menu under **Session Layout**. **Edit…** adds, changes and deletes layouts, and a change shows in every list that uses it. An exported dashboard takes its layouts along.
+- Three more session layouts are built in. **Compact** shows the most in the fewest lines, **Calm** only a title and one line under it, and **Pull requests** the branches and checks, those with a problem first.
+- Session layouts have more choices. You can limit the branches of a session, show pull requests only when they have a problem and checks unless all passed, and show the project, account, agent and machine only when they differ, or as icons. The context size, the progress and the space between rows have choices too, and the working time and the last activity each have a switch.
+- The window **Session Layouts** (in the toolbar, and **View > Session Layouts…**) shows a preview of the selected layout, wide or narrow, and says how many panels use it. Adding or editing a layout opens a dialog with the choices in three tabs, and a preview that follows each one before you press **OK**. **Edit Panel…** shows the preview too.
+- Clicking, closing or clearing a notification on one computer or phone takes it away on the others, and so does opening its session in High Raven. An open High Raven window never does, so a phone still tells you when you have left the desk. The session still shows as waiting for you until you answer. An iPhone or iPad catches up when its app is opened.
+- A session that needs you can be set aside, for a question that you have read and will answer later: **Set Aside** in its menu or its details, on a computer or a phone. It stays in its lists, marked as set aside, but no longer counts in the tray, on the Dock icon or for the key to the next session, and it leaves a panel that lists only what needs input. Nothing is sent to the agent, so you can still answer. When the session asks something new, it counts again, and **Take Back** does the same at once. The collector and the apps need this version.
+
+### Changed
+
+- The small ring that turned on a session that works, and on the step it works on, is now a dot whose colour slowly fades down and up. It keeps its full colour when your system is set to less motion.
+- **Open in High Raven** is now called **Open in the Built-in Browser**.
+- On Windows, macOS and Linux, a notification goes away once its matter is settled: the question was answered, the error is over, or the pull request can go on. A second question of a session takes the place of its first one.
+- The highlight of the last active session in a list is fainter, and fades once the session was not active for 15 seconds. To keep it, turn off **Fade the highlight after 15 seconds** in the session layout.
+- iPad: the details of a session now open over the list, from the right, as they do on the board, so the list has the whole width. **Session details > Beside the list** brings the column back.
+- **Paired Machines…** no longer removes the collector's own computer, which was easy to do by mistake. The command `highraven-collector machines remove` still can.
+- What was called "State" is now **Agent state** (what the agent is doing), and "Status" is **Work status** (where its work stands).
+- In a panel's settings, **Ignore the dashboard's filter** takes the place of "Follow the dashboard's filter too". Your panels keep what you chose.
+- New session lists shade every other row. Your lists stay as they were. You can change it in their session layout.
+- The Android and iOS apps say **Agent state** (what the agent is doing) and **Work status** (where its work stands) in place of "State" and "Status", as the desktop does.
+- On Android and iOS, **Archived** is now among the agent states in the filter of a sessions view, in place of the switch "Show archived sessions". Tap it once to show archived sessions with the others, and again to show only them.
+- On Android and iOS, the highlight of the last active session in a list is fainter and fades after 15 seconds too, with the same switch in the session layout.
+- A progress report is no longer greyed when the session goes on by itself, such as after work in the background. Only a prompt of yours greys it, and not while the next report is about to come.
+- A time left of an hour or more is written in hours, such as "~1 h 5 min", also for the checks of a pull request.
+- On Android, a question of a session gives one notification. The lasting "Connected" one no longer repeats it as "1 session needs input", and the number on the app's icon counts only the notifications of the sessions.
+- On Android, the "Connected" notification stays away once you swipe it away, until High Raven starts again. **Collectors > Notifications > Hide "Connected"…** leads to where you turn it off for good. High Raven goes on listening.
+- On Android, the "Connected" notification has a button **Notification settings** in place of **Turn off**, which stopped all notifications while High Raven was closed.
+- High Raven's source code is now under the MIT License. The program `highraven-collector` is still distributed under the GPLv3, because it uses Qt HTTP Server.
+- The switches for how sessions look have moved from **Edit Panel…** and **File > Settings…** into session layouts. Your lists look as before: what you had chosen was made into layouts, named after your panels.
+- High Raven and the collector on the same computer show one icon, the collector's. Its menu has High Raven's settings, notifications, start at sign-in and Quit too. High Raven shows an icon of its own only while the collector's is not there.
+- **Phone and tablet apps:** Now is a view like any other, so you can change its filter, groups and order, move it, or delete it. It is the first tab, shows the sessions by status without the merged and ended ones, and takes the place of the page Now with its cards. The bar with Now and Views at the bottom is gone, and the app opens on the first tab. An app that you already use gets the view once.
+- **Phone and tablet apps:** a session that waits for your answer shows up to four lines of its question in the lists.
+
+### Fixed
+
+- A session no longer takes its title from a message that another Claude session sent it, or from the Claude desktop app's own message about CI.
+- macOS no longer says that High Raven was blocked from other apps' data when a session's page is opened in the built-in browser. It looked for Google Chrome's module for copy-protected video.
+- A forked Claude Code session no longer counts the tokens of the session that it was copied from.
+- The phone apps tell a secondary collector again that you are looking at it when the first try fails. Before, it could stay quiet until the app connected again, and did not ask GitHub and GitLab for news.
+- After you pause High Raven and go on at once, or switch between collectors and back, a secondary collector no longer stays quiet while you look at it. It could miss that you do, and then did not ask GitHub and GitLab for news.
+
 ## [1.4.0] - 2026-12-24
 
 ### Added

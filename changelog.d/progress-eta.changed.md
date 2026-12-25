@@ -1,2 +1,0 @@
-- A progress report is no longer greyed when the session goes on by itself, such as after work in the background. Only a prompt of yours greys it, and not while the next report is about to come.
-- A time left of an hour or more is written in hours, such as "~1 h 5 min", also for the checks of a pull request.

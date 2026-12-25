@@ -1,1 +1,0 @@
-- Android: **Open in Claude** can open Claude's own notification of the session, which offers to change to the session's account. Turn it on under **Collectors > Claude's accounts**; it needs Android's notification access. Without such a notification the link opens as before.

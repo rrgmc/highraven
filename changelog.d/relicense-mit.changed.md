@@ -1,1 +1,0 @@
-- High Raven's source code is now under the MIT License. The program `highraven-collector` is still distributed under the GPLv3, because it uses Qt HTTP Server.

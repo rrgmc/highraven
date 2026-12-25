@@ -1,1 +1,0 @@
-- A session no longer takes its title from a message that another Claude session sent it, or from the Claude desktop app's own message about CI.
