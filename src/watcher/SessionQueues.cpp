@@ -561,6 +561,11 @@ void SessionQueues::record(const WorkPointer &work, const std::optional<Found> &
             event.title.clear();
             event.titleSource = TitleSource::None;
             read.prompt.clear();
+            // Nor is it a second report when that prompt was one of our skills.
+            event.forReport = false;
+            read.isForReport = false;
+            read.report = Report::None;
+            session->reportTurn = false;
         }
         session->agent = event.agent;
         session->id = event.sessionId;

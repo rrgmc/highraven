@@ -7,6 +7,7 @@
 #include "watcher/AntigravityUsage.h"
 #include "watcher/HandOver.h"
 #include "watcher/OutsideFiles.h"
+#include "watcher/Skill.h"
 #include "watcher/Text.h"
 
 #include <QDir>
@@ -163,6 +164,7 @@ public:
         return u"Restart Antigravity if it is open: it may read its hooks only when it starts."_s;
     }
     QString trust(const AgentHooks &hooks) const override { return antigravityTrust(hooks); }
+    bool takesSkill() const override { return true; }
     bool saysUsage() const override { return true; }
     std::optional<ChildCommand> usageCommand(const UsageCall &call, QString *error) const override
     {
@@ -291,6 +293,12 @@ std::optional<AgentEvent> readAntigravityEvent(const HandOver &handOver)
         }
         read.prompt = input.value("lastUserInput"_L1).toString();
         read.mayGoOnByItself = true;
+        if (const OurSkill skill = ourSkillIn(read.prompt); skill.isOurs) {
+            read.report = skill.report;
+            read.isForReport = true;
+            event.forReport = true;
+            break;
+        }
         event.title = promptTitle(read.prompt);
         event.titleSource = TitleSource::Prompt;
         break;

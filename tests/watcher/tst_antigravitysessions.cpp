@@ -101,6 +101,8 @@ private slots:
     void aServer();
     void aSubagent();
     void theReplyStaysHere();
+    void ourSkills();
+    void ourSkillBesideWork();
     void aReplyBrokenOff();
     void aDeclinedApproval();
     void aToolThatFailed();
@@ -589,6 +591,55 @@ void AntigravitySessionsTest::theReplyStaysHere()
     QCOMPARE(cached()->reply, u"A private reply."_s);
     for (const Event &event : std::as_const(m_fixture->sink.events))
         QVERIFY(!QJsonDocument(event.toJson()).toJson().contains("private"));
+}
+
+// The report is in the transcript, as every reply is.
+void AntigravitySessionsTest::ourSkills()
+{
+    take(1, "PreInvocation", model(0, 1));
+    transcript(reply(1, "Done."));
+    take(2, "Stop", stop());
+    take(3, "PreInvocation", model(0, 3, "/highraven-summary"));
+    QTRY_VERIFY(m_queues->isIdle());
+    transcript(reply(3, "The cart works.\\nTests next."));
+    take(4, "Stop", stop());
+    QTRY_VERIFY(m_queues->isIdle());
+    QCOMPARE(sent(), u"turn.start turn.end turn.start turn.end summary"_s);
+    QCOMPARE(last().summary, u"The cart works. Tests next."_s);
+    QVERIFY(last().summarySource == SummarySource::Manual);
+    QCOMPARE(state(), u"finished"_s);
+    QCOMPARE(cached()->prompts, QStringList(u"Fix it"_s));
+    QCOMPARE(cached()->reply, u"Done."_s);
+    take(5, "PreInvocation", model(0, 5, "/highraven-progress"));
+    QTRY_VERIFY(m_queues->isIdle());
+    transcript(reply(5, "Steps: 3/4\\nNow: Tests"));
+    take(6, "Stop", stop());
+    QTRY_VERIFY(m_queues->isIdle());
+    QVERIFY(sent().endsWith(u"turn.end progress"_s));
+    QCOMPARE(last().progress->percent.value_or(-1), 75);
+}
+
+// The agent wakes with the old prompt when its work in the background is over. That reply is none.
+void AntigravitySessionsTest::ourSkillBesideWork()
+{
+    take(1, "PreInvocation", model(0, 1));
+    transcript(reply(1, "The build runs."));
+    take(2, "Stop", stop(false));
+    take(3, "PreInvocation", model(0, 3, "/highraven-summary"));
+    QTRY_VERIFY(m_queues->isIdle());
+    transcript(reply(3, "The build runs, tests next."));
+    take(4, "Stop", stop(false));
+    QTRY_VERIFY(m_queues->isIdle());
+    QCOMPARE(sent(), u"turn.start turn.end turn.start turn.end summary"_s);
+    QCOMPARE(state(), u"background"_s);
+    take(5, "PreInvocation", model(0, 5, "/highraven-summary"));
+    QTRY_VERIFY(m_queues->isIdle());
+    transcript(reply(5, "The build is done."));
+    take(6, "Stop", stop());
+    QTRY_VERIFY(m_queues->isIdle());
+    QCOMPARE(sent(), u"turn.start turn.end turn.start turn.end summary tool.end turn.end"_s);
+    QCOMPARE(state(), u"finished"_s);
+    QCOMPARE(cached()->reply, u"The build is done."_s); // of the session's own work again
 }
 
 void AntigravitySessionsTest::aReplyBrokenOff()

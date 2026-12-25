@@ -106,8 +106,7 @@ public:
     virtual std::optional<bool> keepsTasks(const QString &, QString *) const { return true; }
     virtual bool setKeepsTasks(const QString &, bool, QString *) const { return true; }
     // Whether its program says how much of an account's plan is used (docs/watcher.md, "Account
-    // usage"). Then the other two are the question, or why there is none, and what the output
-    // means.
+    // usage"). Then the other two are the question, or why there is none, and what the output means.
     virtual bool saysUsage() const { return false; }
     virtual std::optional<ChildCommand> usageCommand(const UsageCall &, QString *) const
     {
@@ -133,8 +132,11 @@ public:
     virtual QDateTime archivedAt(const QString &) const { return {}; }
     // The session that a command runs in, as the agent's shells say it, or empty.
     virtual QString sessionOfShell() const = 0;
-    // Whether our skill, which has a session write its own summary, works in it.
+    // Whether our skills, which have a session write its own summary or progress, work in it.
     virtual bool takesSkill() const { return false; }
+    // Whether they can also go on at an interval there, which takes a scheduler of the agent's that
+    // runs the skill again as a typed prompt does.
+    virtual bool takesIntervals() const { return false; }
 };
 
 QList<const Agent *> allAgents();

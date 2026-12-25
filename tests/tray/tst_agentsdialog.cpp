@@ -357,10 +357,13 @@ void AgentsDialogTest::antigravity()
     QCOMPARE(list->topLevelItemCount(), 1);
     QCOMPARE(textOf(dialog, 0, 0), u"Antigravity"_s);
     list->setCurrentItem(list->topLevelItem(0));
-    QVERIFY(!part<QCheckBox>(dialog, "skill")->isVisible());
-    QVERIFY(!part<QCheckBox>(dialog, "tasks")->isVisible()); // it always keeps one
+    auto *skill = part<QCheckBox>(dialog, "skill");
+    QVERIFY(skill->isVisible() && skill->isChecked());
+    QVERIFY(!skill->toolTip().contains("every 10 minutes"_L1)); // it has no intervals
+    QVERIFY(!part<QCheckBox>(dialog, "tasks")->isVisible());    // it always keeps one
     part<QPushButton>(dialog, "setUp")->click();
     QTRY_COMPARE(textOf(dialog, 0, 2), u"installed"_s);
+    QVERIFY(QFile::exists(skillFile(m_home + u"/.gemini/config"_s, kSummarySkill)));
     QFile hooks(m_home + u"/.gemini/config/hooks.json"_s);
     QVERIFY(hooks.open(QIODevice::ReadOnly));
     QVERIFY(hooks.readAll().contains("--agent antigravity"));

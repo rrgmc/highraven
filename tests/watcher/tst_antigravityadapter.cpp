@@ -66,6 +66,7 @@ private slots:
     void whatSaysNothing();
     void common();
     void aPrompt();
+    void ourSkills();
     void goingOn();
     void commands();
     void questions();
@@ -179,6 +180,28 @@ void AntigravityAdapterTest::aPrompt()
     QVERIFY(read->mayGoOnByItself);
     QCOMPARE(read->knownSteps, 3);
     QVERIFY(!read->event.toJson().contains("prompt"_L1));
+}
+
+// As typed: the hook gets it unchanged.
+void AntigravityAdapterTest::ourSkills()
+{
+    const auto prompted = [](const char *prompt, int number = 0) {
+        return readAgentEvent(antigravityHook(1, u"PreInvocation"_s,
+                                              {{"invocationNum"_L1, number},
+                                               {"initialNumSteps"_L1, 3},
+                                               {"lastUserInput"_L1, QLatin1StringView(prompt)}}));
+    };
+    auto read = prompted("/highraven-summary");
+    QVERIFY(read->report == Report::Summary);
+    QVERIFY(read->isForReport && read->event.forReport);
+    QCOMPARE(read->event.title, QString());
+    QCOMPARE(read->knownSteps, 3);
+    QVERIFY(prompted("/highraven-progress every 10 minutes")->report == Report::Progress);
+    read = prompted("/highraven-progress stop");
+    QVERIFY(read->isForReport && read->report == Report::None);
+    read = prompted("run /highraven-summary");
+    QVERIFY(!read->isForReport && !read->event.title.isEmpty());
+    QVERIFY(!prompted("/highraven-summary", 1)->isForReport); // the same turn goes on
 }
 
 void AntigravityAdapterTest::goingOn()
@@ -375,6 +398,7 @@ void AntigravityAdapterTest::whatItCanReport()
     QVERIFY(can->question == Capabilities::Wait::Announced);
     QVERIFY(can->background && can->subagents);
     QVERIFY(!can->contextWindow);
+    QVERIFY(antigravityAgent().takesSkill() && !antigravityAgent().takesIntervals());
 }
 
 void AntigravityAdapterTest::archives_data()
