@@ -358,6 +358,15 @@ Tried on Windows with app 19.39161.1 and Claude Code 2.1.353, unless it says oth
 - **`claude://resume?session=<Claude Code's id>`** goes to a session that is already in the app, with no duplicate. **Do not use it for a terminal session.** The app takes the session over even while the terminal has it open, both when idle and when waiting on a question. The question stays in the terminal, and both can then write to one transcript. From the app's code, it refuses only while Claude is working.
 - `~/.claude/sessions/<pid>.json` has `entrypoint`, `status`, `hostSessionId` (the app's ID) and `bridgeSessionId` (the Remote Control ID) of each running session, in terminal and Desktop alike. It is not documented.
 
+## The list of this computer's sessions
+
+`claude agents --json` prints the sessions that run on this computer, without a terminal and without a model ([documentation](https://code.claude.com/docs/en/agent-view)). Tried on 2026-12-25 with 2.1.358 on macOS. We do not use it yet.
+
+- **It says when an approval is given,** which no hook does. While the dialog was open, the session had `"status": "waiting"` and `"waitingFor": "permission prompt"`. It was `busy` again as soon as I approved, 44 s before the command ended. So it could end the "Needs input" that stays until the `PostToolUse` of a long command.
+- `status` is `busy`, `waiting` or `idle`. The documentation also names the waits `input needed`, `sandbox request`, `worker request` and `dialog open`; they were not seen.
+- **Sessions of the desktop app are in it too,** as `interactive`, with the `sessionId` that the hooks have. A `waiting` one of the app was not seen.
+- It took 0.07 s. It lists only the sessions of its own config folder, so each account's folder has to be asked with `CLAUDE_CONFIG_DIR`.
+
 ## Sessions on other machines and in the cloud
 
 Asked on 2026-12-22, for sessions that no hook of ours reports: could a computer list them, as Claude's own apps do? Yes, with little detail. Nothing is built; the plan is [M21](milestones.md#m21-sessions-elsewhere). Tried on Windows with Claude Code 2.1.353.
