@@ -5,6 +5,7 @@
 #include "platform/gui/Desktop.h"
 #include "ui/HiddenBanner.h"
 #include "ui/rows/RowDelegate.h"
+#include "ui/sessions/SessionCommands.h"
 #include "ui/sessions/SessionDetails.h"
 
 #include <QDropEvent>
@@ -306,7 +307,10 @@ private slots:
         {
             const auto menu = menuOf("Third");
             QVERIFY(!menu->findChild<QAction *>("takeBack"));
-            menu->findChild<QAction *>("setAside")->trigger();
+            auto *aside = menu->findChild<QAction *>("setAside");
+            QVERIFY(menu->toolTipsVisible());
+            QCOMPARE(aside->toolTip(), SessionCommands::asideToolTip(false));
+            aside->trigger();
         }
         QVERIFY(rowOf(list(), "Third") < 0); // of a panel with only what needs input
         QVERIFY(rowOf(list(), "First") >= 0);
@@ -317,7 +321,10 @@ private slots:
         QVERIFY(!menuOf("Second")->findChild<QAction *>("setAside"));
         const auto menu = menuOf("Third");
         QVERIFY(!menu->findChild<QAction *>("setAside"));
-        menu->findChild<QAction *>("takeBack")->trigger();
+        auto *back = menu->findChild<QAction *>("takeBack");
+        QVERIFY(menu->toolTipsVisible());
+        QCOMPARE(back->toolTip(), SessionCommands::asideToolTip(true));
+        back->trigger();
         QVERIFY(!session(*three).isSetAside());
     }
 
