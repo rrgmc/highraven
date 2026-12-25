@@ -12,11 +12,11 @@ namespace
 {
 
 constexpr NameOf<ActivityKind> kKinds[] = {
-    {ActivityKind::Start, "start"_L1},   {ActivityKind::State, "state"_L1},
-    {ActivityKind::Stuck, "stuck"_L1},   {ActivityKind::Summary, "summary"_L1},
-    {ActivityKind::Notice, "notice"_L1}, {ActivityKind::End, "end"_L1},
-    {ActivityKind::Need, "need"_L1},     {ActivityKind::Steps, "steps"_L1},
-    {ActivityKind::Pull, "pull"_L1},     {ActivityKind::Tag, "tag"_L1},
+    {ActivityKind::Start, "start"_L1},     {ActivityKind::State, "state"_L1},
+    {ActivityKind::Stuck, "stuck"_L1},     {ActivityKind::Summary, "summary"_L1},
+    {ActivityKind::Notice, "notice"_L1},   {ActivityKind::End, "end"_L1},
+    {ActivityKind::Need, "need"_L1},       {ActivityKind::Steps, "steps"_L1},
+    {ActivityKind::Pull, "pull"_L1},       {ActivityKind::Tag, "tag"_L1},
     {ActivityKind::Compact, "compact"_L1},
 };
 

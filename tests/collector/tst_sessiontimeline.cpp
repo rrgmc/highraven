@@ -28,10 +28,12 @@ SessionTimeline after(QList<Event> events, Time until = kNoTime, const Rules &ru
 }
 
 // "start idle; state working<idle; stuck working; end ended"
-QString told(const SessionTimeline &timeline)
+QString told(const SessionTimeline &timeline, bool hasDetails = false)
 {
     QStringList parts;
     for (const auto &entry : timeline.entries()) {
+        if (!hasDetails && isDetail(entry.kind))
+            continue;
         QString part = toText(entry.kind) + u' ' + toText(entry.state);
         if (entry.from)
             part += u'<' + toText(*entry.from);
@@ -490,7 +492,7 @@ void SessionTimelineTest::compactionChangesNoState()
     Script s(u"s1"_s);
     const SessionTimeline timeline =
         after({s.turn(kNoon), s.start(kNoon + 1min, u"compact"_s), s.tool(kNoon + 2min)});
-    QCOMPARE(told(timeline), u"state working<unknown; compact working"_s);
+    QCOMPARE(told(timeline, true), u"state working<unknown; compact working"_s);
     QCOMPARE(timeline.session().state, State::Working);
 }
 
@@ -498,13 +500,13 @@ void SessionTimelineTest::compactionChangesNoState()
 void SessionTimelineTest::tellsOfOneCompactionOnce()
 {
     Script s(u"s1"_s);
-    Event subagents = s.event(EventType::ContextCompact, kNoon + 50min);
+    Event subagents = s.event(EventType::ContextCompact, kNoon + 17min);
     subagents.subagentId = u"a1"_s;
     const SessionTimeline timeline = after(
         {s.turn(kNoon), s.event(EventType::ContextCompact, kNoon + 1min),
          s.start(kNoon + 2min, u"compact"_s), s.event(EventType::ContextCompact, kNoon + 5min),
-         s.start(kNoon + 40min, u"compact"_s), subagents});
-    QCOMPARE(told(timeline),
+         s.start(kNoon + 16min, u"compact"_s), subagents});
+    QCOMPARE(told(timeline, true),
              u"state working<unknown; compact working; compact working; compact working"_s);
 }
 
@@ -517,7 +519,7 @@ void SessionTimelineTest::tellsWhatItAsked()
         after({s.turn(kNoon), s.ask(kNoon + 1min, u"Which one?"_s),
                s.ask(kNoon + 1min + 10s, u"Which one?"_s), s.ask(kNoon + 2min, u"And here?"_s),
                s.tool(kNoon + 2min + 30s), tool});
-    QCOMPARE(told(timeline),
+    QCOMPARE(told(timeline, true),
              u"state working<unknown; state needs_input<working; need needs_input; "
              "need needs_input; state working<needs_input; state needs_input<working; "
              "need needs_input"_s);
@@ -539,10 +541,10 @@ void SessionTimelineTest::tellsWhyATurnFailed()
     Event failed = s.event(EventType::TurnError, kNoon + 1min);
     failed.failure.emplace().reason = u"server"_s;
     const SessionTimeline timeline = after({s.turn(kNoon), failed});
-    QCOMPARE(told(timeline), u"state working<unknown; state error<working; need error"_s);
+    QCOMPARE(told(timeline, true), u"state working<unknown; state error<working; need error"_s);
     QCOMPARE(timeline.entries().back().failure->reason, u"server"_s);
     // Without a reason there is nothing to tell.
-    QCOMPARE(told(after({s.turn(kNoon), s.event(EventType::TurnError, kNoon + 1min)})),
+    QCOMPARE(told(after({s.turn(kNoon), s.event(EventType::TurnError, kNoon + 1min)}), true),
              u"state working<unknown; state error<working"_s);
 }
 
@@ -555,17 +557,16 @@ void SessionTimelineTest::tellsWhichStepsItFinished()
         event.tasks = tasks;
         return event;
     };
-    const SessionTimeline timeline =
-        after({s.turn(kNoon),
-               listed(kNoon + 1min, {{u"Read"_s, Status::InProgress}, {u"Write"_s, {}}}),
-               listed(kNoon + 2min, {{u"Read"_s, Status::Completed}, {u"Write"_s, {}}}),
-               s.tool(kNoon + 3min),
-               listed(kNoon + 4min, {{u"Read"_s, Status::Completed},
-                                     {u"Write"_s, Status::Completed},
-                                     {u"Test"_s, Status::Completed},
-                                     {u"Merge"_s, Status::Failed}}),
-               listed(kNoon + 5min, {})});
-    QCOMPARE(told(timeline), u"state working<unknown; steps working; steps working"_s);
+    const SessionTimeline timeline = after(
+        {s.turn(kNoon), listed(kNoon + 1min, {{u"Read"_s, Status::InProgress}, {u"Write"_s, {}}}),
+         listed(kNoon + 2min, {{u"Read"_s, Status::Completed}, {u"Write"_s, {}}}),
+         s.tool(kNoon + 3min),
+         listed(kNoon + 4min, {{u"Read"_s, Status::Completed},
+                               {u"Write"_s, Status::Completed},
+                               {u"Test"_s, Status::Completed},
+                               {u"Merge"_s, Status::Failed}}),
+         listed(kNoon + 5min, {})});
+    QCOMPARE(told(timeline, true), u"state working<unknown; steps working; steps working"_s);
     QCOMPARE(timeline.entries().at(1).steps, QStringList{u"Read"_s});
     QCOMPARE(timeline.entries().at(2).steps, (QStringList{u"Write"_s, u"Test"_s}));
 }
@@ -582,7 +583,8 @@ void SessionTimelineTest::tellsOfEachLinkOnce()
     Event byHand = s.event(EventType::PullRequestLink, kNoon + 3min);
     byHand.prUrls = {kPull, u"https://github.com/example/shop/pull/5"_s, u"not a link"_s};
     const SessionTimeline timeline = after({s.turn(kNoon), tool, again, byHand});
-    QCOMPARE(told(timeline), u"state working<unknown; pull working; tag working; pull working"_s);
+    QCOMPARE(told(timeline, true),
+             u"state working<unknown; pull working; tag working; pull working"_s);
     QCOMPARE(timeline.entries().at(1).pull, kPull);
     QCOMPARE(timeline.entries().at(2).repo, u"github.com/example/shop"_s);
     QCOMPARE(timeline.entries().at(2).tag, u"v1.7.0"_s);
@@ -1053,7 +1055,7 @@ void SessionTimelineTest::eachSubagentIsSilentByItself()
     QVERIFY(timeline.session().mayNeedInput());
     QCOMPARE(timeline.session().needs->subagentId, u"a1"_s);
     QVERIFY(timeline.session().stateSince == kNoon + 21s);
-    QCOMPARE(timeline.entries().size(), std::size_t(2));
+    QCOMPARE(told(timeline), u"state working<unknown; state needs_input<working"_s);
     timeline.apply(s.tool(kNoon + 2min, u"a1"_s), {});
     QCOMPARE(timeline.session().state, State::Working);
     // After the turn it is the background that waits, and goes on.

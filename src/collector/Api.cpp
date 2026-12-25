@@ -814,15 +814,14 @@ HttpResponse Api::sessionRoute(const HttpRequest &request)
 {
     constexpr auto kSessions = "/sessions/"_L1;
     if (const auto id = between(request.path, kSessions, "/history"_L1)) {
-        return byMethod(
-            request,
-            {{"GET", [&] {
-                  return json(
-                      m_board
-                          .history(*id, parameter(request, u"before"_s), pageSize(request),
-                                   parameter(request, u"details"_s) == "1"_L1)
-                          .toJson());
-              }}});
+        return byMethod(request,
+                        {{"GET", [&] {
+                              return json(m_board
+                                              .history(*id, parameter(request, u"before"_s),
+                                                       pageSize(request),
+                                                       parameter(request, u"details"_s) == "1"_L1)
+                                              .toJson());
+                          }}});
     }
     if (const auto id = between(request.path, kSessions, "/archived"_L1)) {
         return byMethod(request, {{"PUT", [&] {
