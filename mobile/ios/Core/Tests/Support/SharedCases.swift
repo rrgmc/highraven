@@ -31,11 +31,13 @@ public enum SharedCases {
     }
 
     /// The same for a file whose inputs have keys that depend on what `selector` says.
-    public static func of(_ file: String, by selector: String, keys: [String: Set<String>]) throws -> [SharedCase] {
+    public static func of(
+        _ file: String, by selector: String, keys: [String: Set<String>], optional: [String: Set<String>] = [:]
+    ) throws -> [SharedCase] {
         try read(file) { input in
             let value = input.text(selector)
             guard let keys = keys[value] else { throw WrongCase("no \"\(selector)\" is called \"\(value)\"") }
-            try check(input, keys.union([selector]))
+            try check(input, keys.union([selector]), optional[value, default: []])
         }
     }
 

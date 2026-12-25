@@ -8,7 +8,7 @@ public enum NoticeText {
     /// Those with a heading.
     public static let kinds = [
         "needs_input", "may_need_input", "error", "stuck", "ci_failed", "pr_merged", "pr_blocked", "ready_to_merge",
-        "all_merged", "not_landed",
+        "all_merged", "not_landed", "turn_finished",
     ]
 
     /// Empty for a kind that this version does not know.
@@ -24,6 +24,7 @@ public enum NoticeText {
         case "ready_to_merge": "Ready to merge"
         case "all_merged": "All merged"
         case "not_landed": "Not landed"
+        case "turn_finished": "Turn finished"
         default: ""
         }
     }
@@ -64,8 +65,9 @@ public func isSettled(_ kind: String, _ session: Session?) -> Bool {
         default: session.statusAfterWork?.kind != what
         }
     }
-    // I put off what it waits for: it notifies again when it needs me for something else.
-    if session.isSetAside && ["needs_input", "may_need_input", "error", "stuck"].contains(kind) { return true }
+    // I put off what it waits for, or its level leaves it out: it notifies again when it may need me for
+    // something else.
+    if session.isLeftOut && ["needs_input", "may_need_input", "error", "stuck"].contains(kind) { return true }
     return switch kind {
     case "needs_input", "may_need_input": session.state != .needsInput && !session.asksMeanwhile
     case "error": session.state != .error

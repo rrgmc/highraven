@@ -27,8 +27,9 @@ import Testing
 
 @Suite struct StatusCases: CasesSuite {
     static let file = "status.json"
+    static let attentionFile: String? = "attention/status.json"
 
-    static func cases() throws -> [SharedCase] { try SharedCases.of(file, keys: ["session"]) }
+    static func cases() throws -> [SharedCase] { try files.flatMap { try SharedCases.of($0, keys: ["session"]) } }
 
     @Test(arguments: try cases())
     func saysWhoseMoveItIs(_ one: SharedCase) {
@@ -102,8 +103,11 @@ import Testing
 
 @Suite struct SearchCases: CasesSuite {
     static let file = "search.json"
+    static let attentionFile: String? = "attention/search.json"
 
-    static func cases() throws -> [SharedCase] { try SharedCases.of(file, keys: ["search", "session"]) }
+    static func cases() throws -> [SharedCase] {
+        try files.flatMap { try SharedCases.of($0, keys: ["search", "session"]) }
+    }
 
     @Test(arguments: try cases())
     func finds(_ one: SharedCase) {

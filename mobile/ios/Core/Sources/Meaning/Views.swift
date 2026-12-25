@@ -1,7 +1,7 @@
 import Foundation
 
 public enum GroupLevel: String, CaseIterable, Sendable {
-    case category, project, machine, account, status, state, agent
+    case category, project, machine, account, status, state, attention, agent
 
     /// Without the names that only a newer version knows, and each once.
     static func levels(_ names: [String]) -> [GroupLevel] {

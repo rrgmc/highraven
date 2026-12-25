@@ -29,7 +29,7 @@ The order of work for the first version of [the design](design.md). Tick a miles
 | [ ] | [M22 Keeping the screen on](#m22-keeping-the-screen-on) | M5 |
 | [x] | [M23 Session layouts](#m23-session-layouts) | M6 |
 | [x] | [M24 Session layouts on phones and tablets](#m24-session-layouts-on-phones-and-tablets) | M12 (V3, V4), M23 |
-| [ ] | [M25 Attention and ongoing sessions](#m25-attention-and-ongoing-sessions) | M15, M19, M20; M12 (V3, V4) for the phones |
+| [x] | [M25 Attention and ongoing sessions](#m25-attention-and-ongoing-sessions) | M15, M19, M20; M12 (V3, V4) for the phones |
 
 No milestone is tested on a Linux desktop ([decision](design.md#decisions)): there, code only has to build. The headless collector is tested on Linux, in a container.
 
@@ -885,7 +885,7 @@ Each step is a pull request with its tests, and brings the documents that it cha
 5. [x] **Ongoing,** in the collector and on the desktop, with `merged_at` from GitHub and GitLab. Tests: a merge before and after my prompt, the agent's own prompt after a merge, and a week without an event.
 6. [x] **Priority,** in the collector and on the desktop, with `turn_finished`. Tests: a turn that ends with work in the background, one that asks something, one that only gives a summary, a kind that is turned off in the settings, and its own end.
 7. [x] **Android:** all of it, from the same cases, which are in `tests/cases/attention`. Tests: the menu and the page, and TalkBack by hand.
-8. [ ] **iOS:** the same, and `SharedCasesTests` skips the folder too. Tests: the same, and VoiceOver by hand.
+8. [x] **iOS:** the same, from the same cases. Tests: the same, and VoiceOver by hand.
 
 **To see on real sessions:** whether every prompt with which an agent goes on by itself is told from mine. Known from Claude Code's transcripts are the end of work in the background, messages of other sessions and agents, and the Desktop app's word of CI ([claude-code.md](claude-code.md#prompts-that-nobody-typed)). It was not checked, also not with [the probe of M20](#what-is-known-of-work-after-a-turn), whether the hook gets each of them with the same text. A prompt that comes at an interval and Claude Code's `auto-continuation` have nothing that tells them, so they count as mine and end a level.
 

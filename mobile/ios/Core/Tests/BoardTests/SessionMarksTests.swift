@@ -143,6 +143,79 @@ import Testing
         #expect(asked.changes == [.setAside("e1"), .setAside(nil)])
     }
 
+    private let levels = AttentionChoices(
+        levels: [
+            AttentionChoice(id: "usual", name: "Usual", isDefault: true), AttentionChoice(id: "asleep", name: "Asleep"),
+            AttentionChoice(id: "loud", name: "Loud"),
+        ], switches: [AttentionChoice(id: "starred", name: "Starred")])
+
+    private func give(_ level: String?, note: String = "") -> Session {
+        let one = changed(session) { $0.attention = level.map { SessionAttention(level: $0, note: note) } }
+        board.state.data.sessions = [one]
+        return one
+    }
+
+    @Test func aLevelShowsWithItsNoteAndIsTakenBack() async throws {
+        board.state.data.attention = levels
+        answer { _ in .done }
+        let marks = marks()
+        marks.change(session, .setLevel("asleep"))
+        try await waitUntil("it is asked for") { asked.changes.count == 1 }
+        #expect(await staysFalse { marks.underWay(session.id) == nil })
+        let asleep = give("asleep")
+        marks.undo(try await result(of: marks))
+        #expect(marks.underWay(session.id) == .setLevel("usual"), "the default one, whatever it is called")
+        try await waitUntil("it is asked for") { asked.changes.count == 2 }
+        #expect(await staysFalse { marks.underWay(session.id) == nil })
+        _ = give(nil)
+        #expect(try await result(of: marks).undo == nil)
+
+        // Of a note, until the board has just that one.
+        marks.change(asleep, .setLevel("asleep", note: "The vendor"))
+        _ = give("asleep", note: "Another")
+        try await waitUntil("it is asked for") { asked.changes.count == 3 }
+        #expect(await staysFalse { marks.underWay(session.id) == nil })
+        _ = give("asleep", note: "The vendor")
+        #expect(try await result(of: marks).undo == nil)
+
+        // Back at the first one, it would not be as long as before.
+        marks.change(asleep, .setLevel("loud"))
+        _ = give("loud")
+        #expect(try await result(of: marks).undo == nil)
+    }
+
+    @Test func aSwitchShowsOnceItIsSo() async throws {
+        answer { _ in .done }
+        let marks = marks()
+        marks.change(session, .setSwitch("starred", true))
+        try await waitUntil("it is asked for") { asked.changes.count == 1 }
+        #expect(await staysFalse { marks.underWay(session.id) == nil })
+        board.state.data.sessions = [changed(session) { $0.switches = ["starred"] }]
+        #expect(try await result(of: marks).answer == .done)
+        marks.change(session, .setSwitch("starred", false))
+        board.state.data.sessions = [session]
+        #expect(try await result(of: marks).undo == nil)
+        #expect(asked.changes == [.setSwitch("starred", true), .setSwitch("starred", false)])
+    }
+
+    /// As any other change: it is said once, and nothing is kept for later.
+    @Test(arguments: [SessionChange.setLevel("asleep"), .setLevel("asleep", note: "x"), .setSwitch("starred", true)])
+    func aLevelThatIsRefusedOrOfflineChangesNothing(_ change: SessionChange) async throws {
+        board.state.data.attention = levels
+        let before = board.state
+        answer { _ in .refused }
+        let marks = marks()
+        marks.change(session, change)
+        let refused = try await result(of: marks)
+        #expect(refused.answer == .refused && refused.undo == nil && board.state == before)
+        board.state.link = .trying(since: SampleBoard.now, .noAnswer)
+        marks.change(session, change)
+        #expect(try await result(of: marks).answer == .noAnswer)
+        board.state.link = .connected
+        #expect(await staysFalse(for: .milliseconds(50)) { asked.changes.count > 1 })
+        #expect(board.state == before)
+    }
+
     /// It is not on the board, which so never shows the change.
     @Test func theCategoryOfAnArchivedOneIsAskedForAgain() async throws {
         board.state.data.sessions = []

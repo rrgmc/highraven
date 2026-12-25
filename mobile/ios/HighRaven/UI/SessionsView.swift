@@ -33,7 +33,8 @@ struct SessionsView: View {
                 Key(data: state.data, settings: settings, search: search, now: settings.goesByTime ? moment.now : nil)
             ) {
                 SessionList(
-                    sessions, categories: state.data.categories, settings: settings, now: moment.now, search: search)
+                    sessions, categories: state.data.categories, attention: state.data.attention, settings: settings,
+                    now: moment.now, search: search)
             }
             let shown = held.take(newest, isHeld: touch.isOn)
             let rowLook = parts?.layouts.layouts.used(settings.layout).look ?? SessionLook()
@@ -66,7 +67,8 @@ struct SessionsView: View {
             settings.collapse(all: [])
             if !isFolded { return }
             let rows = SessionList(
-                state.sessions(for: settings), categories: state.data.categories, settings: settings, now: now
+                state.sessions(for: settings), categories: state.data.categories, attention: state.data.attention,
+                settings: settings, now: now
             ).rows
             settings.collapse(all: rows.compactMap { if case .group(let group) = $0 { group.path } else { nil } })
         }
@@ -196,6 +198,7 @@ private struct GroupHeader: View {
     var body: some View {
         FoldRow(isUnfolded: !row.isCollapsed, fold: fold) {
             if let colour = RGB(text: row.colour) { Dot(Color(colour)) }
+            if !row.icon.isEmpty { ChoiceIcon(row.icon, size: 16) }
             if row.isPinned {
                 Image(systemName: "pin.fill")
                     .font(.footnote)

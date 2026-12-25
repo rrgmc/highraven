@@ -66,6 +66,11 @@ enum OwnIcon: String, CaseIterable {
     case branch =
         "M2.9,3.6a1.7,1.7 0,1 0,3.4 0a1.7,1.7 0,1 0,-3.4 0M2.9,12.4a1.7,1.7 0,1 0,3.4 0a1.7,1.7 0,1 0,-3.4 0M9.9,5.2a1.7,1.7 0,1 0,3.4 0a1.7,1.7 0,1 0,-3.4 0M4.6,5.3V10.7M11.6,6.9C11.6,9.6 4.6,7.8 4.6,10.7"
 
+    /// A sheet with a folded corner.
+    case note = "M2.6,2.6H13.4V9.2L9.2,13.4H2.6ZM13.4,9.2H9.2V13.4"
+    /// A flag: a level or a switch whose own icon is not known here.
+    case level = "M4,2.2V14M4,3H12.8L10.6,5.9L12.8,8.8H4"
+
     var drawn: DrawnIcon { Self.all[self] ?? DrawnIcon(lines: Path(), box: 16, pen: 1.4) }
 
     /// A robot for one that has no drawing, as on the desktop.
@@ -85,6 +90,26 @@ enum OwnIcon: String, CaseIterable {
         uniqueKeysWithValues: allCases.map {
             ($0, DrawnIcon(lines: Path(pathSteps(of: $0.rawValue) ?? []), box: 16, pen: 1.4))
         })
+}
+
+extension DrawnIcon {
+    /// For a menu, which takes no view. In the colour of its line.
+    @MainActor
+    var menuImage: Image {
+        let side = 20.0
+        let scale = CGAffineTransform(scaleX: side / box, y: side / box)
+        let picture = UIGraphicsImageRenderer(size: CGSize(width: side, height: side)).image { context in
+            let canvas = context.cgContext
+            canvas.setLineWidth(pen * side / box)
+            canvas.setLineCap(.round)
+            canvas.setLineJoin(.round)
+            canvas.addPath(fill.applying(scale).cgPath)
+            canvas.fillPath(using: isEvenOdd ? .evenOdd : .winding)
+            canvas.addPath(lines.applying(scale).cgPath)
+            canvas.strokePath()
+        }
+        return Image(uiImage: picture).renderingMode(.template)
+    }
 }
 
 /// Says nothing by itself: what it stands for is always beside it, or said by what holds it.

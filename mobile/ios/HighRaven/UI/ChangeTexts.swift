@@ -20,12 +20,17 @@ extension SessionChange {
         case .setCategory: "Setting the category…"
         case .setAside(.some): "Setting aside…"
         case .setAside(nil): "Taking back…"
+        case .setLevel(_, nil): "Setting the level…"
+        case .setLevel(_, .some): "Changing the note…"
+        case .setSwitch(_, true): "Marking the session…"
+        case .setSwitch(_, false): "Removing the mark…"
         }
     }
 }
 
 extension ChangeResult {
-    func text(_ categories: Categories) -> String {
+    /// With the categories, the levels and the switches of the board that shows.
+    func text(_ data: BoardData) -> String {
         let title = shortened(asked.title).nonEmpty ?? "(no title)"
         switch (answer, asked.change) {
         case (.noAnswer, _): return "\(asked.collectorName) did not answer, so the change may not have been made."
@@ -38,7 +43,12 @@ extension ChangeResult {
         case (.done, .setAside(let wait)): return "\(wait == nil ? "Taken back" : "Set aside"): \(title)"
         case (.done, .setCategory(nil)): return "The project’s category: \(title)"
         case (.done, .setCategory(0)): return "No category: \(title)"
-        case (.done, .setCategory(let id?)): return "Category \(categories.name(of: id)): \(title)"
+        case (.done, .setCategory(let id?)): return "Category \(data.categories.name(of: id)): \(title)"
+        case (.done, .setLevel(let level, nil)): return "\(Texts.level(data.attention, level)): \(title)"
+        case (.done, .setLevel(_, "")): return "Note removed: \(title)"
+        case (.done, .setLevel): return "Note saved: \(title)"
+        case (.done, .setSwitch(let id, let isOn)):
+            return "\(isOn ? "Marked" : "No longer marked") as \(Texts.switchName(data.attention, id)): \(title)"
         }
     }
 

@@ -16,6 +16,8 @@ extension FilterField {
         switch self {
         case .state: "Agent state"
         case .status: "Work status"
+        case .attention: "Attention"
+        case .switches: "Marked as"
         case .category: "Category"
         case .project: "Project"
         case .machine: "Machine"
@@ -25,12 +27,14 @@ extension FilterField {
     }
 
     /// One that only a newer version knows, or that nothing has any more, is written as it is.
-    func text(of value: String) -> String {
+    func text(of value: String, _ attention: AttentionChoices) -> String {
         let text =
             switch self {
             case .state: SessionState(rawValue: value).map(Texts.state) ?? value
             case .status: StatusKind(rawValue: value).map(Texts.status) ?? value
             case .agent: Texts.agent(value)
+            case .attention: Texts.level(attention, value)
+            case .switches: Texts.switchName(attention, value)
             default: value
             }
         if !text.isEmpty { return text }
@@ -67,6 +71,7 @@ extension GroupLevel {
         case .account: "Account"
         case .status: "Work status"
         case .state: "Agent state"
+        case .attention: "Attention"
         case .agent: "Agent"
         }
     }

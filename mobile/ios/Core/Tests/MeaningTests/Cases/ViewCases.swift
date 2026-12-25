@@ -5,9 +5,12 @@ import Testing
 
 @Suite struct ViewCases: CasesSuite {
     static let file = "view.json"
+    static let attentionFile: String? = "attention/view.json"
 
     static func cases() throws -> [SharedCase] {
-        try SharedCases.of(file, keys: ["now", "sessions", "settings"], optional: ["categories"])
+        try files.flatMap {
+            try SharedCases.of($0, keys: ["now", "sessions", "settings"], optional: ["categories", "attention"])
+        }
     }
 
     private func given(_ one: SharedCase) -> [Session] { one.input.objects("sessions").map(Session.init(json:)) }
@@ -15,8 +18,8 @@ import Testing
     private func shown(_ one: SharedCase, _ sessions: [Session], _ settings: SessionListSettings) throws -> SessionList
     {
         SessionList(
-            sessions, categories: Categories(json: one.input), settings: settings,
-            now: try #require(one.input.time("now")))
+            sessions, categories: Categories(json: one.input),
+            attention: AttentionChoices(json: one.input.object("attention")), settings: settings, now: try #require(one.input.time("now")))
     }
 
     @Test(arguments: try cases())

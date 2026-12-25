@@ -32,6 +32,45 @@ import Testing
         #expect(!offer.hasPills(Session(id: "claude:9")), "it has no project, machine or account")
     }
 
+    /// Of names that no app knows.
+    private let levels = AttentionChoices(
+        levels: [
+            AttentionChoice(id: "loud", name: "Loud"), AttentionChoice(id: "usual", name: "Usual", isDefault: true),
+            AttentionChoice(id: "asleep", name: "Asleep"),
+        ], switches: [AttentionChoice(id: "starred", name: "Starred"), AttentionChoice(id: "ours", name: "Ours")])
+
+    @Test func offersTheLevelsInTheirOrderWithATickAtTheOneThatIsSo() {
+        #expect(MenuOffer(SampleBoard.connected).levels(of: session).isEmpty, "a collector that is too old for them")
+        #expect(MenuOffer(SampleBoard.connected).switches(of: session).isEmpty)
+        let offer = MenuOffer(changed(SampleBoard.connected) { $0.data.attention = levels })
+        let usual = offer.levels(of: session)
+        #expect(usual.map(\.choice.name) == ["Loud", "Usual", "Asleep"])
+        #expect(usual.map(\.isChosen) == [false, true, false], "a session that I said nothing of")
+        #expect(usual.map(\.change) == [.setLevel("loud"), nil, .setLevel("asleep")])
+        let asleep = changed(session) { $0.attention = SessionAttention(level: "asleep") }
+        #expect(offer.levels(of: asleep).map(\.change) == [.setLevel("loud"), .setLevel("usual"), nil])
+        // Of a newer collector, or one that is gone: it can still get any of these.
+        let unknown = changed(session) { $0.attention = SessionAttention(level: "later_on") }
+        #expect(offer.levels(of: unknown).allSatisfy { !$0.isChosen && $0.change != nil })
+    }
+
+    @Test func offersEachSwitchForItself() {
+        let offer = MenuOffer(changed(SampleBoard.connected) { $0.data.attention = levels })
+        let mine = changed(session) { $0.switches = ["ours", "later_on"] }
+        #expect(offer.switches(of: mine).map(\.isChosen) == [false, true])
+        #expect(offer.switches(of: mine).map(\.change) == [.setSwitch("starred", true), .setSwitch("ours", false)])
+    }
+
+    @Test func aNoteGoesToTheLevelThatTheSessionHasByNow() {
+        #expect(session.noteChange(typed: "The vendor") == nil, "the default level has none")
+        let held = changed(session) { $0.attention = SessionAttention(level: "asleep", note: "The vendor") }
+        #expect(held.noteChange(typed: " The  vendor\n") == nil, "it is the same")
+        #expect(held.noteChange(typed: "The bank ") == .setLevel("asleep", note: "The bank"))
+        #expect(held.noteChange(typed: " ") == .setLevel("asleep", note: ""))
+        let long = String(repeating: "x", count: 201)
+        #expect(held.noteChange(typed: long) == .setLevel("asleep", note: String(long.dropLast())))
+    }
+
     @Test func aPageFollowsItsSession() throws {
         menu.open(.categories, for: session)
         let page = try #require(menu.page)

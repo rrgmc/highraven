@@ -74,14 +74,20 @@ import Testing
         #expect(FilterField.state.title == "Agent state" && FilterField.status.title == "Work status")
         #expect(GroupLevel.state.title == "Agent state" && GroupLevel.status.title == "Work status")
         #expect(SessionOrder.status.title == "Work status")
-        #expect(FilterField.state.text(of: "needs_input") == "Needs input")
-        #expect(FilterField.state.text(of: "dreaming") == "dreaming")
-        #expect(FilterField.status.text(of: "pr_blocked") == "PR blocked")
-        #expect(FilterField.agent.text(of: "claude") == "Claude Code")
-        #expect(FilterField.project.text(of: "example/shop") == "example/shop")
+        #expect(FilterField.state.text(of: "needs_input", AttentionChoices()) == "Needs input")
+        #expect(FilterField.state.text(of: "dreaming", AttentionChoices()) == "dreaming")
+        #expect(FilterField.status.text(of: "pr_blocked", AttentionChoices()) == "PR blocked")
+        #expect(FilterField.agent.text(of: "claude", AttentionChoices()) == "Claude Code")
+        #expect(FilterField.project.text(of: "example/shop", AttentionChoices()) == "example/shop")
         #expect(
-            [FilterField.category, .project, .machine, .account, .agent].map { $0.text(of: "") }
+            [FilterField.category, .project, .machine, .account, .agent].map { $0.text(of: "", AttentionChoices()) }
                 == ["Uncategorized", "No project", "No machine", "No account", "No agent"])
+        #expect(FilterField.attention.title == "Attention" && FilterField.switches.title == "Marked as")
+        #expect(GroupLevel.attention.title == "Attention")
+        let attention = SampleBoard.busy.data.attention
+        #expect(attention.levels.map { FilterField.attention.text(of: $0.id, attention) } == attention.levels.map(\.name))
+        #expect(FilterField.attention.text(of: "later_on", attention) == "Later on")
+        #expect(FilterField.switches.text(of: attention.switches[0].id, attention) == attention.switches[0].name)
         #expect(GroupLevel.text(nil, at: 0) == "No groups" && GroupLevel.text(nil, at: 1) == "No subgroups")
         #expect(GroupLevel.text(.machine, at: 0) == "Machine" && GroupLevel.text(.machine, at: 2) == "then Machine")
         #expect(SessionOrder.title.direction(reversed: true) == "Z to A")

@@ -90,6 +90,8 @@ extension Tone {
     /// Of its status, or of its state where the status has several.
     init(_ session: Session) {
         switch session.status.kind {
+        // What does not count is not to stand out.
+        case .needsYou where session.isLeftOut: self = .neutral
         case .needsYou, .working: self.init(session.state)
         default: self.init(session.status.kind)
         }

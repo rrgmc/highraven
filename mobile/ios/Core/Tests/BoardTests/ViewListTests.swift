@@ -82,6 +82,21 @@ import Testing
         #expect(loaded().views.views.first?.name == "Now")
     }
 
+    /// Another device can have written them, or an older version that did not know them has kept them.
+    @Test func keepsTheLevelsAndSwitchesOfAFilter() throws {
+        try write(
+            """
+            {"version": 1, "views": [{"id": "now", "name": "Mine", "type": "sessions", "settings":
+              {"filter": {"attention": {"exclude": ["asleep"]}, "switches": {"include": ["starred"]}},
+               "group": ["attention"]}}]}
+            """)
+        #expect(try settings(loaded()).group == [.attention])
+        #expect(try fold(loaded(), "attention=asleep"))
+        let again = try settings(loaded())
+        #expect(again.filter.attention.exclude == ["asleep"] && again.filter.switches.include == ["starred"])
+        #expect(again.group == [.attention] && again.collapsed == ["attention=asleep"])
+    }
+
     @Test func keepsWhatOnlyANewerVersionKnows() throws {
         try write(
             """

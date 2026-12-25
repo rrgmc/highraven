@@ -115,13 +115,14 @@ struct SessionRow: View {
     var body: some View {
         let _ = drawn("row")
         let look = list.look
-        let isFaded = session.isStale || session.state == .ended
+        let isFaded = session.isStale || session.state == .ended || session.attention?.isDimmed == true
         RowLines {
             Flow {
                 StatusBadge(session: session, look: look)
                 if let after = session.statusAfterWork { AfterWorkBadge(status: after, look: look) }
                 AttentionBadges(session: session)
                 CountBadge(session: session, progress: look.progress, moment: moment)
+                AttentionIcons(session: session, moment: moment)
             }
             .layoutValue(key: RowLines.Part.self, value: .badges)
 
@@ -155,10 +156,14 @@ struct SessionRow: View {
 
     /// A colour at the row's beginning, for what the badges say too.
     private var edge: Color? {
-        if session.state == .error && !session.isSetAside || session.status.kind == .pullBlocked { return Tone.bad.mark }
+        if session.state == .error && !session.isLeftOut || isBlocked && !session.isApart { return Tone.bad.mark }
+        return session.state == .needsInput && !session.isLeftOut ? Tone.attention.mark : nil
+    }
+
+    private var isBlocked: Bool {
+        if session.status.kind == .pullBlocked { return true }
         // Not while a failed check waits beside the work: the session may fix it.
-        if session.forge.hasFailingChecks && session.statusAfterWork?.kind != .pullBlocked { return Tone.bad.mark }
-        return session.state == .needsInput && !session.isSetAside ? Tone.attention.mark : nil
+        return session.forge.hasFailingChecks && session.statusAfterWork?.kind != .pullBlocked
     }
 }
 
@@ -190,7 +195,8 @@ private struct IconLine<Content: View>: View {
 }
 
 /// Why it failed or the question, else how far it is and what it works on, else the summary. What it
-/// reported leaves the summary there, below it. No look hides the first two.
+/// reported leaves the summary there, below it. No look hides the first two. My note has the place of the
+/// summary, and stays below all the others, as it says why the session has its level.
 private struct Doing: View {
     let session: Session
     let look: SessionLook
@@ -198,11 +204,11 @@ private struct Doing: View {
 
     var body: some View {
         if let failure = session.failureText(moment) {
-            let colour = session.isSetAside ? Color.secondary : Tone.bad.mark
+            let colour = session.isLeftOut ? Color.secondary : Tone.bad.mark
             line(.failure, failure, tint: colour, ink: colour)
         } else if let question {
-            // A question that can wait, or that is set aside, does not stand out.
-            let waits = session.state == .needsInput && !session.isSetAside
+            // A question that can wait, or that does not count, does not stand out.
+            let waits = session.state == .needsInput && !session.isLeftOut
             // Most of the others can be read whole without opening the session.
             line(
                 .question, question, tint: waits ? Tone.attention.mark : .secondary,
@@ -210,11 +216,18 @@ private struct Doing: View {
         } else {
             let progress = look.progress == .bar ? session.shownProgress(now: moment.now) : nil
             if let progress { ProgressLine(progress: progress, moment: moment) }
-            if look.summary, !session.summary.isEmpty, progress?.isReport != false {
+            if look.summary, note == nil, !session.summary.isEmpty, progress?.isReport != false {
                 line(.summary, session.summary, tint: .secondary, ink: Color.secondary)
             }
         }
+        if look.summary, let note {
+            // The icon of the level says it to VoiceOver, also where no summaries show.
+            line(.note, joined(note, moment.age(session.attention?.since)), tint: .secondary, ink: Color.secondary)
+                .accessibilityHidden(true)
+        }
     }
+
+    private var note: String? { session.attention?.note.nonEmpty }
 
     private func line(
         _ icon: OwnIcon, _ text: String, tint: Color, ink: Color, lines: Int = 2

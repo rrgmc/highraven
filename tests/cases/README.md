@@ -44,7 +44,7 @@ Sessions, settings, states and the other words are those of the [protocol](../..
 | `pills.json` | `sessions`, in any order; `settings` of the view; `choices` of its layout; `now` | the pills of each session that has a row | `tst_lookcases` |
 | `branches.json` | `session`; `choices` of the layout, with `at_most` branches; `now` | the `lines` of its branches, how many `more` there are, and how many of those have `problems` | `tst_branchcases` |
 
-The files of the folder `attention` are about [what I say of a session by hand](../../docs/protocol.md#attention). The phone apps do not have that yet: their tests skip the folder until steps 7 and 8 of [M25](../../docs/milestones.md#m25-attention-and-ongoing-sessions), which take the line that skips it away.
+The files of the folder `attention` are about [what I say of a session by hand](../../docs/protocol.md#attention). The tests of both phone apps read them too, with the file of the same name beside the folder.
 
 | File | `input` | `expected` | C++ test |
 |---|---|---|---|

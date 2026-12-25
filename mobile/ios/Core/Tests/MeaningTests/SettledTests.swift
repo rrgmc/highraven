@@ -54,8 +54,27 @@ import Testing
         for kind in ["pr_blocked", "ready_to_merge", "pr_merged"] { #expect(!isSettled(kind, asks)) }
     }
 
-    @Test(arguments: ["pr_merged", "all_merged", "from_the_future"])
-    func whatOnlyHappenedStays(_ kind: String) { #expect(!isSettled(kind, session(.ended, .ended))) }
+    /// Whatever the level is called, by what the collector says that counts.
+    @Test func aLevelThatLeavesItOutSettlesTheWait() {
+        for (state, kind) in [(SessionState.needsInput, "needs_input"), (.error, "error"), (.working, "stuck")] {
+            func one(counts: Bool) -> Session {
+                changed(session(state, .needsYou)) {
+                    $0.isStuck = kind == "stuck"
+                    $0.attention = SessionAttention(level: "later_on", counts: counts)
+                }
+            }
+            #expect(isSettled(kind, one(counts: false)) && !isSettled(kind, one(counts: true)), "\(kind)")
+            for other in ["pr_blocked", "ready_to_merge", "turn_finished"] {
+                #expect(!isSettled(other, one(counts: false)), "\(other)")
+            }
+        }
+    }
+
+    @Test(arguments: ["pr_merged", "all_merged", "turn_finished", "from_the_future"])
+    func whatOnlyHappenedStays(_ kind: String) {
+        #expect(!isSettled(kind, session(.ended, .ended)))
+        #expect(!isSettled(kind, session(.working, .working)))
+    }
 
     @Test func everyKindHasAHeading() {
         for kind in NoticeText.kinds { #expect(!NoticeText.heading(kind: kind).isEmpty) }

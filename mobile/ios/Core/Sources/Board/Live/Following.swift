@@ -38,6 +38,7 @@ final class Following {
         var accounts: [Account]?
         var forgeTroubles: [ForgeTrouble]?
         var looks: Answer
+        var attention: Answer
     }
 
     /// Of the connection that there is.
@@ -260,6 +261,7 @@ final class Following {
         async let accounts = get("accounts", [:])
         async let troubles = get("forges", [:])
         async let looks = get("looks", [:])
+        async let attention = get("attention", [:])
         let list = await get("sessions", hasArchived ? ["archived": "1"] : [:])
         guard let sessions = list.json else { return .failure(NotLoaded(why: list)) }
         let mine = await categories
@@ -268,7 +270,8 @@ final class Following {
             Loaded(
                 sessions: Session.list(from: sessions), categories: Categories(json: known),
                 accounts: await accounts.json.map(Account.list(from:)),
-                forgeTroubles: await troubles.json.map(ForgeTrouble.list(from:)), looks: await looks))
+                forgeTroubles: await troubles.json.map(ForgeTrouble.list(from:)), looks: await looks,
+                attention: await attention))
     }
 
     private func show(_ loaded: Loaded) async {
@@ -285,6 +288,11 @@ final class Following {
         switch loaded.looks {
         case .ok(let json): next.data.looks = PillLooks(json: json)
         case .refused(status: 404, _): next.data.looks = nil
+        default: break
+        }
+        switch loaded.attention {
+        case .ok(let json): next.data.attention = AttentionChoices(json: json)
+        case .refused(status: 404, _): next.data.attention = AttentionChoices()
         default: break
         }
         putSessions(into: &next.data)
