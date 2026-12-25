@@ -42,6 +42,8 @@ QString tagFolder(const TagPush &push)
 }
 
 constexpr qint64 kForgetQueueMs = std::chrono::milliseconds(24h).count();
+// How long before a turn's own first event the agent can say that it works.
+constexpr auto kTurnBegins = 2s;
 // A tool's end that began after the turn's end, and still goes before it.
 constexpr auto kOverlap = 2s;
 
@@ -183,11 +185,89 @@ void SessionQueues::take(const HandOver &handOver)
             transcript->clear();
     }
     const QString key = read->event.sessionKey();
+    if (read->isApprovalState) {
+        if (!isNews(key, *read)) {
+            m_handled(handOver.id);
+            return;
+        }
+    } else {
+        follow(m_queues[key].approvals, *read);
+    }
     // One that is lost costs a guess, and to write each to the spool while it waits costs more.
     if (read->event.type == EventType::ToolStart)
         m_handled(handOver.id);
     m_queues[key].waiting.append({handOver.id, std::move(*read), m_clock.elapsed()});
     advance(key);
+}
+
+// What an event of the session itself says of its approvals.
+void SessionQueues::follow(Approvals &approvals, const AgentEvent &read)
+{
+    const Event &event = read.event;
+    if (!event.subagentId.isEmpty())
+        return;
+    switch (event.type) {
+    case EventType::ToolStart:
+        approvals.tool = event.tool;
+        approvals.step = read.callStep;
+        approvals.asks = false;
+        return; // of a call beside the one that waits, perhaps
+    case EventType::InputRequired:
+        approvals.asks = true;
+        break;
+    case EventType::TurnStart:
+        approvals.turn = event.time;
+        [[fallthrough]];
+    case EventType::SessionStart:
+    case EventType::ToolEnd:
+    case EventType::TurnEnd:
+    case EventType::TurnError:
+        approvals.asks = false;
+        break;
+    default:
+        return;
+    }
+    approvals.isOpen = false;
+    approvals.moved = event.time;
+}
+
+// Whether this says something new of an approval. Then it becomes an event like the others.
+bool SessionQueues::isNews(const QString &key, AgentEvent &read)
+{
+    Event &event = read.event;
+    const CachedSession *session = m_cache.find(key);
+    const auto queue = m_queues.find(key);
+    // Without a hook of the session nothing is known of it, and this alone does not make one.
+    if (queue == m_queues.end() && !session)
+        return false;
+    Approvals &approvals = queue == m_queues.end() ? m_queues[key].approvals : queue->approvals;
+    if (event.time < approvals.heard)
+        return false; // they overlap
+    approvals.heard = event.time;
+    const bool opens = event.type == EventType::InputRequired;
+    if (approvals.asks || opens == approvals.isOpen || event.time < approvals.moved)
+        return false;
+    approvals.isOpen = opens;
+    if (!opens && !(session && session->openTurn))
+        return false; // the turn is over, so nothing works again
+    if (opens)
+        event.needs->tool = approvals.tool;
+    // A declined approval can end the turn without a word: BrokenTurns still has to know the step.
+    read.callStep = approvals.step;
+    if (session) {
+        event.cwd = session->folder;
+        read.configFolder = session->configFolder;
+    }
+    return true;
+}
+
+// Whether the agent itself says when an approval is open in the turn that runs, so that silence
+// means nothing. Another program can go on with a session, so it has to have said so in this turn.
+bool SessionQueues::saysApprovals(const QString &key) const
+{
+    const auto queue = m_queues.constFind(key);
+    return queue != m_queues.constEnd() && isSet(queue->approvals.heard) &&
+           queue->approvals.heard + kTurnBegins >= queue->approvals.turn;
 }
 
 void SessionQueues::endSession(const QString &key, const ProcessIdentity &process,
@@ -519,7 +599,10 @@ void SessionQueues::record(const WorkPointer &work, const std::optional<Found> &
         !read.transcript.isEmpty() &&
         std::any_of(session->approvals.begin(), session->approvals.end(),
                     [](const CachedSession::Approval &one) { return one.subagentId.isEmpty(); });
-    const bool isOut = work->looksOn || goesOut(read, *session, true);
+    // A tool's start is only there to guess from the silence after it.
+    const bool isNoGuess = event.type == EventType::ToolStart && event.subagentId.isEmpty() &&
+                           saysApprovals(work->key);
+    const bool isOut = !isNoGuess && (work->looksOn || goesOut(read, *session, true));
     m_cache.save(work->key);
 
     if (!isOut) {

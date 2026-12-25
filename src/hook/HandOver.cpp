@@ -123,6 +123,19 @@ std::string handOverBody(const HookOptions &options, const std::string &id, std:
     return body + '}';
 }
 
+std::string statusLineInput(std::string_view input)
+{
+    const std::string_view session = jsonField(input, "conversation_id").value_or("");
+    if (session.size() < 3 || session.front() != '"')
+        return {};
+    // Left out when there is none.
+    const bool waits = jsonField(input, "tool_confirmation_pending") == "true";
+    std::string text = R"({"hookEventName":"StatusLine","conversationId":)";
+    text += session;
+    text += R"(,"toolConfirmationPending":)";
+    return text + (waits ? "true}" : "false}");
+}
+
 HandOverResult handOver(const HookEndpoint &endpoint, std::string_view body, std::int64_t deadline,
                         int *status)
 {

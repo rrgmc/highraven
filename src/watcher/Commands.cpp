@@ -360,7 +360,9 @@ int status(Command &command)
         const AgentHooks hooks = hooksIn(command.paths(), place);
         QString error;
         QString state;
-        const AgentHooks::State found = hooks.state(&error);
+        AgentHooks::State found = hooks.state(&error);
+        if (found == AgentHooks::State::Installed && isBesideOutdated(command.paths(), place))
+            found = AgentHooks::State::Outdated;
         switch (found) {
         case AgentHooks::State::Absent:
             state = u"not installed"_s;
@@ -438,13 +440,13 @@ int changeHooks(Command &command, bool install)
     const bool keepTasks = install && command.isSet(u"task-list"_s);
     if (keepTasks && !agent.hasTaskSetting())
         return command.wrong(u"%1 has no setting for its list of tasks"_s.arg(agent.title()));
-    const AgentHooks::Result result = install ? installAgentHooks(command.paths(), place)
-                                              : hooksIn(command.paths(), place).uninstall();
+    const HooksChange result = install ? installAgentHooks(command.paths(), place)
+                                       : uninstallAgentHooks(command.paths(), place);
     if (!result.error.isEmpty())
         return command.failed(result.error);
     const QString settings = native(place.path + u'/' + agent.hooks().file);
-    if (!result.backup.isEmpty())
-        printLine(u"the file as it was: %1"_s.arg(native(result.backup)));
+    for (const QString &backup : result.backups)
+        printLine(u"the file as it was: %1"_s.arg(native(backup)));
     if (result.changed)
         printLine(install ? u"hooks installed in %1"_s.arg(settings)
                           : u"hooks removed from %1"_s.arg(settings));

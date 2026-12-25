@@ -38,6 +38,9 @@ highraven_add_test(tst_antigravityhooks
     SOURCES tst_antigravityhooks.cpp
     LIBRARIES highraven_watcher_core)
 add_dependencies(tst_antigravityhooks fake_codex)
+highraven_add_test(tst_antigravitystatusline
+    SOURCES tst_antigravitystatusline.cpp
+    LIBRARIES highraven_watcher_core)
 highraven_add_test(tst_collectorsender
     SOURCES tst_collectorsender.cpp FakeCollector.h
     LIBRARIES highraven_watcher_core highraven_secure_test_support)

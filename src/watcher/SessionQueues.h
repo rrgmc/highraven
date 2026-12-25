@@ -116,11 +116,22 @@ private:
         Time time{};
         std::optional<ProcessIdentity> gone; // ended by endSession()
     };
+    // What an agent said of approvals beside its events (AgentEvent::isApprovalState).
+    struct Approvals {
+        Time heard{}; // when it last said so
+        Time turn{};  // the start of the last turn
+        Time moved{}; // the last event that ends a wait
+        bool isOpen = false;
+        bool asks = false; // a question is open, which can look like an approval
+        QString tool;      // the last one that began, and its step
+        qint64 step = -1;
+    };
     struct Queue {
         QList<Waiting> waiting;
         bool busy = false;
         std::shared_ptr<QTimer> hold; // shared only because a QHash copies
         Time lastTool{};              // of the session's own
+        Approvals approvals;
         qint64 lastUsed = 0;
     };
     struct Work;
@@ -130,6 +141,9 @@ private:
     void advance(const QString &key);
     bool isHeld(const Queue &queue, qint64 *remaining) const;
     static bool isSuperfluous(const Queue &queue);
+    static void follow(Approvals &approvals, const AgentEvent &read);
+    bool isNews(const QString &key, AgentEvent &read);
+    bool saysApprovals(const QString &key) const;
     void takeToolsFirst(Queue &queue);
 
     // The steps of one event, each of which calls the next.
