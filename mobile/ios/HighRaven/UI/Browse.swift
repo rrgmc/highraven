@@ -29,13 +29,16 @@ struct Browse: View {
                             "No session is selected", systemImage: "sidebar.squares.leading",
                             description: Text("Choose one in the list to see its details here."))
                     } else {
-                        SessionPage(parts: parts, actions: actions, hasBanner: false)
+                        SessionPage(parts: parts, actions: actions, hasBanner: false, hasMenu: false)
                             .navigationTitle("Session")
                             .navigationBarTitleDisplayMode(.inline)
                     }
                 }
-                // At the end of the window, where the board has the same two.
-                .toolbar { WindowButtons(parts: parts, actions: actions) }
+                .toolbar {
+                    if let open = parts.desk.open { SessionMenuItem(open: open, parts: parts) }
+                    // At the end of the window, where the board has the same two.
+                    WindowButtons(parts: parts, actions: actions)
+                }
             }
         }
         .navigationSplitViewStyle(.balanced)

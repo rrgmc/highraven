@@ -2,7 +2,20 @@ import Board
 import Meaning
 import SwiftUI
 
-/// The details of the session that is open: over the list, or beside it in browse when that is chosen.
+/// The menu of the open session, in the bar.
+struct SessionMenuItem: ToolbarContent {
+    let open: OpenSession
+    let parts: BoardParts
+
+    var body: some ToolbarContent {
+        // One that the collector does not know has nothing to change.
+        if let session = open.session, open.found != .unknown, open.found != .otherCollector {
+            ToolbarItem(placement: .primaryAction) { SessionMenuButton(session: session, parts: parts) }
+        }
+    }
+}
+
+/// The details of the session that is open: beside the list in browse, else over what shows.
 ///
 /// Its toolbar has the menu of the session (docs/mobile.md, "A session").
 struct SessionPage: View {
@@ -13,6 +26,8 @@ struct SessionPage: View {
     let actions: ShellActions
     /// Where no list with the same line is beside it.
     let hasBanner: Bool
+    /// In its bar. Browse has the menu there itself, before its own buttons.
+    var hasMenu = true
     /// The page still shows for a moment after it was closed.
     @State private var last = Held<OpenSession?>()
 
@@ -23,12 +38,7 @@ struct SessionPage: View {
             page(state, open)
                 // Another session begins at its top.
                 .id(open.target)
-                .toolbar {
-                    // One that the collector does not know has nothing to change.
-                    if let session = open.session, open.found != .unknown, open.found != .otherCollector {
-                        ToolbarItem(placement: .primaryAction) { SessionMenuButton(session: session, parts: parts) }
-                    }
-                }
+                .toolbar { if hasMenu { SessionMenuItem(open: open, parts: parts) } }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .safeAreaInset(edge: .top, spacing: 0) {
                     if hasBanner, let name = state.collector?.name {

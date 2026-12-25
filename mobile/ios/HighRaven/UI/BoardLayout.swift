@@ -70,6 +70,7 @@ private struct BoardBar: ViewModifier {
             .navigationBarTitleDisplayMode(.inline)
             // No list is right below it, which would show it when scrolled.
             .toolbarBackground(.visible, for: .navigationBar)
+            .overlay(alignment: .topTrailing) { BoardSettingsPlace(parts: parts) }
             .toolbar {
                 PauseButton(parts: parts, actions: actions)
                 if most > 0 {
@@ -81,7 +82,9 @@ private struct BoardBar: ViewModifier {
                             .disabled(first == most)
                     }
                 }
-                ToolbarItem(placement: .primaryAction) { BoardSettingsButton(parts: parts) }
+                ToolbarItem(placement: .primaryAction) {
+                    Button("Board settings", systemImage: "gearshape") { parts.look.showsBoardSettings = true }
+                }
                 WindowButtons(parts: parts, actions: actions)
             }
     }
@@ -106,17 +109,24 @@ struct BoardToggle: View {
     }
 }
 
-private struct BoardSettingsButton: View {
+/// Where the settings open: below their button. Not from the button itself, as the system ends the app when a
+/// page opens from one that is not in the bar, such as before the bar is there.
+private struct BoardSettingsPlace: View {
+    /// To about the middle of the button, over the two after it. It differs a little between the systems.
+    private static let end = 150.0
+
     let parts: BoardParts
 
     var body: some View {
         @Bindable var look = parts.look
-        Button("Board settings", systemImage: "gearshape") { look.showsBoardSettings = true }
-            .popover(isPresented: $look.showsBoardSettings) {
+        Color.clear.frame(width: 1, height: 1)
+            .popover(isPresented: $look.showsBoardSettings, arrowEdge: .top) {
                 BoardSettings(keepsScreenOn: parts.settings.board.keepsScreenOn) { isOn in
                     parts.changeBoard { $0.keepsScreenOn = isOn }
                 }
             }
+            .padding(.trailing, Self.end)
+            .accessibilityHidden(true)
     }
 }
 
