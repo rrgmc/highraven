@@ -4,6 +4,45 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.7.0] - 2026-12-25
+
+### Added
+
+- `$highraven-summary` and `$highraven-progress` work in Codex, for one report each time you type them. Codex takes them with a `$` in place of the `/`. To add them, open **Coding Agents** in the collector's settings, pick Codex, tick the box for the commands and press **Update Hooks**.
+- `/highraven-summary` and `/highraven-progress` work in Antigravity too, for one report each time you type them. To add them, open **Coding Agents** in the collector's settings, pick Antigravity, tick the box for the commands and press **Update Hooks**.
+- `/highraven-open`, typed in a session of Claude Code or Antigravity, opens the High Raven window with that session selected. In Codex it is `$highraven-open`. To add it, open **Coding Agents** in the collector's settings and press **Update Hooks**.
+- `highraven-collector open` does the same from a session's shell, or for any session with `--session <id>`.
+- **File > Settings…** has a **Window color**, for the title bar (macOS and Windows 11), the menu bar on Windows and Linux, the toolbar, the row of the dashboards' tabs and the gaps between the panels.
+- The built-in session layouts can be changed, on the desktop, Android and iOS. **Reset…** puts one back as it came.
+- A session layout can have its pills at the left, on the desktop. With the title on a line of its own, they start at one place in all rows.
+- **Accounts**, **Usage** and **Fold Branches** are also in the **View** menu.
+
+### Changed
+
+- In a session layout, the account's choice "When the sessions differ" is now "With more than one account". The pill shows whenever the collector knows several accounts, also while the sessions of the list all have the same one. This applies to the desktop, Android and iOS apps.
+- On macOS the blue number on the Dock icon, which is off at first, no longer counts a pull request that is a draft or has no checks, unless you choose so in **Settings > Dock Icon**. If you have turned the number on before, it keeps the filter that it has.
+- An Antigravity session has the title that Antigravity itself shows, once there is one, in place of the first line of your first prompt.
+- The timeline of a session has one row for each turn, in place of one for each change of state. It says how long the session worked and waited for you, and what happened: the summary, the question it asked, the steps it finished, its pull requests and tags. A click opens a turn and shows each change with its time. The phone apps have the same timeline, where a tap opens a turn.
+- Each day of the timeline has a strip that shows when the session worked, waited for you and was idle.
+- The layout **Full**, and every new one, shows a pill only when the sessions differ in it, on the desktop, Android and iOS. The layouts that you made keep their choices.
+- **Full** and **Compact** no longer show the working time in the lists of the desktop. It is in the details of a session, and a layout can show it again.
+- In the toolbar, **Fold Branches** and **Stay on Top** have a section of their own, before the quick filters.
+- The apps write US English: "Color", "Minimize" and "Maximize Panel" in place of "Colour", "Minimise" and "Maximise Panel", and dates such as "Sep 7" and "Monday, December 14" in place of "7 Sept" and "Monday 14 December".
+
+### Fixed
+
+- A failed CI run on GitHub no longer counts once a newer run of the same workflow replaced it on the same commit. Before, the chart of the checks stayed partly red, and the pull request showed as blocked, although the newer run had passed.
+- A session that you archive in Antigravity's app now shows as ended within some seconds, and is hidden after an hour, as with Claude. Before, it stayed in the lists as idle until you closed the app. A new prompt brings it back.
+- A prompt that you type while an Antigravity session works, or while it waits for work in the background, now counts from when you send it. Before, it could show minutes late, once that work ended.
+- **Set Aside** and **Take Back** in the menu of a session now have a tooltip that says what they do, as their button in the details already had.
+- A tag that a session pushes in another repository no longer shows on the session's own repository when the command names the folder with a variable, as in `cd $R`.
+- A color chosen with a screen reader, for a category, a dashboard or a panel, is now taken.
+
+### Security
+
+- A key, token or password in the first line of a prompt no longer leaves the computer in the session's title. The same goes for a title that you chose, the questions a session asks, the answers it offers and the steps of its task list. Before, only summaries and progress were cleaned. This finds the common kinds, not every secret, and does not change what a collector already has.
+- More kinds of secrets are found: those of Stripe, Hugging Face, SendGrid and Google clients, and the value after names such as `PASSWORD=`, `API_KEY=` and `Bearer`.
+
 ## [1.6.0] - 2026-12-25
 
 ### Added

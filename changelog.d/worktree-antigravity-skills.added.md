@@ -1,1 +1,0 @@
-- `/highraven-summary` and `/highraven-progress` work in Antigravity too, for one report each time you type them. To add them, open **Coding Agents** in the collector's settings, pick Antigravity, tick the box for the commands and press **Update Hooks**.
