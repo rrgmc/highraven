@@ -324,7 +324,7 @@ The watcher can also write [how far a session is](protocol.md#progress), so that
 
 - Two skills have the session's own agent reply with a report and nothing else: `/highraven-summary` with its status, and `/highraven-progress` with [how far it is](protocol.md#progress). It knows the whole conversation, and it costs no extra call. A prompt that starts with the skill's name, or Claude's own call of the skill, marks the session, and on the turn's `Stop` the reply goes out as that report.
 - **In Antigravity they send one report,** when I type the command. [No hook says](antigravity.md#skills) that the agent took a skill by itself, and an interval would need another way to know its runs. So the text of its skills has neither, and says so when I ask for an interval.
-- **In Codex they send one report** too, and are typed with a `$`: [`$highraven-summary`](codex.md#skills). As a link to the skill's file, which its desktop app writes, it counts as well. Three things differ:
+- **In Codex they send one report** too, and are typed with a `$`: [`$highraven-summary`](codex.md#skills). As a link to the skill's file, a form that its desktop app knows, it counts as well. Three things differ:
   - Typed into a turn that runs, it becomes a part of that turn, whose reply is that of the work. So it sends no report, and the turn counts as before.
   - While Codex works towards a goal, its turns begin without a prompt. One that follows a report is work again, which its `turn_id` tells.
   - The same prompt and end can come twice for one turn. They send one report.

@@ -91,7 +91,7 @@ Tried on 2026-12-25 with 0.179.0 on macOS. The hooks were seen with the stand-in
 - **It is typed as `$<name>`,** or picked from the list that `$` opens. The terminal refuses `/<name>` as an unknown command, and no hook says so.
 - **`UserPromptSubmit` has the text as typed,** and Codex gives the model the skill's text by itself, so no tool runs to read it. The reply was the report and nothing else.
 - `codex exec '/<name>'` goes to the model as any text. It then found the skill by its name and read the file with a command.
-- **Over the app server** a client can send the text `$<name>`, a link `[$<name>](<path>/SKILL.md)`, or the skill as an input of its own. With only the last one, `prompt` is empty, so we cannot know it.
+- **Over the app server** a client can send the text `$<name>`, a link `[$<name>](<path>/SKILL.md)`, or the skill as an input of its own. The desktop app's code reads such links in prompts. With only the last one, `prompt` is empty, so we cannot know it.
 - **Typed into a running turn,** it comes with that turn's `turn_id`, and Codex does not add the skill's text. In the terminal, Enter does that, and Tab has it wait for a turn of its own.
 - **An old prompt did not come again** after a resume, a fork, a compaction or a failed request.
 - **With a goal, turn follows turn with a `Stop` each and no `UserPromptSubmit`.** Each has a `turn_id` of its own.
