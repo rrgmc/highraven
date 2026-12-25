@@ -335,7 +335,7 @@ std::optional<AgentEvent> readClaudeEvent(const HandOver &handOver)
     }
     if (const QString title = input.value("session_title"_L1).toString();
         !title.trimmed().isEmpty()) {
-        event.title = title;
+        event.title = withoutSecrets(title); // its paths stay, as I chose it
         event.titleSource = TitleSource::Custom;
     }
 

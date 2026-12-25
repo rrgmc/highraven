@@ -60,7 +60,7 @@ ToolCall antigravityCall(const QJsonObject &toolCall, const QJsonValue &result)
 QString antigravityQuestion(const ToolCall &call)
 {
     const QJsonValue first = call.input.value("questions"_L1).toArray().at(0);
-    return cleanLine(withoutLocalPaths(first["question"_L1].toString()));
+    return lineToSend(first["question"_L1].toString());
 }
 
 QString antigravityReview(const ToolCall &call)

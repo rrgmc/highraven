@@ -1,0 +1,2 @@
+- A key, token or password in the first line of a prompt no longer leaves the computer in the session's title. The same goes for a title that you chose, the questions a session asks, the answers it offers and the steps of its task list. Before, only summaries and progress were cleaned. This finds the common kinds, not every secret, and does not change what a collector already has.
+- More kinds of secrets are found: those of Stripe, Hugging Face, SendGrid and Google clients, and the value after names such as `PASSWORD=`, `API_KEY=` and `Bearer`.
