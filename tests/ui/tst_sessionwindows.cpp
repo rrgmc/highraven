@@ -991,10 +991,16 @@ private slots:
         // It goes with the toolbar.
         window.findChild<QAction *>("showToolbar")->trigger();
         QVERIFY(!popup->isVisible());
+        // The menu still opens it then, at the top of the window, and the toolbar stays hidden.
+        action->trigger();
+        QVERIFY(popup->isVisible() && !bar->isVisible());
+        const QWidget *central = window.centralWidget();
+        QCOMPARE(popup->y(), central->mapToGlobal(QPoint(0, 0)).y());
+        popup->close();
         window.close();
     }
 
-    // What the toolbar opens comes first, then its switches.
+    // What the toolbar opens comes first, then its switches. The View menu has all of it.
     void toolbarSections()
     {
         const QTemporaryDir folder;
@@ -1014,6 +1020,21 @@ private slots:
         if (!desktop::canStayOnTop())
             expected.removeOne("stayOnTop");
         QCOMPARE(names, expected);
+
+        const QMenu *view = nullptr;
+        for (const QAction *menu : window.menuBar()->actions()) {
+            if (menu->text() == QLatin1String("&View"))
+                view = menu->menu();
+        }
+        QVERIFY(view);
+        for (const char *name : {"toolbarAccounts", "toolbarUsage", "toolbarFoldBranches"}) {
+            auto *action = window.findChild<QAction *>(name);
+            QVERIFY2(view->actions().contains(action), name);
+            QVERIFY(!action->isIconVisibleInMenu());
+        }
+        auto *accounts = window.findChild<QAction *>("toolbarAccounts");
+        QCOMPARE(accounts->text(), QStringLiteral("Accounts..."));
+        QCOMPARE(accounts->iconText(), QStringLiteral("Accounts")); // on the button
         window.close();
     }
 

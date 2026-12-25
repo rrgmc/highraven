@@ -472,6 +472,13 @@ void MainWindow::Private::buildMenus()
             pause->setText(CollectorCommands::pauseText(known->isPaused()));
         });
         view->addAction(pause);
+        if (appBar) {
+            view->addAction(appBar->foldAction());
+            view->addSeparator();
+            view->addAction(appBar->accountsAction());
+            if (QAction *usage = appBar->usageAction())
+                view->addAction(usage);
+        }
         QAction *looks =
             action(MainWindow::tr("Session Layouts..."), {}, [this] { q->showSessionLayouts(); });
         looks->setObjectName(QStringLiteral("sessionLayouts"));
