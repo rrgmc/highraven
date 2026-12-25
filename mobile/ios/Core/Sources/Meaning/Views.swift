@@ -61,7 +61,7 @@ public struct SessionListSettings: ViewSettings {
     /// The ID of its `SessionLayout`; empty to follow the default.
     public var layout = ""
     public var archived = false
-    /// Only the archived ones, and those in the other states that the filter asks for. Counts only with
+    /// Only the archived ones, and those with the work statuses that the filter asks for. Counts only with
     /// `archived`.
     public var onlyArchived = false
     /// The paths of groups; the newest last.

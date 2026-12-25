@@ -71,7 +71,7 @@ A **view** is a tab with one panel: a name, a [panel type](design.md#panel-types
 - **How the sessions look** in a view of the sessions is a [session layout](#session-layouts), which several views can share. The view chooses it under **View** in its form, or in the menu of its tab.
 - **The form has every setting of the desktop's,** in the same tabs, but "Ignore the dashboard's filter": there are no dashboards here, and no [quick filters](design.md#quick-filters) either.
 - **The names are the desktop's:** [**Agent state** and **Work status**](design.md#panel-settings), in the form, the groups and the order. The form's first tab is **Agent and work**.
-- **"Archived" is among the states** in the form of a sessions view, and left out at first. A tap shows archived sessions with the others, the next only them and those in the other states that are asked for, and the next leaves them out. The settings say it as the desktop's do (`archived`, `archived_only`). An app from before `archived_only` shows them with the others.
+- **"Hidden" is among the work statuses** in the form of a sessions view, and left out at first. It stands for the [archived sessions](design.md#hiding-a-session). A tap shows them with the others, the next only them and those with the other work statuses that are asked for, and the next leaves them out. The settings say it as the desktop's do (`archived`, `archived_only`). An app from before `archived_only` shows them with the others.
 - **In the form,** a value that was chosen and that nothing has now has a broken outline, and stays until it is let go of. The values are those from when the form opened, so that none moves under the finger.
 - **A group** is pinned to the top by a long press, which also folds or unfolds all groups.
 - **The archived sessions** are asked for only while a view that shows them is on the screen, and are never on disk. Until they are there, the view says so.
@@ -209,15 +209,15 @@ From the top: the state and its question in full, with the names of [its answers
   - **The session's ID finds the notification,** which has [a hash of it](claude-code.md#remote-control). When there is none, the link opens as before.
   - iOS lets no app see the notifications of another.
 
-The menu has **Archive**, **Set Aside** for a session that needs me, [**Attention** and the switches](#attention), **Category** and **Customize Pills**, the [changes a viewer may make](#what-a-viewer-may-do). A long press on a row has them too, and so has the list of actions of TalkBack and VoiceOver. As on the desktop, the row changes when the collector says so, not before.
+The menu has **Hide** ([the archive](design.md#hiding-a-session)), **Set Aside** for a session that needs me, [**Attention** and the switches](#attention), **Category** and **Customize Pills**, the [changes a viewer may make](#what-a-viewer-may-do). A long press on a row has them too, and so has the list of actions of TalkBack and VoiceOver. As on the desktop, the row changes when the collector says so, not before.
 
-- **On its way,** the row and the details say "Archiving…", and the session takes no second change until that one ends.
+- **On its way,** the row and the details say "Hiding…", and the session takes no second change until that one ends.
 - **Set Aside** takes the session [out of what needs me](design.md#setting-a-session-aside) until it asks something new. **Take Back** then takes its place. If the session waits for something else by now, nothing is changed and a message says so.
-- **An archive offers Undo** in the message after it, as it is quickly done by accident. Undo brings the session back on the collector where it was archived, never on another one that shows by then. Setting aside has it too, as the session may leave the view.
+- **Hiding offers Undo** in the message after it, as it is quickly done by accident. Undo brings the session back on the collector where it was archived, never on another one that shows by then. Setting aside has it too, as the session may leave the view.
 - **A failure is a short message,** and nothing is tried again or kept for later. Without an answer it says that the change *may* not have been made, since the request can have arrived.
 - **While the data is old** they are off, and the menu says why.
 - **The category is of this session alone,** and the choice says so. A project's default is only named, as what the session has without a category of its own: a viewer [may not change it](#what-a-viewer-may-do).
-- **The details of an archived session** have **Unarchive** at the top too. The desktop calls it "Bring Back".
+- **The details of a hidden session** have **Unhide** at the top too.
 
 #### Attention
 

@@ -11,6 +11,9 @@ import java.time.ZoneId
  */
 object Texts {
     const val UNCATEGORIZED = "Uncategorized"
+
+    /** The work status of an archived session. */
+    const val HIDDEN = "Hidden"
     private const val MAY_NEED_YOU = "May need you"
 
     fun state(state: SessionState): String = when (state) {

@@ -699,7 +699,9 @@ void SessionView::show(const SessionPointer &known)
     const QString title = session.title.isEmpty() ? tr("(no title)") : session.title;
     setTitle(title);
     m_title->setText(title);
-    m_archiveButton->setText(session.archived ? tr("Bring Back") : tr("Archive"));
+    m_archiveButton->setText(session.archived ? SessionCommands::unhideText()
+                                              : SessionCommands::hideText());
+    m_archiveButton->setToolTip(SessionCommands::hideToolTip(!session.archived));
     const bool isSetAside = session.isSetAside();
     m_asideButton->setVisible(isSetAside || SessionCommands::canSetAside(session));
     m_asideButton->setText(isSetAside ? SessionCommands::takeBackText()

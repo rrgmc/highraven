@@ -82,9 +82,9 @@ fun sessionListOf(
 
 private fun SessionListSettings.letsIn(session: Session, now: Instant): Boolean {
     val isOnly = archived && onlyArchived
-    if (!session.isArchived) return !(isOnly && filter.state.include.isEmpty()) && filter.matches(session, now)
-    // Asked for alone, "archived" is one of the states that the filter wants.
-    val ofArchived = if (isOnly) filter.copy(state = filter.state.copy(include = emptyList())) else filter
+    if (!session.isArchived) return !(isOnly && filter.status.include.isEmpty()) && filter.matches(session, now)
+    // Asked for alone, "Hidden" is one of the work statuses that the filter wants.
+    val ofArchived = if (isOnly) filter.copy(status = filter.status.copy(include = emptyList())) else filter
     return archived && ofArchived.matches(session, now)
 }
 
@@ -95,7 +95,7 @@ private fun orderOf(settings: SessionListSettings, now: Instant): Comparator<Ses
     val part: Comparator<Session> = compareBy { if (settings.needsInputFirst) needsInputRank(it) else 0 }
     val chosen: Comparator<Session> = when (settings.order) {
         // What is certain goes before a guess.
-        SessionOrder.Status -> compareBy({ it.status.kind }, { it.mayNeedInput })
+        SessionOrder.Status -> compareBy({ it.isArchived }, { it.status.kind }, { it.mayNeedInput })
         SessionOrder.Finish -> compareBy(nullsLast<Duration>()) { it.timeLeft(now) }
         SessionOrder.LastActivity -> compareByDescending { it.lastEventAt.orOldest() }
         SessionOrder.Start -> compareByDescending { it.startedAt.orOldest() }
@@ -122,12 +122,19 @@ private fun needsInputRank(session: Session): Int = when {
     else -> 3
 }
 
+/** The group of the archived sessions among those by status. The collector has no such status. */
+internal const val HIDDEN_STATUS = "hidden"
+
 internal fun valueOf(level: GroupLevel, session: Session): String = when (level) {
     GroupLevel.Category -> session.category.name
     GroupLevel.Project -> session.project
     GroupLevel.Machine -> session.machine
     GroupLevel.Account -> session.account
-    GroupLevel.Status -> if (session.isApart) "attention:" + session.attention?.level else session.status.kind.wire
+    GroupLevel.Status -> when {
+        session.isArchived -> HIDDEN_STATUS
+        session.isApart -> "attention:" + session.attention?.level
+        else -> session.status.kind.wire
+    }
     GroupLevel.State -> session.state.asSeen.wire
     GroupLevel.Attention -> session.attention?.level.orEmpty()
     GroupLevel.Agent -> session.agent
@@ -138,8 +145,11 @@ private fun labelOf(level: GroupLevel, value: String, session: Session, attentio
     GroupLevel.Project -> value.ifEmpty { "(no project)" }
     GroupLevel.Machine -> value.ifEmpty { "(no machine)" }
     GroupLevel.Account -> value.ifEmpty { "(no account)" }
-    GroupLevel.Status ->
-        if (session.isApart) Texts.level(attention, session.attention?.level.orEmpty()) else Texts.status(session.status.kind)
+    GroupLevel.Status -> when {
+        session.isArchived -> Texts.HIDDEN
+        session.isApart -> Texts.level(attention, session.attention?.level.orEmpty())
+        else -> Texts.status(session.status.kind)
+    }
     GroupLevel.State -> Texts.state(session.state)
     GroupLevel.Attention -> Texts.level(attention, value)
     GroupLevel.Agent -> Texts.agent(value)
@@ -181,6 +191,7 @@ private fun groupOrder(level: GroupLevel, categoryRanks: Map<Long, Int>, attenti
             if (id == 0L) Int.MAX_VALUE else categoryRanks[id] ?: (Int.MAX_VALUE - 1)
         }
         GroupLevel.Status -> compareBy(
+            { (_, members) -> members.first().isArchived }, // what I hid is last
             // What is out of my way has its place after what I set aside.
             { (_, members) -> members.first().let { if (it.isApart) StatusKind.SetAside else it.status.kind } },
             { (_, members) -> members.first().isApart },

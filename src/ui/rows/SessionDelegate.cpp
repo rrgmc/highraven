@@ -119,6 +119,8 @@ QColor SessionDelegate::tintOf(const SessionRow &row) const
     case GroupLevel::Category:
         return QColor(row.colour);
     case GroupLevel::Status:
+        if (row.value == kHiddenStatus)
+            return colourOf(SessionStatus::Kind::Ended);
         return colourOf(statusKindFromText(row.value).value_or(SessionStatus::Kind::Unknown));
     case GroupLevel::State:
         return colourOf(sessionStateFromText(row.value).value_or(SessionState::Unknown));

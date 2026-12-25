@@ -4,6 +4,8 @@ import Foundation
 /// the language of the system, so nothing here comes from a formatter that asks for it.
 public enum Texts {
     public static let uncategorized = "Uncategorized"
+    /// The work status of an archived session.
+    public static let hidden = "Hidden"
     private static let mayNeedYou = "May need you"
 
     public static func state(_ state: SessionState) -> String {
