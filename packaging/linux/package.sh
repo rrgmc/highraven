@@ -13,7 +13,7 @@ VERSION=$(sed -n 's/^CMAKE_PROJECT_VERSION:STATIC=//p' build/linux/CMakeCache.tx
 ROOT=$(mktemp -d)
 
 # The licenses of the libraries that came from this system, and of ICU, which came with Qt.
-add_licences() { # <folder>
+add_licenses() { # <folder>
     for library in "$1"/lib/*; do
         case $library in
         */libQt6* | */libicu*) ;;
@@ -51,7 +51,7 @@ make_archive() { # <component> <folder>, without the version: the hooks and the 
     echo "$VERSION" > "$new/VERSION"
     cp packaging/linux/install.sh packaging/linux/uninstall.sh "$ROOT/$2/"
     chmod 755 "$ROOT/$2"/*.sh
-    add_licences "$new"
+    add_licenses "$new"
     tar -C "$ROOT" --owner=0 --group=0 --numeric-owner --sort=name -cf - "$2" |
         gzip -9n > "/out/$2-$VERSION-linux-x86_64.tar.gz"
 }
