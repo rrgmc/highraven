@@ -353,7 +353,7 @@ The watcher can also write [how far a session is](protocol.md#progress), so that
 - `highraven-collector summary --text '…'` is for scripts and other agents. It finds the session in `CLAUDE_CODE_SESSION_ID`, Codex's `CODEX_SESSION_ID`, or Antigravity's `ANTIGRAVITY_CONVERSATION_ID`.
 - The command, and the one for a link, clear the mark, so a turn never sends two. The skill of older versions still runs the first one.
 - That turn is not cached and starts no automatic summary.
-- **A third skill opens the window:** `/highraven-open` has the agent run `highraven-collector open`, which has the UI on that computer [select the session](design.md#a-click-on-a-notification) as a clicked notification does, and starts the UI when none runs. The reply is only the line that the command printed. Its turn has [`for_report`](protocol.md#fields) too, but sends no report. The window is on the computer where the session runs, so for a session over SSH it is the other one.
+- **A third skill opens the window:** `/highraven-open` has the agent run `highraven-collector open`, which has the UI on that computer [select the session](design.md#a-click-on-a-notification) as a clicked notification does, and starts the UI when none runs. The reply is only the line that the command printed. Its turn has [`for_report`](protocol.md#fields-by-type) too, but sends no report. The window is on the computer where the session runs, so for a session over SSH it is the other one.
 
 ## Sending
 
