@@ -180,6 +180,13 @@ tasks:
     cmds:
       - cmake {{.CLI_ARGS}} {{if .JOBS}}-DJOBS={{.JOBS}}{{end}} -P scripts/clang-check.cmake
 
+  gcc-check:
+    desc: "On a Mac, find compile errors that else only CI's Linux and Windows jobs report, in what changed (all files: task gcc-check -- --all)"
+    platforms: [darwin]
+    deps: [build]
+    cmds:
+      - python3 scripts/gcc-check.py --jobs {{.HOST_JOBS}} {{.CLI_ARGS}}
+
   format:
     desc: Format the C++ code with clang-format (from the PATH, or CLANG_FORMAT)
     cmds:
