@@ -1,4 +1,4 @@
-// Which repository pages a session's menu offers, and that only known forms are opened.
+// Which links a session's menu offers, and that only known forms are opened.
 #include "protocol/Session.h"
 #include "ui/sessions/SessionCommands.h"
 
@@ -85,30 +85,40 @@ private slots:
         QVERIFY(urlsOf(session).isEmpty());
     }
 
-    void menuHasOneItemOrASubmenu()
+    void linksAreInOneSubmenu()
     {
+        const auto textsOf = [](const Session &session) {
+            QMenu menu;
+            SessionCommands::addLinks(&menu, session);
+            QStringList texts;
+            if (const auto *links = menu.findChild<QMenu *>(u"openLinks"_s)) {
+                for (const QAction *action : links->actions())
+                    texts << (action->isSeparator() ? u"-"_s : action->text());
+            }
+            // Nothing beside the submenu.
+            return menu.actions().size() == (texts.isEmpty() ? 0 : 1) ? texts
+                                                                      : QStringList{u"beside"_s};
+        };
+
         Session session;
+        QCOMPARE(textsOf(session), QStringList());
+
         session.repos = {repo(u"github.com/example/shop"_s)};
-        QMenu one;
-        SessionCommands::addRepositories(&one, session);
-        QCOMPARE(one.actions().size(), 1);
-        QCOMPARE(one.actions().first()->text(), u"Open example/shop in the Browser"_s);
+        QCOMPARE(textsOf(session), QStringList({u"example/shop"_s}));
 
-        session.repos << repo(u"gitlab.com/example/shop"_s) << repo(u"github.com/example/site"_s);
-        QMenu several;
-        SessionCommands::addRepositories(&several, session);
-        auto *choices = several.findChild<QMenu *>(u"openRepositories"_s);
-        QVERIFY(choices);
-        QStringList names;
-        for (const QAction *action : choices->actions())
-            names << action->text();
+        session.pulls = {
+            PullLink{
+                u"https://github.com/example/shop/pull/8"_s, u"github.com/example/shop"_s, 8, {}},
+            PullLink{u"javascript:alert(1)"_s, u"github.com/example/shop"_s, 9, {}},
+            PullLink{
+                u"https://github.com/example/shop/pull/7"_s, u"github.com/example/shop"_s, 7, {}}};
+        QCOMPARE(textsOf(session), QStringList({u"#8"_s, u"#7"_s, u"-"_s, u"example/shop"_s}));
+
         // The host only where the names alone are the same.
-        QCOMPARE(names, QStringList({u"github.com/example/shop"_s, u"gitlab.com/example/shop"_s,
-                                     u"example/site"_s}));
-
-        QMenu none;
-        SessionCommands::addRepositories(&none, Session());
-        QVERIFY(none.actions().isEmpty());
+        session.pulls.clear();
+        session.repos << repo(u"gitlab.com/example/shop"_s) << repo(u"github.com/example/site"_s);
+        QCOMPARE(textsOf(session), QStringList({u"github.com/example/shop"_s,
+                                                u"gitlab.com/example/shop"_s, u"example/site"_s}));
     }
 };
 

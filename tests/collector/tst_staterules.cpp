@@ -123,7 +123,8 @@ void StateRulesTest::leadsTo_data()
     row("a turn starts after an error", an(TurnStart), in(State::Error), State::Working);
     row("a tool ends", an(ToolEnd), in(State::NeedsInput), State::Working);
     row("a tool starts", an(ToolStart), in(State::NeedsInput), State::Working);
-    row("a subagent's tool starts", an(ToolStart, u"a1"_s), in(State::Ready, 1), State::Background);
+    row("a subagent's tool starts", an(ToolStart, u"a1"_s), in(State::Finished, 1),
+        State::Background);
     row("the context is compacted", an(ContextCompact), in(State::Working), nothing);
 
     row("a permission is needed", asking(InputRequired, {}), in(State::Working), State::NeedsInput);
@@ -153,25 +154,26 @@ void StateRulesTest::leadsTo_data()
     row("a reminder leaves a question open", an(TurnIdle), asked(), nothing);
     row("my answer", an(TurnStart), asked(), State::Working);
 
-    row("a turn ends", an(TurnEnd), in(State::Working), State::Ready);
+    row("a turn ends", an(TurnEnd), in(State::Working), State::Finished);
     row("a turn ends with subagents", an(TurnEnd), in(State::Working, 1), State::Background);
     row("a turn ends with a wait on ci", an(TurnEnd), in(State::Working, 0, true),
         State::Background);
-    row("a turn is cancelled", endedWith(u"cancelled"_s), in(State::Working), State::Ready);
+    row("a turn is cancelled", endedWith(u"cancelled"_s), in(State::Working), State::Finished);
     row("a turn ends in an error", endedWith(u"error"_s), in(State::Working, 1), State::Error);
     row("a turn fails", an(TurnError), in(State::Working), State::Error);
-    row("idle after a lost end", an(TurnIdle), in(State::Working), State::Ready);
-    row("idle with subagents", an(TurnIdle), in(State::Ready, 2), State::Background);
+    row("idle after a lost end", an(TurnIdle), in(State::Working), State::Finished);
+    row("a reminder after a failed turn", an(TurnIdle), in(State::Error), nothing);
+    row("idle with subagents", an(TurnIdle), in(State::Finished, 2), State::Background);
 
     row("a subagent starts in a turn", an(SubagentStart, u"a1"_s), in(State::Working, 1), nothing);
-    row("a subagent starts after it", an(SubagentStart, u"a1"_s), in(State::Ready, 1),
+    row("a subagent starts after it", an(SubagentStart, u"a1"_s), in(State::Finished, 1),
         State::Background);
-    row("the last subagent ends", an(SubagentEnd, u"a1"_s), in(State::Background), State::Ready);
+    row("the last subagent ends", an(SubagentEnd, u"a1"_s), in(State::Background), State::Finished);
     row("one of two subagents ends", an(SubagentEnd, u"a1"_s), in(State::Background, 1), nothing);
     row("the last one ends, ci goes on", an(SubagentEnd, u"a1"_s), in(State::Background, 0, true),
         nothing);
     row("a subagent ends in a turn", an(SubagentEnd, u"a1"_s), in(State::Working), nothing);
-    row("a subagent's tool after the turn", an(ToolEnd, u"a1"_s), in(State::Ready, 1),
+    row("a subagent's tool after the turn", an(ToolEnd, u"a1"_s), in(State::Finished, 1),
         State::Background);
     row("a subagent's tool in the background", an(ToolEnd, u"a1"_s), in(State::Background, 1),
         State::Background);
@@ -199,10 +201,11 @@ void StateRulesTest::leadsTo_data()
     row("it goes on in the background", an(ToolEnd, u"a1"_s), guessed(State::Background, u"a1"_s),
         State::Background);
     row("the silent subagent ends", an(SubagentEnd, u"a1"_s), guessed(State::Background, u"a1"_s),
-        State::Ready);
+        State::Finished);
     row("it ends in the turn", an(SubagentEnd, u"a1"_s), guessed(State::Working, u"a1"_s),
         State::Working);
-    row("the turn ends all the same", an(TurnEnd), guessed(State::Working, u"a1"_s), State::Ready);
+    row("the turn ends all the same", an(TurnEnd), guessed(State::Working, u"a1"_s),
+        State::Finished);
     row("my prompt ends a subagent's guess", an(TurnStart), guessed(State::Background, u"a1"_s),
         State::Working);
     row("it is asked for after a guess", asking(InputRequired, {}), guessed(State::Working),
@@ -210,7 +213,7 @@ void StateRulesTest::leadsTo_data()
 
     row("the session closes", an(SessionEnd), in(State::Working, 2), State::Ended);
     row("a summary", an(Summary), in(State::Ended), nothing);
-    row("a link", an(PullRequestLink), in(State::Ready), nothing);
+    row("a link", an(PullRequestLink), in(State::Finished), nothing);
 }
 
 void StateRulesTest::leadsTo()
@@ -296,6 +299,7 @@ void StateRulesTest::readsRules()
     QVERIFY(rules);
     QVERIFY(rules->stuck == 90s);
     QVERIFY(rules->keepEvents == 0s);
+    QVERIFY(rules->keepSessions == std::chrono::days(365));
     QVERIFY(rules->stale == 48h);
     QVERIFY(rules->ciWait == 2h);
     QVERIFY(rules->prAfterWork == 1min);

@@ -6,7 +6,7 @@
 namespace highraven
 {
 
-class NotificationsPopup;
+class PanelPopup;
 class PanelRegistry;
 
 // A bell that opens the last notifications in a list under it (docs/design.md, "Dashboards"). One
@@ -28,7 +28,7 @@ private:
     void open();
 
     const PanelRegistry &m_registry;
-    QPointer<NotificationsPopup> m_popup; // made at the first click, and kept with what it loaded
+    QPointer<PanelPopup> m_popup; // made at the first click, and kept with what it loaded
 };
 
 } // namespace highraven

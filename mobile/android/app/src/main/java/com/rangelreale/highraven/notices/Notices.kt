@@ -8,6 +8,7 @@ import com.rangelreale.highraven.connection.Address
 import com.rangelreale.highraven.live.Board
 import com.rangelreale.highraven.live.CollectorNotice
 import com.rangelreale.highraven.live.HandledNotices
+import com.rangelreale.highraven.meaning.isSettled
 import com.rangelreale.highraven.store.CollectorList
 import java.io.File
 import java.time.Instant

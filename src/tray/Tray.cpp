@@ -43,19 +43,22 @@ Tray::~Tray()
     }
 }
 
+// The UI's part comes first while it is here, from its name to m_afterGuest.
 void Tray::fillMenu()
 {
+    m_afterGuestLines = m_menu.addSeparator();
+    m_afterGuestLines->setVisible(false);
+    m_afterGuest = m_menu.addSeparator();
+    m_afterGuest->setVisible(false);
     QString title = m_program.name;
     if (!m_program.version.isEmpty())
         title += u' ' + m_program.version;
     QAction *name = m_menu.addAction(title.replace(u'&', QStringLiteral("&&")));
     name->setEnabled(false);
     m_afterLines = m_menu.addSeparator();
-    QAction *open = m_menu.addAction(tr("&Open High Raven"));
-    connect(open, &QAction::triggered, this, [this] { m_program.openUi(); });
-    m_menu.setDefaultAction(open); // what a click on the icon does
-    m_afterGuest = m_menu.addSeparator();
-    m_afterGuest->setVisible(false);
+    m_open = m_menu.addAction(tr("&Open High Raven"));
+    connect(m_open, &QAction::triggered, this, [this] { m_program.openUi(); });
+    m_menu.setDefaultAction(m_open); // what a click on the icon does
     for (const Command &entry : m_program.commands) {
         QAction *action = m_menu.addAction(entry.text);
         connect(action, &QAction::triggered, this, entry.run);
@@ -91,7 +94,14 @@ void Tray::showGuest()
     if (!same) {
         qDeleteAll(m_guest);
         m_guest.clear();
+        qDeleteAll(m_guestSeparators);
+        m_guestSeparators.clear();
+        bool inSwitches = false;
         for (const SharedMenu::Entry &entry : entries) {
+            if (entry.on.has_value() != inSwitches) {
+                inSwitches = !inSwitches;
+                m_guestSeparators.append(m_menu.insertSeparator(m_afterGuest));
+            }
             auto *action = new QAction(this);
             action->setData(entry.id);
             action->setCheckable(entry.on.has_value());
@@ -100,7 +110,14 @@ void Tray::showGuest()
             m_menu.insertAction(m_afterGuest, action);
             m_guest.append(action);
         }
-        m_afterGuest->setVisible(!m_guest.isEmpty());
+    }
+    if (m_afterGuest->isVisible() != menu.has_value()) {
+        m_afterGuest->setVisible(menu.has_value());
+        m_afterGuestLines->setVisible(menu.has_value());
+        const QList<QAction *> actions = m_menu.actions();
+        m_menu.insertAction(
+            actions.value(actions.indexOf(menu ? m_afterGuestLines : m_afterLines) + 1), m_open);
+        m_menu.setDefaultAction(m_open);
     }
     for (qsizetype i = 0; i < entries.size(); ++i) {
         m_guest[i]->setText(entries[i].text);
@@ -143,27 +160,43 @@ QIcon Tray::picture() const
                        m_place.oneColour);
 }
 
+void Tray::showLines(QList<QAction *> &shown, const QStringList &lines, QAction *before)
+{
+    const auto escaped = [](const QString &line) {
+        return QString(line).replace(u'&', QStringLiteral("&&"));
+    };
+    if (std::ranges::equal(shown, lines, [&](const QAction *action, const QString &line) {
+            return action->text() == escaped(line);
+        }))
+        return;
+    qDeleteAll(shown);
+    shown.clear();
+    for (const QString &line : lines) {
+        auto *action = new QAction(escaped(line), this);
+        action->setEnabled(false);
+        m_menu.insertAction(before, action);
+        shown.append(action);
+    }
+}
+
 void Tray::look()
 {
     TrayView view = m_program.look();
-    if (m_program.host && m_program.host->menu())
+    QStringList lines = view.lines;
+    if (!m_problem.isEmpty())
+        lines << m_problem;
+    showLines(m_lines, lines, m_afterLines);
+    QStringList guestLines;
+    if (m_program.host && m_program.host->menu()) {
+        guestLines << tr("High Raven") << m_program.host->menu()->lines;
         view.lines << m_program.host->menu()->lines;
+    }
+    showLines(m_guestLines, guestLines, m_afterGuestLines);
     if (m_view == view)
         return;
     const bool newPicture =
         !m_view || m_view->health != view.health || m_view->withCollector != view.withCollector;
     m_view = view;
-    qDeleteAll(m_lines);
-    m_lines.clear();
-    QStringList lines = view.lines;
-    if (!m_problem.isEmpty())
-        lines << m_problem;
-    for (const QString &line : lines) {
-        auto *action = new QAction(QString(line).replace(u'&', QStringLiteral("&&")), this);
-        action->setEnabled(false);
-        m_menu.insertAction(m_afterLines, action);
-        m_lines.append(action);
-    }
     if (!m_icon)
         return;
     if (newPicture)

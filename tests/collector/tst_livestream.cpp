@@ -176,6 +176,7 @@ private slots:
     void tellsManyClients();
     void foldsABurstIntoOneWrite();
     void resetsInsteadOfTellingTooMuch();
+    void resetsWhenSessionsAreDeleted();
     void tellsWhatTheClockChanges();
     void dropsAClientThatDoesNotRead();
     void forgetsClientsThatVanish();
@@ -272,7 +273,7 @@ void LiveStreamTest::tellsManyClients()
     }
     server.board->apply({s.turnEnd(kNoon + 1s)});
     for (const auto &reader : readers)
-        QTRY_COMPARE(reader->stateOf(s.key()), u"ready"_s);
+        QTRY_COMPARE(reader->stateOf(s.key()), u"finished"_s);
 }
 
 void LiveStreamTest::foldsABurstIntoOneWrite()
@@ -284,7 +285,7 @@ void LiveStreamTest::foldsABurstIntoOneWrite()
     for (int i = 0; i < 100; ++i)
         server.board->apply({s.turn(kNoon + std::chrono::milliseconds(i))});
     server.board->apply({s.turnEnd(kNoon + 1s)});
-    QTRY_COMPARE(reader.stateOf(s.key()), u"ready"_s);
+    QTRY_COMPARE(reader.stateOf(s.key()), u"finished"_s);
     QTRY_COMPARE(reader.count("activity"), 1);
     QCOMPARE(reader.count("session"), 1);
 }
@@ -300,6 +301,29 @@ void LiveStreamTest::resetsInsteadOfTellingTooMuch()
     server.board->apply(events);
     QTRY_COMPARE(reader.count("reset"), 2);
     QCOMPARE(reader.count("session"), 0);
+}
+
+// Also with a change of one of them that was not written yet.
+void LiveStreamTest::resetsWhenSessionsAreDeleted()
+{
+    Script s(u"s1"_s);
+    TestServer server(kQuick);
+    server.board->apply({s.turn(kNoon)});
+    Reader reader(server);
+    Reader notices(server, {}, kToken, u"?only=notices"_s);
+    QTRY_COMPARE(reader.count("reset"), 1);
+    QTRY_COMPARE(notices.count("reset"), 1);
+    server.board.setTime(kNoon + std::chrono::days(366));
+    server.board->tick(); // archives it
+    while (server.board->prune()) {
+    }
+    QTRY_COMPARE(reader.count("reset"), 2);
+    QCOMPARE(reader.count("session"), 0);
+    QCOMPARE(server.get(u"/sessions/claude:s1"_s).status, 404);
+    QCOMPARE(notices.count("reset"), 1);
+    // It goes on.
+    server.board->apply({s.turn(kNoon + std::chrono::days(366))});
+    QTRY_COMPARE(reader.stateOf(s.key()), u"working"_s);
 }
 
 void LiveStreamTest::tellsWhatTheClockChanges()
@@ -715,7 +739,7 @@ void LiveStreamTest::holdsBackAViewersNotices()
     server.board->apply({s.turn(kNoon)});
     QTRY_COMPARE(phone.stateOf(s.key()), u"working"_s);
     server.board->apply({s.turnEnd(kNoon + 1s)});
-    QTRY_COMPARE(phone.stateOf(s.key()), u"ready"_s);
+    QTRY_COMPARE(phone.stateOf(s.key()), u"finished"_s);
     QCOMPARE(noticesOf(phone), Ids());
     QCOMPARE(noticesOf(background), Ids());
     pass(50ms);

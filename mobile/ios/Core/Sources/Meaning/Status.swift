@@ -120,7 +120,7 @@ extension Session {
             guard let work = statusOfWork else { return SessionStatus(.idle) }
             return work.kind == .pullBlocked ? SessionStatus(.waiting, .checks, pull: work.pull) : work
         case .ended: return statusOfWork ?? SessionStatus(.ended)
-        case .ready, .idle: return statusOfWork ?? SessionStatus(.idle)
+        case .finished, .idle: return statusOfWork ?? SessionStatus(.idle)
         }
     }
 

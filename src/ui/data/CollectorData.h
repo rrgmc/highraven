@@ -10,6 +10,7 @@
 #include "ui/data/ForgeDesk.h"
 #include "ui/data/GroupColours.h"
 #include "ui/data/LinkTemplates.h"
+#include "ui/data/NoticeMarks.h"
 #include "ui/data/SessionContext.h"
 #include "ui/data/SessionLayouts.h"
 #include "ui/data/SessionSearch.h"
@@ -125,6 +126,10 @@ public:
     bool isLive() const override { return m_live; }
     // The time that what is shown is true for: now, or when the connection was lost.
     Time asOf() const override;
+    const Notice *noticeOf(const QString &session) const override
+    {
+        return m_notices.of(session, asOf());
+    }
 
     // The copy holds the archived sessions too while anyone keeps what this gives: they are many,
     // and most of the time nobody looks.
@@ -134,6 +139,7 @@ public:
     // A failure is told to `done`, or with commandFailed() without one.
     using Done = CollectorClient::Done;
     void setArchived(const QString &session, bool archived);
+    void setArchived(const QStringList &sessions, bool archived);
     // Sets the session aside for as long as it waits for `wait` (Session::wait). Without one it
     // counts again.
     void setAside(const QString &session, const QString &wait);
@@ -172,6 +178,8 @@ signals:
     void linkTemplatesChanged();
     void foldsBranchesChanged();
     void commandFailed(const QString &message);
+    // The user archived these here, and the collector did it. `title` is the first one's.
+    void sessionsHidden(const QStringList &sessions, const QString &title);
     // The user wants the page of a session in a tab of this program (web/SessionPages.h).
     void pageWanted(const Session &session);
     // The user wants the terminal of a session in front (ui/sessions/TerminalShower.h).
@@ -188,6 +196,9 @@ private:
     void loadLooks();
     void loadUsage();
     void loadAttention();
+    void loadNotices();
+    // Which of them are over, by the sessions as they are now.
+    void lookAtNotices();
     void setForgeTroubles(const QList<ForgeTrouble> &troubles);
     void loadRole();
     void setCopiedFrom(const QString &primary);
@@ -220,6 +231,7 @@ private:
     QList<ForgeTrouble> m_forgeTroubles;
     QList<UsageReading> m_usage;
     UsageState m_usageState = UsageState::Loading;
+    NoticeMarks m_notices;
     Time m_loadedAt{};
     Time m_lostAt{};
     bool m_live = false;
@@ -232,6 +244,7 @@ private:
     QPointer<PinnedReply> m_looksReply;     // and this
     QPointer<PinnedReply> m_usageReply;     // and this
     QPointer<PinnedReply> m_attentionReply; // and this
+    QPointer<PinnedReply> m_noticesReply;   // and this
     QString m_copiedFrom;
     std::optional<QList<Session>> m_loadedSessions;
     std::optional<Categories> m_loadedCategories;

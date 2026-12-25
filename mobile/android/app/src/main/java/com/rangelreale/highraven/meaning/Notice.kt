@@ -43,3 +43,14 @@ data class Notice(
         )
     }
 }
+
+/** The notices of the last hour that nobody has acted on. */
+data class NoticeList(
+    val notices: List<Notice>,
+    /** The ID of the last one there was, also when it is not among them. */
+    val newest: Long,
+) {
+    companion object {
+        fun fromJson(json: JsonObject) = NoticeList(json.objects("notices").map(Notice::fromJson), json.long("newest"))
+    }
+}

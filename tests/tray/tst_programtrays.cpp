@@ -341,7 +341,10 @@ void ProgramTraysTest::watcher()
     FakeTrayPlace place;
     Tray tray(watcherTray(watcher, *m_paths), place.place(), Tray::Timing());
     QVERIFY(place.icon->toolTip.contains("No collector is paired"_L1));
-    const QString title = tray.menu().actions().first()->text();
+    const QList<QAction *> actions = tray.menu().actions();
+    const auto first = std::ranges::find_if(actions, &QAction::isVisible);
+    QVERIFY(first != actions.end());
+    const QString title = (*first)->text();
     QVERIFY(!title.startsWith("High Raven Collector "_L1 + QLatin1String(kVersion))); // a test copy
     QVERIFY2(title.endsWith(u' ' + QLatin1String(kVersion)), qPrintable(title));
 
@@ -565,13 +568,13 @@ void ProgramTraysTest::countsWhatDependsOnMe()
 
     // A finished turn asked nothing.
     QVERIFY(report(*m_paths, u"s1"_s, {EventType::TurnStart, EventType::TurnEnd}));
-    QTRY_COMPARE_WITH_TIMEOUT(states(), QStringList{u"ready"_s}, kLongMs);
+    QTRY_COMPARE_WITH_TIMEOUT(states(), QStringList{u"finished"_s}, kLongMs);
     QTRY_VERIFY_WITH_TIMEOUT(collector.starter().status().contains("depend_on_you"_L1), kLongMs);
     QVERIFY(!shows(u"depend"_s));
 
     // A turn that failed waits on me.
     QVERIFY(report(*m_paths, u"s2"_s, {EventType::TurnStart, EventType::TurnError}));
-    QTRY_COMPARE_WITH_TIMEOUT(states(), (QStringList{u"error"_s, u"ready"_s}), kLongMs);
+    QTRY_COMPARE_WITH_TIMEOUT(states(), (QStringList{u"error"_s, u"finished"_s}), kLongMs);
     QTRY_VERIFY_WITH_TIMEOUT(shows(u"1 session depends on you"_s), kLongMs);
 
     // A conflict on its pull request does not count, whether the session is at work on it...
@@ -739,6 +742,8 @@ void ProgramTraysTest::collectorPages()
     QVERIFY(isLoaded(*dialog));
     part<QCheckBox>(dialog.get(), "error")->setChecked(true);
     part<DurationField>(dialog.get(), "after")->setValue(std::chrono::seconds(90));
+    QVERIFY(part<DurationField>(dialog.get(), "canWaitAfter")->value() == std::chrono::minutes(1));
+    part<DurationField>(dialog.get(), "canWaitAfter")->setValue(std::chrono::minutes(2));
     // Phones only when away, which one computer alone can tell.
     auto *computers = part<QComboBox>(dialog.get(), "computers");
     auto *phones = part<QComboBox>(dialog.get(), "phones");
@@ -760,6 +765,8 @@ void ProgramTraysTest::collectorPages()
     QVERIFY(part<DurationField>(dialog.get(), "prAfterWork")->value() == std::chrono::minutes(1));
     part<DurationField>(dialog.get(), "prAfterWork")->setValue(std::chrono::minutes(3));
     part<DurationField>(dialog.get(), "archiveIdle")->setValue({});
+    QVERIFY(part<DurationField>(dialog.get(), "keepSessions")->value() == std::chrono::days(365));
+    part<DurationField>(dialog.get(), "keepSessions")->setValue(std::chrono::days(90));
     part<QLineEdit>(dialog.get(), "ntfy")->setText(u"no address"_s);
     part<QPushButton>(dialog.get(), "ok")->click();
     QVERIFY(waitUntil(
@@ -777,11 +784,13 @@ void ProgramTraysTest::collectorPages()
     QCOMPARE(written["listen"_L1].toString(), u"127.0.0.1"_s);
     QCOMPARE(written["notify"_L1].toObject(), (QJsonObject{{"error"_L1, true},
                                                            {"after"_L1, "90s"_L1},
+                                                           {"can_wait_after"_L1, "2m"_L1},
                                                            {"phones"_L1, "away"_L1},
                                                            {"away_after"_L1, "10m"_L1}}));
     QCOMPARE(written["rules"_L1].toObject(), (QJsonObject{{"stuck"_L1, "1h"_L1},
                                                           {"pr_after_work"_L1, "3m"_L1},
-                                                          {"archive_idle"_L1, "0"_L1}}));
+                                                          {"archive_idle"_L1, "0"_L1},
+                                                          {"keep_sessions"_L1, "90d"_L1}}));
     QCOMPARE(written["ntfy"_L1].toObject(),
              (QJsonObject{{"address"_L1, "https://ntfy.example/topic"_L1},
                           {"token"_L1, "tk_example"_L1}}));
@@ -927,7 +936,9 @@ void ProgramTraysTest::pagesOfASecondary()
     // The copied pages are off, and say where they are changed.
     for (const char *name : {"needsInput", "error", "ciFailed"})
         QVERIFY2(!part<QCheckBox>(dialog.get(), name)->isEnabled(), name);
-    for (const char *name : {"after", "guessAfter", "awayAfter", "stuckLimit", "keepEvents"})
+    for (const char *name :
+         {"after", "canWaitAfter", "guessAfter", "awayAfter", "stuckLimit", "keepEvents",
+          "keepSessions"})
         QVERIFY2(!part<DurationField>(dialog.get(), name)->isEnabled(), name);
     for (const char *name : {"computers", "phones"})
         QVERIFY2(!part<QComboBox>(dialog.get(), name)->isEnabled(), name);

@@ -32,7 +32,7 @@ PullStatus pull(int number, const QString &state = u"open"_s)
 Session stopped(const QList<PullStatus> &pulls = {})
 {
     Session session;
-    session.state = SessionState::Ready;
+    session.state = SessionState::Finished;
     session.lastPromptAt = kPrompt;
     session.repos = {{u"."_s, kShop, u"cart"_s, u"b1"_s, kPrompt, true, u"a1"_s}};
     if (!pulls.isEmpty())
@@ -101,7 +101,7 @@ void SessionStatusTest::comesFromTheState_data()
     QTest::newRow("working") << SessionState::Working << Kind::Working;
     QTest::newRow("background") << SessionState::Background << Kind::Working;
     // A finished turn asked nothing (M19).
-    QTest::newRow("ready") << SessionState::Ready << Kind::Idle;
+    QTest::newRow("finished") << SessionState::Finished << Kind::Idle;
     QTest::newRow("idle") << SessionState::Idle << Kind::Idle;
     QTest::newRow("ended") << SessionState::Ended << Kind::Ended;
     QTest::newRow("unknown") << SessionState::Unknown << Kind::Unknown;
@@ -118,8 +118,8 @@ void SessionStatusTest::comesFromTheState()
     // Merged work says more than that it stopped, but not than that it is at work again.
     session = stopped({pull(8, u"merged"_s)});
     session.state = state;
-    const bool isOver =
-        state == SessionState::Ready || state == SessionState::Idle || state == SessionState::Ended;
+    const bool isOver = state == SessionState::Finished || state == SessionState::Idle ||
+                        state == SessionState::Ended;
     QCOMPARE(statusOf(session).kind, isOver ? Kind::Merged : kind);
 }
 
@@ -298,7 +298,9 @@ void SessionStatusTest::waitsBesideTheWork()
     QFETCH(const PullStatus, pull);
     QFETCH(const bool, isPull);
     QFETCH(const Kind, kind);
-    const bool isTrouble = kind != Kind::Waiting && kind != Kind::Merged;
+    // A branch without a pull request is work under way: it is never beside the status.
+    const bool isBranch = kind == Kind::NotLanded;
+    const bool isTrouble = kind != Kind::Waiting && kind != Kind::Merged && !isBranch;
     const Session base = isPull ? stopped({pull}) : withoutPull();
 
     // At work: a turn, a subagent, a task of its own.
@@ -337,20 +339,22 @@ void SessionStatusTest::waitsBesideTheWork()
     QCOMPARE(besideAQuestion.afterWork.has_value(), isTrouble);
 
     // Stopped: the trouble waits for a minute, then it is the status. It never depends on me.
+    // A branch without a pull request waits for longer.
+    const std::chrono::milliseconds wait = isBranch ? kNotLandedAfter : 1min;
     Session stops = base;
     stops.stateSince = kPrompt;
-    const SessionStatuses inGrace = statusesOf(stops, kPrompt + 59s, 1min);
-    const SessionStatuses after = statusesOf(stops, kPrompt + 1min, 1min);
+    const SessionStatuses inGrace = statusesOf(stops, kPrompt + wait - 1s, 1min);
+    const SessionStatuses after = statusesOf(stops, kPrompt + wait, 1min);
     QCOMPARE(after.status.kind, kind);
     QVERIFY(!after.afterWork);
-    QCOMPARE(inGrace.status.kind, isTrouble ? Kind::Idle : kind);
+    QCOMPARE(inGrace.status.kind, isTrouble || isBranch ? Kind::Idle : kind);
     QCOMPARE(inGrace.afterWork.has_value(), isTrouble);
     stops.status = after.status;
     QVERIFY(!dependsOnMe(stops));
     stops.status = inGrace.status;
     QVERIFY(!dependsOnMe(stops));
-    // With no grace it is the status at once, as before M20.
-    QCOMPARE(statusesOf(stops, kPrompt, 0ms).status.kind, kind);
+    // With no grace it is the status at once, as before M20. The setting is not for a branch.
+    QCOMPARE(statusesOf(stops, kPrompt, 0ms).status.kind, isBranch ? Kind::Idle : kind);
     QCOMPARE(statusOf(stops).kind, kind);
 
     // An ended session has no grace.

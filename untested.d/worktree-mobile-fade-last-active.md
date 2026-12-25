@@ -1,1 +1,0 @@
-- manual: how the highlight of the last active session fades on a real phone (`fadingHighlight` in Android's `Moment.kt`, `FadingGround` in iOS's `SessionRow.swift`), in light and dark.

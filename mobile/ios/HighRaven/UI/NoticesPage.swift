@@ -51,8 +51,8 @@ struct NoticesPage: View {
             }
             Heading("While High Raven is open")
             Explanation(
-                "Your collector decides what is worth a notification, and when. A question has to wait for 15 seconds "
-                    + "first, unless its settings say another time. There is one notification for each session, and it "
+                "Your collector decides what is worth a notification, and when. A question has to wait for 5 seconds "
+                    + "first, or for a minute when its answer can wait, unless its settings say other times. There is one notification for each session, and it "
                     + "goes away once the matter is settled. A tap on it opens the session.")
             Explanation(
                 "While a Focus is on, such as Do Not Disturb, one can come without a banner. It is in the "

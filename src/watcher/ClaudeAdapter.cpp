@@ -265,6 +265,16 @@ public:
     {
         return claudeUsageIn(output, now);
     }
+    bool listsSessions() const override { return true; }
+    std::optional<ChildCommand> sessionsCommand(const UsageCall &call,
+                                                QString *error) const override
+    {
+        return claudeSessionsCommand(call, error);
+    }
+    std::optional<QHash<QString, ListedSession>> sessionsIn(const QByteArray &output) const override
+    {
+        return claudeSessionsIn(output);
+    }
 };
 
 } // namespace
@@ -325,6 +335,8 @@ std::optional<AgentEvent> readClaudeEvent(const HandOver &handOver)
     }
 
     event.id = eventId(handOver, "event");
+    event.origin = EventOrigin::Hook;
+    event.confidence = Confidence::Announced;
     event.agent = handOver.agent;
     event.sessionId = input.value("session_id"_L1).toString();
     event.time = Time(std::chrono::milliseconds(handOver.at.toMSecsSinceEpoch()));

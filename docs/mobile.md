@@ -71,7 +71,7 @@ A **view** is a tab with one panel: a name, a [panel type](design.md#panel-types
 - **How the sessions look** in a view of the sessions is a [session layout](#session-layouts), which several views can share. The view chooses it under **View** in its form, or in the menu of its tab.
 - **The form has every setting of the desktop's,** in the same tabs, but "Ignore the dashboard's filter": there are no dashboards here, and no [quick filters](design.md#quick-filters) either.
 - **The names are the desktop's:** [**Agent state** and **Work status**](design.md#panel-settings), in the form, the groups and the order. The form's first tab is **Agent and work**.
-- **"Archived" is among the states** in the form of a sessions view, and left out at first. A tap shows archived sessions with the others, the next only them and those in the other states that are asked for, and the next leaves them out. The settings say it as the desktop's do (`archived`, `archived_only`). An app from before `archived_only` shows them with the others.
+- **"Hidden" is among the work statuses** in the form of a sessions view, and left out at first. It stands for the [archived sessions](design.md#hiding-a-session). A tap shows them with the others, the next only them and those with the other work statuses that are asked for, and the next leaves them out. The settings say it as the desktop's do (`archived`, `archived_only`). An app from before `archived_only` shows them with the others.
 - **In the form,** a value that was chosen and that nothing has now has a broken outline, and stays until it is let go of. The values are those from when the form opened, so that none moves under the finger.
 - **A group** is pinned to the top by a long press, which also folds or unfolds all groups.
 - **The archived sessions** are asked for only while a view that shows them is on the screen, and are never on disk. Until they are there, the view says so.
@@ -137,11 +137,10 @@ Turning the device or resizing the window keeps the view, the selected session a
 
 Two columns, the views and the list. The details of a session open over them from the right, as on the [board](#tablet-board). Built on iOS:
 
-- **Session details**, under **Collectors**, chooses between **Over the list**, which is the default, and **Beside the list**. Beside it they have a third column that is always there. Where three do not fit, the first one folds away, and a button in the bar shows it. The choice is `details_beside` in `settings.json`, for the whole app on this device. The board and the phone's layout do not change with it.
-- **The width of the window decides,** never the device: browse from 735 points on, and the phone's layout below that. With the details beside the list there are three columns from 980 points on, and two below. With the largest text sizes it is always the phone's layout, as a column would hold a word or two.
+- **The width of the window decides,** never the device: browse from 735 points on, and the phone's layout below that. With the largest text sizes it is always the phone's layout, as a column would hold a word or two.
 - **Both layouts show the same state,** so the view, the selected session and the row at the top of the list stay when the device is turned or its window changes. A session that is selected in browse is the one whose details are open in the phone's layout, and Back there selects none.
-- **What is folded by hand stays so** until the window gets or loses the room for three columns.
-- **The views are in the first column,** with **Add a view…** below them. A long press on one has its menu, where it moves up and down in place of left and right. It can be dragged to another place too. The filter's button is in the bar of the list.
+- **The views fold away** with a button in the bar, and stay so until it shows them again.
+- **The views are in the first column,** with **Add a view…** below them. A long press on one has its menu, where it moves up and down in place of left and right. It can be dragged to another place too. The filter's button is in the bar of the list. After it come the gear, the board's switch and the collectors, which the board has at the same place.
 
 ### Tablet: board
 
@@ -150,18 +149,18 @@ Up to three columns side by side, each with one view. It is for a tablet that st
 - There are as many columns as fit at about 300 dp each. The others are reached by swiping.
 - Each column's header chooses what it shows. That is the whole configuration: no splits, tabs or sizes.
 - A tap on a session opens its details over the board.
-- A setting keeps the screen on while the board shows, off at first. An old iPad [lost charge](platforms.md#not-tried-yet) that way even on its charger. What the board costs was not measured.
+- A setting keeps the screen on, off at first. An old iPad [lost charge](platforms.md#not-tried-yet) that way even on its charger. What the board costs was not measured.
 
 Built on iOS:
 
-- **A button in browse shows the board,** and one on the board leads back. The choice stays, also after a start, until one makes the other. With the largest text sizes, which have the phone's layout in place of browse, the button is in the bar of that one.
+- **A switch in the bar shows the board,** and leads back. It has the same icon, size and place in both, and is highlighted on the board, whose bar is the system's for that. The choice stays, also after a start, until one makes the other. With the largest text sizes, which have the phone's layout in place of browse, the switch is in the bar of that one.
 - **A window without room for browse** has the phone's layout here too. The columns, the open session and the place in each list are still there when it is wide again.
 - **At first the columns are the first three views.** A header can also add a column, up to three, and remove one. What a header chooses that another column shows changes places with it, so no two columns show the same. A column goes when its view is deleted.
 - **A column is at least 300 points wide,** and more with a larger text: then fewer of them fit, and each still holds whole words. The other columns are reached by a swipe or with two buttons in the bar. One that is not seen does no work.
 - **The details** are on the right, over the board. A tap beside them closes them. A tap on a notification opens them there too.
 - **From afar:** without a connection the words that say why are large, on a coloured ground, and the columns lose their colours. The first try of a connection says so in small words only.
 - **The search is not on the board,** and what was typed in browse does not count there: a session that it leaves out would be missed.
-- **Keep the screen on** is behind the gear on the board, with what it costs. It holds only while the board shows and the app is in front.
+- **Keep the screen on** is behind the gear, in browse too, with what it costs. It holds only in a wide window and while the app is in front.
 - **Nothing moves or ticks without a reason:** the times change once a minute, so an age can be a minute late, and a change draws only the session that it is about.
 
 ### A session's row
@@ -176,6 +175,7 @@ What the [desktop's row](design.md#a-sessions-line) has, in the order of its nar
 - **What a row has comes from a [session layout](milestones.md#what-a-layout-says-there),** the one of [its view](#session-layouts). Its list works it out once (`ListLook`), and not each row.
 - **Without its status,** a session shows its state in that place. With neither, what is left of the first line stays there, and the pills begin it. The line goes when nothing is left.
 - **What I say of a session,** its level, its note and its switches, has a place in the row too ([Attention](#attention)).
+- **A session that sent a notification** has [the desktop's bell](design.md#a-sessions-line) beside its title for 5 minutes, in every layout, and it goes earlier by the same rules. TalkBack and VoiceOver say what it was and how long ago. When the app connects, it asks for what came meanwhile (`GET /notices`), as the stream tells only of what comes from then on. What the collector [held back from phones](collector.md#phones-only-when-away) has no bell there.
 - **The stripes and the highlight** of the last active session go by [the desktop's rules](design.md#a-sessions-line): the stripes start again in each group, and the highlight goes before them.
 - **To look at a layout** without a collector: on iOS start the app with `-sample now -layout compact`, or with a layout's choices in place of its ID (`-layout '{"stripes": true}'`). It is then the default layout. `-sample layouts`, `layout`, `layoutBuiltIn` and `viewLayout` show the pages, `-scrolled YES` their end, and `-turned YES` an iPhone on its side. Android Studio shows `LayoutPreview`.
 
@@ -189,7 +189,7 @@ Their values were chosen on pictures of a busy day on a phone and a tablet, and 
 |---|---|---|
 | **Full** | everything | the row as it always was |
 | **Compact** | as many sessions as fit | The state and the status are symbols, and the progress is a count. There is no summary and no branch, but for a pull request with a problem. Of the pills, the project and the machine show when they differ. The context size shows from 80%. |
-| **Calm** | what matters now | The status is in words, but a state alone is a symbol. The summary stays. There are no branches, pull requests or progress, and the context size shows from 80%. The only pill is the project, when it differs. The rows have more space. |
+| **Calm** | what matters now | The status is in words, but a state alone is a symbol. "Needs input" is in words too beside a trouble of its pull request. The summary stays. There are no branches, pull requests or progress, and the context size shows from 80%. The only pill is the project, when it differs. The rows have more space. |
 | **Pull requests** | how the branches stand | At most five branches have a line each, those with a problem first, with all their checks. There is no summary, progress or context size. The only pill is the project, when it differs. |
 
 - **Compact has fewer pills than the desktop's.** With all four, most rows needed a line for the pills alone, and Compact was hardly shorter than Full. With two, they fit beside the symbols, so most sessions have two lines.
@@ -209,15 +209,15 @@ From the top: the state and its question in full, with the names of [its answers
   - **The session's ID finds the notification,** which has [a hash of it](claude-code.md#remote-control). When there is none, the link opens as before.
   - iOS lets no app see the notifications of another.
 
-The menu has **Archive**, **Set Aside** for a session that needs me, [**Attention** and the switches](#attention), **Category** and **Customize Pills**, the [changes a viewer may make](#what-a-viewer-may-do). A long press on a row has them too, and so has the list of actions of TalkBack and VoiceOver. As on the desktop, the row changes when the collector says so, not before.
+The menu has **Hide** ([the archive](design.md#hiding-a-session)), **Set Aside** for a session that needs me, [**Attention** and the switches](#attention), **Category** and **Customize Pills**, the [changes a viewer may make](#what-a-viewer-may-do). A long press on a row has them too, and so has the list of actions of TalkBack and VoiceOver. As on the desktop, the row changes when the collector says so, not before.
 
-- **On its way,** the row and the details say "Archiving…", and the session takes no second change until that one ends.
+- **On its way,** the row and the details say "Hiding…", and the session takes no second change until that one ends.
 - **Set Aside** takes the session [out of what needs me](design.md#setting-a-session-aside) until it asks something new. **Take Back** then takes its place. If the session waits for something else by now, nothing is changed and a message says so.
-- **An archive offers Undo** in the message after it, as it is quickly done by accident. Undo brings the session back on the collector where it was archived, never on another one that shows by then. Setting aside has it too, as the session may leave the view.
+- **Hiding offers Undo** in the message after it, as it is quickly done by accident. Undo brings the session back on the collector where it was archived, never on another one that shows by then. Setting aside has it too, as the session may leave the view.
 - **A failure is a short message,** and nothing is tried again or kept for later. Without an answer it says that the change *may* not have been made, since the request can have arrived.
 - **While the data is old** they are off, and the menu says why.
 - **The category is of this session alone,** and the choice says so. A project's default is only named, as what the session has without a category of its own: a viewer [may not change it](#what-a-viewer-may-do).
-- **The details of an archived session** have **Unarchive** at the top too. The desktop calls it "Bring Back".
+- **The details of a hidden session** have **Unhide** at the top too.
 
 #### Attention
 
@@ -606,7 +606,7 @@ The two apps were compared on 2026-12-24, from their code. These layouts, with w
 Still open:
 
 - **The width from which browse shows.** [Screens](#screens) says 600 dp, but on iOS two columns needed 735 points. Try a phone held sideways, which can be wider than either and has little height.
-- **Whether the phone's layout gets Keep the screen on too,** for a phone on a stand. The iPad has it only on the board.
+- **Whether the phone's layout gets Keep the screen on too,** for a phone on a stand. The iPad has it in browse and on the board.
 
 ## Not in the first version
 

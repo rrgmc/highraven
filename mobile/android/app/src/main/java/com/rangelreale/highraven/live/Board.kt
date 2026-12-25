@@ -8,6 +8,7 @@ import com.rangelreale.highraven.meaning.HoursDay
 import com.rangelreale.highraven.meaning.HoursRequest
 import com.rangelreale.highraven.meaning.NamedCollector
 import com.rangelreale.highraven.meaning.Notice
+import com.rangelreale.highraven.meaning.NoticeMarks
 import com.rangelreale.highraven.meaning.Session
 import com.rangelreale.highraven.meaning.SessionHistory
 import com.rangelreale.highraven.store.BoardData
@@ -119,6 +120,8 @@ data class BoardState(
     val dataAt: Instant? = null,
     /** False only until the app has read its files. */
     val isLoaded: Boolean = false,
+    /** Which sessions sent a notification a short while ago. Not in the last copy, as they soon go. */
+    val notices: NoticeMarks = NoticeMarks(),
 ) {
     /** What shows is what is. Without it, an empty list is no news, and changes are disabled. */
     val isLive: Boolean get() = link is Link.Connected

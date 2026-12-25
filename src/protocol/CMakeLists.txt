@@ -17,6 +17,7 @@ highraven_add_library(highraven_protocol
     Machine.cpp Machine.h
     Names.h
     Notice.cpp Notice.h
+    NoticeMatter.cpp NoticeMatter.h
     NoticeRules.cpp NoticeRules.h
     NoticeText.cpp NoticeText.h
     NtfyAddress.cpp NtfyAddress.h

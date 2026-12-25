@@ -11,10 +11,13 @@ import java.time.ZoneId
  */
 object Texts {
     const val UNCATEGORIZED = "Uncategorized"
+
+    /** The work status of an archived session. */
+    const val HIDDEN = "Hidden"
     private const val MAY_NEED_YOU = "May need you"
 
     fun state(state: SessionState): String = when (state) {
-        SessionState.Idle, SessionState.Ready -> "Idle" // a finished turn asked nothing
+        SessionState.Idle, SessionState.Finished -> "Idle" // a finished turn asked nothing
         SessionState.Working -> "Working"
         SessionState.NeedsInput -> "Needs input"
         SessionState.Background -> "Background"
@@ -165,6 +168,8 @@ object Texts {
         "model" -> "The model is not available"
         "too_long" -> "The reply was too long"
         "refused" -> "The request was refused"
+        "max_steps" -> "It reached its limit of steps"
+        "max_tokens" -> "It reached its limit of tokens"
         else -> ""
     }
 

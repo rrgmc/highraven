@@ -70,6 +70,7 @@ private slots:
     void otherWorkWithASubagentCanBeStuck();
     void theAgentCountsItsSubagents();
     void keepsTheClockOfTheSameWait();
+    void keepsWhyATurnEnded();
     void compactionChangesNothing();
     void startsUnknown();
     void aSummaryAloneIsAPlaceholder();
@@ -97,7 +98,7 @@ private slots:
     void aGuessWaitsUntilTheQuestionIsOver();
     void anAnnouncedWaitTakesThePlaceOfAGuess();
     void aGuessIsNoLongerStuck();
-    void aGuessNeverMakesItReady();
+    void aGuessNeverMakesItFinished();
     void whyATurnFailed();
     void dropsWhatATurnSaysAgain();
     void aTurnCanEndTwice();
@@ -122,7 +123,7 @@ void SessionTimelineTest::tellsADay()
                s.summary(kNoon + 6min, u"Adding a cart"_s), s.end(kNoon + 7min)});
     QCOMPARE(told(timeline),
              u"start idle (startup); state working<idle; state needs_input<working; "
-             "state working<needs_input; state ready<working; summary ready; end ended"_s);
+             "state working<needs_input; state finished<working; summary finished; end ended"_s);
     const Session &session = timeline.session();
     QCOMPARE(session.id, u"claude:s1"_s);
     QCOMPARE(session.state, State::Ended);
@@ -181,7 +182,7 @@ void SessionTimelineTest::subagentsKeepItInTheBackground()
     QVERIFY(silent.advance(kNoon + 23min, {}));
     QVERIFY(silent.session().stuck);
     timeline.apply(s.subagent(EventType::SubagentEnd, kNoon + 4min, u"a2"_s), {});
-    QCOMPARE(timeline.session().state, State::Ready);
+    QCOMPARE(timeline.session().state, State::Finished);
     QCOMPARE(timeline.session().subagents, 0);
 }
 
@@ -192,7 +193,7 @@ void SessionTimelineTest::aLostSubagentIsForgotten()
                               s.subagent(EventType::SubagentStart, kNoon + 1min, u"a1"_s),
                               s.tool(kNoon + 30min, u"a1"_s)};
     QCOMPARE(after(events + QList{s.turnEnd(kNoon + 90min)}).session().state, State::Background);
-    QCOMPARE(after(events + QList{s.turnEnd(kNoon + 91min)}).session().state, State::Ready);
+    QCOMPARE(after(events + QList{s.turnEnd(kNoon + 91min)}).session().state, State::Finished);
 }
 
 void SessionTimelineTest::aNewProcessHasNoSubagents()
@@ -224,11 +225,11 @@ void SessionTimelineTest::endsAWaitOnCiAtItsLimit()
     QVERIFY(timeline.session().waitSince == kNoon + 1min);
     QVERIFY(!timeline.advance(kNoon + 2h + 1min - 1ms, {}));
     QVERIFY(timeline.advance(kNoon + 5h, {}));
-    QCOMPARE(timeline.session().state, State::Ready);
+    QCOMPARE(timeline.session().state, State::Finished);
     QVERIFY(timeline.session().stateSince == kNoon + 2h + 1min);
     QVERIFY(timeline.session().lastEventAt == kNoon + 1min);
     QCOMPARE(told(timeline),
-             u"state working<unknown; state background<working; state ready<background (cap)"_s);
+             u"state working<unknown; state background<working; state finished<background (cap)"_s);
 }
 
 void SessionTimelineTest::endsAWaitOnCiForAReason()
@@ -239,7 +240,7 @@ void SessionTimelineTest::endsAWaitOnCiForAReason()
     merged.waitPr = kPull;
     merged.reason = u"merged"_s;
     const SessionTimeline timeline = after(events + QList{merged});
-    QCOMPARE(timeline.session().state, State::Ready);
+    QCOMPARE(timeline.session().state, State::Finished);
     QCOMPARE(timeline.session().waitPr, QString());
     QVERIFY(timeline.session().lastEventAt == kNoon + 1min);
     QCOMPARE(timeline.entries().back().detail, u"merged"_s);
@@ -268,10 +269,10 @@ void SessionTimelineTest::otherWorkKeepsItInTheBackground()
     // It is over: the agent goes on by itself, and ends again.
     events << s.tool(kNoon + 4min) << s.turnEnd(kNoon + 5min);
     const SessionTimeline timeline = after(events);
-    QCOMPARE(timeline.session().state, State::Ready);
+    QCOMPARE(timeline.session().state, State::Finished);
     QVERIFY(!timeline.session().background);
     QCOMPARE(told(timeline), u"state working<unknown; state background<working; "
-                             "state working<background; state ready<working"_s);
+                             "state working<background; state finished<working"_s);
     QCOMPARE(timeline.timesIn(kNoon, kNoon + 5min).worked, 300);
 }
 
@@ -348,17 +349,17 @@ void SessionTimelineTest::otherWorkGoesQuiet()
     QVERIFY(!timeline.advance(kNoon + 1min + rules.backgroundStuck - 1ms, rules));
     QCOMPARE(timeline.session().state, State::Background);
     QVERIFY(timeline.advance(kNoon + 1min + rules.backgroundStuck, rules));
-    QCOMPARE(timeline.session().state, State::Ready);
+    QCOMPARE(timeline.session().state, State::Finished);
     QVERIFY(!timeline.session().stuck);
     QVERIFY(!timeline.session().background);
     QVERIFY(timeline.session().stateSince == kNoon + 21min);
     QCOMPARE(told(timeline), u"state working<unknown; state background<working; "
-                             "state ready<background (quiet)"_s);
+                             "state finished<background (quiet)"_s);
     QVERIFY(!after(events, kNoon + 22min).session().stuck);
     // The time in the background counts, up to the limit.
     QCOMPARE(timeline.timesIn(kNoon, kNoon + 1h).worked, 21 * 60);
     // The base keeps it.
-    QCOMPARE(SessionTimeline::fromBase(timeline.toBase()).session().state, State::Ready);
+    QCOMPARE(SessionTimeline::fromBase(timeline.toBase()).session().state, State::Finished);
     // A limit of none keeps it at work.
     Rules never;
     never.backgroundStuck = 0ms;
@@ -373,10 +374,10 @@ void SessionTimelineTest::otherWorkWakesItBeforeTheLimit()
         after({s.turn(kNoon), s.turnEndAtWork(kNoon + 1min), s.turn(kNoon + 16min),
                s.tool(kNoon + 17min), s.turnEnd(kNoon + 18min)},
               kNoon + 1h);
-    QCOMPARE(timeline.session().state, State::Ready);
+    QCOMPARE(timeline.session().state, State::Finished);
     QVERIFY(!timeline.session().stuck);
     QCOMPARE(told(timeline), u"state working<unknown; state background<working; "
-                             "state working<background; state ready<working"_s);
+                             "state working<background; state finished<working"_s);
     QCOMPARE(timeline.timesIn(kNoon, kNoon + 1h).worked, 18 * 60);
 }
 
@@ -416,7 +417,7 @@ void SessionTimelineTest::theAgentCountsItsSubagents()
     QCOMPARE(timeline.session().subagents, 1);
     timeline.apply(s.subagent(EventType::SubagentEnd, kNoon + 4min, u"x2"_s), {});
     QCOMPARE(timeline.session().subagents, 0);
-    QCOMPARE(timeline.session().state, State::Ready);
+    QCOMPARE(timeline.session().state, State::Finished);
 
     // Fewer than it knows: those silent longest were lost.
     events = {s.turn(kNoon),
@@ -429,14 +430,14 @@ void SessionTimelineTest::theAgentCountsItsSubagents()
     QCOMPARE(timeline.session().subagents, 1);
     timeline.apply(s.subagent(EventType::SubagentEnd, kNoon + 2min, u"a1"_s), {});
     QCOMPARE(timeline.session().subagents, 0);
-    QCOMPARE(timeline.session().state, State::Ready);
+    QCOMPARE(timeline.session().state, State::Finished);
 
     // None: the list is empty.
     QCOMPARE(after({s.turn(kNoon), s.subagent(EventType::SubagentStart, kNoon + 10s, u"a1"_s),
                     endSaying(kNoon + 1min, 0)})
                  .session()
                  .state,
-             State::Ready);
+             State::Finished);
     // A turn's end that says nothing leaves the list alone.
     QCOMPARE(after({s.turn(kNoon), s.subagent(EventType::SubagentStart, kNoon + 10s, u"a1"_s),
                     s.turnEnd(kNoon + 1min)})
@@ -458,6 +459,24 @@ void SessionTimelineTest::keepsTheClockOfTheSameWait()
                                             s.event(EventType::TurnIdle, kNoon + 2min)});
     QVERIFY(timeline.session().waitSince == kNoon + 1min);
     QCOMPARE(timeline.session().state, State::Background);
+}
+
+void SessionTimelineTest::keepsWhyATurnEnded()
+{
+    Script s(u"s1"_s);
+    const auto reason = [](const QList<Event> &events) {
+        return after(events).session().stopReason;
+    };
+    Event stopped = s.turnEnd(kNoon + 1min);
+    stopped.stopReason = u"cancelled"_s;
+    const QList<Event> events{s.turn(kNoon), stopped};
+    QCOMPARE(reason(events), u"cancelled"_s);
+    QCOMPARE(reason(events + QList{s.event(EventType::TurnIdle, kNoon + 2min)}), u"cancelled"_s);
+    QCOMPARE(reason(events + QList{s.turn(kNoon + 2min)}), QString());
+    QCOMPARE(reason({s.turn(kNoon), s.turnEnd(kNoon + 1min)}), QString());
+
+    const Session session = after(events).session();
+    QCOMPARE(Session::fromJson(session.toJson()).stopReason, u"cancelled"_s);
 }
 
 void SessionTimelineTest::compactionChangesNothing()
@@ -500,7 +519,7 @@ void SessionTimelineTest::keepsTheLastProgress()
         after({s.turn(kNoon), s.turnEnd(kNoon + 1min), s.progress(kNoon + 2min, 40),
                s.progress(kNoon + 7min, 55), forSummary, s.turnEnd(kNoon + 9min)},
               kNoon + 10min);
-    QCOMPARE(timeline.session().state, State::Ready); // a report says nothing of it
+    QCOMPARE(timeline.session().state, State::Finished); // a report says nothing of it
     QVERIFY(timeline.session().progress);
     QCOMPARE(timeline.session().progress->percent.value_or(-1), 55);
     QVERIFY(timeline.session().progressAt == kNoon + 7min);
@@ -929,7 +948,7 @@ void SessionTimelineTest::eachSubagentIsSilentByItself()
     QCOMPARE(after(background + QList{s.subagent(EventType::SubagentEnd, kNoon + 1min, u"a1"_s)})
                  .session()
                  .state,
-             State::Ready);
+             State::Finished);
 }
 
 // The tool that starts a subagent is silent for as long as that works.
@@ -998,7 +1017,7 @@ void SessionTimelineTest::whyATurnFailed()
     QVERIFY(!after({s.turn(kNoon), failed, s.turn(kNoon + 2h)}).session().failure);
 }
 
-void SessionTimelineTest::aGuessNeverMakesItReady()
+void SessionTimelineTest::aGuessNeverMakesItFinished()
 {
     Script s(u"s1"_s);
     for (const EventType type : {EventType::TurnEnd, EventType::TurnError, EventType::SessionEnd}) {
@@ -1047,7 +1066,7 @@ void SessionTimelineTest::aTurnCanEndTwice()
                         ofTurn(s.tool(kNoon + 6min), u"t1"_s)};
     QCOMPARE(after(events).session().state, State::Working);
     events << ofTurn(s.turnEnd(kNoon + 7min), u"t1"_s);
-    QCOMPARE(after(events).session().state, State::Ready);
+    QCOMPARE(after(events).session().state, State::Finished);
     QVERIFY(after(events).session().lastEventAt == kNoon + 7min);
 }
 
@@ -1069,13 +1088,13 @@ void SessionTimelineTest::dropsWhatAnOldTurnSays()
                                   ofTurn(s.turnEnd(kNoon + 5min), u"t1"_s)})
                  .session()
                  .state,
-             State::Ready);
+             State::Finished);
     // The end of a turn that never ended is no repeat.
     QCOMPARE(after({ofTurn(s.turn(kNoon), u"t1"_s), ofTurn(s.turn(kNoon + 1min), u"t2"_s),
                     ofTurn(s.turnEnd(kNoon + 2min), u"t1"_s)})
                  .session()
                  .state,
-             State::Ready);
+             State::Finished);
 }
 
 void SessionTimelineTest::asksAgainInTheSameTurn()
@@ -1191,7 +1210,7 @@ void SessionTimelineTest::knowsItsPast()
     QCOMPARE(working->state, State::Working);
     QVERIFY(!working->isLatest);
     const auto ready = timeline.momentBefore(kNoon + 1h);
-    QCOMPARE(ready->state, State::Ready);
+    QCOMPARE(ready->state, State::Finished);
     QVERIFY(ready->lastEvent == kNoon + 5min);
     QVERIFY(ready->isLatest);
 }
@@ -1248,7 +1267,7 @@ void SessionTimelineTest::trims()
     SessionTimeline timeline =
         after({s.start(kNoon), s.turn(kNoon + 10min), s.turnEnd(kNoon + 20min)}, kNoon + 30min);
     timeline.trim(kNoon + 15min);
-    QCOMPARE(told(timeline), u"state ready<working"_s);
+    QCOMPARE(told(timeline), u"state finished<working"_s);
     QVERIFY(timeline.firstKnown() == kNoon + 15min);
     QVERIFY(timeline.timesIn(kNoTime, kNoon + 30min) == (WorkTimes{5 * 60, 0, 10 * 60}));
 }

@@ -4,14 +4,25 @@ import Meaning
 
 extension SampleBoard {
     /// A busy day of an invented person.
-    public nonisolated static let busy = BoardState(
-        collector: home, link: .connected,
-        data: BoardData(
-            sessions: Session.list(from: read(busySessions)).map(withTotals),
-            categories: Categories(json: read(busyCategories)),
-            looks: PillLooks(json: read(busyLooks)),
-            attention: AttentionChoices(json: read(busyAttention))),
-        dataAt: now, isLoaded: true)
+    public nonisolated static let busy: BoardState = {
+        var state = BoardState(
+            collector: home, link: .connected,
+            data: BoardData(
+                sessions: Session.list(from: read(busySessions)).map(withTotals),
+                categories: Categories(json: read(busyCategories)),
+                looks: PillLooks(json: read(busyLooks)),
+                attention: AttentionChoices(json: read(busyAttention))),
+            dataAt: now, isLoaded: true)
+        state.notices.take(NoticeList(json: read(busyNotices)), now: now)
+        return state
+    }()
+
+    private nonisolated static let busyNotices = """
+        {"notices": [
+          {"id": 1, "kind": "needs_input", "session": "claude:search", "time": "2026-12-01T11:57:00Z"},
+          {"id": 2, "kind": "pr_blocked", "session": "claude:keys", "time": "2026-12-01T11:59:30Z"}
+        ], "newest": 2}
+        """
 
     /// As the days of `history` have some, all have.
     private nonisolated static func withTotals(_ session: Session) -> Session {
@@ -123,7 +134,7 @@ extension SampleBoard {
            "repos": [{"dir": ".", "repo": "github.com/example/shop", "branch": "sign-in",
                       "touched_at": "2026-12-01T11:50:00Z"}]},
           {"id": "claude:invoice", "agent": "claude", "machine": "desk", "project": "example/shop",
-           "title": "Send invoices as PDF", "state": "ready", "state_since": "2026-12-01T10:02:00Z",
+           "title": "Send invoices as PDF", "state": "finished", "state_since": "2026-12-01T10:02:00Z",
            "status": {"kind": "ready_to_merge", "pull": "https://github.com/example/shop/pull/38"},
            "summary": "Each order has its invoice as a PDF, and the mail to the customer links to it.",
            "summary_at": "2026-12-01T10:02:00Z", "last_event_at": "2026-12-01T10:02:00Z",
@@ -146,7 +157,7 @@ extension SampleBoard {
            "repos": [{"dir": ".", "repo": "github.com/example/shop", "branch": "fast-tests",
                       "touched_at": "2026-12-01T11:59:00Z"}]},
           {"id": "codex:docs", "agent": "codex", "machine": "desk", "project": "example/docs",
-           "title": "Write the install steps for each system", "state": "ready",
+           "title": "Write the install steps for each system", "state": "finished",
            "state_since": "2026-12-01T09:15:00Z",
            "status": {"kind": "not_landed", "reason": "not_pushed", "branch": "install-steps"},
            "summary": "The steps for Windows, macOS and Linux are written, with a picture for each.",
@@ -169,7 +180,7 @@ extension SampleBoard {
            "progress_at": "2026-12-01T11:50:00Z",
            "tokens": {"context": 61000, "window": 200000}},
           {"id": "claude:style", "agent": "claude", "machine": "laptop", "project": "example/docs",
-           "title": "Use the same words everywhere", "state": "ready", "state_since": "2026-12-01T11:31:00Z",
+           "title": "Use the same words everywhere", "state": "finished", "state_since": "2026-12-01T11:31:00Z",
            "status": {"kind": "waiting", "reason": "checks", "pull": "https://github.com/example/docs/pull/7"},
            "last_event_at": "2026-12-01T11:31:00Z",
            "repos": [{"dir": ".", "repo": "github.com/example/docs", "branch": "same-words",
@@ -194,7 +205,7 @@ extension SampleBoard {
            "failure": {"reason": "limit", "limit": "five_hours", "until": "2026-12-01T13:30:00Z"},
            "status": {"kind": "needs_you"}, "last_event_at": "2026-12-01T11:36:00Z"},
           {"id": "claude:draft", "agent": "claude", "machine": "desk", "project": "example/map",
-           "title": "Read maps of the old format", "state": "ready", "state_since": "2026-12-01T08:45:00Z",
+           "title": "Read maps of the old format", "state": "finished", "state_since": "2026-12-01T08:45:00Z",
            "attention": {"level": "on_hold", "note": "waits for the design team", "since": "2026-11-19T10:00:00Z",
              "counts": false, "dimmed": false}, "switches": ["ongoing"],
            "status": {"kind": "your_turn", "reason": "draft", "pull": "https://github.com/example/map/pull/3"},
@@ -207,7 +218,7 @@ extension SampleBoard {
                {"url": "https://github.com/example/map/pull/3", "number": 3, "title": "Old maps",
                 "state": "open", "draft": true}]}]},
           {"id": "claude:keys", "agent": "claude", "machine": "studio", "account": "team@example.com",
-           "project": "example/notes", "title": "Move every app to the new sign-in", "state": "ready",
+           "project": "example/notes", "title": "Move every app to the new sign-in", "state": "finished",
            "state_since": "2026-12-01T11:12:00Z",
            "status": {"kind": "pr_blocked", "reason": "conflict", "pull": "https://github.com/example/notes/pull/21"},
            "summary": "Seven apps use the new sign-in. Four of them still need a hand.",
@@ -278,8 +289,8 @@ extension SampleBoard {
            "question": "Should the search also look in orders that are older than a year?"},
           {"cursor": "19", "time": "2026-12-01T11:41:00Z", "kind": "summary",
            "summary": "The field is there and finds orders by number, name and city. Older orders are left."},
-          {"cursor": "18", "time": "2026-12-01T11:20:00Z", "kind": "state", "state": "working", "from": "ready"},
-          {"cursor": "17", "time": "2026-12-01T10:55:00Z", "kind": "state", "state": "ready", "from": "working"},
+          {"cursor": "18", "time": "2026-12-01T11:20:00Z", "kind": "state", "state": "working", "from": "finished"},
+          {"cursor": "17", "time": "2026-12-01T10:55:00Z", "kind": "state", "state": "finished", "from": "working"},
           {"cursor": "16", "time": "2026-12-01T10:31:00Z", "kind": "state", "state": "working",
            "from": "needs_input"},
           {"cursor": "15", "time": "2026-12-01T10:29:00Z", "kind": "state", "state": "needs_input",
@@ -291,8 +302,8 @@ extension SampleBoard {
 
     private nonisolated static let olderHistory = """
         {"entries": [
-          {"cursor": "9", "time": "2026-12-01T08:10:00Z", "kind": "state", "state": "working", "from": "ready"},
-          {"cursor": "8", "time": "2026-11-30T17:02:00Z", "kind": "state", "state": "ready", "from": "working"},
+          {"cursor": "9", "time": "2026-12-01T08:10:00Z", "kind": "state", "state": "working", "from": "finished"},
+          {"cursor": "8", "time": "2026-11-30T17:02:00Z", "kind": "state", "state": "finished", "from": "working"},
           {"cursor": "7", "time": "2026-11-30T15:40:00Z", "kind": "start", "state": "working"}],
          "log_start": "2026-11-28T09:00:00Z", "start_is_cut": true}
         """

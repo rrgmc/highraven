@@ -28,8 +28,8 @@ enum class FilterField(
     internal fun isSame(a: String, b: String): Boolean = when (this) {
         // Matched whatever their case, as each collector has its own.
         Category, Attention, Switches -> a.equals(b, ignoreCase = true)
-        // Ready and idle read as one.
-        State -> a == b || setOf(a, b) == setOf(SessionState.Ready.wire, SessionState.Idle.wire)
+        // Finished and idle read as one.
+        State -> a == b || setOf(a, b) == setOf(SessionState.Finished.wire, SessionState.Idle.wire)
         else -> a == b
     }
 }
@@ -69,7 +69,7 @@ fun SessionFilter.with(field: FilterField, value: String, choice: Choice): Sessi
     )
 }
 
-/** The archived sessions stand among the states of the form, but are no state: they show with the others, alone, or not. */
+/** The archived sessions stand among the work statuses of the form, as "Hidden", but the collector has no such status: they show with the others, alone, or not. */
 val SessionListSettings.archivedChoice: Choice
     get() = when {
         !archived -> Choice.Not
@@ -117,7 +117,7 @@ data class FilterValues(private val known: Map<FilterField, List<String>>) {
             return FilterValues(
                 mapOf(
                     // Idle takes a finished turn too.
-                    FilterField.State to (SessionState.entries - SessionState.Ready).sortedBy(::stateRank).map { it.wire },
+                    FilterField.State to (SessionState.entries - SessionState.Finished).sortedBy(::stateRank).map { it.wire },
                     FilterField.Status to StatusKind.entries.map { it.wire },
                     // A session says nothing of the default level, so the filter calls it "".
                     FilterField.Attention to attention.levels.map { if (it.isDefault) "" else it.id },

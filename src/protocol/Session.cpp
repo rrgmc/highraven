@@ -69,7 +69,7 @@ std::optional<std::chrono::seconds> Session::reportedLeft(Time now) const
         state == SessionState::Ended || isProgressOutdated(now))
         return std::nullopt;
     // While nothing goes on, the work that is left stays as much as it was.
-    const bool isStopped = state == SessionState::Ready || state == SessionState::Idle ||
+    const bool isStopped = state == SessionState::Finished || state == SessionState::Idle ||
                            state == SessionState::NeedsInput || state == SessionState::Error;
     const Time until = isStopped && isSet(stateSince) ? std::min(stateSince, now) : now;
     const auto left =
@@ -135,6 +135,7 @@ QJsonObject Session::toJson() const
         json.insert("needs"_L1, needs->toJson());
     if (failure)
         json.insert("failure"_L1, failure->toJson());
+    put(json, "stop_reason"_L1, stopReason);
     put(json, "subagents"_L1, qint64(subagents));
     put(json, "wait_pr"_L1, waitPr);
     put(json, "background"_L1, background);
@@ -213,6 +214,7 @@ Session Session::fromJson(const QJsonObject &json)
         session.needs = Needs::fromJson(json.value("needs"_L1).toObject());
     if (json.value("failure"_L1).isObject())
         session.failure = Failure::fromJson(json.value("failure"_L1).toObject());
+    session.stopReason = json.value("stop_reason"_L1).toString();
     session.subagents = json.value("subagents"_L1).toInt();
     session.waitPr = json.value("wait_pr"_L1).toString();
     session.background = json.value("background"_L1).toBool();

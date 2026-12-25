@@ -7,7 +7,7 @@ public struct BoardChoice: Hashable, Sendable {
 
     /// A wide window has the board, not browse.
     public var isOn = false
-    /// While the board shows.
+    /// While a wide window shows, with the board or browse.
     public var keepsScreenOn = false
     /// The IDs of the views. Nil until one is chosen. It can name views that are gone.
     private var chosen: [String]?

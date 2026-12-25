@@ -205,7 +205,7 @@ The app tells you when a newer version is out, and **Collectors > Updates** look
 
 ## iPhone and iPad
 
-iOS or iPadOS 17 or newer. The app watches the sessions of a collector on another computer, and reports nothing itself. It has views of your own: **Now**, with the sessions by status and what needs you at the top, **By project** and **Activity** to begin with. A tap on a session opens its details. In a wide window, as on an iPad, they open over the list from the right, or beside it when you choose so under **Collectors > Session details**. Such a window can also show up to three views as the columns of a board.
+iOS or iPadOS 17 or newer. The app watches the sessions of a collector on another computer, and reports nothing itself. It has views of your own: **Now**, with the sessions by status and what needs you at the top, **By project** and **Activity** to begin with. A tap on a session opens its details. In a wide window, as on an iPad, they open over the list from the right. Such a window can also show up to three views as the columns of a board.
 
 It is not in the App Store. An iPhone or iPad only runs an app that was signed for it, so you sign this one with your own Apple account, on a Mac with Xcode. The account sets how long the app then runs:
 
@@ -317,6 +317,7 @@ Sessions that already run take the hooks at their next start.
 Both commands can go on by themselves, in the session where you type them and while it is open:
 
 - `/highraven-progress every 10 minutes` sends the progress now and then every 10 minutes. Each one is a short turn of that session, so it uses a little of your plan.
+- Both end by themselves when the work is done, after a last report. Type the command again for new work. With `forever` after the interval, as in `/highraven-progress every 10 minutes forever`, it goes on until you stop it. With a duration, as in `every 10 minutes for 2 hours`, it ends after that time, or before it when the work is done.
 - The same with another interval replaces the first one, and `/highraven-progress stop` ends it.
 - The progress is what the session has at hand: a percentage, a count such as 13 of 20, a rough time left, the goal, the next step and a checklist, or only some of these.
 - After an update that changes these commands, High Raven says that the hooks are out of date. Press **Update Hooks**, or run `highraven-collector skill --dir <config folder>`.
@@ -339,11 +340,11 @@ On a computer without a display, or in a script, the commands do the same. `skil
 
 Codex keeps a list of its tasks only when that is turned on. With **Turn on the task list of Codex** ticked, **Install Hooks** does it, and later **Update Hooks**; on the command line it is `install --agent codex --task-list`. It counts for new sessions.
 
-**Antigravity** is there too, or `install --agent antigravity`. Its app and its command line share one file of hooks, so one step covers both. Restart the app after it. Use version 2.41.1 of the app, or 1.5.30 of `agy`, or a newer one: an older one may refuse its tools because of a hook. It does not say when it waits for an approval, so that shows as **May need you** once a tool has been silent for a while.
+**Antigravity** is there too, or `install --agent antigravity`. Its app and its command line share one file of hooks, so one step covers both. Restart the app after it. Use version 2.41.1 of the app, or 1.5.30 of `agy`, or a newer one: an older one may refuse its tools because of a hook. The command line says when it waits for an approval through its status line, which this sets up too, unless you have one of your own. The app does not say it, so there it shows as **May need you** once a tool has been silent for a while.
 
 ## Notifications
 
-High Raven shows one when a session has waited for you for 15 seconds, on the computer that you use. **Tell me when it waits for**, under **Notifications** in the collector's settings, changes that time. It does so while it runs, also with its window closed: its icon stays in the tray or the menu bar until you choose **Quit** there. What shows on a computer is under **Notifications** in **File > Settings…**. A computer needs no coding agent for it, only High Raven, [connected to the collector](#more-computers).
+High Raven shows one when a session waits for you, on the computer that you use: after 5 seconds when it is stopped until you answer, and after a minute when the answer can wait. **Tell me when it waits for** and **When the answer can wait**, under **Notifications** in the collector's settings, change these times. It does so while it runs, also with its window closed: its icon stays in the tray or the menu bar until you choose **Quit** there. What shows on a computer is under **Notifications** in **File > Settings…**. A computer needs no coding agent for it, only High Raven, [connected to the collector](#more-computers).
 
 ## More computers
 
@@ -380,7 +381,7 @@ When two homes share no private network, a computer that stays in the second hom
 
 What the others get:
 
-- **Its settings are read-only for them,** as they are on the secondary itself: they change on the primary. They can archive sessions and give them a category.
+- **Its settings are read-only for them,** as they are on the secondary itself: they change on the primary. They can hide sessions and give them a category.
 - **Its pull requests and checks** are asked while any computer's High Raven shows it.
 - **Their sessions and marks stay on the secondary,** and never reach the primary. A computer that should show at both homes is paired with both.
 - **They cannot make their own collector a secondary of it:** a secondary is never copied from. For that, pair them with the primary.

@@ -33,6 +33,9 @@ bool asksMeanwhile(const Event &event);
 // Whether I broke the session's turn off, which ends it without having finished.
 bool isBrokenOff(const Event &event);
 
+// Why the last turn ended (Session::stopReason), given what was `current`.
+QString stopReasonAfter(const Event &event, const QString &current);
+
 // The state that `event` leads to. Nothing when it leaves the state, and an open question, alone.
 std::optional<SessionState> stateAfter(const Event &event, const Situation &before);
 

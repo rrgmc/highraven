@@ -34,14 +34,14 @@ So the hook needs no answer for this agent. **Older versions could not be tried.
 | `PreInvocation` with 1 and more | `tool.end` |
 | `PreToolUse` | `tool.start`; for `ask_question`, `input.required` |
 | `PostToolUse` | `tool.end` |
-| `Stop` | `turn.end`, with `background` when `fullyIdle` is false; `turn.error` for `ERROR` |
+| `Stop` | `turn.end`, with `background` when `fullyIdle` is false; `turn.error` for `ERROR` and for a limit |
 | the first `PreInvocation` of a subagent, its `Stop` | `subagent.start`, `subagent.end` |
 | none | a turn that was broken off, from the [transcript](#the-transcript) |
 | none | `session.end`, from [the process](watcher.md#when-the-process-ends) |
 
 - A question ends with the `PostToolUse` of `ask_question`. A plan to review is a question too, and the session waits on it from its `Stop` on.
 - A reply that closes with a question makes the `turn.end` a [guess](watcher.md#a-turns-end) that it waits for me. With `fullyIdle` false it [can wait](protocol.md#questions-that-can-wait).
-- `terminationReason`: `NO_TOOL_CALL` is `end_turn`, `USER_CANCELED` is `cancelled`, `MAX_INVOCATIONS` is `max_turn_requests`. Only the first was seen.
+- `terminationReason`: `NO_TOOL_CALL` is `end_turn`, `USER_CANCELED` is `cancelled`. `MAX_INVOCATIONS` and `MAX_FORCED_INVOCATIONS` are a [failure](protocol.md#why-a-turn-failed) with the reason `max_steps`, and `MAX_TOKEN_BUDGET_EXCEEDED` one with `max_tokens`, as the work is not done. Only the first was seen.
 
 ## What happens, and what the hooks say
 
@@ -112,4 +112,16 @@ The agent keeps a list of its work with the tool `update_steps`. Both `PreToolUs
 
 `conversation_summaries.db`, beside the transcripts' folder, has a `status` of running or idle for each conversation. It went idle within a second or two of a cancel, and its summary grows while an approval or a question is open. It is undocumented, and stays at running when the app is closed in the middle of a turn. So it is a last resort, not a source, and we do not read it.
 
-The terminal UI also gives a custom status line `tool_confirmation_pending` (changelog, not tried).
+### The status line
+
+The terminal UI pipes its state as JSON to a command, set as `statusLine` in `~/.gemini/antigravity-cli/settings.json` ([documentation](https://antigravity.google/docs/cli/statusline.md)). Tried on 2026-12-25 with `agy` 1.6.4 on macOS. Ours is there to say when an approval is open: `highraven-hook --agent antigravity --status-line` ([what the watcher makes of it](watcher.md#an-approval-that-was-given)).
+
+- **It says when an approval is open.** `tool_confirmation_pending` was `true` from the dialog on, with the `agent_state` `tool_use`, and gone when I approved, as the command began. It is left out when none is open.
+- **It says what goes on after a turn:** `task_count` was 1 while a command ran on in the background and the `agent_state` was already `idle`. Both changed when the command ended. We do not use it: `Stop` says the same.
+- `conversation_id` is the one that the hooks have, by the documentation, and is empty before the first prompt.
+- It runs when the state changes, at most every 0.3 s, is ended after 5 s, and is turned off for the session after 30 failures in a row (docs).
+- **In the mode `auto` nothing was asked:** it approved the command itself. `--mode accept-edits` asked.
+- **There is one status line,** so one of the user's own stays and ours is not put in. With `stack_with_default` the built-in line stays above ours, which prints nothing.
+- It is documented for the command line only, so the app keeps [the guess from silence](protocol.md#guessed-waits).
+- **Its input has the account's email, the plan and folders.** The hook hands over the conversation's ID and whether an approval is open, and nothing else.
+- Not seen: whether an empty line takes a row of the terminal, whether a running `agy` takes a change of its settings, whether a question or a subagent's approval sets `tool_confirmation_pending`, and Windows.

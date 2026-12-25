@@ -239,7 +239,7 @@ Done when a question left unanswered for a minute shows one notification on the 
 3. Start High Raven, on macOS allow its notifications, and close its window: its icon stays. With the hooks installed, let a session ask something and leave it for a minute. One notification shows, named "High Raven".
 4. Click it with the window closed, then one with the window open, one with it minimised, and one with it on another virtual desktop or Space. The session's window comes to the front where you are.
 5. Let three wait, and click the middle one: it opens its own session.
-6. Answer a question within 15 seconds: nothing shows.
+6. Answer a question within 5 seconds: nothing shows.
 7. Turn the app's notifications off in the system's settings: the menu of High Raven's icon says so. Quit High Raven, and let a session ask: nothing shows. Click an old notification: it starts High Raven at that session.
 8. Tick **Start when I sign in** in the settings of both, and sign out and in: the icons come, High Raven's without its window, also when a session started before them. On Windows look for them under Startup apps in Task Manager, turn one off there, and see that its settings have no tick. On macOS do that under Login Items in the System Settings.
 9. End the collector's tray version by force, then use a session: the hook starts the tray version again. On macOS use Activity Monitor, as an app without a Dock icon is not in the Force Quit window; launchd starts it again by itself, if it had started it at sign-in.
@@ -489,6 +489,8 @@ Every session reads as one or the other: in the list, the panels, the counts of 
 
 ### Idle
 
+The state that is called `ready` here is `finished` since 2026-12-25.
+
 1. **The status:** a finished turn with nothing more to say is `idle`, as an open session with no turn yet. `your_turn` keeps only its pull requests (`draft`, `open`). The status is never stored, so only its rule changes, and an older UI shows "Idle" too. The states `ready` and `idle` do not change.
 2. **The words:** the UI shows "Idle" for both, in the status and in the state's badge, and the state's filter and groups take them as one. "Ready" and "Your turn" are no longer said of a finished turn. "Your turn" stays for a pull request, as do "Needs you", "PR blocked" and "Ready to merge".
 3. **The tooltip** says what matters: "Idle for 25 min, since its last reply at 14:02 (worked 40 min)", or "Opened 5 min ago, no prompt yet".
@@ -581,7 +583,7 @@ A session is **at work** while its state is `working`, or `background` with a su
 - **The filter, the groups, the order and the tray** go by the status, not by the second one, since they say whose move it is. A session at work with a blocked pull request is in the group "Working". `dependsOnMe()` in `src/protocol/SessionStatus` goes by the status and stays as M19 built it, so the collector's `depend_on_you` and the tray's line ("2 sessions depend on you") do not count it.
 - The details window shows both, with the same tooltips.
 
-**Notifications** go by the status, as now, so `pr_blocked`, `ready_to_merge` and `not_landed` wait by themselves while the session is at work and during the grace. Their wait begins when the trouble becomes the status, and they tell once it has held for the time in `after` (a minute then, 15 seconds now), as before: about 75 seconds after the stop, once. Why: a notice asks me to act, and while the session works on the trouble, my acting would cross it. If the session mends it, nothing was worth telling. `all_merged` waits for the session already. `ci_failed` and `pr_merged` stay as they are: they are news that I turned on, not my move.
+**Notifications** go by the status, as now, so `pr_blocked`, `ready_to_merge` and `not_landed` wait by themselves while the session is at work and during the grace. Their wait begins when the trouble becomes the status, and they tell once it has held for the time in `after` (a minute then; now [each has its own](collector.md#how-long-a-wait-is-left-alone)), as before, once. Why: a notice asks me to act, and while the session works on the trouble, my acting would cross it. If the session mends it, nothing was worth telling. `all_merged` waits for the session already. `ci_failed` and `pr_merged` stay as they are: they are news that I turned on, not my move.
 
 ### Work that goes on after the turn
 

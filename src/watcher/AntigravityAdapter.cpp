@@ -1,6 +1,7 @@
 #include "watcher/AntigravityAdapter.h"
 
 #include "watcher/AntigravityHooks.h"
+#include "watcher/AntigravityStatusLine.h"
 #include "watcher/AntigravityTools.h"
 #include "watcher/AntigravityTranscript.h"
 #include "watcher/AntigravityUsage.h"
@@ -35,16 +36,14 @@ constexpr HookName kHooks[] = {
     {"Stop"_L1, EventType::TurnEnd},
 };
 
-// Why a turn ended, in the protocol's words. ERROR is an event of its own.
-QString stopReason(const QString &reason)
+// Which of its own limits cut a turn off, so that its work is not done. Empty for any other end.
+QString limitReached(const QString &reason)
 {
-    if (reason == "USER_CANCELED"_L1)
-        return kStopCancelled;
     if (reason == "MAX_INVOCATIONS"_L1 || reason == "MAX_FORCED_INVOCATIONS"_L1)
-        return u"max_turn_requests"_s;
+        return u"max_steps"_s;
     if (reason == "MAX_TOKEN_BUDGET_EXCEEDED"_L1)
         return u"max_tokens"_s;
-    return u"end_turn"_s;
+    return {};
 }
 
 QString cleanPath(const QJsonValue &path)
@@ -59,6 +58,29 @@ QString cleanPath(const QJsonValue &path)
 bool endsWithItsSessions(const QString &, const QString &parent)
 {
     return !parent.isEmpty() && programName(parent) != "agy"_L1;
+}
+
+// What our status line hands over, whenever the command line's state changes. The hook itself takes
+// these two fields out of the many that the agent gives it (hook/HandOver.cpp).
+std::optional<AgentEvent> readStatusLine(const HandOver &handOver)
+{
+    AgentEvent read;
+    Event &event = read.event;
+    event.sessionId = handOver.input.value("conversationId"_L1).toString();
+    if (event.sessionId.isEmpty())
+        return std::nullopt;
+    const bool waits = handOver.input.value("toolConfirmationPending"_L1).toBool();
+    event.type = waits ? EventType::InputRequired : EventType::ToolEnd;
+    event.id = eventId(handOver, "event");
+    event.agent = handOver.agent;
+    event.nativeEvent = u"StatusLine"_s;
+    event.time = Time(std::chrono::milliseconds(handOver.at.toMSecsSinceEpoch()));
+    event.origin = EventOrigin::Protocol;
+    event.confidence = Confidence::Announced;
+    if (waits)
+        event.needs = Needs{.reason = u"approval"_s, .message = {}, .tool = {}, .subagentId = {}};
+    read.isApprovalState = true;
+    return read;
 }
 
 class AntigravityAgent : public Agent
@@ -92,6 +114,18 @@ public:
     const TranscriptFormat &transcript() const override { return antigravityTranscript(); }
     QString projectOfWorktree(const QString &) const override { return {}; } // none was seen
     const HooksFormat &hooks() const override { return antigravityHooks(); }
+    bool isBesideOutdated(const QString &folder, const AgentHooks::Setup &setup) const override
+    {
+        return AntigravityStatusLine(folder, setup).isOutdated();
+    }
+    FileChange installBeside(const QString &folder, const AgentHooks::Setup &setup) const override
+    {
+        return AntigravityStatusLine(folder, setup).install();
+    }
+    FileChange uninstallBeside(const QString &folder, const AgentHooks::Setup &setup) const override
+    {
+        return AntigravityStatusLine(folder, setup).uninstall();
+    }
     HookFields hookFields() const override { return {"hookEventName"_L1, "conversationId"_L1}; }
     // One for the app and the command line, which cannot be moved.
     QStringList foldersIn(const QString &home) const override
@@ -146,6 +180,8 @@ std::optional<AgentEvent> readAntigravityEvent(const HandOver &handOver)
 {
     const QJsonObject &input = handOver.input;
     const QString hook = input.value("hookEventName"_L1).toString();
+    if (hook == "StatusLine"_L1)
+        return readStatusLine(handOver);
     const auto found = std::find_if(std::begin(kHooks), std::end(kHooks),
                                     [&hook](const HookName &known) { return known.name == hook; });
     const QString conversation = input.value("conversationId"_L1).toString();
@@ -245,11 +281,14 @@ std::optional<AgentEvent> readAntigravityEvent(const HandOver &handOver)
             read.subagentTranscript = transcript;
             break;
         }
-        if (reason == "ERROR"_L1) {
+        const QString limit = limitReached(reason);
+        if (reason == "ERROR"_L1 || !limit.isEmpty()) {
             event.type = EventType::TurnError;
+            if (!limit.isEmpty())
+                event.failure = Failure{.reason = limit, .limit = {}, .until = {}};
             break;
         }
-        event.stopReason = stopReason(reason);
+        event.stopReason = reason == "USER_CANCELED"_L1 ? kStopCancelled : u"end_turn"_s;
         event.background = goesOn;
         read.mayGoOnByItself = true;
         read.replyInTranscript = event.stopReason != kStopCancelled;

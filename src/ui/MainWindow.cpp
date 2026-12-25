@@ -11,6 +11,7 @@
 #include "ui/CollectorCommands.h"
 #include "ui/DockCounts.h"
 #include "ui/ForgeBanner.h"
+#include "ui/HiddenBanner.h"
 #include "ui/OfferBanner.h"
 #include "ui/SettingsDialog.h"
 #include "ui/UiSettings.h"
@@ -297,7 +298,7 @@ void MainWindow::Private::buildWindow()
     connect(actions, &DashboardActions::duplicateRequested, q, &MainWindow::duplicateDashboard);
 
     if (services.data) {
-        appBar = new AppToolBar(*services.data, q);
+        appBar = new AppToolBar(*services.data, services.registry, q);
         q->addToolBar(Qt::TopToolBarArea, appBar);
         q->addToolBarBreak(Qt::TopToolBarArea);
         connect(appBar, &AppToolBar::showRequested, q, [this] { showToolbar(true); });
@@ -341,6 +342,7 @@ void MainWindow::Private::buildWindow()
     if (services.data) {
         column->addWidget(new OfferBanner(services.data->choice(), central));
         column->addWidget(new ForgeBanner(*services.data, central));
+        column->addWidget(new HiddenBanner(*services.data, central));
     }
     column->addWidget(actions->makeEditBar(central));
     stack = new QStackedWidget(central);

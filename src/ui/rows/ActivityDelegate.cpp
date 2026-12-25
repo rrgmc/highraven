@@ -28,7 +28,7 @@ bool isForMe(const Activity &entry)
             (entry.state == SessionState::NeedsInput || entry.state == SessionState::Error));
 }
 
-// "Ready after 2 min", or what happened when that is not a change of state.
+// "Idle after 2 min", or what happened when that is not a change of state.
 QString statusOf(const ActivityRow &row)
 {
     const Activity &entry = row.entry;

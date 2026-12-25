@@ -67,7 +67,7 @@ QString state(SessionState state)
 {
     switch (state) {
     case SessionState::Idle:
-    case SessionState::Ready: // a finished turn asked nothing
+    case SessionState::Finished: // a finished turn asked nothing
         return tr("Idle");
     case SessionState::Working:
         return tr("Working");
@@ -120,6 +120,11 @@ QString status(SessionStatus::Kind kind)
         break;
     }
     return state(SessionState::Unknown);
+}
+
+QString hiddenStatus()
+{
+    return tr("Hidden");
 }
 
 QString status(const SessionStatus &status)
@@ -596,7 +601,7 @@ WorkTimes timesAt(const KnownSession &known, Time now)
     case SessionState::Error:
         times.waiting += since;
         break;
-    case SessionState::Ready: // a finished turn asked nothing
+    case SessionState::Finished: // a finished turn asked nothing
     case SessionState::Idle:
     case SessionState::Unknown:
         times.idle += since;

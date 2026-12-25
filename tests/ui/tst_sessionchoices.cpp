@@ -601,6 +601,15 @@ private slots:
         fails.failure.emplace().reason = "sign_in";
         const QString why = SessionParts::failureLine(fails, live->now());
         QVERIFY(!why.isEmpty());
+        Session stopped = fails;
+        stopped.state = SessionState::Finished;
+        QVERIFY(!SessionParts::statusToolTip(stopped, live->now()).contains("You stopped it"));
+        const QString unsaid = "still runs";
+        QVERIFY(!SessionParts::statusToolTip(stopped, live->now()).contains(unsaid));
+        stopped.capabilities.emplace().background = false;
+        QVERIFY(SessionParts::statusToolTip(stopped, live->now()).contains(unsaid));
+        stopped.stopReason = "cancelled";
+        QVERIFY(SessionParts::statusToolTip(stopped, live->now()).contains("You stopped it"));
         for (const SessionLook &asked : looks) {
             look(asked);
             for (const int width : {kWide, kNarrow}) {

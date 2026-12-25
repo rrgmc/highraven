@@ -202,6 +202,7 @@ void CodexSessionsTest::aQuestionAfterTheTurn()
     QTRY_VERIFY(m_queues->isIdle());
     QCOMPARE(sent(), u"turn.start input.required turn.end"_s);
     QVERIFY(last().needs);
+    QVERIFY(!last().needs->canWait); // the turn is over, so now nothing goes on without it
     QCOMPARE(asksMe(), u"Merge it now?"_s);
     take(4, "UserPromptSubmit", {{"prompt"_L1, "<send_user_message_question_reply>Yes"_L1}});
     take(5, "Stop", {{"last_assistant_message"_L1, "Merged."_L1}});
@@ -300,7 +301,7 @@ void CodexSessionsTest::aDeclinedApproval()
     transcript(tokens(300, 260, 30));
     take(5, "Stop", {{"last_assistant_message"_L1, "Then not."_L1}});
     QTRY_VERIFY(m_queues->isIdle());
-    QCOMPARE(state(), u"ready"_s);
+    QCOMPARE(state(), u"finished"_s);
 }
 
 void CodexSessionsTest::approvalsOfSubagents()
@@ -339,7 +340,7 @@ void CodexSessionsTest::repeats()
     QCOMPARE(state(), u"working"_s);
     take(5, "Stop", in({}, "t2"));
     QTRY_VERIFY(m_queues->isIdle());
-    QCOMPARE(state(), u"ready"_s);
+    QCOMPARE(state(), u"finished"_s);
 }
 
 void CodexSessionsTest::saysWhatCodexCanReport()
@@ -365,7 +366,7 @@ void CodexSessionsTest::saysWhatCodexCanReport()
     m_queues->take(hook(3, u"UserPromptSubmit"_s, {}, u"c1"_s));
     QTRY_VERIFY(m_queues->isIdle());
     QVERIFY(!last().capabilities); // Claude Code reports everything
-    QVERIFY(last().confidence == Confidence::NotSaid);
+    QVERIFY(last().confidence == Confidence::Announced);
 }
 
 void CodexSessionsTest::linksBesideAQuestion()

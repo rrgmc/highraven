@@ -60,7 +60,7 @@ internal fun toneOf(state: SessionState): Tone = when (state) {
     SessionState.Working -> Tone.Busy
     SessionState.Background -> Tone.Elsewhere
     SessionState.Error -> Tone.Bad
-    SessionState.Ready, SessionState.Idle, SessionState.Ended, SessionState.Unknown -> Tone.Neutral
+    SessionState.Finished, SessionState.Idle, SessionState.Ended, SessionState.Unknown -> Tone.Neutral
 }
 
 internal fun toneOf(kind: StatusKind): Tone = when (kind) {
@@ -126,6 +126,11 @@ internal fun Modifier.ground(ground: RowGround?, strength: () -> Float): Modifie
         if (share > 0) drawRect(latest, alpha = share)
     }
 }
+
+/** Of the bell of a session that sent a notification: yellow, not the amber of [Tone.Attention], and dark enough on white. */
+internal val notifiedColour: Color
+    @Composable @ReadOnlyComposable
+    get() = Color(if (isSystemInDarkTheme()) 0xFFFACC15 else 0xFFB88700)
 
 /** "#rrggbb", as a category has it. Null for anything else. */
 internal fun colourFrom(text: String): Color? =

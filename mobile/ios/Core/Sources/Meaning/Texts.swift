@@ -4,11 +4,13 @@ import Foundation
 /// the language of the system, so nothing here comes from a formatter that asks for it.
 public enum Texts {
     public static let uncategorized = "Uncategorized"
+    /// The work status of an archived session.
+    public static let hidden = "Hidden"
     private static let mayNeedYou = "May need you"
 
     public static func state(_ state: SessionState) -> String {
         switch state {
-        case .idle, .ready: "Idle"  // a finished turn asked nothing
+        case .idle, .finished: "Idle"  // a finished turn asked nothing
         case .working: "Working"
         case .needsInput: "Needs input"
         case .background: "Background"
@@ -172,6 +174,8 @@ public enum Texts {
         case "model": return "The model is not available"
         case "too_long": return "The reply was too long"
         case "refused": return "The request was refused"
+        case "max_steps": return "It reached its limit of steps"
+        case "max_tokens": return "It reached its limit of tokens"
         default: return ""
         }
     }

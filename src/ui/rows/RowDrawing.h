@@ -108,7 +108,8 @@ struct RowPart {
     bool isOutline = false; // a badge or a dot that is only a whole outline: it does not count yet
                             // (a dot that is a guess too has a broken one)
     bool isRight = false;   // the text ends at the right edge
-    bool isBusy = false;    // a badge with such a dot before its text
+    bool isBusy = false;    // a badge with such a dot before its text, or a meter that a light band
+                            // glides along
     qreal share = 0;
     std::vector<std::pair<QColor, int>> segments;
     QString toolTip;
@@ -141,6 +142,7 @@ inline const QColor good{0x16, 0xa3, 0x4a};
 inline const QColor busy{0x25, 0x63, 0xeb};
 inline const QColor merged{0x93, 0x33, 0xea};
 inline const QColor unlanded{0xa1, 0x62, 0x07}; // work without a pull request
+inline const QColor notified{0xea, 0xb3, 0x08}; // yellow, so that it is not the amber of a wait
 inline const QColor neutral{0x78, 0x78, 0x80};
 // Of what a session belongs to: only in outlines and pale tints, since the
 // states have colours like these.
@@ -148,6 +150,16 @@ inline const QColor agent{0x64, 0x74, 0x8b}; // slate: a pink one looked like an
 inline const QColor project{0x3b, 0x82, 0xf6};
 inline const QColor machine{0x14, 0xa0, 0x92};
 inline const QColor account{0xa8, 0x55, 0xf7};
+// How much of the text's colour the background of a row has. A group's is well above that of every
+// other row, or a shaded session looks like the heading of a group.
+inline qreal headingShade(bool isDark)
+{
+    return isDark ? 0.14 : 0.09;
+}
+inline qreal stripeShade(bool isDark)
+{
+    return isDark ? 0.035 : 0.025;
+}
 } // namespace rowcolours
 
 // What a pill shows. With no text it is its icon alone.

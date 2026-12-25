@@ -8,7 +8,7 @@ The facts below come from the agents' docs, source and forums in December 2026, 
 
 - **Goal.** Any session of a supported agent, on any machine, shows with its state, and notifies when it needs me.
 - **The hard part is "needs me".** Start, working, turn done and errors are easy for every agent. Waiting on an approval or an answer is not: only Claude and Codex announce both. Gemini CLI announces approvals only, Antigravity questions only, and Cursor neither.
-- **Honesty, not harder guessing.** Each state says where it came from. A guess shows and notifies as a guess. What cannot be told is `unknown`, never `ready`.
+- **Honesty, not harder guessing.** Each state says where it came from. A guess shows and notifies as a guess. What cannot be told is `unknown`, never `finished`.
 - **Not in scope:** controlling sessions, reading the terminal's screen, cloud agents, and an OpenTelemetry receiver ([Decided against](#decided-against)).
 
 ## What the agents expose
@@ -45,7 +45,7 @@ No existing tool watched several agents' sessions, started anywhere, across mach
 | `context.compact` | `PreCompact` | `PreCompress` | none | `preCompact` |
 | `session.end` | `SessionEnd` | `SessionEnd` | none (liveness) | `sessionEnd` |
 
-- **Stop reasons.** Antigravity's `NO_TOOL_CALL` is `end_turn`, `USER_CANCELED` is `cancelled` (documented, but a cancel sent no `Stop`), `MAX_INVOCATIONS` is `max_turn_requests`. Cursor's `completed`, `aborted` and `error` map the same way.
+- **Stop reasons.** Antigravity's `NO_TOOL_CALL` is `end_turn`, `USER_CANCELED` is `cancelled` (documented, but a cancel sent no `Stop`), `MAX_INVOCATIONS` is a `turn.error` with the reason `max_steps`. Cursor's `completed`, `aborted` and `error` map the same way.
 - **Codex's reviews.** A `PermissionRequest` is no `input.required` when the transcript's last `turn_context` has `approvals_reviewer` `auto_review`.
 - **Codex's questions** stay open after the tool's `PostToolUse` and even after `Stop`. The answer comes as a `UserPromptSubmit` that begins with `<send_user_message_question_reply>`, which ends the wait and is no new turn.
 - **Repeats.** The collector drops a `turn.end` or `input.required` that is sent again with the same `turn_id` ([the rule](protocol.md#repeats)): Codex Desktop was reported to send old ones again, with new hook calls and so new event IDs. This was not seen.
@@ -60,7 +60,7 @@ Each state change stores its `origin` (`hook`, `protocol`, `timer`, `text`, `pro
 
 > This is a guess: `PreToolUse` `run_command` at 14:02, and nothing after it for 20 s
 
-A timer may infer a wait, or move a silent session to `unknown` or stale. It never makes one `ready` or `ended`: an end needs `session.end` or a dead process.
+A timer may infer a wait, or move a silent session to `unknown` or stale. It never makes one `finished` or `ended`: an end needs `session.end` or a dead process.
 
 **An inferred wait** shows as "may need you", in a style of its own, and notifies only after 3 minutes (a setting, or off), as "May need input: …".
 
@@ -85,17 +85,17 @@ Every agent stops at the first rung it has:
 | Rung | How | Example |
 |---|---|---|
 | 1 | a hook that announces the wait | Claude `PermissionRequest`, Gemini `ToolPermission`, Antigravity `ask_question`, Codex `request_user_input_async` |
-| 2 | the vendor's protocol, as a side source | Codex app-server `waitingOnApproval` |
+| 2 | the vendor's protocol, as a side source | Antigravity's status line, Codex app-server `waitingOnApproval` |
 | 3 | a hook before the tool and a timer, cancelled by the next event | `PreToolUse` with no `PostToolUse` after 20 s |
 | 4 | reading the last reply at the turn's end | "does this reply ask me something?" |
-| 5 | plain `ready` | |
+| 5 | plain `finished` | |
 
 | Agent | Approval | Question |
 |---|---|---|
 | Claude Code | 1 | 1 |
 | Codex | 1, unless a model reviews | 1, and 4 on `last_assistant_message` |
 | Gemini CLI | 1 | 1 if `BeforeTool` fires for `ask_user`, else 4 |
-| Antigravity | 3 | 1 for `ask_question` and a plan to review, 4 on `Stop` `NO_TOOL_CALL`, else 5 |
+| Antigravity | 2 in the command line, 3 in the app | 1 for `ask_question` and a plan to review, 4 on `Stop` `NO_TOOL_CALL`, else 5 |
 | Cursor Agents Window | 5 | 5 |
 | Grok TUI | 1 if its `Notification` means a wait, else 5 | 5 |
 
@@ -155,14 +155,14 @@ Codex comes first, since it announces nearly everything and so shapes the adapte
 
   **As built:**
   - The question goes out with the `turn.end`, as [a guess](watcher.md#a-turns-end): it shows as "may need you", and notifies after 3 minutes. One that the agent asks itself wins, and is certain.
-  - Claude Code's stays certain, as it was: its events do not say how they are known.
+  - Claude Code's was certain at first, and is a guess since 2026-12-25, as for the others.
   - A summary that is written for the turn does not answer it yet.
   - Seen with real sessions of `agy` 1.6.1. For Codex with invented events only.
 
 ## Later
 
 - **Codex's app-server** as a side source, only if approvals slip through. It sees only sessions on its shared daemon, and may change without notice.
-- **Starting a session over ACP.** Sessions started that way report every wait exactly. It is a feature of its own.
+- **Starting a session over ACP.** Sessions started that way report every wait exactly. It is a feature of its own. [running-sessions.md](running-sessions.md) has the research on it.
 
 ## Decided against
 

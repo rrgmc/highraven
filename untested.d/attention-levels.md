@@ -1,1 +1,0 @@
-- manual: the levels with real sessions, from the desktop once it has the menu: a session on hold with a blocked pull request, and a muted one that asks something, with a phone that is paired.

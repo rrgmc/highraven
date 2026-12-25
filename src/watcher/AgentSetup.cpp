@@ -48,6 +48,20 @@ const Agent &agentOf(const AgentFolder &folder)
     return *agent;
 }
 
+AgentHooks::Setup hookSetup(const AppPaths &paths)
+{
+    return {.hook = programFile(u"highraven-hook"_s), .dataOption = paths.arguments()};
+}
+
+void add(HooksChange &all, const FileChange &one)
+{
+    all.changed = all.changed || one.changed;
+    if (!one.backup.isEmpty())
+        all.backups.append(one.backup);
+    if (!one.error.isEmpty())
+        all.error = one.error;
+}
+
 } // namespace
 
 QList<AgentFolder> findAgentFolders(const AppPaths &paths, const QString &home)
@@ -92,7 +106,13 @@ bool isChosenFolder(const AppPaths &paths, const AgentFolder &folder)
 AgentHooks hooksIn(const AppPaths &paths, const AgentFolder &folder)
 {
     return AgentHooks(agentOf(folder).hooks(), QFileInfo(folder.path).absoluteFilePath(),
-                      {.hook = programFile(u"highraven-hook"_s), .dataOption = paths.arguments()});
+                      hookSetup(paths));
+}
+
+bool isBesideOutdated(const AppPaths &paths, const AgentFolder &folder)
+{
+    return agentOf(folder).isBesideOutdated(QFileInfo(folder.path).absoluteFilePath(),
+                                            hookSetup(paths));
 }
 
 AgentAccount lookAtAgentFolder(const AppPaths &paths, const AgentFolder &folder)
@@ -100,6 +120,8 @@ AgentAccount lookAtAgentFolder(const AppPaths &paths, const AgentFolder &folder)
     AgentAccount found;
     found.folder = folder;
     found.hooks = hooksIn(paths, folder).state(&found.error);
+    if (found.hooks == AgentHooks::State::Installed && isBesideOutdated(paths, folder))
+        found.hooks = AgentHooks::State::Outdated;
     if (!agentOf(folder).takesSkill())
         return found;
     const SkillState skill = skillState(folder.path, skillFor(paths));
@@ -109,9 +131,9 @@ AgentAccount lookAtAgentFolder(const AppPaths &paths, const AgentFolder &folder)
     return found;
 }
 
-AgentHooks::Result installAgentHooks(const AppPaths &paths, const AgentFolder &folder)
+HooksChange installAgentHooks(const AppPaths &paths, const AgentFolder &folder)
 {
-    AgentHooks::Result result;
+    HooksChange result;
     const QString hook = programFile(u"highraven-hook"_s);
     if (!QFileInfo(hook).isExecutable()) {
         result.error = u"the hook is missing: %1"_s.arg(QDir::toNativeSeparators(hook));
@@ -120,14 +142,32 @@ AgentHooks::Result installAgentHooks(const AppPaths &paths, const AgentFolder &f
     // First, so that none is forgotten.
     if (!noteAgentFolder(paths, folder, &result.error))
         return result;
-    result = hooksIn(paths, folder).install();
+    add(result, hooksIn(paths, folder).install());
     if (result.error.isEmpty()) {
         ChildCommand first;
         first.program = hook;
         first.arguments = {u"--version"_s};
         first.limit = 10s;
         runChild(first); // whether this works changes nothing
+        const Agent &agent = agentOf(folder);
+        const FileChange beside =
+            agent.installBeside(QFileInfo(folder.path).absoluteFilePath(), hookSetup(paths));
+        add(result, beside);
+        if (!beside.error.isEmpty())
+            result.error =
+                u"The hooks are in, but %1 cannot say when an approval is open: %2"_s.arg(
+                    agent.title(), beside.error);
     }
+    return result;
+}
+
+HooksChange uninstallAgentHooks(const AppPaths &paths, const AgentFolder &folder)
+{
+    HooksChange result;
+    add(result, hooksIn(paths, folder).uninstall());
+    // Also when the hooks could not be taken out: the program may be about to go.
+    add(result, agentOf(folder).uninstallBeside(QFileInfo(folder.path).absoluteFilePath(),
+                                                hookSetup(paths)));
     return result;
 }
 
@@ -138,7 +178,7 @@ bool setUpAgentFolder(const AppPaths &paths, const AgentFolder &folder, bool wit
     // Before anything is written: a path that the skill cannot have stops all of it.
     if (withSkill && skillText(kSummarySkill, skill, error).isEmpty())
         return false;
-    const AgentHooks::Result result = installAgentHooks(paths, folder);
+    const HooksChange result = installAgentHooks(paths, folder);
     if (!result.error.isEmpty()) {
         *error = result.error;
         return false;
@@ -177,7 +217,7 @@ QStringList renewAgentFolders(const AppPaths &paths)
 bool clearAgentFolder(const AppPaths &paths, const AgentFolder &folder, QString *error,
                       bool *changed)
 {
-    const AgentHooks::Result result = hooksIn(paths, folder).uninstall();
+    const HooksChange result = uninstallAgentHooks(paths, folder);
     if (changed)
         *changed = result.changed;
     if (!result.error.isEmpty()) {

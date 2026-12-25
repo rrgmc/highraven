@@ -107,9 +107,9 @@ private:
         return askProgram(*m_paths, App::Watcher, {{"do"_L1, "status"_L1}}, 2s)
             .value_or(QJsonObject());
     }
-    // Whether nothing waits anywhere between the hooks and the collector. An event that was
+    // What waits between the hooks and the collector: empty when nothing does. An event that was
     // answered a moment ago can be in none of these places yet, so first wait for what it changes.
-    bool isAllSent() const;
+    QString unsent() const;
     // Whether the spool has this event of a session.
     bool isSpooled(const QString &session, const QString &name) const;
     QJsonObject session(const QString &id);
@@ -241,12 +241,17 @@ bool ScriptedDayTest::isWatcherRunning() const
     return lock.take() == InstanceLock::Result::AlreadyRunning;
 }
 
-bool ScriptedDayTest::isAllSent() const
+QString ScriptedDayTest::unsent() const
 {
     const QJsonObject status = watcherStatus();
-    return !status.isEmpty() && status["in_hand"_L1].toInt() == 0 &&
-           status["collectors"_L1][0]["queued"_L1].toInt(-1) == 0 &&
-           Spool(*m_paths).files().isEmpty();
+    if (status.isEmpty())
+        return u"no answer from Watcher"_s;
+    const int inHand = status["in_hand"_L1].toInt();
+    const int queued = status["collectors"_L1][0]["queued"_L1].toInt(-1);
+    const qsizetype spooled = Spool(*m_paths).files().size();
+    if (inHand == 0 && queued == 0 && spooled == 0)
+        return {};
+    return u"%1 in hand, %2 queued, %3 in the spool"_s.arg(inHand).arg(queued).arg(spooled);
 }
 
 bool ScriptedDayTest::isSpooled(const QString &session, const QString &name) const
@@ -306,7 +311,7 @@ void ScriptedDayTest::sessionsAtWork()
     hook(u"ends"_s, u"SessionStart"_s, {{"source"_L1, "startup"_L1}});
     hook(u"ends"_s, u"UserPromptSubmit"_s);
     hook(u"shop"_s, u"Stop"_s, reply(u"The cart works."_s));
-    QTRY_COMPARE_WITH_TIMEOUT(session(u"shop"_s)["state"_L1].toString(), u"ready"_s, kArrives);
+    QTRY_COMPARE_WITH_TIMEOUT(session(u"shop"_s)["state"_L1].toString(), u"finished"_s, kArrives);
 
     // M20: a turn that leaves a subagent and a command running is at work until both end and the
     // agent goes on by itself.
@@ -345,7 +350,7 @@ void ScriptedDayTest::sessionsAtWork()
     QJsonObject done = reply(u"Both are done."_s);
     done.insert("background_tasks"_L1, QJsonArray());
     hook(u"leaves-work"_s, u"Stop"_s, done);
-    QTRY_COMPARE_WITH_TIMEOUT(session(u"leaves-work"_s)["state"_L1].toString(), u"ready"_s,
+    QTRY_COMPARE_WITH_TIMEOUT(session(u"leaves-work"_s)["state"_L1].toString(), u"finished"_s,
                               kArrives);
 
     // The hook of a tool's end is overtaken by that of the turn's end.
@@ -380,7 +385,7 @@ void ScriptedDayTest::aCrowd()
                 hook->process().waitForFinished());
         QCOMPARE(hook->process().exitCode(), 0);
     }
-    QTRY_VERIFY_WITH_TIMEOUT(isAllSent(), kArrives);
+    QTRY_COMPARE_WITH_TIMEOUT(unsent(), QString(), kArrives);
 }
 
 // Only a prompt of mine ends it, which Watcher tells from those that the agent gives itself.
@@ -411,12 +416,13 @@ void ScriptedDayTest::onHoldUntilMyNextPrompt()
     QTRY_VERIFY_WITH_TIMEOUT(isIn(u"working"_s), kArrives);
     QCOMPARE(level(), u"on_hold"_s);
     hook(u"held"_s, u"Stop"_s, reply(u"They answered."_s));
-    QTRY_VERIFY_WITH_TIMEOUT(isIn(u"ready"_s), kArrives);
+    QTRY_VERIFY_WITH_TIMEOUT(isIn(u"finished"_s), kArrives);
     hook(u"held"_s, u"UserPromptSubmit"_s, {{"prompt"_L1, "Then go on"_L1}});
     QTRY_VERIFY_WITH_TIMEOUT(isIn(u"working"_s), kArrives);
     QCOMPARE(level(), QString());
     hook(u"held"_s, u"Stop"_s, reply(u"It works."_s));
-    QTRY_VERIFY_WITH_TIMEOUT(isAllSent(), kArrives);
+    QTRY_VERIFY_WITH_TIMEOUT(isIn(u"finished"_s), kArrives);
+    QTRY_COMPARE_WITH_TIMEOUT(unsent(), QString(), kArrives);
 }
 
 // It tells once that the turn finished, also when the collector restarts in between.
@@ -454,7 +460,7 @@ void ScriptedDayTest::priorityUntilItsTurnFinished()
     QCOMPARE(ask("PUT", "/sessions/claude:awaited/attention", {{"level"_L1, "priority"_L1}}).status,
              204);
     hook(u"awaited"_s, u"Stop"_s, reply(u"It is built."_s));
-    QTRY_VERIFY_WITH_TIMEOUT(isIn(u"ready"_s), kArrives);
+    QTRY_VERIFY_WITH_TIMEOUT(isIn(u"finished"_s), kArrives);
 
     stopCollector();
     startCollector();
@@ -470,7 +476,7 @@ void ScriptedDayTest::priorityUntilItsTurnFinished()
     hook(u"awaited"_s, u"UserPromptSubmit"_s, {{"prompt"_L1, "And publish it"_L1}});
     QTRY_VERIFY_WITH_TIMEOUT(isIn(u"working"_s), kArrives);
     hook(u"awaited"_s, u"Stop"_s, reply(u"It is out."_s));
-    QTRY_VERIFY_WITH_TIMEOUT(isIn(u"ready"_s), kArrives);
+    QTRY_VERIFY_WITH_TIMEOUT(isIn(u"finished"_s), kArrives);
     QCOMPARE(told(), 1);
     setAfter(u"15s"_s);
 }
@@ -490,7 +496,7 @@ void ScriptedDayTest::ongoingAfterAMerge()
     gitHub.repositories.insert(u"garden/shed"_s, shed);
     const auto status = [this] { return session(u"ongoing"_s)["status"_L1]["kind"_L1].toString(); };
     const auto isReady = [this] {
-        return session(u"ongoing"_s)["state"_L1].toString() == "ready"_L1;
+        return session(u"ongoing"_s)["state"_L1].toString() == "finished"_L1;
     };
     const auto ask = [this](const QByteArray &method, const QByteArray &path,
                             const QJsonObject &body) {
@@ -540,7 +546,7 @@ void ScriptedDayTest::ongoingAfterAMerge()
     const PinnedAnswer tokens = ask("GET", "/forges/tokens", {});
     const QString id = tokens.json().value_or(QJsonObject())["tokens"_L1][0]["id"_L1].toString();
     QCOMPARE(ask("DELETE", "/forges/tokens/" + id.toUtf8(), {}).status, 200);
-    QTRY_VERIFY_WITH_TIMEOUT(isAllSent(), kArrives);
+    QTRY_COMPARE_WITH_TIMEOUT(unsent(), QString(), kArrives);
 }
 
 // The version with an icon comes while hooks go on, and a turn's end is in the headless one's
@@ -574,8 +580,9 @@ void ScriptedDayTest::theTrayTakesOver()
     QVERIFY(status["pid"_L1].toInteger() != headless);
     QCOMPARE(status["tray"_L1], QJsonValue(true));
     hook(u"goes-on"_s, u"Stop"_s, reply(u"Done."_s));
-    QTRY_COMPARE_WITH_TIMEOUT(session(u"goes-on"_s)["state"_L1].toString(), u"ready"_s, kArrives);
-    QTRY_VERIFY_WITH_TIMEOUT(isAllSent(), kArrives);
+    QTRY_COMPARE_WITH_TIMEOUT(session(u"goes-on"_s)["state"_L1].toString(), u"finished"_s,
+                              kArrives);
+    QTRY_COMPARE_WITH_TIMEOUT(unsent(), QString(), kArrives);
 }
 
 void ScriptedDayTest::theCollectorGoesAway()
@@ -617,9 +624,9 @@ void ScriptedDayTest::watcherIsKilled()
 void ScriptedDayTest::theCollectorComesBack()
 {
     startCollector();
-    QTRY_VERIFY_WITH_TIMEOUT(isAllSent(), kArrives);
+    QTRY_COMPARE_WITH_TIMEOUT(unsent(), QString(), kArrives);
     QCOMPARE(session(u"ends"_s)["state"_L1].toString(), u"ended"_s);
-    QCOMPARE(session(u"helped"_s)["state"_L1].toString(), u"ready"_s);
+    QCOMPARE(session(u"helped"_s)["state"_L1].toString(), u"finished"_s);
 }
 
 // On purpose, so the hooks keep their events and leave it alone.
@@ -647,7 +654,12 @@ void ScriptedDayTest::theMachineSleeps()
     tellWatcher(u"start"_s);
     hook(u"sleeps"_s, u"PostToolUse"_s, tool(u"Bash"_s));
     const qint64 id = watcherStatus()["pid"_L1].toInteger();
-    QTRY_VERIFY_WITH_TIMEOUT(isAllSent(), kArrives);
+    const auto lastEvent = [this] {
+        return QDateTime::fromString(session(u"sleeps"_s)["last_event_at"_L1].toString(),
+                                     Qt::ISODateWithMs);
+    };
+    QTRY_VERIFY_WITH_TIMEOUT(lastEvent() > before.addSecs(3600), kArrives); // the one of now
+    QTRY_COMPARE_WITH_TIMEOUT(unsent(), QString(), kArrives);
 
     // It holds its lock and its port, but answers nobody, so a hook keeps its event after all. The
     // question reaches Watcher too, once it goes on: the same event by both ways.
@@ -656,25 +668,25 @@ void ScriptedDayTest::theMachineSleeps()
     hook(u"sleeps"_s, u"Stop"_s, reply(u"Good morning."_s));
     QCOMPARE(Spool(*m_paths).files().size(), 2);
     QVERIFY(resumeProcess(id));
-    QTRY_VERIFY_WITH_TIMEOUT(isAllSent(), kArrives);
+    QTRY_COMPARE_WITH_TIMEOUT(unsent(), QString(), kArrives);
 }
 
 void ScriptedDayTest::everyEventOnce()
 {
-    const QHash<QString, QString> states{{u"shop"_s, u"ready"_s},
+    const QHash<QString, QString> states{{u"shop"_s, u"finished"_s},
                                          {u"question"_s, u"needs_input"_s},
                                          {u"waits-on-ci"_s, u"background"_s},
                                          {u"fails"_s, u"error"_s},
                                          {u"ends"_s, u"ended"_s},
                                          {u"overtaken"_s, u"needs_input"_s},
                                          {u"asks"_s, u"needs_input"_s},
-                                         {u"goes-on"_s, u"ready"_s},
-                                         {u"taken-over"_s, u"ready"_s},
-                                         {u"helped"_s, u"ready"_s},
+                                         {u"goes-on"_s, u"finished"_s},
+                                         {u"taken-over"_s, u"finished"_s},
+                                         {u"helped"_s, u"finished"_s},
                                          {u"cut-off"_s, u"working"_s},
-                                         {u"sleeps"_s, u"ready"_s},
-                                         {u"held"_s, u"ready"_s},
-                                         {u"ongoing"_s, u"ready"_s},
+                                         {u"sleeps"_s, u"finished"_s},
+                                         {u"held"_s, u"finished"_s},
+                                         {u"ongoing"_s, u"finished"_s},
                                          {u"crowd-7"_s, u"working"_s}};
     for (auto state = states.begin(); state != states.end(); ++state)
         QVERIFY2(session(state.key())["state"_L1] == state.value(),

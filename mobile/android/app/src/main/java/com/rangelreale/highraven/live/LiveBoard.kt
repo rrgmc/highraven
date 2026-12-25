@@ -16,6 +16,8 @@ import com.rangelreale.highraven.meaning.Fingerprint
 import com.rangelreale.highraven.meaning.HoursDay
 import com.rangelreale.highraven.meaning.HoursRequest
 import com.rangelreale.highraven.meaning.NamedCollector
+import com.rangelreale.highraven.meaning.NoticeList
+import com.rangelreale.highraven.meaning.NoticeMarks
 import com.rangelreale.highraven.meaning.PillLooks
 import com.rangelreale.highraven.meaning.Refusal
 import com.rangelreale.highraven.meaning.Session
@@ -376,8 +378,14 @@ class LiveBoard(
                 }
                 StreamEvent.Removed -> throw Lost(noMore("removed"))
                 is StreamEvent.Moved -> throw Lost(noMore("moved", change.primary))
-                is StreamEvent.Noticed -> news.tryEmit(CollectorNotice(collector.fingerprint, change.notice))
-                is StreamEvent.NoticesHandled -> news.tryEmit(HandledNotices(collector.fingerprint, change.ids))
+                is StreamEvent.Noticed -> {
+                    news.tryEmit(CollectorNotice(collector.fingerprint, change.notice))
+                    mark { it.with(change.notice, clock()) }
+                }
+                is StreamEvent.NoticesHandled -> {
+                    news.tryEmit(HandledNotices(collector.fingerprint, change.ids))
+                    mark { it.without(change.ids) }
+                }
                 StreamEvent.ActivityChanged -> happened.tryEmit(Unit)
                 // Nothing here uses it yet.
                 StreamEvent.ForgeAccessChanged -> Unit
@@ -397,7 +405,8 @@ class LiveBoard(
             when (change) {
                 is StreamEvent.SessionChanged -> {
                     keep(change.session)
-                    told.update { it.copy(data = it.data.withSessions()) }
+                    val now = change.session.takeUnless { it.isArchived }
+                    told.update { it.copy(data = it.data.withSessions(), notices = it.notices.lookedAt(change.session.id, now)) }
                     askForNewAccount(change.session)
                 }
                 is StreamEvent.CategoriesChanged -> told.update { it.copy(data = it.data.copy(categories = change.categories)) }
@@ -406,6 +415,8 @@ class LiveBoard(
                 else -> Unit
             }
         }
+
+        private fun mark(change: (NoticeMarks) -> NoticeMarks) = told.update { it.copy(notices = change(it.notices)) }
 
         private fun keep(session: Session) {
             if (session.isArchived && !hasArchived) sessions.remove(session.id) else sessions[session.id] = session
@@ -422,9 +433,13 @@ class LiveBoard(
             val troubles = async { get("forges") }
             val looks = async { get("looks") }
             val attention = async { get("attention") }
+            // Also those that came while the app was closed, which the stream leaves out.
+            val notices = async { get("notices") }
             val list = get("sessions", if (hasArchived) mapOf("archived" to "1") else emptyMap())
             val all = (list as? Answer.Ok)?.json?.let(::sessionsFrom) ?: throw Lost(list)
             val mine = categories.await().let { (it as? Answer.Ok)?.json?.let(Categories::fromJson) ?: throw Lost(it) }
+            // An older collector refuses them. Then only those of the stream have a mark.
+            val listed = (notices.await() as? Answer.Ok)?.json?.let(NoticeList::fromJson)
             sessions.clear()
             all.forEach(::keep)
             val before = told.value.data
@@ -440,7 +455,9 @@ class LiveBoard(
             connection = place?.let { Connection(collector.fingerprint, client, it, token) }
             told.update { it.copy(link = Link.Connected, data = data, dataAt = lastHeard) }
             loading = null
+            if (listed != null) mark { it.with(listed, clock()) }
             meanwhile.toList().also { meanwhile.clear() }.forEach { change -> this@coroutineScope.apply(change) }
+            mark { marks -> marks.lookedAt(sessions.filterValues { !it.isArchived }) }
             save()
         }
 

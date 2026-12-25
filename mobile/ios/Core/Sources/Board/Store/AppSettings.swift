@@ -11,8 +11,6 @@ public final class AppSettings {
     /// and they stay in the file for an older version.
     public private(set) var symbols = SymbolLook()
     public private(set) var board = BoardChoice()
-    /// A wide window has the details of a session beside its list, not over it.
-    public private(set) var hasDetailsBeside = false
 
     /// Since when the user has paused the app, on disk as the system ends the app when it likes. Only the
     /// user ends a pause.
@@ -31,7 +29,6 @@ public final class AppSettings {
         if case .text(let text) = StoredText(file) { stored = jsonObject(of: text) ?? [:] }
         symbols = SymbolChoice(json: stored).over(SymbolLook())
         board = BoardChoice(json: stored.object("board"))
-        hasDetailsBeside = stored.flag("details_beside")
         pausedSince = stored.time("paused_since")
     }
 
@@ -44,14 +41,6 @@ public final class AppSettings {
         var json = stored.object("board")
         choice.write(to: &json)
         stored["board"] = .object(json)
-        return write()
-    }
-
-    /// The same.
-    @discardableResult
-    public func change(hasDetailsBeside isBeside: Bool) -> Bool {
-        hasDetailsBeside = isBeside
-        stored["details_beside"] = .bool(isBeside)
         return write()
     }
 

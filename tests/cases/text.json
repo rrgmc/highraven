@@ -135,7 +135,7 @@
     {"name": "state: idle", "input": {"text": "state", "state": "idle"}, "expected": "Idle"},
     {"name": "state: working", "input": {"text": "state", "state": "working"}, "expected": "Working"},
     {"name": "state: needs_input", "input": {"text": "state", "state": "needs_input"}, "expected": "Needs input"},
-    {"name": "state: ready", "input": {"text": "state", "state": "ready"}, "expected": "Idle"},
+    {"name": "state: finished", "input": {"text": "state", "state": "finished"}, "expected": "Idle"},
     {"name": "state: background", "input": {"text": "state", "state": "background"}, "expected": "Background"},
     {"name": "state: error", "input": {"text": "state", "state": "error"}, "expected": "Error"},
     {"name": "state: ended", "input": {"text": "state", "state": "ended"}, "expected": "Ended"},
@@ -281,7 +281,7 @@
       "name": "badge: a draft",
       "input": {
         "text": "badge",
-        "session": {"id": "claude:s1", "state": "ready", "status": {"kind": "your_turn", "reason": "draft", "pull": "https://github.com/example/shop/pull/8"}}
+        "session": {"id": "claude:s1", "state": "finished", "status": {"kind": "your_turn", "reason": "draft", "pull": "https://github.com/example/shop/pull/8"}}
       },
       "expected": "Draft PR"
     },
@@ -289,18 +289,18 @@
       "name": "badge: no checks",
       "input": {
         "text": "badge",
-        "session": {"id": "claude:s1", "state": "ready", "status": {"kind": "your_turn", "reason": "open", "pull": "https://github.com/example/shop/pull/8"}}
+        "session": {"id": "claude:s1", "state": "finished", "status": {"kind": "your_turn", "reason": "open", "pull": "https://github.com/example/shop/pull/8"}}
       },
       "expected": "PR has no checks"
     },
     {
       "name": "badge: a finished turn of an older collector",
-      "input": {"text": "badge", "session": {"id": "claude:s1", "state": "ready", "status": {"kind": "your_turn"}}},
+      "input": {"text": "badge", "session": {"id": "claude:s1", "state": "finished", "status": {"kind": "your_turn"}}},
       "expected": "Idle"
     },
     {
       "name": "badge: a finished turn",
-      "input": {"text": "badge", "session": {"id": "claude:s1", "state": "ready", "status": {"kind": "idle"}}},
+      "input": {"text": "badge", "session": {"id": "claude:s1", "state": "finished", "status": {"kind": "idle"}}},
       "expected": "Idle"
     },
     {
@@ -309,7 +309,7 @@
         "text": "badge",
         "session": {
           "id": "claude:s1",
-          "state": "ready",
+          "state": "finished",
           "status": {"kind": "pr_blocked", "reason": "conflict", "pull": "https://github.com/example/shop/pull/8"}
         }
       },
@@ -438,40 +438,40 @@
     },
     {
       "name": "activity reason: it gave up waiting",
-      "input": {"text": "activity_reason", "entry": {"kind": "state", "state": "ready", "from": "background", "detail": "cap"}},
+      "input": {"text": "activity_reason", "entry": {"kind": "state", "state": "finished", "from": "background", "detail": "cap"}},
       "expected": "gave up waiting on CI"
     },
     {
       "name": "activity reason: merged",
-      "input": {"text": "activity_reason", "entry": {"kind": "state", "state": "ready", "from": "background", "detail": "merged"}},
+      "input": {"text": "activity_reason", "entry": {"kind": "state", "state": "finished", "from": "background", "detail": "merged"}},
       "expected": "the wait on CI is over: merged"
     },
     {
       "name": "activity reason: closed",
-      "input": {"text": "activity_reason", "entry": {"kind": "state", "state": "ready", "from": "background", "detail": "closed"}},
+      "input": {"text": "activity_reason", "entry": {"kind": "state", "state": "finished", "from": "background", "detail": "closed"}},
       "expected": "the wait on CI is over: closed"
     },
     {
       "name": "activity reason: failed",
-      "input": {"text": "activity_reason", "entry": {"kind": "state", "state": "ready", "from": "background", "detail": "failed"}},
+      "input": {"text": "activity_reason", "entry": {"kind": "state", "state": "finished", "from": "background", "detail": "failed"}},
       "expected": "the wait on CI is over: a check failed"
     },
     {
       "name": "activity reason: a conflict",
-      "input": {"text": "activity_reason", "entry": {"kind": "state", "state": "ready", "from": "background", "detail": "conflict"}},
+      "input": {"text": "activity_reason", "entry": {"kind": "state", "state": "finished", "from": "background", "detail": "conflict"}},
       "expected": "the wait on CI is over: a conflict"
     },
     {
       "name": "activity reason: requested changes",
       "input": {
         "text": "activity_reason",
-        "entry": {"kind": "state", "state": "ready", "from": "background", "detail": "changes_requested"}
+        "entry": {"kind": "state", "state": "finished", "from": "background", "detail": "changes_requested"}
       },
       "expected": "the wait on CI is over: changes requested"
     },
     {
       "name": "activity reason: quiet",
-      "input": {"text": "activity_reason", "entry": {"kind": "state", "state": "ready", "from": "background", "detail": "quiet"}},
+      "input": {"text": "activity_reason", "entry": {"kind": "state", "state": "finished", "from": "background", "detail": "quiet"}},
       "expected": "its work in the background went quiet"
     },
     {

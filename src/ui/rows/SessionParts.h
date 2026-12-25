@@ -1,6 +1,7 @@
 #pragma once
 
 #include "protocol/Attention.h"
+#include "protocol/Notice.h"
 #include "protocol/Session.h"
 #include "ui/data/SessionLook.h"
 #include "ui/data/SymbolLook.h"
@@ -77,6 +78,8 @@ public:
     enum class Attention { Icons, InWords }; // with the text of the tooltip beside each icon
     static void addAttention(RowLine &line, const Session &session, const AttentionChoices &choices,
                              Time now, Attention look = Attention::Icons);
+    // The bell of a session that sent this notification a short while ago.
+    static void addNotice(RowLine &line, const Notice &notice);
     static int attentionWidth(const RowLine &line, const Session &session);
     // "On Hold for 12 days: waits for the design team", and under it what the level does. Empty for
     // the default level.
@@ -85,8 +88,9 @@ public:
     // Its status, "PR blocked" in its colour, or "May need you" in a broken outline. Then the state
     // that the agent reported, when that says something else: a badge, or only a dot. What `look`
     // asks for is a symbol alone, or nothing. A status that says the same as the state counts as
-    // the state, but shows as the status where the state is hidden. Symbols go before labels, and
-    // the state's before all.
+    // the state, but shows as the status where the state is hidden. One that needs me is in words
+    // too beside a trouble (addAfterWork) that is. Symbols go before labels, and the state's before
+    // all.
     enum class AgentState { Badge, Dot };
     // With `isBusy`, a dot fades where the state is.
     static void addStatus(RowLine &line, const Session &session, Time now, AgentState state,

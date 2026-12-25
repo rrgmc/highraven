@@ -1,5 +1,6 @@
 #include "ui/rows/SessionDelegate.h"
 
+#include "ui/data/NoticeMarks.h"
 #include "ui/data/Texts.h"
 #include "ui/rows/BusyMotion.h"
 #include "ui/rows/SessionLines.h"
@@ -119,6 +120,8 @@ QColor SessionDelegate::tintOf(const SessionRow &row) const
     case GroupLevel::Category:
         return QColor(row.colour);
     case GroupLevel::Status:
+        if (row.value == kHiddenStatus)
+            return colourOf(SessionStatus::Kind::Ended);
         return colourOf(statusKindFromText(row.value).value_or(SessionStatus::Kind::Unknown));
     case GroupLevel::State:
         return colourOf(sessionStateFromText(row.value).value_or(SessionState::Unknown));
@@ -195,13 +198,20 @@ RowDrawing SessionDelegate::arrange(const QModelIndex &index, int width, int vie
     }
     arrangeSession(drawing, *row, width, viewWidth < kWideFrom, style);
     if (m_model.look().stripes && isStriped(index.row()))
-        drawing.fill =
-            colours::mix(base, style.palette().color(QPalette::Text), isDark ? 0.06 : 0.04);
+        drawing.fill = colours::mix(base, style.palette().color(QPalette::Text),
+                                    rowcolours::stripeShade(isDark));
     if (const Highlight highlight = highlightOf(*row); highlight.strength > 0) {
         const QColor full = colours::mix(base, kLatest, isDark ? 0.09 : 0.06);
         const QColor without = drawing.fill.isValid() ? drawing.fill : base;
         drawing.fill = colours::mix(without, full, highlight.strength);
         drawing.lasts = highlight.lasts;
+    }
+    // The bell goes by itself. Without a collector the time stands still.
+    if (const Notice *notice = m_context.noticeOf(row->session->session.id);
+        notice && m_context.isLive()) {
+        const std::chrono::milliseconds left =
+            notice->time + NoticeMarks::kShown - m_context.asOf();
+        drawing.lasts = drawing.lasts > 0ms ? std::min(drawing.lasts, left) : left;
     }
     return drawing;
 }
@@ -402,7 +412,10 @@ void SessionDelegate::arrangeHead(RowLine line, std::optional<RowLine> second,
     if (showsCategory && !hasDetails)
         tags.push_back(SessionParts::categoryTag(session.category));
 
+    const Notice *notice = m_context.noticeOf(session.id);
     int needed = SessionParts::attentionWidth(titled, session);
+    if (notice)
+        needed += titled.iconSize() + RowLine::kGap;
     for (const SessionParts::Tag &tag : tags)
         needed += titled.badgeWidth(tag.text) + RowLine::kGap;
     const int pulls = !isNarrow && sessionlines::hasPullsBeside(look)
@@ -413,6 +426,8 @@ void SessionDelegate::arrangeHead(RowLine line, std::optional<RowLine> second,
     if (RowPart *text =
             titled.text(title, Look::Strong, std::max(titled.room() / 3, titled.room() - needed)))
         text->toolTip = title;
+    if (notice)
+        SessionParts::addNotice(titled, *notice);
     SessionParts::addAttention(titled, session, m_context.attention(), now);
     for (const SessionParts::Tag &tag : tags)
         SessionParts::addTag(titled, tag);

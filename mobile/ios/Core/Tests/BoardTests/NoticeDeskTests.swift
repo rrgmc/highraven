@@ -179,7 +179,7 @@ import Testing
     @Test func theSystemsOldAnswerTakesNothingNewBack() async throws {
         let desk = follow()
         change("claude:2") {
-            $0.state = .ready
+            $0.state = .finished
             $0.status = SessionStatus(.readyToMerge)
         }
         // The system may still say what was there before, which is settled.
@@ -248,7 +248,7 @@ import Testing
         try await settle()
         #expect(system.notices.count == 1)
         change("claude:2") {
-            $0.state = .ready
+            $0.state = .finished
             $0.status = SessionStatus(.pullBlocked)
         }
         tell(2, "claude:2", "ci_failed")

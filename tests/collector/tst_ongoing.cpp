@@ -163,7 +163,7 @@ void OngoingTest::whichMergeIsNews()
     QFETCH(const Time, prompt);
     QFETCH(const bool, isNews);
     Session session;
-    session.state = SessionState::Ready;
+    session.state = SessionState::Finished;
     session.myPromptAt = prompt;
     PullStatus pull;
     pull.url = kFixUrl;
@@ -318,7 +318,7 @@ void OngoingTest::whatElseThereIsComesFirst()
     m_rig->work(s, {ForgeRig::repo(kShop, u"new"_s, kMainSha)});
     m_rig->work(s, {ForgeRig::repo(kShop, u"new"_s, kNextSha)});
     end(s);
-    pass(6min);
+    pass(31min);
     QCOMPARE(status(s).kind, Kind::NotLanded);
 }
 

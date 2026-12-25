@@ -148,7 +148,7 @@ void ClaudeSessionsTest::aTurnBrokenOff()
     // When I stopped it, not when it was found or when the file changed last.
     QVERIFY(last().time ==
             Time(std::chrono::milliseconds(kMorning.addSecs(5).toMSecsSinceEpoch())));
-    QCOMPARE(state(), u"ready"_s);
+    QCOMPARE(state(), u"finished"_s);
     QTRY_VERIFY(m_queues->isIdle());
     QVERIFY(!cached()->openTurn); // once only
     // It goes on as any other.
@@ -170,7 +170,7 @@ void ClaudeSessionsTest::aDeclinedApproval()
                line(said("user", 4, text("[Request interrupted by user for tool use]"))) +
                others());
     QTRY_COMPARE(sent(), u"turn.start input.required turn.end"_s);
-    QCOMPARE(state(), u"ready"_s);
+    QCOMPARE(state(), u"finished"_s);
 }
 
 // The line of an earlier break is still the last step when the next prompt is not written yet.

@@ -15,8 +15,8 @@ public final class BoardLook {
     public var isSearching = false
     /// The first column of the board that shows, where not all of them fit. It can be more than there are.
     public var column = 0
-    /// Over the board.
-    public var showsBoardSettings = false
+    /// Over the board or the list.
+    public var showsScreenSettings = false
     /// Of each list, by its name, the ID of the row at its top. Nothing is drawn again for it.
     @ObservationIgnored public var tops: [String: String] = [:]
     /// How often it began anew, for the lists that show.

@@ -1,6 +1,8 @@
 package com.rangelreale.highraven.live
 
 import com.rangelreale.highraven.meaning.Categories
+import com.rangelreale.highraven.meaning.NoticeList
+import com.rangelreale.highraven.meaning.NoticeMarks
 import com.rangelreale.highraven.meaning.PillLooks
 import com.rangelreale.highraven.meaning.jsonObjectOf
 import com.rangelreale.highraven.meaning.sessionsFrom
@@ -17,10 +19,18 @@ val SampleBoard.Companion.busy: BoardState by lazy {
             categories = Categories.fromJson(read(BUSY_CATEGORIES)),
             looks = PillLooks.fromJson(read(BUSY_LOOKS)),
         ),
+        notices = NoticeMarks().with(NoticeList.fromJson(read(BUSY_NOTICES)), SampleBoard.now),
     )
 }
 
 private fun read(text: String) = checkNotNull(jsonObjectOf(text))
+
+private const val BUSY_NOTICES = """
+    {"notices": [
+      {"id": 1, "kind": "needs_input", "session": "claude:search", "time": "2026-12-01T11:57:00Z"},
+      {"id": 2, "kind": "pr_blocked", "session": "claude:keys", "time": "2026-12-01T11:59:30Z"}
+    ], "newest": 2}
+"""
 
 private const val BUSY_CATEGORIES = """
     {"categories": [{"id": 1, "name": "Client work", "colour": "#e11d48"},
@@ -85,7 +95,7 @@ private const val BUSY_SESSIONS = """
        "repos": [{"dir": ".", "repo": "github.com/example/shop", "branch": "sign-in",
                   "touched_at": "2026-12-01T11:50:00Z"}]},
       {"id": "claude:invoice", "agent": "claude", "machine": "desk", "project": "example/shop",
-       "title": "Send invoices as PDF", "state": "ready", "state_since": "2026-12-01T10:02:00Z",
+       "title": "Send invoices as PDF", "state": "finished", "state_since": "2026-12-01T10:02:00Z",
        "status": {"kind": "ready_to_merge", "pull": "https://github.com/example/shop/pull/38"},
        "summary": "Each order has its invoice as a PDF, and the mail to the customer links to it.",
        "summary_at": "2026-12-01T10:02:00Z", "last_event_at": "2026-12-01T10:02:00Z",
@@ -107,7 +117,7 @@ private const val BUSY_SESSIONS = """
        "repos": [{"dir": ".", "repo": "github.com/example/shop", "branch": "fast-tests",
                   "touched_at": "2026-12-01T11:59:00Z"}]},
       {"id": "codex:docs", "agent": "codex", "machine": "desk", "project": "example/docs",
-       "title": "Write the install steps for each system", "state": "ready",
+       "title": "Write the install steps for each system", "state": "finished",
        "state_since": "2026-12-01T09:15:00Z",
        "status": {"kind": "not_landed", "reason": "not_pushed", "branch": "install-steps"},
        "summary": "The steps for Windows, macOS and Linux are written, with a picture for each.",
@@ -130,7 +140,7 @@ private const val BUSY_SESSIONS = """
        "progress_at": "2026-12-01T11:50:00Z",
        "tokens": {"context": 61000, "window": 200000}},
       {"id": "claude:style", "agent": "claude", "machine": "laptop", "project": "example/docs",
-       "title": "Use the same words everywhere", "state": "ready", "state_since": "2026-12-01T11:31:00Z",
+       "title": "Use the same words everywhere", "state": "finished", "state_since": "2026-12-01T11:31:00Z",
        "status": {"kind": "waiting", "reason": "checks", "pull": "https://github.com/example/docs/pull/7"},
        "last_event_at": "2026-12-01T11:31:00Z",
        "repos": [{"dir": ".", "repo": "github.com/example/docs", "branch": "same-words",
@@ -154,7 +164,7 @@ private const val BUSY_SESSIONS = """
        "failure": {"reason": "limit", "limit": "five_hours", "until": "2026-12-01T13:30:00Z"},
        "status": {"kind": "needs_you"}, "last_event_at": "2026-12-01T11:36:00Z"},
       {"id": "claude:draft", "agent": "claude", "machine": "desk", "project": "example/map",
-       "title": "Read maps of the old format", "state": "ready", "state_since": "2026-12-01T08:45:00Z",
+       "title": "Read maps of the old format", "state": "finished", "state_since": "2026-12-01T08:45:00Z",
        "status": {"kind": "your_turn", "reason": "draft", "pull": "https://github.com/example/map/pull/3"},
        "last_event_at": "2026-12-01T08:45:00Z", "last_prompt_at": "2026-12-01T08:30:00Z",
        "progress": {"percent": 40, "done": 2, "total": 5, "now": "Read the old headers"},
@@ -165,7 +175,7 @@ private const val BUSY_SESSIONS = """
            {"url": "https://github.com/example/map/pull/3", "number": 3, "title": "Old maps",
             "state": "open", "draft": true}]}]},
       {"id": "claude:keys", "agent": "claude", "machine": "studio", "account": "team@example.com",
-       "project": "example/notes", "title": "Move every app to the new sign-in", "state": "ready",
+       "project": "example/notes", "title": "Move every app to the new sign-in", "state": "finished",
        "state_since": "2026-12-01T11:12:00Z",
        "status": {"kind": "pr_blocked", "reason": "conflict", "pull": "https://github.com/example/notes/pull/21"},
        "summary": "Seven apps use the new sign-in. Four of them still need a hand.",

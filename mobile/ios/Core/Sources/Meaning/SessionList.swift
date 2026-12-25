@@ -73,12 +73,12 @@ extension SessionListSettings {
     fileprivate func letsIn(_ session: Session, now: Instant) -> Bool {
         let isOnly = archived && onlyArchived
         if !session.isArchived {
-            return !(isOnly && filter.state.include.isEmpty) && filter.matches(session, now: now)
+            return !(isOnly && filter.status.include.isEmpty) && filter.matches(session, now: now)
         }
         if !archived { return false }
-        // Asked for alone, "archived" is one of the states that the filter wants.
+        // Asked for alone, "Hidden" is one of the work statuses that the filter wants.
         var ofArchived = filter
-        if isOnly { ofArchived.state.include = [] }
+        if isOnly { ofArchived.status.include = [] }
         return ofArchived.matches(session, now: now)
     }
 }
@@ -92,7 +92,8 @@ extension [Session] {
             let number =
                 switch settings.order {
                 // What is certain goes before a guess.
-                case .status: 2 * session.status.kind.rank + (session.mayNeedInput ? 1 : 0)
+                case .status:
+                    session.isArchived ? .max : 2 * session.status.kind.rank + (session.mayNeedInput ? 1 : 0)
                 case .finish: session.millisecondsLeft(now: now) ?? .max
                 case .lastActivity: -session.lastEventAt.orOldest.milliseconds
                 case .start: -session.startedAt.orOldest.milliseconds
@@ -164,7 +165,7 @@ private struct Groups {
         return SessionList.GroupRow(
             depth: depth, level: level, value: value, label: level.label(of: members[0], attention),
             colour: level == .category ? members[0].category.colour : "",
-            icon: level == .attention || level == .status && members[0].isApart
+            icon: level == .attention || level == .status && members[0].isApart && !members[0].isArchived
                 ? attention.level(members[0].level)?.icon ?? "" : "",
             path: path, count: members.count,
             needsInput: members.count(where: \.countsAsNeedingInput),
@@ -178,7 +179,8 @@ private struct Groups {
         // Mine, then those that are not in my list, and Uncategorized last.
         case .category: member.category.id == 0 ? .max : categoryRanks[member.category.id] ?? .max - 1
         // With room after each for a group that is no status: a level goes after what I set aside.
-        case .status: member.isApart ? 2 * StatusKind.setAside.rank + 1 : 2 * member.status.kind.rank
+        case .status:
+            member.isArchived ? .max : member.isApart ? 2 * StatusKind.setAside.rank + 1 : 2 * member.status.kind.rank
         case .state: member.state.asSeen.rank
         // As in the menu.
         case .attention: attention.index(ofLevel: member.level) ?? .max
@@ -188,6 +190,9 @@ private struct Groups {
     }
 }
 
+/// The group of the archived sessions among those by status. The collector has no such status.
+public let hiddenStatus = "hidden"
+
 extension GroupLevel {
     func value(of session: Session) -> String {
         switch self {
@@ -196,7 +201,8 @@ extension GroupLevel {
         case .machine: session.machine
         case .account: session.account
         // No status has a name like that of a level.
-        case .status: session.isApart ? "attention:" + session.level : session.status.kind.rawValue
+        case .status:
+            session.isArchived ? hiddenStatus : session.isApart ? "attention:" + session.level : session.status.kind.rawValue
         case .state: session.state.asSeen.rawValue
         case .attention: session.level
         case .agent: session.agent
@@ -210,7 +216,9 @@ extension GroupLevel {
         case .project: value.isEmpty ? "(no project)" : value
         case .machine: value.isEmpty ? "(no machine)" : value
         case .account: value.isEmpty ? "(no account)" : value
-        case .status: session.isApart ? Texts.level(attention, session.level) : Texts.status(session.status.kind)
+        case .status:
+            session.isArchived
+                ? Texts.hidden : session.isApart ? Texts.level(attention, session.level) : Texts.status(session.status.kind)
         case .state: Texts.state(session.state)
         case .attention: Texts.level(attention, value)
         case .agent: Texts.agent(value)
@@ -226,7 +234,7 @@ extension SessionState {
         case .error: 1
         case .working: 2
         case .background: 3
-        case .ready: 4
+        case .finished: 4
         case .idle: 5
         case .ended: 6
         case .unknown: 7

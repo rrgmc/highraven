@@ -1,1 +1,0 @@
-- manual: with a real session, **Attention > Note...** from the context menu and from the details, on macOS and Windows: the window is in front, and the note shows in the line. VoiceOver or Narrator says the level after the status.

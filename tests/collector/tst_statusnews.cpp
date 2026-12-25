@@ -16,12 +16,16 @@ private slots:
     void waitsForTheTurnToEnd();
     void waitsForAllOfThem();
     void holdsForAWhile();
+    void isSilentOfAMergeFromBeforeTheEnd_data();
+    void isSilentOfAMergeFromBeforeTheEnd();
+    void tellsOfAMergeAfterTheEnd();
     void tellsOfAConflict();
     void tellsNothingOfATroubleMendedAtWork();
     void tellsOfATroubleLeftOnce();
     void tellsOfAFailureOnlyOnce();
     void tellsThatItIsReady();
     void tellsOfWorkWithoutAPull();
+    void tellsOfWorkLeftByAnEndedSession();
     void isSilentAtAFirstSight();
     void isSilentAfterAnUpgrade();
     void repeatsNothingAfterARestart();
@@ -166,11 +170,63 @@ void StatusNewsTest::holdsForAWhile()
     m_rig->board->tick();
     QCOMPARE(m_rig->board->session(s.key()).status.kind, SessionStatus::Kind::Merged);
     QCOMPARE(kinds(), QStringList());
-    m_rig->pass(14s);
+    m_rig->pass(59s);
     m_rig->board->tick();
     QCOMPARE(kinds(), QStringList());
     m_rig->pass(1s);
     m_rig->board->tick();
+    QCOMPARE(kinds(), QStringList{u"all_merged"_s});
+}
+
+void StatusNewsTest::isSilentOfAMergeFromBeforeTheEnd_data()
+{
+    QTest::addColumn<bool>("isTimeKnown");  // to the forge
+    QTest::addColumn<bool>("isFoundLater"); // by a poll after the end
+    QTest::newRow("found before") << true << false;
+    QTest::newRow("found after") << true << true;
+    QTest::newRow("at a time that is not known") << false << false;
+}
+
+// It asked whether to archive it, which hid that all is merged, and I did.
+void StatusNewsTest::isSilentOfAMergeFromBeforeTheEnd()
+{
+    QFETCH(bool, isTimeKnown);
+    QFETCH(bool, isFoundLater);
+    Script s(u"s1"_s);
+    makeAPull(s);
+    merge();
+    if (isTimeKnown)
+        m_rig->shop().pulls[12].mergedAt = m_rig->board.time();
+    m_rig->pass(1s);
+    m_rig->board->apply({s.questionMeanwhile(m_rig->board.time(), u"Archive this session?"_s)});
+    if (!isFoundLater)
+        pass(3min);
+    const QStringList before = kinds();
+    m_rig->pass(1s);
+    m_rig->board->apply({s.event(EventType::SessionEnd, m_rig->board.time())});
+    pass(5min);
+    QCOMPARE(m_rig->board->session(s.key()).status.kind, SessionStatus::Kind::Merged);
+    QCOMPARE(kinds(), before);
+    // Nor when it comes back, or after a restart.
+    m_rig->reopen();
+    m_rig->board->apply({s.turn(m_rig->board.time())});
+    m_rig->pass(1s);
+    end(s);
+    pass(3min);
+    QCOMPARE(m_rig->board->session(s.key()).status.kind, SessionStatus::Kind::Merged);
+    QCOMPARE(kinds(), before);
+}
+
+// Such as one that a merge queue still had.
+void StatusNewsTest::tellsOfAMergeAfterTheEnd()
+{
+    Script s(u"s1"_s);
+    makeAPull(s);
+    m_rig->board->apply({s.event(EventType::SessionEnd, m_rig->board.time())});
+    pass(2min);
+    merge();
+    m_rig->shop().pulls[12].mergedAt = m_rig->board.time();
+    pass(4min);
     QCOMPARE(kinds(), QStringList{u"all_merged"_s});
 }
 
@@ -276,10 +332,35 @@ void StatusNewsTest::tellsOfWorkWithoutAPull()
     QCOMPARE(kinds(), QStringList()); // the branch is as it was made
     m_rig->work(s, {ForgeRig::repo(kShop, u"new"_s, kNextSha)});
     end(s);
+    // It rests for 30 minutes first, and is told of as soon as it is the status.
     pass(29min);
     QCOMPARE(kinds(), QStringList());
-    QCOMPARE(m_rig->board->session(s.key()).status.kind, SessionStatus::Kind::NotLanded);
+    QCOMPARE(m_rig->board->session(s.key()).status.kind, SessionStatus::Kind::Idle);
     pass(3min);
+    QCOMPARE(m_rig->board->session(s.key()).status.kind, SessionStatus::Kind::NotLanded);
+    QCOMPARE(kinds(), QStringList{u"not_landed"_s});
+    m_rig->reopen();
+    pass(35min);
+    QCOMPARE(kinds(), QStringList{u"not_landed"_s});
+}
+
+// The status is there at once, as nothing goes on with the work, and the notice 30 minutes later.
+void StatusNewsTest::tellsOfWorkLeftByAnEndedSession()
+{
+    m_rig->notices.notLanded = true;
+    m_rig->reopen();
+    m_rig->board->tick(); // what is there when the kind is turned on is not told
+    Script s(u"s1"_s);
+    m_rig->shop().commits[kNextSha] = {FakeGitHub::passed(u"test"_s)};
+    m_rig->work(s, {ForgeRig::repo(kShop, u"new"_s, kMainSha)});
+    m_rig->work(s, {ForgeRig::repo(kShop, u"new"_s, kNextSha)});
+    end(s);
+    m_rig->board->apply({s.end(m_rig->board.time())});
+    pass(2min);
+    QCOMPARE(m_rig->board->session(s.key()).status.kind, SessionStatus::Kind::NotLanded);
+    pass(25min);
+    QCOMPARE(kinds(), QStringList());
+    pass(8min);
     QCOMPARE(kinds(), QStringList{u"not_landed"_s});
 }
 

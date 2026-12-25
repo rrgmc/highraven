@@ -19,6 +19,9 @@ struct HookOptions {
     // For an event whose hook is killed soon (Claude Code's SessionEnd): write the spool file
     // before anything else.
     bool spoolFirst = false;
+    // The input is what an agent gives its status line, not an event: of it only the state goes to
+    // Watcher, and only when that runs (docs/antigravity.md, "The status line").
+    bool statusLine = false;
     // --hand-over-ms: the milliseconds that a test copy gives Watcher, in place of 200. For a test
     // on a machine so busy that a process can wait longer than that for a processor.
     std::int64_t handOverMilliseconds = 0;

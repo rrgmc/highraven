@@ -39,6 +39,8 @@ final class Following {
         var forgeTroubles: [ForgeTrouble]?
         var looks: Answer
         var attention: Answer
+        /// An older collector refuses them. Then only those of the stream have a mark.
+        var notices: NoticeList?
     }
 
     /// Of the connection that there is.
@@ -201,7 +203,10 @@ final class Following {
         case .moved(let primary): return .lost(noMore("moved", primary))
         case .noticed(let notice):
             board.news.send(.notice(CollectorNotice(collector: collector.fingerprint, notice: notice)))
-        case .noticesHandled(let notices): board.news.send(.handled(notices, of: collector.fingerprint))
+            mark { $0.add(notice, now: board.clock()) }
+        case .noticesHandled(let notices):
+            board.news.send(.handled(notices, of: collector.fingerprint))
+            mark { $0.remove(notices) }
         case .activityChanged: board.happened.send(())
         // Nothing here uses the tokens for GitHub and GitLab yet. What will use them keeps them in
         // memory alone, and asks for them again here (docs/mobile.md, "What a viewer may do").
@@ -217,12 +222,20 @@ final class Following {
         case .sessionChanged(let session):
             keep(session)
             putSessions(into: &board.state.data)
+            mark { $0.look(at: session.id, session.isArchived ? nil : session) }
             askForAccount(of: session)
         case .categoriesChanged(let categories): board.state.data.categories = categories
         case .looksChanged(let looks): board.state.data.looks = looks
         case .forgeTroublesChanged(let troubles): board.state.data.forgeTroubles = troubles
         default: break
         }
+    }
+
+    /// Nothing is drawn again when it changes none.
+    private func mark(_ change: (inout NoticeMarks) -> Void) {
+        var marks = board.state.notices
+        change(&marks)
+        if marks != board.state.notices { board.state.notices = marks }
     }
 
     private func keep(_ session: Session) {
@@ -262,6 +275,8 @@ final class Following {
         async let troubles = get("forges", [:])
         async let looks = get("looks", [:])
         async let attention = get("attention", [:])
+        // Also those that came while the app was closed, which the stream leaves out.
+        async let notices = get("notices", [:])
         let list = await get("sessions", hasArchived ? ["archived": "1"] : [:])
         guard let sessions = list.json else { return .failure(NotLoaded(why: list)) }
         let mine = await categories
@@ -271,7 +286,7 @@ final class Following {
                 sessions: Session.list(from: sessions), categories: Categories(json: known),
                 accounts: await accounts.json.map(Account.list(from:)),
                 forgeTroubles: await troubles.json.map(ForgeTrouble.list(from:)), looks: await looks,
-                attention: await attention))
+                attention: await attention, notices: await notices.json.map(NoticeList.init(json:))))
     }
 
     private func show(_ loaded: Loaded) async {
@@ -302,9 +317,11 @@ final class Following {
         board.connection = LiveBoard.Connection(
             collector: collector.fingerprint, client: client, address: place, token: token)
         board.state = next
+        if let notices = loaded.notices { mark { $0.take(notices, now: board.clock()) } }
         let changes = meanwhile
         meanwhile = []
         changes.forEach(apply)
+        mark { $0.look(at: sessions.filter { !$0.value.isArchived }) }
         await save()
     }
 

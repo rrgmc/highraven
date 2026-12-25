@@ -22,6 +22,10 @@ const QStringList &statusNoticeKinds();
 // Nothing for a status that is no news. The session has its `forge` and `status`.
 std::optional<StatusNews> statusNews(const Session &session);
 
+// Whether the session is over, and all of its merges came before its end: whoever ended it then had
+// nothing left to wait for. By the forge's clock and that of the session's machine.
+bool wasMergedBeforeItsEnd(const Session &session);
+
 // How a session reads for which "Merged" is news and not its last word: without the merges that my
 // last prompt came after. It has its `forge`, and `status` is "Merged" by all of them.
 SessionStatus statusWithNewMerges(Session session);

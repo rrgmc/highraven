@@ -104,6 +104,7 @@ private:
     QLabel *m_restart = nullptr;
     QList<Kind> m_kinds;
     DurationField *m_after = nullptr;
+    DurationField *m_canWaitAfter = nullptr;
     DurationField *m_guessAfter = nullptr;
     QComboBox *m_computers = nullptr;
     QComboBox *m_phones = nullptr;

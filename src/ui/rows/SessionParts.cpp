@@ -679,7 +679,10 @@ std::vector<SessionParts::Tag> SessionParts::tagsOf(const Session &session)
         tags.push_back({tr("stale"), rowcolours::neutral,
                         tr("Nothing has come from it for so long that it may be gone."), false});
     if (session.archived)
-        tags.push_back({tr("archived"), rowcolours::neutral, {}, false});
+        tags.push_back({tr("hidden"), rowcolours::neutral,
+                        tr("Left out of the lists, by hand or as it was idle or over for long. "
+                           "Something new in the session brings it back."),
+                        false});
     return tags;
 }
 
@@ -699,6 +702,19 @@ void SessionParts::addTag(RowLine &line, const Tag &tag)
         badge->toolTip = tag.toolTip;
         badge->isItalic = tag.isItalic;
     }
+}
+
+void SessionParts::addNotice(RowLine &line, const Notice &notice)
+{
+    RowPart *bell = line.icon(icons::Icon::Notifications, Look::Small);
+    if (!bell)
+        return;
+    bell->colour = rowcolours::notified;
+    bell->toolTip = tr("Sent a notification: %1").arg(texts::fullMoment(notice.time));
+    QStringList what{noticeHeading(notice.kind), noticeAbout(notice)};
+    what.removeAll(QString());
+    if (!what.isEmpty())
+        bell->toolTip += u'\n' + what.join(u": "_s);
 }
 
 int SessionParts::attentionWidth(const RowLine &line, const Session &session)
@@ -783,8 +799,13 @@ void SessionParts::addStatus(RowLine &line, const Session &session, Time now, Ag
 {
     const QString toolTip = statusToolTip(session, now);
     const Symbol symbol = statusSymbol(session);
-    const bool saysMore = symbol != Symbol::Circle; // than the state, which then shows too
     using Mark = SessionLook::Mark;
+    // What needs me is in words beside a trouble that is, which would else read as the status.
+    const bool isAlsoInWords = session.status.kind == SessionStatus::Kind::NeedsYou &&
+                               session.statusAfterWork && state == AgentState::Badge &&
+                               look.state == Mark::Symbol && look.status == Mark::Label;
+    // Than the state, which then shows too.
+    const bool saysMore = symbol != Symbol::Circle || isAlsoInWords;
     const bool hidesState = look.state == Mark::Hidden;
     const bool hidesStatus = look.status == Mark::Hidden;
     // One that says the same as the state shows as that, or in its place where the state is hidden.
@@ -804,8 +825,11 @@ void SessionParts::addStatus(RowLine &line, const Session &session, Time now, Ag
                                 ? (isBusy ? line.busy(reported, dotSize(look))
                                           : line.dot(reported, Symbol::Circle, dotSize(look)))
                             : isBusy ? line.busyBadge(texts::state(session), reported)
-                                     : line.badge(texts::state(session), reported))
+                                     : line.badge(texts::state(session), reported)) {
+            part->isGuess = isAlsoInWords && session.mayNeedInput() && !session.isLeftOut();
+            part->isOutline = part->isGuess;
             part->toolTip = toolTip;
+        }
     };
     const auto addOwn = [&] {
         if (saysMore ? hidesStatus : own == Mark::Hidden)
@@ -1169,18 +1193,13 @@ void SessionParts::addProgress(RowLine &line, const Session &session, const Show
     const QString toolTip =
         shown.isReport ? reportToolTip(session, now) : tasksToolTip(session, now);
     const Look faint = Look::SmallFaint;
-    if (isBusy && !shown.isOld && !shown.step.isEmpty()) {
-        const int around = line.iconSize() - RowLine::kDot;
-        line.skip(around / 2);
-        if (RowPart *dot = line.busy(rowcolours::busy))
-            dot->toolTip = toolTip;
-        line.skip(around - around / 2);
-    } else if (RowPart *icon = line.icon(icons::Icon::Tasks, faint)) {
+    if (RowPart *icon = line.icon(icons::Icon::Tasks, faint)) {
         icon->toolTip = toolTip;
     }
     if (shown.percent) {
         if (RowPart *bar = line.shape(RowPart::Kind::Meter, kBarWidth, kBarHeight)) {
             bar->share = *shown.percent / 100.0;
+            bar->isBusy = isBusy && !shown.isOld;
             bar->colour = progressColour(*shown.percent, shown.isOld);
             bar->toolTip = toolTip;
         }
@@ -1314,6 +1333,8 @@ QString SessionParts::statusToolTip(const Session &session, Time now)
     }
     if (const QString failure = failureLine(session, now); !failure.isEmpty())
         lines[0] += u" · "_s + failure;
+    if (session.state == SessionState::Finished && session.stopReason == "cancelled"_L1)
+        lines[0] += u" · "_s + tr("You stopped it");
     const QString status = texts::status(session);
     const QString why = statusReason(session.status);
     if (const QString left = leftToolTip(session, now); !left.isEmpty())
@@ -1324,6 +1345,11 @@ QString SessionParts::statusToolTip(const Session &session, Time now)
         lines << tr("It counts again when it asks something new.");
     if (session.state == SessionState::Unknown)
         lines << tr("Nothing has said yet what it is doing.");
+    if (session.state == SessionState::Finished && session.capabilities &&
+        !session.capabilities->background) {
+        lines << tr("%1 does not say whether a command of it still runs.")
+                     .arg(texts::agent(session.agent));
+    }
     const QString known = howKnown(session, now);
     if (session.stateConfidence == Confidence::Inferred)
         lines << (known.isEmpty() ? tr("This is a guess.") : tr("This is a guess: %1").arg(known));

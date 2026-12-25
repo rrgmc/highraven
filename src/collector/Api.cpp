@@ -539,12 +539,17 @@ HttpResponse Api::route(const HttpRequest &request, const Access &access)
     if (path == "/following"_L1)
         return byMethod(request, {{"PUT", [&] { return follow(request, access); }}});
     if (path == "/notices"_L1) {
-        return byMethod(request,
-                        {{"GET", [&] {
-                              const qint64 since = parameter(request, u"since"_s).toLongLong();
-                              return json({{"notices"_L1, toJsonArray(m_board.noticesAfter(since))},
-                                           {"newest"_L1, m_board.newestNoticeId()}});
-                          }}});
+        return byMethod(
+            request,
+            {{"GET", [&] {
+                  const qint64 since = parameter(request, u"since"_s).toLongLong();
+                  // As its stream has them (docs/collector.md, "Phones only when away").
+                  if (access.view)
+                      return json({{"notices"_L1, toJsonArray(m_board.phoneNoticesAfter(since))},
+                                   {"newest"_L1, m_board.newestPhoneNoticeId()}});
+                  return json({{"notices"_L1, toJsonArray(m_board.noticesAfter(since))},
+                               {"newest"_L1, m_board.newestNoticeId()}});
+              }}});
     }
     if (path == "/notices/handled"_L1)
         return byMethod(request, {{"POST", [&] { return handleNotices(request); }}});

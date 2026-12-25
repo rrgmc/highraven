@@ -6,6 +6,7 @@ namespace highraven
 namespace
 {
 
+constexpr char kStopDone[] = "end_turn";
 constexpr char kStopError[] = "error";
 constexpr char kStopCancelled[] = "cancelled";
 
@@ -22,7 +23,7 @@ bool isWorkLeft(const Situation &before)
 // The turn ended, or a minute has passed since it did.
 SessionState afterTheTurn(const Situation &before)
 {
-    return isWorkLeft(before) ? SessionState::Background : SessionState::Ready;
+    return isWorkLeft(before) ? SessionState::Background : SessionState::Finished;
 }
 
 // Something in the session works.
@@ -34,7 +35,7 @@ std::optional<SessionState> atWork(const Event &event, const Situation &before)
     if (before.asked && before.needs && before.needs->subagentId != event.subagentId)
         return std::nullopt;
     // A subagent's work after its turn has ended.
-    if (isAnyOf(before.state, SessionState::Ready, SessionState::Idle, SessionState::Background))
+    if (isAnyOf(before.state, SessionState::Finished, SessionState::Idle, SessionState::Background))
         return SessionState::Background;
     if (isAnyOf(before.state, SessionState::Error, SessionState::Ended))
         return std::nullopt;
@@ -68,19 +69,20 @@ std::optional<SessionState> stateByType(const Event &event, const Situation &bef
             return SessionState::Error;
         return afterTheTurn(before);
     case EventType::TurnIdle:
-        if (before.asked)
+        // The reminder also comes after a turn that failed, and does not undo that.
+        if (before.asked || isAnyOf(before.state, SessionState::Error))
             return std::nullopt;
         return afterTheTurn(before);
     case EventType::TurnError:
         return SessionState::Error;
     case EventType::SubagentStart:
-        if (isAnyOf(before.state, SessionState::Ready, SessionState::Idle))
+        if (isAnyOf(before.state, SessionState::Finished, SessionState::Idle))
             return SessionState::Background;
         return std::nullopt;
     case EventType::SubagentEnd:
         // A question that waited for this work waits for me now.
         if (isAnyOf(before.state, SessionState::Background) && !isWorkLeft(before))
-            return before.asked ? SessionState::NeedsInput : SessionState::Ready;
+            return before.asked ? SessionState::NeedsInput : SessionState::Finished;
         return std::nullopt;
     case EventType::SessionEnd:
         return SessionState::Ended;
@@ -119,6 +121,27 @@ bool isBrokenOff(const Event &event)
 {
     return event.type == EventType::TurnEnd && event.subagentId.isEmpty() &&
            event.stopReason == QLatin1String(kStopCancelled);
+}
+
+QString stopReasonAfter(const Event &event, const QString &current)
+{
+    if (!event.subagentId.isEmpty())
+        return current;
+    switch (event.type) {
+    case EventType::TurnEnd:
+        return event.stopReason == QLatin1String(kStopDone) ? QString() : event.stopReason;
+    case EventType::SessionStart:
+        return event.source == QLatin1String(kSourceCompact) ? current : QString();
+    case EventType::TurnStart:
+    case EventType::ToolStart:
+    case EventType::ToolEnd:
+    case EventType::InputRequired:
+    case EventType::TurnError:
+    case EventType::SessionEnd:
+        return {};
+    default:
+        return current;
+    }
 }
 
 std::optional<SessionState> stateAfter(const Event &event, const Situation &before)

@@ -574,13 +574,13 @@ private slots:
         QTRY_COMPARE(aside->text(), QStringLiteral("Set Aside"));
 
         auto *archive = details->findChild<QToolButton *>("archiveButton");
-        QCOMPARE(archive->text(), QStringLiteral("Archive"));
+        QCOMPARE(archive->text(), QStringLiteral("Hide"));
         archive->click();
         // It is gone from the copy, and the window still knows it.
-        QTRY_COMPARE(archive->text(), QStringLiteral("Bring Back"));
+        QTRY_COMPARE(archive->text(), QStringLiteral("Unhide"));
         QVERIFY(!live->data().find("claude:checkout"));
         archive->click();
-        QTRY_COMPARE(archive->text(), QStringLiteral("Archive"));
+        QTRY_COMPARE(archive->text(), QStringLiteral("Hide"));
 
         // Under each other when it is narrow.
         auto *splitter = details->findChild<QSplitter *>();
@@ -925,6 +925,71 @@ private slots:
         QTRY_VERIFY(live->data().isLive());
         QVERIFY(!note->isVisible());
         QCOMPARE(pause->text(), QStringLiteral("Pause Updates"));
+        window.close();
+    }
+
+    // The button in the toolbar: the usage of every account under it, as high as its lines are.
+    void usageButton()
+    {
+        const auto reading = [&](const QString &account, int limits) {
+            UsageReading reading;
+            reading.agent = "claude";
+            reading.accountId = account;
+            reading.accountPlace = "~/." + account;
+            reading.machine = "laptop";
+            reading.takenAt = live->now();
+            for (int i = 1; i <= limits; ++i)
+                reading.limits << UsageLimit{
+                    .minutes = i * 60, .used = 24, .resetsAt = live->now() + 2h};
+            return reading;
+        };
+        const QTemporaryDir folder;
+        MainWindow window(AppPaths(folder.path()), live->panels.registry, &live->data());
+        live->data().start();
+        window.start();
+        QVERIFY(QTest::qWaitForWindowExposed(&window));
+        QTRY_COMPARE(live->data().usageState(), CollectorData::UsageState::Loaded);
+        auto *bar = window.findChild<AppToolBar *>("appToolBar");
+        auto *action = window.findChild<QAction *>("toolbarUsage");
+        QVERIFY(action);
+        auto *button = qobject_cast<QToolButton *>(bar->widgetForAction(action));
+        QVERIFY(button && button->isVisible());
+        QVERIFY(!windowNamed("usagePopup"));
+
+        // Without a reading it says why.
+        button->click();
+        QWidget *popup = windowNamed("usagePopup");
+        QVERIFY(popup && button->isDown());
+        QVERIFY(popup->findChild<MessageView *>()->isVisible());
+        for (const QToolButton *other : popup->findChildren<QToolButton *>())
+            QVERIFY2(!other->isVisible(), qPrintable(other->objectName())); // no filter
+
+        // It grows with what comes while it is open, and every line is in sight.
+        const auto *list = popup->findChild<RowListView *>("usageList");
+        live->board().usage().take({reading("one", 2)}, 1, "laptop");
+        QTRY_COMPARE(list->model()->rowCount(), 3);
+        QTRY_COMPARE(list->verticalScrollBar()->maximum(), 0);
+        const int lower = popup->height();
+        live->board().usage().take({reading("two", 4)}, 1, "laptop");
+        QTRY_COMPARE(list->model()->rowCount(), 8);
+        QTRY_VERIFY(popup->height() > lower);
+        QTRY_COMPARE(list->verticalScrollBar()->maximum(), 0);
+        QVERIFY(popup->isVisible() && list->hasFocus());
+
+        // Many scroll.
+        live->board().usage().take({reading("three", 20)}, 1, "laptop");
+        QTRY_COMPARE(list->model()->rowCount(), 29);
+        QTRY_VERIFY(list->verticalScrollBar()->maximum() > 0);
+        const QRect screen = popup->screen()->availableGeometry().adjusted(0, 0, 2, 2);
+        QVERIFY(screen.contains(popup->geometry()));
+
+        QTest::keyClick(popup->findChild<RowListView *>("usageList"), Qt::Key_Escape);
+        QVERIFY(!popup->isVisible() && !button->isDown());
+        button->click();
+        QCOMPARE(windowNamed("usagePopup"), popup);
+        // It goes with the toolbar.
+        window.findChild<QAction *>("showToolbar")->trigger();
+        QVERIFY(!popup->isVisible());
         window.close();
     }
 

@@ -39,6 +39,7 @@ public:
     const PillLooks &looks() const override { return m_looks; }
     const AttentionChoices &attention() const override { return m_attention; }
     const GroupColours &groupColours() const override { return m_colours; }
+    const Notice *noticeOf(const QString & /*session*/) const override { return nullptr; }
 
 private:
     const Time m_now = currentTime();

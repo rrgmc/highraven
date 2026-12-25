@@ -42,6 +42,7 @@ Every hook gets JSON on stdin with `session_id`, `transcript_path`, `cwd`, `hook
 { "type": "command", "command": "<absolute path>/highraven-hook", "args": ["--agent", "claude"], "async": true }
 ```
 
+- **No hook tells of an archive.** Archiving a session in the Desktop app gives a `SessionEnd` when the session still runs, as [seen on Windows](#how-hooks-are-killed), and nothing says that it was archived.
 - `SessionEnd` gets `--spool-first` as well, for its [short time](#how-hooks-are-killed).
 - **`async` keeps the session from waiting** for the hook. It cannot return decisions, which are never needed here.
 - **Exec form** (`command` with `args`, an absolute path) starts the program with no shell, the same on every system. A hook written as one string runs in Git Bash if it is there, else PowerShell, and a shell profile that prints something breaks it.
@@ -136,7 +137,7 @@ A turn can end by asking me something, and no hook says so. Three ways to see it
 - **The Desktop app's next-step box.** The app fills it with the tool `mcp__ccd_turn__wrap_up`, whose `ask` input is the question. Its `PostToolUse` carries it, and the turn's `Stop` follows. In 21 cases the `Stop` came 2.5 to 16.7 s after, never before; hooks overlap, though, so the watcher holds a `Stop` for 300 ms.
 - **`AskUserQuestion`** waits behind a `PermissionRequest`, whose input has the questions. A `permission_prompt` with no question follows about 6 s later and must not clear it.
 - **`ExitPlanMode`** asks to approve a plan, and is taken to wait behind a `PermissionRequest` in the same way. Not yet seen in a real hook.
-- **The command line has no box.** Take the reply's last line that is not empty: when it ends in "?" once the Markdown emphasis is trimmed, its last sentence is the question. A reply that ends in a code block asks nothing. A closing "?" that expects no answer shows as a question too; that is accepted.
+- **The command line has no box.** Take the reply's last line that is not empty: when it ends in "?" once the Markdown emphasis is trimmed, its last sentence is the question. A reply that ends in a code block asks nothing. A closing "?" that expects no answer counts too, so such a question is only [a guess](protocol.md#guessed-waits): "May need you". The two tools' are certain.
 
 The app's box wins when both are there.
 
@@ -356,6 +357,15 @@ Tried on Windows with app 19.39161.1 and Claude Code 2.1.353, unless it says oth
 - **`https://claude.ai/code/session_…`** goes to the default browser, on a Mac too, since the app takes only `claude://` links.
 - **`claude://resume?session=<Claude Code's id>`** goes to a session that is already in the app, with no duplicate. **Do not use it for a terminal session.** The app takes the session over even while the terminal has it open, both when idle and when waiting on a question. The question stays in the terminal, and both can then write to one transcript. From the app's code, it refuses only while Claude is working.
 - `~/.claude/sessions/<pid>.json` has `entrypoint`, `status`, `hostSessionId` (the app's ID) and `bridgeSessionId` (the Remote Control ID) of each running session, in terminal and Desktop alike. It is not documented.
+
+## The list of this computer's sessions
+
+`claude agents --json` prints the sessions that run on this computer, without a terminal and without a model ([documentation](https://code.claude.com/docs/en/agent-view)). Tried on 2026-12-25 with 2.1.358 on macOS. The watcher asks it [while an approval is open](watcher.md#an-approval-that-was-given).
+
+- **It says when an approval is given,** which no hook does. While the dialog was open, the session had `"status": "waiting"` and `"waitingFor": "permission prompt"`. It was `busy` again as soon as I approved, 44 s before the command ended. So it could end the "Needs input" that stays until the `PostToolUse` of a long command.
+- `status` is `busy`, `waiting` or `idle`. The documentation also names the waits `input needed`, `sandbox request`, `worker request` and `dialog open`; they were not seen.
+- **Sessions of the desktop app are in it too,** as `interactive`, with the `sessionId` that the hooks have. One that was driven as the app does it (`--permission-prompt-tool stdio`) was `waiting` for as long as its request was open. In the app itself no approval was seen yet.
+- It took 0.07 s. It lists only the sessions of its own config folder, so each account's folder has to be asked with `CLAUDE_CONFIG_DIR`.
 
 ## Sessions on other machines and in the cloud
 

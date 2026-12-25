@@ -1,1 +1,0 @@
-- manual: real sessions with the layouts Compact, Calm and Pull requests, wide and narrow, in a list with several branches for one session.

@@ -657,7 +657,7 @@ void SessionView::ask()
                 m_known = nullptr;
                 showMessage(tr("%1 does not know this session").arg(m_data.collectorName()),
                             tr("It may belong to another collector: choose that one in the main "
-                               "window."));
+                               "window. Or it was old, and was deleted."));
             } else if (!m_known) {
                 showMessage(tr("The session could not be loaded"), answer.error);
             }
@@ -699,7 +699,9 @@ void SessionView::show(const SessionPointer &known)
     const QString title = session.title.isEmpty() ? tr("(no title)") : session.title;
     setTitle(title);
     m_title->setText(title);
-    m_archiveButton->setText(session.archived ? tr("Bring Back") : tr("Archive"));
+    m_archiveButton->setText(session.archived ? SessionCommands::unhideText()
+                                              : SessionCommands::hideText());
+    m_archiveButton->setToolTip(SessionCommands::hideToolTip(!session.archived));
     const bool isSetAside = session.isSetAside();
     m_asideButton->setVisible(isSetAside || SessionCommands::canSetAside(session));
     m_asideButton->setText(isSetAside ? SessionCommands::takeBackText()
@@ -877,6 +879,7 @@ void SessionView::showProgress()
         RowPart bar;
         bar.kind = RowPart::Kind::Meter;
         bar.share = *progress.percent / 100.0;
+        bar.isBusy = isBusy() && !isOld;
         bar.colour = SessionParts::progressColour(*progress.percent, isOld);
         showBar(m_progressBar, bar);
         m_progressBar->setAccessibleName(tr("Progress"));

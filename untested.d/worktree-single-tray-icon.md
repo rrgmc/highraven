@@ -1,1 +1,0 @@
-- manual: on Windows, with both apps running, there is one icon. Its menu shows High Raven's entries, High Raven Settings... comes to the front, and High Raven's own icon comes back after Stop Collector.

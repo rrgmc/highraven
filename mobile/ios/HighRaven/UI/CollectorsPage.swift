@@ -7,9 +7,6 @@ struct CollectorsPage: View {
     var remove: (PairedCollector) -> Void = { _ in }
     var pair: () -> Void = {}
     var layouts: () -> Void = {}
-    /// Whether browse has the details beside the list.
-    var hasDetailsBeside = false
-    var setDetailsBeside: (Bool) -> Void = { _ in }
     /// What the system says of the notifications. Nil until it has.
     var permission: NoticePermission?
     var notices: () -> Void = {}
@@ -34,16 +31,6 @@ struct CollectorsPage: View {
             Section {
                 MoreLine("Notifications", about: permission?.words ?? "", action: notices)
                 MoreLine("Session layouts", about: "How the sessions look in your views", action: layouts)
-            }
-            Section {
-                Picker(
-                    "Session details", selection: Binding(get: { hasDetailsBeside }, set: { setDetailsBeside($0) })
-                ) {
-                    Text("Over the list").tag(false)
-                    Text("Beside the list").tag(true)
-                }
-            } footer: {
-                Text("In a wide window, as on an iPad. On the board they always open over the columns.")
             }
             Section {
                 MoreLine("Updates", about: updates, action: openUpdates)

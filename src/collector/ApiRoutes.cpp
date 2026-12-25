@@ -103,7 +103,7 @@ bool mayCall(ApiCaller caller, const Access &access)
     case ApiCaller::EventSender:
         return access.sendEvents;
     case ApiCaller::NoticeReader:
-        return access.readNotices;
+        return access.readNotices || access.view;
     case ApiCaller::NoticeClaimer:
         return access.claimNotices();
     case ApiCaller::StreamReader:

@@ -195,6 +195,11 @@ void CollectorPages::addNotifications()
         return field;
     };
     m_after = addTime(u"after"_s, tr("Tell me when it &waits for:"));
+    m_after->setToolTip(tr("While it is stopped until you answer."));
+    m_canWaitAfter = addTime(u"canWaitAfter"_s, tr("When the answe&r can wait:"));
+    m_canWaitAfter->setToolTip(
+        tr("For a question that nothing stops for, and for pull requests that are ready to merge "
+           "or merged. Never sooner than the time above."));
     m_guessAfter = addTime(u"guessAfter"_s, tr("When it ma&y wait for:"));
     m_computers = new QComboBox(page);
     m_computers->setObjectName(u"computers"_s);
@@ -247,8 +252,8 @@ void CollectorPages::addLimits()
 {
     QFormLayout *form = m_window.addForm(
         u"limits"_s, tr("Time Limits"),
-        tr("Sessions are never deleted. Their events are, for good, after the time in the last "
-           "line."));
+        tr("Old events and sessions are deleted for good, after the times in the last two "
+           "lines."));
     QWidget *page = form->parentWidget();
     m_copied << dialogs::makeText(page, u"copiedLimits"_s);
     form->addRow(m_copied.last());
@@ -277,10 +282,13 @@ void CollectorPages::addLimits()
         &Rules::subagentQuiet);
     add(u"ciWait"_s, tr("Stop waiting for &checks after:"), never, &Rules::ciWait);
     add(u"stale"_s, tr("A &silent session is stale after:"), never, &Rules::stale);
-    add(u"archiveEnded"_s, tr("&Archive an ended session after:"), never, &Rules::archiveEnded);
-    add(u"archiveIdle"_s, tr("Archive any s&ilent session after:"), never, &Rules::archiveIdle);
+    add(u"archiveEnded"_s, tr("&Hide an ended session after:"), never, &Rules::archiveEnded);
+    add(u"archiveIdle"_s, tr("Hide any s&ilent session after:"), never, &Rules::archiveIdle);
     add(u"keepEvents"_s, tr("&Keep events for:"), tr("ever"), &Rules::keepEvents,
         tr("More than 30 days: a machine can still send what it kept for so long."));
+    add(u"keepSessions"_s, tr("&Delete a hidden session after:"), never, &Rules::keepSessions,
+        tr("Counted from its last event. A session that is on hold, muted or ongoing stays. None "
+           "is deleted before its events are, so none is while events are kept for ever."));
     m_forms.append(page);
 }
 
@@ -382,6 +390,7 @@ void CollectorPages::showSettings()
     for (const Kind &kind : std::as_const(m_kinds))
         kind.box->setChecked(notices.*(kind.value));
     m_after->setValue(notices.after);
+    m_canWaitAfter->setValue(notices.canWaitAfter);
     m_guessAfter->setValue(notices.mayNeedInputAfter);
     m_computers->setCurrentIndex(notices.computers == NoticeRules::Computers::All ? 1 : 0);
     m_phones->setCurrentIndex(notices.phones == NoticeRules::Phones::Away ? 1 : 0);
@@ -413,7 +422,8 @@ void CollectorPages::showCopied()
     // Their own again on one that was made the primary.
     for (const Kind &kind : std::as_const(m_kinds))
         kind.box->setEnabled(!isCopy);
-    const QList<QWidget *> fields{m_after, m_guessAfter, m_computers, m_phones, m_awayAfter};
+    const QList<QWidget *> fields{m_after,     m_canWaitAfter, m_guessAfter,
+                                  m_computers, m_phones,       m_awayAfter};
     for (QWidget *field : fields)
         field->setEnabled(!isCopy);
     for (const Limit &limit : std::as_const(m_limits))
@@ -498,6 +508,7 @@ QJsonObject CollectorPages::sharedChanges() const
     for (const Kind &kind : m_kinds)
         notices.*(kind.value) = kind.box->isChecked();
     notices.after = m_after->value();
+    notices.canWaitAfter = m_canWaitAfter->value();
     notices.mayNeedInputAfter = m_guessAfter->value();
     notices.computers = m_computers->currentIndex() == 1 ? NoticeRules::Computers::All
                                                          : NoticeRules::Computers::InUse;

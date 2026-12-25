@@ -9,6 +9,7 @@
 
 #include <QDir>
 #include <QFileInfo>
+#include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QRandomGenerator>
@@ -292,6 +293,34 @@ std::optional<ChildCommand> claudeUsageCommand(const UsageCall &call, QString *e
     command->limit = 2min; // seconds, but over a minute on a computer that is very busy
     command->outputLimit = 256 * 1024;
     return command;
+}
+
+std::optional<ChildCommand> claudeSessionsCommand(const UsageCall &call, QString *error)
+{
+    const QString program = findClaude(call.program, call.environment, error);
+    if (program.isEmpty())
+        return std::nullopt;
+    auto command = programCommand(program, {u"agents"_s, u"--json"_s}, call.environment, error);
+    if (command)
+        command->environment = variablesFor(program, call.configFolder, call.environment);
+    return command;
+}
+
+std::optional<QHash<QString, ListedSession>> claudeSessionsIn(const QByteArray &output)
+{
+    const QJsonDocument answer = QJsonDocument::fromJson(output);
+    if (!answer.isArray())
+        return std::nullopt;
+    QHash<QString, ListedSession> sessions;
+    const QJsonArray list = answer.array();
+    for (const QJsonValue &one : list) {
+        const QString status = one["status"_L1].toString();
+        sessions.insert(one["sessionId"_L1].toString(), status == "busy"_L1 ? ListedSession::Works
+                                                        : status == "waiting"_L1
+                                                            ? ListedSession::Waits
+                                                            : ListedSession::Other);
+    }
+    return sessions;
 }
 
 std::optional<ChildCommand> accountCommand(const QString &program, const QString &configFolder,

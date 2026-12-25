@@ -38,20 +38,37 @@ Coral goes further and can resume such agents by itself. High Raven only watches
 
 ## OpenCode as another agent
 
-Sessions of [OpenCode](https://opencode.ai) beside those of the [other agents](other-agents.md). It tells its approvals, its questions and how a turn ended by itself, so no wait would need a guess.
+Sessions of [OpenCode](https://opencode.ai) beside those of the [other agents](other-agents.md). It announces its approvals, its questions, my answers to them and its work in the background, so few waits would need a guess.
 
-Seen in [easelbot](https://github.com/jscr3ator/easelbot), which runs an OpenCode server of its own and follows its events: `permission.asked`, `form.created`, `session.execution.succeeded`, `session.execution.interrupted` and `session.execution.failed`. High Raven would have to follow sessions that I start myself.
+What follows is from the documentation and the source of [version 2.6.7](https://github.com/anomalyco/opencode/tree/v2.6.7), read in December 2026. Nothing was tried.
+
+**Its events fit [our states](protocol.md#states),** and none has to be added:
+
+| State | OpenCode's event |
+|---|---|
+| `idle` | `session.created` |
+| `working` | `session.execution.started`; after a wait `permission.replied`, `form.replied` or `form.cancelled` |
+| `needs_input` | `permission.asked`; `form.created` for a question |
+| `background` | `experimental.job.updated`, which names shells, subagents and more, with their status |
+| `finished` | `session.execution.succeeded`; `session.execution.interrupted`, with the reason `user`, `shutdown`, `superseded` or `inactivity` |
+| `error` | `session.execution.failed`, with a type and a message |
+| `ended` | nothing that fits: only `session.archived` and `session.deleted` |
 
 - **A first version** could be a small plugin in `~/.config/opencode/plugins/`, which OpenCode loads for every project ([documentation](https://opencode.ai/docs/plugins/)). It would hand each event to our hook, and an adapter in the watcher would do the rest.
-- **To check:** which events a plugin gets, whether it can hold a session up, and whether it runs for the terminal and the desktop app alike. The pages read in December 2026 did not say. Nothing was tried.
-- **To keep in mind:** a plugin is TypeScript or JavaScript that runs inside OpenCode, unlike the hooks of the other agents. An error in it must not reach the session.
-- **Why it waits:** Gemini CLI, Cursor and Grok come first in [M10](milestones.md#m10-other-agents).
+- **What the protocol lacks:** an event that says that a wait is over. A `tool.end` stands in for it now.
+- **To decide:** how a session shows that waits to try again. `session.retry.scheduled` says when it will. Without a rule for it, the session would read "Working" and then "Possibly stuck".
+- **To decide:** when a session is over. By default [one server in the background](https://opencode.ai/docs/cli/) owns the sessions of all local clients, so its process says nothing of a single one.
+- **To check:** whether a plugin can hold a session up. It reads a stream of events and is not called before each step, so probably not.
+- **To check:** whether an event comes twice, since a plugin may be loaded once for each project, and whether the desktop app uses the same server.
+- **To keep in mind:** a plugin is TypeScript or JavaScript that runs inside OpenCode's server, unlike the hooks of the other agents. An error in it must not reach the session.
+- **To keep in mind:** version 2 has another interface for plugins than version 1, so only version 2 is worth supporting. Its event for work in the background is marked as experimental.
+- **Why it waits:** Gemini CLI, Cursor and Grok come first in [M10](milestones.md#m10-other-agents). OpenCode could go before Cursor, which announces neither approvals nor questions.
 
 ## Token use for each day
 
 How many tokens each account used on each day and with which model, for the last 30 days. It would stand beside [the plan's limits](milestones.md#m13-account-usage), which say how much is left and not where it went.
 
-Seen in easelbot's page **Usage**, which reads the transcripts of Claude Code and Codex, also of sessions that it did not start. It keeps only counts, days, models and the IDs of replies, and reads on from where it stopped.
+Seen in [easelbot](https://github.com/jscr3ator/easelbot)'s page **Usage**, which reads the transcripts of Claude Code and Codex, also of sessions that it did not start. It keeps only counts, days, models and the IDs of replies, and reads on from where it stopped.
 
 - **What is there already:** the watcher counts the tokens of each session, with the model. It keeps no days, and knows no session from before the hooks were installed.
 - **To decide:** whether the transcripts of sessions that the board never had count too. Only sums would leave the machine: the day, the account, the model and the four counts.

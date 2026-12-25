@@ -1,1 +1,0 @@
-- manual: on Windows, how that bar looks in the Edit panel window, the Settings windows of both apps and a dashboard's tab group, in light and dark. The collector app has the UI's style now, so look at its other windows too.

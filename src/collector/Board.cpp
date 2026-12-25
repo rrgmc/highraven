@@ -28,6 +28,8 @@ constexpr qsizetype kMaxAccountName = 64;
 // How many sessions one step of the pruning goes through, so that it never holds the event loop for
 // long.
 constexpr int kPruneSessions = 20;
+// The same for the sessions that it deletes, which takes far less for each.
+constexpr qsizetype kDeleteSessions = 100;
 constexpr auto kNoticesFor = 1h;
 // A device keeps no more notifications than this (NoticeState), and most far fewer.
 constexpr int kHandledTold = 200;
@@ -421,7 +423,7 @@ bool Board::isStale(const Member &member, Time now) const
     // One that I keep on the board can rest for as long as it likes. At work and silent for so
     // long, it has probably crashed.
     const bool rests =
-        session.state == SessionState::Ready || session.state == SessionState::Idle ||
+        session.state == SessionState::Finished || session.state == SessionState::Idle ||
         session.state == SessionState::NeedsInput || session.state == SessionState::Error;
     if (rests && isKept(member))
         return false;
@@ -642,22 +644,25 @@ void Board::addShownStatus(Session &session, const Member &member) const
         session.status = statusWithNewMerges(session);
 }
 
-// A trouble of its pull requests, which waited beside the session's status since it stopped, is the
+// A trouble of its pull requests or its branch, which waited since the session stopped, is the
 // status from then on. Nothing is logged for it: it is read from the clock, as a stuck spell is.
 bool Board::isGraceOver(const Session &session, Time from, Time to) const
 {
-    const auto grace = m_settings.rules.prAfterWork;
-    if (grace <= 0ms || !isSet(from) ||
-        (session.state != SessionState::Ready && session.state != SessionState::Idle))
+    if (!isSet(from) ||
+        (session.state != SessionState::Finished && session.state != SessionState::Idle))
         return false;
-    const Time end = session.stateSince + grace;
-    if (!(from < end && end <= to))
+    const std::chrono::milliseconds grace = m_settings.rules.prAfterWork;
+    const auto isOver = [&](std::chrono::milliseconds time) {
+        const Time end = session.stateSince + time;
+        return time > 0ms && from < end && end <= to;
+    };
+    if (!isOver(grace) && !isOver(kNotLandedAfter))
         return false;
     // Only one that left a trouble waits for its end.
     Session withForge = session;
     if (m_forges)
         withForge.forge = m_forges->statusOf(withForge);
-    return statusesOf(withForge, end - 1ms, grace).afterWork.has_value();
+    return statusesOf(withForge, from, grace).status != statusesOf(withForge, to, grace).status;
 }
 
 Session Board::filterable(const Member &member, const SessionFilter &filter) const
@@ -1989,7 +1994,11 @@ void Board::tick()
 std::chrono::milliseconds Board::tickInterval() const
 {
     const NoticeRules &notices = m_settings.notices;
-    std::chrono::milliseconds quarter = std::min(notices.after, notices.mayNeedInputAfter) / 4;
+    // The waits that come sooner have a time of their own: untilNextWait().
+    std::chrono::milliseconds quarter =
+        std::min({notices.afterFor(u"pr_blocked"), notices.afterFor(u"all_merged"),
+                  notices.mayNeedInputAfter}) /
+        4;
     // The end of the grace after work shows in time too.
     if (const auto grace = m_settings.rules.prAfterWork; grace > 0ms)
         quarter = std::min<std::chrono::milliseconds>(quarter, grace / 4);
@@ -2006,6 +2015,23 @@ std::optional<std::chrono::milliseconds> Board::untilNextGuess() const
             next = guess;
     }
     return isSet(next) ? std::optional(next - now()) : std::nullopt;
+}
+
+std::optional<std::chrono::milliseconds> Board::untilNextWait() const
+{
+    const Time time = now();
+    Time next{};
+    for (const auto &[id, member] : m_members) {
+        if (member.archived)
+            continue;
+        const QList<Wait> waits = untoldWaits(member, time);
+        for (const Wait &wait : waits) {
+            const Time due = wait.since + m_settings.notices.afterFor(wait.kind, wait.canWait);
+            if (due > time && (!isSet(next) || due < next))
+                next = due;
+        }
+    }
+    return isSet(next) ? std::optional(next - time) : std::nullopt;
 }
 
 // What the session waits for and was not told, in the kinds that are on. A wait counts as told when
@@ -2061,7 +2087,7 @@ void Board::tellWhatIsDue(Time now)
             continue;
         QList<Wait> due = untoldWaits(member, now);
         due.removeIf([&](const Wait &wait) {
-            return now - wait.since < m_settings.notices.afterFor(wait.kind);
+            return now - wait.since < m_settings.notices.afterFor(wait.kind, wait.canWait);
         });
         if (due.isEmpty())
             continue;
@@ -2122,9 +2148,14 @@ bool Board::isDue(Member &member, const Session &session, Time now)
     const Time polledAt = lastPolled(session);
     std::optional<Standing> &standing = member.standing;
     if (!standing || standing->news != news) {
+        // Work without a pull request is the status only after a rest, which counts as a part of
+        // its delay.
+        const bool hasRested = session.status.kind == SessionStatus::Kind::NotLanded &&
+                               session.state != SessionState::Ended;
+        const std::chrono::milliseconds rest = hasRested ? kNotLandedAfter : 0min;
         const bool isNews =
-            isFresh(session.lastEventAt) || (standing && isFresh(standing->polledAt));
-        standing = Standing{news, now, polledAt, news && isNews, false};
+            isFresh(session.lastEventAt + rest) || (standing && isFresh(standing->polledAt));
+        standing = Standing{news, now - rest, polledAt, news && isNews, false};
     }
     standing->polledAt = polledAt;
     if (!standing->isToTell)
@@ -2150,11 +2181,13 @@ void Board::tellStatuses(Time now)
         const bool due = isDue(member, session, now);
         const std::optional<StatusNews> &news = member.standing->news;
         // What was so before its kind was on was seen, and must not come up all at once. Nor what
-        // its level silences, once that has ended.
+        // its level silences, once that has ended. Nor a merge from before the session's end, which
+        // its last question hid until then.
         const bool isOld =
             news &&
             (newKinds.contains(news->kind) ||
-             (!member.standing->isSettled && noticeWay(member, news->kind) == NoticeWay::Silent));
+             (!member.standing->isSettled && (noticeWay(member, news->kind) == NoticeWay::Silent ||
+                                              wasMergedBeforeItsEnd(session))));
         if (!isOld && (isOut || !due))
             continue;
         Store::Transaction transaction(m_store);
@@ -2209,9 +2242,64 @@ void Board::archiveWhatIsDue(Time now)
     emit sessionsChanged(due);
 }
 
+bool Board::prune()
+{
+    // First the events: a session that is old enough has none left then.
+    return pruneEvents() || deleteOldSessions();
+}
+
+bool Board::hasMarkToSend(const Member &member, Time now)
+{
+    const Time oldest = now - kMarkWait;
+    const Store::Marks &marks = member.marks;
+    return ((marks.unsent & Store::Marks::Archive) != 0 && marks.archivedAt >= oldest) ||
+           ((marks.unsent & Store::Marks::Category) != 0 && marks.categoryAt >= oldest) ||
+           std::ranges::any_of(member.attention, [oldest](const Store::Attention &said) {
+               return said.isUnsent && said.setAt >= oldest;
+           });
+}
+
+bool Board::isToDelete(const Member &member, Time now) const
+{
+    const auto keep = m_settings.rules.sessionsKeptFor();
+    // Bringing it back by hand starts its clock again, as it does for the archive.
+    const Time last = std::max({member.timeline.session().lastEventAt,
+                                member.timeline.newestEventAt(), member.unarchivedAt});
+    return keep > 0ms && isSet(last) && now - last >= keep && isArchived(member) &&
+           !isKept(member) && !hasMarkToSend(member, now);
+}
+
+// Nothing is remembered of them. An event of one that is sent again is older than the log, which
+// refuses it; a new one makes the session anew.
+bool Board::deleteOldSessions()
+{
+    const Time time = now();
+    QStringList due;
+    for (const auto &[id, member] : m_members) {
+        if (due.size() == kDeleteSessions)
+            break;
+        if (isToDelete(member, time))
+            due.append(id);
+    }
+    if (!due.isEmpty()) {
+        Store::Transaction transaction(m_store);
+        for (const QString &id : std::as_const(due))
+            m_store.deleteSession(id);
+        transaction.commit();
+        for (const QString &id : std::as_const(due))
+            m_members.erase(id);
+        m_hasDeleted = true;
+    }
+    if (due.size() == kDeleteSessions)
+        return true;
+    if (std::exchange(m_hasDeleted, false))
+        emit sessionsDeleted();
+    return false;
+}
+
 // What the deleted events said stays in the session's base, so that it goes on as if they were
 // still there.
-bool Board::prune()
+bool Board::pruneEvents()
 {
     const auto keep = m_settings.rules.keepEvents;
     if (keep <= 0ms)

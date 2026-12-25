@@ -4,6 +4,7 @@
 #include "ui/data/CollectorChoice.h"
 
 #include <algorithm>
+#include <memory>
 #include <utility>
 
 namespace highraven
@@ -76,6 +77,15 @@ CollectorData::CollectorData(CollectorChoice &choice, const CollectorClient::Tim
                 setUsage(UsageState::Loaded, usage);
             });
     connect(&m_client, &CollectorClient::settingsChanged, this, &CollectorData::loadRole);
+    connect(&m_client, &CollectorClient::noticeSent, this, [this](const Notice &notice) {
+        if (m_notices.add(notice, currentTime()))
+            emit noticesChanged();
+    });
+    connect(&m_client, &CollectorClient::noticesHandled, this,
+            [this](const QList<qint64> &notices) {
+                if (m_notices.remove(notices))
+                    emit noticesChanged();
+            });
     connect(&m_client, &CollectorClient::stateChanged, this, [this] {
         if (m_client.state() != CollectorClient::State::Connected) {
             stopLoading();
@@ -236,6 +246,7 @@ void CollectorData::load()
     loadLooks();
     loadUsage();
     loadAttention();
+    loadNotices();
 }
 
 void CollectorData::loadRole()
@@ -310,6 +321,40 @@ void CollectorData::loadAttention()
     });
 }
 
+// Those that were sent before this program listened, or while it did not.
+void CollectorData::loadNotices()
+{
+    m_noticesReply = m_client.get(u"/notices"_s, {}, this, [this](const auto &answer) {
+        m_noticesReply = nullptr;
+        if (!answer.ok()) {
+            qWarning("cannot load the last notices: %s", qPrintable(answer.error));
+            return;
+        }
+        bool hasNew = false;
+        const Time now = currentTime();
+        for (const Notice &notice :
+             fromJsonArray<Notice>(answer.json.value("notices"_L1).toArray()))
+            hasNew = m_notices.add(notice, now) || hasNew;
+        if (!hasNew)
+            return;
+        // Else once the sessions are there.
+        if (m_live)
+            lookAtNotices();
+        emit noticesChanged();
+    });
+}
+
+void CollectorData::lookAtNotices()
+{
+    bool isAnyOver = false;
+    for (const QString &id : m_notices.sessions()) {
+        const SessionPointer known = find(id);
+        isAnyOver = m_notices.look(id, known ? &known->session : nullptr) || isAnyOver;
+    }
+    if (isAnyOver)
+        emit noticesChanged();
+}
+
 void CollectorData::setAttentionChoices(const AttentionChoices &choices)
 {
     if (std::exchange(m_attention, choices) != choices)
@@ -350,6 +395,7 @@ void CollectorData::stopLoading()
     CollectorClient::cancel(std::exchange(m_looksReply, nullptr));
     CollectorClient::cancel(std::exchange(m_usageReply, nullptr));
     CollectorClient::cancel(std::exchange(m_attentionReply, nullptr));
+    CollectorClient::cancel(std::exchange(m_noticesReply, nullptr));
     m_loadedSessions.reset();
     m_loadedCategories.reset();
     m_meanwhile.clear();
@@ -383,6 +429,7 @@ void CollectorData::loaded()
     m_loadedAt = now;
     m_live = true;
     m_lostAt = kNoTime;
+    lookAtNotices();
     emit reloaded();
     emit stateChanged();
     // Asked for while this was under way.
@@ -392,6 +439,8 @@ void CollectorData::loaded()
 
 void CollectorData::put(const Session &session)
 {
+    if (m_notices.look(session.id, session.archived ? nullptr : &session))
+        emit noticesChanged();
     if (session.archived && !m_hasArchived) {
         if (!m_sessions.remove(session.id))
             return;
@@ -428,6 +477,7 @@ void CollectorData::forget()
     m_hasLooks = false;
     setLooks({});
     setAttentionChoices({}); // the next collector has its own
+    m_notices = {};          // and its own IDs
     setUsage(UsageState::Loading);
     emit reloaded();
     emit stateChanged();
@@ -446,7 +496,34 @@ void CollectorData::send(const QByteArray &method, const QString &path, const QJ
 
 void CollectorData::setArchived(const QString &session, bool archived)
 {
-    send("PUT", u"/sessions/%1/archived"_s.arg(session), {{"archived"_L1, archived}});
+    setArchived(QStringList{session}, archived);
+}
+
+void CollectorData::setArchived(const QStringList &sessions, bool archived)
+{
+    struct Round {
+        qsizetype left = 0;
+        QStringList done;
+        QHash<QString, QString> titles; // the copy may lose the session with the answer
+    };
+    const auto round = std::make_shared<Round>();
+    round->left = sessions.size();
+    for (const QString &session : sessions) {
+        if (const SessionPointer known = find(session))
+            round->titles.insert(session, known->session.title);
+    }
+    for (const QString &session : sessions) {
+        send("PUT", u"/sessions/%1/archived"_s.arg(session), {{"archived"_L1, archived}},
+             [this, round, session, archived](const auto &answer) {
+                 if (answer.ok())
+                     round->done << session;
+                 else
+                     emit commandFailed(answer.error);
+                 if (--round->left == 0 && archived && !round->done.isEmpty())
+                     emit sessionsHidden(round->done,
+                                         round->titles.value(round->done.constFirst()));
+             });
+    }
 }
 
 void CollectorData::setAside(const QString &session, const QString &wait)

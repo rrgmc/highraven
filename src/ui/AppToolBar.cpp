@@ -2,6 +2,7 @@
 
 #include "dialogs/AppStyle.h"
 #include "ui/CollectorCommands.h"
+#include "ui/UsagePopup.h"
 #include "ui/data/CollectorData.h"
 #include "ui/sessions/SessionCommands.h"
 #include "ui/sessions/SessionLayoutsDialog.h"
@@ -12,7 +13,6 @@
 #include <QLayout>
 #include <QLineEdit>
 #include <QMainWindow>
-#include <QPointer>
 #include <QSignalBlocker>
 #include <QStyleOptionToolButton>
 #include <QTimer>
@@ -55,8 +55,13 @@ int commandWidth(const QToolButton &button, bool hasName)
 
 } // namespace
 
-AppToolBar::AppToolBar(CollectorData &data, QMainWindow *window, ToolBarLook look)
-    : QToolBar(tr("Toolbar"), window), m_data(data), m_look(look), m_typing(new QTimer(this))
+AppToolBar::AppToolBar(CollectorData &data, const PanelRegistry &registry, QMainWindow *window,
+                       ToolBarLook look)
+    : QToolBar(tr("Toolbar"), window),
+      m_data(data),
+      m_registry(registry),
+      m_look(look),
+      m_typing(new QTimer(this))
 {
     setObjectName(u"appToolBar"_s);
     setMovable(false);
@@ -92,6 +97,12 @@ AppToolBar::AppToolBar(CollectorData &data, QMainWindow *window, ToolBarLook loo
     accounts->setToolTip(tr("Name the accounts"));
     connect(accounts, &QAction::triggered, this,
             [this] { SessionCommands::manageAccounts(m_data, this->window()); });
+
+    if (UsagePopup::isPossible(registry)) {
+        QAction *usage = command(tr("Usage"), u"toolbarUsage"_s, icons::Icon::Usage);
+        usage->setToolTip(tr("How much of each account's plan is used"));
+        connect(usage, &QAction::triggered, this, [this, usage] { showUsage(usage); });
+    }
 
     QAction *fold = command(tr("Fold Branches"), u"toolbarFoldBranches"_s, icons::Icon::Branch);
     fold->setCheckable(true);
@@ -274,6 +285,21 @@ QAction *AppToolBar::command(const QString &text, const QString &name, icons::Ic
     action->setMenuRole(QAction::NoRole);
     insert(action);
     return action;
+}
+
+void AppToolBar::showUsage(QAction *action)
+{
+    if (!m_usage)
+        m_usage = new UsagePopup(m_registry, widgetForAction(action));
+    m_usage->open();
+}
+
+// With its window, such as when that goes to the tray.
+void AppToolBar::hideEvent(QHideEvent *event)
+{
+    if (m_usage)
+        m_usage->close();
+    QToolBar::hideEvent(event);
 }
 
 void AppToolBar::search()

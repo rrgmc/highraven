@@ -35,6 +35,7 @@ private slots:
     void putsTheInputInUnchanged();
     void givesEachAgentsOwnVariables();
     void readsOptions();
+    void takesOnlyTheStateOfAStatusLine();
 };
 
 void HookJsonTest::writesStrings_data()
@@ -208,6 +209,23 @@ void HookJsonTest::readsOptions()
              10000 * ms);
     QCOMPARE(HookOptions::parse({"--data", "folder", "--hand-over-ms", "x"}).handOverTime(),
              200 * ms);
+}
+
+void HookJsonTest::takesOnlyTheStateOfAStatusLine()
+{
+    const std::string all = R"({"email":"someone@example.com","cwd":"/a","conversation_id":"c1",)"
+                            R"("agent_state":"tool_use","tool_confirmation_pending":true})";
+    const QJsonObject state = parsed(statusLineInput(all));
+    QCOMPARE(state, QJsonObject({{QStringLiteral("hookEventName"), QStringLiteral("StatusLine")},
+                                 {QStringLiteral("conversationId"), QStringLiteral("c1")},
+                                 {QStringLiteral("toolConfirmationPending"), true}}));
+    // It is left out when nothing waits.
+    const QJsonObject other = parsed(statusLineInput(R"({"conversation_id":"c1"})"));
+    QCOMPARE(other[QStringLiteral("toolConfirmationPending")], QJsonValue(false));
+    for (const char *none : {R"({})", R"({"conversation_id":""})", R"({"conversation_id":null})",
+                             R"({"conversation_id":["x"]})"})
+        QCOMPARE(statusLineInput(none), std::string());
+    QVERIFY(HookOptions::parse({"--agent", "antigravity", "--status-line"}).statusLine);
 }
 
 QTEST_GUILESS_MAIN(HookJsonTest)

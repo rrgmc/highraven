@@ -838,6 +838,19 @@ struct Pictures {
         take(*panel, "usage-very-narrow");
         panel->hide();
 
+        // Under its button in the toolbar.
+        const QTemporaryDir data;
+        MainWindow window(AppPaths(data.path()), panels.registry, &panels.data);
+        window.resize(1200, 760);
+        window.start();
+        window.findChild<QAction *>("toolbarUsage")->trigger();
+        take(window, "usage-button");
+        if (auto *popup = window.findChild<QWidget *>("usagePopup")) {
+            take(*popup, "usage-popup");
+            popup->close();
+        }
+        window.close();
+
         UsageSettingsDialog dialog(panels.data, {}, nullptr, PanelLook{"Accounts", "#3b82f6"});
         dialog.show();
         take(dialog, "usage-settings");
@@ -1031,7 +1044,7 @@ struct Pictures {
                                                     {}};
         });
         change("claude:feeds", [&](Session &session) {
-            session.state = SessionState::Ready;
+            session.state = SessionState::Finished;
             session.stateSince = now - std::chrono::seconds(20);
             session.subagents = 0;
             session.status = {Kind::Idle, Reason::None, {}, {}};
@@ -1039,7 +1052,7 @@ struct Pictures {
                 Kind::ReadyToMerge, Reason::None, "https://github.com/example/site/pull/21", {}};
         });
         change("claude:notes", [&](Session &session) {
-            session.state = SessionState::Ready;
+            session.state = SessionState::Finished;
             session.stateSince = now - std::chrono::minutes(3);
             session.status = {
                 Kind::PullBlocked, Reason::Conflict, "https://github.com/example/tools/pull/9", {}};
@@ -1050,6 +1063,8 @@ struct Pictures {
         panel->setSettings({{"group", QJsonArray()}});
         testing::useLook(panels.data, {.summary = false});
         take(window, "sessions-second-status");
+        testing::useLook(panels.data, {.state = Mark::Symbol, .summary = false});
+        take(window, "sessions-second-status-state-symbols");
         testing::useLook(panels.data, {.title = SessionLook::Title::Below, .summary = false});
         take(window, "sessions-title-below");
         window.resize(560, 800);

@@ -22,7 +22,11 @@ class SessionCommands
 
 public:
     // Everything here needs the collector, so without it the commands are disabled.
+    // Hide and Unhide: what the user reads for the archive.
     static void addArchive(QMenu *menu, CollectorData &data, const QList<SessionPointer> &sessions);
+    static QString hideText();
+    static QString unhideText();
+    static QString hideToolTip(bool hides); // or brings back
     // "Set Aside" for those that need me, and "Take Back" for those that I set aside. Adds nothing
     // for the others.
     static void addAside(QMenu *menu, CollectorData &data, const QList<SessionPointer> &sessions);
@@ -77,7 +81,6 @@ public:
     static QString terminalText();
     // One of the session's links: its app, or its page in the browser.
     static void openLink(CollectorData &data, const QString &session, const QString &link);
-    static void addPulls(QMenu *menu, const Session &session);
 
     // The home page of a repository that a session works in or linked a pull request of.
     struct RepositoryPage {
@@ -86,8 +89,9 @@ public:
     };
     // Those of the session's repositories whose page can be known, the most recently touched first.
     static QList<RepositoryPage> repositoryPages(const Session &session);
-    // "Open example/shop in the Browser", or a menu of them when there are several.
-    static void addRepositories(QMenu *menu, const Session &session);
+    // One menu for the links whose number varies: the pull requests, then the repositories. Nothing
+    // when there are none.
+    static void addLinks(QMenu *menu, const Session &session);
     // The window for the names of the accounts. The categories are made and changed in the
     // collector's own settings (dialogs/CategoriesDialog.h).
     static void manageAccounts(CollectorData &data, QWidget *parent);

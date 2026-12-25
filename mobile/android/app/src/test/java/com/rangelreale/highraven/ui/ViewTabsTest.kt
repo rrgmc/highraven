@@ -220,7 +220,7 @@ class ViewTabsTest {
         val edit = tab("Third").can().getValue("Filter and groups")
         compose.runOnIdle { edit() }
         compose.onNodeWithText("Third").assertIsDisplayed()
-        compose.onNodeWithText("Archived").assertExists()
+        compose.onNodeWithText("Hidden").assertExists()
     }
 
     @Test
@@ -359,14 +359,14 @@ class ViewTabsTest {
     }
 
     @Test
-    fun theArchivedOnesAreAmongTheStates() {
+    fun theHiddenOnesAreAmongTheWorkStatuses() {
         val old = SampleBoard.connected.data.sessions.first().copy(id = "claude:old", isArchived = true)
         board = board.copy(data = board.data.copy(archived = listOf(old)))
         views = Views(listOf(flat("a", "Mine"), View("f", "Activity", View.ACTIVITY)))
         show()
         openForm()
         fun says(choice: String, count: String, isMarked: Boolean = false) {
-            row("Archived").assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, choice))
+            row("Hidden").assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, choice))
             compose.onNodeWithText("This shows $count").assertIsDisplayed()
             val mark = hasContentDescription("Filters by something here")
             formTab("Agent and work").assert(if (isMarked) mark else mark.not())
@@ -375,20 +375,20 @@ class ViewTabsTest {
         compose.onNodeWithText("Agent state").assertExists()
         compose.onNodeWithText("Work status").assertExists()
         says("Left out", "3 sessions")
-        row("Archived").performClick()
+        row("Hidden").performClick()
         says("Not filtered", "4 sessions")
-        row("Archived").performClick()
+        row("Hidden").performClick()
         says("Shown", "1 session", isMarked = true)
         assertEquals(SessionFilter(), settings(0).filter)
         assertEquals(true to true, settings(0).archived to settings(0).onlyArchived)
-        row("Archived").performClick()
+        row("Hidden").performClick()
         says("Left out", "3 sessions")
 
-        repeat(2) { row("Archived").performClick() }
+        repeat(2) { row("Hidden").performClick() }
         row("Clear the filter").performClick()
         says("Left out", "3 sessions")
         // With the others they are no filter, so they stay.
-        row("Archived").performClick()
+        row("Hidden").performClick()
         row("Error").performClick()
         row("Clear the filter").performClick()
         says("Not filtered", "4 sessions")
@@ -397,7 +397,7 @@ class ViewTabsTest {
         tab("Activity").performClick()
         compose.onNodeWithContentDescription("Filter and view").performClick()
         compose.onNodeWithText("Agent state").assertExists()
-        compose.onAllNodesWithText("Archived").assertCountEquals(0)
+        compose.onAllNodesWithText("Hidden").assertCountEquals(0)
     }
 
     @Test
@@ -495,10 +495,10 @@ class ViewTabsTest {
 
     @Test
     fun theArchivedOnesShowWhereTheyAreAskedFor() {
-        val old = Session.fromJson(checkNotNull(jsonObjectOf("""{"id": "old", "title": "Long ago", "state": "ready", "archived": true}""")))
+        val old = Session.fromJson(checkNotNull(jsonObjectOf("""{"id": "old", "title": "Long ago", "state": "finished", "archived": true}""")))
         views = Views(listOf(flat("a", "All", SessionListSettings(group = emptyList(), archived = true)), flat("b", "Open")))
         show()
-        compose.onNodeWithText("The archived sessions are not loaded yet.").assertIsDisplayed()
+        compose.onNodeWithText("The hidden sessions are not loaded yet.").assertIsDisplayed()
         board = board.copy(data = board.data.copy(archived = listOf(old)))
         compose.onNodeWithText("Long ago", useUnmergedTree = true).assertIsDisplayed()
         tab("Open").performClick()
@@ -593,7 +593,7 @@ class ViewTabsTest {
         menu("By project", "Delete…")
         inDialog("Cancel").performClick()
         openForm()
-        row("Archived").performClick()
+        row("Hidden").performClick()
         assertTrue(settings(0).archived)
         compose.onNodeWithText("This shows 3 sessions").assertIsDisplayed()
     }

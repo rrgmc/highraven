@@ -7,6 +7,7 @@
 #include <QJsonArray>
 #include <QScopeGuard>
 
+#include <cstdlib>
 #include <functional>
 #include <utility>
 
@@ -60,7 +61,7 @@ private slots:
         OnPaint onPaint([&] { wasShown = drawn("Second").fill.isValid(); });
         list()->viewport()->installEventFilter(&onPaint);
         live->board().apply({two->turnEnd(currentTime() - std::chrono::seconds(14))});
-        QTRY_COMPARE(session(*two).state, SessionState::Ready); // so no dot has it painted
+        QTRY_COMPARE(session(*two).state, SessionState::Finished); // so no dot has it painted
         QTRY_VERIFY(!drawn("Second").fill.isValid());
         QTRY_VERIFY(!wasShown);
 
@@ -83,6 +84,40 @@ private slots:
         panel->setSettings({{"order", "title"}});
         QVERIFY(drawn("Second").fill.isValid());
         QVERIFY(!drawn("Third").fill.isValid());
+    }
+
+    // A shaded session is not to look like the heading of a group.
+    void stripesAreFainterThanGroups_data()
+    {
+        QTest::addColumn<QColor>("base");
+        QTest::addColumn<QColor>("text");
+        QTest::newRow("light") << QColor(Qt::white) << QColor(Qt::black);
+        QTest::newRow("dark") << QColor(0x1e, 0x1e, 0x1e) << QColor(Qt::white);
+    }
+
+    void stripesAreFainterThanGroups()
+    {
+        QFETCH(const QColor, base);
+        QFETCH(const QColor, text);
+        start({{"order", "title"}});
+        useLook(live->data(), {.highlightsLatest = false});
+        QPalette palette = list()->palette();
+        palette.setColor(QPalette::Window, base);
+        palette.setColor(QPalette::Base, base);
+        palette.setColor(QPalette::Text, text);
+        list()->setPalette(palette);
+        list()->clearSelection();
+
+        // How far the background of a row, at its right end, is from that of the list.
+        const auto shadeOf = [&](const QString &title) {
+            const QRect row = list()->visualRect(indexOf(list(), title));
+            const QImage image = list()->viewport()->grab(row).toImage();
+            const QColor shown = image.pixelColor(image.width() - 2, 2);
+            return std::abs(shown.lightness() - base.lightness());
+        };
+        QCOMPARE(shadeOf("First"), 0);
+        QVERIFY(shadeOf("Second") > 0);
+        QVERIFY(shadeOf("example/shop") >= 3 * shadeOf("Second"));
     }
 
     void coloursOfTheGroups()
@@ -117,7 +152,7 @@ private slots:
         QCOMPARE(drawn("example/shop").edge, shop); // as before
     }
 
-    // A session has a fading dot only while it works.
+    // A session has a fading dot, and a moving bar, only while it works.
     void fadingDots()
     {
         start();
@@ -129,9 +164,17 @@ private slots:
         works.tasksAt = live->now();
         live->data().put(works);
         QTRY_VERIFY(hasFading(drawn("Second"), "Build"));
+        const auto barMoves = [this] {
+            const RowDrawing row = drawn("Second");
+            return std::ranges::any_of(row.parts, [](const RowPart &part) {
+                return part.kind == RowPart::Kind::Meter && part.isBusy;
+            });
+        };
+        QVERIFY(barMoves());
 
         live->board().apply({two->turnEnd(live->now())});
         QTRY_VERIFY(!hasFading(drawn("Second")));
+        QVERIFY(!barMoves());
     }
 
     // The timer runs only while such a dot is painted, and never for who wants less motion.
@@ -140,6 +183,7 @@ private slots:
         const auto again = qScopeGuard([] { busymotion::setOn(true); });
         busymotion::setOn(false);
         QCOMPARE(busymotion::strength(), 1.0);
+        QVERIFY(!busymotion::sweep());
         busymotion::setOn(true);
         start();
         int paintings = 0;
@@ -149,6 +193,8 @@ private slots:
         QTRY_VERIFY(paintings >= 3); // nothing else changes
         QTRY_VERIFY(busymotion::strength() < 0.5);
         QTRY_VERIFY(busymotion::strength() > 0.9);
+        QTRY_VERIFY(busymotion::sweep() < 0.3);
+        QTRY_VERIFY(busymotion::sweep() > 0.7);
         busymotion::setOn(false);
         handleEventsFor(std::chrono::milliseconds(200)); // what was under way
         paintings = 0;

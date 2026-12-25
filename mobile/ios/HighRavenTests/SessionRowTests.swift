@@ -66,6 +66,23 @@ extension WindowTests {
             #expect(!(try await said("claude:search") { $0.status = .hidden }.contains("Beside that")))
         }
 
+        /// Which would else read as its status. Alone, its circle is enough. VoiceOver says a symbol as its
+        /// label, so the pictures are compared.
+        @Test func oneThatNeedsMeIsInWordsBesideATroubleThatIs() throws {
+            func picture(_ session: Session, _ state: SessionLook.Mark, _ status: SessionLook.Mark) throws -> Data {
+                let look = listLook { ($0.state, $0.status) = (state, status) }
+                let image = try #require(ImageRenderer(content: row(session, look)).uiImage)
+                return try #require(image.pngData())
+            }
+            var asks = try session("claude:search")
+            #expect(asks.status.kind == .needsYou)
+            asks.statusAfterWork = SessionStatus(.pullBlocked)
+            #expect(try picture(asks, .symbol, .label) == picture(asks, .label, .label))
+            #expect(try picture(asks, .symbol, .symbol) != picture(asks, .label, .label))
+            asks.statusAfterWork = nil
+            #expect(try picture(asks, .symbol, .label) != picture(asks, .label, .label))
+        }
+
         @Test func aPillIsThereAlwaysWhenItDiffersAsAnIconOrNever() async throws {
             for look: SessionLook.Field in [.always, .whenDifferent, .icon] {
                 let text = try await said("codex:docs") { ($0.project, $0.agent, $0.machine) = (look, look, look) }
@@ -235,6 +252,20 @@ extension WindowTests {
             #expect(try height(session) { $0.summary = false } < height(session) { _ in })
             let asks = try marked("claude:search", note: "waits for the bank")
             #expect(try height(asks) { _ in } > height(marked("claude:search")) { _ in } + 10)
+        }
+
+        /// Beside the title in every layout, spoken with its kind and its age.
+        @Test func oneThatSentANotificationHasABell() async throws {
+            let session = try session("claude:search")
+            func said(at now: Instant) async throws -> String {
+                let row = SessionRow(
+                    session: session, list: listLook(hidingAll), moment: Moment(now: now, zone: .gmt),
+                    notice: SampleBoard.busy.notices.of(session.id, now: now))
+                return try await Spoken.text(of: row.frame(width: 380))
+            }
+            let text = try await said(at: SampleBoard.now)
+            #expect(text.contains("Sent a notification: Needs input, 3 min ago"), "\(text)")
+            #expect(!(try await said(at: SampleBoard.now.adding(seconds: 120)).contains("Sent a notification")))
         }
 
         /// The colours stand out only while it counts, whatever the level is called.

@@ -98,11 +98,11 @@ int rankOf(Kind kind)
     }
 }
 
-// What the session's pull requests or branch wait for me to move on, once it has stopped.
+// What the session's pull requests wait for me to move on, once it has stopped. A branch without
+// one is work under way, and no trouble beside anything.
 bool isTrouble(Kind kind)
 {
-    return kind == Kind::PullBlocked || kind == Kind::ReadyToMerge || kind == Kind::YourTurn ||
-           kind == Kind::NotLanded;
+    return kind == Kind::PullBlocked || kind == Kind::ReadyToMerge || kind == Kind::YourTurn;
 }
 
 // Work that no pull request has: on a branch of its own that the session worked in.
@@ -253,16 +253,20 @@ SessionStatuses statusesOf(const Session &session, Time now, std::chrono::millis
         if (work && work->kind == Kind::PullBlocked)
             return withTrouble({Kind::Waiting, Reason::Checks, work->pull, {}});
         return {work.value_or(idle), std::nullopt};
-    case SessionState::Ready:
+    case SessionState::Finished:
     case SessionState::Idle:
     case SessionState::Ended:
         break;
     }
     // The session may go on with it by itself, as it often does: the trouble becomes the status a
     // while after it stopped. One that ended goes on with nothing.
-    const bool isInGrace = hasTrouble && session.state != SessionState::Ended && isSet(now) &&
-                           grace.count() > 0 && now < session.stateSince + grace;
-    if (isInGrace)
+    const auto isWithin = [&session, now](std::chrono::milliseconds time) {
+        return session.state != SessionState::Ended && isSet(now) &&
+               now < session.stateSince + time;
+    };
+    if (work && work->kind == Kind::NotLanded && isWithin(kNotLandedAfter))
+        return {idle, std::nullopt};
+    if (hasTrouble && isWithin(grace))
         return withTrouble(idle);
     // A finished turn asked nothing, and may never get another prompt.
     return {work.value_or(idle), std::nullopt};

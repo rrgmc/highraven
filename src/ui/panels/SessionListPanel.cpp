@@ -119,6 +119,7 @@ SessionListPanel::SessionListPanel(const PanelServices &services, QWidget *paren
     connect(&services.data, &CollectorData::looksChanged, this, repaint);
     connect(&services.data, &CollectorData::attentionChanged, this, repaint);
     connect(&services.data, &CollectorData::groupColoursChanged, this, repaint);
+    connect(&services.data, &CollectorData::noticesChanged, this, repaint);
     // One row can make the columns of all wider.
     connect(m_model, &RowModel::updated, this, repaint);
 }
@@ -198,7 +199,7 @@ QString SessionListPanel::filterText() const
     const QString text = DataPanel::filterText();
     if (!m_model->settings().onlyArchived)
         return text;
-    return text.isEmpty() ? tr("archived") : tr("archived, %1").arg(text);
+    return text.isEmpty() ? tr("hidden") : tr("hidden, %1").arg(text);
 }
 
 DataPanel::Message SessionListPanel::emptyMessage() const
@@ -209,7 +210,7 @@ DataPanel::Message SessionListPanel::emptyMessage() const
         return {tr("No session has \u201C%1\u201D").arg(collector().search().text()),
                 tr("Searched in the sessions that the filter lets in."), false};
     if (!isFiltered())
-        return {tr("No sessions"), tr("The archived ones are hidden."), true};
+        return {tr("No sessions"), tr("Those with the work status \"Hidden\" are left out."), true};
     return {};
 }
 
@@ -361,8 +362,7 @@ void SessionListPanel::fillMenu(QMenu *menu, const QModelIndex &index)
                 tr("Details..."), this, [this, id = session.id] { services().windows.open(id); });
             menu->setDefaultAction(details);
             SessionCommands::addOpen(menu, collector(), session);
-            SessionCommands::addPulls(menu, session);
-            SessionCommands::addRepositories(menu, session);
+            SessionCommands::addLinks(menu, session);
             menu->addSeparator();
         }
         SessionCommands::addCategory(menu, collector(), sessions);

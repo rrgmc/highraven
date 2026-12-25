@@ -124,7 +124,7 @@ The other agents' events are in [other-agents.md](other-agents.md#events). `tool
 | Field | On | What |
 |---|---|---|
 | `stop_reason` | `turn.end` | `end_turn`, `cancelled`, `max_tokens`, `max_turn_requests`, `refusal` or `error` (the Agent Client Protocol's names, plus `error`) |
-| `needs` | `input.required`, `turn.end` | `reason` (`approval`, `plan`, `question`, `confirmation`, `auth`, `other`; an agent's own are prefixed, such as `claude:elicitation`), `message` (the question), `tool`, `subagent_id`, and `can_wait`, `true` on a `turn.end` when the agent does not stop for the answer ([below](#questions-that-can-wait)). Also `options` and `questions` ([below](#questions)) |
+| `needs` | `input.required`, `turn.end` | `reason` (`approval`, `plan`, `question`, `confirmation`, `auth`, `other`; an agent's own are prefixed, such as `claude:elicitation`), `message` (the question), `tool`, `subagent_id`, and `can_wait`, `true` when the agent does not stop for the answer ([below](#questions-that-can-wait)). Also `options` and `questions` ([below](#questions)) |
 | `failure` | `turn.error`, `turn.end` | [why the turn failed](#why-a-turn-failed) |
 | `tool` | `tool.start`, `tool.end` | the tool's name, as the agent has it |
 | `worry_after_ms` | `tool.start` | for how long silence after it means nothing, when the agent says how long it waits for the tool. Between 1 s and 1 h. The watcher adds what the agent needs beyond its own limit |
@@ -177,8 +177,11 @@ What can be in `unreadable`; a name that is not known is shown as it is:
 | `model` | the model is not there, or not for this account |
 | `too_long` | the reply was longer than it may be |
 | `refused` | the server took the request for a wrong one |
+| `max_steps`, `max_tokens` | the agent's own limit for one turn cut it off: of its steps, or of its tokens. The work is not done |
 
 A reason that is not known is shown as none. The UI writes the time in its own zone, and "over since" once it has passed. A limit that is over does not change the state: the session waits for me to go on.
+
+A turn that I broke off did not fail: its session is `finished`, and `GET /sessions` gives its `stop_reason`, `cancelled`, until the session goes on. The desktop's tooltip then says "You stopped it". `end_turn` is left out there.
 
 The question, the steps and the summary are cleaned the same way on both sides: runs of white space become one space, the ends are trimmed, and a longer line is cut to 300 characters, ending in "…". The watcher also cuts any absolute local path in them to its last part.
 
@@ -191,7 +194,7 @@ What the agent reports. [The status](#status) is made from it, and says whose mo
 | `idle` | open, no turn yet |
 | `working` | a turn is running |
 | `needs_input` | blocked on me, with a reason, and the question when there is one |
-| `ready` | the turn ended, and nothing goes on: it asked nothing. The UI says "Idle" of it, as of `idle`, and its time is idle |
+| `finished` | the turn ended, and nothing goes on: it asked nothing. The UI says "Idle" of it, as of `idle`, and its time is idle |
 | `background` | the turn ended, and work goes on: subagents, a task of its own, or a wait on CI |
 | `error` | the turn failed |
 | `ended` | the session closed |
@@ -212,9 +215,9 @@ A finished turn says little by itself: the work can be merged, stuck on a confli
 | `ready_to_merge` | the checks of an open one passed, it can be merged, and no review is missing |
 | `your_turn` | an open one is a draft (`draft`) or has no check that passed (`open`). The UI says "Draft PR" and "PR has no checks", and "Draft or no checks" of a group or a filter: how it stands, not that I have to do something now |
 | `waiting` | all that is open is in the merge queue (`queue`), runs checks or has none yet within two minutes of its head commit (`checks`), lacks a review (`review`), or the forge has not worked out yet whether it can be merged (`forge`). Also a turn that ended waiting on CI |
-| `not_landed` | none is open, and a branch that the session works on has a commit that no pull request has: `no_pr`, or `not_pushed` |
+| `not_landed` | none is open, and a branch that the session works on has a commit that no pull request has: `no_pr`, or `not_pushed`. Only [30 minutes after the session stopped](#at-work-and-a-second-status), or once it ended |
 | `merged` | at least one is merged, none is open, and every linked one is known. Also after the session ended. With the switch [Ongoing](collector.md#ongoing) only until my next prompt |
-| `idle`, `ended` | nothing of this: `ended` for an ended session, else `idle`. A finished turn (`ready`) asked nothing, so it is `idle` too |
+| `idle`, `ended` | nothing of this: `ended` for an ended session, else `idle`. A finished turn (`finished`) asked nothing, so it is `idle` too |
 | `unknown` | the state is `unknown` |
 
 - `your_turn` is said only of a pull request. Before M19 it was also the status of a finished turn; an older collector still answers so, and an older UI shows "Idle" of an `idle` status from a newer one.
@@ -232,9 +235,10 @@ A finished turn says little by itself: the work can be merged, stuck on a confli
 
 A session is **at work** while its state is `working`, or `background` with a subagent, with a task of its own within its limit ([Background](#background)), or with a CI wait that it armed itself. Its pull requests can be in trouble meanwhile, which the session is often busy mending: a conflict, a failed check.
 
-- **While it is at work, a trouble of its pull requests is a second status,** `status_after_work`, beside the status, which says what the session does. A trouble is `pr_blocked`, `ready_to_merge`, `your_turn` or `not_landed`. The second one does not depend on me.
+- **While it is at work, a trouble of its pull requests is a second status,** `status_after_work`, beside the status, which says what the session does. A trouble is `pr_blocked`, `ready_to_merge` or `your_turn`. The second one does not depend on me.
 - **Beside `needs_you` and `set_aside`** the second status is there too, so both show.
 - **When the session stops and leaves the trouble, it is the status a minute later** (`pr_after_work` in the [rules](collector.md#clocks), `0` for none), from the start of the state that ended the work. Until then the status is `idle`, with the trouble beside it. The agent often goes on within the minute by itself.
+- **`not_landed` is never a second status,** and waits for 30 minutes after the stop, whatever `pr_after_work` is. The status is `idle` until then. A session commits as it goes and opens the pull request at the end, so a branch without one is most often work under way. The repository's chip says "not pushed" all the time.
 - A trouble that comes up long after the session stopped is the status at once. An ended session has no grace.
 - With only a CI wait that it armed, a blocked pull request makes the status `waiting` (`checks`) with the trouble beside it, until the poll that [ends the wait](#waiting-on-ci). A merge that it armed shows no trouble: the forge merges it, and the session waits for that.
 - **On the wire:** `"status_after_work": {"kind", "reason", "pull", "branch"}` beside `status`, left out when there is none. An older UI ignores it and shows what the session does. An older collector sends the trouble as the status, as before, and no second one.
@@ -247,8 +251,8 @@ A session is **at work** while its state is `working`, or `background` with a su
 | `session.start` | `idle`; with source `compact`, no change: the session goes on with what it was doing |
 | `turn.start`, `tool.start`, `tool.end` | `working` |
 | `input.required` | `needs_input` |
-| `turn.end` | `needs_input` when it carries a question, except for [one that can wait](#questions-that-can-wait); else `error` when `stop_reason` is `error`; else `background` when it carries that, subagents run or CI is awaited; else `ready` |
-| `turn.idle` | as a `turn.end` without a question, except for an open question, below |
+| `turn.end` | `needs_input` when it carries a question, except for [one that can wait](#questions-that-can-wait); else `error` when `stop_reason` is `error`; else `background` when it carries that, subagents run or CI is awaited; else `finished` |
+| `turn.idle` | as a `turn.end` without a question, except for an open question, below. After an `error` no change |
 | `turn.error` | `error` |
 | `session.end` | `ended` |
 | the others | no change by themselves |
@@ -257,7 +261,7 @@ Only an event newer than the one that set the state can change it.
 
 ### Questions
 
-- `turn.idle` leaves a session that waits on a question as it is. It comes about a minute after the turn ended, and must not turn the wait into `ready`.
+- `turn.idle` leaves a session that waits on a question as it is. It comes about a minute after the turn ended, and must not turn the wait into `finished`.
 - An `input.required` with no message does not replace a wait that has one. Claude Code sends a plain permission notice a few seconds after the question's own event, about the same wait.
 - **A plan to approve** has the reason `plan` and no message: the plan stays on its machine. It counts as a question in these rules, so the plain notice after it does not replace it. An older UI names the tool in its place.
 - **`options` has the names of the answers** that the question offers, in their order: at most 10, each cleaned like the question and cut to 80 characters. What an answer means is not sent. Left out when there are none.
@@ -270,9 +274,9 @@ Only an event newer than the one that set the state can change it.
 
 A session can end its turn with a question and still have work that goes on, such as a watch over a merge queue. Then nothing stops for my answer yet, and it should not look as urgent as a session that does nothing without it.
 
-- **A question can wait when its agent does not say that it stops for it.** Claude Code's app says so with [`blocked`](claude-code.md#questions-at-the-end-of-a-turn), and a question that was only read from the reply never does. Any other question cannot wait, such as one for an approval. The watcher sends `can_wait`; one from before it sends none, and its questions never wait.
+- **A question can wait when its agent does not say that it stops for it.** Claude Code's app says so with [`blocked`](claude-code.md#questions-at-the-end-of-a-turn), and a question that was only read from the reply never does. The same goes for Codex's `request_user_input_async`, whose `input.required` has `can_wait`, as the agent may work on. The session is still `needs_input` then, because in Codex's app the agent was seen to wait for the answer; only its notice comes later. Any other question cannot wait, such as one for an approval. The watcher sends `can_wait`; one from before it sends none, and its questions never wait.
 - **A `turn.end` with such a question makes the session `background`** while subagents run, CI is awaited or the event has `background`. The session keeps `needs`, so the question is there to see. With nothing left to do it is `needs_input` at once.
-- **When that work is over, the session is `needs_input`,** from then on, and notifies as any other. Usually the agent goes on by itself before, and may ask again.
+- **When that work is over, the session is `needs_input`,** from then on, and notifies [after a minute](collector.md#how-long-a-wait-is-left-alone). Usually the agent goes on by itself before, and may ask again.
 - **After 20 min of silence it is `needs_input` too** (`background_stuck` in the [rules](collector.md#clocks)), in place of possibly stuck: a server that was left running never ends. One that waits only on CI has the limit of [that wait](#waiting-on-ci).
 - A subagent that needs an approval meanwhile takes the place of the question.
 - The UI shows the state as "Background", with the question in grey below the title, not in the colour of what waits for me. It is not counted as one that needs input. "Needs input first" puts it after those, and before the rest.
@@ -290,7 +294,7 @@ Some agents announce no approval: a tool is about to run, and then nothing comes
 - While a session waits for me already, or nothing runs, a timer that passes waits too. It counts once the session works again.
 - An `input.required` after a guess is a wait of its own, which begins then.
 - With several tools at once only the last one is watched, and the end of any of them stops the timer. So a wait can be missed, rather than shown where there is none.
-- A timer never makes a session `ready` or `ended`, and never touches one whose approvals are announced, or cannot be known (`none`).
+- A timer never makes a session `finished` or `ended`, and never touches one whose approvals are announced, or cannot be known (`none`).
 
 It is worked out from the events and the clock like everything else, so a late `tool.end` takes a guess back as if it had never been there. The time is the machine's own: one whose clock is behind by some seconds is guessed at that much too early.
 
@@ -308,18 +312,18 @@ Dropped means that it changes nothing, not even the time of the last activity. I
 ### Background
 
 - The collector keeps each session's subagents: `subagent.start` opens one, `subagent.end` ends it.
-- A `turn.end` with `background` makes the session `background` too, for work that has no events of its own. That lasts until the session's own next event that says what it does: the agent goes on, I send a prompt, or it ends. Neither a subagent's end nor the end of a CI wait makes it `ready` before. An older collector does not know the field and shows `ready`; an older watcher does not send it.
-- A `turn.end` or `turn.idle` with any open makes the session `background`, not `ready`.
+- A `turn.end` with `background` makes the session `background` too, for work that has no events of its own. That lasts until the session's own next event that says what it does: the agent goes on, I send a prompt, or it ends. Neither a subagent's end nor the end of a CI wait makes it `finished` before. An older collector does not know the field and shows `finished`; an older watcher does not send it.
+- A `turn.end` or `turn.idle` with any open makes the session `background`, not `finished`.
 - An event from inside a subagent (it carries `subagent_id`) after the turn has ended makes the session `background`, not `working`. While the turn runs, it is `working` as usual. It never clears an error, an end, or a question the turn ended with.
-- A `subagent.start` in a `ready` or `idle` session makes it `background`.
+- A `subagent.start` in a `finished` or `idle` session makes it `background`.
 - A subagent can start again after its end, when the session sends it more work. It is open again until its next end.
-- The last `subagent.end` makes a `background` session `ready`, unless it also waits on CI or on a task of its own.
+- The last `subagent.end` makes a `background` session `finished`, unless it also waits on CI or on a task of its own.
 - A subagent whose end is lost is dropped when the session's next event comes after an hour without one from it (a setting), when the session ends, or when a new process starts (`session.start` with `startup` or `resume`).
 - **`running_subagents` corrects the list** at a turn's end, the one moment that the agent says what runs (M20). When the collector knows more than the agent says, those silent longest are dropped: their ends were lost. When it knows fewer, the rest count as subagents whose start was not seen, and keep the session `background`. An event of a subagent that it does not know takes one of them over, and its `subagent.end` ends one. The session's next turn, a turn's end that says fewer, its end, or a new process ends them all. A turn's end that says nothing leaves the list alone.
-- **Only tasks of its own, and 20 minutes without a word** (`background_stuck` in the [rules](collector.md#clocks)): the session is `ready` from then, not possibly stuck, and the feed says that its work in the background went quiet (`quiet`). A server that was left running never ends, and a wait that lasts longer wakes the session by itself. With a subagent, 20 minutes of silence still make it possibly stuck, and a question that can wait still becomes `needs_input`.
+- **Only tasks of its own, and 20 minutes without a word** (`background_stuck` in the [rules](collector.md#clocks)): the session is `finished` from then, not possibly stuck, and the feed says that its work in the background went quiet (`quiet`). A server that was left running never ends, and a wait that lasts longer wakes the session by itself. With a subagent, 20 minutes of silence still make it possibly stuck, and a question that can wait still becomes `needs_input`.
 - **When the work ends, the agent goes on by itself.** Its next event makes it `working`. Claude Code wakes it with a prompt of its own that begins with `<task-notification>`: the watcher sends it as a `turn.start` with `own`, takes no title from it, and keeps its own CI waits ([watcher.md](watcher.md#a-turns-end)).
 
-Known limits: Codex does not say that a shell command goes on in the background, so a session waiting only on one shows `ready`. Claude Code does, and from M20 the watcher says so at every turn's end; a server left running is idle after the 20 minutes. A command that watches CI is the exception: it ends with CI, so the watcher sends it as a [wait on CI](#waiting-on-ci). A permission that a background subagent asks for after the turn ended leaves the session `working`, not `background`, once approved.
+Known limits: Codex does not say that a shell command goes on in the background, so a session waiting only on one shows `finished`. Claude Code does, and from M20 the watcher says so at every turn's end; a server left running is idle after the 20 minutes. A command that watches CI is the exception: it ends with CI, so the watcher sends it as a [wait on CI](#waiting-on-ci). A permission that a background subagent asks for after the turn ended leaves the session `working`, not `background`, once approved.
 
 ### Waiting on CI
 
@@ -327,7 +331,7 @@ A turn often ends while GitHub works: the session turned on auto-merge, joined a
 
 - A `turn.end` with `wait_pr` makes the session `background`, with CI as the reason. A question wins over the wait, unless it [can wait](#questions-that-can-wait).
 - The wait ends at the next `turn.start`, `turn.error` or `session.end`; when the [poller](collector.md#pull-requests-and-ci) sees the pull request merged, closed, failing a check, with a conflict, or with changes requested, in a poll made since the wait began (M20: nothing that the session armed moves it on then); or after 2 hours (a setting). In a merge queue only a failed check ends it.
-- A wait on `run` holds no pull request, so the poller never ends it: a session that waits on a release's run is not `ready` because its pull request was merged before. An older collector reads it as `ci`.
+- A wait on `run` holds no pull request, so the poller never ends it: a session that waits on a release's run is not `finished` because its pull request was merged before. An older collector reads it as `ci`.
 - When the poller ends the wait, the collector logs an event of its own, `ci.wait.end`, with the reason (`merged`, `closed`, `failed`, `conflict` or `changes_requested`), so the feed can say why, and leaves the session's last activity alone. Watchers cannot send that event.
 - The 2 hours need no event: they are read from the clock, like a stuck spell, and the feed gives `cap` as the reason.
 - A session in `background` only for CI is never possibly stuck. With subagents or a task of its own too, it can be.
@@ -402,7 +406,7 @@ HTTPS with JSON bodies, checked against the collector's [fingerprint](design.md#
 - `background: false` leaves out the time while only subagents or the agent's own tasks ran.
 - `list` is `worked`: an hour lists the sessions whose counted time in it is at least `least_seconds`. With `summary`, also those whose summary changed in it.
 - Each hour and each session in it has `counted_seconds`, by these rules; `worked_seconds` stays the working time. An hour's times add up its listed sessions, and an hour is there when it is the current one or lists a session. The counts of its heading are of every session that the filter lets in.
-- **Without `count`** the answer is the one from before M19: working time, `background` included, every session that worked or changed its summary, with `ready` idle. An older collector ignores `count` and sends no `counted_seconds`: a UI then takes `worked_seconds`.
+- **Without `count`** the answer is the one from before M19: working time, `background` included, every session that worked or changed its summary, with `finished` idle. An older collector ignores `count` and sends no `counted_seconds`: a UI then takes `worked_seconds`.
 
 **A session says how its state is known:** `state_event` (the agent's own name of the event), `state_origin` and `state_confidence`, as in [the event](#how-it-is-known). `state_event_at` is there for a guess: when the event happened after which nothing came. It is also there for an end whose time nobody knows, as its `last_seen_at`. `capabilities` is left out while its agent never said them. An entry of the feed has `"inferred": true` when its state is a guess, and a notice's entry the `question` that its session asked and the `reason` of the wait, or the `status` that it tells of.
 
@@ -460,7 +464,7 @@ A session has the last one as `progress`, with `progress_at`:
 
 - **It is out of date** when I asked the session something after it (`my_prompt_at`), other than a report (`for_report`). A prompt of the agent's own, such as the one after work in the background, goes on with the same work. Without `my_prompt_at`, as from a collector from before M25, `last_prompt_at` counts.
 - **At an interval** a newer report is about to come, so it is out of date only once one was left out: two intervals after it. A scheduled prompt can come late by half the interval, and later while a turn goes on. The UI says when the next one is due.
-- **The time left** is `eta_seconds`, less the time since the report. It goes down while the session works, or while work goes on in the background. While the session is stopped (`ready`, `idle`, `needs_input` or `error`), it stands still at what it was at `state_since`, since the work that is left stays as much. The UI writes "~45 min", as for the checks of a pull request.
+- **The time left** is `eta_seconds`, less the time since the report. It goes down while the session works, or while work goes on in the background. While the session is stopped (`finished`, `idle`, `needs_input` or `error`), it stands still at what it was at `state_since`, since the work that is left stays as much. The UI writes "~45 min", as for the checks of a pull request.
 - **No time left** shows when it has run out, when the report is out of date, at 100%, and once the session ended. An app or a collector that does not know the two fields leaves them out, and shows the rest.
 
 `Session::reportedLeft()` and `Session::isProgressOutdated()` in `src/protocol` are the rules.
@@ -578,7 +582,7 @@ What a collector's settings window changes, through the API as every program bes
   "accounts": [{"id": "0a1b", "name": "work"}], // the names given to accounts
   "looks": [ … ],                  // as GET /looks gives them
   "rules": {"stuck": "20m", …},    // every one, as config.json names them
-  "notify": {"needs_input": true, …, "after": "15s", "computers": "in_use",
+  "notify": {"needs_input": true, …, "after": "5s", "can_wait_after": "1m", "computers": "in_use",
              "phones": "always", "away_after": "5m"}, // every one
   "ntfy": {"address": "http://ntfy.example/topic", "has_token": true}
 }
@@ -685,6 +689,7 @@ A mark is `{"session", "at"}` with one of these kinds. An entry may hold several
 - **What the clocks archive, and what a new event brings back, is no mark,** and never goes anywhere: each collector does it by itself. A secondary does not send back what it took from the primary.
 - **A mark that cannot count is skipped:** for a session of another computer, or for a category that is not there, deleted meanwhile. The rest of the request counts.
 - **A mark for a session that the primary does not know** is in `unknown`. The secondary keeps it and sends it again, until the session's events have arrived, and for 30 days at most after it was made. A level or a switch that waited longer, for an older primary, is sent once all the same. Sending a mark again changes nothing.
+- **A session that was deleted for its age** is one that the collector does not know ([collector.md](collector.md#old-sessions)). `GET /marks` has none of its marks, and a secondary passes over a mark for one that it does not have.
 - **A malformed entry** refuses the whole request with 400, and nothing changes.
 - **A mark that does not count, as the primary's is later or as late, and says something else,** makes the primary give its own again with the next `GET /marks`, so that both end the same: the secondary may have fetched that one already, before it sent its own.
 - **Marks from before there were marks:** a category given by hand has the time of the session's last event, which is the same on every collector that has it, so two such marks are a tie. An archive from before has no time, as it cannot be told from one of the clocks: it is no mark.
@@ -787,6 +792,7 @@ A **viewer** is a phone or tablet ([mobile.md](mobile.md)): it shows the board a
 |---|---|
 | `GET /sessions`, `/sessions/{id}`, `/sessions/{id}/history`, `/attention`, `/categories`, `/accounts`, `/looks`, `/activity`, `/hours`, `/forges` | read the board |
 | `GET /stream`, and `GET /stream?only=notices` | [follow it](#the-live-stream), or its notices alone |
+| `GET /notices` | the notices of the last hour that its stream has too, without those [held back](collector.md#phones-only-when-away). `newest` is the last one that is decided. For [the bell](mobile.md#a-sessions-row) of what came while the app was closed |
 | `PUT /following` | say that it [follows](#following) this collector |
 | `POST /notices/handled` | say that its user [acted on a notice](#handling-a-notice) |
 | `PUT /sessions/{id}/archived`, `PUT /sessions/{id}/aside`, `PUT /sessions/{id}/attention`, `PUT /sessions/{id}/switches`, `PUT /sessions/{id}/category`, `PUT /looks` | the six things that it may change |
@@ -866,7 +872,7 @@ Server-sent events:
 
 | Event | Data |
 |---|---|
-| `reset` | load everything again. Always the first of a connection, so a client that reconnects catches up on whatever it missed. Also sent instead of more than 200 changed sessions |
+| `reset` | load everything again. Always the first of a connection, so a client that reconnects catches up on whatever it missed. Also sent instead of more than 200 changed sessions, and when the collector [deleted old sessions](collector.md#old-sessions): no event names those |
 | `session` | one session, as `GET /sessions` gives it |
 | `categories` | all of them, as `GET /categories` gives them |
 | `looks` | all of them, as `GET /looks` gives them |

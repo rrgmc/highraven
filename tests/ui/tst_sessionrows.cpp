@@ -257,7 +257,7 @@ private slots:
         QVERIFY(badges.at(1).toolTip.contains("waits for you first"));
 
         // Stopped, within the minute.
-        session.state = SessionState::Ready;
+        session.state = SessionState::Finished;
         session.stateSince = live->data().asOf() - std::chrono::seconds(20);
         session.status = {Kind::Idle, Reason::None, {}, {}};
         session.statusAfterWork->reason = Reason::Conflict;
@@ -523,8 +523,9 @@ private slots:
         // From wide to less so: the meter goes, the context, the time, and only then the pills.
         const auto stepAt = [&](int width) {
             const std::vector<RowPart> parts = arranged("Second", width);
+            const auto machine = pillOf(parts, "Machine: "); // the first pill to go
             const bool isWhole =
-                pillOf(parts, "Account: ") && pillOf(parts, "Machine: ")->rect.width() == whole;
+                pillOf(parts, "Account: ") && machine && machine->rect.width() == whole;
             const bool meter = hasMeter(parts);
             const bool context = hasToolTip(parts, contextToolTip(two->key()));
             const bool worked = hasToolTip(parts, workedToolTip(two->key()));
@@ -541,12 +542,6 @@ private slots:
         QList<int> steps{0};
         for (int width = kWide; width >= 600; width -= 4) {
             const int step = stepAt(width);
-            if (step < steps.last()) { // seen once, under the address sanitizer: say what it was
-                for (const RowPart &part : arranged("Second", width))
-                    qWarning() << int(part.kind) << part.text << part.rect << part.toolTip;
-                qWarning() << "expected" << contextToolTip(two->key()) << workedToolTip(two->key())
-                           << "whole" << whole << "font" << QApplication::font();
-            }
             QVERIFY2(step >= steps.last(),
                      qPrintable(QString("width %1: step %2 after %3")
                                     .arg(QString::number(width), QString::number(step),
@@ -824,7 +819,7 @@ private slots:
         QVERIFY(
             toolTipOf("out of date?")
                 .contains("Out of date? It was not updated after the context was compacted at"));
-        session.state = SessionState::Ready; // also beside the title
+        session.state = SessionState::Finished; // also beside the title
         texts();
         QVERIFY(toolTipOf("1/3").contains("Out of date?"));
         session.state = SessionState::Working;
@@ -834,7 +829,7 @@ private slots:
         QVERIFY(toolTipOf("1/3").endsWith("\n\nUpdated 1 h ago."));
         session.compactedAt = kNoTime;
 
-        session.state = SessionState::Ready;
+        session.state = SessionState::Finished;
         shown = texts(); // it stopped on the way
         QVERIFY(shown.contains("1/3") && !shown.contains("Build"));
         QVERIFY(shown.contains("Something was done."));
@@ -858,7 +853,7 @@ private slots:
     {
         start();
         Session session = live->data().find(two->key())->session;
-        session.state = SessionState::Ready;
+        session.state = SessionState::Finished;
         session.lastPromptAt = live->now() - std::chrono::hours(1);
         session.summary = "Something was done.";
         session.summaryAt = live->now();
@@ -1040,8 +1035,7 @@ private slots:
                  delegate
                      ->arrange(indexOf(list(), "Second"), width, width, delegate->styleOf(*list()))
                      .parts) {
-                if (part.kind == RowPart::Kind::Icon ||
-                    (part.kind == RowPart::Kind::Busy && part.toolTip.contains("Build")))
+                if (part.kind == RowPart::Kind::Icon)
                     icons.push_back(part);
             }
             return icons;
@@ -1050,11 +1044,11 @@ private slots:
             session.state = SessionState::Working;
             const std::vector<RowPart> atWork = iconsAt(width);
             QCOMPARE(atWork.size(), size_t(2));
-            QCOMPARE(atWork[0].kind, RowPart::Kind::Busy); // fades in the place of the icon
+            QCOMPARE(atWork[0].icon, icons::Icon::Tasks); // the state's dot is the only one
             QCOMPARE(atWork[1].icon, icons::Icon::Branch);
-            QVERIFY(qAbs(atWork[1].rect.center().x() - atWork[0].rect.center().x()) <= 1);
+            QCOMPARE(atWork[1].rect.left(), atWork[0].rect.left());
 
-            session.state = SessionState::Ready;
+            session.state = SessionState::Finished;
             const std::vector<RowPart> after = iconsAt(width);
             QCOMPARE(after.size(), size_t(2));
             QCOMPARE(after[0].icon, icons::Icon::Summary);

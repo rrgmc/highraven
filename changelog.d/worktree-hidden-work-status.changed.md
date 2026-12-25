@@ -1,0 +1,3 @@
+- **Archive** is now called **Hide**, on the desktop and on phones and tablets, as it only takes a session out of High Raven's lists and changes nothing in the agent's app. **Unhide** brings the session back.
+- "Hidden" is now one of the work statuses in the filter of a session list, in place of "Archived" among the agent states. It is left out at first, as before. Grouped by status, hidden sessions have a group of their own.
+- A session list that showed only archived sessions together with some agent states now narrows the hidden ones by these agent states too.

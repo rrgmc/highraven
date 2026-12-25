@@ -1,18 +1,14 @@
 #include "watcher/AgentHooks.h"
 
-#include "platform/core/PrivateFiles.h"
-#include "platform/core/PrivateWrite.h"
 #include "watcher/JsonText.h"
 #include "watcher/ShellCommand.h"
 
-#include <QDateTime>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
-#include <QSaveFile>
 
 #include <algorithm>
 
@@ -21,9 +17,6 @@ namespace highraven
 
 namespace
 {
-
-// How often the file is read again because something else wrote it meanwhile.
-constexpr int kTries = 5;
 
 bool isOurProgram(const QString &program)
 {
@@ -309,58 +302,10 @@ std::optional<QByteArray> AgentHooks::uninstalled(const QByteArray &text, QStrin
 
 AgentHooks::Result AgentHooks::change(Edit edit)
 {
-    const auto failed = [this](const QString &reason) {
-        return Result{false,
-                      QDir::toNativeSeparators(m_file) + QStringLiteral(" was not changed: ") +
-                          reason,
-                      {}};
-    };
-    if (!QFileInfo(m_folder).isDir())
-        return failed(QStringLiteral("there is no such folder"));
-    for (int i = 0; i < kTries; ++i) {
-        QFile file(m_file);
-        const bool exists = file.exists();
-        if (exists && !file.open(QIODevice::ReadOnly))
-            return failed(file.errorString());
-        const QByteArray before = exists ? file.readAll() : QByteArray();
-        file.close();
-
-        QString error;
-        const bool empty = before.trimmed().isEmpty();
-        const auto after = (this->*edit)(empty ? QByteArrayLiteral("{\n}\n") : before, &error);
-        if (!after)
-            return failed(error);
-        if (*after == before || (empty && !after->contains(jsonText(m_format.container))))
-            return {};
-
-        if (m_beforeWriting)
-            m_beforeWriting(m_file);
-        Result result;
-        result.changed = true;
-        if (exists) {
-            result.backup = m_file + QDateTime::currentDateTime().toString(
-                                         QStringLiteral("'.'yyyyMMdd-HHmmss'.highraven-backup'"));
-            // This folder is not one of ours, so on Windows it does not keep the copy private.
-            if (!writePrivateFile(result.backup, before, &error) ||
-                !makePrivate(result.backup, &error))
-                return failed(QStringLiteral("the copy of it cannot be written: ") + error);
-        }
-        QSaveFile next(m_file); // keeps the mode that the file has
-        if (!next.open(QIODevice::WriteOnly) || next.write(*after) != after->size())
-            return failed(next.errorString());
-        // The agent writes this file too. The last look is right before the change, so what it
-        // wrote meanwhile is not lost.
-        QFile now(m_file);
-        const bool same =
-            now.open(QIODevice::ReadOnly) ? now.readAll() == before : !exists && !now.exists();
-        now.close();
-        if (same)
-            return next.commit() ? result : failed(next.errorString());
-        next.cancelWriting();
-        if (exists)
-            QFile::remove(result.backup);
-    }
-    return failed(QStringLiteral("something else keeps writing to it"));
+    return changeAgentFile(
+        m_file,
+        [this, edit](const QByteArray &text, QString *error) { return (this->*edit)(text, error); },
+        m_beforeWriting);
 }
 
 AgentHooks::Result AgentHooks::install()

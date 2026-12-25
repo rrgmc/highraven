@@ -1,1 +1,0 @@
-- manual: on macOS, the menu item of **Session Layouts** and the keyboard: Tab through the window with full keyboard access on.

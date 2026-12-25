@@ -11,8 +11,8 @@
           {"id": "a", "state": "working", "project": "zoo", "machine": "laptop", "last_event_at": "2026-12-18T11:55:00.000Z"},
           {"id": "b", "state": "working", "project": "Apple", "machine": "laptop", "last_event_at": "2026-12-18T11:55:00.000Z"},
           {"id": "c", "state": "needs_input", "project": "melon", "machine": "desktop", "last_event_at": "2026-12-18T11:55:00.000Z"},
-          {"id": "d", "state": "ready", "project": "melon", "machine": "laptop", "last_event_at": "2026-12-18T11:55:00.000Z"},
-          {"id": "e", "state": "ready", "machine": "laptop", "last_event_at": "2026-12-18T11:55:00.000Z"}
+          {"id": "d", "state": "finished", "project": "melon", "machine": "laptop", "last_event_at": "2026-12-18T11:55:00.000Z"},
+          {"id": "e", "state": "finished", "machine": "laptop", "last_event_at": "2026-12-18T11:55:00.000Z"}
         ]
       },
       "expected": {
@@ -251,7 +251,7 @@
           {"id": "ended", "state": "ended", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:55:00.000Z"},
           {"id": "idle", "state": "idle", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:55:00.000Z"},
           {"id": "unknown", "state": "unknown", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:55:00.000Z"},
-          {"id": "ready", "state": "ready", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:55:00.000Z"},
+          {"id": "finished", "state": "finished", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:55:00.000Z"},
           {"id": "background", "state": "background", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:55:00.000Z"},
           {"id": "working", "state": "working", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:55:00.000Z"},
           {"id": "error", "state": "error", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:55:00.000Z"},
@@ -275,7 +275,7 @@
           {"group": "state", "value": "error", "label": "Error", "path": "state=error", "count": 1, "list": ["error"]},
           {"group": "state", "value": "working", "label": "Working", "path": "state=working", "count": 1, "list": ["working"]},
           {"group": "state", "value": "background", "label": "Background", "path": "state=background", "count": 1, "list": ["background"]},
-          {"group": "state", "value": "idle", "label": "Idle", "path": "state=idle", "count": 2, "list": ["idle", "ready"]},
+          {"group": "state", "value": "idle", "label": "Idle", "path": "state=idle", "count": 2, "list": ["finished", "idle"]},
           {"group": "state", "value": "ended", "label": "Ended", "path": "state=ended", "count": 1, "list": ["ended"]},
           {"group": "state", "value": "unknown", "label": "Unknown", "path": "state=unknown", "count": 2, "list": ["dreaming", "unknown"]}
         ]
@@ -289,7 +289,7 @@
         "sessions": [
           {
             "id": "ended",
-            "state": "ready",
+            "state": "finished",
             "project": "example/shop",
             "machine": "laptop",
             "last_event_at": "2026-12-18T11:55:00.000Z",
@@ -297,7 +297,7 @@
           },
           {
             "id": "idle",
-            "state": "ready",
+            "state": "finished",
             "project": "example/shop",
             "machine": "laptop",
             "last_event_at": "2026-12-18T11:55:00.000Z",
@@ -305,7 +305,7 @@
           },
           {
             "id": "working",
-            "state": "ready",
+            "state": "finished",
             "project": "example/shop",
             "machine": "laptop",
             "last_event_at": "2026-12-18T11:55:00.000Z",
@@ -313,7 +313,7 @@
           },
           {
             "id": "waiting",
-            "state": "ready",
+            "state": "finished",
             "project": "example/shop",
             "machine": "laptop",
             "last_event_at": "2026-12-18T11:55:00.000Z",
@@ -321,7 +321,7 @@
           },
           {
             "id": "merged",
-            "state": "ready",
+            "state": "finished",
             "project": "example/shop",
             "machine": "laptop",
             "last_event_at": "2026-12-18T11:55:00.000Z",
@@ -329,7 +329,7 @@
           },
           {
             "id": "not_landed",
-            "state": "ready",
+            "state": "finished",
             "project": "example/shop",
             "machine": "laptop",
             "last_event_at": "2026-12-18T11:55:00.000Z",
@@ -337,7 +337,7 @@
           },
           {
             "id": "your_turn",
-            "state": "ready",
+            "state": "finished",
             "project": "example/shop",
             "machine": "laptop",
             "last_event_at": "2026-12-18T11:55:00.000Z",
@@ -345,7 +345,7 @@
           },
           {
             "id": "ready_to_merge",
-            "state": "ready",
+            "state": "finished",
             "project": "example/shop",
             "machine": "laptop",
             "last_event_at": "2026-12-18T11:55:00.000Z",
@@ -353,7 +353,7 @@
           },
           {
             "id": "pr_blocked",
-            "state": "ready",
+            "state": "finished",
             "project": "example/shop",
             "machine": "laptop",
             "last_event_at": "2026-12-18T11:55:00.000Z",
@@ -361,7 +361,7 @@
           },
           {
             "id": "needs_you",
-            "state": "ready",
+            "state": "finished",
             "project": "example/shop",
             "machine": "laptop",
             "last_event_at": "2026-12-18T11:55:00.000Z",
@@ -412,7 +412,7 @@
           },
           {
             "id": "b",
-            "state": "ready",
+            "state": "finished",
             "project": "example/shop",
             "machine": "laptop",
             "last_event_at": "2026-12-18T11:55:00.000Z",
@@ -904,7 +904,7 @@
           },
           {
             "id": "new",
-            "state": "ready",
+            "state": "finished",
             "project": "example/shop",
             "machine": "laptop",
             "last_event_at": "2026-12-18T11:58:00.000Z",
@@ -971,7 +971,7 @@
           },
           {
             "id": "new",
-            "state": "ready",
+            "state": "finished",
             "project": "example/shop",
             "machine": "laptop",
             "last_event_at": "2026-12-18T11:58:00.000Z",
@@ -1038,7 +1038,7 @@
           },
           {
             "id": "new",
-            "state": "ready",
+            "state": "finished",
             "project": "example/shop",
             "machine": "laptop",
             "last_event_at": "2026-12-18T11:58:00.000Z",
@@ -1105,7 +1105,7 @@
           },
           {
             "id": "new",
-            "state": "ready",
+            "state": "finished",
             "project": "example/shop",
             "machine": "laptop",
             "last_event_at": "2026-12-18T11:58:00.000Z",
@@ -1181,7 +1181,7 @@
           },
           {
             "id": "new",
-            "state": "ready",
+            "state": "finished",
             "project": "example/shop",
             "machine": "laptop",
             "last_event_at": "2026-12-18T11:58:00.000Z",
@@ -1257,7 +1257,7 @@
           },
           {
             "id": "new",
-            "state": "ready",
+            "state": "finished",
             "project": "example/shop",
             "machine": "laptop",
             "last_event_at": "2026-12-18T11:58:00.000Z",
@@ -1333,7 +1333,7 @@
           },
           {
             "id": "new",
-            "state": "ready",
+            "state": "finished",
             "project": "example/shop",
             "machine": "laptop",
             "last_event_at": "2026-12-18T11:58:00.000Z",
@@ -1409,7 +1409,7 @@
           },
           {
             "id": "new",
-            "state": "ready",
+            "state": "finished",
             "project": "example/shop",
             "machine": "laptop",
             "last_event_at": "2026-12-18T11:58:00.000Z",
@@ -1485,7 +1485,7 @@
           },
           {
             "id": "new",
-            "state": "ready",
+            "state": "finished",
             "project": "example/shop",
             "machine": "laptop",
             "last_event_at": "2026-12-18T11:58:00.000Z",
@@ -1561,7 +1561,7 @@
           },
           {
             "id": "new",
-            "state": "ready",
+            "state": "finished",
             "project": "example/shop",
             "machine": "laptop",
             "last_event_at": "2026-12-18T11:58:00.000Z",
@@ -1637,7 +1637,7 @@
           },
           {
             "id": "new",
-            "state": "ready",
+            "state": "finished",
             "project": "example/shop",
             "machine": "laptop",
             "last_event_at": "2026-12-18T11:58:00.000Z",
@@ -1704,7 +1704,7 @@
           },
           {
             "id": "new",
-            "state": "ready",
+            "state": "finished",
             "project": "example/shop",
             "machine": "laptop",
             "last_event_at": "2026-12-18T11:58:00.000Z",
@@ -1771,7 +1771,7 @@
           },
           {
             "id": "new",
-            "state": "ready",
+            "state": "finished",
             "project": "example/shop",
             "machine": "laptop",
             "last_event_at": "2026-12-18T11:58:00.000Z",
@@ -1838,7 +1838,7 @@
           },
           {
             "id": "new",
-            "state": "ready",
+            "state": "finished",
             "project": "example/shop",
             "machine": "laptop",
             "last_event_at": "2026-12-18T11:58:00.000Z",
@@ -1905,7 +1905,7 @@
           },
           {
             "id": "new",
-            "state": "ready",
+            "state": "finished",
             "project": "example/shop",
             "machine": "laptop",
             "last_event_at": "2026-12-18T11:58:00.000Z",
@@ -1972,7 +1972,7 @@
           },
           {
             "id": "new",
-            "state": "ready",
+            "state": "finished",
             "project": "example/shop",
             "machine": "laptop",
             "last_event_at": "2026-12-18T11:58:00.000Z",
@@ -2039,7 +2039,7 @@
           },
           {
             "id": "new",
-            "state": "ready",
+            "state": "finished",
             "project": "example/shop",
             "machine": "laptop",
             "last_event_at": "2026-12-18T11:58:00.000Z",
@@ -2233,7 +2233,7 @@
         "sessions": [
           {
             "id": "ended",
-            "state": "ready",
+            "state": "finished",
             "project": "example/shop",
             "machine": "laptop",
             "last_event_at": "2026-12-18T11:55:00.000Z",
@@ -2241,7 +2241,7 @@
           },
           {
             "id": "idle",
-            "state": "ready",
+            "state": "finished",
             "project": "example/shop",
             "machine": "laptop",
             "last_event_at": "2026-12-18T11:55:00.000Z",
@@ -2249,7 +2249,7 @@
           },
           {
             "id": "working",
-            "state": "ready",
+            "state": "finished",
             "project": "example/shop",
             "machine": "laptop",
             "last_event_at": "2026-12-18T11:55:00.000Z",
@@ -2257,7 +2257,7 @@
           },
           {
             "id": "waiting",
-            "state": "ready",
+            "state": "finished",
             "project": "example/shop",
             "machine": "laptop",
             "last_event_at": "2026-12-18T11:55:00.000Z",
@@ -2265,7 +2265,7 @@
           },
           {
             "id": "merged",
-            "state": "ready",
+            "state": "finished",
             "project": "example/shop",
             "machine": "laptop",
             "last_event_at": "2026-12-18T11:55:00.000Z",
@@ -2273,7 +2273,7 @@
           },
           {
             "id": "not_landed",
-            "state": "ready",
+            "state": "finished",
             "project": "example/shop",
             "machine": "laptop",
             "last_event_at": "2026-12-18T11:55:00.000Z",
@@ -2281,7 +2281,7 @@
           },
           {
             "id": "your_turn",
-            "state": "ready",
+            "state": "finished",
             "project": "example/shop",
             "machine": "laptop",
             "last_event_at": "2026-12-18T11:55:00.000Z",
@@ -2289,7 +2289,7 @@
           },
           {
             "id": "ready_to_merge",
-            "state": "ready",
+            "state": "finished",
             "project": "example/shop",
             "machine": "laptop",
             "last_event_at": "2026-12-18T11:55:00.000Z",
@@ -2297,7 +2297,7 @@
           },
           {
             "id": "pr_blocked",
-            "state": "ready",
+            "state": "finished",
             "project": "example/shop",
             "machine": "laptop",
             "last_event_at": "2026-12-18T11:55:00.000Z",
@@ -2305,7 +2305,7 @@
           },
           {
             "id": "needs_you",
-            "state": "ready",
+            "state": "finished",
             "project": "example/shop",
             "machine": "laptop",
             "last_event_at": "2026-12-18T11:55:00.000Z",
@@ -2327,7 +2327,7 @@
         "sessions": [
           {
             "id": "a",
-            "state": "ready",
+            "state": "finished",
             "project": "example/shop",
             "machine": "laptop",
             "last_event_at": "2026-12-18T11:55:00.000Z",
@@ -2335,7 +2335,7 @@
           },
           {
             "id": "b",
-            "state": "ready",
+            "state": "finished",
             "project": "example/shop",
             "machine": "laptop",
             "last_event_at": "2026-12-18T11:55:00.000Z",
@@ -2373,7 +2373,7 @@
         "sessions": [
           {
             "id": "a",
-            "state": "ready",
+            "state": "finished",
             "project": "example/shop",
             "machine": "laptop",
             "last_event_at": "2026-12-18T11:59:00.000Z",
@@ -2391,7 +2391,7 @@
           },
           {
             "id": "c",
-            "state": "ready",
+            "state": "finished",
             "project": "example/shop",
             "machine": "laptop",
             "last_event_at": "2026-12-18T11:55:00.000Z",
@@ -2553,7 +2553,7 @@
           },
           {"id": "b", "state": "working", "project": "site", "machine": "desktop", "last_event_at": "2026-12-18T11:55:00.000Z", "agent": "codex"},
           {"id": "c", "state": "ended", "project": "shop", "machine": "laptop", "last_event_at": "2026-12-18T11:55:00.000Z", "agent": "claude"},
-          {"id": "d", "state": "ready", "last_event_at": "2026-12-18T11:55:00.000Z", "agent": "claude", "account": "home"}
+          {"id": "d", "state": "finished", "last_event_at": "2026-12-18T11:55:00.000Z", "agent": "claude", "account": "home"}
         ]
       },
       "expected": {"count": 2, "needs_input": 0, "list": ["a", "c"]}
@@ -2575,7 +2575,7 @@
           },
           {"id": "b", "state": "working", "project": "site", "machine": "desktop", "last_event_at": "2026-12-18T11:55:00.000Z", "agent": "codex"},
           {"id": "c", "state": "ended", "project": "shop", "machine": "laptop", "last_event_at": "2026-12-18T11:55:00.000Z", "agent": "claude"},
-          {"id": "d", "state": "ready", "last_event_at": "2026-12-18T11:55:00.000Z", "agent": "claude", "account": "home"}
+          {"id": "d", "state": "finished", "last_event_at": "2026-12-18T11:55:00.000Z", "agent": "claude", "account": "home"}
         ]
       },
       "expected": {"count": 3, "needs_input": 0, "list": ["a", "b", "c"]}
@@ -2601,7 +2601,7 @@
           },
           {"id": "b", "state": "working", "project": "site", "machine": "desktop", "last_event_at": "2026-12-18T11:55:00.000Z", "agent": "codex"},
           {"id": "c", "state": "ended", "project": "shop", "machine": "laptop", "last_event_at": "2026-12-18T11:55:00.000Z", "agent": "claude"},
-          {"id": "d", "state": "ready", "last_event_at": "2026-12-18T11:55:00.000Z", "agent": "claude", "account": "home"}
+          {"id": "d", "state": "finished", "last_event_at": "2026-12-18T11:55:00.000Z", "agent": "claude", "account": "home"}
         ]
       },
       "expected": {"count": 1, "needs_input": 0, "list": ["a"]}
@@ -2623,7 +2623,7 @@
           },
           {"id": "b", "state": "working", "project": "site", "machine": "desktop", "last_event_at": "2026-12-18T11:55:00.000Z", "agent": "codex"},
           {"id": "c", "state": "ended", "project": "shop", "machine": "laptop", "last_event_at": "2026-12-18T11:55:00.000Z", "agent": "claude"},
-          {"id": "d", "state": "ready", "last_event_at": "2026-12-18T11:55:00.000Z", "agent": "claude", "account": "home"}
+          {"id": "d", "state": "finished", "last_event_at": "2026-12-18T11:55:00.000Z", "agent": "claude", "account": "home"}
         ]
       },
       "expected": {"count": 2, "needs_input": 0, "list": ["b", "d"]}
@@ -2645,7 +2645,7 @@
           },
           {"id": "b", "state": "working", "project": "site", "machine": "desktop", "last_event_at": "2026-12-18T11:55:00.000Z", "agent": "codex"},
           {"id": "c", "state": "ended", "project": "shop", "machine": "laptop", "last_event_at": "2026-12-18T11:55:00.000Z", "agent": "claude"},
-          {"id": "d", "state": "ready", "last_event_at": "2026-12-18T11:55:00.000Z", "agent": "claude", "account": "home"}
+          {"id": "d", "state": "finished", "last_event_at": "2026-12-18T11:55:00.000Z", "agent": "claude", "account": "home"}
         ]
       },
       "expected": {"count": 1, "needs_input": 0, "list": ["b"]}
@@ -2667,7 +2667,7 @@
           },
           {"id": "b", "state": "working", "project": "site", "machine": "desktop", "last_event_at": "2026-12-18T11:55:00.000Z", "agent": "codex"},
           {"id": "c", "state": "ended", "project": "shop", "machine": "laptop", "last_event_at": "2026-12-18T11:55:00.000Z", "agent": "claude"},
-          {"id": "d", "state": "ready", "last_event_at": "2026-12-18T11:55:00.000Z", "agent": "claude", "account": "home"}
+          {"id": "d", "state": "finished", "last_event_at": "2026-12-18T11:55:00.000Z", "agent": "claude", "account": "home"}
         ]
       },
       "expected": {"count": 1, "needs_input": 0, "list": ["a"]}
@@ -2689,7 +2689,7 @@
           },
           {"id": "b", "state": "working", "project": "site", "machine": "desktop", "last_event_at": "2026-12-18T11:55:00.000Z", "agent": "codex"},
           {"id": "c", "state": "ended", "project": "shop", "machine": "laptop", "last_event_at": "2026-12-18T11:55:00.000Z", "agent": "claude"},
-          {"id": "d", "state": "ready", "last_event_at": "2026-12-18T11:55:00.000Z", "agent": "claude", "account": "home"}
+          {"id": "d", "state": "finished", "last_event_at": "2026-12-18T11:55:00.000Z", "agent": "claude", "account": "home"}
         ]
       },
       "expected": {"count": 2, "needs_input": 0, "list": ["a", "c"]}
@@ -2711,7 +2711,7 @@
           },
           {"id": "b", "state": "working", "project": "site", "machine": "desktop", "last_event_at": "2026-12-18T11:55:00.000Z", "agent": "codex"},
           {"id": "c", "state": "ended", "project": "shop", "machine": "laptop", "last_event_at": "2026-12-18T11:55:00.000Z", "agent": "claude"},
-          {"id": "d", "state": "ready", "last_event_at": "2026-12-18T11:55:00.000Z", "agent": "claude", "account": "home"}
+          {"id": "d", "state": "finished", "last_event_at": "2026-12-18T11:55:00.000Z", "agent": "claude", "account": "home"}
         ]
       },
       "expected": {"count": 0, "needs_input": 0, "list": []}
@@ -2733,7 +2733,7 @@
           },
           {"id": "b", "state": "working", "project": "site", "machine": "desktop", "last_event_at": "2026-12-18T11:55:00.000Z", "agent": "codex"},
           {"id": "c", "state": "ended", "project": "shop", "machine": "laptop", "last_event_at": "2026-12-18T11:55:00.000Z", "agent": "claude"},
-          {"id": "d", "state": "ready", "last_event_at": "2026-12-18T11:55:00.000Z", "agent": "claude", "account": "home"}
+          {"id": "d", "state": "finished", "last_event_at": "2026-12-18T11:55:00.000Z", "agent": "claude", "account": "home"}
         ]
       },
       "expected": {"count": 1, "needs_input": 0, "list": ["d"]}
@@ -2755,7 +2755,7 @@
           },
           {"id": "b", "state": "working", "project": "site", "machine": "desktop", "last_event_at": "2026-12-18T11:55:00.000Z", "agent": "codex"},
           {"id": "c", "state": "ended", "project": "shop", "machine": "laptop", "last_event_at": "2026-12-18T11:55:00.000Z", "agent": "claude"},
-          {"id": "d", "state": "ready", "last_event_at": "2026-12-18T11:55:00.000Z", "agent": "claude", "account": "home"}
+          {"id": "d", "state": "finished", "last_event_at": "2026-12-18T11:55:00.000Z", "agent": "claude", "account": "home"}
         ]
       },
       "expected": {"count": 2, "needs_input": 0, "list": ["b", "c"]}
@@ -2777,7 +2777,7 @@
           },
           {"id": "b", "state": "working", "project": "site", "machine": "desktop", "last_event_at": "2026-12-18T11:55:00.000Z", "agent": "codex"},
           {"id": "c", "state": "ended", "project": "shop", "machine": "laptop", "last_event_at": "2026-12-18T11:55:00.000Z", "agent": "claude"},
-          {"id": "d", "state": "ready", "last_event_at": "2026-12-18T11:55:00.000Z", "agent": "claude", "account": "home"}
+          {"id": "d", "state": "finished", "last_event_at": "2026-12-18T11:55:00.000Z", "agent": "claude", "account": "home"}
         ]
       },
       "expected": {"count": 4, "needs_input": 0, "list": ["a", "b", "c", "d"]}
@@ -2799,7 +2799,7 @@
           },
           {"id": "b", "state": "working", "project": "site", "machine": "desktop", "last_event_at": "2026-12-18T11:55:00.000Z", "agent": "codex"},
           {"id": "c", "state": "ended", "project": "shop", "machine": "laptop", "last_event_at": "2026-12-18T11:55:00.000Z", "agent": "claude"},
-          {"id": "d", "state": "ready", "last_event_at": "2026-12-18T11:55:00.000Z", "agent": "claude", "account": "home"}
+          {"id": "d", "state": "finished", "last_event_at": "2026-12-18T11:55:00.000Z", "agent": "claude", "account": "home"}
         ]
       },
       "expected": {"count": 2, "needs_input": 0, "list": ["a", "d"]}
@@ -2821,7 +2821,7 @@
           },
           {"id": "b", "state": "working", "project": "site", "machine": "desktop", "last_event_at": "2026-12-18T11:55:00.000Z", "agent": "codex"},
           {"id": "c", "state": "ended", "project": "shop", "machine": "laptop", "last_event_at": "2026-12-18T11:55:00.000Z", "agent": "claude"},
-          {"id": "d", "state": "ready", "last_event_at": "2026-12-18T11:55:00.000Z", "agent": "claude", "account": "home"}
+          {"id": "d", "state": "finished", "last_event_at": "2026-12-18T11:55:00.000Z", "agent": "claude", "account": "home"}
         ]
       },
       "expected": {"count": 1, "needs_input": 0, "list": ["b"]}
@@ -2837,31 +2837,31 @@
           {"id": "error", "state": "error", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:55:00.000Z"},
           {"id": "idle", "state": "idle", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:55:00.000Z"},
           {"id": "needs_input", "state": "needs_input", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:55:00.000Z"},
-          {"id": "ready", "state": "ready", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:55:00.000Z"},
+          {"id": "finished", "state": "finished", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:55:00.000Z"},
           {"id": "working", "state": "working", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:55:00.000Z"},
           {"id": "zzz", "state": "dreaming", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:55:00.000Z"}
         ]
       },
-      "expected": {"count": 2, "needs_input": 0, "list": ["idle", "ready"]}
+      "expected": {"count": 2, "needs_input": 0, "list": ["finished", "idle"]}
     },
     {
-      "name": "filter: ready takes one without a prompt too",
+      "name": "filter: finished takes one without a prompt too",
       "why": "Settings saved before both became one still say it.",
       "input": {
         "now": "2026-12-18T12:00:00.000Z",
-        "settings": {"group": [], "order": "last_activity", "filter": {"state": {"include": ["ready"]}}},
+        "settings": {"group": [], "order": "last_activity", "filter": {"state": {"include": ["finished"]}}},
         "sessions": [
           {"id": "background", "state": "background", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:55:00.000Z"},
           {"id": "ended", "state": "ended", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:55:00.000Z"},
           {"id": "error", "state": "error", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:55:00.000Z"},
           {"id": "idle", "state": "idle", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:55:00.000Z"},
           {"id": "needs_input", "state": "needs_input", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:55:00.000Z"},
-          {"id": "ready", "state": "ready", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:55:00.000Z"},
+          {"id": "finished", "state": "finished", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:55:00.000Z"},
           {"id": "working", "state": "working", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:55:00.000Z"},
           {"id": "zzz", "state": "dreaming", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:55:00.000Z"}
         ]
       },
-      "expected": {"count": 2, "needs_input": 0, "list": ["idle", "ready"]}
+      "expected": {"count": 2, "needs_input": 0, "list": ["finished", "idle"]}
     },
     {
       "name": "filter: without the idle ones",
@@ -2874,7 +2874,7 @@
           {"id": "error", "state": "error", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:55:00.000Z"},
           {"id": "idle", "state": "idle", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:55:00.000Z"},
           {"id": "needs_input", "state": "needs_input", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:55:00.000Z"},
-          {"id": "ready", "state": "ready", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:55:00.000Z"},
+          {"id": "finished", "state": "finished", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:55:00.000Z"},
           {"id": "working", "state": "working", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:55:00.000Z"},
           {"id": "zzz", "state": "dreaming", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:55:00.000Z"}
         ]
@@ -2882,17 +2882,17 @@
       "expected": {"count": 6, "needs_input": 1, "list": ["background", "ended", "error", "needs_input", "working", "zzz"]}
     },
     {
-      "name": "filter: ready but not idle is nothing",
+      "name": "filter: finished but not idle is nothing",
       "input": {
         "now": "2026-12-18T12:00:00.000Z",
-        "settings": {"group": [], "order": "last_activity", "filter": {"state": {"include": ["ready"], "exclude": ["idle"]}}},
+        "settings": {"group": [], "order": "last_activity", "filter": {"state": {"include": ["finished"], "exclude": ["idle"]}}},
         "sessions": [
           {"id": "background", "state": "background", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:55:00.000Z"},
           {"id": "ended", "state": "ended", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:55:00.000Z"},
           {"id": "error", "state": "error", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:55:00.000Z"},
           {"id": "idle", "state": "idle", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:55:00.000Z"},
           {"id": "needs_input", "state": "needs_input", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:55:00.000Z"},
-          {"id": "ready", "state": "ready", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:55:00.000Z"},
+          {"id": "finished", "state": "finished", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:55:00.000Z"},
           {"id": "working", "state": "working", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:55:00.000Z"},
           {"id": "zzz", "state": "dreaming", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:55:00.000Z"}
         ]
@@ -2910,7 +2910,7 @@
           {"id": "error", "state": "error", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:55:00.000Z"},
           {"id": "idle", "state": "idle", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:55:00.000Z"},
           {"id": "needs_input", "state": "needs_input", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:55:00.000Z"},
-          {"id": "ready", "state": "ready", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:55:00.000Z"},
+          {"id": "finished", "state": "finished", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:55:00.000Z"},
           {"id": "working", "state": "working", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:55:00.000Z"},
           {"id": "zzz", "state": "dreaming", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:55:00.000Z"}
         ]
@@ -2929,7 +2929,7 @@
           {"id": "error", "state": "error", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:55:00.000Z"},
           {"id": "idle", "state": "idle", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:55:00.000Z"},
           {"id": "needs_input", "state": "needs_input", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:55:00.000Z"},
-          {"id": "ready", "state": "ready", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:55:00.000Z"},
+          {"id": "finished", "state": "finished", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:55:00.000Z"},
           {"id": "working", "state": "working", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:55:00.000Z"},
           {"id": "zzz", "state": "dreaming", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:55:00.000Z"}
         ]
@@ -2947,12 +2947,12 @@
           {"id": "error", "state": "error", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:55:00.000Z"},
           {"id": "idle", "state": "idle", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:55:00.000Z"},
           {"id": "needs_input", "state": "needs_input", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:55:00.000Z"},
-          {"id": "ready", "state": "ready", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:55:00.000Z"},
+          {"id": "finished", "state": "finished", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:55:00.000Z"},
           {"id": "working", "state": "working", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:55:00.000Z"},
           {"id": "zzz", "state": "dreaming", "project": "example/shop", "machine": "laptop", "last_event_at": "2026-12-18T11:55:00.000Z"}
         ]
       },
-      "expected": {"count": 8, "needs_input": 1, "list": ["background", "ended", "error", "idle", "needs_input", "ready", "working", "zzz"]}
+      "expected": {"count": 8, "needs_input": 1, "list": ["background", "ended", "error", "finished", "idle", "needs_input", "working", "zzz"]}
     },
     {
       "name": "filter: a guessed wait needs input",
@@ -3150,9 +3150,9 @@
         "now": "2026-12-18T12:00:00.000Z",
         "settings": {"group": ["status"], "order": "last_activity"},
         "sessions": [
-          {"id": "merged", "state": "ready", "project": "example/shop", "last_event_at": "2026-12-18T11:55:00.000Z", "status": {"kind": "merged"}},
+          {"id": "merged", "state": "finished", "project": "example/shop", "last_event_at": "2026-12-18T11:55:00.000Z", "status": {"kind": "merged"}},
           {"id": "aside", "state": "needs_input", "project": "example/shop", "last_event_at": "2026-12-18T11:54:00.000Z", "status": {"kind": "set_aside"}},
-          {"id": "branch", "state": "ready", "project": "example/shop", "last_event_at": "2026-12-18T11:55:00.000Z", "status": {"kind": "not_landed"}}
+          {"id": "branch", "state": "finished", "project": "example/shop", "last_event_at": "2026-12-18T11:55:00.000Z", "status": {"kind": "not_landed"}}
         ]
       },
       "expected": {
@@ -3182,7 +3182,7 @@
           },
           {
             "id": "b",
-            "state": "ready",
+            "state": "finished",
             "project": "example/shop",
             "machine": "laptop",
             "last_event_at": "2026-12-18T11:55:00.000Z",
@@ -3190,7 +3190,7 @@
           },
           {
             "id": "c",
-            "state": "ready",
+            "state": "finished",
             "project": "example/shop",
             "machine": "laptop",
             "last_event_at": "2026-12-18T11:55:00.000Z",
@@ -3217,7 +3217,7 @@
           },
           {
             "id": "b",
-            "state": "ready",
+            "state": "finished",
             "project": "example/shop",
             "machine": "laptop",
             "last_event_at": "2026-12-18T11:55:00.000Z",
@@ -3225,7 +3225,7 @@
           },
           {
             "id": "c",
-            "state": "ready",
+            "state": "finished",
             "project": "example/shop",
             "machine": "laptop",
             "last_event_at": "2026-12-18T11:55:00.000Z",
@@ -3592,8 +3592,8 @@
       "expected": {"count": 3, "needs_input": 0, "list": ["d", "e", "f"]}
     },
     {
-      "name": "filter: only the archived ones and those of an included state",
-      "why": "Archived is then one of the states asked for, so an archived session shows whatever its own state.",
+      "name": "filter: only the archived ones and an included agent state",
+      "why": "Archived is a work status, so the agent state narrows the archived ones too.",
       "input": {
         "now": "2026-12-18T12:00:00.000Z",
         "settings": {"group": [], "order": "last_activity", "archived": true, "archived_only": true, "filter": {"state": {"include": ["working"]}}},
@@ -3627,7 +3627,7 @@
           }
         ]
       },
-      "expected": {"count": 4, "needs_input": 0, "list": ["a", "d", "e", "f"]}
+      "expected": {"count": 1, "needs_input": 0, "list": ["d"]}
     },
     {
       "name": "filter: only the archived ones without those of an excluded state",
@@ -3669,7 +3669,7 @@
     },
     {
       "name": "filter: only the archived ones, with an included and an excluded state",
-      "why": "The included state brings its sessions, and the exclusion counts for all.",
+      "why": "Both narrow the archived ones.",
       "input": {
         "now": "2026-12-18T12:00:00.000Z",
         "settings": {"group": [], "order": "last_activity", "archived": true, "archived_only": true, "filter": {"state": {"include": ["working"], "exclude": ["ended"]}}},
@@ -3703,11 +3703,11 @@
           }
         ]
       },
-      "expected": {"count": 3, "needs_input": 0, "list": ["a", "d", "f"]}
+      "expected": {"count": 1, "needs_input": 0, "list": ["d"]}
     },
     {
       "name": "filter: only the archived ones, narrowed by another field",
-      "why": "Only the states are alternatives to the archived ones.",
+      "why": "Only the work statuses are alternatives to the archived ones.",
       "input": {
         "now": "2026-12-18T12:00:00.000Z",
         "settings": {"group": [], "order": "last_activity", "archived": true, "archived_only": true, "filter": {"machine": {"include": ["desktop"]}}},
@@ -3782,11 +3782,11 @@
       "expected": {"count": 3, "needs_input": 0, "list": ["a", "b", "c"]}
     },
     {
-      "name": "filter: only the archived ones and what needs input, without what is set aside",
+      "name": "filter: only the archived ones and what needs me, without what is set aside",
       "why": "Set aside, a session is left out where only those that need me are asked for. An archived one shows as it is archived.",
       "input": {
         "now": "2026-12-18T12:00:00.000Z",
-        "settings": {"group": [], "order": "last_activity", "archived": true, "archived_only": true, "filter": {"state": {"include": ["needs_input"]}}},
+        "settings": {"group": [], "order": "last_activity", "archived": true, "archived_only": true, "filter": {"status": {"include": ["needs_you"]}}},
         "sessions": [
           {"id": "asks", "state": "needs_input", "project": "example/shop", "last_event_at": "2026-12-18T11:55:00.000Z", "status": {"kind": "needs_you"}},
           {"id": "aside", "state": "needs_input", "project": "example/shop", "last_event_at": "2026-12-18T11:54:00.000Z", "status": {"kind": "set_aside"}},
@@ -3795,6 +3795,55 @@
         ]
       },
       "expected": {"count": 3, "needs_input": 1, "list": ["asks", "old", "older"]}
+    },
+    {
+      "name": "filter: only the archived ones and those with an included status",
+      "why": "Archived is then one of the work statuses asked for, so an archived session shows whatever its own.",
+      "input": {
+        "now": "2026-12-18T12:00:00.000Z",
+        "settings": {"group": [], "order": "last_activity", "archived": true, "archived_only": true, "filter": {"status": {"include": ["working"]}}},
+        "sessions": [
+          {"id": "works", "state": "working", "project": "example/shop", "last_event_at": "2026-12-18T11:55:00.000Z", "status": {"kind": "working"}},
+          {"id": "merged", "state": "finished", "project": "example/shop", "last_event_at": "2026-12-18T11:54:00.000Z", "status": {"kind": "merged"}},
+          {"id": "old", "state": "ended", "project": "example/shop", "last_event_at": "2026-12-18T11:53:00.000Z", "status": {"kind": "merged"}, "archived": true}
+        ]
+      },
+      "expected": {"count": 2, "needs_input": 0, "list": ["works", "old"]}
+    },
+    {
+      "name": "archived sessions have a status group of their own, the last one",
+      "why": "Also one whose level would put it into a group of its own.",
+      "input": {
+        "now": "2026-12-18T12:00:00.000Z",
+        "settings": {"group": ["status"], "order": "last_activity", "archived": true},
+        "sessions": [
+          {"id": "old", "state": "ended", "project": "example/shop", "last_event_at": "2026-12-18T11:55:00.000Z", "status": {"kind": "merged"}, "archived": true},
+          {"id": "muted", "state": "finished", "project": "example/shop", "last_event_at": "2026-12-18T11:54:00.000Z", "status": {"kind": "idle"}, "archived": true, "attention": {"level": "muted", "since": "2026-12-06T12:00:00.000Z", "counts": false, "dimmed": true}},
+          {"id": "merged", "state": "finished", "project": "example/shop", "last_event_at": "2026-12-18T11:53:00.000Z", "status": {"kind": "merged"}},
+          {"id": "ended", "state": "ended", "project": "example/shop", "last_event_at": "2026-12-18T11:52:00.000Z", "status": {"kind": "ended"}}
+        ]
+      },
+      "expected": {
+        "count": 4,
+        "needs_input": 0,
+        "list": [
+          {"group": "status", "value": "merged", "label": "Merged", "path": "status=merged", "count": 1, "list": ["merged"]},
+          {"group": "status", "value": "ended", "label": "Ended", "path": "status=ended", "count": 1, "list": ["ended"]},
+          {"group": "status", "value": "hidden", "label": "Hidden", "path": "status=hidden", "count": 2, "list": ["old", "muted"]}
+        ]
+      }
+    },
+    {
+      "name": "by status, the archived sessions come last",
+      "input": {
+        "now": "2026-12-18T12:00:00.000Z",
+        "settings": {"group": [], "order": "status", "needs_input_first": false, "archived": true},
+        "sessions": [
+          {"id": "old", "state": "finished", "project": "example/shop", "last_event_at": "2026-12-18T11:55:00.000Z", "status": {"kind": "merged"}, "archived": true},
+          {"id": "ended", "state": "ended", "project": "example/shop", "last_event_at": "2026-12-18T11:52:00.000Z", "status": {"kind": "ended"}}
+        ]
+      },
+      "expected": {"count": 2, "needs_input": 0, "list": ["ended", "old"]}
     },
     {
       "name": "filter: groups are made of what is left",
@@ -3829,7 +3878,7 @@
           },
           {"id": "b", "state": "working", "project": "site", "machine": "desktop", "last_event_at": "2026-12-18T11:55:00.000Z", "agent": "codex"},
           {"id": "c", "state": "ended", "project": "shop", "machine": "laptop", "last_event_at": "2026-12-18T11:55:00.000Z", "agent": "claude"},
-          {"id": "d", "state": "ready", "last_event_at": "2026-12-18T11:55:00.000Z", "agent": "claude", "account": "home"}
+          {"id": "d", "state": "finished", "last_event_at": "2026-12-18T11:55:00.000Z", "agent": "claude", "account": "home"}
         ]
       },
       "expected": {"count": 0, "needs_input": 0, "list": []}

@@ -60,6 +60,12 @@ enum Tone: Hashable {
     }
 }
 
+extension Color {
+    /// Of the bell of a session that sent a notification: yellow, not the amber of `Tone.attention`, and dark
+    /// enough on white.
+    static let notified = Color(light: 0xB88700, dark: 0xFACC15)
+}
+
 extension Tone {
     init(_ state: SessionState) {
         self =
@@ -68,7 +74,7 @@ extension Tone {
             case .working: .busy
             case .background: .elsewhere
             case .error: .bad
-            case .ready, .idle, .ended, .unknown: .neutral
+            case .finished, .idle, .ended, .unknown: .neutral
             }
     }
 

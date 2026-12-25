@@ -1,1 +1,0 @@
-- manual: open a session of each of two accounts through a program such as AI Account Switch.

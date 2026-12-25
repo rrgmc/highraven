@@ -87,9 +87,11 @@ void NoticesTest::tellsOfAWaitOnce()
     Script s(u"s1"_s);
     const Event question = s.question(kNoon + 10s, u"Should I merge it?"_s);
     board->apply({s.turn(kNoon), question});
-    tickAt(board, kNoon + 24s);
+    tickAt(board, kNoon + 14s);
     QCOMPARE(told(board), 0);
-    tickAt(board, kNoon + 25s);
+    QVERIFY(board->untilNextWait() == 1s); // no tick has to be that quick for it
+    tickAt(board, kNoon + 15s);
+    QVERIFY(!board->untilNextWait());
     QCOMPARE(added.count(), 1);
     const QList<Notice> notices = board->noticesAfter(0);
     QCOMPARE(notices.size(), 1);
@@ -100,7 +102,7 @@ void NoticesTest::tellsOfAWaitOnce()
     QCOMPARE(notice.machine, u"laptop"_s);
     QCOMPARE(notice.question, u"Should I merge it?"_s);
     QCOMPARE(notice.waitEventId, question.id);
-    QVERIFY(notice.time == kNoon + 25s);
+    QVERIFY(notice.time == kNoon + 15s);
     tickAt(board, kNoon + 5h);
     QCOMPARE(told(board), 1);
 }
@@ -138,9 +140,10 @@ void NoticesTest::aQuestionThatCanWaitIsToldLater()
     tickAt(board, kNoon + 10min);
     QCOMPARE(told(board), 0);
     board->apply({s.subagent(EventType::SubagentEnd, kNoon + 10min, u"a1"_s)});
-    tickAt(board, kNoon + 10min + 14s);
+    tickAt(board, kNoon + 10min + 59s);
     QCOMPARE(told(board), 0);
-    tickAt(board, kNoon + 10min + 15s);
+    QVERIFY(board->untilNextWait() == 1s);
+    tickAt(board, kNoon + 11min);
     const QList<Notice> notices = board->noticesAfter(0);
     QCOMPARE(notices.size(), 1);
     QCOMPARE(notices.first().kind, u"needs_input"_s);
@@ -153,8 +156,8 @@ void NoticesTest::leavesAQuickAnswerAlone()
     TestBoard board;
     Script s(u"s1"_s);
     board->apply({s.turn(kNoon), s.ask(kNoon + 1s, u"May I?"_s)});
-    tickAt(board, kNoon + 10s);
-    board->apply({s.tool(kNoon + 14s)});
+    tickAt(board, kNoon + 5s);
+    board->apply({s.tool(kNoon + 5s)});
     tickAt(board, kNoon + 10min);
     QCOMPARE(told(board), 0);
 }
@@ -178,11 +181,11 @@ void NoticesTest::comingBackIsANewWait()
     board->apply({s.turn(kNoon), s.ask(kNoon, u"May I?"_s)});
     tickAt(board, kNoon + 1min);
     // The same question after an answer.
-    board.setTime(kNoon + 2min + 24s);
+    board.setTime(kNoon + 2min + 14s);
     board->apply({s.tool(kNoon + 2min), s.ask(kNoon + 2min + 10s, u"May I?"_s)});
     board->tick();
     QCOMPARE(told(board), 1);
-    tickAt(board, kNoon + 2min + 25s);
+    tickAt(board, kNoon + 2min + 15s);
     QCOMPARE(told(board), 2);
     const QList<Notice> notices = board->noticesAfter(0);
     QVERIFY(notices.at(0).waitEventId != notices.at(1).waitEventId);
@@ -510,7 +513,7 @@ void NoticesTest::ticksOftenEnough()
     rules.after = 10min;
     board.reopen(rules);
     QVERIFY(board->tickInterval() == 30s);
-    rules.after = 0ms;
+    rules.after = rules.canWaitAfter = 0ms;
     board.reopen(rules);
     QVERIFY(board->tickInterval() == 1s);
     // The end of the grace after work (M20) shows in time too.
@@ -562,12 +565,27 @@ void NoticesTest::readsItsSettings()
     QVERIFY(defaults->isOn(u"may_need_input"));
     QVERIFY(!rules->isOn(u"may_need_input")); // only with the other
     QVERIFY(defaults->afterFor(u"may_need_input") == 3min);
-    QVERIFY(defaults->afterFor(u"needs_input") == 15s);
+    QVERIFY(defaults->afterFor(u"needs_input") == 5s);
+    QVERIFY(defaults->afterFor(u"error") == 5s);
+    QVERIFY(defaults->afterFor(u"needs_input", true) == 1min);
+    QVERIFY(defaults->afterFor(u"ready_to_merge") == 1min);
+    QVERIFY(defaults->afterFor(u"all_merged") == 1min);
+    QVERIFY(defaults->afterFor(u"pr_blocked") == 15s);
+    QVERIFY(defaults->afterFor(u"turn_finished") == 15s);
+    QVERIFY(defaults->afterFor(u"not_landed") == 30min);
+    // What can wait never comes before what cannot.
+    QVERIFY(rules->afterFor(u"needs_input", true) == 90s);
+    QVERIFY(rules->afterFor(u"pr_blocked") == 90s);
+    const auto patient = NoticeRules::fromJson(QJsonObject{{"can_wait_after"_L1, u"5m"_s}}, error);
+    QVERIFY2(patient, qPrintable(error));
+    QVERIFY(patient->afterFor(u"needs_input", true) == 5min);
+    QVERIFY(patient->afterFor(u"needs_input") == 5s);
+    QCOMPARE(NoticeRules::fromJson(patient->toJson(), error), patient);
     const auto later =
         NoticeRules::fromJson(QJsonObject{{"may_need_input_after"_L1, u"10m"_s}}, error);
     QVERIFY2(later, qPrintable(error));
     QVERIFY(later->afterFor(u"may_need_input") == 10min);
-    QVERIFY(later->after == 15s);
+    QVERIFY(later->after == 5s);
     QVERIFY(defaults->phones == NoticeRules::Phones::Always);
     QVERIFY(defaults->awayAfter == 5min);
     const auto away = NoticeRules::fromJson(
@@ -598,6 +616,8 @@ void NoticesTest::refusesWrongSettings_data()
     QTest::newRow("a kind that is none") << QJsonValue(QJsonObject{{"done"_L1, true}}) << u"done"_s;
     QTest::newRow("no bool") << QJsonValue(QJsonObject{{"stuck"_L1, 1}}) << u"stuck"_s;
     QTest::newRow("no time") << QJsonValue(QJsonObject{{"after"_L1, 60}}) << u"after"_s;
+    QTest::newRow("no time for what can wait")
+        << QJsonValue(QJsonObject{{"can_wait_after"_L1, 60}}) << u"can_wait_after"_s;
     QTest::newRow("no time for a guess")
         << QJsonValue(QJsonObject{{"may_need_input_after"_L1, false}}) << u"may_need_input_after"_s;
     QTest::newRow("no such computers")

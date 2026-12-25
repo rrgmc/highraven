@@ -149,7 +149,7 @@ Session withBranches(Time now)
 {
     Session session = base(u"branches"_s, u"shop"_s, tr("mini"), tr("Read the new tax rates"),
                            now - 5h, now - 26min);
-    session.state = SessionState::Ready;
+    session.state = SessionState::Finished;
     session.tokens = tokens(112000);
     session.times = {.worked = 202 * 60};
     addSummary(session, tr("All seven repositories have the new rates now."), now - 26min);

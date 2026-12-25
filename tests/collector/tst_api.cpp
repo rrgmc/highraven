@@ -86,6 +86,7 @@ private slots:
     void asksNobodyWhenAllShowThem();
     void claimsSayWhetherPhonesGetIt();
     void takesWhatWasHandled();
+    void givesAPhoneItsNotices();
     void setsASessionAside();
     void setsALevel();
     void setsSwitches();
@@ -266,12 +267,12 @@ void ApiTest::keepsASessionToItsMachine()
     QCOMPARE(server.board->session(s.key()).state, SessionState::Working);
     QVERIFY(server.board->session(s.key()).summary.isEmpty());
     QCOMPARE(server.board->session(noted.key()).summary, u"Adding a cart"_s);
-    QCOMPARE(server.board->session(own.key()).state, SessionState::Ready);
+    QCOMPARE(server.board->session(own.key()).state, SessionState::Finished);
     QCOMPARE(server.board.store().eventCount(), 4);
 
     // The UI's token of the same machine is that machine too.
     QCOMPARE(sendAs(server, kToken.toUtf8(), {s.turnEnd(kNoon + 2s)}), kAllTaken);
-    QCOMPARE(server.board->session(s.key()).state, SessionState::Ready);
+    QCOMPARE(server.board->session(s.key()).state, SessionState::Finished);
 }
 
 void ApiTest::goesOnAfterPairingAgain()
@@ -286,7 +287,7 @@ void ApiTest::goesOnAfterPairingAgain()
     QVERIFY(server.machines.remove(2));
     server.machines.add(desktop(u"work desktop"_s, "a second one"));
     QCOMPARE(sendAs(server, "a second one", {s.turnEnd(kNoon + 1s)}), kAllTaken);
-    QCOMPARE(server.board->session(s.key()).state, SessionState::Ready);
+    QCOMPARE(server.board->session(s.key()).state, SessionState::Finished);
     // It is its own from now on.
     QCOMPARE(sendAs(server, kWatcherToken.toUtf8(), {s.end(kNoon + 2s)}), QList<int>{0});
 
@@ -303,7 +304,7 @@ void ApiTest::goesOnAfterPairingAgain()
     // Which has one entry: pairing again, it takes the place of the last.
     server.machines.add({u"house"_s, TokenHash::of("hrr_house"), TokenHash::of("hru_house"), true});
     QCOMPARE(sendAs(server, "hrr_house", {open.turnEnd(kNoon + 1s)}), kAllTaken);
-    QCOMPARE(server.board->session(open.key()).state, SessionState::Ready);
+    QCOMPARE(server.board->session(open.key()).state, SessionState::Finished);
 }
 
 // A machine can be called otherwise after it was paired, but not as another one.
@@ -343,7 +344,7 @@ void ApiTest::takesAnyEventOfTheOwner()
     const QByteArray owner = kOwnerToken.toUtf8();
     QCOMPARE(sendAs(server, kDesktopToken, {s.turn(kNoon)}), kAllTaken);
     QCOMPARE(sendAs(server, owner, {s.turnEnd(kNoon + 1s), open.turn(kNoon)}), kAllTaken);
-    QCOMPARE(server.board->session(s.key()).state, SessionState::Ready);
+    QCOMPARE(server.board->session(s.key()).state, SessionState::Finished);
     QCOMPARE(sendAs(server, kWatcherToken.toUtf8(), {s.end(kNoon + 2s), open.turnEnd(kNoon + 1s)}),
              QList<int>{0});
     QCOMPARE(sendAs(server, kDesktopToken, {open.end(kNoon + 2s)}), QList<int>{0});
@@ -1140,6 +1141,7 @@ void ApiTest::givesAndChangesTheSettings()
     QVERIFY(!settings.ntfy.isSet());
     QVERIFY(!settings.hasNtfyToken);
     QCOMPARE(answer.json["rules"_L1]["keep_events"_L1].toString(), u"35d"_s); // every one
+    QCOMPARE(answer.json["rules"_L1]["keep_sessions"_L1].toString(), u"365d"_s);
     QCOMPARE(answer.json["notify"_L1]["computers"_L1].toString(), u"in_use"_s);
     const qint64 first = settings.revision;
     QVERIFY(first > 0);
@@ -1629,7 +1631,7 @@ const QMap<QString, int> &whoMayAsk()
         {u"POST /events"_s, Watcher | Ui | Owner},
         {u"GET /stream"_s, Watcher | Ui | Owner | Secondary | Viewer},
         {u"PUT /following"_s, Ui | Owner | Viewer},
-        {u"GET /notices"_s, Watcher | Ui | Owner},
+        {u"GET /notices"_s, Watcher | Ui | Owner | Viewer},
         {u"POST /notices/handled"_s, Ui | Owner | Viewer},
         {u"POST /notices/{id}/claim"_s, Watcher | Ui},
         {u"GET /activity"_s, Ui | Owner | Viewer},
@@ -2038,6 +2040,29 @@ void ApiTest::takesWhatWasHandled()
         many.append(id);
     QCOMPARE(post({{"notices"_L1, many}}), 400);
     QCOMPARE(handled.count(), 0);
+}
+
+// Those that its stream has (docs/collector.md, "Phones only when away"), and a computer all.
+void ApiTest::givesAPhoneItsNotices()
+{
+    NoticeRules away;
+    away.phones = NoticeRules::Phones::Away;
+    TestServer server({}, QTimeZone::UTC, {}, 0, TestServer::identity(), away);
+    server.machines.add(viewer(u"phone"_s, kViewerToken));
+    QList<qint64> ids;
+    for (int i = 0; i < 3; ++i)
+        ids.append(server.board->addNotice(question()).id);
+    server.board->decidePhones({{ids[0], true}, {ids[1], false}}); // and the last one not yet
+    const auto asked = [&server](const QByteArray &token) {
+        const QByteArray body = ask(server, "GET", u"/notices"_s, token, {}).body;
+        const QJsonObject answer = QJsonDocument::fromJson(body).object();
+        QList<qint64> notices;
+        for (const QJsonValue &notice : answer["notices"_L1].toArray())
+            notices.append(notice["id"_L1].toInteger());
+        return std::pair{notices, answer["newest"_L1].toInteger()};
+    };
+    QCOMPARE(asked(kViewerToken), std::pair(QList{ids[0]}, ids[1]));
+    QCOMPARE(asked(kToken.toUtf8()), std::pair(ids, ids[2]));
 }
 
 // docs/protocol.md, "Setting a session aside".

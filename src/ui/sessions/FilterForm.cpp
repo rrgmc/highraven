@@ -58,7 +58,7 @@ FilterForm::FilterForm(const CollectorData &collector, const SessionFilter &filt
     using enum SessionState;
     QList<Value> states;
     for (const SessionState state :
-         {NeedsInput, Error, Working, Background, Idle, Ended, Unknown}) // Idle takes Ready too
+         {NeedsInput, Error, Working, Background, Idle, Ended, Unknown}) // Idle takes Finished too
         states.append({toText(state), texts::state(state), colourOf(state)});
     addField(tr("Agent state"), u"filterState"_s, states, &SessionFilter::state);
 
@@ -216,12 +216,12 @@ SessionFilter FilterForm::filter() const
 
 void FilterForm::offerArchived(ValueChip::Choice choice)
 {
-    const auto state = std::ranges::find(m_fields, &SessionFilter::state, &Field::member);
-    if (state == m_fields.end())
+    const auto status = std::ranges::find(m_fields, &SessionFilter::status, &Field::member);
+    if (status == m_fields.end())
         return;
-    QWidget *box = state->chips.front()->parentWidget();
-    m_archived = new ValueChip(u"archived"_s, tr("Archived"), box);
-    m_archived->setDot(colourOf(SessionState::Ended));
+    QWidget *box = status->chips.front()->parentWidget();
+    m_archived = new ValueChip(u"archived"_s, texts::hiddenStatus(), box);
+    m_archived->setDot(colourOf(SessionStatus::Kind::Ended), Symbol::Square);
     m_archived->setChoice(choice);
     connect(m_archived, &ValueChip::choiceChanged, this, &FilterForm::changed);
     box->layout()->addWidget(m_archived);

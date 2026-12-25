@@ -4,10 +4,12 @@
 #include "ui/style/Colours.h"
 #include "ui/style/IconLibrary.h"
 
+#include <QLinearGradient>
 #include <QPainter>
 #include <QPainterPath>
 
 #include <algorithm>
+#include <optional>
 #include <utility>
 
 namespace highraven
@@ -156,7 +158,7 @@ QColor colourOf(SessionState state)
         return {0x0d, 0x94, 0x88};
     case SessionState::Error:
         return rowcolours::bad;
-    case SessionState::Ready: // reads as idle
+    case SessionState::Finished: // reads as idle
     case SessionState::Idle:
     case SessionState::Ended:
     case SessionState::Unknown:
@@ -411,6 +413,27 @@ void paintBusy(QPainter &painter, const QRectF &rect, QColor colour)
     painter.drawEllipse(rect);
 }
 
+// A light band that glides along a bar, from before its start to after its end.
+void paintSweep(QPainter &painter, const QRectF &rect, const RowStyle &style)
+{
+    const std::optional<qreal> done = busymotion::sweep();
+    if (!done)
+        return;
+    const qreal width = std::clamp(rect.width() * 0.4, 24.0, 80.0);
+    const QRectF band(rect.x() - width + (rect.width() + width) * *done, rect.y(), width,
+                      rect.height());
+    const auto light = [&](float alpha) {
+        QColor colour(Qt::white);
+        colour.setAlphaF(alpha);
+        return colour;
+    };
+    QLinearGradient gradient(band.topLeft(), band.topRight());
+    gradient.setColorAt(0, light(0));
+    gradient.setColorAt(0.5, light(colours::isDark(style.palette()) ? 0.4F : 0.65F));
+    gradient.setColorAt(1, light(0));
+    painter.fillRect(band, gradient);
+}
+
 void paintArrow(QPainter &painter, const QRectF &rect, bool isOpen, const QColor &colour)
 {
     const QPointF c = rect.center();
@@ -580,6 +603,8 @@ void paintRow(QPainter &painter, const RowDrawing &drawing, const QPoint &at, co
             painter.setClipPath(shape);
             painter.fillRect(QRectF(rect.x(), rect.y(), rect.width() * part.share, rect.height()),
                              part.colour);
+            if (part.isBusy)
+                paintSweep(painter, rect, style);
             painter.restore();
             break;
         }

@@ -29,25 +29,38 @@ The sessions are kept in memory. A start goes through the log once: 4.3 s for 18
 | Rule | Default | What happens |
 |---|---|---|
 | Possibly stuck | 20 min | a `working` session with no event for that long. Where the watcher does not know [the agent's process](watcher.md#when-the-process-ends), this is the only sign of a crash. One long tool call also sends nothing |
-| Possibly stuck in the background | 20 min | the same for `background` with subagents, with its own setting. With only tasks of its own the session is `ready` then instead, and the feed says that its work in the background [went quiet](protocol.md#background) (M20) |
+| Possibly stuck in the background | 20 min | the same for `background` with subagents, with its own setting. With only tasks of its own the session is `finished` then instead, and the feed says that its work in the background [went quiet](protocol.md#background) (M20) |
 | Subagent gone quiet | 1 h | an open subagent is dropped when the session's next event comes |
 | Silent tool | 20 s | a tool that began, with nothing since, [counts as waiting for me](protocol.md#guessed-waits). Only where the agent cannot announce an approval. An event can bring a time of its own |
-| CI wait | 2 h | the wait ends, and the session is `ready` |
-| Pull request after work | 1 min | a trouble of a session's pull requests waits [beside the status](protocol.md#at-work-and-a-second-status) for this long after the session stopped, and is the status after it. `0` makes it the status at once |
+| CI wait | 2 h | the wait ends, and the session is `finished` |
+| Pull request after work | 1 min | a trouble of a session's pull requests waits [beside the status](protocol.md#at-work-and-a-second-status) for this long after the session stopped, and is the status after it. `0` makes it the status at once. Not for `not_landed`, which always [waits for 30 minutes](protocol.md#at-work-and-a-second-status) |
 | Stale | 12 h | a session that has not ended, with no event. Stale wins over stuck |
 | Archive ended | 1 h | after a session's end |
 | Archive idle | 7 days | after any session's last event |
 | Keep events | 35 days | older events and notices are deleted, once an hour, in small batches. What they made of a session goes into its base in the same transaction |
+| Keep sessions | 365 days | an archived session with no event for that long [is deleted](#old-sessions), after its events |
 
 - `0` turns a rule off.
 - Changed [while it runs](#configuration-and-commands), they count as after a restart: the sessions are made anew from the log, at once.
-- A stuck spell, the end of a CI wait and the end of the minute after work are read from the clock, so nothing is logged for them, and a collector that was off at that moment still gives them their right time. The tick that sees the minute after work end sends the session on [the stream](protocol.md#the-live-stream).
-- A tick applies them: every tenth of the stuck limit, between 1 and 30 s, and at least every quarter of the notification delay and of the minute after work. For a silent tool there is a timer of its own, so that it shows in time and nothing ticks faster without one.
-- In `config.json` they are `rules`: `stuck`, `background_stuck`, `subagent_quiet`, `silent_tool`, `ci_wait`, `pr_after_work`, `stale`, `archive_ended`, `archive_idle` and `keep_events`, each a text such as `"20s"`, `"2h"` or `"35d"`.
+- A stuck spell, the end of a CI wait and the end of the minute after work are read from the clock, so nothing is logged for them, and a collector that was off at that moment still gives them their right time. The tick that sees the minute after work end, or the 30 of `not_landed`, sends the session on [the stream](protocol.md#the-live-stream).
+- A tick applies them: every tenth of the stuck limit, between 1 and 30 s, and at least every quarter of the shortest delay of what the forges say, and of the minute after work. For a silent tool and for a wait that is to be told there is a timer of its own, so that both come in time and nothing ticks faster without one.
+- In `config.json` they are `rules`: `stuck`, `background_stuck`, `subagent_quiet`, `silent_tool`, `ci_wait`, `pr_after_work`, `stale`, `archive_ended`, `archive_idle`, `keep_events` and `keep_sessions`, each a text such as `"20s"`, `"2h"` or `"35d"`.
 - Any event newer than a session's last one brings it back from the archive; a late one does not. Bringing it back by hand restarts its clock, so the next tick does not archive it again.
 - **Archive and stale leave out a session that is [kept on the board](#attention).** It still goes stale when it was at work and went silent. When I end the level myself, the clocks of the archive start again. When the archive was mine, a level does not bring the session back. When it was the clocks', a level that comes [from the other collector](protocol.md#a-level-as-a-mark) does, if it was set before they were due.
 - **A session that ended without a prompt counts as archived** at once, and leaves the feed: an agent opened and closed again, such as a new session in the Claude Desktop app that was left before anything was typed. This is worked out, not stored, so a prompt that comes late brings it back. Its history keeps its start and end, and bringing it back by hand shows it, with the clock of an ended session.
-- Sessions are never deleted.
+
+### Old sessions
+
+The clean-up that deletes old events, once an hour, then deletes the sessions that are too old by `keep_sessions`, in small batches.
+
+- **Which:** those that are archived, whose last event of any kind is that old, and that nothing [keeps on the board](#attention): neither On Hold, Muted nor Ongoing. Bringing one back from the archive by hand starts this clock again too, and so does ending such a level.
+- **Never before its events.** With a `keep_sessions` below `keep_events`, `keep_events` counts. With `keep_events` at `0` no session is deleted.
+- **What goes:** all that is stored of it, with its title, category, level, note and switches, and what it was told of. Its notices go by their own age. My names for accounts, the categories and the looks of pills stay.
+- **What the panels lose:** the session itself, among the archived ones. The feed, the hours and the working times reach only as far back as the log, which had nothing of it any more. An account that no other session has leaves the list of accounts, and gets its name back with its next session.
+- **An old event of it that comes late** is older than the log, so it changes nothing, as below.
+- **A session that is resumed after that** begins anew with its next event, with none of the above. It belongs to the first machine that sends for it.
+- **Between a primary and a secondary,** each deletes its own, by the same rule, which the secondary copies. A mark made here that the primary has not taken yet keeps the session until it is taken, for 30 days at most. A mark for a session that is gone changes nothing: a primary answers that it does not know it, as [for any such session](protocol.md#marks), and a secondary passes over it. With a primary that is too old to have this rule, a secondary uses the default.
+- **The apps** are told to [load everything again](protocol.md#the-live-stream), once for all the batches.
 
 ### Late events
 
@@ -118,12 +131,12 @@ I can say [how much a session may disturb me](protocol.md#attention): it has a l
 
 The level **Priority** (`priority`) is for a session that I wait for. It tells once that the session's turn finished, with a notice of the kind `turn_finished`, and then the session is Normal again.
 
-**A turn has finished** when nothing goes on after it: the session is `ready`, or it ended. It counts when I did not know of it yet as I set the level, and when it stays so for the same 15 seconds as [a wait](#notifications).
+**A turn has finished** when nothing goes on after it: the session is `finished`, or it ended. It counts when I did not know of it yet as I set the level, and when it stays so for [15 seconds](#how-long-a-wait-is-left-alone).
 
 | What happens | Does the turn count as finished? |
 |---|---|
 | It was running when I set the level | yes, once it finishes. This is the usual case |
-| The session was `ready` when I set the level | no: its next turn counts. Its end alone does not, as nothing was left to finish |
+| The session was `finished` when I set the level | no: its next turn counts. Its end alone does not, as nothing was left to finish |
 | It leaves work in the background, or waits on CI | once that is over. That includes work that [went quiet](protocol.md#background), and a wait on CI that reached its limit |
 | It asks me something | no: that is a question, with a notice of its own. The turn counts that finishes after my answer |
 | It fails | no: that is an error, with a notice of its own. The turn counts that finishes after that |
@@ -194,7 +207,7 @@ From a session's first event to its end, or now, each stretch is one of three:
 
 - **Working:** `working`, or `background` while subagents or a task of its own run. The second is also counted apart, as background time, so that an Hours panel can leave it out.
 - **Waiting on me:** `needs_input` or `error`: a question, a permission prompt or an error.
-- **Idle:** the rest: `idle`, `ready` (a finished turn asked nothing, [M19](milestones.md#idle)), a turn that waits only on CI, and a working spell from the moment it became possibly stuck, so a crashed session does not run up hours.
+- **Idle:** the rest: `idle`, `finished` (a finished turn asked nothing, [M19](milestones.md#idle)), a turn that waits only on CI, and a working spell from the moment it became possibly stuck, so a crashed session does not run up hours.
 
 It comes from the same replay as the feed, so late events correct it, and nothing new is stored. It covers only what the log keeps. Show it per session, per day for a session that spans several, and per hour below.
 
@@ -218,16 +231,33 @@ It comes from the same replay as the feed, so late events correct it, and nothin
 **The collector alone decides,** and everything else shows what it is given, so nothing notifies twice for one wait.
 
 - **What notifies:** needs input, and what became of the session's pull requests: `pr_blocked`, `ready_to_merge` and `all_merged`. Errors, possibly stuck, `ci_failed`, `pr_merged` and `not_landed` can be turned on. A session that finishes its turn does so only with the level [Priority](#a-finished-turn), as `turn_finished`, for which there is no setting.
-- **When:** a wait starts with the event that put the session in its state, by that event's time, and ends with the first newer event that moves it out. It notifies once, when it is older than 15 seconds (a setting) and still there, so a prompt answered at once never does. Coming back starts a new wait.
+- **When:** a wait starts with the event that put the session in its state, by that event's time, and ends with the first newer event that moves it out. It notifies once, when it is older than [its delay](#how-long-a-wait-is-left-alone) and still there, so a prompt answered at once never does. Coming back starts a new wait.
 - **A guess** ([a wait that the agent did not announce](protocol.md#guessed-waits)) is a kind of its own, `may_need_input`, and notifies only once it is older than 3 minutes. It is on as long as needs input is, and can be turned off alone. When the agent then does say that it waits, that is a new wait, and notifies as one.
 - Possibly stuck notifies once per spell.
-- **Those of [the status](protocol.md#status)** (`pr_blocked`, `ready_to_merge`, `all_merged`, `not_landed`) notify when it has held for the same 15 seconds, so a session that goes on at once says nothing. While the session is at work, and for the minute after it stopped, a trouble is only [beside the status](protocol.md#at-work-and-a-second-status), so it waits by itself: it tells about 75 seconds after the stop, once, and nothing when the session mended it meanwhile, since my acting would cross the session's work (M20). `not_landed` takes 30 minutes, as work often rests before its pull request. Each is told once per session for what it is about: the pull request, its head commit and the reason, or all the merged ones together. Only a change that was seen counts: within 30 minutes of the session's last event, or of the poll before. A failed check is left to `ci_failed` where that is on.
+- **Those of [the status](protocol.md#status)** (`pr_blocked`, `ready_to_merge`, `all_merged`, `not_landed`) notify when it has held for [their delay](#how-long-a-wait-is-left-alone), so a session that goes on at once says nothing. While the session is at work, and for the minute after it stopped, a trouble is only [beside the status](protocol.md#at-work-and-a-second-status), so it waits by itself: `pr_blocked` tells about 75 seconds after the stop and `ready_to_merge` about 2 minutes after it, once, and nothing when the session mended it meanwhile, since my acting would cross the session's work (M20). `not_landed` tells 30 minutes after the stop, when it becomes the status, as work often rests before its pull request. Each is told once per session for what it is about: the pull request, its head commit and the reason, or all the merged ones together. Only a change that was seen counts: within 30 minutes of the session's last event, or of the poll before. A failed check is left to `ci_failed` where that is on.
+- **A merge from before the session's end is no news:** `all_merged` is not told of a session that ended after the last of its merges, and counts as told. Sessions often end with "Archive this session?", which hides that all is merged until I archive it, and I know of the merge then. A merge that comes after the end is told. It goes by the forge's time of the merge, or by the poll that found it when the forge gives none.
 - **Never:** archived and stale sessions, and those known only from a summary.
 - **[Its level](#attention)** can silence a kind for one session, or tell of it although it is off. What was silenced counts as notified.
 - **A restart repeats nothing:** what notified is stored with the session. A kind that is turned on, or that an upgrade adds, counts what is already waiting as notified. So does bringing a session back from the archive by hand.
 - A notice is also an entry of the activity feed and of the session's history, with its kind and its question. The Notifications panel shows these entries alone, for as long as the log is kept.
-- Set in `config.json`: `"notify": {"needs_input": true, "may_need_input": true, "may_need_input_after": "3m", "error": false, "stuck": false, "ci_failed": false, "pr_merged": false, "pr_blocked": true, "ready_to_merge": true, "all_merged": true, "not_landed": false, "after": "15s", "computers": "in_use", "phones": "always", "away_after": "5m"}`, which shows the defaults.
+- Set in `config.json`: `"notify": {"needs_input": true, "may_need_input": true, "may_need_input_after": "3m", "error": false, "stuck": false, "ci_failed": false, "pr_merged": false, "pr_blocked": true, "ready_to_merge": true, "all_merged": true, "not_landed": false, "after": "5s", "can_wait_after": "1m", "computers": "in_use", "phones": "always", "away_after": "5m"}`, which shows the defaults.
 - The same question asked again after an answer is a new wait, and notifies again.
+
+### How long a wait is left alone
+
+The delay is there for what is over without a notice. So it is short where the session is stopped until I act, and longer where nothing is lost meanwhile.
+
+| What | Delay | Setting |
+|---|---|---|
+| `needs_input` that stops the session: an approval, a plan, a question in the middle of a turn that the agent waits for, or one that it says it stops for. Also `error` and `stuck` | 5 seconds | `after` |
+| `needs_input` of [a question that can wait](protocol.md#questions-that-can-wait), `ready_to_merge`, `all_merged` | 1 minute | `can_wait_after`, and never less than `after` |
+| `turn_finished`, `pr_blocked` | 15 seconds, as the agent often goes on by itself | none, but never less than `after` |
+| `may_need_input` | 3 minutes | `may_need_input_after` |
+| `not_landed` | 30 minutes from the session's stop | none, but never less than `after` |
+
+*Why these:* in the events of one Mac in December 2026, from when every wait had a minute, 20% of 259 questions that can wait were over within 15 seconds and 51% within a minute. Of 70 approvals and questions in the middle of a turn, 19% were over within 5 seconds and 34% within 15.
+
+A wait is told at its moment by a timer of its own, and what a forge says at the next tick.
 
 A notice carries its ID, the session, the kind, the time, the title, project and machine, the question when there is one, the reason of the wait (`plan` reads "Plan to approve"), [why the turn failed](protocol.md#why-a-turn-failed), or the status that it tells of, and the ID of the event that began the wait. The notice is sent as these separate fields, never as finished text, so that each machine can show it [in its own style](design.md#notifications). The simple style reads:
 
@@ -452,7 +482,7 @@ So that a machine whose address changes is still found. Watchers and the UI send
 - `listen` is `"*"` for every address, which is the default, `"localhost"` for a collector that only serves its own computer, or one address. It always listens on loopback as well, for the programs beside it. A test copy (`--data`) keeps to loopback unless the file says otherwise. A secondary listens on loopback alone whatever it says, and discovery answers only its own computer, until `"other_computers": true` lets [other computers report to it](one-app.md#a-secondary-for-other-computers): then it listens as `listen` says, as a primary does. While it is off, the machines paired with it stay paired and their tokens are refused (503 `others_off`), and nobody else can pair. On or off, it is never copied from, and gives nobody [a secondary's token](protocol.md#a-secondarys-token).
 - Its key is in `identity.pem`, readable by its owner only. Losing it makes it another collector, and every machine has to be paired again. `pairing.json` is for [the programs beside it](protocol.md#the-collectors-own-machine).
 - `notify` and `ntfy` are described under [Notifications](#notifications).
-- `rules` has the limits of [Clocks](#clocks): `stuck`, `background_stuck`, `subagent_quiet`, `silent_tool`, `ci_wait`, `pr_after_work`, `stale`, `archive_ended`, `archive_idle`, `keep_events`. A wrong value stops the start with a message.
+- `rules` has the limits of [Clocks](#clocks): `stuck`, `background_stuck`, `subagent_quiet`, `silent_tool`, `ci_wait`, `pr_after_work`, `stale`, `archive_ended`, `archive_idle`, `keep_events`, `keep_sessions`. A wrong value stops the start with a message.
 - A name that this version does not know, at the top or in `rules` or `notify`, is not used, and the log says so at the start, with the one that it looks like. So neither a typo nor going back to an older version stops the collector. In `ntfy` and `forges` it does, since what is wrong there can be a token.
 - `forges` has the [tokens](#tokens-and-forges) for GitHub and GitLab, which the UI can change.
 - `ecapplog` sends the collector's logs to an [ECAppLog](https://github.com/RangelReale/ecapplog) viewer. Off by default (`false`). Accepts `true` (`127.0.0.1:13991`), `"host"` or `"host:port"`, or `{"enabled": true, "address": "127.0.0.1", "port": 13991, "app": "highraven-collector"}`.

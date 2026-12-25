@@ -101,7 +101,12 @@ internal fun SessionsView(
                         val ground = grounds[row.session.id]
                         val fades = ground?.isLatest == true && look.highlightFades
                         val highlight = if (fades) fadingHighlight(row.session.lastEventAt, now.takeUnless { state.isLive }) else null
-                        SessionRow(row.session, rowLook, now, { onOpen(row.session) }, ground = ground, highlight = { highlight?.value ?: 1f })
+                        SessionRow(
+                            row.session, rowLook, now, { onOpen(row.session) },
+                            ground = ground,
+                            notice = state.notices.of(row.session.id, now),
+                            highlight = { highlight?.value ?: 1f },
+                        )
                     }
                 }
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
