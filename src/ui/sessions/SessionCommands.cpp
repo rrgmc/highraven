@@ -467,18 +467,6 @@ bool SessionCommands::openAtMiddleClick(CollectorData &data, const QString &sess
     return true;
 }
 
-void SessionCommands::addPulls(QMenu *menu, const Session &session)
-{
-    constexpr qsizetype most = 5;
-    for (const PullLink &pull : session.pulls.first(std::min(most, session.pulls.size()))) {
-        if (!PullRequestUrl::parse(pull.url))
-            continue;
-        const QUrl url(pull.url, QUrl::StrictMode);
-        menu->addAction(tr("Open #%1 in the Browser").arg(pull.number), menu,
-                        [url] { QDesktopServices::openUrl(url); });
-    }
-}
-
 QList<SessionCommands::RepositoryPage> SessionCommands::repositoryPages(const Session &session)
 {
     QStringList repos;
@@ -508,28 +496,30 @@ QList<SessionCommands::RepositoryPage> SessionCommands::repositoryPages(const Se
     return pages;
 }
 
-void SessionCommands::addRepositories(QMenu *menu, const Session &session)
+void SessionCommands::addLinks(QMenu *menu, const Session &session)
 {
+    constexpr qsizetype mostPulls = 5;
+    QList<PullLink> pulls = session.pulls.first(std::min(mostPulls, session.pulls.size()));
+    pulls.removeIf([](const PullLink &pull) { return !PullRequestUrl::parse(pull.url); });
     const QList<RepositoryPage> pages = repositoryPages(session);
-    if (pages.isEmpty())
+    if (pulls.isEmpty() && pages.isEmpty())
         return;
-    const auto open = [](const QUrl &url) { return [url] { QDesktopServices::openUrl(url); }; };
-    if (pages.size() == 1) {
-        menu->addAction(tr("Open %1 in the Browser").arg(asItem(shortName(pages.first().repo))),
-                        menu, open(pages.first().url))
-            ->setObjectName(u"openRepository"_s);
-        return;
-    }
+
+    QMenu *links = menu->addMenu(tr("Open Link in the Browser"));
+    links->setObjectName(u"openLinks"_s);
+    const auto add = [links](const QString &text, const QUrl &url) {
+        links->addAction(text, links, [url] { QDesktopServices::openUrl(url); });
+    };
+    for (const PullLink &pull : std::as_const(pulls))
+        add(u"#%1"_s.arg(pull.number), QUrl(pull.url, QUrl::StrictMode));
+    if (!pulls.isEmpty() && !pages.isEmpty())
+        links->addSeparator();
     // The host only where two of them have the same name elsewhere.
     QStringList names;
     for (const RepositoryPage &page : pages)
         names << shortName(page.repo);
-    QMenu *choices = menu->addMenu(tr("Open Repository in the Browser"));
-    choices->setObjectName(u"openRepositories"_s);
-    for (qsizetype i = 0; i < pages.size(); ++i) {
-        const QString name = names.count(names.at(i)) > 1 ? pages.at(i).repo : names.at(i);
-        choices->addAction(asItem(name), menu, open(pages.at(i).url));
-    }
+    for (qsizetype i = 0; i < pages.size(); ++i)
+        add(asItem(names.count(names.at(i)) > 1 ? pages.at(i).repo : names.at(i)), pages.at(i).url);
 }
 
 void SessionCommands::manageAccounts(CollectorData &data, QWidget *parent)
