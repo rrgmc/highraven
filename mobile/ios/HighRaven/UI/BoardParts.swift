@@ -73,7 +73,7 @@ final class BoardParts {
 
     /// Whether a page or a question about a session or a view is open over the board.
     var hasPage: Bool {
-        menu.page != nil || viewDesk.page != nil || viewDesk.leaving != nil || look.showsBoardSettings
+        menu.page != nil || viewDesk.page != nil || viewDesk.leaving != nil || look.showsScreenSettings
     }
 
     /// What is open over the board makes room for something else.
@@ -81,7 +81,7 @@ final class BoardParts {
         menu.close()
         viewDesk.close()
         viewDesk.keep()
-        look.showsBoardSettings = false
+        look.showsScreenSettings = false
     }
 
     /// Each change starts from what is stored by then.
@@ -89,10 +89,6 @@ final class BoardParts {
         var board = settings.board
         how(&board)
         if board != settings.board && !settings.change(board: board) { sayNotStored() }
-    }
-
-    func setDetailsBeside(_ isBeside: Bool) {
-        if !settings.change(hasDetailsBeside: isBeside) { sayNotStored() }
     }
 
     private func sayNotStored() {
