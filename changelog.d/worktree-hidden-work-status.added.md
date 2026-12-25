@@ -1,1 +1,0 @@
-- After you hide a session on the desktop, a line at the top of the main window offers **Undo**, as on phones.

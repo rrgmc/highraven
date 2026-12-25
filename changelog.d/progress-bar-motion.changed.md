@@ -1,1 +1,0 @@
-- The progress bar of a session that is working now has a light band that glides along it, and the task icon before it stays still. The fading dot that took the place of that icon looked like a second state.

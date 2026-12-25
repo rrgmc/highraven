@@ -1,2 +1,0 @@
-- A question that Codex asks without stopping for the answer notifies after a minute, not after 5 seconds, unless its turn ends first.
-- The tooltip of an idle Codex session says that Codex does not report commands that still run.

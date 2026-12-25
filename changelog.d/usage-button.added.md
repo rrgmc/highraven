@@ -1,1 +1,0 @@
-- **Usage** in the toolbar opens how much of each account's plan is used, in a list under the button, without a panel on a dashboard.
