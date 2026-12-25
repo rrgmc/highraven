@@ -2,13 +2,13 @@
 #include "../tray/FakeTrayPlace.h"
 #include "FakePanels.h"
 #include "platform/core/Autostart.h"
+#include "support/Wait.h"
 #include "ui/MainWindow.h"
 #include "ui/UiSettings.h"
 #include "ui/panels/PanelRegistry.h"
 
 #include <QDialog>
 #include <QTemporaryDir>
-#include <QTest>
 
 #include <windows.h>
 
@@ -113,7 +113,7 @@ private:
         window = std::make_unique<Window>(AppPaths(folder->path()), *registry);
         window->useTray(place.place(), keys.hotkey(), nextKeys.hotkey());
         window->start();
-        QVERIFY(QTest::qWaitForWindowExposed(window.get()));
+        QVERIFY(highraven::testing::waitForWindowExposed(window.get()));
     }
 
     std::unique_ptr<QTemporaryDir> folder;

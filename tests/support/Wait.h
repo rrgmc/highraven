@@ -12,6 +12,16 @@
 
 #include <chrono>
 
+#ifdef QT_WIDGETS_LIB
+#include <QApplication>
+#include <QMetaObject>
+#include <QPointer>
+#include <QWidget>
+
+#include <concepts>
+#include <functional>
+#endif
+
 // Include this in place of <QTest> in a test that waits, above its first QTRY_*: a file that
 // includes it too late still compiles, and waits in Qt's way.
 //
@@ -109,6 +119,119 @@ inline void handleEventsFor(std::chrono::milliseconds time)
 {
     (void)staysFalse([] { return false; }, time);
 }
+
+#ifdef QT_WIDGETS_LIB
+// Waits until `widget` is exposed, using waitLimitMs() instead of Qt's 5 s default.
+[[nodiscard]] inline bool waitForWindowExposed(QWidget *widget,
+                                               std::chrono::milliseconds asked = {})
+{
+    const int ms = waitLimitMs(asked);
+    if (QTest::qWaitForWindowExposed(widget, ms))
+        return true;
+    if (isPastTheDeadline())
+        sayWaitFailed("window exposed", std::chrono::milliseconds(ms));
+    return false;
+}
+
+// Waits until `widget` is active, using waitLimitMs() instead of Qt's 5 s default.
+[[nodiscard]] inline bool waitForWindowActive(QWidget *widget,
+                                              std::chrono::milliseconds asked = {})
+{
+    const int ms = waitLimitMs(asked);
+    if (QTest::qWaitForWindowActive(widget, ms))
+        return true;
+    if (isPastTheDeadline())
+        sayWaitFailed("window active", std::chrono::milliseconds(ms));
+    return false;
+}
+
+namespace detail
+{
+class DialogWatcher : public QObject
+{
+public:
+    using Match = std::function<bool(QWidget *)>;
+    using Action = std::function<void(QWidget *)>;
+
+    DialogWatcher(Match match, Action action, std::chrono::milliseconds asked)
+        : QObject(qApp),
+          m_match(std::move(match)),
+          m_action(std::move(action)),
+          m_limit(waitLimit(asked)),
+          m_timeout(this)
+    {
+        for (QWidget *widget : QApplication::topLevelWidgets()) {
+            if (widget->isVisible() && m_match(widget)) {
+                dispatch(widget);
+                return;
+            }
+        }
+        qApp->installEventFilter(this);
+        m_timeout.setSingleShot(true);
+        QObject::connect(&m_timeout, &QTimer::timeout, this, [this] {
+            if (m_triggered)
+                return;
+            m_triggered = true;
+            qApp->removeEventFilter(this);
+            sayWaitFailed("dialog to show", m_limit);
+            deleteLater();
+        });
+        m_timeout.start(waitLimitMs(asked));
+    }
+
+protected:
+    bool eventFilter(QObject *watched, QEvent *event) override
+    {
+        if (m_triggered || event->type() != QEvent::Show)
+            return false;
+        auto *widget = qobject_cast<QWidget *>(watched);
+        if (!widget || !widget->isWindow() || !m_match(widget))
+            return false;
+        dispatch(widget);
+        return false;
+    }
+
+private:
+    void dispatch(QWidget *widget)
+    {
+        m_triggered = true;
+        m_timeout.stop();
+        qApp->removeEventFilter(this);
+        const QPointer<QWidget> guard(widget);
+        Action action = std::move(m_action);
+        QMetaObject::invokeMethod(
+            qApp,
+            [guard, action = std::move(action)]() mutable {
+                if (guard)
+                    action(guard.data());
+            },
+            Qt::QueuedConnection);
+        deleteLater();
+    }
+
+    Match m_match;
+    Action m_action;
+    std::chrono::milliseconds m_limit;
+    QTimer m_timeout;
+    bool m_triggered = false;
+};
+} // namespace detail
+
+// Runs `does` on the next top-level widget matching `match` once it is shown (or on the next
+// event-loop turn if already visible), with a scaled timeout from TestLimits.h.
+template <std::predicate<QWidget *> Match, typename Does>
+void onDialogShown(Match match, Does does, std::chrono::milliseconds asked = {})
+{
+    new detail::DialogWatcher(std::move(match), std::move(does), asked);
+}
+
+template <typename Does>
+void onDialogShown(const QString &name, Does does, std::chrono::milliseconds asked = {})
+{
+    onDialogShown([name](QWidget *widget) { return widget->objectName() == name; }, std::move(does),
+                  asked);
+}
+#endif
 
 } // namespace highraven::testing
 

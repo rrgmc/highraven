@@ -192,7 +192,7 @@ private slots:
         for (PanelWidget *other : {second.get(), third.get()}) {
             other->resize(1400, 400);
             other->show();
-            QVERIFY(QTest::qWaitForWindowExposed(other));
+            QVERIFY(waitForWindowExposed(other));
         }
         QCOMPARE(labels(), (QStringList{"PR blocked", "Idle"})); // the default is Full
         sessions()->setSettings({{"layout", calm}, {"group", QJsonArray()}});

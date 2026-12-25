@@ -1,5 +1,6 @@
 // Names that look like HTML, in the widgets that would take them for it.
 #include "support/ShownText.h"
+#include "support/Wait.h"
 #include "ui/dashboard/Dashboard.h"
 #include "ui/dashboard/DashboardStore.h"
 #include "ui/dashboard/DashboardTabBar.h"
@@ -12,8 +13,6 @@
 #include <QMessageBox>
 #include <QPushButton>
 #include <QTemporaryDir>
-#include <QTest>
-#include <QTimer>
 #include <QToolTip>
 
 using namespace highraven;
@@ -90,8 +89,8 @@ void PlainNamesTest::questionToDelete()
     store.add(dashboard);
     DashboardsDialog dialog(store, nullptr, [](const QString &) { return true; });
     bool isAsked = false;
-    QTimer::singleShot(0, &dialog, [&] {
-        auto *box = dialog.findChild<QMessageBox *>(QStringLiteral("confirmDelete"));
+    onDialogShown(QStringLiteral("confirmDelete"), [&](QWidget *widget) {
+        auto *box = qobject_cast<QMessageBox *>(widget);
         QVERIFY(box);
         isAsked = box->text().contains(kName) && box->textFormat() == Qt::PlainText;
         box->reject();

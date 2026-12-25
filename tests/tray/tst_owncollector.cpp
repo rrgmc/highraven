@@ -434,7 +434,7 @@ void OwnCollectorTest::restarts()
     QVERIFY(collector.setRole(CollectorRole::Off, &error));
     QTRY_VERIFY_WITH_TIMEOUT(
         collector.starter().state() == State::Off && !collector.starter().isStopping(), kLimitMs);
-    QTest::qWait(300); // to see that it does not start
+    QVERIFY(testing::staysFalse([&] { return collector.starter().state() != State::Off; }, 300ms));
     QCOMPARE(collector.starter().state(), State::Off);
     QVERIFY(!isProgramRunning(paths, App::Collector));
 }
