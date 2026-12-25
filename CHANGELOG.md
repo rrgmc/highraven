@@ -4,6 +4,12 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.5.1] - 2026-12-25
+
+### Fixed
+
+- Importing a dashboard that an older version exported gives each of its session lists the right look. Before, only the first list was sure to follow your default session layout.
+
 ## [1.5.0] - 2026-12-25
 
 ### Added
