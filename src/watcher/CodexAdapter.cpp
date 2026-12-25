@@ -48,9 +48,9 @@ constexpr HookName kHooks[] = {
 // How the answer to a question of kCodexAsks begins, which comes as a prompt.
 constexpr QLatin1StringView kAnswer = "<send_user_message_question_reply>"_L1;
 
-// One of our skills at the start of a prompt: "$highraven-summary", or as a link to its file, a form
-// that the desktop app knows. "/highraven-summary" too: `codex exec` sends that as any other text,
-// and the model then looks for the skill itself.
+// One of our skills at the start of a prompt: "$highraven-summary", or as a link to its file, a
+// form that the desktop app knows. "/highraven-summary" too: `codex exec` sends that as any other
+// text, and the model then looks for the skill itself.
 OurSkill codexSkillIn(const QString &prompt)
 {
     static const QRegularExpression typed(
