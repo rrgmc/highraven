@@ -3,6 +3,7 @@
 #pragma once
 
 #include <QByteArray>
+#include <QColor>
 #include <QMargins>
 #include <QPoint>
 #include <QRect>
@@ -83,6 +84,11 @@ void whenAppHides(QObject *context, std::function<void(bool isHidden)> changed);
 // macOS: calls `show` when the app is opened again while it runs, from the Finder or the Dock. No
 // second process starts there that could ask for the window. Once, before the event loop starts.
 void whenReopened(std::function<void()> show);
+
+// Paints the title bar of a window that is shown in `color`, with its title in `text`, or gives it
+// back to the system without a color. Windows 11 and macOS; elsewhere nothing. The system forgets
+// it with the window, so call it again after a Show event and after QEvent::WinIdChange.
+void setTitleBarColor(QWidget *window, const QColor &color, const QColor &text);
 
 // Whether windows follow the macOS conventions: one toolbar with the title bar, and one menu bar
 // for the app.

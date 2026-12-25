@@ -4,7 +4,6 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
@@ -146,28 +145,43 @@ class LayoutsScreenTest {
     }
 
     @Test
-    fun aBuiltInOneOffersACopy() {
+    fun aBuiltInOneIsChangedAndReset() {
+        val came = checkNotNull(layouts["compact"])
         show()
         open("Compact")
-        compose.onNodeWithText("This layout is built in. To change it, duplicate it.").assertIsDisplayed()
-        compose.onAllNodesWithText("Agent state").assertCountEquals(0)
-        compose.onAllNodes(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Switch)).assertCountEquals(0)
+        compose.onNodeWithText("This layout is built in, so it keeps its name.", substring = true).performScrollTo().assertIsDisplayed()
+        compose.onAllNodesWithText("Name").assertCountEquals(0)
         assertTrue(sample(atWork), "3 of 6" in sample(atWork))
+        compose.onNodeWithContentDescription("More for Compact").performClick()
+        for (missing in listOf("Rename…", "Delete…", "Reset…")) compose.onAllNodesWithText(missing).assertCountEquals(0)
         compose.onNodeWithText("Duplicate").performClick()
         val copy = layouts.own.last()
-        assertEquals("Compact 2" to layouts["compact"]?.look, copy.name to copy.look)
-        row("Agent state").assert(hasText("Colored circle"))
+        assertEquals("Compact 2" to came.look, copy.name to copy.look)
         back()
-        compose.onNodeWithContentDescription("More for Compact").performScrollTo().performClick()
-        compose.onAllNodesWithText("Delete…").assertCountEquals(0)
+
+        open("Compact")
+        row("Show the summary").performClick()
+        assertEquals(came.look.copy(summary = true), layouts["compact"]?.look)
+        assertEquals("the copy stays", came.look, layouts.own.last().look)
+        back()
+        row("Compact").assert(hasText("Changed"))
+        more("Compact", "Reset…")
+        inDialog("Cancel").performClick()
+        assertTrue(layouts.isChanged("compact"))
+        more("Compact", "Reset…")
+        inDialog("Reset").performClick()
+        assertEquals(came, layouts["compact"])
+        compose.onAllNodesWithText("Changed").assertCountEquals(0)
     }
 
     /** With the words of docs/milestones.md, M24, and nothing that it does not offer. */
     @Test
     fun everyChoiceCounts() {
+        // With the first one of each menu.
+        val full = SessionLook(project = SessionLook.Field.Always, account = SessionLook.Field.Always, machine = SessionLook.Field.Always)
+        layouts = layouts.withLook("mine", full)
         show()
         open("Mine")
-        val full = SessionLook()
         fun check(row: String, choice: String, expected: SessionLook) {
             choose(row, choice)
             assertEquals("$row: $choice", expected, mine)
@@ -241,6 +255,7 @@ class LayoutsScreenTest {
 
     @Test
     fun thePreviewFollowsEachChoiceAndStaysInSight() {
+        layouts = layouts.withLook("mine", SessionLook(account = SessionLook.Field.Always))
         show(PillLooks().with(ChosenLook("agent", "claude", PillLook(shows = PillLook.Shows.Text, text = "Cl"))))
         open("Mine")
         compose.onNodeWithText("Preview, with invented sessions").assertIsDisplayed()

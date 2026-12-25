@@ -40,6 +40,7 @@ private slots:
         settings.groupColors.give(GroupLevel::Machine, "laptop");
         settings.linkTemplates.set("0a1b", "switcher://open/work/{link}");
         settings.pages = {.loaded = 3, .unloadAfter = std::chrono::minutes(20)};
+        settings.windowColor = QColor("#2c3b57");
         settings.dock.left.isOn = true;
         settings.dock.right.filter.machine.include = {"laptop"};
         QString error;

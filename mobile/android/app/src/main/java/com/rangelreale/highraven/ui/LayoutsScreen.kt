@@ -45,10 +45,18 @@ import com.rangelreale.highraven.meaning.Views
 import com.rangelreale.highraven.meaning.countUsing
 import com.rangelreale.highraven.store.ViewList
 
-private enum class LayoutAction(@param:StringRes val label: Int, val isForBuiltIn: Boolean = false) {
-    Duplicate(R.string.view_duplicate, isForBuiltIn = true),
+private enum class LayoutAction(@param:StringRes val label: Int) {
+    Duplicate(R.string.view_duplicate),
     Rename(R.string.view_rename),
+    Reset(R.string.layout_reset),
     Delete(R.string.view_delete),
+}
+
+/** A built-in one keeps its name and stays. Once it was changed, it can look again as it came. */
+private fun SessionLayouts.actionsFor(layout: SessionLayout): List<LayoutAction> = when {
+    !layout.isBuiltIn -> listOf(LayoutAction.Duplicate, LayoutAction.Rename, LayoutAction.Delete)
+    isChanged(layout.id) -> listOf(LayoutAction.Duplicate, LayoutAction.Reset)
+    else -> listOf(LayoutAction.Duplicate)
 }
 
 /** The session layouts of this device, and over them the page of one. Each change counts at once. */
@@ -63,6 +71,7 @@ internal fun LayoutsScreen(
     var opened by rememberSaveable { mutableStateOf<String?>(null) }
     var renaming by rememberSaveable { mutableStateOf<String?>(null) }
     var deleting by rememberSaveable { mutableStateOf<String?>(null) }
+    var resetting by rememberSaveable { mutableStateOf<String?>(null) }
     var isAdding by rememberSaveable { mutableStateOf(false) }
     val behind = rememberSaveableStateHolder()
 
@@ -73,6 +82,7 @@ internal fun LayoutsScreen(
             opened = id
         }
         LayoutAction.Rename -> renaming = layout.id
+        LayoutAction.Reset -> resetting = layout.id
         LayoutAction.Delete -> deleting = layout.id
     }
 
@@ -83,7 +93,7 @@ internal fun LayoutsScreen(
             shown.name,
             onBack = { opened = null },
             messages,
-            actions = { if (!shown.isBuiltIn) LayoutMenu(shown) { act(shown, it) } },
+            actions = { LayoutMenu(shown, layouts.actionsFor(shown)) { act(shown, it) } },
             subject = useOf(shown, layouts, views),
         ) { modifier ->
             LayoutChoices(
@@ -91,7 +101,6 @@ internal fun LayoutsScreen(
                 modifier,
                 onLook = { how -> onChange { all -> all[shown.id]?.let { all.withLook(it.id, how(it.look)) } ?: all } },
                 onRename = { renaming = shown.id },
-                onDuplicate = { act(shown, LayoutAction.Duplicate) },
             )
         }
     } else {
@@ -114,6 +123,12 @@ internal fun LayoutsScreen(
             onChange { it.renamed(layout.id, name) }
         }
     }
+    resetting?.let { layouts[it] }?.let { layout ->
+        ResetDialog(layout, useOf(layout, layouts, views), onDismiss = { resetting = null }) {
+            resetting = null
+            onChange { it.reset(layout.id) }
+        }
+    }
     deleting?.let { layouts[it] }?.let { layout ->
         DeleteDialog(layout, layouts, views, onDismiss = { deleting = null }) {
             deleting = null
@@ -122,6 +137,15 @@ internal fun LayoutsScreen(
         }
     }
 }
+
+@Composable
+private fun ResetDialog(layout: SessionLayout, use: String, onDismiss: () -> Unit, onReset: () -> Unit) = AlertDialog(
+    onDismissRequest = onDismiss,
+    confirmButton = { TextButton(onReset) { Text(stringResource(R.string.layout_reset_yes)) } },
+    dismissButton = { TextButton(onDismiss) { Text(stringResource(R.string.cancel)) } },
+    title = { Text(stringResource(R.string.layout_reset_title, layout.name)) },
+    text = { Text(stringResource(R.string.layout_reset_text) + " " + use) },
+)
 
 @Composable
 private fun DeleteDialog(layout: SessionLayout, layouts: SessionLayouts, views: Views, onDismiss: () -> Unit, onDelete: () -> Unit) {
@@ -174,7 +198,7 @@ private fun LayoutList(
                 Text(stringResource(title), Modifier.semantics { heading() }, style = MaterialTheme.typography.titleSmall)
                 if (group.isEmpty()) SmallText(stringResource(R.string.layouts_none), Modifier.padding(vertical = 8.dp), maxLines = Int.MAX_VALUE)
                 for (layout in group) {
-                    LayoutRow(layout, layout.id == layouts.standard.id, useOf(layout, layouts, views), { onOpen(layout) }) { onAct(layout, it) }
+                    LayoutRow(layout, layouts, useOf(layout, layouts, views), { onOpen(layout) }) { onAct(layout, it) }
                 }
                 if (title == R.string.layouts_own) Button(onAdd, Modifier.padding(top = 8.dp)) { Text(stringResource(R.string.layout_add)) }
             }
@@ -183,7 +207,7 @@ private fun LayoutList(
 }
 
 @Composable
-private fun LayoutRow(layout: SessionLayout, isDefault: Boolean, use: String, onOpen: () -> Unit, onAct: (LayoutAction) -> Unit) =
+private fun LayoutRow(layout: SessionLayout, layouts: SessionLayouts, use: String, onOpen: () -> Unit, onAct: (LayoutAction) -> Unit) =
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Column(
             Modifier
@@ -195,12 +219,13 @@ private fun LayoutRow(layout: SessionLayout, isDefault: Boolean, use: String, on
         ) {
             BadgeLine {
                 Text(layout.name, style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                if (isDefault) Badge(stringResource(R.string.layout_is_default), Tone.Neutral)
+                if (layout.id == layouts.standard.id) Badge(stringResource(R.string.layout_is_default), Tone.Neutral)
+                if (layouts.isChanged(layout.id)) Badge(stringResource(R.string.layout_is_changed), Tone.Neutral)
             }
             PURPOSES[layout.id]?.let { SmallText(stringResource(it), maxLines = 3) }
             SmallText(use, maxLines = 2)
         }
-        LayoutMenu(layout, onAct)
+        LayoutMenu(layout, layouts.actionsFor(layout), onAct)
     }
 
 /** Of the built-in ones, as docs/mobile.md has them. */
@@ -212,11 +237,11 @@ private val PURPOSES = mapOf(
 )
 
 @Composable
-private fun LayoutMenu(layout: SessionLayout, onAct: (LayoutAction) -> Unit) = Box {
+private fun LayoutMenu(layout: SessionLayout, actions: List<LayoutAction>, onAct: (LayoutAction) -> Unit) = Box {
     var isOpen by remember { mutableStateOf(false) }
     IconButton({ isOpen = true }) { Icon(painterResource(R.drawable.ic_more), stringResource(R.string.layout_more, layout.name)) }
     DropdownMenu(isOpen, { isOpen = false }) {
-        for (action in LayoutAction.entries.filter { it.isForBuiltIn || !layout.isBuiltIn }) {
+        for (action in actions) {
             DropdownMenuItem(
                 { Text(stringResource(action.label)) },
                 onClick = {

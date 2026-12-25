@@ -4,6 +4,7 @@
 
 #include <QAbstractButton>
 #include <QLabel>
+#include <QMainWindow>
 #include <QMouseEvent>
 #include <QScreen>
 #include <QVBoxLayout>
@@ -37,7 +38,13 @@ PanelPopup::PanelPopup(const PanelType &type, QWidget *button)
 void PanelPopup::openWith(QSize size)
 {
     resize(size.boundedTo(m_button->screen()->availableGeometry().size()));
-    placeUnder(m_button);
+    if (m_button->isVisible()) {
+        placeUnder(m_button);
+    } else {
+        const auto *window = qobject_cast<const QMainWindow *>(m_button->window());
+        placeAtTopOf(window && window->centralWidget() ? window->centralWidget()
+                                                       : m_button->window());
+    }
     show();
     m_panel->setFocus(Qt::PopupFocusReason);
 }
@@ -64,7 +71,7 @@ void PanelPopup::hideEvent(QHideEvent *event)
 void PanelPopup::mousePressEvent(QMouseEvent *event)
 {
     const QPoint at = m_button->mapFromGlobal(event->globalPosition().toPoint());
-    setAttribute(Qt::WA_NoMouseReplay, m_button->rect().contains(at));
+    setAttribute(Qt::WA_NoMouseReplay, m_button->isVisible() && m_button->rect().contains(at));
     PopupFrame::mousePressEvent(event);
 }
 

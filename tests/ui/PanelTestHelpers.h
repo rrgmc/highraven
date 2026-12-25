@@ -80,6 +80,17 @@ void inDialog(const QString &name, Does does)
     onDialogShown(name, std::move(does));
 }
 
+// With every pill and number, also those that a new layout leaves out.
+inline SessionLook everyPart()
+{
+    using Field = SessionLook::Field;
+    return {.project = Field::Always,
+            .account = Field::Always,
+            .agent = Field::Always,
+            .machine = Field::Always,
+            .workingTime = true};
+}
+
 // Every list that has chosen no layout looks like this.
 inline void useLook(CollectorData &data, const SessionLook &look)
 {

@@ -312,9 +312,9 @@ RowPart *RowLine::pill(const PillFace &face, int maxWidth)
     return place(pillPart(face), width, pillHeight());
 }
 
-RowPart *RowLine::pillInColumn(const PillFace &face, int width)
+RowPart *RowLine::pillInColumn(const PillFace &face, int width, bool fromRight)
 {
-    RowPart *part = place(pillPart(face), width, pillHeight(), true);
+    RowPart *part = place(pillPart(face), width, pillHeight(), fromRight);
     if (part)
         part->rect.setWidth(std::min(width, pillWidth(face.text)));
     return part;

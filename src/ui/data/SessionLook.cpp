@@ -37,6 +37,12 @@ constexpr auto valuesOf(SessionLook::Field)
                       Named{Icon, "icon"_L1}, Named{Hidden, "hidden"_L1}};
 }
 
+constexpr auto valuesOf(SessionLook::Pills)
+{
+    using enum SessionLook::Pills;
+    return std::array{Named{Right, "right"_L1}, Named{Left, "left"_L1}};
+}
+
 constexpr auto valuesOf(SessionLook::Progress)
 {
     using enum SessionLook::Progress;
@@ -130,6 +136,7 @@ void forEachChoice(Look &look, Visit visit)
     visit("account"_L1, look.account);
     visit("agent"_L1, look.agent);
     visit("machine"_L1, look.machine);
+    visit("pills"_L1, look.pills);
     visit("progress"_L1, look.progress);
     visit("summary"_L1, look.summary);
     visit("repositories"_L1, look.repositories);
@@ -153,7 +160,8 @@ constexpr QLatin1StringView kBothTimes{"times"};
 SessionLook SessionLook::fromJson(const QJsonObject &json)
 {
     SessionLook look;
-    look.workingTime = look.lastActivity = json.value(kBothTimes).toBool(true);
+    if (const QJsonValue both = json.value(kBothTimes); both.isBool())
+        look.workingTime = look.lastActivity = both.toBool();
     forEachChoice(look,
                   [&json](QLatin1StringView key, auto &choice) { read(json.value(key), choice); });
     return look;
@@ -202,7 +210,8 @@ SessionLook lookOfSwitches(const QJsonObject &listSettings, const SessionLook &i
         look.pulls = SessionLook::Pulls::Hidden;
     if (!isOn("context"_L1, true))
         look.context = SessionLook::Context::Hidden;
-    look.workingTime = look.lastActivity = isOn("times"_L1, true);
+    if (const QJsonValue both = listSettings.value("times"_L1); both.isBool())
+        look.workingTime = look.lastActivity = both.toBool();
     look.highlightsLatest = isOn("highlight_latest"_L1, look.highlightsLatest);
     look.stripes = isOn("stripes"_L1, false); // a new layout has them
     return look;

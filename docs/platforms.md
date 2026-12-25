@@ -516,6 +516,16 @@ Seen on macOS 27.3 with Qt 6.10.3, for [Stay on Top](design.md#the-toolbar).
 - **Full screen has the usual level,** and AppKit leaves it on the window afterwards. Qt's change of the window's state comes before the end of full screen, so `NSWindowDidExitFullScreenNotification` is what to wait for.
 - **A modal dialog** goes to the level of its window, or it would open under it.
 
+### macOS: a window with a color
+
+Seen on macOS 27.3 with Qt 6.10.3, for the [window color](design.md#window-color).
+
+- **With the toolbar in one area with the title bar,** Qt makes the title bar see-through (`titlebarAppearsTransparent`) and does not paint behind the content. The `backgroundColor` of the `NSWindow` then shows in the title bar and wherever no widget paints.
+- **Taking a color away** means giving back both values that the window had. `NSColor.windowBackgroundColor` is not what it had: the window turned white, with a line under the title bar.
+- **The title** follows the `appearance` of the title bar's view. One set on the window would reach the controls that Qt draws.
+- **Qt's macOS style** draws the text of a tool button with a shadow, and that of a tab in document mode in gray when the system is dark, whatever the palette says. `AppStyle` draws both itself on a color.
+- **A press through accessibility** toggles a button that can be checked, and Qt sends `toggled` without `clicked`. So follow `toggled`, or a choice made with VoiceOver is lost.
+
 ## Qt
 
 - Qt's tray icon on Windows needs a window and a message loop, not a console.

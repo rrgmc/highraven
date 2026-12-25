@@ -15,6 +15,7 @@ highraven_add_library(highraven_dialogs
     DurationField.cpp DurationField.h
     ForgeTokenDialog.cpp ForgeTokenDialog.h
     ForgeTokensDialog.cpp ForgeTokensDialog.h
+    FrameColor.cpp FrameColor.h
     MachinesDialog.cpp MachinesDialog.h
     PagedDialog.cpp PagedDialog.h
     PaintedIconEngine.h

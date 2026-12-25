@@ -91,7 +91,8 @@ extension WindowTests {
                 }
             }
             let docs = try session("codex:docs")
-            let alike = ListLook(listLook { ($0.project, $0.agent) = (.whenDifferent, .hidden) }.look)
+            let alike = ListLook(
+                listLook { ($0.project, $0.agent, $0.machine) = (.whenDifferent, .hidden, .always) }.look)
             let text = try await said(docs, alike)
             #expect(!text.contains("Project:") && !text.contains("Agent:"), "\(text)")
             #expect(text.contains("Machine: desk"))

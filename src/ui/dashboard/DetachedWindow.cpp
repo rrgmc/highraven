@@ -85,7 +85,7 @@ void DetachedWindow::addStayOnTop(QAction *action)
 {
     m_file->insertAction(m_putBack, action);
     if (m_toolBar)
-        m_toolBar->addCommand(action);
+        m_toolBar->addSwitch(action);
 }
 
 DashboardPage *DetachedWindow::takePage()

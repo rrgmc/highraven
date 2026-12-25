@@ -9,9 +9,9 @@
         "shown": {
           "state": "label",
           "status": "label",
-          "project": "always",
-          "account": "always",
-          "machine": "always",
+          "project": "when_different",
+          "account": "when_different",
+          "machine": "when_different",
           "progress": "bar",
           "summary": true,
           "most_repositories": 3,
@@ -23,9 +23,9 @@
         "written": {
           "state": "label",
           "status": "label",
-          "project": "always",
-          "account": "always",
-          "machine": "always",
+          "project": "when_different",
+          "account": "when_different",
+          "machine": "when_different",
           "progress": "bar",
           "summary": true,
           "most_repositories": 3,
@@ -167,7 +167,7 @@
       "why": "It shows as in Full, and is written back.",
       "input": {"choices": {"state": "picture", "project": "short", "pulls": "mine", "spacing": "none"}},
       "expected": {
-        "shown": {"state": "label", "project": "always", "pulls": "all", "spacing": "tight"},
+        "shown": {"state": "label", "project": "when_different", "pulls": "all", "spacing": "tight"},
         "written": {"state": "picture", "project": "short", "pulls": "mine", "spacing": "none"}
       }
     },

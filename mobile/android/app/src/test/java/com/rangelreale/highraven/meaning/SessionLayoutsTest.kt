@@ -14,15 +14,39 @@ class SessionLayoutsTest {
     private val SessionLayouts.names get() = own.map { it.name }
 
     @Test
-    fun theBuiltInOnesCannotBeChanged() {
+    fun theBuiltInOnesKeepTheirNamesAndStay() {
         val layouts = SessionLayouts()
         assertEquals(listOf("full", "compact", "calm", "pull_requests"), layouts.all.map { it.id })
         assertEquals(4, layouts.all.map { it.look }.toSet().size)
         for (id in layouts.all.map { it.id }) {
-            assertEquals(layouts, layouts.renamed(id, "Mine").withLook(id, SessionLook(stripes = true)).without(id))
+            assertEquals(layouts, layouts.renamed(id, "Mine").without(id).reset(id))
         }
         assertEquals(SessionLook(), layouts.standard.look)
         assertEquals(emptyList<Any>(), layouts.toJson().objects("layouts"))
+    }
+
+    @Test
+    fun aBuiltInOneIsChangedAndReset() {
+        val came = SessionLayouts()
+        val changed = came.withLook("calm", noSummary)
+        assertEquals(listOf("full", "compact", "calm", "pull_requests"), changed.all.map { it.id })
+        assertEquals("Calm" to noSummary, changed.used("calm").run { name to look })
+        assertEquals(listOf("calm"), changed.all.map { it.id }.filter(changed::isChanged))
+        assertTrue(changed.used("calm").isBuiltIn && changed.own.isEmpty())
+        // It alone is written, as the others follow the version.
+        assertEquals(listOf("calm"), changed.toJson().objects("layouts").map { it.text("id") })
+        val read = SessionLayouts.fromJson(changed.toJson())
+        assertEquals(changed.all.map { Triple(it.id, it.name, it.look) }, read.all.map { Triple(it.id, it.name, it.look) })
+        assertEquals(changed.toJson(), read.toJson())
+        // As it came, by itself or by hand.
+        assertEquals(came, changed.reset("calm"))
+        assertEquals(came, changed.withLook("calm", checkNotNull(came["calm"]).look))
+        // A copy has the change, and stays.
+        val copied = changed.duplicated("calm", "b").reset("calm")
+        assertEquals("Calm 2" to noSummary, copied.own.single().run { name to look })
+        assertFalse(copied.isChanged("b"))
+        // Full is still what a view gets whose layout is gone.
+        assertEquals(noSummary, came.withLook("full", noSummary).used("gone").look)
     }
 
     @Test

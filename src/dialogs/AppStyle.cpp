@@ -3,10 +3,12 @@
 #include "dialogs/AppStyle.h"
 
 #include "dialogs/ColorDot.h"
+#include "dialogs/FrameColor.h"
 #include "dialogs/TabWheel.h"
 #include "platform/gui/Desktop.h"
 
 #include <QAbstractButton>
+#include <QCommonStyle>
 #include <QCursor>
 #include <QEvent>
 #include <QFormLayout>
@@ -15,7 +17,6 @@
 #include <QMainWindow>
 #include <QPainter>
 #include <QPainterPath>
-#include <QPixmap>
 #include <QPushButton>
 #include <QStyleOption>
 #include <QTabBar>
@@ -79,17 +80,6 @@ QColor fillOn(const QPalette &palette, bool onSelectedTab, int alpha)
     return color;
 }
 
-// The icon's shape in one color.
-QIcon tinted(const QIcon &icon, const QSize &size, qreal dpr, const QColor &color)
-{
-    QPixmap pixmap = icon.pixmap(size, dpr);
-    QPainter painter(&pixmap);
-    painter.setCompositionMode(QPainter::CompositionMode_SourceIn);
-    painter.fillRect(QRect(QPoint(), pixmap.size()), color);
-    painter.end();
-    return QIcon(pixmap);
-}
-
 void fillRounded(QPainter *painter, const QRectF &rect, const QColor &color, qreal corner = radius)
 {
     painter->save();
@@ -126,6 +116,8 @@ bool isFormTabs(const QWidget *widget)
 // leaves nothing to see of them (Qt 6.10).
 QPalette aroundTabs(const QStyleOption &option, const QWidget *bar)
 {
+    if (framecolor::isFramed(bar))
+        return bar->palette();
     return bar && bar->parentWidget() ? bar->parentWidget()->palette() : option.palette;
 }
 
@@ -253,7 +245,9 @@ void AppStyle::drawComplexControl(ComplexControl control, const QStyleOptionComp
                                   QPainter *painter, const QWidget *widget) const
 {
     const auto *button = qstyleoption_cast<const QStyleOptionToolButton *>(option);
-    if (control != CC_ToolButton || !button || !isFlatToolButton(option, widget)) {
+    // On a window color the system's fill of a button that is on would hardly show.
+    if (control != CC_ToolButton || !button ||
+        !(isFlatToolButton(option, widget) || framecolor::isFramed(widget))) {
         QProxyStyle::drawComplexControl(control, option, painter, widget);
         return;
     }
@@ -312,6 +306,12 @@ void AppStyle::drawControl(ControlElement element, const QStyleOption *option, Q
         // accent fill, except in document mode.
         QStyleOptionTab label = *tab;
         label.documentMode = true;
+        QSize size = tab->iconSize;
+        if (!size.isValid()) {
+            const int extent = pixelMetric(PM_TabBarIconSize, tab, widget);
+            size = QSize(extent, extent);
+        }
+        const qreal dpr = painter->device()->devicePixelRatioF();
         // The current tab's text and icon in the highlighted text color, for
         // its fill. The app's tab icons are single-color line drawings,
         // except the color dots of dashboards.
@@ -322,20 +322,41 @@ void AppStyle::drawControl(ControlElement element, const QStyleOption *option, Q
                     label.palette.setColor(group, role, text);
             }
             if (!tab->icon.isNull()) {
-                QSize size = tab->iconSize;
-                if (!size.isValid()) {
-                    const int extent = pixelMetric(PM_TabBarIconSize, tab, widget);
-                    size = QSize(extent, extent);
-                }
-                const qreal dpr = painter->device()->devicePixelRatioF();
                 // A dashboard's color dot keeps its color, with a ring
                 // in the text color that sets it off from the fill.
                 label.icon = icons::isColorDot(tab->icon)
                                  ? QIcon(tab->icon.pixmap(size, dpr, QIcon::Selected, QIcon::Off))
-                                 : tinted(tab->icon, size, dpr, text);
+                                 : framecolor::tinted(tab->icon, size, dpr, text);
             }
+        } else if (framecolor::isFramed(widget)) {
+            label.icon = framecolor::readableIcon(tab->icon, size, dpr, aroundTabs(*tab, widget));
+        }
+        // In the dark the macOS style gives every tab in document mode a gray of its own, and
+        // otherwise only the current one of an active window white (Qt 6.10).
+        if (framecolor::isFramed(widget)) {
+            label.documentMode = false;
+            label.state &= ~State_Active;
         }
         QProxyStyle::drawControl(element, &label, painter, widget);
+        return;
+    }
+    if (element == CE_ToolBar && framecolor::isFramed(widget)) {
+        painter->fillRect(option->rect, option->palette.color(QPalette::Window));
+        return;
+    }
+    const auto *button = qstyleoption_cast<const QStyleOptionToolButton *>(option);
+    if (element == CE_ToolButtonLabel && button && !button->icon.isNull() &&
+        framecolor::isFramed(widget)) {
+        QStyleOptionToolButton label = *button;
+        label.icon =
+            framecolor::readableIcon(button->icon, button->iconSize,
+                                     painter->device()->devicePixelRatioF(), button->palette);
+        // The macOS style sets the text off with a shadow for the system's light or dark mode.
+        static const QCommonStyle plain;
+        if (desktop::macLook())
+            plain.drawControl(element, &label, painter, widget);
+        else
+            QProxyStyle::drawControl(element, &label, painter, widget);
         return;
     }
     // In a dialog macOS gives a toolbar the gray gradient of a window's.
@@ -348,6 +369,35 @@ void AppStyle::drawPrimitive(PrimitiveElement element, const QStyleOption *optio
                              QPainter *painter, const QWidget *widget) const
 {
     switch (element) {
+    case PE_PanelLineEdit:
+        // The search on a window color, in its shade.
+        if (!framecolor::isFramed(widget))
+            break;
+        fillRounded(painter, option->rect, option->palette.color(QPalette::Base));
+        if ((option->state & State_HasFocus) && !desktop::macLook()) { // macOS draws a ring itself
+            painter->save();
+            painter->setRenderHint(QPainter::Antialiasing);
+            painter->setPen(QPen(option->palette.color(QPalette::Active, QPalette::WindowText), 1));
+            painter->drawRoundedRect(QRectF(option->rect).adjusted(0.5, 0.5, -0.5, -0.5), radius,
+                                     radius);
+            painter->restore();
+        }
+        return;
+    case PE_IndicatorToolBarSeparator:
+        // The styles draw it in the system's colors.
+        if (!framecolor::isFramed(widget))
+            break;
+        painter->save();
+        painter->setPen(fill(option->palette, strongAlpha * 2));
+        if (option->state & State_Horizontal) {
+            const int x = option->rect.center().x();
+            painter->drawLine(x, option->rect.top() + 4, x, option->rect.bottom() - 4);
+        } else {
+            const int y = option->rect.center().y();
+            painter->drawLine(option->rect.left() + 4, y, option->rect.right() - 4, y);
+        }
+        painter->restore();
+        return;
     case PE_IndicatorCheckBox:
     case PE_IndicatorRadioButton:
         // In the dark Windows gives a window behind another the window's own
