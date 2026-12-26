@@ -400,7 +400,7 @@ void SessionDelegate::arrangeHead(RowLine line, std::optional<RowLine> second,
             return;
         }
         const Tokens &tokens = *session.tokens;
-        const QString toolTip = SessionParts::tokensToolTip(session);
+        const QString toolTip = SessionParts::tokensToolTip(session, now);
         const QColor color = SessionParts::contextColor(tokens);
         if (RowPart *count =
                 into.column(texts::count(tokens.context), Look::SmallDim, columns.count)) {

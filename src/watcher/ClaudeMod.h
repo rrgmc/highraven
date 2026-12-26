@@ -16,6 +16,7 @@ namespace highraven
 
 // The event that it hands over, which no hook of Claude Code's has.
 inline const QString kModState = QStringLiteral("HighRavenState");
+inline const QString kModDetails = QStringLiteral("HighRavenDetails");
 
 struct ClaudeModFile {
     QString path;

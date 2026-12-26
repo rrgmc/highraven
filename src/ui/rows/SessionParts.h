@@ -172,8 +172,13 @@ public:
     // agent reports it, or did not say.
     static QString noTokens(const Session &session);
     static QString noWindow(const Session &session);
-    // The context's numbers in full, the totals and the model.
-    static QString tokensToolTip(const Session &session);
+    // The context's numbers in full, the totals, the model and the cache.
+    static QString tokensToolTip(const Session &session, Time now);
+    // "claude-opus-5-6, medium effort". Empty when the model is not known.
+    static QString model(const Tokens &tokens);
+    // Until when the cache is warm, or what the next prompt costs since it went cold. Empty when
+    // that is not known, while a turn uses it, and once the session has ended.
+    static QString cacheNote(const Session &session, Time now);
     static QString timesToolTip(const WorkTimes &times);
     static QString failingToolTip(const Session &session);
 

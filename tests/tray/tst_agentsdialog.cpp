@@ -10,7 +10,6 @@
 #include "watcher/ClaudeHooks.h"
 #include "watcher/Skill.h"
 
-#include <QCheckBox>
 #include <QDir>
 #include <QFile>
 #include <QLabel>
@@ -43,11 +42,12 @@ private slots:
     }
     void findsTheAccounts();
     void saysWhenThereIsNone();
-    void installsChangesAndRemoves();
+    void installsAndRemoves();
     void putsRightWhatHasMoved();
-    void theMod();
+    void addsWhatIsMissing();
+    void leavesOthersFilesAlone();
     void leavesABrokenFileAlone();
-    void showsWhatWentWrong();
+    void doesWithoutTheSkills();
     void takesAFolderFromElsewhere();
     void bothAgents();
     void codexsTasks();
@@ -73,6 +73,11 @@ private:
     {
         QFile file(folder + u"/settings.json"_s);
         return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
+    }
+
+    static QString manifestIn(const QString &folder)
+    {
+        return folder + u"/skills/highraven/.claude-plugin/plugin.json"_s;
     }
 
     // What the stand-in for Codex has as its setting, or nothing.
@@ -133,7 +138,7 @@ void AgentsDialogTest::saysWhenThereIsNone()
     QVERIFY(part<QPushButton>(dialog, "addFolder")->isEnabled());
 }
 
-void AgentsDialogTest::installsChangesAndRemoves()
+void AgentsDialogTest::installsAndRemoves()
 {
     const QString main = account(u".claude"_s);
     const QString work = account(u".claude-work"_s);
@@ -141,30 +146,23 @@ void AgentsDialogTest::installsChangesAndRemoves()
     AgentsDialog dialog(*m_paths, m_home);
     dialog.show();
     auto *list = part<QTreeWidget>(dialog, "folders");
-    auto *skill = part<QCheckBox>(dialog, "skill");
     auto *setUp = part<QPushButton>(dialog, "setUp");
     auto *remove = part<QPushButton>(dialog, "removeHooks");
     QCOMPARE(list->topLevelItemCount(), 2);
     QVERIFY(setUp->isEnabled() && !remove->isEnabled());
 
+    // One button for all of it: the hooks, the skills and the mod.
     list->setCurrentItem(list->topLevelItem(1));
-    QVERIFY(skill->isChecked());
     setUp->click();
     QVERIFY(!setUp->isEnabled()); // while it works
     QTRY_COMPARE(textOf(dialog, 1, 2), u"installed"_s);
     QCOMPARE(list->currentItem(), list->topLevelItem(1));
     QVERIFY(settings(work).contains("highraven-hook"));
     QVERIFY(QFile::exists(skillFile(work, kSummarySkill)));
+    QVERIFY(QFile::exists(manifestIn(work)));
     QVERIFY(!settings(main).contains("highraven"));
     QVERIFY(!setUp->isEnabled()); // nothing to change
     QCOMPARE(agentFolders(*m_paths), QList<AgentFolder>({{kClaude, work}}));
-
-    skill->setChecked(false);
-    QCOMPARE(setUp->text(), u"Update Hooks"_s);
-    setUp->click();
-    QTRY_VERIFY(list->isEnabled()); // while it works, the buttons are off too
-    QVERIFY(!QFile::exists(skillFile(work, kSummarySkill)));
-    QVERIFY(!setUp->isEnabled());
 
     list->setCurrentItem(list->topLevelItem(0));
     setUp->click();
@@ -174,6 +172,8 @@ void AgentsDialogTest::installsChangesAndRemoves()
     QVERIFY(!settings(main).contains("highraven"));
     QVERIFY(settings(main).contains(R"("model": "some-model")"));
     QVERIFY(!QFile::exists(skillFile(main, kSummarySkill)));
+    QVERIFY(!QFile::exists(manifestIn(main)));
+    QVERIFY(!remove->isEnabled());
     QCOMPARE(textOf(dialog, 1, 2), u"installed"_s);
 }
 
@@ -192,47 +192,66 @@ void AgentsDialogTest::putsRightWhatHasMoved()
     AgentsDialog dialog(*m_paths, m_home);
     dialog.show();
     QCOMPARE(textOf(dialog, 0, 2), u"out of date"_s);
-    QVERIFY(!part<QCheckBox>(dialog, "skill")->isChecked()); // it has none
     part<QPushButton>(dialog, "setUp")->click();
     QTRY_COMPARE(textOf(dialog, 0, 2), u"installed"_s);
     QVERIFY(!settings(main).contains("old place"));
     QVERIFY(!agentFoldersNeedALook(*m_paths, m_home));
 }
 
-// Only for who asks for it.
-void AgentsDialogTest::theMod()
+// A part that is missing, or of another copy, counts as out of date and comes with the next press.
+void AgentsDialogTest::addsWhatIsMissing()
 {
     const QString main = account(u".claude"_s);
-    const QString manifest = main + u"/skills/highraven/.claude-plugin/plugin.json"_s;
+    QVERIFY(setUpAgentFolder(*m_paths, {kClaude, main}).error.isEmpty());
+    QVERIFY(!agentFoldersNeedALook(*m_paths, m_home));
+    const auto isPutRight = [&] {
+        if (!agentFoldersNeedALook(*m_paths, m_home))
+            return false;
+        AgentsDialog dialog(*m_paths, m_home);
+        dialog.show();
+        if (textOf(dialog, 0, 2) != u"out of date"_s)
+            return false;
+        part<QPushButton>(dialog, "setUp")->click();
+        return highraven::testing::waitUntil(
+                   [&] { return textOf(dialog, 0, 2) == u"installed"_s; }) &&
+               QFile::exists(skillFile(main, kSummarySkill)) && QFile::exists(manifestIn(main));
+    };
+    QVERIFY(QFile::remove(manifestIn(main)));
+    QVERIFY(isPutRight());
+    write(manifestIn(main), "Written by highraven-collector install, some time ago");
+    QVERIFY(isPutRight());
+    for (const QString &name : ourSkills())
+        QVERIFY(QFile::remove(skillFile(main, name)));
+    QVERIFY(isPutRight());
+}
+
+// What someone else wrote stays, and does not count as out of date at every start.
+void AgentsDialogTest::leavesOthersFilesAlone()
+{
+    const QString main = account(u".claude"_s);
+    const QString skill = skillFile(main, kSummarySkill);
+    QVERIFY(QDir().mkpath(QFileInfo(skill).path()));
+    QVERIFY(QDir().mkpath(QFileInfo(manifestIn(main)).path()));
+    write(skill, "mine");
+    write(manifestIn(main), "{}");
     AgentsDialog dialog(*m_paths, m_home);
     dialog.show();
-    auto *mod = part<QCheckBox>(dialog, "mod");
-    auto *setUp = part<QPushButton>(dialog, "setUp");
-    QVERIFY(mod->isVisible() && !mod->isChecked());
-    setUp->click();
+    part<QPushButton>(dialog, "setUp")->click();
     QTRY_COMPARE(textOf(dialog, 0, 2), u"installed"_s);
-    QVERIFY(!QFile::exists(manifest));
-    QVERIFY(!setUp->isEnabled());
-
-    mod->setChecked(true);
-    QVERIFY(setUp->isEnabled());
-    setUp->click();
-    QTRY_VERIFY(QFile::exists(manifest));
-    QTRY_VERIFY(mod->isEnabled());
-    QVERIFY(mod->isChecked() && !setUp->isEnabled());
-
-    // One of another copy counts as out of date, and is put right with the hooks.
-    write(manifest, settings(main) + "Written by highraven-collector install");
-    AgentsDialog again(*m_paths, m_home);
-    again.show();
-    QCOMPARE(textOf(again, 0, 2), u"out of date"_s);
-    QVERIFY(part<QCheckBox>(again, "mod")->isChecked());
-    part<QPushButton>(again, "setUp")->click();
-    QTRY_COMPARE(textOf(again, 0, 2), u"installed"_s);
-
-    part<QPushButton>(again, "removeHooks")->click();
-    QTRY_COMPARE(textOf(again, 0, 2), u"not installed"_s);
-    QVERIFY(!QFile::exists(manifest));
+    const QString said = part<QLabel>(dialog, "result")->text();
+    QVERIFY2(said.contains("the mod is not"_L1) &&
+                 said.contains("commands for sessions are not"_L1),
+             qPrintable(said));
+    QVERIFY(settings(main).contains("highraven-hook"));
+    QVERIFY(!agentFoldersNeedALook(*m_paths, m_home));
+    part<QPushButton>(dialog, "removeHooks")->click();
+    QTRY_COMPARE(textOf(dialog, 0, 2), u"not installed"_s);
+    for (const auto &[path, text] :
+         {std::pair(skill, "mine"_ba), std::pair(manifestIn(main), "{}"_ba)}) {
+        QFile file(path);
+        QVERIFY(file.open(QIODevice::ReadOnly));
+        QCOMPARE(file.readAll(), text);
+    }
 }
 
 void AgentsDialogTest::leavesABrokenFileAlone()
@@ -249,18 +268,19 @@ void AgentsDialogTest::leavesABrokenFileAlone()
     QCOMPARE(settings(main), broken);
 }
 
-void AgentsDialogTest::showsWhatWentWrong()
+// The skills cannot have such a path, and the hooks can.
+void AgentsDialogTest::doesWithoutTheSkills()
 {
     const QString main = account(u".claude"_s);
-    const AppPaths paths(m_folder->filePath(u"Ann's data"_s)); // the skill cannot have it
+    const AppPaths paths(m_folder->filePath(u"Ann's data"_s));
     AgentsDialog dialog(paths, m_home);
     dialog.show();
     part<QPushButton>(dialog, "setUp")->click();
-    auto *result = part<QLabel>(dialog, "result");
-    QTRY_VERIFY(result->text().contains("quote"_L1));
-    QCOMPARE(settings(main), QByteArray());
-    QCOMPARE(textOf(dialog, 0, 2), u"not installed"_s);
-    QVERIFY(part<QPushButton>(dialog, "setUp")->isEnabled());
+    QTRY_COMPARE(textOf(dialog, 0, 2), u"installed"_s);
+    QVERIFY(part<QLabel>(dialog, "result")->text().contains("quote"_L1));
+    QVERIFY(settings(main).contains("highraven-hook"));
+    QVERIFY(!QFile::exists(skillFile(main, kSummarySkill)));
+    QVERIFY(!part<QPushButton>(dialog, "setUp")->isEnabled());
 }
 
 void AgentsDialogTest::takesAFolderFromElsewhere()
@@ -292,20 +312,14 @@ void AgentsDialogTest::bothAgents()
     AgentsDialog dialog(*m_paths, m_home);
     dialog.show();
     auto *list = part<QTreeWidget>(dialog, "folders");
-    auto *skill = part<QCheckBox>(dialog, "skill");
     auto *hint = part<QLabel>(dialog, "hint");
     QCOMPARE(list->topLevelItemCount(), 2);
     QCOMPARE(textOf(dialog, 0, 0), u"Claude Code"_s);
     QCOMPARE(textOf(dialog, 1, 0), u"Codex"_s);
-    QVERIFY(skill->isVisible() && skill->text().contains("/highraven-summary"_L1));
     // However long the folders' names are, what is said of them shows.
     QVERIFY(list->columnViewportPosition(2) + list->columnWidth(2) <= list->viewport()->width());
 
     list->setCurrentItem(list->topLevelItem(1));
-    QVERIFY(skill->isVisible() && skill->isChecked());
-    QVERIFY(
-        skill->text().contains("$highraven-summary, $highraven-progress and $highraven-open"_L1));
-    QVERIFY(!skill->toolTip().contains("every 10 minutes"_L1)); // it has no intervals
     part<QPushButton>(dialog, "setUp")->click();
     QTRY_COMPARE(textOf(dialog, 1, 2), u"installed"_s);
     QVERIFY(hint->isVisible() && hint->text().contains("/hooks"_L1)); // to trust them
@@ -328,49 +342,37 @@ void AgentsDialogTest::bothAgents()
     QCOMPARE(textOf(dialog, 2, 0), u"Codex"_s);
 }
 
-// It is offered for a new folder, and shown as it is for one that has the hooks.
+// Its own setting is turned on with the rest, and again when it was turned off since.
 void AgentsDialogTest::codexsTasks()
 {
     QVERIFY(QDir().mkpath(m_home + u"/.codex/sessions"_s));
     AgentsDialog dialog(*m_paths, m_home);
     dialog.show();
-    auto *tasks = part<QCheckBox>(dialog, "tasks");
     auto *hint = part<QLabel>(dialog, "hint");
     auto *setUp = part<QPushButton>(dialog, "setUp");
-    const auto isOffered = [hint] { return hint->text().contains("task list is off"_L1); };
-    QVERIFY(tasks->isVisible() && tasks->isEnabled() && tasks->isChecked());
-    QVERIFY(tasks->text().contains("Codex"_L1));
-    tasks->setChecked(false);
+    const auto isOff = [](const QLabel *label) {
+        return label->text().contains("task list is off"_L1);
+    };
     setUp->click();
     QTRY_COMPARE(textOf(dialog, 0, 2), u"installed"_s);
-    QTRY_VERIFY(isOffered());
-    QVERIFY(hint->text().contains("/hooks"_L1)); // which is still to be done as well
-    QCOMPARE(codexsSetting(), QByteArray());     // left out, it stays as it was
-    QVERIFY(tasks->isEnabled() && !tasks->isChecked() && !setUp->isEnabled());
+    QCOMPARE(codexsSetting(), QByteArray("true"));
+    QVERIFY(hint->text().contains("/hooks"_L1)); // which is still to be done
+    QVERIFY(!isOff(hint) && !setUp->isEnabled());
 
-    tasks->setChecked(true);
-    QVERIFY(setUp->isEnabled());
-    setUp->click();
-    QTRY_COMPARE(codexsSetting(), QByteArray("true"));
-    QTRY_VERIFY(tasks->isEnabled());
-    QVERIFY(tasks->isChecked() && !isOffered() && !setUp->isEnabled());
-
+    write(m_folder->filePath(u"codex/tasks"_s), "false");
     AgentsDialog again(*m_paths, m_home);
     again.show();
-    QTRY_VERIFY(part<QCheckBox>(again, "tasks")->isEnabled());
-    QVERIFY(part<QCheckBox>(again, "tasks")->isChecked());
+    auto *update = part<QPushButton>(again, "setUp");
+    QTRY_VERIFY(isOff(part<QLabel>(again, "hint")));
+    QVERIFY(update->isEnabled());
+    update->click();
+    QTRY_COMPARE(codexsSetting(), QByteArray("true"));
+    QTRY_VERIFY(part<QTreeWidget>(again, "folders")->isEnabled());
+    QTRY_VERIFY(!isOff(part<QLabel>(again, "hint")) && !update->isEnabled());
 
-    tasks->setChecked(false);
-    setUp->click();
-    QTRY_COMPARE(codexsSetting(), QByteArray("false"));
-    QTRY_VERIFY(isOffered());
     // Taking the hooks out is no reason to change how Codex works.
-    QFile file(m_folder->filePath(u"codex/tasks"_s));
-    QVERIFY(file.open(QIODevice::WriteOnly));
-    file.write("true");
-    file.close();
-    part<QPushButton>(dialog, "removeHooks")->click();
-    QTRY_COMPARE(textOf(dialog, 0, 2), u"not installed"_s);
+    part<QPushButton>(again, "removeHooks")->click();
+    QTRY_COMPARE(textOf(again, 0, 2), u"not installed"_s);
     QCOMPARE(codexsSetting(), QByteArray("true"));
 }
 
@@ -397,10 +399,6 @@ void AgentsDialogTest::antigravity()
     QCOMPARE(list->topLevelItemCount(), 1);
     QCOMPARE(textOf(dialog, 0, 0), u"Antigravity"_s);
     list->setCurrentItem(list->topLevelItem(0));
-    auto *skill = part<QCheckBox>(dialog, "skill");
-    QVERIFY(skill->isVisible() && skill->isChecked());
-    QVERIFY(!skill->toolTip().contains("every 10 minutes"_L1)); // it has no intervals
-    QVERIFY(!part<QCheckBox>(dialog, "tasks")->isVisible());    // it always keeps one
     part<QPushButton>(dialog, "setUp")->click();
     QTRY_COMPARE(textOf(dialog, 0, 2), u"installed"_s);
     QVERIFY(QFile::exists(skillFile(m_home + u"/.gemini/config"_s, kSummarySkill)));

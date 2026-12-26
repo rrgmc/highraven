@@ -30,6 +30,7 @@ constexpr auto kSameCompaction = 10min;
 // bring other names; and an end that never comes leaves its subagent for an hour.
 constexpr qsizetype kMaxAgentData = 16 * 1024; // of JSON
 constexpr qsizetype kMaxSubagents = 1000;
+constexpr qsizetype kMaxEarlyDetails = 100;
 
 // `before` with what the event says instead. It stays as it is when that would be too much.
 QJsonObject withAgentData(const QJsonObject &before, const QJsonObject &said)
@@ -130,11 +131,13 @@ QJsonObject SessionTimeline::toBase() const
 {
     QJsonArray subagents;
     for (auto it = m_subagents.cbegin(); it != m_subagents.cend(); ++it) {
-        subagents.append(QJsonObject{{"id"_L1, it.key()},
-                                     {"type"_L1, it->type},
-                                     {"started_at"_L1, timeToText(it->startedAt)},
-                                     {"last_at"_L1, timeToText(it->lastAt)}});
+        QJsonObject subagent = it->run.toJson();
+        put(subagent, "last_at"_L1, it->lastAt);
+        subagents.append(subagent);
     }
+    // The end tells them apart.
+    for (const SubagentRun &run : m_endedSubagents)
+        subagents.append(run.toJson());
     if (m_unseenSubagents > 0) {
         subagents.append(
             QJsonObject{{"unseen"_L1, m_unseenSubagents}, {"last_at"_L1, timeToText(m_unseenAt)}});
@@ -212,9 +215,11 @@ SessionTimeline SessionTimeline::fromBase(const QJsonObject &base)
             timeline.m_unseenAt = timeAt(json, "last_at"_L1);
             continue;
         }
-        timeline.m_subagents.insert(json.value("id"_L1).toString(),
-                                    {json.value("type"_L1).toString(),
-                                     timeAt(json, "started_at"_L1), timeAt(json, "last_at"_L1)});
+        const SubagentRun run = SubagentRun::fromJson(json);
+        if (isSet(run.endedAt))
+            timeline.m_endedSubagents.append(run);
+        else
+            timeline.m_subagents.insert(run.id, {run, timeAt(json, "last_at"_L1)});
     }
     const QJsonArray calls = base.value("calls"_L1).toArray();
     for (const auto &value : calls) {
@@ -285,6 +290,8 @@ void SessionTimeline::apply(const Event &event, const Rules &rules)
     } else if (event.type == EventType::ProgressReport) {
         m_session.progress = event.progress; // not in the feed: one can come every few minutes
         m_session.progressAt = event.time;
+    } else if (event.type == EventType::Details) {
+        addDetails(event);
     } else if (event.type == EventType::PullRequestLink) {
         const Before known = before();
         link(event);
@@ -334,6 +341,9 @@ void SessionTimeline::act(const Event &event, const Rules &rules)
     }
     if (isCompaction(event))
         m_session.compactedAt = event.time;
+    // A turn moves the time all along, and its end says it anew.
+    if (isCompaction(event) || (event.type == EventType::TurnStart && event.subagentId.isEmpty()))
+        m_session.cache.reset();
     if (event.unreadable)
         m_session.unreadable = *event.unreadable;
     link(event);
@@ -468,25 +478,36 @@ void SessionTimeline::follow(const Event &event, const Rules &rules)
         if (event.time - m_unseenAt > rules.subagentQuiet)
             m_unseenSubagents = 0;
     }
+    m_endedSubagents.removeIf([&event](const SubagentRun &run) {
+        return event.time - run.endedAt > kEndedSubagentStays;
+    });
     if (event.type == EventType::SessionEnd || isNewProcess(event)) {
         m_subagents.clear();
+        m_endedSubagents.clear();
+        m_earlyDetails.clear();
         m_unseenSubagents = 0;
     } else if (!event.subagentId.isEmpty()) {
         const bool hasRoom = m_subagents.size() < kMaxSubagents;
         const auto it = m_subagents.find(event.subagentId);
         if (it != m_subagents.end()) {
-            if (event.type == EventType::SubagentEnd)
+            if (!event.subagentEffort.isEmpty())
+                it->run.effort = event.subagentEffort;
+            if (!event.subagentType.isEmpty())
+                it->run.type = event.subagentType;
+            it->lastAt = event.time;
+            if (event.type == EventType::SubagentEnd) {
+                it->run.endedAt = event.time;
+                m_endedSubagents.append(it->run);
                 m_subagents.erase(it);
-            else
-                it->lastAt = event.time;
+            }
         } else if (event.type == EventType::SubagentStart) {
             if (hasRoom)
-                m_subagents.insert(event.subagentId, {event.subagentType, event.time, event.time});
+                open(event, event.time);
         } else if (m_unseenSubagents > 0) {
             // One of those whose start was not seen: it ends, or now it is known.
             --m_unseenSubagents;
             if (event.type != EventType::SubagentEnd && hasRoom)
-                m_subagents.insert(event.subagentId, {event.subagentType, event.time, event.time});
+                open(event, kNoTime);
         }
     } else if (event.type == EventType::TurnStart) {
         m_unseenSubagents = 0; // a new turn: what the agent says at its end counts
@@ -494,6 +515,68 @@ void SessionTimeline::follow(const Event &event, const Rules &rules)
         count(*event.runningSubagents, event.time);
     }
     m_session.subagents = static_cast<int>(m_subagents.size()) + m_unseenSubagents;
+    listSubagents();
+}
+
+// A subagent runs, for the first time or again: the session can send one that ended more work, and
+// its details are not said a second time.
+void SessionTimeline::open(const Event &event, Time startedAt)
+{
+    SubagentRun run = m_earlyDetails.take(event.subagentId);
+    const auto ended = std::ranges::find(m_endedSubagents, event.subagentId, &SubagentRun::id);
+    if (ended != m_endedSubagents.end()) {
+        if (run.task.isEmpty() && run.parentId.isEmpty())
+            run = *ended;
+        m_endedSubagents.erase(ended);
+    }
+    run.id = event.subagentId;
+    if (!event.subagentType.isEmpty())
+        run.type = event.subagentType;
+    if (!event.subagentEffort.isEmpty())
+        run.effort = event.subagentEffort;
+    run.startedAt = startedAt;
+    run.endedAt = kNoTime;
+    m_subagents.insert(run.id, {run, event.time});
+}
+
+// Those that run come before those that ended, when there are too many for all of them.
+void SessionTimeline::listSubagents()
+{
+    const auto isOlder = [](const SubagentRun &a, const SubagentRun &b) {
+        return a.startedAt != b.startedAt ? a.startedAt < b.startedAt : a.id < b.id;
+    };
+    QList<SubagentRun> runs;
+    for (const Subagent &one : std::as_const(m_subagents))
+        runs.append(one.run);
+    std::ranges::sort(runs, isOlder);
+    if (runs.size() > kMaxSubagentRuns)
+        runs.resize(kMaxSubagentRuns);
+    for (auto it = m_endedSubagents.crbegin();
+         it != m_endedSubagents.crend() && runs.size() < kMaxSubagentRuns; ++it)
+        runs.append(*it);
+    std::ranges::sort(runs, isOlder);
+    m_session.subagentRuns = runs;
+}
+
+void SessionTimeline::addDetails(const Event &event)
+{
+    if (event.subagentId.isEmpty()) {
+        m_session.cache = event.cache;
+        return;
+    }
+    const auto running = m_subagents.find(event.subagentId);
+    const auto ended = std::ranges::find(m_endedSubagents, event.subagentId, &SubagentRun::id);
+    SubagentRun *run = running != m_subagents.end()      ? &running->run
+                       : ended != m_endedSubagents.end() ? &*ended
+                                                         : nullptr;
+    if (!run) {
+        if (m_earlyDetails.size() >= kMaxEarlyDetails)
+            return;
+        run = &m_earlyDetails[event.subagentId];
+    }
+    run->task = event.subagentTask;
+    run->parentId = event.subagentParent;
+    listSubagents();
 }
 
 // The agent says at the end of its turn how many subagents run: what is known here is corrected.

@@ -1,0 +1,1 @@
+- windows: did not run. Look at `tst_claudemod`, `tst_sessionqueues`, `tst_sessiontimeline` and `tst_sessionwindows`. No session has started the mod's program there.

@@ -116,6 +116,7 @@ One hook call can make two events, such as a turn's end and the summary taken fr
 | `summary` | a one-line summary | the watcher |
 | `progress` | [how far the session says that it is](#progress) | the watcher |
 | `pr.link` | pull requests linked by hand | the watcher |
+| `details` | [more of the session or of a subagent](#details), which changes no state | [the mod](watcher.md#the-mod) |
 
 The other agents' events are in [other-agents.md](other-agents.md#events). `tool.start` (a tool is about to run) exists in the protocol for them, and is sent only where a rule needs it.
 
@@ -135,7 +136,9 @@ The other agents' events are in [other-agents.md](other-agents.md#events). `tool
 | `background` | `turn.end` | `true` when the agent says that something it began goes on, and that it will go on itself when that is over: a command, or anything else that has no events of its own. The watcher sends it at every turn's end, with a question or without (M20). Left out otherwise |
 | `running_subagents` | `turn.end` | how many subagents the agent says still run, `0` to `100`, when it says so: Claude Code's `Stop` lists them. Left out by an agent that does not say ([Background](#background)) |
 | `wait_pr` | `turn.end` | the CI wait the turn left armed: the pull request's URL, `ci` when it is not known, or `run` for a run of CI that no pull request is known to hold, such as a pushed tag's |
-| `tokens` | `turn.end`, `subagent.end` | `model`, `context`, `window`, and the totals `input`, `cache_write`, `cache_read`, `output`, subagents included |
+| `tokens` | `turn.end`, `subagent.end` | `model`, `effort` (how hard it thinks, in the agent's own word, when it says so), `context`, `window`, and the totals `input`, `cache_write`, `cache_read`, `output`, subagents included |
+| `subagent_effort` | any with a `subagent_id` | the effort of that subagent's model, as in `tokens` |
+| `cache`, `subagent_task`, `subagent_parent` | `details` | [below](#details) |
 | `tasks` | any of the session's own | the list that the agent keeps of its work, whole: `[{"text", "status", "started_at"}]`, at most 30, each text one line of at most 160 characters. `status` is `pending`, `in_progress`, `completed` or `failed`, and one that is not known counts as `pending`. `started_at` is there for one in progress. It is sent when the list changed, and `[]` says that there is none any more |
 | `unreadable` | any of the session's own | what the watcher [cannot read](watcher.md#when-a-format-changes) of this session, since the agent writes it in another way than it did: below. It is sent when that changed, and `[]` says that all is well again |
 | `progress` | `progress` | [below](#progress) |
@@ -201,6 +204,19 @@ What the agent reports. [The status](#status) is made from it, and says whose mo
 | `unknown` | events arrive, but none has said yet what the session is doing |
 
 **Possibly stuck** and **stale** are not states. They are read from the clock ([collector.md](collector.md#clocks)), and the state stays what the session last reported.
+
+### Details
+
+A `details` event says more of a session than its state. It is no sign of life: it neither changes the state nor `last_event_at`. It has one of two things, and is refused with neither:
+
+- **Without `subagent_id`: `cache`**, `{"until", "tokens"}`. The agent's service keeps the session's context in a cache until then. `tokens` is what the next prompt after that writes again, and is left out when it is not known. The session keeps it as `cache` until its next `turn.start` or compaction, since a turn moves the time all along.
+- **With `subagent_id`: `subagent_task`**, what the subagent was started for, one line of at most 160 characters, and **`subagent_parent`**, the ID of the subagent that started it. That is left out when the session itself did. It can come before the `subagent.start`.
+
+A session has its subagents in **`subagent_runs`**, `[{"id", "type", "task", "parent", "effort", "started_at", "ended_at"}]`, by their start:
+
+- Those that run, and those that ended up to 5 minutes before the session's last event. At most 30: those that run come first.
+- What is not known is left out: `task` and `parent` without the mod, `effort` until the subagent's first tool, `started_at` when its start was not seen.
+- `subagents` stays the number of those that run. It is higher than in the list when some starts were not seen ([Background](#background)).
 
 ### Status
 

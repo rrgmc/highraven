@@ -73,6 +73,7 @@ private:
     void showAttention();
     void showProgress();
     void showTasks();
+    void showSubagents();
     void showOpen();
     void showTokens();
     void showTimes();
@@ -113,6 +114,9 @@ private:
     QLabel *m_progressNote = nullptr; // how old the report is, and whether it is a guess
     PartsWidget *m_tasks = nullptr;
     QLabel *m_tasksNote = nullptr; // how old the list is, and whether it may be out of date
+    PartsWidget *m_subagents = nullptr;
+    QLabel *m_subagentsNote = nullptr; // those of which only the number is known
+    QLabel *m_cacheNote = nullptr;
     QLabel *m_summary = nullptr;
     QLabel *m_summaryNote = nullptr;
     QLabel *m_context = nullptr;
@@ -130,6 +134,7 @@ private:
     Section m_questionSection;
     Section m_progressSection;
     Section m_tasksSection;
+    Section m_subagentsSection;
     Section m_summarySection;
     Section m_reposSection;
     Section m_tokensSection;

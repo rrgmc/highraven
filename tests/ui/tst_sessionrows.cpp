@@ -500,7 +500,8 @@ private slots:
             });
         };
         const auto contextToolTip = [&](const QString &key) {
-            return SessionParts::tokensToolTip(live->data().find(key)->session);
+            return SessionParts::tokensToolTip(live->data().find(key)->session,
+                                               live->data().asOf());
         };
         const auto workedToolTip = [&](const QString &key) {
             return SessionParts::timesToolTip(
