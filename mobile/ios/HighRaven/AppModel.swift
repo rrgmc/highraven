@@ -28,6 +28,8 @@ final class AppModel {
     @ObservationIgnored private(set) lazy var parts = makeParts()
     /// Where the app keeps its files.
     @ObservationIgnored private let folder: URL
+    /// Tells the collector that the user opened a session.
+    @ObservationIgnored private let tellOpened: @MainActor (SessionTarget) async -> Void
     /// Nil while the app is in front.
     @ObservationIgnored var leftAt: Instant?
     /// Since a sheet was opened.
@@ -41,12 +43,13 @@ final class AppModel {
     /// To say once.
     var message: String?
 
-    /// `updates` only in a test.
-    init(updates: Updates? = nil) {
+    /// `updates` and `tellOpened` only in a test.
+    init(updates: Updates? = nil, tellOpened: (@MainActor (SessionTarget) async -> Void)? = nil) {
         let folder = Self.storage
         self.folder = folder
         let collectors = CollectorList.stored()
         self.collectors = collectors
+        self.tellOpened = tellOpened ?? { await collectors.tellOpened($0) }
         let copies = LastCopies(folder: folder.appending(path: "copies")) { collectors.state[$0] != nil }
         board = LiveBoard(collectors: collectors, copies: copies)
         // The system gives apps only "iPad" or "iPhone" for the name that a person gave the device.
@@ -80,9 +83,10 @@ final class AppModel {
         return BoardParts(
             board: board, views: views, layouts: layouts, settings: settings,
             say: { [weak self] in self?.message = $0 },
-            // The other devices then need no notification of it any more.
-            opened: { [collectors] target in
-                UIApplication.shared.finish { await collectors.tellOpened(target) }
+            // The session then counts as seen, also without a notice, and the other devices need no notification
+            // of it any more.
+            opened: { [tellOpened] target in
+                UIApplication.shared.finish { await tellOpened(target) }
             })
     }
 

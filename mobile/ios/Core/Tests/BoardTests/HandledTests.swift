@@ -43,6 +43,14 @@ import Testing
         await end()
     }
 
+    /// With the token of a viewer, the only one that the collector takes here.
+    @Test func anOpenedSessionIsToldOnceAlsoWithoutANotice() async {
+        home.notices = #"{"notices": [], "newest": 0}"#
+        await list.tellOpened(SessionTarget("claude:1", of: home.fingerprint), limit: patient)
+        #expect(home.handled == [#"{"session":"claude:1"}"#])
+        await end()
+    }
+
     @Test func saysNothingWhereThereIsNothingToSay() async {
         await list.tellCleared(7, of: fingerprint("9"))  // not paired any more
         await list.tellOpened(SessionTarget("claude:1", of: fingerprint("9")))

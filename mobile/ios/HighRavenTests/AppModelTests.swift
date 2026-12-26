@@ -61,6 +61,29 @@ struct AppModelTests {
         #expect(AppModel().parts.desk.open == nil)
     }
 
+    /// A page that is only there again is no look at its session, and nothing else opens one by itself.
+    @Test func onlyWhatTheUserOpensCountsAsSeen() async throws {
+        let (first, second) = (
+            SessionTarget("claude:1", of: SampleBoard.home.fingerprint),
+            SessionTarget("claude:2", of: SampleBoard.home.fingerprint)
+        )
+        var told: [SessionTarget] = []
+        let model = AppModel { told.append($0) }
+        model.open(first)  // as a tap on its notification does
+        model.phaseChanged(to: .background)
+        var toldLater: [SessionTarget] = []
+        let next = AppModel { toldLater.append($0) }
+        #expect(next.parts.desk.open?.target == first)
+        next.phaseChanged(to: .active)
+        next.open(second)
+        next.open(second)  // the tap on another notification of it
+        next.parts.desk.close()
+        next.phaseChanged(to: .background)
+        try await waitUntil("it is told") { told.count >= 1 && toldLater.count >= 2 }
+        #expect(told == [first])
+        #expect(toldLater == [second, second])
+    }
+
     @Test func aNewInstallationHasThreeViews() throws {
         try? FileManager.default.removeItem(at: try storageFolder().appending(path: "views.json"))
         #expect(AppModel().parts.views.views.views.map(\.name) == ["Now", "By project", "Activity"])

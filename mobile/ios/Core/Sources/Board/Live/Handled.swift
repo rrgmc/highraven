@@ -9,7 +9,8 @@ extension CollectorList {
         await tellHandled(["notices": .list([.integer(notice)])], state[collector], limit)
     }
 
-    /// Every notice of a session. Without a collector it is one of the one that shows.
+    /// Every notice of a session, which then counts as seen, also when it has none (docs/collector.md, "Seen and
+    /// unseen"). Without a collector it is one of the one that shows.
     public func tellOpened(_ target: SessionTarget, limit: Duration = .seconds(8)) async {
         await tellHandled(
             ["session": .text(target.sessionId)], target.collector.map { state[$0] } ?? state.shown, limit)

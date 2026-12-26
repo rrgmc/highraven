@@ -3,7 +3,7 @@ import Foundation
 /// The sessions of the preview of a session layout. They are invented and part of the app, so that every part of
 /// a row shows: one asks something, one works through a list of tasks, one has seven branches, four of them with
 /// a problem, and one failed. They differ in project and machine, and agree in account and agent. They are those
-/// of the desktop (src/ui/sessions/PreviewSessions.cpp).
+/// of the desktop (src/ui/sessions/PreviewSessions.cpp). Only the first one has news that I have not seen.
 public enum PreviewSessions {
     /// 2026-12-01, 12:00 UTC. Their times stand still.
     public static let now = Instant(milliseconds: 1_796_126_400_000)
@@ -25,7 +25,8 @@ public enum PreviewSessions {
           {"id": "preview:question", "agent": "claude", "account": "work", "project": "shop", "machine": "air",
            "title": "Fix the login button on phones", "state": "needs_input", "status": {"kind": "needs_you"},
            "started_at": "2026-12-01T09:00:00Z", "last_prompt_at": "2026-12-01T09:00:00Z",
-           "state_since": "2026-12-01T11:56:00Z", "last_event_at": "2026-12-01T11:56:00Z",
+           "state_since": "2026-12-01T11:56:00Z", "unseen_since": "2026-12-01T11:56:00Z",
+           "last_event_at": "2026-12-01T11:56:00Z",
            "needs": {"reason": "question", "message": "The print view has the old button too. Should I change it?",
              "options": ["Change it too", "Leave it"]},
            "summary": "The button is in its own row now, and all tests pass.", "summary_at": "2026-12-01T11:55:00Z",

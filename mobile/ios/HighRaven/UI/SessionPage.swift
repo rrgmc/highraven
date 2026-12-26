@@ -106,6 +106,8 @@ private struct Details: View {
     @State private var timelineRows = Memo<TimelineKey, [Timeline.Row]>()
     /// The IDs of the turns that show their entries.
     @State private var openTurns: Set<String> = []
+    /// The last news, which keeps its place once it is seen.
+    @State private var news = Held<Instant?>()
 
     private struct TimelineKey: Equatable {
         var timeline: Timeline?
@@ -133,7 +135,11 @@ private struct Details: View {
                         WorkingTime(times: times, days: days, moment: moment).id("times")
                     }
                     if let tokens = session.tokens { TokenUse(tokens: tokens).id("tokens") }
-                    About(session: session, moment: moment).id("about")
+                    About(
+                        session: session, news: news.take(session.unseenSince, isHeld: !session.isUnseen),
+                        moment: moment
+                    )
+                    .id("about")
                     SectionTitle("Timeline").id("timeline")
                 }
                 .inColumn()
@@ -223,6 +229,7 @@ private struct Question: View {
     let session: Session
     let others: [Session]
     let moment: Moment
+    @Environment(\.parts) private var parts
 
     var body: some View {
         let page = session.open.web
@@ -239,7 +246,7 @@ private struct Question: View {
                 }
                 if session.asksMeanwhile { Text("This can wait: its work goes on meanwhile.").quiet(lines: nil) }
                 if !page.isEmpty {
-                    LinkButton(session.openText(among: others), .web, page)
+                    openButton(page)
                 } else {
                     Text("Answer it where the session runs.").quiet(lines: nil)
                     if session.agent == "claude" {
@@ -249,10 +256,14 @@ private struct Question: View {
             }
         } else if !page.isEmpty {
             // It can be opened at any time, not only for a question.
-            LinkButton(session.openText(among: others), .web, page)
+            openButton(page)
                 .padding(.horizontal, 16)
                 .padding(.vertical, 4)
         }
+    }
+
+    private func openButton(_ page: String) -> some View {
+        LinkButton(session.openText(among: others), .web, page) { parts?.openedElsewhere(session) }
     }
 
     private var title: String {
@@ -613,6 +624,8 @@ private struct TokenUse: View {
 
 private struct About: View {
     let session: Session
+    /// Since when there is something new, or was while the page is open.
+    let news: Instant?
     let moment: Moment
 
     var body: some View {
@@ -627,6 +640,13 @@ private struct About: View {
             fact("Cannot be read", session.unreadableText)
             fact("Started", moment.text(session.startedAt))
             fact("Last activity", moment.text(session.lastEventAt))
+            // It goes soon after the page opened, as that counts as a look. Its place stays, so that the timeline
+            // below does not move.
+            if let news {
+                fact("News", Texts.unseen(news, now: moment.now, in: moment.zone))
+                    .opacity(session.isUnseen ? 1 : 0)
+                    .accessibilityHidden(!session.isUnseen)
+            }
         }
     }
 
