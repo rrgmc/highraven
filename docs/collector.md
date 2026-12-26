@@ -263,7 +263,7 @@ A notice carries its ID, the session, the kind, the time, the title, project and
 > **Needs input: Fix the tray icon**
 > Should I merge it? (example/shop, laptop)
 
-A guess reads "May need input: …" instead. Never a prompt, a reply or a summary.
+A guess reads "May need input: …" instead. Never a prompt, a reply or a summary. macOS has [a style of its own](design.md#the-notifications-of-macos), which leads with the project.
 
 ### The computer in use
 
