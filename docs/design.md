@@ -439,7 +439,7 @@ The lock protects only the layout: a panel's filter, grouping and order can be c
 | Panel | Shows | Filter | Grouping | Order |
 |---|---|---|---|---|
 | **Session list** | collapsible groups, one line per session with its badges, and an optional summary line | yes | any of category, project, machine, account, status, state (and agent), in any order, or none | status, finishes soonest, last activity, start, or title; the last three either way (newest or oldest first, A to Z or Z to A). With any of them, what needs input first or not |
-| [**Session details**](#the-details-in-a-panel) | the details of the session that is selected in one session list of the dashboard | that list's | none | none |
+| [**Session details**](#the-details-in-a-panel) | the details of the session that was selected last in the session lists of the dashboard, or in one of them | that of the lists | none | none |
 | **Activity** | the [activity feed](collector.md#activity): starts, turns, summaries, notices and ends | yes | none | newest first |
 | **Notifications** | the last [notices](collector.md#notifications), with their question: what the collector sent, whichever computer showed it, and not what the watcher says by itself | yes | none | newest first |
 | **Hours** | the [hourly digests](collector.md#hours-and-the-digest) with each session's time, and a day picker. Its tab **Time** says what it counts and which sessions an hour lists ([M19](milestones.md#hours-settings)) | yes | by hour | newest first |
@@ -665,13 +665,13 @@ With **One click shows the details beside the list**, off at first, a click on a
 
 ### The details in a panel
 
-A panel **Session details** shows [the details](#session-details) of the session that is selected in one session list of the same dashboard. One click there is enough, and the arrow keys do it too.
+A panel **Session details** shows [the details](#session-details) of the session that is selected in a session list of the same dashboard. One click there is enough, and the arrow keys do it too.
 
-- **Which list:** a new panel takes the only session list of the dashboard. With several it asks, and **Edit Panel…** changes the choice. Lists without a title are numbered in the order of the layout: "Sessions (1)". The link is the ID of the list's panel, in the settings of the details panel. A copy or an import of the dashboard links the copies.
-- **Nothing selected, nothing shown:** the panel empties when the list has no session selected any more. That is after a click on the empty part of the list or on a group, and when the session leaves the list. While several are selected, it keeps the one that it shows.
+- **Which list:** a panel goes by all session lists of the dashboard, and shows the session that was selected last. A click on a session that is selected already counts too. **Edit Panel…** can choose one list in place of **All session lists**. Lists without a title are numbered in the order of the layout: "Sessions (1)". The choice is the ID of the list's panel, in the settings of the details panel. A copy or an import of the dashboard links the copies.
+- **Nothing selected, nothing shown:** when a list has no session selected any more, the panel goes back to the list where one was selected before that. When no list has one, it is empty. A selection ends with a click on the empty part of the list or on a group, and when the session leaves the list. While several are selected in a list, the one that was selected before them counts.
 - **The button in its header** opens the same details in a window.
 - **They do not open beside the list too:** while a panel goes by a list, [the list's own switch](#the-details-beside-the-list) for that waits. A double click opens the window, as ever.
-- **When the list is removed,** the panel goes by the only other one, or asks again. Undo brings the link back.
+- **When the chosen list is removed,** the panel goes by all the others. Undo brings the choice back.
 
 ### A click on a notification
 
