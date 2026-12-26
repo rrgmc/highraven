@@ -131,6 +131,8 @@ Each of the `lines` has, when it has them:
 
 The desktop has these rules in its drawing, so `tst_branchcases` draws the lines and reads them again. It cannot tell the bar of the commit from that of a pull request before it, so no case has a pull request that shows without a bar together with a commit that has one.
 
+The desktop puts the branches of a repository that show only their names on one line, and the phone apps do not. So no case has two such branches of one repository; `tst_sessionchoices` has them.
+
 ### mobile/layouts.json
 
 What the desktop does in another way, or not at all ([M24](../../docs/milestones.md#m24-session-layouts-on-phones-and-tablets)).

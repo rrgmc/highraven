@@ -85,6 +85,24 @@ PullStatus &addBranch(Session &session, const QString &name, const QString &bran
     return session.forge.last().pulls.last();
 }
 
+// One of a subagent, with nothing to say of it yet.
+void addQuietBranch(Session &session, const QString &name, const QString &branch)
+{
+    Repo repo;
+    repo.dir = name + u'-' + branch;
+    repo.repo = u"github.com/example/"_s + name;
+    repo.branch = branch;
+    repo.isWorktree = true;
+    repo.touchedAt = session.lastEventAt - std::chrono::minutes(session.repos.size());
+    session.repos.append(repo);
+
+    RepoStatus status;
+    status.dir = repo.dir;
+    status.repo = repo.repo;
+    status.status = u"not_pushed"_s;
+    session.forge.append(status);
+}
+
 void addTasks(Session &session, const QStringList &texts, int done, Time since)
 {
     for (const QString &text : texts) {
@@ -142,6 +160,9 @@ Session atWork(Time now)
     addSummary(session, tr("The pages have both themes. The code examples come next."),
                now - 13min);
     addBranch(session, u"site"_s, u"dark-theme"_s, 18, checks(8), now).draft = true;
+    session.repos.last().isWorktree = true;
+    for (const QString &branch : {u"dark-code"_s, u"dark-images"_s, u"dark-print"_s})
+        addQuietBranch(session, u"site"_s, branch);
     return session;
 }
 

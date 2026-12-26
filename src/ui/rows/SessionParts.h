@@ -38,6 +38,9 @@ public:
         SessionLook::Pulls pulls = SessionLook::Pulls::All;
         SessionLook::Checks checks = SessionLook::Checks::Always;
         bool problemsFirst = false; // among the pull requests of a line
+        // The branches of a repository that have nothing to show but their names share a line,
+        // `shop · 5 branches`. Only a list does this.
+        bool foldsQuiet = false;
     };
     // How many lines its repositories take. The most important one is first (docs/design.md, "The
     // order of repositories").
@@ -51,7 +54,7 @@ public:
     static RepoPick pickRepos(const Session &session, const RepoLook &look, int most, Time now);
     // One of them: `shop · fix-login`, then each pull request's chip, its review, and the bar of
     // its checks. The name is faint for one that the session is not busy with. Then "+5 more" for
-    // the `rest`, which says so when one of them has a problem.
+    // the `rest`, which says so when one of them has a problem. Folded branches count one by one.
     static void addRepoLine(RowLine &line, const Session &session, const RepoLook &look, int index,
                             Time now, const std::vector<int> &rest = {});
 
