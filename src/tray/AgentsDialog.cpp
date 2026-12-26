@@ -78,6 +78,11 @@ AgentsDialog::AgentsDialog(const AppPaths &paths, const QString &home, QWidget *
     m_hint = dialogs::makeText(this, u"hint"_s);
     m_skill = new QCheckBox(this);
     m_skill->setObjectName(u"skill"_s);
+    m_mod = new QCheckBox(tr("Add the &mod that tells when you gave an approval"), this);
+    m_mod->setObjectName(u"mod"_s);
+    m_mod->setToolTip(tr("A small plugin that runs inside each new session and tells the collector "
+                         "at once that the session works again. Without it, the collector has to "
+                         "ask for that, which can take some seconds. It only watches."));
     m_tasks = new QCheckBox(this);
     m_tasks->setObjectName(u"tasks"_s);
     m_tasks->setToolTip(tr("The dashboards show the step that a session works on, and the whole "
@@ -96,6 +101,7 @@ AgentsDialog::AgentsDialog(const AppPaths &paths, const QString &home, QWidget *
     auto *form = new QFormLayout;
     form->setFieldGrowthPolicy(QFormLayout::AllNonFixedFieldsGrow);
     form->addRow(QString(), m_skill);
+    form->addRow(QString(), m_mod);
     form->addRow(QString(), m_tasks);
     auto *actions = new QHBoxLayout;
     actions->addWidget(m_setUp);
@@ -118,6 +124,7 @@ AgentsDialog::AgentsDialog(const AppPaths &paths, const QString &home, QWidget *
         showCurrent();
     });
     connect(m_skill, &QCheckBox::toggled, this, &AgentsDialog::update);
+    connect(m_mod, &QCheckBox::toggled, this, &AgentsDialog::update);
     connect(m_tasks, &QCheckBox::toggled, this, &AgentsDialog::update);
     connect(m_setUp, &QPushButton::clicked, this, &AgentsDialog::setUp);
     connect(m_remove, &QPushButton::clicked, this, &AgentsDialog::clear);
@@ -200,6 +207,9 @@ void AgentsDialog::showCurrent()
                 : tr("Typed in a session, the first two have the session write its own status, or "
                      "how far it is, for the dashboards. The third shows the session in High "
                      "Raven."));
+        const QSignalBlocker quietMod(m_mod);
+        m_mod->setChecked(folder && folder->hasMod); // only for who asks for it
+        m_mod->setVisible(folder && agentOf(*folder).takesMod());
         const QSignalBlocker quietTasks(m_tasks);
         const bool hasTasks = folder && agentOf(*folder).hasTaskSetting();
         m_tasks->setChecked(hasTasks && isNew); // else as the agent says
@@ -288,15 +298,18 @@ void AgentsDialog::update()
     const AgentAccount *folder = current();
     const bool canChange = folder && !m_isBusy && folder->hooks != State::Unreadable;
     const bool differs = folder && (m_skill->isChecked() != folder->hasSkill ||
+                                    m_mod->isChecked() != folder->hasMod ||
                                     (m_keepsTasks && m_tasks->isChecked() != *m_keepsTasks));
     m_list->setEnabled(!m_isBusy);
     m_add->setEnabled(!m_isBusy);
     m_skill->setEnabled(canChange);
+    m_mod->setEnabled(canChange);
     m_tasks->setEnabled(canChange && (folder->hooks == State::Absent || m_keepsTasks));
     m_setUp->setText(!folder || folder->hooks == State::Absent ? tr("Install Hooks")
                                                                : tr("Update Hooks"));
     m_setUp->setEnabled(canChange && (folder->hooks != State::Installed || differs));
-    m_remove->setEnabled(canChange && (folder->hooks != State::Absent || folder->hasSkill));
+    m_remove->setEnabled(canChange &&
+                         (folder->hooks != State::Absent || folder->hasSkill || folder->hasMod));
 }
 
 void AgentsDialog::addFolder(const QString &folder)
@@ -334,9 +347,11 @@ void AgentsDialog::setUp()
         keepTasks = m_tasks->isChecked();
     change(tr("Installing..."),
            tr("Done. Sessions that already run take the hooks when they start the next time."),
-           [place = folder->folder, withSkill = m_skill->isChecked(),
-            keepTasks](const AppPaths &paths, QString *error) {
-               return setUpAgentFolder(paths, place, withSkill, keepTasks, error);
+           [place = folder->folder,
+            parts = AgentParts{.skill = m_skill->isChecked(),
+                               .mod = m_mod->isChecked(),
+                               .keepsTasks = keepTasks}](const AppPaths &paths, QString *error) {
+               return setUpAgentFolder(paths, place, parts, error);
            });
 }
 

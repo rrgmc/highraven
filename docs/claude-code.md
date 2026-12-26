@@ -384,7 +384,7 @@ Tried on Windows with app 19.39161.1 and Claude Code 2.1.353, unless it says oth
 
 ## Mods
 
-A mod is a plugin with a module of hooks that runs inside the session ([the idea](ideas.md#a-claude-code-mod-as-a-source)). High Raven has none. One that only logs to a port on loopback was tried on 2026-12-26 with 2.1.358 on macOS, in sessions of `claude -p`, and in one session each in a terminal, in the desktop app and in VS Code. By Claude Code's changelog, mods came with 2.1.287, and `session.state` and `promptCache` with 2.1.333.
+A mod is a plugin with a module of hooks that runs inside the session ([the idea](ideas.md#a-claude-code-mod-as-a-source)). High Raven has [one that the user can choose](watcher.md#the-mod). Before it, one that only logs to a port on loopback was tried on 2026-12-26 with 2.1.358 on macOS, in sessions of `claude -p`, and in one session each in a terminal, in the desktop app and in VS Code. By Claude Code's changelog, mods came with 2.1.287, and `session.state` and `promptCache` with 2.1.333.
 
 - **It loads in all four.** `--plugin-dir` names the mod's folder in a terminal and for `claude -p`. For VS Code the variable `CLAUDE_CODE_PLUGIN_DIRS` did, in the environment that VS Code was started with. In the desktop app the mod was in the folder for mods that a session writes itself, and loaded when the turn ended.
 - **Where a session runs:** `$.session.surface()` was `terminal` and `desktop` there, and null in VS Code and `claude -p`. Only the terminal called itself interactive (`isInteractive`).
@@ -399,7 +399,10 @@ A mod is a plugin with a module of hooks that runs inside the session ([the idea
 - **`tool.call` hears a call that failed,** with `isError`. A call that was refused has it too, so the two look the same there.
 - **A hook that fails is skipped.** With one that failed at every event, sessions took as long as without a mod, about 3 s. So they did with nothing listening on the port, and then the events were lost.
 - **A listener that takes the connection and never answers holds up the end.** Three sessions of `claude -p` ended about 31 to 35 s late, though the mod waited for its requests only in `session.end`. With a limit on each request (`timeoutMs`) it was 0.4 s for 200 ms and 0.1 s for 50 ms: the middle of four sessions each, run one at a time, from the end of the turn to the end of the process. Not waiting in `session.end` saved half of the 0.4 s.
-- **Not tried:** an approval and a stop in the desktop app, an approval in VS Code, the JetBrains plugin, and Windows.
+- **A mod can start a program,** with `$.process.run`, and it is a child of Claude Code as a hook is. The end of `claude -p` waits for one that still runs: 0.73 s from the end of the turn to the end of the process with one that ended at once, 0.69 s without a mod, and 1.70 s with one that slept for 5 s and had a `timeoutMs` of 1,000. These are the middle of three sessions each.
+- **A folder in the config folder's `skills`** with a `.claude-plugin/plugin.json` is loaded as a plugin, called `<name>@skills-dir`, with no question and no command. Seen with `claude -p`.
+- **`session.measure` names no limit for one model.** By the types, `kind` is `five_hour`, `seven_day` or a gateway's `spend_limit`, while `/usage` also has a week for a single model.
+- **Not tried:** a mod from the `skills` folder in an interactive session, an approval and a stop in the desktop app, an approval in VS Code, the JetBrains plugin, and Windows.
 
 ### Acting on a session
 

@@ -34,6 +34,8 @@ HookOptions HookOptions::parse(const std::vector<std::string> &arguments)
             options.spoolFirst = true;
         } else if (arguments[i] == "--status-line") {
             options.statusLine = true;
+        } else if (arguments[i] == "--live-only") {
+            options.liveOnly = true;
         } else if (arguments[i] == "--hand-over-ms") {
             options.handOverMilliseconds = std::strtoll(value().c_str(), nullptr, 10);
         }

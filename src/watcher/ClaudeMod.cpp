@@ -1,0 +1,159 @@
+#include "watcher/ClaudeMod.h"
+
+#include <QDir>
+#include <QFile>
+#include <QFileInfo>
+#include <QSaveFile>
+
+namespace highraven
+{
+
+using namespace Qt::StringLiterals;
+
+namespace
+{
+
+// How a file of ours is known.
+constexpr QByteArrayView kMark("Written by highraven-collector install");
+
+// The session goes on while the program runs, but its end waits for it, so its time is short. One
+// after the other, as two that run at once could arrive in the wrong order.
+constexpr QByteArrayView
+    kModule(R"(// %MARK%. Running that again replaces this file, and edits here are lost then.
+//
+// Tells High Raven whether this session works, waits or is idle. It only watches: it answers
+// nothing, sends nothing into the session, and hands over no text of it.
+import type { EngineInterface, Register } from 'claude-code'
+
+const HOOK = %WORDS%
+
+let last: Promise<unknown> = Promise.resolve()
+
+async function tell($: EngineInterface, status: string) {
+  const event = { hook_event_name: '%EVENT%', session_id: await $.session.id(), status }
+  await $.process.run(HOOK, { stdin: JSON.stringify(event), timeoutMs: 500 })
+}
+
+export const register: Register = on => {
+  on('session.state', ($, e, next) => {
+    last = last.then(() => tell($, e.status)).catch(() => {})
+    return next(e)
+  })
+}
+)");
+
+constexpr QByteArrayView kManifest(R"({
+  "name": "highraven",
+  "version": "1.0.0",
+  "description": "Tells High Raven at once when an approval was given. %MARK%."
+}
+)");
+
+constexpr QByteArrayView kHooks(R"({ "modules": ["./register.ts"] }
+)");
+
+enum class Owner { Nobody, Us, Other };
+
+Owner ownerOf(const QList<ClaudeModFile> &files)
+{
+    Owner owner = Owner::Nobody;
+    for (const ClaudeModFile &one : files) {
+        if (!one.text.contains(kMark))
+            continue; // the same for everybody
+        QFile file(one.path);
+        if (!file.exists())
+            continue;
+        if (!file.open(QIODevice::ReadOnly) || !file.readAll().contains(kMark))
+            return Owner::Other;
+        owner = Owner::Us;
+    }
+    return owner;
+}
+
+QString native(const QString &path)
+{
+    return QDir::toNativeSeparators(path);
+}
+
+} // namespace
+
+QList<ClaudeModFile> claudeModFiles(const QString &configFolder, const AgentHooks::Setup &setup)
+{
+    QStringList words{native(setup.hook), u"--agent"_s, u"claude"_s, u"--live-only"_s};
+    words += setup.dataOption;
+    const auto filled = [&words](QByteArrayView text) {
+        QByteArray result = text.toByteArray();
+        result.replace("%MARK%", kMark);
+        result.replace("%EVENT%", kModState.toUtf8());
+        result.replace("%WORDS%", jsonTexts(words)); // last: a path can hold anything
+        return result;
+    };
+    const QString folder =
+        QDir::cleanPath(QDir::fromNativeSeparators(configFolder)) + u"/skills/highraven"_s;
+    return {{folder + u"/hooks/register.ts"_s, filled(kModule)},
+            {folder + u"/hooks/hooks.json"_s, filled(kHooks)},
+            {folder + u"/.claude-plugin/plugin.json"_s, filled(kManifest)}};
+}
+
+AgentHooks::State claudeModState(const QString &configFolder, const AgentHooks::Setup &setup)
+{
+    const QList<ClaudeModFile> files = claudeModFiles(configFolder, setup);
+    switch (ownerOf(files)) {
+    case Owner::Nobody:
+        return AgentHooks::State::Absent;
+    case Owner::Other:
+        return AgentHooks::State::Unreadable;
+    case Owner::Us:
+        break;
+    }
+    for (const ClaudeModFile &one : files) {
+        QFile file(one.path);
+        if (!file.open(QIODevice::ReadOnly) || file.readAll() != one.text)
+            return AgentHooks::State::Outdated;
+    }
+    return AgentHooks::State::Installed;
+}
+
+FileChange installClaudeMod(const QString &configFolder, const AgentHooks::Setup &setup)
+{
+    switch (claudeModState(configFolder, setup)) {
+    case AgentHooks::State::Installed:
+        return {};
+    case AgentHooks::State::Unreadable:
+        return {.changed = false,
+                .error = u"%1 was written by someone else"_s.arg(
+                    native(QFileInfo(claudeModFiles(configFolder, setup).last().path).path())),
+                .backup = {}};
+    default:
+        break;
+    }
+    const QList<ClaudeModFile> files = claudeModFiles(configFolder, setup);
+    for (const ClaudeModFile &one : files) {
+        QSaveFile file(one.path);
+        if (!QDir().mkpath(QFileInfo(one.path).path()) || !file.open(QIODevice::WriteOnly) ||
+            file.write(one.text) != one.text.size() || !file.commit())
+            return {.changed = true,
+                    .error = u"%1: %2"_s.arg(native(one.path), file.errorString()),
+                    .backup = {}};
+    }
+    return {.changed = true, .error = {}, .backup = {}};
+}
+
+FileChange uninstallClaudeMod(const QString &configFolder, const AgentHooks::Setup &setup)
+{
+    const QList<ClaudeModFile> files = claudeModFiles(configFolder, setup);
+    if (ownerOf(files) != Owner::Us)
+        return {};
+    FileChange result{.changed = true, .error = {}, .backup = {}};
+    // The manifest first: without it nothing is loaded.
+    for (qsizetype i = files.size() - 1; i >= 0; --i) {
+        QFile file(files[i].path);
+        if (file.exists() && !file.remove())
+            result.error = u"%1: %2"_s.arg(native(files[i].path), file.errorString());
+        QDir().rmdir(QFileInfo(files[i].path).path()); // only when nothing else is in it
+    }
+    QDir().rmdir(QFileInfo(QFileInfo(files.last().path).path()).path());
+    return result;
+}
+
+} // namespace highraven

@@ -53,6 +53,7 @@ AnsweredApprovals::AnsweredApprovals(const AppPaths &paths, const WatcherConfig 
     m_timer.callOnTimeout(this, &AnsweredApprovals::lookAtAll);
     connect(&m_queues, &SessionQueues::sent, this, &AnsweredApprovals::follow);
     connect(&m_queues, &SessionQueues::turnMoved, this, &AnsweredApprovals::refresh);
+    connect(&m_queues, &SessionQueues::stateTold, this, &AnsweredApprovals::hear);
 }
 
 AnsweredApprovals::~AnsweredApprovals() = default;
@@ -62,32 +63,60 @@ void AnsweredApprovals::follow(const Event &event)
     if (isBesideTheWait(event))
         return;
     const QString key = event.sessionKey();
+    if (event.type == EventType::SessionEnd)
+        m_toldToWait.remove(key);
     const Agent *agent = agentNamed(event.agent);
     const CachedSession *session = m_cache.find(key);
     // The end of a tool that asks a question comes with the answer.
     const bool asks = event.type == EventType::InputRequired && event.needs &&
                       event.needs->reason == "approval"_L1;
-    if (!asks || !agent || !agent->listsSessions() || !session ||
-        !m_accounts.mayAsk(event.agent, session->configFolder)) {
+    if (!asks || !agent || !agent->listsSessions() || !session) {
         m_waits.remove(key);
         return; // a timer that finds nothing to do costs nothing
     }
     const QString &subagent = event.needs->subagentId;
-    if (const auto wait = m_waits.find(key); wait != m_waits.end()) {
+    const bool mayLook = m_accounts.mayAsk(event.agent, session->configFolder);
+    // A reminder is also a reason to look again after that was given up.
+    if (const auto wait = m_waits.find(key); wait != m_waits.end() && (wait->mayLook || !mayLook)) {
         // A reminder of the same wait names no subagent.
         if (!subagent.isEmpty())
             wait->subagentId = subagent;
         wait->event = session->lastEventId;
         wait->worksSince.reset();
+        wait->toldWorksSince.reset();
         return;
     }
     const qint64 now = m_clock.elapsed();
+    const bool isTold = m_toldToWait.contains(key);
     m_waits.insert(key, {.place = {event.agent, session->configFolder},
                          .event = session->lastEventId,
                          .subagentId = subagent,
                          .since = now,
-                         .next = now + m_options.first.count(),
-                         .worksSince = std::nullopt});
+                         .next = now + (isTold ? m_options.most : m_options.first).count(),
+                         .mayLook = mayLook,
+                         .wasListed = isTold,
+                         .worksSince = std::nullopt,
+                         .toldWorksSince = std::nullopt,
+                         .told = isTold ? now : -1});
+    setTimer();
+}
+
+void AnsweredApprovals::hear(const QString &key, ListedSession state, const QDateTime &at)
+{
+    if (state == ListedSession::Waits)
+        m_toldToWait.insert(key);
+    else
+        m_toldToWait.remove(key);
+    const auto wait = m_waits.find(key);
+    // Work that it tells of before it told of the wait is from before the wait.
+    if (wait == m_waits.end() || (state == ListedSession::Works && !wait->wasListed))
+        return;
+    const bool works = state == ListedSession::Works;
+    wait->told = m_clock.elapsed();
+    wait->wasListed = wait->wasListed || state == ListedSession::Waits;
+    wait->worksSince.reset();
+    wait->toldWorksSince = works ? std::optional(at) : std::nullopt;
+    wait->next = wait->told + (works ? m_options.settle : m_options.most).count();
     setTimer();
 }
 
@@ -107,7 +136,8 @@ void AnsweredApprovals::setTimer()
 {
     std::optional<qint64> next;
     for (const Wait &wait : std::as_const(m_waits)) {
-        if (!m_calls.contains(wait.place) && (!next || wait.next < *next))
+        const bool isDue = wait.toldWorksSince || (wait.mayLook && !m_calls.contains(wait.place));
+        if (isDue && (!next || wait.next < *next))
             next = wait.next;
     }
     if (next)
@@ -119,14 +149,25 @@ void AnsweredApprovals::setTimer()
 void AnsweredApprovals::lookAtAll()
 {
     const qint64 now = m_clock.elapsed();
+    const QStringList keys = m_waits.keys();
+    for (const QString &key : keys) {
+        const auto wait = m_waits.constFind(key);
+        if (wait == m_waits.cend() || wait->next > now || !wait->toldWorksSince)
+            continue;
+        const Wait over = m_waits.take(key);
+        m_queues.approvalGiven(key, over.event, over.subagentId, *over.toldWorksSince);
+    }
     QList<Place> due;
     for (const Wait &wait : std::as_const(m_waits)) {
-        if (wait.next <= now && !m_calls.contains(wait.place) && !due.contains(wait.place))
+        if (wait.mayLook && wait.next <= now && !m_calls.contains(wait.place) &&
+            !due.contains(wait.place))
             due.append(wait.place);
     }
     for (const Place &place : std::as_const(due)) {
-        if (!look(place))
-            m_waits.removeIf([&place](const auto &wait) { return wait->place == place; });
+        if (look(place))
+            continue;
+        for (Wait &wait : m_waits)
+            wait.mayLook = wait.mayLook && wait.place != place;
     }
     setTimer();
 }
@@ -170,15 +211,22 @@ void AnsweredApprovals::looked(const Place &place, const ChildResult &result)
     const QStringList keys = m_waits.keys();
     for (const QString &key : keys) {
         Wait &wait = m_waits[key];
-        if (wait.place != place || wait.since > asked) // it says nothing of a newer one
+        // It says nothing of a newer one, nor more than the session said meanwhile.
+        if (wait.place != place || !wait.mayLook || std::max(wait.since, wait.told) > asked ||
+            wait.toldWorksSince)
             continue;
         const CachedSession *session = m_cache.find(key);
-        if (!session || (!listed && ++wait.failures >= kMostFailures) ||
-            (!wait.wasListed && now - wait.since >= m_options.giveUp.count())) {
+        if (!session) {
             m_waits.remove(key);
             continue;
         }
-        wait.next = now + std::clamp<qint64>((now - wait.since) / 10, m_options.least.count(),
+        if ((!listed && ++wait.failures >= kMostFailures) ||
+            (!wait.wasListed && now - wait.since >= m_options.giveUp.count())) {
+            wait.mayLook = false;
+            continue;
+        }
+        const auto least = wait.told < 0 ? m_options.least : m_options.most;
+        wait.next = now + std::clamp<qint64>((now - wait.since) / 10, least.count(),
                                              m_options.most.count());
         if (!listed)
             continue;

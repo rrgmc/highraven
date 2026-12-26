@@ -64,6 +64,17 @@ void add(HooksChange &all, const FileChange &one)
         all.error = one.error;
 }
 
+// After what was `done` already.
+HooksChange installAgentMod(const AppPaths &paths, const AgentFolder &folder, HooksChange done)
+{
+    const FileChange mod =
+        agentOf(folder).installMod(QFileInfo(folder.path).absoluteFilePath(), hookSetup(paths));
+    add(done, mod);
+    if (!mod.error.isEmpty())
+        done.error = u"The hooks are in, but the mod is not: %1"_s.arg(mod.error);
+    return done;
+}
+
 } // namespace
 
 QList<AgentFolder> findAgentFolders(const AppPaths &paths, const QString &home)
@@ -113,8 +124,11 @@ AgentHooks hooksIn(const AppPaths &paths, const AgentFolder &folder)
 
 bool isBesideOutdated(const AppPaths &paths, const AgentFolder &folder)
 {
-    return agentOf(folder).isBesideOutdated(QFileInfo(folder.path).absoluteFilePath(),
-                                            hookSetup(paths));
+    const Agent &agent = agentOf(folder);
+    const QString path = QFileInfo(folder.path).absoluteFilePath();
+    const AgentHooks::Setup setup = hookSetup(paths);
+    return agent.isBesideOutdated(path, setup) ||
+           agent.modState(path, setup) == AgentHooks::State::Outdated;
 }
 
 AgentAccount lookAtAgentFolder(const AppPaths &paths, const AgentFolder &folder)
@@ -124,6 +138,9 @@ AgentAccount lookAtAgentFolder(const AppPaths &paths, const AgentFolder &folder)
     found.hooks = hooksIn(paths, folder).state(&found.error);
     if (found.hooks == AgentHooks::State::Installed && isBesideOutdated(paths, folder))
         found.hooks = AgentHooks::State::Outdated;
+    const AgentHooks::State mod =
+        agentOf(folder).modState(QFileInfo(folder.path).absoluteFilePath(), hookSetup(paths));
+    found.hasMod = mod == AgentHooks::State::Installed || mod == AgentHooks::State::Outdated;
     if (!agentOf(folder).takesSkill())
         return found;
     const SkillState skill = skillState(folder.path, skillFor(paths, folder));
@@ -159,8 +176,17 @@ HooksChange installAgentHooks(const AppPaths &paths, const AgentFolder &folder)
             result.error =
                 u"The hooks are in, but %1 cannot say when an approval is open: %2"_s.arg(
                     agent.title(), beside.error);
+        if (result.error.isEmpty() &&
+            agent.modState(QFileInfo(folder.path).absoluteFilePath(), hookSetup(paths)) ==
+                AgentHooks::State::Outdated)
+            return installAgentMod(paths, folder, result);
     }
     return result;
+}
+
+HooksChange installAgentMod(const AppPaths &paths, const AgentFolder &folder)
+{
+    return installAgentMod(paths, folder, {});
 }
 
 HooksChange uninstallAgentHooks(const AppPaths &paths, const AgentFolder &folder)
@@ -170,15 +196,17 @@ HooksChange uninstallAgentHooks(const AppPaths &paths, const AgentFolder &folder
     // Also when the hooks could not be taken out: the program may be about to go.
     add(result, agentOf(folder).uninstallBeside(QFileInfo(folder.path).absoluteFilePath(),
                                                 hookSetup(paths)));
+    add(result,
+        agentOf(folder).uninstallMod(QFileInfo(folder.path).absoluteFilePath(), hookSetup(paths)));
     return result;
 }
 
-bool setUpAgentFolder(const AppPaths &paths, const AgentFolder &folder, bool withSkill,
-                      std::optional<bool> keepTasks, QString *error)
+bool setUpAgentFolder(const AppPaths &paths, const AgentFolder &folder, const AgentParts &parts,
+                      QString *error)
 {
     const SkillSetup skill = skillFor(paths, folder);
     // Before anything is written: a path that the skill cannot have stops all of it.
-    if (withSkill && skillText(kSummarySkill, skill, error).isEmpty())
+    if (parts.skill && skillText(kSummarySkill, skill, error).isEmpty())
         return false;
     const HooksChange result = installAgentHooks(paths, folder);
     if (!result.error.isEmpty()) {
@@ -186,8 +214,16 @@ bool setUpAgentFolder(const AppPaths &paths, const AgentFolder &folder, bool wit
         return false;
     }
     const Agent &agent = agentOf(folder);
-    if (QString why; keepTasks && agent.hasTaskSetting() &&
-                     !agent.setKeepsTasks(folder.path, *keepTasks, &why)) {
+    const QString mod =
+        parts.mod
+            ? installAgentMod(paths, folder).error
+            : agent.uninstallMod(QFileInfo(folder.path).absoluteFilePath(), hookSetup(paths)).error;
+    if (!mod.isEmpty()) {
+        *error = mod;
+        return false;
+    }
+    if (QString why; parts.keepsTasks && agent.hasTaskSetting() &&
+                     !agent.setKeepsTasks(folder.path, *parts.keepsTasks, &why)) {
         *error =
             u"The hooks are in, but %1 did not take the setting for its list of tasks: %2"_s.arg(
                 agent.title(), why);
@@ -195,8 +231,8 @@ bool setUpAgentFolder(const AppPaths &paths, const AgentFolder &folder, bool wit
     }
     if (!agent.takesSkill())
         return true;
-    return withSkill ? writeSkills(folder.path, skill, false, error)
-                     : removeSkills(folder.path, error);
+    return parts.skill ? writeSkills(folder.path, skill, false, error)
+                       : removeSkills(folder.path, error);
 }
 
 bool clearAgentFolder(const AppPaths &paths, const AgentFolder &folder, QString *error,

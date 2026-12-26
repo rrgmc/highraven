@@ -23,6 +23,14 @@ struct AgentAccount {
     AgentHooks::State hooks = AgentHooks::State::Absent; // Outdated also when the skill is
     QString error;                                       // why it is Unreadable
     bool hasSkill = false;
+    bool hasMod = false;
+};
+
+// What goes into a folder beside the hooks. What its agent does not take counts for nothing.
+struct AgentParts {
+    bool skill = false;
+    bool mod = false;
+    std::optional<bool> keepsTasks = {}; // the agent's own setting; without a value it stays
 };
 
 // The agents' usual folders, the ones beside them that they have used, and those that have had our
@@ -37,7 +45,8 @@ bool isChosenFolder(const AppPaths &paths, const AgentFolder &folder);
 
 // Our hooks in a folder, to look at or to change.
 AgentHooks hooksIn(const AppPaths &paths, const AgentFolder &folder);
-// Whether what goes beside them (Agent::installBeside) is not as it should be.
+// Whether what goes beside them (Agent::installBeside), or the mod that is there, is not as it
+// should be.
 bool isBesideOutdated(const AppPaths &paths, const AgentFolder &folder);
 
 // What was done with the hooks, and with what goes beside them. An error of the second leaves the
@@ -49,17 +58,20 @@ struct HooksChange {
 };
 
 // Puts the hooks in, or right. The first start of a new program takes long on macOS, and an agent
-// could end the hook before it runs, so this starts it once.
+// could end the hook before it runs, so this starts it once. A mod that is there is put right too.
 HooksChange installAgentHooks(const AppPaths &paths, const AgentFolder &folder);
-// Takes them out.
+// Takes them out, and the mod.
 HooksChange uninstallAgentHooks(const AppPaths &paths, const AgentFolder &folder);
 
-// The hooks, and the skill with them or without. `keepTasks` is for an agent with a setting for
-// that, and without a value leaves it as it is. On failure gives false and says why in `error`.
-bool setUpAgentFolder(const AppPaths &paths, const AgentFolder &folder, bool withSkill,
-                      std::optional<bool> keepTasks, QString *error);
+// Puts the mod in, or right.
+HooksChange installAgentMod(const AppPaths &paths, const AgentFolder &folder);
 
-// Takes the hooks and the skill out. `changed` says whether there were hooks.
+// The hooks, with these parts and without the others. On failure gives false and says why in
+// `error`.
+bool setUpAgentFolder(const AppPaths &paths, const AgentFolder &folder, const AgentParts &parts,
+                      QString *error);
+
+// Takes the hooks, the mod and the skill out. `changed` says whether there were hooks.
 bool clearAgentFolder(const AppPaths &paths, const AgentFolder &folder, QString *error,
                       bool *changed = nullptr);
 

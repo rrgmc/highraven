@@ -420,8 +420,10 @@ int changeHooks(Command &command, bool install)
 {
     command.option(u"dir"_s, u"config folder"_s);
     command.option(u"agent"_s, agentNames(u"|"_s));
-    if (install)
+    if (install) {
         command.option(u"task-list"_s);
+        command.option(u"mod"_s);
+    }
     if (!command.parse())
         return command.wrong();
     if (!isAgentKnown(command))
@@ -440,6 +442,9 @@ int changeHooks(Command &command, bool install)
     const bool keepTasks = install && command.isSet(u"task-list"_s);
     if (keepTasks && !agent.hasTaskSetting())
         return command.wrong(u"%1 has no setting for its list of tasks"_s.arg(agent.title()));
+    const bool withMod = install && command.isSet(u"mod"_s);
+    if (withMod && !agent.takesMod())
+        return command.wrong(u"%1 takes no mod"_s.arg(agent.title()));
     const HooksChange result = install ? installAgentHooks(command.paths(), place)
                                        : uninstallAgentHooks(command.paths(), place);
     if (!result.error.isEmpty())
@@ -455,6 +460,13 @@ int changeHooks(Command &command, bool install)
                           : u"%1 has none of our hooks"_s.arg(settings));
     if (!install)
         return kDone;
+    if (withMod) {
+        const HooksChange mod = installAgentMod(command.paths(), place);
+        if (!mod.error.isEmpty())
+            return command.failed(mod.error);
+        printLine(mod.changed ? u"mod installed, for new sessions"_s
+                              : u"the mod is there already"_s);
+    }
     if (const QString next = agent.afterInstall(); result.changed && !next.isEmpty())
         printLine(next);
     if (!keepTasks) {

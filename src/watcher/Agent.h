@@ -86,6 +86,16 @@ public:
     {
         return {};
     }
+    // Whether a part of ours can run inside its sessions, for what its hooks do not say
+    // (docs/watcher.md, "The mod"). The user chooses it. Then the others look at it, put it in or
+    // right, and take it out. Unreadable is one that is not ours.
+    virtual bool takesMod() const { return false; }
+    virtual AgentHooks::State modState(const QString &, const AgentHooks::Setup &) const
+    {
+        return AgentHooks::State::Absent;
+    }
+    virtual FileChange installMod(const QString &, const AgentHooks::Setup &) const { return {}; }
+    virtual FileChange uninstallMod(const QString &, const AgentHooks::Setup &) const { return {}; }
     // Its usual config folder below `home`, whether it is there or not, and the others beside it
     // that it has used, for other accounts.
     virtual QStringList foldersIn(const QString &home) const = 0;

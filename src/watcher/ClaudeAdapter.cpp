@@ -1,6 +1,7 @@
 #include "watcher/ClaudeAdapter.h"
 
 #include "watcher/ClaudeHooks.h"
+#include "watcher/ClaudeMod.h"
 #include "watcher/ClaudeProgram.h"
 #include "watcher/ClaudeTools.h"
 #include "watcher/ClaudeTranscript.h"
@@ -205,6 +206,19 @@ public:
         return {};
     }
     const HooksFormat &hooks() const override { return claudeHooks(); }
+    bool takesMod() const override { return true; }
+    AgentHooks::State modState(const QString &folder, const AgentHooks::Setup &setup) const override
+    {
+        return claudeModState(folder, setup);
+    }
+    FileChange installMod(const QString &folder, const AgentHooks::Setup &setup) const override
+    {
+        return installClaudeMod(folder, setup);
+    }
+    FileChange uninstallMod(const QString &folder, const AgentHooks::Setup &setup) const override
+    {
+        return uninstallClaudeMod(folder, setup);
+    }
     QStringList foldersIn(const QString &home) const override
     {
         QStringList folders{home + u"/.claude"_s};
@@ -294,6 +308,15 @@ std::optional<AgentEvent> readClaudeEvent(const HandOver &handOver)
     AgentEvent read;
     Event &event = read.event;
     event.nativeEvent = hook;
+    if (hook == kModState) {
+        event.agent = handOver.agent;
+        event.sessionId = input.value("session_id"_L1).toString();
+        event.time = Time(std::chrono::milliseconds(handOver.at.toMSecsSinceEpoch()));
+        if (event.sessionId.isEmpty())
+            return std::nullopt;
+        read.sessionState = claudeSessionState(input.value("status"_L1).toString());
+        return read;
+    }
     Needs needs;
     if (hook == "Notification"_L1) {
         const QString type = input.value("notification_type"_L1).toString();

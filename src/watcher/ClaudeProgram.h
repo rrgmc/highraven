@@ -16,6 +16,9 @@ struct CachedSession;
 struct UsageCall;
 enum class ListedSession;
 
+// What `claude agents` and our mod call the state of a session.
+ListedSession claudeSessionState(const QString &status);
+
 // Running `claude -p` for a summary, or for how far a session is (docs/claude-code.md, "Running
 // claude -p for a summary").
 
