@@ -70,7 +70,6 @@ private slots:
     void leavesTheRestAsItIs_data();
     void leavesTheRestAsItIs();
     void changesNothingTheSecondTime();
-    void makesABackup();
     void putsWrongOnesRight();
     void leavesATestCopyAlone();
     void readsTheOtherForm();
@@ -167,6 +166,9 @@ void ClaudeHooksTest::leavesTheRestAsItIs()
     const auto installed = hooks.install();
     QVERIFY2(installed.changed, qPrintable(installed.error));
     QCOMPARE(hooks.state(), State::Installed);
+    QCOMPARE(read(installed.backup), text);
+    QVERIFY(isPrivate(installed.backup)); // settings can hold keys
+    QCOMPARE(backups().size(), 1);
     const QByteArray with = read();
     QVERIFY(with != text);
     qsizetype kept = 0;
@@ -207,16 +209,6 @@ void ClaudeHooksTest::changesNothingTheSecondTime()
     write(kTheirs);
     QVERIFY(!hooks().uninstall().changed);
     QCOMPARE(read(), kTheirs);
-}
-
-void ClaudeHooksTest::makesABackup()
-{
-    write(kTheirs);
-    const auto result = hooks().install();
-    QVERIFY(result.changed);
-    QCOMPARE(read(result.backup), kTheirs);
-    QVERIFY(isPrivate(result.backup)); // settings can hold keys
-    QCOMPARE(backups().size(), 1);
 }
 
 void ClaudeHooksTest::putsWrongOnesRight()
