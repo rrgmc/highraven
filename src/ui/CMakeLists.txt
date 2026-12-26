@@ -99,6 +99,7 @@ highraven_add_library(highraven_ui
     sessions/PillLookEditor.cpp sessions/PillLookEditor.h
     sessions/PillsDialog.cpp sessions/PillsDialog.h
     sessions/PreviewSessions.cpp sessions/PreviewSessions.h
+    sessions/SelectionSeen.cpp sessions/SelectionSeen.h
     sessions/SessionCommands.cpp sessions/SessionCommands.h
     sessions/SessionDetails.cpp sessions/SessionDetails.h
     sessions/SessionLayoutDialog.cpp sessions/SessionLayoutDialog.h

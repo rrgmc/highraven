@@ -22,7 +22,7 @@ namespace highraven
 using namespace Qt::StringLiterals;
 
 SessionDetailsPanel::SessionDetailsPanel(const PanelServices &services, QWidget *parent)
-    : PanelWidget(parent), m_services(services)
+    : PanelWidget(parent), m_services(services), m_seen(services.data, *this)
 {
     m_column = new QVBoxLayout(this);
     m_column->setContentsMargins(0, 0, 0, 0);
@@ -121,6 +121,11 @@ void SessionDetailsPanel::follow()
         };
         connect(list, &SessionListPanel::selectedSessionChanged, this, take);
         connect(list, &SessionListPanel::selectedSessionPicked, this, take);
+        // Not in showSelected(): that also shows what was selected already.
+        connect(list, &SessionListPanel::selectedByUser, this, [this](const QString &session) {
+            if (session == this->session())
+                m_seen.begin(session);
+        });
     }
     showSelected();
 }
@@ -189,6 +194,7 @@ void SessionDetailsPanel::showMessage()
 
 void SessionDetailsPanel::setContent(QWidget *content)
 {
+    m_seen.end();
     if (QWidget *before = std::exchange(m_content, content)) {
         m_column->removeWidget(before);
         before->hide();

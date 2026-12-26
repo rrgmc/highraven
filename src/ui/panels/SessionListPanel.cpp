@@ -84,7 +84,10 @@ SessionListPanel::SessionListPanel(const PanelServices &services, QWidget *paren
         if (QGuiApplication::keyboardModifiers() == Qt::NoModifier)
             click(index);
     });
-    connect(m_view, &QListView::clicked, this, &SessionListPanel::selectedSessionPicked);
+    connect(m_view, &QListView::clicked, this, [this] {
+        emit selectedSessionPicked();
+        tellSelectedByUser();
+    });
     connect(m_view, &RowListView::rowOpened, this, &SessionListPanel::open);
     connect(m_view, &RowListView::middleClicked, this,
             [this](const QModelIndex &index, Qt::KeyboardModifiers modifiers) {
@@ -113,7 +116,11 @@ SessionListPanel::SessionListPanel(const PanelServices &services, QWidget *paren
     connect(m_view->selectionModel(), &QItemSelectionModel::selectionChanged, this,
             &SessionListPanel::takeSelection);
     // When the model starts again, a selected row that is gone tells nothing.
-    connect(m_model, &RowModel::updated, this, &SessionListPanel::takeSelection);
+    connect(m_model, &RowModel::aboutToUpdate, this, [this] { m_areRowsChanging = true; });
+    connect(m_model, &RowModel::updated, this, [this] {
+        takeSelection();
+        m_areRowsChanging = false;
+    });
     connect(m_model, &SessionListModel::countsChanged, this, &PanelWidget::countsChanged);
     connect(m_model, &RowModel::updated, this, &SessionListPanel::updateState);
     // The ages go on in the rows that are in sight, and stand still without a collector.
@@ -315,6 +322,7 @@ void SessionListPanel::showSession(const QString &session)
     m_view->scrollTo(index);
     m_view->setFocus();
     emit selectedSessionPicked();
+    tellSelectedByUser();
     if (showsBeside())
         showBeside(session);
 }
@@ -348,6 +356,14 @@ void SessionListPanel::takeSelection()
         return;
     m_selectedSession = session;
     emit selectedSessionChanged();
+    if (!m_areRowsChanging)
+        tellSelectedByUser();
+}
+
+void SessionListPanel::tellSelectedByUser()
+{
+    if (!m_selectedSession.isEmpty() && selected().size() == 1)
+        emit selectedByUser(m_selectedSession);
 }
 
 void SessionListPanel::addDetailsPanel()
