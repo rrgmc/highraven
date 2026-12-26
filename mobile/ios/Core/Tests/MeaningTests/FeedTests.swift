@@ -63,7 +63,7 @@ import Testing
     }
 
     @Test func aDayThatComesTwiceHasTwoKeys() {
-        let rows = Feed(entries: [entry(2), entry(-900), entry(1)]).rows(in: .gmt, onlyNotices: false)
+        let rows = Feed(entries: [entry(2), entry(-900), entry(1)]).rows(in: .gmt)
         #expect(rows.count == 6)
         #expect(Set(rows.map(\.id)).count == 6)
     }

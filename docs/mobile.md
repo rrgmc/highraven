@@ -63,7 +63,7 @@ A **view** is a tab with one panel: a name, a [panel type](design.md#panel-types
 }
 ```
 
-- **The first start makes three:** [Now](#the-view-now), "By project", without the ended sessions, and "Activity". An app that was there before "Activity" keeps the tabs that it has: `+` adds one. On iOS, one that has a collector already counts as such an app.
+- **The first start makes three:** [Now](#the-view-now), "By project", without the ended sessions, and "Activity".
 - Views are added, renamed, reordered, duplicated and deleted. The last one cannot be deleted.
 - The filter, grouping and order mean exactly what they do on the [desktop](design.md#panel-settings), with the same form: a tap goes from "any" to "only this" to "not this".
 - **A new view** has the desktop's default settings and its type's name, unless one writes another, and its form opens. Now and "By project" do not come back by themselves after they were deleted.
@@ -96,20 +96,13 @@ A layout says which parts of a session show in a list, and how, as [on the deskt
 
 **The file** is `layouts.json` beside `views.json`, in [the desktop's format](design.md#the-file), on this device alone. A file that a newer version made is never written over: changes last until the app ends. A broken one is set aside as `layouts.json.broken`, at the first change. Until then the lists look as in Full.
 
-**The switches of before** are converted once, at the first start of a version with layouts, so that every list looks as it did. [What becomes of them](milestones.md#where-they-are-kept) is in the milestone.
-
-- **The layouts are written first,** then the views, then `"converted": true` in `layouts.json`. An app that ends in between goes on at its next start: it finds the layouts that it made by their choices, and makes none twice.
-- **Nothing is converted or written** while one of the two files is damaged or from a newer version. The app tries again at each start.
-- **A new installation** starts as converted, with Full as the default.
-- **The old keys stay** where they were, for an older version: `state_as_circle`, `status_as_square` and the switches in a view, and the first two in `settings.json`. What such a version changes later does not come back into the layouts, and a view that it adds follows the default.
-
 ### The view Now
 
 What needs me first, for a quick look. It is an ordinary view of the sessions, which can be changed, moved and deleted. It begins with these settings:
 
 - **The filter** leaves out the merged and the ended sessions.
 - **The groups** are the statuses, in the [desktop's order](design.md#panel-settings): what needs me is at the top. **Idle** is folded.
-- **An app that had views before** gets it once, as its first tab. `"has_now": true` in `views.json` says that it did, so a deleted one stays away. On iOS, a column of the [board](#tablet-board) that had the page Now has this view.
+- **It is the first tab of a new installation.** Deleted, it stays away.
 
 ## Screens
 
@@ -277,7 +270,6 @@ The desktop finds collectors by [UDP broadcast](collector.md#discovery). On iOS 
 
 Built, and described in [protocol.md](protocol.md#a-viewers-token): `"kind": "viewer"` in `start`, one `viewer_token` from `collect`, and `GET /stream?only=notices`. What the app has to do with it:
 
-- **An older collector** does not know `kind` and gives the two tokens of a machine. The app then removes itself (`DELETE /machines/this`), keeps neither, and says that the collector needs an upgrade.
 - **A lost phone** is taken off with **Remove** under **Paired machines…**, where viewers are marked as such. Its tokens for GitHub and GitLab are then revoked at GitHub and GitLab.
 
 ## What a viewer may do
@@ -346,8 +338,8 @@ A setting in the app, off at first. A foreground service keeps [a stream of the 
 On Android, with the background service on. No app can draw on its own icon there: the launcher makes its badge from the app's notifications. Samsung's shows a number when the user chose that in the system's settings, and Android's own shows a dot.
 
 - **It counts the notifications of the sessions:** one for each that needs input, has an error or may be stuck. One that was wiped away or tapped counts no more, also when its session still waits. Nor does one whose session was [set aside](design.md#setting-a-session-aside), since that closes it.
-- **Neither a pull request, nor the lasting notification, nor a lost connection counts.** Whether a category counts is fixed when it is made, so the one of the pull requests has a new ID after 1.3.1, and takes over what the user had set.
-- **Up to 1.4.0 the lasting notification had the number of the sessions without one of their own,** and said "2 sessions need input". For that it moved between two categories. It looked like a second notification of the same question, and with its usual category turned off Android refused the way back and left it on the screen.
+- **Neither a pull request, nor the lasting notification, nor a lost connection counts.** Whether a category counts is fixed when it is made.
+- **The lasting notification has no number of its own.** An earlier version gave it that of the sessions without a notification, and moved it between two categories for that. It looked like a second notification of the same question, and with its usual category turned off Android refused the way back and left it on the screen.
 - **Samsung's launcher counts like this,** [seen on a phone](platforms.md#android). A question of a collector that the app showed before stays in the number until its notification goes.
 
 ### ntfy
@@ -557,7 +549,6 @@ Done when every shared case passes; when Now and "By project" show on the iPad w
    **Built** (December 2026): [as described above](#views), with the names, choices and defaults of the desktop. For every shared case of a view, a test begins with a new view and taps its way through the form's rules to the same list. Left out are the two cases that both ask for a value and leave it out, which the desktop's form cannot make either. The app's tests draw the pages in both layouts, and they were looked at in the simulator. On a real iPad with iPadOS 17, the user found that renaming, moving, duplicating and deleting a view work, and turning the iPad with the form open. So does a swipe to the next view in split screen that begins on a session.
    - **`ViewDesk`,** in `Core`, makes every change of the views and has the page that is open, so it stays when the layout changes. After the view that shows was deleted, the one that takes its place shows, or the one before it.
    - **Session layouts** came later, with [M24](milestones.md#m24-session-layouts-on-phones-and-tablets) (December 2026). `LayoutList` reads and writes `layouts.json`, in the same way as `views.json` (`KeptFile`). `LayoutDesk` makes every change, and the pages are in `UI/LayoutsPage.swift`.
-     - **The conversion** is `loadChoices`, when the app starts. It writes the layouts, then the views, then the flag `converted`. When the app is stopped in between, the next start does it again, and finds the layouts that are there already by their choices. It writes nothing when one of the two files is damaged or of a newer version.
      - **The preview stands beside the choices** when the page has 640 points or more, which it has on an iPad. A sheet is narrower since iPadOS 18, so there the page asks for a wide one.
      - **"All" branches,** which only the desktop offers, shows as "At most" with 5. It is kept until another choice is made.
      - **With VoiceOver** the actions of a view's tab have one **Layout…**, which opens the form at that row.

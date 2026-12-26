@@ -3,7 +3,6 @@ package com.rangelreale.highraven.store
 import com.rangelreale.highraven.meaning.GroupLevel
 import com.rangelreale.highraven.meaning.SessionListSettings
 import com.rangelreale.highraven.meaning.SessionOrder
-import com.rangelreale.highraven.meaning.View
 import com.rangelreale.highraven.meaning.jsonObjectOf
 import java.io.File
 import kotlinx.coroutines.runBlocking
@@ -21,8 +20,8 @@ class ViewListTest {
 
     private val file by lazy { File(folder.root, "views.json") }
 
-    private fun list(file: File = this.file, alsoFirst: () -> View? = { null }) =
-        ViewList(file, ViewList.nowView("Now"), ViewList.byProjectView("By project"), alsoFirst)
+    private fun list(file: File = this.file) =
+        ViewList(file, listOf(ViewList.nowView("Now"), ViewList.byProjectView("By project"), ViewList.activityView("Activity")))
 
     private fun loaded() = list().also { runBlocking { it.load() } }
 
@@ -33,51 +32,26 @@ class ViewListTest {
 
     private val ViewList.settings get() = SessionListSettings.fromJson(first.settings)
 
+    private val ViewList.names get() = checkNotNull(state.value).views.map { it.name }
+
     /** Those of docs/mobile.md, "Views". */
     @Test
-    fun theFirstStartMakesNowAndByProject() {
+    fun theFirstStartMakesThree() = runBlocking {
         val list = list()
         assertNull(list.state.value)
-        runBlocking { list.load() }
-        assertEquals("Now" to "sessions", list.first.name to list.first.type)
+        list.load()
+        assertEquals(listOf("Now", "By project", "Activity"), list.names)
+        assertEquals(listOf("sessions", "sessions", "activity"), checkNotNull(list.state.value).views.map { it.type })
         assertEquals(listOf("merged", "ended"), list.settings.filter.status.exclude)
         assertEquals(listOf(GroupLevel.Status) to listOf("status=idle"), list.settings.group to list.settings.collapsed)
-        val second = checkNotNull(list.state.value).views[1]
-        assertEquals("By project" to "sessions", second.name to second.type)
-        val settings = SessionListSettings.fromJson(second.settings)
+        val settings = SessionListSettings.fromJson(checkNotNull(list.state.value).views[1].settings)
         assertEquals(listOf("ended"), settings.filter.state.exclude)
         assertEquals(listOf(GroupLevel.Project), settings.group)
         assertEquals(true to SessionOrder.LastActivity, settings.needsInputFirst to settings.order)
-        assertFalse(file.exists())
-    }
-
-    /** It took the place of a page of the app. Who deletes it does not get it again. */
-    @Test
-    fun whoHadViewsBeforeGetsNowOnce() = runBlocking {
-        file.writeText("""{"version": 1, "views": [{"id": "a", "name": "Mine", "type": "sessions"}]}""")
-        assertEquals(listOf("Now", "Mine"), loaded().all.map { it.first })
-        val list = loaded()
-        assertEquals(listOf("Now", "Mine"), list.all.map { it.first })
+        // Who deletes one does not get it again.
         assertTrue(list.change { it.without(list.first.id) })
-        assertEquals(listOf("Mine"), loaded().all.map { it.first })
+        assertEquals(listOf("By project", "Activity"), loaded().names)
     }
-
-    /** It stays without the second one when that one is deleted, or when the app is older than it. */
-    @Test
-    fun onlyANewInstallationHasTheActivityToo() = runBlocking {
-        val activity = { ViewList.activityView("Activity") }
-        fun started() = list(alsoFirst = activity).also { runBlocking { it.load() } }
-        assertEquals(listOf("Now" to "sessions", "By project" to "sessions", "Activity" to "activity"), started().all)
-        // The next start is not the first, and has paired by then.
-        assertEquals(listOf("Now" to "sessions", "By project" to "sessions", "Activity" to "activity"), loaded().all)
-        started().change { views -> views.copy(views = views.views.take(2)) }
-        assertEquals(listOf("Now" to "sessions", "By project" to "sessions"), started().all)
-        file.writeText("no JSON")
-        assertEquals(listOf("Now" to "sessions", "By project" to "sessions"), started().all)
-        assertEquals("no JSON", file.readText())
-    }
-
-    private val ViewList.all get() = checkNotNull(state.value).views.map { it.name to it.type }
 
     @Test
     fun keepsWhatIsCollapsed() = runBlocking {
@@ -134,9 +108,9 @@ class ViewListTest {
         file.writeText("""{"version": 1, "views": [{"id": "a", "name": "1"}, {"id": "a", "name": "2"}, {"name": "3"}, {}]}""")
         val list = loaded()
         val views = checkNotNull(list.state.value).views
-        assertEquals(listOf("Now", "1", "2", "3", ""), views.map { it.name })
-        assertEquals("a", views[1].id)
-        assertEquals(5, views.map { it.id }.filter { it.isNotEmpty() }.toSet().size)
+        assertEquals(listOf("1", "2", "3", ""), views.map { it.name })
+        assertEquals("a", views[0].id)
+        assertEquals(4, views.map { it.id }.filter { it.isNotEmpty() }.toSet().size)
         assertTrue(list.change { it.without("a") })
         assertEquals(views.map { it.id } - "a", checkNotNull(loaded().state.value).views.map { it.id })
     }

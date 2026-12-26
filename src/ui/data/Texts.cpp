@@ -132,13 +132,10 @@ QString hiddenStatus()
 QString status(const SessionStatus &status)
 {
     // They only say how the pull request stands: neither asks for anything now.
-    if (status.kind == SessionStatus::Kind::YourTurn) {
-        if (status.reason == SessionStatus::Reason::Draft)
-            return tr("Draft PR");
-        if (status.reason == SessionStatus::Reason::Open)
-            return tr("PR has no checks");
-        return state(SessionState::Idle); // a finished turn, as an older collector says it
-    }
+    if (status.reason == SessionStatus::Reason::Draft)
+        return tr("Draft PR");
+    if (status.reason == SessionStatus::Reason::Open)
+        return tr("PR has no checks");
     return texts::status(status.kind);
 }
 

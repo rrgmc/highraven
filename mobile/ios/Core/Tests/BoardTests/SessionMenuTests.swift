@@ -26,7 +26,7 @@ import Testing
     }
 
     @Test func offersPillsWhereThereAreSome() {
-        #expect(!MenuOffer(SampleBoard.connected).hasPills(session), "a collector that is too old for them")
+        #expect(!MenuOffer(SampleBoard.connected).hasPills(session), "they are not loaded yet")
         let offer = MenuOffer(changed(SampleBoard.connected) { $0.data.looks = PillLooks() })
         #expect(offer.hasPills(session))
         #expect(!offer.hasPills(Session(id: "claude:9")), "it has no project, machine or account")
@@ -40,7 +40,7 @@ import Testing
         ], switches: [AttentionChoice(id: "starred", name: "Starred"), AttentionChoice(id: "ours", name: "Ours")])
 
     @Test func offersTheLevelsInTheirOrderWithATickAtTheOneThatIsSo() {
-        #expect(MenuOffer(SampleBoard.connected).levels(of: session).isEmpty, "a collector that is too old for them")
+        #expect(MenuOffer(SampleBoard.connected).levels(of: session).isEmpty, "they are not loaded yet")
         #expect(MenuOffer(SampleBoard.connected).switches(of: session).isEmpty)
         let offer = MenuOffer(changed(SampleBoard.connected) { $0.data.attention = levels })
         let usual = offer.levels(of: session)

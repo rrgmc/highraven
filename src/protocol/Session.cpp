@@ -259,7 +259,7 @@ Session Session::fromJson(const QJsonObject &json)
     session.archived = json.value("archived"_L1).toBool();
     session.category = SessionCategory::fromJson(json.value("category"_L1).toObject());
     session.times = WorkTimes::readFrom(json);
-    // An older collector does not tell it, and a newer one may tell one that is not known here.
+    // A newer collector may tell one that is not known here.
     session.status = SessionStatus::fromJson(json.value("status"_L1).toObject());
     if (session.status.kind == SessionStatus::Kind::Unknown)
         session.status = statusOf(session);

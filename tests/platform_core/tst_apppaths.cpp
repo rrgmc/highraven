@@ -75,11 +75,10 @@ void AppPathsTest::testCopySharesNothing()
     QSet<QString> names;
     for (const AppPaths &paths : all) {
         for (const App app : kApps)
-            names << paths.oldSocketName(app) << paths.lockFile(app);
+            names << paths.lockFile(app);
+        names << paths.folderMark();
     }
-    QCOMPARE(names.size(), 3 * 3 * 2);
-    // macOS allows 104 characters for a socket's whole path, most of them its temporary folder's.
-    QVERIFY(AppPaths().oldSocketName(App::Collector).size() < 45);
+    QCOMPARE(names.size(), 3 * (3 + 1));
 }
 
 void AppPathsTest::portsOfManyFolders()
@@ -104,7 +103,7 @@ void AppPathsTest::sameFolderWrittenInOtherWays()
     for (const QString &other : others) {
         const AppPaths same(other);
         QCOMPARE(same.root(), paths.root());
-        QCOMPARE(same.oldSocketName(App::Ui), paths.oldSocketName(App::Ui));
+        QCOMPARE(same.folderMark(), paths.folderMark());
         QCOMPARE(same.ports().collector, paths.ports().collector);
     }
 }
@@ -113,10 +112,10 @@ void AppPathsTest::sameMarkBeforeAndAfterTheFolderIsMade()
 {
     const QTemporaryDir folder;
     const AppPaths paths(folder.filePath(QStringLiteral("New/Folder")));
-    const QString name = paths.oldSocketName(App::Watcher);
+    const QString mark = paths.folderMark();
     const quint16 port = paths.ports().watcher;
     QVERIFY(QDir().mkpath(paths.root()));
-    QCOMPARE(paths.oldSocketName(App::Watcher), name);
+    QCOMPARE(paths.folderMark(), mark);
     QCOMPARE(paths.ports().watcher, port);
 }
 
@@ -131,7 +130,7 @@ void AppPathsTest::followsLinks()
     // On Windows QFile::link makes a shortcut, which is a file and not a folder.
     if (!QFileInfo(link + QStringLiteral("/.")).isDir())
         QSKIP("The link is not a folder to the system");
-    QCOMPARE(AppPaths(link).oldSocketName(App::Ui), AppPaths(real).oldSocketName(App::Ui));
+    QCOMPARE(AppPaths(link).folderMark(), AppPaths(real).folderMark());
 }
 
 void AppPathsTest::handsTheFolderOn()

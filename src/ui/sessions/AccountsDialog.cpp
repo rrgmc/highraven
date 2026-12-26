@@ -117,9 +117,7 @@ void AccountsDialog::load()
         if (answer.ok())
             showAccounts(fromJsonArray<Account>(answer.json.value("accounts"_L1).toArray()));
         else
-            say(answer.isNotFound()
-                    ? tr("This collector is of an older version, which cannot name accounts.")
-                    : answer.error);
+            say(answer.error);
     });
 }
 

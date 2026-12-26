@@ -67,7 +67,7 @@ signals:
     void steppedDown(qint64 revision);
     // It stepped down for another one already, or another one took its place. Ends it.
     void steppedDownForAnother(const highraven::Successor &primary);
-    // It cannot be asked, in words for people: too old, or it does not know the token. Ends it.
+    // It cannot be asked, in words for people, as when it does not know the token. Ends it.
     void failed(const QString &why);
 
 private:

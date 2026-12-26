@@ -13,51 +13,12 @@ namespace
 // Longer than the ID of any level or switch.
 constexpr qsizetype kMaxId = 64;
 
-struct NamedKind {
-    SessionMark::Kind kind;
-    QLatin1StringView name; // also its key in an entry
-};
-constexpr NamedKind kKinds[] = {
-    {SessionMark::Kind::Archived, "archived"_L1},
-    {SessionMark::Kind::Category, "category"_L1},
-    {SessionMark::Kind::Attention, "attention"_L1},
-    {SessionMark::Kind::Switch, "switch"_L1},
-};
-
 bool isId(const QString &id)
 {
     return !id.isEmpty() && id.size() <= kMaxId;
 }
 
 } // namespace
-
-SessionMark::Kinds SessionMark::allKinds()
-{
-    Kinds all;
-    for (const NamedKind &one : kKinds)
-        all |= one.kind;
-    return all;
-}
-
-QStringList SessionMark::namesOf(Kinds kinds)
-{
-    QStringList names;
-    for (const NamedKind &one : kKinds) {
-        if (kinds.testFlag(one.kind))
-            names.append(one.name);
-    }
-    return names;
-}
-
-SessionMark::Kinds SessionMark::kindsOf(const QStringList &names)
-{
-    Kinds kinds;
-    for (const NamedKind &one : kKinds) {
-        if (names.contains(one.name))
-            kinds |= one.kind;
-    }
-    return kinds;
-}
 
 QJsonObject SessionMark::toJson() const
 {

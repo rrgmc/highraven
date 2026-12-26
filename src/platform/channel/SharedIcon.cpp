@@ -223,7 +223,7 @@ void IconGuest::read()
         if (!message)
             return;
         if (!m_joined) {
-            // A headless Watcher, or one of an older version, says no.
+            // A headless Watcher says no.
             if (!message->value("ok"_L1).toBool()) {
                 leave();
                 return;

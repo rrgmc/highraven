@@ -1,6 +1,5 @@
 #include "platform/channel/Channel.h"
 
-#include "platform/core/InstanceLock.h"
 #include "platform/core/PrivateFiles.h"
 #include "platform/core/PrivateWrite.h"
 
@@ -96,13 +95,7 @@ bool connectToProgram(QLocalSocket &socket, const AppPaths &paths, App app,
     const QDeadlineTimer deadline(limit);
     const QString folder = paths.dataFolder(app);
     socket.setReadBufferSize(kLongestAnswer + 1);
-    if (connectToOurs(socket, readName(paths, app), folder, deadline))
-        return true;
-    // One of 1.0.0 or before can still run when this version is started, installed or told to stop
-    // it, and it knows only the old name. Tried only while one does run and has not answered above,
-    // as anybody can have taken that name.
-    return InstanceLock::isTaken(paths, app) &&
-           connectToOurs(socket, paths.oldSocketName(app), folder, deadline);
+    return connectToOurs(socket, readName(paths, app), folder, deadline);
 }
 
 } // namespace highraven

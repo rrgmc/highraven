@@ -297,13 +297,7 @@ extension WindowTests {
         @Test func voiceOverHasTheChoicesAsActions() async throws {
             let board = SampleBoard(SampleBoard.busy)
             board.state.data.attention = levels
-            let folder = URL.temporaryDirectory.appending(path: UUID().uuidString)
-            let parts = BoardParts(
-                board: board,
-                views: ViewList(
-                    file: folder.appending(path: "views.json"), nowName: "Now", byProjectName: "By project"),
-                layouts: LayoutList(file: folder.appending(path: "layouts.json")),
-                settings: AppSettings(file: folder.appending(path: "settings.json")))
+            let parts = Sample.now.parts(board)
             func actions(_ session: Session, _ state: BoardState) async throws -> [String] {
                 try await Spoken.actions(
                     of: row(session, ListLook()).environment(\.parts, parts).environment(\.menuOffer, MenuOffer(state)))

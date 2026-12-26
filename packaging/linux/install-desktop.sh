@@ -38,9 +38,6 @@ for file in "$here"/share/applications/*.desktop; do
     mkdir -p "$data/applications"
     sed "s|^Exec=\(.*\)\$|Exec=\"$quoted/\1\"|" "$file" > "$data/applications/$name"
 done
-# The app under its name of before 0.6.0.
-rm -f "${data:?}/applications/highraven-reporter-tray.desktop" \
-    "$data"/icons/hicolor/*/apps/highraven-reporter-tray.png
 for file in "$here"/share/icons/hicolor/*/apps/*.png; do
     icon=${file#"$here/share/icons/hicolor/"}
     if [ -n "$remove" ]; then

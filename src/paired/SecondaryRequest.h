@@ -18,7 +18,6 @@ namespace highraven
 enum class CopiedFrom {
     Primary,
     Secondary, // a secondary is never copied from
-    TooOld,    // it knows no /settings
     Refused,   // it does not take this computer's token, or refuses to say
     Silent,    // it does not answer now
 };

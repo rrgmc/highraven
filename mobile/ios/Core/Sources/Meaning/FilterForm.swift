@@ -144,7 +144,7 @@ public struct FilterValues: Hashable, Sendable {
         return values
     }
 
-    /// The agent only counts once there are several, and the attention where the collector has levels or switches.
+    /// The agent only counts once there are several, and the attention once its levels or switches are known.
     public func offers(_ field: FilterField, in filter: SessionFilter) -> Bool {
         if filter[keyPath: field.path] != SessionFilter.Field() { return true }
         let count = known[field, default: []].count
@@ -206,20 +206,14 @@ extension SessionFilter {
 /// The groups of a view, outermost first.
 extension [GroupLevel] {
     /// How many levels a form shows: those that there are, and one more while there is another to choose.
-    public func levelsOffered(_ attention: AttentionChoices) -> Int {
-        choices(at: count, attention).isEmpty ? count : count + 1
-    }
+    public var levelsOffered: Int { choices(at: count).isEmpty ? count : count + 1 }
 
     /// Nil where the groups have ended.
     public func level(at depth: Int) -> GroupLevel? { indices.contains(depth) ? self[depth] : nil }
 
-    /// What the level at `depth` can be: what those outside it do not have. The attention only where the
-    /// collector has levels, or where these groups have it already.
-    public func choices(at depth: Int, _ attention: AttentionChoices) -> [GroupLevel] {
-        GroupLevel.allCases.filter { level in
-            !prefix(depth).contains(level)
-                && (level != .attention || !attention.levels.isEmpty || contains(.attention))
-        }
+    /// What the level at `depth` can be: what those outside it do not have.
+    public func choices(at depth: Int) -> [GroupLevel] {
+        GroupLevel.allCases.filter { !prefix(depth).contains($0) }
     }
 
     /// With `level` at `depth`, from where it was further in. Nil ends the groups there.

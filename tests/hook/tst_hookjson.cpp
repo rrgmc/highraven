@@ -3,7 +3,6 @@
 #include "hook/HookOptions.h"
 
 #include <QDateTime>
-#include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QTest>
@@ -139,7 +138,6 @@ void HookJsonTest::putsTheInputInUnchanged()
     const QJsonObject object = parsed(body);
     QCOMPARE(object["id"].toString(), QStringLiteral("0f"));
     QCOMPARE(object["agent"].toString(), QStringLiteral("claude"));
-    QVERIFY(!object.contains("account"));
     QCOMPARE(object["app_account"].toObject(),
              (QJsonObject{{"email", "someone@example.com"}, {"organization", "1a-2b"}}));
     QCOMPARE(object["config_dir"].toString(), QStringLiteral("C:\\Users\\me\\.claude-work"));
@@ -192,12 +190,11 @@ void HookJsonTest::givesEachAgentsOwnVariables()
 
 void HookJsonTest::readsOptions()
 {
-    const HookOptions options = HookOptions::parse(
-        {"--agent", "claude", "--account", "my work", "--spool-first", "--data", "folder"});
+    const HookOptions options =
+        HookOptions::parse({"--agent", "claude", "--spool-first", "--data", "folder"});
     QCOMPARE(options.agent, std::string("claude"));
     QVERIFY(options.spoolFirst);
     QCOMPARE(options.dataFolder, std::string("folder"));
-    QCOMPARE(HookOptions::parse({"--agent", "claude", "--account"}).agent, std::string("claude"));
 
     // A longer hand-over is for a test copy only, and still ends long before the hook does.
     constexpr std::int64_t ms = 1000;

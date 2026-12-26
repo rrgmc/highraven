@@ -248,8 +248,6 @@ void MainWindow::Private::loadLayouts()
         banner->say(MainWindow::tr("The session layouts could not be read, so every list looks as "
                                    "in the layout Full. The file is still there."),
                     problem);
-    else if (!all->isConverted())
-        listlayouts::convert(store, *all, UiSettings::oldSessionLook(settingsFile()));
 }
 
 void MainWindow::Private::load()

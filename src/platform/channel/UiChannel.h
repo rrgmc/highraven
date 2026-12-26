@@ -21,12 +21,11 @@ namespace highraven
 //
 // One request per connection, as lines of JSON:
 //
-//   UI:      {"app":"highraven","pid":4242}
+//   UI:      {"app":"highraven"}
 //   Caller:  {"do":"show"}
 //   UI:      {"ok":true}
 //
-// The process ID is for callers of up to 1.0.0: those of today have it from the system. "do" says
-// what, and the other keys are its arguments: a clicked notification sends
+// "do" says what, and the other keys are its arguments: a clicked notification sends
 // {"do":"openSession","id":"..."}. A UI that does not know the action shows its window all the same
 // and answers {"ok":false,"error":"unknown"}. Before it asks for a window, the caller lets the UI's
 // process take the keyboard (Foreground.h).

@@ -1,3 +1,1 @@
-- linux: `tst_manysessions` and the parts of `tst_programtrays` run beside other tests again. Look at whether they pass, and at the time of all tests: 175 s before, about 160 s expected.
-- windows: the same tests; 249 s before, about 235 s expected.
-- sanitizers: the same tests; under TSan 442 s before, about 360 s expected.
+- sanitizers: `tst_manysessions` and the parts of `tst_programtrays` run beside other tests again. Look at whether they pass, and at the time of all tests: under TSan 442 s before, about 360 s expected.

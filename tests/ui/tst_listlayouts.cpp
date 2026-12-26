@@ -1,5 +1,4 @@
-// The layouts of the session lists in dashboards: from the version before there were any, and in
-// dashboards that are exported and imported.
+// The layouts of the session lists in dashboards that are exported and imported.
 #include "support/Wait.h"
 #include "ui/dashboard/DashboardFiles.h"
 #include "ui/dashboard/DashboardStore.h"
@@ -61,94 +60,6 @@ private slots:
         store->load();
         layouts = std::make_unique<SessionLayouts>();
         QVERIFY(layouts->load(folder->filePath("layouts.json")).isEmpty());
-    }
-
-    // Every list looks as before, and the equal ones share a layout.
-    void convertsWhatWasChosen()
-    {
-        const QJsonObject quiet{{"summaries", false}, {"tasks", false}, {"order", "title"}};
-        const QString first = store->add(
-            dashboardOf("Main", {listOf({}, {{"order", "title"}}), listOf("Quiet", quiet),
-                                 listOf({}, {{"stripes", true}})}));
-        QJsonObject same = quiet;
-        same.insert("group", QJsonArray{"state"});
-        const QString second = store->add(dashboardOf(
-            "Other", {listOf("Later", same), listOf("Labels", {{"state_as_circle", false}}),
-                      listOf("Quiet", {{"times", false}})}));
-        const SessionLook inSettings{.state = SessionLook::Mark::Symbol,
-                                     .title = SessionLook::Title::Below};
-        const std::vector before{listsOf(first), listsOf(second)};
-
-        listlayouts::convert(*store, *layouts, inSettings);
-        QVERIFY(layouts->isConverted());
-        QCOMPARE(namesOf(first), (QStringList{"Main", "Quiet", "Main 2"}));
-        QCOMPARE(namesOf(second), (QStringList{"Quiet", "Labels", "Quiet 2"}));
-        // That of File > Settings is the default, with the stripes of a new layout. A list had it.
-        QCOMPARE(layouts->set().standard().name, "Main 2");
-        QCOMPARE(layouts->set().standard().look, inSettings);
-
-        const std::vector after{listsOf(first), listsOf(second)};
-        for (size_t i = 0; i < before.size(); ++i) {
-            for (size_t j = 0; j < before[i].size(); ++j) {
-                QJsonObject settings = after[i][j].settings;
-                const QString id = settings.take("layout").toString();
-                QCOMPARE(layouts->set().find(id)->look,
-                         lookOfSwitches(before[i][j].settings, inSettings));
-                QCOMPARE(settings, before[i][j].settings); // for an older version
-            }
-        }
-
-        // It is all in the files.
-        DashboardStore again(folder->filePath("dashboards"));
-        again.load();
-        QCOMPARE(dashboardToJson(*again.find(first)), dashboardToJson(*store->find(first)));
-        SessionLayouts read;
-        QVERIFY(read.load(folder->filePath("layouts.json")).isEmpty());
-        QVERIFY(read.isConverted());
-        QCOMPARE(read.set().layouts().size(), layouts->set().layouts().size());
-    }
-
-    void fullWhenItIsThat()
-    {
-        const QString id = store->add(dashboardOf(
-            "Main", {listOf("A", {{"stripes", true}}), listOf("B", {{"stripes", true}})}));
-        listlayouts::convert(*store, *layouts, {});
-        QCOMPARE(namesOf(id), (QStringList{"Full", "Full"}));
-        QCOMPARE(layouts->set().layouts().size(), builtIn());
-        QCOMPARE(layouts->set().standard().id, "full");
-    }
-
-    // Lists had no stripes at first, and stay so.
-    void noStripesWhereThereWereNone()
-    {
-        const QString id = store->add(dashboardOf("Main", {listOf("A", {}), listOf("B", {})}));
-        listlayouts::convert(*store, *layouts, {});
-        QCOMPARE(namesOf(id), (QStringList{"A", "A"}));
-        QCOMPARE(layouts->set().layouts().back().look, (SessionLook{.stripes = false}));
-        QCOMPARE(layouts->set().standard().id, "full");
-    }
-
-    // With no list that has the choices of File > Settings, they still become the default.
-    void defaultOfTheSettings()
-    {
-        listlayouts::convert(*store, *layouts, {.status = SessionLook::Mark::Symbol});
-        QCOMPARE(layouts->set().standard().name, "From Settings");
-        QCOMPARE(layouts->set().standard().look,
-                 (SessionLook{.status = SessionLook::Mark::Symbol}));
-    }
-
-    // When it was cut off after the layouts were written, the next start ends it.
-    void goesOnWhereItStopped()
-    {
-        const QString id = store->add(dashboardOf("Main", {listOf("A", {{"times", false}})}));
-        listlayouts::convert(*store, *layouts, {});
-        const SessionLayoutSet done = layouts->set();
-        Panel old = listsOf(id).front();
-        const QString chosen = old.settings.take("layout").toString();
-        store->setPanel(id, old);
-        listlayouts::convert(*store, *layouts, {});
-        QCOMPARE(layouts->set(), done);
-        QCOMPARE(listsOf(id).front().settings.value("layout").toString(), chosen);
     }
 
     void exportAndImport()
@@ -217,58 +128,21 @@ private slots:
         QCOMPARE(listsOf(there)[1].settings.value("layout").toString(), "pull_requests");
     }
 
-    // A dashboard of a version without layouts looks as its switches say, and where they say
-    // nothing, as the default layout here.
-    void importFromAnOlderVersion()
+    // One without layouts, such as one written by hand: its lists follow the default here.
+    void importWithoutLayouts()
     {
-        SessionLayoutSet set = layouts->set();
-        set.setDefault(set.add("Mine", {.state = SessionLook::Mark::Symbol, .stripes = true}));
-        layouts->change(set);
-        const Dashboard old =
-            dashboardOf("Old", {listOf("Quiet", {{"context", false}}),
-                                listOf({}, {{"state_as_circle", false}, {"stripes", true}})});
-        const QString file = folder->filePath("old.json");
+        const SessionLayoutSet before = layouts->set();
+        const QString file = folder->filePath("plain.json");
         QFile target(file);
         QVERIFY(target.open(QIODevice::WriteOnly));
-        target.write(QJsonDocument(dashboardToJson(old)).toJson());
+        target.write(
+            QJsonDocument(dashboardToJson(dashboardOf("Plain", {listOf({}, {})}))).toJson());
         target.close();
         QString error;
         const QString id = dashboardfiles::read(*store, layouts.get(), file, &error);
         QVERIFY2(!id.isEmpty(), qPrintable(error));
-        QCOMPARE(namesOf(id), (QStringList{"Quiet", "Full"}));
-        QCOMPARE(layouts->set().find(listsOf(id)[0].settings.value("layout").toString())->look,
-                 (SessionLook{.state = SessionLook::Mark::Symbol,
-                              .context = SessionLook::Context::Hidden,
-                              .stripes = false}));
-        QCOMPARE(listsOf(id)[0].settings.value("context"), QJsonValue(false));
-    }
-
-    // The default layout is one of those that move in memory when a list gets a new one.
-    void everyListOfAnOlderVersionFollowsTheDefault()
-    {
-        using Mark = SessionLook::Mark;
-        const SessionLook mine{
-            .state = Mark::Symbol, .status = Mark::Symbol, .title = SessionLook::Title::Below};
-        SessionLayoutSet before = layouts->set();
-        before.setDefault(before.add("Mine", mine));
-        SessionLayoutSet set = before; // a copy has no room to spare, so the next one moves them
-        const std::vector<QJsonObject> switches{
-            {{"context", false}}, {{"tasks", false}}, {{"pulls", false}}, {{"times", false}}};
-        std::vector<Panel> lists;
-        for (const QJsonObject &one : switches)
-            lists.push_back(listOf({}, one));
-        Dashboard old = dashboardOf("Old", lists);
-        listlayouts::adopt(old, set, set.standard().look);
-        std::vector<SessionLook> looks;
-        layout::forEachPanel(old.layout, [&](const Panel &panel) {
-            looks.push_back(set.find(panel.settings.value("layout").toString())->look);
-        });
-        QCOMPARE(looks.size(), switches.size());
-        for (const SessionLook &look : looks) {
-            QCOMPARE(look.state, mine.state);
-            QCOMPARE(look.status, mine.status);
-            QCOMPARE(look.title, mine.title);
-        }
+        QVERIFY(!listsOf(id).front().settings.contains("layout"));
+        QCOMPARE(layouts->set(), before);
     }
 
 private:

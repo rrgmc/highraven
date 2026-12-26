@@ -14,7 +14,7 @@ import Testing
     private var file: URL { folder.url.appending(path: "views.json") }
 
     init() {
-        list = ViewList(file: folder.url.appending(path: "views.json"), nowName: "Now", byProjectName: "A")
+        list = ViewList(file: folder.url.appending(path: "views.json"), first: [ViewList.byProjectView("A")])
     }
 
     private final class Said { var times = 0 }
@@ -23,7 +23,6 @@ import Testing
     private func desk(_ said: Said = Said(), more: [String] = ["B", "C"]) -> ViewDesk {
         list.load()
         list.change { views in
-            views.remove("now")
             for name in more { views.add(SavedView(id: name, name: name, type: SavedView.sessions)) }
         }
         return ViewDesk(list, look: look) { said.times += 1 }
@@ -35,7 +34,7 @@ import Testing
 
     /// At the next start.
     private func stored() -> [String] {
-        let again = ViewList(file: file, nowName: "none", byProjectName: "none")
+        let again = ViewList(file: file, first: [ViewList.nowView("none")])
         again.load()
         return again.views.views.map(\.name)
     }

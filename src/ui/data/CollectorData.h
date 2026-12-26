@@ -102,17 +102,17 @@ public:
     QStringList missingCategories(const SessionFilter &filter) const;
     // How pills look (docs/pills.md).
     const PillLooks &looks() const override { return m_looks; }
-    // The collector is new enough to keep looks.
+    // They have been loaded.
     bool hasLooks() const { return m_hasLooks; }
     // Those of all its sessions, also of the archived ones, whether they are loaded or not.
     const QList<Account> &accounts() const { return m_accounts; }
-    // What I can say of a session here (docs/protocol.md, "Attention"). Empty with a collector that
-    // is too old for it, and then nothing offers it.
+    // What I can say of a session here (docs/protocol.md, "Attention"). Empty until it is loaded,
+    // and then nothing offers it.
     const AttentionChoices &attention() const override { return m_attention; }
     // The tokens for GitHub and GitLab that the collector cannot use now.
     const QList<ForgeTrouble> &forgeTroubles() const { return m_forgeTroubles; }
     // How much of each account's plan is used: one reading for each account.
-    enum class UsageState { Loading, Loaded, Failed, TooOld };
+    enum class UsageState { Loading, Loaded, Failed };
     const QList<UsageReading> &usage() const { return m_usage; }
     UsageState usageState() const { return m_usageState; }
     // The collector is a secondary, which copies its settings from the primary of this name: the

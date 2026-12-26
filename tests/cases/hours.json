@@ -233,37 +233,6 @@
       }
     },
     {
-      "name": "a collector that does not count",
-      "why": "One from before the settings of what counts: its working time counts.",
-      "input": {
-        "answer": {
-          "day": "2026-12-18",
-          "today": "2026-12-18",
-          "first_day": "2026-12-10",
-          "hours": [
-            {
-              "start": "2026-12-18T09:00:00.000Z",
-              "end": "2026-12-18T10:00:00.000Z",
-              "worked_seconds": 600,
-              "lines": [],
-              "sessions": [{"session": "a", "worked_seconds": 600, "waiting_seconds": 60}]
-            }
-          ]
-        }
-      },
-      "expected": {
-        "counted_seconds": 600,
-        "hours": [
-          {
-            "start": "2026-12-18T09:00:00.000Z",
-            "end": "2026-12-18T10:00:00.000Z",
-            "counted_seconds": 600,
-            "sessions": [{"session": "a", "counted_seconds": 600, "worked_seconds": 600, "waiting_seconds": 60}]
-          }
-        ]
-      }
-    },
-    {
       "name": "the clocks go back",
       "why": "In a zone with summer time both read 01:00, or 02:00, and are two hours all the same.",
       "input": {

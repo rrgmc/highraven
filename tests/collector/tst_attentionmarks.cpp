@@ -11,8 +11,6 @@ using namespace highraven::testing;
 using namespace Qt::StringLiterals;
 using namespace std::chrono_literals;
 
-using Kind = SessionMark::Kind;
-
 namespace
 {
 
@@ -185,7 +183,6 @@ private slots:
     void comesBackFromTheClocks();
     void staysInMyArchive();
     void theClockStartsWhenIEndedIt();
-    void waitsForAPrimaryThatDoesNotTakeIt();
     void waitsForItsSession();
     void staysOnItsCollectorForOtherComputers();
     void staysWithANewPrimary();
@@ -235,13 +232,6 @@ void AttentionMarksTest::goesOverTheWire()
     board.reopen();
     QCOMPARE(board->pendingMarks(kLaptop), marks);
     QCOMPARE(board->marksAfter(0, kLaptop).marks, marks);
-    // One that did not say which it takes gets none of them.
-    QVERIFY(board->marksAfter(0, kLaptop, SessionMark::firstKinds()).marks.isEmpty());
-
-    // The name of a kind from a newer version is left out.
-    QCOMPARE(SessionMark::kindsOf({u"switch"_s, u"colour"_s}), SessionMark::Kinds(Kind::Switch));
-    QCOMPARE(SessionMark::kindsOf(SessionMark::namesOf(SessionMark::allKinds())),
-             SessionMark::allKinds());
 }
 
 void AttentionMarksTest::theLaterCounts_data()
@@ -905,29 +895,6 @@ void AttentionMarksTest::theClockStartsWhenIEndedIt()
     both.tickAt(kNoon + 25h);
     QVERIFY(both.primary->session(s.key()).archived);
     QVERIFY(both.secondary->session(s.key()).archived);
-}
-
-// However long that takes, while the marks that it does take go on.
-void AttentionMarksTest::waitsForAPrimaryThatDoesNotTakeIt()
-{
-    Script s(u"s1"_s);
-    Pair both;
-    both.apply({s.turn(kNoon)});
-    both.secondary->setAttention(s.key(), kOnHold, {});
-    both.secondary->setArchived(s.key(), true);
-    const QList<SessionMark> taken =
-        both.secondary->pendingMarks(kLaptop, SessionMark::firstKinds());
-    QCOMPARE(taken.size(), 1);
-    QCOMPARE(taken.first().kind, Kind::Archived);
-    both.secondary->acknowledgeMarks(taken, {});
-    QVERIFY(both.secondary->pendingMarks(kLaptop, SessionMark::firstKinds()).isEmpty());
-    both.setTime(kNoon + Board::kMarkWait + 24h);
-    QVERIFY(both.secondary->pendingMarks(kLaptop, SessionMark::firstKinds()).isEmpty());
-    both.reopen();
-    QCOMPARE(both.secondary->pendingMarks(kLaptop).size(), 1);
-    both.trade();
-    QCOMPARE(levelOf(both.primary, s), kOnHold);
-    QVERIFY(both.secondary->pendingMarks(kLaptop).isEmpty());
 }
 
 void AttentionMarksTest::waitsForItsSession()

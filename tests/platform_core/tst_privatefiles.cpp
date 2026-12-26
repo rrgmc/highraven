@@ -103,7 +103,7 @@ void PrivateFilesTest::opensAPrivateFile()
     QCOMPARE(file.write("one"), 3);
     file.close();
 
-    // One that others can read, as from an older version: what it holds stays.
+    // One that others can read, as after a change by hand: what it holds stays.
     QVERIFY(open(path));
     QFile again;
     QVERIFY2(openPrivate(again, path, QIODevice::Append | QIODevice::Unbuffered, &error),

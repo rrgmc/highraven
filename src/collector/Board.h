@@ -153,19 +153,15 @@ public:
         qint64 newest = 0; // the number of the last change here: `since` for the next page
     };
     // On a primary, for GET /marks: the marks of `machine`'s sessions that changed here after the
-    // change numbered `since`, of the kinds that the secondary takes.
-    MarksPage marksAfter(qint64 since, const QString &machine,
-                         SessionMark::Kinds kinds = SessionMark::allKinds()) const;
+    // change numbered `since`.
+    MarksPage marksAfter(qint64 since, const QString &machine) const;
     // On a primary, for POST /marks: takes a secondary's marks that are later than those here.
     // Gives the sessions that are not here, whose marks the secondary keeps and sends again.
     QStringList takeSecondaryMarks(const QList<SessionMark> &marks, const QString &machine);
 
     // On a secondary, whose computer is `machine`: its marks made by hand that the primary has not
-    // taken yet, of the kinds that it takes. For POST /marks. No archive and no category that is
-    // older than kMarkWait. A level and a switch can have waited longer for a primary that takes
-    // them, so they are sent once at least.
-    QList<SessionMark> pendingMarks(const QString &machine,
-                                    SessionMark::Kinds kinds = SessionMark::allKinds());
+    // taken yet. For POST /marks. No archive and no category that is older than kMarkWait.
+    QList<SessionMark> pendingMarks(const QString &machine);
     // The primary took what was sent, but for the sessions that it does not know yet: those are
     // sent again until they are older than kMarkWait. A mark made meanwhile is sent too.
     void acknowledgeMarks(const QList<SessionMark> &sent, const QStringList &unknown);
@@ -238,8 +234,7 @@ public:
     SessionHistory history(const QString &sessionId, const QString &before, int limit,
                            bool hasDetails = false);
     // An invalid day is today. `count` says what counts as time, and which sessions an hour lists.
-    HoursDay hours(QDate day, const SessionFilter &filter = {},
-                   const HoursCount &count = HoursCount::asBefore());
+    HoursDay hours(QDate day, const SessionFilter &filter = {}, const HoursCount &count = {});
 
     // Tells me something: stores the notice, with an ID, and sends it to whoever listens. The
     // board's own clocks do it for what a session waits for; what else there is to tell, such as

@@ -73,7 +73,7 @@ offers() { # <folder with the apps that are there> <choice>
         at=$((at + 1))
     done
 }
-mkdir -p "$BASE/new" "$BASE/old/High Raven Reporter.app" "$BASE/there/High Raven Collector.app"
+mkdir -p "$BASE/new" "$BASE/there/High Raven Collector.app"
 while read -r where choice wanted; do
     is "$where: $choice" "$(offers "$BASE/$where" "$choice")" "$wanted"
 done << 'END'
@@ -81,8 +81,6 @@ new main 1 true false
 new startui 1 true true
 new startcollector 1 true true
 new finish 1 false true
-old startui 0 false true
-old startcollector 0 false true
 there startui 0 false true
 there startcollector 0 false true
 there finish 1 false true
@@ -120,14 +118,9 @@ END
 cat > "$BASE/bin/pkgutil" << 'END'
 if [ "$1" = --pkgs ]; then
     printf '%s\n' com.example.other com.rangelreale.highraven.main
-    [ ! -f "$BASE/old-receipts" ] ||
-        printf '%s\n' com.rangelreale.highraven.collector com.rangelreale.highraven.startreporter
 else
     echo "$*" >> "$BASE/log"
 fi
-END
-cat > "$BASE/bin/dscl" << 'END'
-echo "NFSHomeDirectory: $BASE/home"
 END
 cat > "$BASE/bin/begin" << 'END'
 # An app, under the name that the system gives a started one.
@@ -142,7 +135,6 @@ echo "$(basename "$0") $*" >> "$BASE/log"
 case "$*" in
 stop | quit) [ -f "$BASE/stubborn" ] || pkill -f "^$(dirname "$0")/" ;;
 "autostart on") "$BASE/bin/begin" "${0%/Contents/*}" ;;
-"run storing") exec -a "$0" sleep 600 ;; # the headless collector
 uninstall) [ ! -f "$BASE/keeps-hooks" ] ;;
 esac
 exit
@@ -163,20 +155,11 @@ put() { # <folder>: the two apps
     put_app "$1" "High Raven" highraven
     put_app "$1" "High Raven Collector" highraven-collector highraven-collector-tray
 }
-put_old() { # <folder>: those of before 0.6.0
-    put_app "$1" "High Raven" highraven
-    put_app "$1" "High Raven Reporter" highraven-collector highraven-reporter highraven-reporter-tray
-}
-put_two() { # <folder>: those of 0.4.0, where the collector had an app of its own
-    put_old "$1"
-    put_app "$1" "High Raven Collector" highraven-collector highraven-collector-tray
-}
 # Begins a case: nothing runs, and nothing is there.
 clean() {
     pkill -f "^$BASE/"
     while pgrep -f "^$BASE/" > /dev/null; do sleep 0.1; done
-    (cd "$BASE" && rm -rf Applications Library home log has-job refuses stubborn keeps-hooks \
-        old-receipts)
+    (cd "$BASE" && rm -rf Applications Library home log has-job refuses stubborn keeps-hooks)
     mkdir -p "$APPS" "$SUPPORT"
     : > "$BASE/log"
     id -un > "$BASE/console"
@@ -239,72 +222,12 @@ touch "$BASE/stubborn"
 script main/preinstall
 is "one that does not stop is ended" "$(running)" ""
 
-echo "== From before 0.6.0, with Reporter's app"
-for case in "all" "nothing"; do
-    clean
-    put_old "$APPS"
-    wanted=""
-    if [ "$case" = all ]; then
-        begin "$APPS/High Raven"
-        begin "$APPS/High Raven Reporter"
-        wanted="collector ui"
-    fi
-    script main/preinstall
-    is "$case ran: stopped" "$(running)" ""
-    works "$case ran: the old app is gone" test ! -e "$APPS/High Raven Reporter.app"
-    put "$APPS" # as the installer does then
-    : > "$BASE/log"
-    script finish/postinstall
-    is "$case ran: runs again" "$(running)" "$wanted"
-    has_renewed() { grep -qx "highraven-collector renew" "$BASE/log"; }
-    works "$case ran: the hooks are renewed" has_renewed
-done
 clean
-put_old "$APPS/High Raven"
-touch "$APPS/High Raven/notes"
-begin "$APPS/High Raven/High Raven Reporter"
-script main/preinstall
-is "from the folder of the first prerelease: stopped" "$(running)" ""
-is "from it: what stays" "$(ls "$APPS/High Raven")" notes
-is "from it: to start" "$(to_start)" "collector old ui"
-clean
-put_old "$BASE/home/other"
-ln -s "$BASE/home/other" "$APPS/High Raven"
+mkdir -p "$BASE/home"
 ln -s "$BASE/home/kept" "$SUPPORT/to-start"
 echo kept > "$BASE/home/kept"
 script main/preinstall
-is "a link in the place of that folder: what it leads to stays" \
-    "$(ls "$BASE/home/other" | lines)" "High Raven Reporter.app High Raven.app"
 is "a link in the place of the list: what it leads to stays" "$(cat "$BASE/home/kept")" kept
-clean
-put_two "$APPS/High Raven"
-begin "$APPS/High Raven/High Raven Collector"
-script main/preinstall
-is "from it, where the collector ran: to start" "$(to_start)" "storing collector old ui"
-clean
-put_two "$APPS"
-begin "$APPS/High Raven Collector"
-script main/preinstall
-is "from 0.4.0, where only the collector's app ran: to start" "$(to_start)" "storing collector old"
-works "and that app is gone" test ! -e "$APPS/High Raven Collector.app"
-put "$APPS"
-script finish/postinstall
-has_stored() { grep -qx "highraven-collector run storing" "$BASE/log"; }
-works "the headless collector takes its place" has_stored
-has_app() { pgrep -f "highraven-collector-tray" > /dev/null; }
-works "and the app runs" has_app
-clean
-put_two "$APPS"
-mkdir -p "$BASE/home/Library/LaunchAgents"
-touch "$BASE/home/Library/LaunchAgents/$ID.collector.plist"
-script main/preinstall
-is "from 0.4.0, where the collector's app started at sign-in: to start" "$(to_start)" "collector old"
-clean
-put_old "$APPS"
-touch "$BASE/old-receipts"
-script main/preinstall
-is "the receipts of what is gone are forgotten" "$(logged)" \
-    "--forget com.rangelreale.highraven.collector --forget com.rangelreale.highraven.startreporter"
 clean
 put "$APPS"
 echo root > "$BASE/console"

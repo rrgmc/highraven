@@ -1,5 +1,6 @@
-// The panel with the usage of the accounts, over the real collector.
+// The panel with the usage of the accounts, over a board in memory.
 #include "InMemoryPanels.h"
+#include "support/VirtualTime.h"
 #include "ui/data/Texts.h"
 #include "ui/data/UsageModel.h"
 #include "ui/panels/UsagePanel.h"
@@ -30,6 +31,9 @@ class UsagePanelTest : public QObject
 {
     Q_OBJECT
 
+public:
+    static void initMain() { VirtualTime::installForGui(); }
+
 private slots:
     void initTestCase() { QApplication::setStyle(new AppStyle); }
 
@@ -40,7 +44,6 @@ private slots:
             Script script(id);
             Event event = script.start(live->now() - 20min);
             event.agent = agent;
-            event.account.clear();
             event.accountId = account;
             event.accountPlace = u"~/."_s + agent;
             return event;
@@ -79,7 +82,6 @@ private slots:
         // One more session, and one less.
         Script more(u"four"_s);
         Event event = more.start(live->now());
-        event.account.clear();
         event.accountId = u"a1"_s;
         live->board().apply({event});
         QCOMPARE(rows.at(0)->sessions, 3);
@@ -138,13 +140,12 @@ private slots:
     void timeGoesOn()
     {
         UsageReading reading = claude();
-        reading.limits = {{.minutes = 300, .used = 24, .resetsAt = currentTime() + 2s}};
+        reading.limits = {{.minutes = 300, .used = 24, .resetsAt = currentTime() + 5min}};
         open();
         take({reading});
         QCOMPARE(titles().size(), 2);
         QCOMPARE(model().at(1)->shown, UsageLimit::Shown::Used);
-        QTRY_VERIFY(currentTime() > reading.limits.first().resetsAt);
-        emit live->data().clockTicked();
+        VirtualTime::get().advance(6min);
         QCOMPARE(model().at(1)->shown, UsageLimit::Shown::StartedAgain);
     }
 
@@ -290,8 +291,6 @@ private slots:
     {
         open();
         QVERIFY2(says().startsWith("No usage was read yet"_L1), qPrintable(says()));
-        live->data().setUsage(CollectorData::UsageState::TooOld);
-        QVERIFY2(says().contains("is too old for this"_L1), qPrintable(says()));
         live->data().setUsage(CollectorData::UsageState::Failed);
         QVERIFY2(says().contains("cannot be loaded"_L1), qPrintable(says()));
         live->data().setUsage(CollectorData::UsageState::Loaded, {claude()});

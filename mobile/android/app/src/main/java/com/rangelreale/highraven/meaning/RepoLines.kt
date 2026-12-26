@@ -122,7 +122,7 @@ fun Session.repoBrief(now: Instant): RepoBrief? {
 }
 
 /**
- * With only the pull requests and checks, or only the repositories, as the view's switches say. Null
+ * With only the pull requests and checks, or only the repositories, as the layout says. Null
  * when nothing of it is left: a branch whose checks all passed is no news without its name.
  */
 fun Session.repoBrief(repositories: Boolean, pulls: Boolean, now: Instant): RepoBrief? = when {

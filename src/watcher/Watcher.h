@@ -80,8 +80,6 @@ public:
     // Null for a copy that stays off the logon entries.
     const Autostart *autostart() const { return m_options.autostart.get(); }
     bool setAutostart(bool on, QString *error);
-    // The entry of before 0.6.0, under the old name, becomes the one of today.
-    void takeOldSignIn();
 
     // Where other programs of this user ask it things. Only while it runs.
     ProgramChannel &channel() const { return *m_channel; }

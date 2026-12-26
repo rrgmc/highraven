@@ -343,7 +343,7 @@ public struct Session: Hashable, Sendable, Identifiable {
     public var startedAt: Instant?
     public var lastEventAt: Instant?
     public var lastPromptAt: Instant?
-    /// The last one of mine: the other can be one of its own. Not known from a collector from before M25.
+    /// The last one of mine: the other can be one of its own.
     public var myPromptAt: Instant?
     public var summary = ""
     public var summaryAt: Instant?
@@ -371,11 +371,11 @@ public struct Session: Hashable, Sendable, Identifiable {
     public var compactedAt: Instant?
     /// What the collector's watcher cannot read of it.
     public var unreadable: [String] = []
-    /// Whose move it is. Worked out here when the collector does not say.
+    /// Whose move it is.
     public var status = SessionStatus()
-    /// What its pull requests or branch wait for, beside the status. Only a collector says it.
+    /// What its pull requests or branch wait for, beside the status.
     public var statusAfterWork: SessionStatus?
-    /// The ID of what it needs me for. Empty when it does not, or when the collector is too old to say it.
+    /// The ID of what it needs me for. Empty when it does not.
     public var wait = ""
     /// How much I let it disturb me. Nil for the default level.
     public var attention: SessionAttention?
@@ -448,7 +448,7 @@ public struct Session: Hashable, Sendable, Identifiable {
         isArchived = json.flag("archived")
         category = SessionCategory(json: json.object("category"))
         times = WorkTimes(json: json)
-        // An older collector does not tell it, and a newer one may tell one that is not known here.
+        // A newer collector may tell one that is not known here.
         if status.kind == .unknown { status = statusFromState }
     }
 

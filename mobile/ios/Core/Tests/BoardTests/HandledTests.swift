@@ -44,19 +44,11 @@ import Testing
     }
 
     @Test func saysNothingWhereThereIsNothingToSay() async {
-        await list.tellCleared(0, of: home.fingerprint)  // shown by an older version
         await list.tellCleared(7, of: fingerprint("9"))  // not paired any more
         await list.tellOpened(SessionTarget("claude:1", of: fingerprint("9")))
         list.end(home.fingerprint, .removed)
         await list.tellCleared(7, of: home.fingerprint, limit: patient)
         #expect(home.asked.isEmpty && laptop.asked.isEmpty)
-        await end()
-    }
-
-    @Test func anOlderCollectorIsAskedOnce() async {
-        home.refuses = refusal(403, "forbidden")
-        await list.tellCleared(7, of: home.fingerprint, limit: patient)
-        #expect(home.asked.filter { $0 == "POST /notices/handled" }.count == 1)
         await end()
     }
 }

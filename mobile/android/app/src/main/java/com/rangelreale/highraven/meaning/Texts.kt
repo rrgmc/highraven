@@ -52,7 +52,7 @@ object Texts {
         status.kind != StatusKind.YourTurn -> status(status.kind)
         status.reason == StatusReason.Draft -> "Draft PR"
         status.reason == StatusReason.Open -> "PR has no checks"
-        else -> state(SessionState.Idle) // a finished turn, as an older collector says it
+        else -> status(status.kind)
     }
 
     /** The status, or the state in place of "Needs you" and "Working", which say less. */

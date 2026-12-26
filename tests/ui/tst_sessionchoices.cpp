@@ -416,6 +416,7 @@ private slots:
     void fields()
     {
         start({{"group", QJsonArray()}});
+        putAccount();
         const QStringList all{"Account", "Agent", "Machine", "Project"};
         struct One {
             Field SessionLook::*field;
@@ -448,42 +449,12 @@ private slots:
         }
     }
 
-    // What the groups name has a pill only with "Always".
-    void fieldsOfTheGroups()
-    {
-        const auto shows = [this](const QString &name) {
-            return pillsOf(parts(kWide)).contains(name);
-        };
-        look({.project = Field::UnlessGrouped, .machine = Field::UnlessGrouped});
-        start({{"group", QJsonArray()}});
-        QVERIFY(shows("Project") && shows("Machine"));
-        // Not by the sessions, which are all of one project here.
-        panel->setSettings(
-            {{"group", QJsonArray()},
-             {"filter",
-              QJsonObject{{"project", QJsonObject{{"include", QJsonArray{"example/shop"}}}}}}});
-        QCoreApplication::processEvents();
-        QVERIFY(!titles().contains("Third"));
-        QVERIFY(shows("Project") && shows("Machine"));
-
-        for (const QJsonArray &group : {QJsonArray{"project"}, QJsonArray{"state", "project"},
-                                        QJsonArray{"project", "state"}}) {
-            panel->setSettings({{"group", group}});
-            QCoreApplication::processEvents();
-            look({.project = Field::UnlessGrouped});
-            QVERIFY(!shows("Project") && shows("Machine"));
-            look({.project = Field::Icon});
-            QVERIFY(!shows("Project*") && shows("Machine"));
-            look({.project = Field::Always});
-            QVERIFY(shows("Project") && shows("Machine"));
-        }
-    }
-
     // By the accounts of the collector: those of the list are all alike.
     void accountOfSeveral()
     {
         look({.account = Field::UnlessGrouped});
         start({{"group", QJsonArray()}});
+        putAccount();
         const auto shows = [this] { return pillsOf(parts(kWide)).contains("Account"); };
         const Account work{.id = "1", .agent = "claude", .name = "work", .places = {}};
         const Account home{.id = "2", .agent = "claude", .name = "home", .places = {}};
@@ -737,6 +708,13 @@ private slots:
 
 private:
     Session session_() const { return this->session(*two); }
+    void putAccount()
+    {
+        Session session = session_();
+        session.accountId = "1";
+        session.account = "work";
+        put(session);
+    }
     const SessionListModel *model() const
     {
         return qobject_cast<const SessionListModel *>(list()->model());

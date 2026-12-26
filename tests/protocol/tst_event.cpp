@@ -51,7 +51,6 @@ private slots:
     void cleansTheWaitOnCi();
     void tellsNoRepositoriesFromNotSaid();
     void cleansTasks();
-    void opensOnlyKnownLinks_data();
     void opensOnlyKnownLinks();
     void agentDataNeverTakesAFieldsPlace();
     void dropsTooMuchAgentData();
@@ -78,7 +77,7 @@ void EventTest::keepsEveryField()
 {
     const QByteArray texts[] = {
         R"({"v":1,"id":"e1","type":"turn.end","agent":"claude","agent_version":"2.1.0",
-            "native_event":"Stop","machine":"laptop","account":"work","account_id":"0a1b",
+            "native_event":"Stop","machine":"laptop","account_id":"0a1b",
             "account_place":"~/.claude-work","session_id":"s1",
             "turn_id":"t1","time":"2026-12-18T10:30:00.125Z","cwd":"/code/shop",
             "project":"example/shop","title":"Add a cart","title_source":"custom",
@@ -353,33 +352,13 @@ void EventTest::cleansTasks()
     QVERIFY(!Event::fromJson(with(link, "tasks"_L1, tasks))->tasks);
 }
 
-void EventTest::opensOnlyKnownLinks_data()
-{
-    QTest::addColumn<QString>("field");
-    QTest::addColumn<QString>("link");
-    const auto row = [](const char *name, const char *field, const char *link) {
-        QTest::newRow(name) << field << link;
-    };
-    row("not encrypted", "web", "http://claude.ai/code/session_01AB");
-    row("a file", "web", "file:///c:/windows/notepad.exe");
-    row("a program as a page", "web", "claude://claude.ai/code/session_01AB");
-    row("no host", "web", "https:///code");
-    row("with a user", "web", "https://claude.ai@example.com/code");
-    row("a page as a program", "app", "https://claude.ai/code/session_01AB");
-    row("another program", "app", "ms-settings:privacy");
-    row("takes the session over", "app", "claude://resume?session=1a-2b");
-    row("with a prompt", "app", "claude://code/new?q=hello");
-    row("with a query", "app", "claude://claude.ai/code/session_01AB?q=hello");
-    row("with a line more", "app", "claude://claude.ai/code/session_01AB\n");
-    row("another folder", "local", "claude://claude.ai/epitaxy/../local_1a");
-    row("without an ID", "local", "claude://claude.ai/epitaxy/local_");
-}
-
+// Which ones are known: tests/cases/link.json.
 void EventTest::opensOnlyKnownLinks()
 {
-    QFETCH(QString, field);
-    QFETCH(QString, link);
-    const auto event = Event::fromJson(with(minimal(), "open"_L1, QJsonObject{{field, link}}));
+    const QJsonObject links{{"web"_L1, "http://claude.ai/code/session_01AB"_L1},
+                            {"app"_L1, "claude://code/new?q=hello"_L1},
+                            {"local"_L1, "claude://claude.ai/epitaxy/local_"_L1}};
+    const auto event = Event::fromJson(with(minimal(), "open"_L1, links));
     QVERIFY(event && event->open);
     QVERIFY(event->open->isEmpty());
 }

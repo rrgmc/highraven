@@ -46,20 +46,6 @@ data class SessionListSettings(
     val order: SessionOrder = SessionOrder.LastActivity,
     /** The oldest first, or Z to A. Kept with an order that cannot go the other way. */
     val reversed: Boolean = false,
-    // From here to the symbols: how a session looked before there were layouts. Only the conversion of an
-    // older version uses them, and they are kept for that version.
-    /** Whether the step that a session works on shows. */
-    val tasks: Boolean = true,
-    val summaries: Boolean = true,
-    val repositories: Boolean = true,
-    /** The pull requests and checks, with the repositories or without. */
-    val pulls: Boolean = true,
-    /** How full its context is. */
-    val context: Boolean = true,
-    /** How long ago it was active. On the desktop also how long it worked, which no row here has. */
-    val times: Boolean = true,
-    /** How the state and the status show. Written only when it was chosen for this view. */
-    val symbols: SymbolChoice = SymbolChoice(),
     /** The ID of its [SessionLayout]; empty to follow the default. */
     val layout: String = "",
     val archived: Boolean = false,
@@ -91,22 +77,14 @@ data class SessionListSettings(
             put("needs_input_first", JsonPrimitive(needsInputFirst))
             put("order", stored["order"]?.takeIf { order == before.order && !hasOldOrder(stored) } ?: JsonPrimitive(order.wire))
             say("reversed", reversed)
-            put("tasks", JsonPrimitive(tasks))
-            put("summaries", JsonPrimitive(summaries))
-            put("repositories", JsonPrimitive(repositories))
-            put("pulls", JsonPrimitive(pulls))
-            put("context", JsonPrimitive(context))
-            put("times", JsonPrimitive(times))
-            symbols.writeTo(this)
             if (layout == before.layout) stored[LAYOUT]?.let { put(LAYOUT, it) } else say(LAYOUT, layout)
             put("archived", JsonPrimitive(archived))
-            // Apart, so that an older version shows them with the others.
             say("archived_only", archived && onlyArchived)
             say("collapsed", jsonTexts(collapsed))
             say("pinned", jsonTexts(pinned))
         }
-        // Those that are left out when they say nothing, and the one that the filter says now.
-        return JsonObject(stored - setOf("filter", "reversed", "archived_only", "collapsed", "pinned", "ended", LAYOUT) - SymbolChoice.KEYS + written)
+        // Those that are left out when they say nothing.
+        return JsonObject(stored - setOf("filter", "reversed", "archived_only", "collapsed", "pinned", LAYOUT) + written)
     }
 
     companion object {
@@ -116,7 +94,7 @@ data class SessionListSettings(
             val default = SessionListSettings()
             val order = named<SessionOrder>(json.text("order"))
             return SessionListSettings(
-                filter = filterOf(json),
+                filter = SessionFilter.fromJson(json.obj("filter")),
                 group = if (json["group"] is JsonArray) {
                     json.texts("group").mapNotNull { named<GroupLevel>(it) }.distinct()
                 } else {
@@ -126,14 +104,6 @@ data class SessionListSettings(
                 order = order ?: default.order,
                 // The old order had no other way, whatever was kept beside it.
                 reversed = !hasOldOrder(json) && json.flagOrNull("reversed") ?: default.reversed,
-                tasks = json.flagOrNull("tasks") ?: default.tasks,
-                summaries = json.flagOrNull("summaries") ?: default.summaries,
-                repositories = json.flagOrNull("repositories") ?: default.repositories,
-                // Before this switch, a view without the repositories had none of these either.
-                pulls = json.flagOrNull("pulls") ?: json.flagOrNull("repositories") ?: default.pulls,
-                context = json.flagOrNull("context") ?: default.context,
-                times = json.flagOrNull("times") ?: default.times,
-                symbols = SymbolChoice.fromJson(json),
                 layout = json.text(LAYOUT),
                 archived = json.flagOrNull("archived") ?: default.archived,
                 onlyArchived = json.flagOrNull("archived") == true && json.flagOrNull("archived_only") == true,
@@ -145,14 +115,6 @@ data class SessionListSettings(
 
         /** Once "needs_input" was an order of its own, and the others did without it. */
         private fun hasOldOrder(json: JsonObject) = json.text("order") == "needs_input"
-
-        /** Once there was a switch of its own for the ended ones. Off, it was the same as leaving them out here. */
-        private fun filterOf(json: JsonObject): SessionFilter {
-            val filter = SessionFilter.fromJson(json.obj("filter"))
-            val ended = SessionState.Ended.wire
-            if (json.flagOrNull("ended") != false || ended in filter.state.exclude) return filter
-            return filter.copy(state = filter.state.copy(exclude = filter.state.exclude + ended))
-        }
     }
 }
 

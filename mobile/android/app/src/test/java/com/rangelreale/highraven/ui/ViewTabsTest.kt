@@ -345,20 +345,6 @@ class ViewTabsTest {
     }
 
     @Test
-    fun theFormOfAnOlderCollectorHasNoAttention() {
-        views = Views(listOf(flat("a", "Mine")))
-        show()
-        openForm()
-        compose.onNodeWithText("Work status").assertExists()
-        compose.onNodeWithText("Attention").assertDoesNotExist()
-        compose.onNodeWithText("Marked as").assertDoesNotExist()
-        formTab("View").performClick()
-        compose.onNodeWithText("Group by").performClick()
-        compose.onNodeWithText("Work status").assertExists()
-        compose.onNodeWithText("Attention").assertDoesNotExist()
-    }
-
-    @Test
     fun theHiddenOnesAreAmongTheWorkStatuses() {
         val old = SampleBoard.connected.data.sessions.first().copy(id = "claude:old", isArchived = true)
         board = board.copy(data = board.data.copy(archived = listOf(old)))
@@ -430,14 +416,12 @@ class ViewTabsTest {
 
     private val layouts = SessionLayouts().added("mine", "Mine", SessionLook(summary = false))
 
-    /** It has one row in place of the switches of before, whose values stay for an older version. */
     @Test
     fun aViewChoosesItsLayoutInItsForm() {
-        views = Views(listOf(flat("a", "All", SessionListSettings(summaries = false))))
+        views = Views(listOf(flat("a", "All")))
         show(layouts = layouts)
         openForm()
         formTab("View").performClick()
-        compose.onAllNodesWithText("Show summaries").assertCountEquals(0)
         fun hasSample(text: String, isThere: Boolean = true) =
             compose.onAllNodes(hasText(text, substring = true)).assertCountEquals(if (isThere) 1 else 0)
         compose.onNodeWithText("Preview, with invented sessions").performScrollTo().assertIsDisplayed()
@@ -448,7 +432,6 @@ class ViewTabsTest {
         row("Layout").assert(hasText("Default (Full)"))
         choose("Layout", "Mine")
         assertEquals("mine", settings(0).layout)
-        assertEquals(false, settings(0).summaries)
         row("Layout").assert(hasText("Mine"))
         hasSample("All seven repositories have the new rates now.", isThere = false)
         choose("Layout", "Default (Full)")
@@ -481,7 +464,7 @@ class ViewTabsTest {
     @Test
     fun aListLooksAsItsLayoutSays() {
         board = SampleBoard.busy
-        views = Views(listOf(flat("a", "All", SessionListSettings(group = emptyList(), summaries = false)), flat("b", "Mine", SessionListSettings(group = emptyList(), layout = "mine"))))
+        views = Views(listOf(flat("a", "All", SessionListSettings(group = emptyList())), flat("b", "Mine", SessionListSettings(group = emptyList(), layout = "mine"))))
         show(layouts = layouts)
         val summary = "Each order has its invoice as a PDF"
         fun scroll() = compose.onNode(hasScrollToNodeAction() and hasAnyAncestor(hasScrollToNodeAction())).performScrollToNode(hasText("Send invoices as PDF", substring = true))

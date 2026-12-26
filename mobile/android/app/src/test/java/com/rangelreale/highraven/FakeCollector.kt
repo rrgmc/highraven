@@ -56,16 +56,10 @@ class FakeCollector(val key: HeldCertificate = newKey(), port: Int = 0, tls: Lis
     /** What was said to be handled. */
     val handled = CopyOnWriteArrayList<String>()
 
-    /** Null for a collector that is too old for them. */
-    /** Null for a collector that keeps them from phones, as older ones do. */
-    @Volatile var notices: String? = """{"notices": [], "newest": 0}"""
-    @Volatile var looks: String? = """{"looks": [{"field": "machine", "value": "laptop", "icon": "lucide:laptop", "shows": "icon"}]}"""
+    @Volatile var notices = """{"notices": [], "newest": 0}"""
 
-    /** Null for a collector from before there were levels. */
-    @Volatile var attention: String? = SAMPLE_ATTENTION
-
-    /** In place of it. */
-    @Volatile var attentionAnswer: (() -> MockResponse)? = null
+    /** The paths, as "/notices", for which it only has an error now. */
+    val failing = CopyOnWriteArrayList<String>()
 
     /** What was asked for with each stream: "only=notices", or null for all of it. */
     val streamQueries = CopyOnWriteArrayList<String?>()
@@ -76,7 +70,6 @@ class FakeCollector(val key: HeldCertificate = newKey(), port: Int = 0, tls: Lis
     @Volatile var health = """{"app": "highraven-collector", "name": "Home", "protocol": 1}"""
     @Volatile var isOpen = true
     @Volatile var isAllowed = false
-    @Volatile var knowsViewers = true
     @Volatile var answers: (step: String) -> MockResponse? = { null }
     @Volatile var refuses: MockResponse? = null
     @Volatile var sessions = """{"sessions": []}"""
@@ -125,6 +118,7 @@ class FakeCollector(val key: HeldCertificate = newKey(), port: Int = 0, tls: Lis
         }
         refuses?.let { return it }
         if (!isAuthorized) return refusal(401, "unauthorized")
+        if (path in failing) return refusal(500, "store")
         return when (path) {
             "/stream" -> {
                 lastEventIds += request.headers["Last-Event-ID"]
@@ -171,15 +165,15 @@ class FakeCollector(val key: HeldCertificate = newKey(), port: Int = 0, tls: Lis
             }
             "/categories" -> json(200, """{"categories": [{"id": 3, "name": "Client work", "colour": "#aa0000"}], "projects": {}}""")
             "/accounts" -> json(200, """{"accounts": [{"id": "a1", "agent": "claude", "name": "work", "places": []}]}""")
-            "/attention" -> attentionAnswer?.let { it() } ?: attention?.let { json(200, it) } ?: refusal(404, "not_found")
+            "/attention" -> json(200, SAMPLE_ATTENTION)
             "/looks" -> when {
                 request.method == "PUT" -> {
                     changes += "looks $body"
                     changed()
                 }
-                else -> looks?.let { json(200, it) } ?: refusal(404, "not_found")
+                else -> json(200, """{"looks": [{"field": "machine", "value": "laptop", "icon": "lucide:laptop", "shows": "icon"}]}""")
             }
-            "/notices" -> notices?.let { json(200, it) } ?: refusal(403, "forbidden")
+            "/notices" -> json(200, notices)
             "/forges" -> json(200, """{"troubles": [{"host": "github.com", "kind": "github", "trouble": "rejected"}]}""")
             else -> refusal(404, "not_found")
         }
@@ -204,8 +198,10 @@ class FakeCollector(val key: HeldCertificate = newKey(), port: Int = 0, tls: Lis
             !isAllowed -> refusal(409, "pairing_waiting")
             toHex(machineKeyOf(checkNotNull(fromHex(message.text("proof"))))) != start.text("machine_key") ->
                 over("failed")
-            knowsViewers && start.text("kind") == "viewer" -> json(200, """{"viewer_token": "$viewerToken"}""")
-            else -> json(200, """{"reporter_token": "hrr_${"r".repeat(43)}", "ui_token": "hru_${"u".repeat(43)}"}""")
+            else -> {
+                check(start.text("kind") == "viewer") { start }
+                json(200, """{"viewer_token": "$viewerToken"}""")
+            }
         }
         else -> json(200, "{}")
     }

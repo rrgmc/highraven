@@ -63,9 +63,4 @@ struct SessionLook {
     bool operator==(const SessionLook &) const = default;
 };
 
-// The look that a list had before there were layouts: that of the switches in its settings, and
-// where they do not say it, of `inSettings`, which File > Settings had for every list: the state,
-// the status and the title.
-SessionLook lookOfSwitches(const QJsonObject &listSettings, const SessionLook &inSettings);
-
 } // namespace highraven

@@ -98,9 +98,9 @@ import os
         try await shows(board, "Two again", "Three")
         stream.event("categories", #"{"categories": [], "projects": {}}"#)
         stream.event("forges", #"{"troubles": []}"#)
-        try await waitUntil("both are empty") {
-            board.state.data.categories.categories.isEmpty && board.state.data.forgeTroubles.isEmpty
-        }
+        stream.event("accounts", #"{"accounts": [{"id": "b2", "name": "home"}, {"id": "a1", "name": "work"}]}"#)
+        try await waitUntil("the accounts are there") { board.state.data.accounts.map(\.name) == ["home", "work"] }
+        #expect(board.state.data.categories.categories.isEmpty && board.state.data.forgeTroubles.isEmpty)
         // What is for others, or only for a newer version, changes nothing.
         stream.event("settings")
         stream.event("later", "[1")
@@ -285,15 +285,14 @@ import os
         #expect(await board.setLook(chosen, of: collector.fingerprint) == .done)
         #expect(collector.changes == ["looks \(chosen.json.jsonText)"])
         let answers: [(Reply, LookAnswer)] = [
-            (refusal(409, "read_only"), .readOnly), (refusal(403, "forbidden"), .tooOld),
-            (refusal(400, "malformed"), .refused),
+            (refusal(409, "read_only"), .readOnly), (refusal(400, "malformed"), .refused),
         ]
         for (answer, expected) in answers {
             collector.changed = answer
             #expect(await board.setLook(chosen, of: collector.fingerprint) == expected)
         }
         #expect(await board.setLook(chosen, of: fingerprint("9")) == .noAnswer)
-        #expect(collector.changes.count == 4)
+        #expect(collector.changes.count == 3)
         await end(board)
     }
 
@@ -322,31 +321,6 @@ import os
         stream.event("reset")
         try await shows(board, "Three")
         #expect(board.state.data.attention.levels.map(\.name) == ["New"])
-        await end(board)
-    }
-
-    @Test func aCollectorWithoutLevelsIsFollowedToo() async throws {
-        try pair()
-        collector.attention = refusal(404, "not_found")
-        collector.sessions = list(session(1, "One"))
-        // What a newer one, or this one before, has left in the copy.
-        let known = BoardData(attention: AttentionChoices(json: json(FakeCollector.levels)))
-        await copies.write(LastCopy(at: time("2026-12-01T12:00:00Z"), data: known), of: collector.fingerprint)
-        let board = board()
-        board.setLookedAt(true)
-        try await connected(board)
-        try await shows(board, "One")
-        #expect(board.state.data.attention.isEmpty)
-        await end(board)
-    }
-
-    @Test func aCollectorWithoutLooksIsFollowedToo() async throws {
-        try pair()
-        collector.looks = nil
-        let board = board()
-        board.setLookedAt(true)
-        try await connected(board)
-        #expect(board.state.data.looks == nil)
         await end(board)
     }
 
@@ -382,16 +356,6 @@ import os
         mayAnswer.set()
         try await shows(board, "New")
         #expect(board.state.isLive)
-        await end(board)
-    }
-
-    @Test func theAccountsAreFollowed() async throws {
-        try pair()
-        let board = board()
-        board.setLookedAt(true)
-        let stream = try await connected(board)
-        stream.event("accounts", #"{"accounts": [{"id": "b2", "name": "home"}, {"id": "a1", "name": "work"}]}"#)
-        try await waitUntil("the accounts are there") { board.state.data.accounts.map(\.name) == ["home", "work"] }
         await end(board)
     }
 
@@ -476,7 +440,7 @@ import os
         #expect(collector.following == [true, true, true, false])
     }
 
-    @Test(arguments: [400, 403, 404, 409])
+    @Test(arguments: [400, 409])
     func aRefusalToBeFollowedIsNotAskedAgain(_ status: Int) async throws {
         try pair()
         collector.followingAnswers = [refusal(status, "no")]
@@ -559,12 +523,6 @@ import os
         collector.notices = #"{"notices": [\#(notice(5, 3))], "newest": 5}"#
         stream.end()
         try await waitUntil("the connection is lost") { !board.state.isLive }
-        let next = try await connected(board)
-        try await marked(3)
-        // An older collector: what is known stays.
-        collector.notices = nil
-        next.end()
-        try await waitUntil("the connection is lost again") { !board.state.isLive }
         try await connected(board)
         try await marked(3)
         await end(board)
@@ -784,21 +742,5 @@ import os
         var isNews: [Bool] = []
         for look in looks { isNews.append(news.isNews(look)) }
         #expect(isNews == [false, false, true, false, true])
-    }
-
-    @Test func theSampleIsABoard() async {
-        let sample = SampleBoard()
-        #expect(sample.state.isLive)
-        #expect(sample.state.data.sessions.count == 3)
-        #expect(await sample.session("claude:1") == sample.state.data.session("claude:1").map(FoundSession.here))
-        #expect(await sample.session("claude:9") == .unknown)
-        #expect(await sample.change("claude:1", of: SampleBoard.home.fingerprint, archive) == .done)
-        #expect(await sample.change("claude:1", of: fingerprint("9"), archive) == .noAnswer)
-        #expect(SampleBoard.someHours.hours.count == 3)
-        sample.state = SampleBoard.with(.removed)
-        #expect(await sample.change("claude:1", of: SampleBoard.home.fingerprint, archive) == .noAnswer)
-        var notices = sample.notices().makeAsyncIterator()
-        sample.tell(CollectorNotice(collector: SampleBoard.home.fingerprint, notice: Notice(json: [:])))
-        #expect(await notices.next() != nil)
     }
 }

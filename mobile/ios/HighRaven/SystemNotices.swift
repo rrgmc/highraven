@@ -98,10 +98,9 @@ final class SystemNotices: NSObject, NoticeSystem {
     nonisolated static func notice(of content: UNNotificationContent) -> ShownNotice? {
         func text(_ key: String) -> String? { content.userInfo[key] as? String }
         guard let collector = text(collector).flatMap(Fingerprint.init(text:)), let session = text(session),
-            let kind = text(kind)
+            let kind = text(kind), let id = content.userInfo[noticeId] as? Int
         else { return nil }
-        return ShownNotice(
-            collector: collector, sessionId: session, kind: kind, noticeId: content.userInfo[noticeId] as? Int ?? 0)
+        return ShownNotice(collector: collector, sessionId: session, kind: kind, noticeId: id)
     }
 
     /// Nil for one that is about no session: the app just opens.

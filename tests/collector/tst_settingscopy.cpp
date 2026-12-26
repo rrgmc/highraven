@@ -4,9 +4,7 @@
 #include "collector/SettingsCopy.h"
 #include "protocol/SessionMark.h"
 
-#include <QFile>
 #include <QJsonArray>
-#include <QJsonDocument>
 #include <QJsonObject>
 #include <QSignalSpy>
 #include <QTest>
@@ -57,13 +55,6 @@ QJsonObject primarySet()
     };
 }
 
-QJsonObject fileOf(const TestServer &server)
-{
-    QFile file(server.paths.configFile(App::Collector));
-    return file.open(QIODevice::ReadOnly) ? QJsonDocument::fromJson(file.readAll()).object()
-                                          : QJsonObject();
-}
-
 // `json` with `value` at `path`, such as {"categories", "projects"}.
 QJsonObject with(QJsonObject json, const QStringList &path, const QJsonValue &value)
 {
@@ -104,7 +95,6 @@ void SettingsCopyTest::takesTheWholeSet()
     board.setProjectCategory(u"example/other"_s, misc.id);
     Script byName(u"by-name"_s), lost(u"lost"_s), none(u"none"_s), byProject(u"by-project"_s);
     Event named = byName.turn(kNoon);
-    named.account.clear();
     named.accountId = u"0a1b"_s;
     board.apply({named, lost.turn(kNoon), none.turn(kNoon), byProject.turn(kNoon)});
     board.setSessionCategory(byName.key(), work.id);
@@ -290,7 +280,7 @@ void SettingsCopyTest::knowsWhoseForgesTheyAre()
     SettingsCopy copy(server.paths, kPrimary, *server.board, server.settings, server.forges);
     QString error;
     QJsonObject set = primarySet();
-    QVERIFY2(copy.take(set, kNoon, error), qPrintable(error)); // one that is older
+    QVERIFY2(copy.take(set, kNoon, error), qPrintable(error)); // it names none
     QVERIFY(server.forges.byOthers().isEmpty());
     set.insert("forges_of_others"_L1, QJsonArray{0});
     QVERIFY2(copy.take(set, kNoon, error), qPrintable(error));

@@ -13,6 +13,8 @@ namespace highraven::samples
 // The events of sessions in every state, over the last days, with long and short texts. They end
 // at `now`, and have to be judged by a collector whose clock says the same.
 QList<Event> events(Time now);
+// The IDs of their accounts. The collector has a name for none, until it is given one.
+inline const QStringList kAccounts{QStringLiteral("work"), QStringLiteral("home")};
 
 // What no collector says yet (M8): the state of the pull requests that those sessions link. Gives
 // the session with it, or as it was when it has none.

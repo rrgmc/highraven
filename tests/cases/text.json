@@ -294,11 +294,6 @@
       "expected": "PR has no checks"
     },
     {
-      "name": "badge: a finished turn of an older collector",
-      "input": {"text": "badge", "session": {"id": "claude:s1", "state": "finished", "status": {"kind": "your_turn"}}},
-      "expected": "Idle"
-    },
-    {
       "name": "badge: a finished turn",
       "input": {"text": "badge", "session": {"id": "claude:s1", "state": "finished", "status": {"kind": "idle"}}},
       "expected": "Idle"

@@ -77,6 +77,22 @@ QStringList contents(const QString &folder)
                                   QDir::NoDotAndDotDot);
 }
 
+// A second one for the same folder ends at once and says why on stderr alone. Its exit code is 0,
+// or launchd would start it again and again.
+bool isRefused(const QString &name, const QString &folder)
+{
+    Program second(fileOf(name), toRun(name, folder));
+    const bool hasEnded = second.run();
+    const QByteArray output = second.output();
+    const QByteArray error = second.errorOutput();
+    if (hasEnded && second.process().exitCode() == 0 && output.isEmpty() &&
+        error.contains("already running"))
+        return true;
+    qWarning("exit code %d, \"%s\", \"%s\"", second.process().exitCode(), output.constData(),
+             error.constData());
+    return false;
+}
+
 } // namespace
 
 class ProgramsTest : public QObject
@@ -90,24 +106,14 @@ private slots:
     void wrongArguments();
     void hookSaysNothing_data();
     void hookSaysNothing();
-    void uiStarts();
     void oneUi();
     void opensASessionsAddress();
-    void oneOfEachApp_data();
-    void oneOfEachApp();
-    void theTrayTakesOver_data();
-    void theTrayTakesOver();
-    void theOldCollectorAppCannotTakeOver();
+    void oneWatcher();
     void hooksStartTheLogonEntry();
     void testCopiesDoNotStartAtLogon();
-    void stopsWhenAsked_data();
-    void stopsWhenAsked();
-    void stopsByCommand_data();
-    void stopsByCommand();
     void theAppStartsTheCollector();
     void runsTheWantedParts_data();
     void runsTheWantedParts();
-    void movesTheFolderOfBefore();
     void keepsItsFilesInOneFolder();
     void collectorTellsItsStatus();
     void serviceCommands_data();
@@ -168,7 +174,7 @@ void ProgramsTest::hookSaysNothing_data()
 {
     QTest::addColumn<QStringList>("arguments");
     QTest::newRow("none") << QStringList{};
-    QTest::newRow("an agent") << QStringList{"--agent", "claude", "--account", "work"};
+    QTest::newRow("an agent") << QStringList{"--agent", "claude"};
     QTest::newRow("unknown") << QStringList{"--from-the-future", "value"};
     QTest::newRow("no folder") << QStringList{"--data"};
     // The hook would spool in one that can be, and start the real Watcher for it.
@@ -198,16 +204,6 @@ void ProgramsTest::hookSaysNothing()
     QCOMPARE(hook.output(), QByteArray());
 }
 
-void ProgramsTest::uiStarts()
-{
-    const QTemporaryDir folder;
-    Program ui(kUi, {QStringLiteral("--data"), folder.path()});
-    ui.start();
-    QVERIFY2(waitUntilRunning(ui, kUi, folder.path()), ui.errorOutput().constData());
-    QCOMPARE(ui.process().state(), QProcess::Running);
-    QCOMPARE(contents(folder.path()), QStringList{QStringLiteral("ui")});
-}
-
 // A second start hands over to the first one.
 void ProgramsTest::oneUi()
 {
@@ -231,12 +227,23 @@ void ProgramsTest::oneUi()
     Program elsewhere(kUi, toRun(kUi, other.path()));
     elsewhere.start();
     QVERIFY(waitUntilRunning(elsewhere, kUi, other.path()));
+    QCOMPARE(contents(other.path()), QStringList{QStringLiteral("ui")});
 
     // What a crash leaves behind is in nobody's way.
     QVERIFY(runs->kill());
     Program next(kUi, toRun(kUi, folder.path()));
     next.start();
     QVERIFY(waitUntilRunning(next, kUi, folder.path()));
+
+    // As a setup stops it before it replaces the programs.
+    for (int time = 0; time < 2; ++time) { // the second time there is none
+        Program quit(kUi, {QStringLiteral("--data"), folder.path(), QStringLiteral("quit")});
+        QVERIFY(quit.run());
+        QVERIFY2(quit.process().exitCode() == 0, quit.errorOutput().constData());
+        QVERIFY(next.process().state() == QProcess::NotRunning || next.process().waitForFinished());
+        QCOMPARE(next.process().exitStatus(), QProcess::NormalExit);
+        QCOMPARE(next.process().exitCode(), 0);
+    }
 }
 
 // As Windows starts it when a notification is clicked.
@@ -261,95 +268,36 @@ void ProgramsTest::opensASessionsAddress()
     QCOMPARE(other.process().exitCode(), 2);
 }
 
-void ProgramsTest::oneOfEachApp_data()
-{
-    QTest::addColumn<QString>("first");
-    QTest::addColumn<QString>("second");
-    QTest::addRow("%s, then headless", qPrintable(kWatcherTray)) << kWatcherTray << kWatcher;
-    for (const QString &name : {kWatcher, kWatcherTray, kCollector})
-        QTest::addRow("%s twice", qPrintable(name)) << name << name;
-}
-
-void ProgramsTest::oneOfEachApp()
-{
-    QFETCH(QString, first);
-    QFETCH(QString, second);
-    const TestFolder folder;
-    const TestFolder other;
-
-    Program holder(fileOf(first), toRun(first, folder.path()));
-    holder.start();
-    QVERIFY2(holder.waitForOutput("running for"), holder.errorOutput().constData());
-
-    {
-        Program refused(fileOf(second), toRun(second, folder.path()));
-        QVERIFY(refused.run());
-        QCOMPARE(refused.process().exitCode(), 0); // or launchd starts it again and again
-        QVERIFY2(refused.errorOutput().contains("already running"), refused.errorOutput());
-        QCOMPARE(refused.output(), QByteArray());
-
-        Program elsewhere(fileOf(second), toRun(second, other.path()));
-        elsewhere.start();
-        QVERIFY2(elsewhere.waitForOutput("running for"), elsewhere.errorOutput().constData());
-    }
-
-    // The lock goes with the process, however it ends.
-    QVERIFY(holder.kill());
-    Program next(fileOf(second), toRun(second, folder.path()));
-    next.start();
-    QVERIFY2(next.waitForOutput("running for"), next.errorOutput().constData());
-}
-
-// At sign-in the hooks can be faster than the logon entries.
-void ProgramsTest::theTrayTakesOver_data()
-{
-    QTest::addColumn<QString>("headless");
-    QTest::addColumn<QString>("tray");
-    QTest::addColumn<App>("app");
-    QTest::newRow("watching") << kWatcher << kWatcherTray << App::Watcher;
-}
-
-// The collector's own app of 0.4.0 asked the headless one to give way, and took its place. Now that
-// the one app runs that one, it stays (docs/one-app.md, "From the two apps of today").
-void ProgramsTest::theOldCollectorAppCannotTakeOver()
+// Headless or with the icon, one runs for a folder. The one with the icon takes over from a
+// headless one: at sign-in the hooks can be faster than the logon entries.
+void ProgramsTest::oneWatcher()
 {
     const TestFolder folder;
-    const AppPaths paths(folder.path());
-    Program collector(fileOf(kCollector), toRun(kCollector, folder.path()));
-    collector.start();
-    QVERIFY2(collector.waitForOutput("running for"), collector.errorOutput().constData());
-    const auto answer =
-        askProgram(paths, App::Collector, {{"do", "giveWay"}}, std::chrono::seconds(30));
-    QVERIFY(answer);
-    QCOMPARE(answer->value(QLatin1String("ok")), QJsonValue(false));
-    const auto status =
-        askProgram(paths, App::Collector, {{"do", "status"}}, std::chrono::seconds(30));
+    Program headless(fileOf(kWatcher), toRun(kWatcher, folder.path()));
+    headless.start();
+    QVERIFY2(headless.waitForOutput("running for"), headless.errorOutput().constData());
+    QVERIFY(isRefused(kWatcher, folder.path()));
+
+    Program tray(fileOf(kWatcherTray), toRun(kWatcherTray, folder.path()));
+    tray.start();
+    QVERIFY2(tray.waitForOutput("running for"), tray.errorOutput().constData());
+    QVERIFY(headless.process().state() == QProcess::NotRunning ||
+            headless.process().waitForFinished());
+    QCOMPARE(headless.process().exitStatus(), QProcess::NormalExit);
+    QCOMPARE(headless.process().exitCode(), 0);
+    const auto status = askProgram(AppPaths(folder.path()), App::Watcher, {{"do", "status"}},
+                                   std::chrono::seconds(30));
     QVERIFY(status);
-    QCOMPARE(status->value(QLatin1String("pid")).toInteger(), collector.process().processId());
-    QCOMPARE(status->value(QLatin1String("tray")), QJsonValue(false));
-    QVERIFY(collector.stop());
-}
-
-void ProgramsTest::theTrayTakesOver()
-{
-    QFETCH(QString, headless);
-    QFETCH(QString, tray);
-    QFETCH(App, app);
-    const TestFolder folder;
-    Program first(fileOf(headless), toRun(headless, folder.path()));
-    first.start();
-    QVERIFY2(first.waitForOutput("running for"), first.errorOutput().constData());
-    Program second(fileOf(tray), toRun(tray, folder.path()));
-    second.start();
-    QVERIFY2(second.waitForOutput("running for"), second.errorOutput().constData());
-    QVERIFY(first.process().state() == QProcess::NotRunning || first.process().waitForFinished());
-    QCOMPARE(first.process().exitStatus(), QProcess::NormalExit);
-    QCOMPARE(first.process().exitCode(), 0);
-    const auto status =
-        askProgram(AppPaths(folder.path()), app, {{"do", "status"}}, std::chrono::seconds(30));
-    QVERIFY(status);
-    QCOMPARE(status->value(QLatin1String("pid")).toInteger(), second.process().processId());
+    QCOMPARE(status->value(QLatin1String("pid")).toInteger(), tray.process().processId());
     QCOMPARE(status->value(QLatin1String("tray")), QJsonValue(true));
+    QVERIFY(isRefused(kWatcher, folder.path()));
+    QVERIFY(isRefused(kWatcherTray, folder.path()));
+
+#ifndef Q_OS_WIN // where a program with windows has no console to be asked through
+    QVERIFY(tray.stop());
+    QCOMPARE(tray.process().exitStatus(), QProcess::NormalExit);
+    QCOMPARE(tray.process().exitCode(), 0);
+#endif
 }
 
 // With a logon entry, hooks bring up the program with the icon.
@@ -396,63 +344,10 @@ void ProgramsTest::testCopiesDoNotStartAtLogon()
         QVERIFY(program.run());
         QCOMPARE(program.process().exitCode(), 1);
         QVERIFY2(program.errorOutput().contains("test copy"), program.errorOutput());
-        Program wrong(fileOf(name), {"--data", folder.path(), "autostart", "perhaps"});
-        QVERIFY(wrong.run());
-        QCOMPARE(wrong.process().exitCode(), 2);
     }
-}
-
-void ProgramsTest::stopsWhenAsked_data()
-{
-    QTest::addColumn<QString>("name");
-    QTest::newRow("watching") << kWatcher;
-    QTest::newRow("storing") << kCollector;
-#ifndef Q_OS_WIN // where the tray programs have no console to be asked through
-    QTest::newRow("tray") << kWatcherTray;
-    QTest::newRow("ui") << kUi;
-#endif
-}
-
-void ProgramsTest::stopsWhenAsked()
-{
-    QFETCH(QString, name);
-    const TestFolder folder;
-    Program program(fileOf(name), toRun(name, folder.path()));
-    program.start();
-    QVERIFY2(waitUntilRunning(program, name, folder.path()), program.errorOutput().constData());
-    QVERIFY(program.stop());
-    QCOMPARE(program.process().exitStatus(), QProcess::NormalExit);
-    QCOMPARE(program.process().exitCode(), 0);
-}
-
-// As a setup does it before it replaces the programs.
-void ProgramsTest::stopsByCommand_data()
-{
-    QTest::addColumn<QString>("name");
-    QTest::addColumn<QString>("stopper");
-    QTest::addColumn<QString>("command");
-    QTest::newRow("watching") << kWatcherTray << kWatcher << QStringLiteral("stop");
-    QTest::newRow("storing") << kCollector << kCollector << QStringLiteral("stop");
-    QTest::newRow("ui") << kUi << kUi << QStringLiteral("quit");
-}
-
-void ProgramsTest::stopsByCommand()
-{
-    QFETCH(QString, name);
-    QFETCH(QString, stopper);
-    QFETCH(QString, command);
-    const TestFolder folder;
-    Program runs(fileOf(name), toRun(name, folder.path()));
-    runs.start();
-    QVERIFY2(waitUntilRunning(runs, name, folder.path()), runs.errorOutput().constData());
-    for (int time = 0; time < 2; ++time) { // the second time there is none
-        Program stop(fileOf(stopper), {QStringLiteral("--data"), folder.path(), command});
-        QVERIFY(stop.run());
-        QVERIFY2(stop.process().exitCode() == 0, stop.errorOutput().constData());
-        QVERIFY(runs.process().state() == QProcess::NotRunning || runs.process().waitForFinished());
-        QCOMPARE(runs.process().exitStatus(), QProcess::NormalExit);
-        QCOMPARE(runs.process().exitCode(), 0);
-    }
+    Program wrong(name, {"--data", folder.path(), "autostart", "perhaps"});
+    QVERIFY(wrong.run());
+    QCOMPARE(wrong.process().exitCode(), 2);
 }
 
 // docs/one-app.md, "The app and the collector": the app starts this computer's collector for its
@@ -532,52 +427,39 @@ void ProgramsTest::runsTheWantedParts()
     QTRY_VERIFY_WITH_TIMEOUT(answers(App::Collector) == stores, 60000);
     QCOMPARE(answers(App::Watcher), watches);
 
-    Program stop(name, {QStringLiteral("--data"), folder.path(), QStringLiteral("stop")});
-    QVERIFY(stop.run());
-    QVERIFY2(stop.process().exitCode() == 0, stop.errorOutput().constData());
-    QVERIFY(both.process().state() == QProcess::NotRunning || both.process().waitForFinished());
-    QCOMPARE(both.process().exitCode(), 0);
+    for (int time = 0; time < 2; ++time) { // the second time there is none
+        Program stop(name, {QStringLiteral("--data"), folder.path(), QStringLiteral("stop")});
+        QVERIFY(stop.run());
+        QVERIFY2(stop.process().exitCode() == 0, stop.errorOutput().constData());
+        QVERIFY(both.process().state() == QProcess::NotRunning || both.process().waitForFinished());
+        QCOMPARE(both.process().exitStatus(), QProcess::NormalExit);
+        QCOMPARE(both.process().exitCode(), 0);
+    }
     QVERIFY(!isProgramRunning(paths, App::Collector));
     QVERIFY(!isProgramRunning(paths, App::Watcher));
-}
-
-// docs/one-app.md, "From before 0.6.0".
-void ProgramsTest::movesTheFolderOfBefore()
-{
-    const TestFolder folder;
-    const AppPaths paths(folder.path());
-    const QString old = folder.path() + QStringLiteral("/reporter");
-    QVERIFY(ensurePrivateFolder(old));
-    QFile config(old + QStringLiteral("/config.json"));
-    QVERIFY(config.open(QIODevice::WriteOnly));
-    config.write(R"({"machine": "attic"})");
-    config.close();
-    Program watching(fileOf(kWatcher), toRun(kWatcher, folder.path()));
-    watching.start();
-    QVERIFY2(watching.waitForOutput("running for"), watching.errorOutput().constData());
-    QVERIFY(!QFile::exists(old));
-    QVERIFY(QFile::exists(paths.configFile(App::Watcher)));
-    QVERIFY(watching.stop());
 }
 
 void ProgramsTest::keepsItsFilesInOneFolder()
 {
     const QTemporaryDir home;
     const QTemporaryDir folder;
-    {
-        Program test(fileOf(kWatcher), toRun(kWatcher, folder.path()), home.path());
-        test.start();
-        QVERIFY2(test.waitForOutput("running for"), test.errorOutput().constData());
-        QCOMPARE(contents(home.path()), QStringList());
-        QCOMPARE(contents(folder.path()), QStringList{QStringLiteral("watcher")});
+    Program test(fileOf(kWatcher), toRun(kWatcher, folder.path()), home.path());
+    test.start();
+    QVERIFY2(test.waitForOutput("running for"), test.errorOutput().constData());
+    QCOMPARE(contents(home.path()), QStringList());
+    QCOMPARE(contents(folder.path()), QStringList{QStringLiteral("watcher")});
 
-        // The installed copy runs beside it, in the home folder.
-        Program installed(fileOf(kWatcher), {QStringLiteral("run"), QStringLiteral("watching")},
-                          home.path());
-        installed.start();
-        QVERIFY2(installed.waitForOutput("running for"), installed.errorOutput().constData());
-        QCOMPARE(contents(home.path()), QStringList{QStringLiteral(".highraven")});
-    }
+    // The installed copy runs beside it, in the home folder.
+    Program installed(fileOf(kWatcher), {QStringLiteral("run"), QStringLiteral("watching")},
+                      home.path());
+    installed.start();
+    QVERIFY2(installed.waitForOutput("running for"), installed.errorOutput().constData());
+    QCOMPARE(contents(home.path()), QStringList{QStringLiteral(".highraven")});
+
+    // Asked as a service manager does it.
+    QVERIFY(test.stop());
+    QCOMPARE(test.process().exitStatus(), QProcess::NormalExit);
+    QCOMPARE(test.process().exitCode(), 0);
 }
 
 void ProgramsTest::collectorTellsItsStatus()
@@ -602,6 +484,7 @@ void ProgramsTest::collectorTellsItsStatus()
     QVERIFY2(said.startsWith("running: \"") && said.contains("version " + QByteArray(kVersion)),
              said);
     QVERIFY2(said.contains("0 sessions"), said);
+    QVERIFY(isRefused(kCollector, folder.path())); // one runs for a folder
 
     QVERIFY(collector.stop());
     QCOMPARE(collector.process().exitCode(), 0);

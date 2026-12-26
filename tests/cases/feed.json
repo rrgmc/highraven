@@ -3,13 +3,12 @@
   "cases": [
     {
       "name": "nothing",
-      "input": {"shows": "activity", "utc_offset": "+00:00", "entries": []},
+      "input": {"utc_offset": "+00:00", "entries": []},
       "expected": []
     },
     {
       "name": "work that goes on",
       "input": {
-        "shows": "activity",
         "utc_offset": "+00:00",
         "entries": [
           {
@@ -28,7 +27,6 @@
     {
       "name": "a finished turn is one line",
       "input": {
-        "shows": "activity",
         "utc_offset": "+00:00",
         "entries": [
           {
@@ -55,7 +53,6 @@
     {
       "name": "a question ends a spell of work, and its answer begins another",
       "input": {
-        "shows": "activity",
         "utc_offset": "+00:00",
         "entries": [
           {
@@ -97,7 +94,6 @@
     {
       "name": "work in the background is no spell of its own",
       "input": {
-        "shows": "activity",
         "utc_offset": "+00:00",
         "entries": [
           {
@@ -141,7 +137,6 @@
       "name": "the silence of a session that was possibly stuck is no work",
       "why": "From 10:00 to 10:20, and from 10:30 to 10:40.",
       "input": {
-        "shows": "activity",
         "utc_offset": "+00:00",
         "entries": [
           {
@@ -176,7 +171,6 @@
     {
       "name": "possibly stuck until it ended",
       "input": {
-        "shows": "activity",
         "utc_offset": "+00:00",
         "entries": [
           {"cursor": "3", "time": "2026-12-18T10:50:00.000Z", "kind": "end", "state": "ended", "session": "claude:s1"},
@@ -196,7 +190,6 @@
     {
       "name": "an end after a finished turn has no working time",
       "input": {
-        "shows": "activity",
         "utc_offset": "+00:00",
         "entries": [
           {"cursor": "3", "time": "2026-12-18T10:30:00.000Z", "kind": "end", "state": "ended", "session": "claude:s1"},
@@ -223,7 +216,6 @@
     {
       "name": "summaries and notices do not end a turn",
       "input": {
-        "shows": "activity",
         "utc_offset": "+00:00",
         "entries": [
           {
@@ -266,7 +258,6 @@
       "name": "two turns of which a filter left the ends out",
       "why": "The later one says that the session did not work before it.",
       "input": {
-        "shows": "activity",
         "utc_offset": "+00:00",
         "entries": [
           {
@@ -292,7 +283,6 @@
     {
       "name": "a turn whose start is not loaded",
       "input": {
-        "shows": "activity",
         "utc_offset": "+00:00",
         "entries": [
           {
@@ -311,7 +301,6 @@
       "name": "a session that opened again",
       "why": "What it did before says nothing of what came after.",
       "input": {
-        "shows": "activity",
         "utc_offset": "+00:00",
         "entries": [
           {
@@ -345,7 +334,6 @@
     {
       "name": "sessions at the same time",
       "input": {
-        "shows": "activity",
         "utc_offset": "+00:00",
         "entries": [
           {
@@ -387,7 +375,6 @@
     {
       "name": "the days are those of the place",
       "input": {
-        "shows": "activity",
         "utc_offset": "+01:00",
         "entries": [
           {"cursor": "2", "time": "2026-12-18T23:30:00.000Z", "kind": "start", "state": "idle", "session": "claude:s1"},
@@ -399,7 +386,6 @@
     {
       "name": "a turn over midnight stands on the day of its end",
       "input": {
-        "shows": "activity",
         "utc_offset": "+00:00",
         "entries": [
           {
@@ -421,50 +407,6 @@
         ]
       },
       "expected": [{"day": "2026-12-19"}, {"cursor": "2", "worked_seconds": 1200}]
-    },
-    {
-      "name": "notifications: the notices alone, with the days that have some",
-      "why": "A collector from before notices could be asked for alone gives everything.",
-      "input": {
-        "shows": "notifications",
-        "utc_offset": "+00:00",
-        "entries": [
-          {
-            "cursor": "4",
-            "time": "2026-12-18T10:05:00.000Z",
-            "kind": "notice",
-            "state": "needs_input",
-            "session": "claude:s1",
-            "detail": "needs_input",
-            "question": "Which one?"
-          },
-          {
-            "cursor": "3",
-            "time": "2026-12-18T10:04:00.000Z",
-            "kind": "state",
-            "state": "needs_input",
-            "from": "working",
-            "session": "claude:s1"
-          },
-          {
-            "cursor": "2",
-            "time": "2026-12-17T09:00:00.000Z",
-            "kind": "state",
-            "state": "finished",
-            "from": "working",
-            "session": "claude:s1"
-          },
-          {
-            "cursor": "1",
-            "time": "2026-12-16T08:00:00.000Z",
-            "kind": "notice",
-            "state": "finished",
-            "session": "claude:s1",
-            "detail": "ready_to_merge"
-          }
-        ]
-      },
-      "expected": [{"day": "2026-12-18"}, {"cursor": "4"}, {"day": "2026-12-16"}, {"cursor": "1"}]
     }
   ]
 }

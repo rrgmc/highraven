@@ -17,14 +17,10 @@ class AgentNoticeTest {
     }
 
     @Test
-    fun withoutItsPageItHasNone() {
+    fun withoutItsPageOrOfAnotherAgentItHasNone() {
         assertNull(session("claude", "").markIn(AgentApp.Claude))
         assertNull(session("claude", "https://claude.ai/code/session_01AB?x=1").markIn(AgentApp.Claude))
         assertNull(session("claude", "https://example.com/code/session_01AB").markIn(AgentApp.Claude))
-    }
-
-    @Test
-    fun anotherAgentHasNoSuchApp() {
         assertNull(session("codex", "").agentApp())
     }
 }

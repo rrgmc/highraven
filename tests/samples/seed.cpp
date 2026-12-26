@@ -74,6 +74,12 @@ int main(int argc, char *argv[])
         if (!error.isEmpty())
             return fail(error);
     }
+    for (const QString &account : samples::kAccounts) {
+        const PinnedAnswer answer = testing::askCollector(
+            paths, "PUT", "/accounts/" + account.toLatin1() + "/name", {{"name", account}});
+        if (answer.result != PinnedAnswer::Result::Answered || answer.status != 204)
+            return fail(QStringLiteral("the account %1 got no name").arg(account));
+    }
     std::printf("%d events\n", int(events.size()));
     return 0;
 }

@@ -298,6 +298,8 @@ void SessionCacheTest::survivesARestart()
         session.questions = 3;
         session.record(autoMerge(true), 5);
         session.record(stop(u"built"_s), 5);
+        session.questionOpen = true;
+        session.openTurn = CachedSession::OpenTurn{u"t.jsonl"_s, 5, 6};
         session.touch({u"/shop"_s}, kMorning);
         session.summaryTried = session.summarySent = session.summaryByHand = kMorning;
         session.progressTried = session.progressSent = kMorning;
@@ -329,6 +331,8 @@ void SessionCacheTest::survivesARestart()
     QCOMPARE(session->question, u"Merge it?"_s);
     QCOMPARE(session->options, (QStringList{u"Yes"_s, u"Not now"_s}));
     QCOMPARE(session->questions, 3);
+    QVERIFY(session->questionOpen);
+    QVERIFY(session->openTurn == (CachedSession::OpenTurn{u"t.jsonl"_s, 5, 6}));
     QCOMPARE(session->waits.size(), 1);
     QCOMPARE(session->repositories, (QList<CachedSession::Repository>{{u"/shop"_s, kMorning}}));
     QCOMPARE(session->summaryByHand, kMorning);

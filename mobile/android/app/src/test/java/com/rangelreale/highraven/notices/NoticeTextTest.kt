@@ -23,11 +23,8 @@ class NoticeTextTest {
         assertEquals("May need input: Fix the tray icon", NoticeText.title(notice.copy(kind = "may_need_input")))
         assertEquals("Needs input: a session", NoticeText.title(notice.copy(title = "")))
         assertEquals("Turn finished: Fix the tray icon", NoticeText.title(notice.copy(kind = "turn_finished")))
+        assertEquals("a kind of a newer collector", "Fix the tray icon", NoticeText.title(notice.copy(kind = "from_the_future")))
     }
-
-    @Test
-    fun aKindOfANewerCollectorHasNoHeading() =
-        assertEquals("Fix the tray icon", NoticeText.title(notice.copy(kind = "from_the_future")))
 
     @Test
     fun aStatusSaysWhichPullRequestAndWhy() {

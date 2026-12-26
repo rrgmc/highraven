@@ -54,12 +54,6 @@ extension PairingFailure {
         case .busy: "The collector is pairing another device now. Try again when that is done."
         case .collectorTooOld: "The collector is older than this app. Update the collector."
         case .appTooOld: "The collector is newer than this app. Update High Raven on this device."
-        case .doesNotKnowPhones:
-            "This collector is too old for phones and tablets. Update it, then pair again. It has already forgotten "
-                + "this device."
-        case .doesNotKnowPhonesAndLists:
-            "This collector is too old for phones and tablets. Remove this device there under Paired Machines…, "
-                + "update it, then pair again."
         case .refused: "The request was refused on the computer."
         case .expired: "Nobody said yes in time. Open pairing again on the computer, then try again."
         case .numbersDiffer:

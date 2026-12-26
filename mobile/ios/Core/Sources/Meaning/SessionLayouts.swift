@@ -133,12 +133,6 @@ public struct SessionLayouts: Hashable, Sendable {
         }
     }
 
-    /// The one that has this look and nothing that is not known here.
-    public func first(with look: SessionLook) -> SessionLayout? {
-        let choices = look.json
-        return all.first { $0.choices == choices }
-    }
-
     /// At the end. A name that is taken gets a number.
     public mutating func add(_ newId: String, name: String, look: SessionLook) {
         append(SessionLayout(id: newId, name: name, look: look))
@@ -198,12 +192,6 @@ public struct SessionLayouts: Hashable, Sendable {
 
     private func freeName(_ name: String, except id: String? = nil) -> String {
         Meaning.freeName(name, used: Set(all.filter { $0.id != id }.map(\.name)))
-    }
-
-    /// Whether the views from before there were layouts have got theirs: see `convertLooks`.
-    public var isConverted: Bool {
-        get { stored.flag("converted") }
-        set { stored["converted"] = .bool(newValue) }
     }
 
     public var json: JSONObject {

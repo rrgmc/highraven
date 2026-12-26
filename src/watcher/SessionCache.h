@@ -67,7 +67,7 @@ struct CachedSession {
     QDateTime progressByHand;
     std::optional<Progress> progress; // the last one of either
     // One of our skills ran: its turn's reply is that report, unless a command sent a summary
-    // first, which the skill of older versions runs.
+    // first.
     Report reportAsked = Report::None;
     bool reportTurn = false; // the turn of that prompt, whose reply is no work of the session
     QString reportTurnId;    // empty for an agent that names no turns
@@ -137,9 +137,9 @@ struct CachedSession {
     // Whether one of our skills was typed into a turn that works on something else, so that its
     // reply is that work's.
     bool isInOtherTurn(const AgentEvent &event) const;
-    // The session worked in these repositories, the most important one first. Of those, it edited
-    // or committed in `changed`.
-    void touch(const QStringList &touched, const QDateTime &at, const QStringList &changed = {});
+    // The session worked in these repositories, the most important one first. In those
+    // of them that are in `edited`, it edited or committed.
+    void touch(const QStringList &touched, const QDateTime &at, const QStringList &edited = {});
     // These repositories are no longer there.
     void forget(const QStringList &gone);
 

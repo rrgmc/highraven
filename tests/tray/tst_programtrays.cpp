@@ -100,10 +100,10 @@ bool hasEntry(const QMenu &menu, const QString &part)
 constexpr std::chrono::seconds kLong(30);
 constexpr int kLongMs = 60000;
 
-// Sends events of a session to this computer's collector, as Watcher does with what the hooks
-// tell it, with Watcher's token.
 const QString kFixSha = QString(40, u'b');
 
+// Sends events of a session to this computer's collector, as Watcher does with what the hooks
+// tell it, with Watcher's token.
 bool report(const AppPaths &paths, const QString &session, const QList<EventType> &types,
             const QList<Repo> &repos = {})
 {
@@ -128,7 +128,6 @@ bool report(const AppPaths &paths, const QString &session, const QList<EventType
         event.agent = u"claude"_s;
         event.nativeEvent = toText(type);
         event.machine = u"laptop"_s;
-        event.account = u"work"_s;
         event.sessionId = session;
         event.time = time += std::chrono::minutes(1);
         if (type == EventType::TurnStart)
@@ -157,31 +156,7 @@ OwnCollector::Options quickCollector()
     return options;
 }
 
-bool makePrimary(const AppPaths &paths, const QJsonArray &forges = {})
-{
-    const QString folder = paths.dataFolder(App::Collector);
-    if (!ensurePrivateFolder(folder))
-        return false;
-    QFile file(QDir(folder).filePath(u"config.json"_s));
-    QJsonObject json{{"role"_L1, "primary"_L1}, {"listen"_L1, "127.0.0.1"_L1}, {"port"_L1, 0}};
-    if (!forges.isEmpty())
-        json.insert("forges"_L1, forges);
-    const QByteArray config = QJsonDocument(json).toJson();
-    return file.open(QIODevice::WriteOnly) && file.write(config) == config.size();
-}
-
-// A port that was free when the folder was made can be another program's by now.
-bool letTheSystemChooseThePort(const AppPaths &paths)
-{
-    const QString folder = paths.dataFolder(App::Collector);
-    if (!ensurePrivateFolder(folder))
-        return false;
-    QFile file(QDir(folder).filePath(u"config.json"_s));
-    const QByteArray config = R"({"listen": "127.0.0.1", "port": 0})";
-    return file.open(QIODevice::WriteOnly) && file.write(config) == config.size();
-}
-
-// A collector of another computer, in this process, which tests start and stop.
+// The collector's config.json in that folder.
 bool configure(const AppPaths &paths, const QJsonObject &config)
 {
     const QString folder = paths.dataFolder(App::Collector);
@@ -192,6 +167,12 @@ bool configure(const AppPaths &paths, const QJsonObject &config)
     return file.open(QIODevice::WriteOnly) && file.write(json) == json.size();
 }
 
+// This computer's. The system chooses the port: one that was free when the folder was made can be
+// another program's by now.
+const QJsonObject kPrimary{
+    {"role"_L1, "primary"_L1}, {"listen"_L1, "127.0.0.1"_L1}, {"port"_L1, 0}};
+
+// A collector of another computer, in this process, which tests start and stop.
 QJsonObject named(const QString &name, quint16 port = 0)
 {
     return {{"name"_L1, name}, {"listen"_L1, "127.0.0.1"_L1}, {"port"_L1, port}};
@@ -316,7 +297,6 @@ private slots:
     void pairsFromTheMenus();
     void oneApp();
     void countsWhatDependsOnMe();
-    void oneAppSettings();
     void collectorPages();
     void pagesOfASecondary();
     void becomesASecondaryWhenPairing();
@@ -456,7 +436,7 @@ void ProgramTraysTest::pairsFromTheMenus()
 {
     const TestFolder other;
     const AppPaths there(other.path());
-    QVERIFY(letTheSystemChooseThePort(there));
+    QVERIFY(configure(there, named(u"Home"_s)));
     Collector collector(there, Collector::Options());
     QVERIFY2(collector.start() == InstanceLock::Result::Taken, qPrintable(collector.errorString()));
     Watcher watcher(*m_paths, Watcher::Options());
@@ -486,41 +466,6 @@ void ProgramTraysTest::pairsFromTheMenus()
     QCOMPARE(collector.status()["machines"_L1].toInteger(), 1);
 }
 
-// docs/one-app.md, "The icon and the settings".
-void ProgramTraysTest::oneApp()
-{
-    using State = CollectorStarter::State;
-    const LeftOver left{*m_paths};
-    QVERIFY(makePrimary(*m_paths));
-    Watcher watcher(*m_paths, Watcher::Options());
-    QCOMPARE(watcher.start(), InstanceLock::Result::Taken);
-    TestOwnCollector collector(*m_paths, quickCollector());
-    FakeTrayPlace place;
-    Tray::Timing timing;
-    timing.look = std::chrono::milliseconds(20);
-    Tray tray(watcherTray(watcher, *m_paths, &collector), place.place(), timing);
-    // One icon, with the lines of both: the tool tip is too short for them with a test folder.
-    const auto shows = [&tray](const QString &part) {
-        emit tray.menu().aboutToShow();
-        return hasEntry(tray.menu(), part);
-    };
-    QTRY_VERIFY_WITH_TIMEOUT(shows(u"Sessions kept on this computer: running"_s), kLongMs);
-    QVERIFY(place.icon->toolTip.contains("High Raven Collector"_L1));
-    QVERIFY(hasEntry(tray.menu(), u"Stop Collector"_s));
-    QVERIFY(hasEntry(tray.menu(), u"Connect to a Collector"_s));
-    QVERIFY(!hasEntry(tray.menu(), u"Pair a Machine"_s)); // only programs of this computer reach it
-
-    // Off: as Watcher alone.
-    QString error;
-    QVERIFY(collector.setRole(CollectorRole::Off, &error));
-    QTRY_VERIFY_WITH_TIMEOUT(
-        collector.starter().state() == State::Off && !collector.starter().isStopping(), kLongMs);
-    QVERIFY(!isProgramRunning(*m_paths, App::Collector));
-    emit tray.menu().aboutToShow();
-    QVERIFY(hasEntry(tray.menu(), u"Stop Collector"_s));
-    QVERIFY(!shows(u"Sessions kept on this computer"_s));
-}
-
 // The tray counts the sessions that depend on me, and not a finished turn (M19), nor a pull
 // request's trouble while the session is at work (M20).
 void ProgramTraysTest::countsWhatDependsOnMe()
@@ -537,10 +482,12 @@ void ProgramTraysTest::countsWhatDependsOnMe()
     repository.pulls.insert(12, pull);
     repository.commits.insert(kFixSha, {FakeGitHub::passed(u"test"_s)});
     github.repositories.insert(u"example/shop"_s, repository);
-    QVERIFY(makePrimary(*m_paths, {QJsonObject{{"host"_L1, "github.com"_L1},
-                                               {"kind"_L1, "github"_L1},
-                                               {"api"_L1, github.address()},
-                                               {"token"_L1, "SECRET-1"_L1}}}));
+    QJsonObject config = kPrimary;
+    config.insert("forges"_L1, QJsonArray{QJsonObject{{"host"_L1, "github.com"_L1},
+                                                      {"kind"_L1, "github"_L1},
+                                                      {"api"_L1, github.address()},
+                                                      {"token"_L1, "SECRET-1"_L1}}});
+    QVERIFY(configure(*m_paths, config));
     Watcher watcher(*m_paths, Watcher::Options());
     QCOMPARE(watcher.start(), InstanceLock::Result::Taken);
     TestOwnCollector collector(*m_paths, quickCollector());
@@ -602,17 +549,33 @@ void ProgramTraysTest::countsWhatDependsOnMe()
     QTRY_VERIFY_WITH_TIMEOUT(shows(u"2 sessions depend on you"_s), kLongMs);
 }
 
-void ProgramTraysTest::oneAppSettings()
+// One icon, menu and settings window for Watcher and this computer's collector (docs/one-app.md,
+// "The icon and the settings").
+void ProgramTraysTest::oneApp()
 {
     using State = CollectorStarter::State;
     const LeftOver left{*m_paths};
-    QVERIFY(makePrimary(*m_paths));
+    QJsonObject config = kPrimary;
+    config.insert("name"_L1, "Attic"_L1);
+    QVERIFY(configure(*m_paths, config));
     Watcher watcher(*m_paths, Watcher::Options());
     QCOMPARE(watcher.start(), InstanceLock::Result::Taken);
     TestOwnCollector collector(*m_paths, quickCollector());
-    QTRY_COMPARE_WITH_TIMEOUT(collector.starter().state(), State::Running, kLongMs);
     FakeTrayPlace place;
-    Tray tray(watcherTray(watcher, *m_paths, &collector), place.place(), Tray::Timing());
+    Tray::Timing timing;
+    timing.look = std::chrono::milliseconds(20);
+    Tray tray(watcherTray(watcher, *m_paths, &collector), place.place(), timing);
+    // With the lines of both: the tool tip is too short for them with a test folder.
+    const auto shows = [&tray](const QString &part) {
+        emit tray.menu().aboutToShow();
+        return hasEntry(tray.menu(), part);
+    };
+    QTRY_VERIFY_WITH_TIMEOUT(shows(u"Sessions kept on this computer: running"_s), kLongMs);
+    QVERIFY(place.icon->toolTip.contains("High Raven Collector"_L1));
+    QVERIFY(hasEntry(tray.menu(), u"Stop Collector"_s));
+    QVERIFY(hasEntry(tray.menu(), u"Connect to a Collector"_s));
+    QVERIFY(!hasEntry(tray.menu(), u"Pair a Machine"_s)); // only programs of this computer reach it
+
     const auto open = [&tray] {
         entry(tray.menu(), u"Settings"_s)->trigger();
         return shownOf<WatcherSettingsDialog>().value(0);
@@ -638,25 +601,11 @@ void ProgramTraysTest::oneAppSettings()
              (QStringList{u"General"_s, u"Coding Agents"_s, u"Summaries"_s, u"Account Usage"_s,
                           u"Role"_s, u"Paired Machines"_s, u"Categories"_s, u"GitHub and GitLab"_s,
                           u"Notifications"_s, u"Time Limits"_s}));
-    auto *role = part<QComboBox>(dialog, "role");
-    QCOMPARE(CollectorRole(role->currentData().toInt()), CollectorRole::Primary);
-    part<QCheckBox>(dialog, "error")->setChecked(true);
-    part<QLineEdit>(dialog, "name")->setText(u"Attic"_s);
-    const qint64 before = collector.starter().processId();
-    part<QPushButton>(dialog, "ok")->click();
-    QVERIFY(isClosed(dialog));
-    QCOMPARE(file()["name"_L1].toString(), u"Attic"_s);
-    QVERIFY(file()["notify"_L1]["error"_L1].toBool());
-    // A new name needs a start again.
-    QTRY_VERIFY_WITH_TIMEOUT(collector.starter().state() == State::Running &&
-                                 collector.starter().processId() != before,
-                             kLongMs);
+    QCOMPARE(part<QLineEdit>(dialog, "name")->text(), u"Attic"_s);
 
     // Off stops it, and keeps its settings.
-    dialog = open();
-    QVERIFY(waitUntil([dialog] { return dialog->isLoaded(); }, kLong));
-    QCOMPARE(part<QLineEdit>(dialog, "name")->text(), u"Attic"_s);
-    role = part<QComboBox>(dialog, "role");
+    auto *role = part<QComboBox>(dialog, "role");
+    QCOMPARE(CollectorRole(role->currentData().toInt()), CollectorRole::Primary);
     const auto *change = part<QLabel>(dialog, "roleChange");
     QVERIFY(!change->isVisible());
     role->setCurrentIndex(role->findData(int(CollectorRole::Off)));
@@ -669,6 +618,9 @@ void ProgramTraysTest::oneAppSettings()
     QTRY_VERIFY_WITH_TIMEOUT(
         collector.starter().state() == State::Off && !collector.starter().isStopping(), kLongMs);
     QVERIFY(!isProgramRunning(*m_paths, App::Collector));
+    // The menu is as with Watcher alone.
+    QVERIFY(shows(u"Stop Collector"_s));
+    QVERIFY(!shows(u"Sessions kept on this computer"_s));
 
     // While it is Off, only its role shows; choosing Primary starts it.
     dialog = open();
@@ -692,7 +644,7 @@ void ProgramTraysTest::collectorPages()
 {
     using State = CollectorStarter::State;
     const LeftOver left{*m_paths};
-    QVERIFY(makePrimary(*m_paths));
+    QVERIFY(configure(*m_paths, kPrimary));
     Watcher watcher(*m_paths, Watcher::Options());
     QCOMPARE(watcher.start(), InstanceLock::Result::Taken);
     TestOwnCollector collector(*m_paths, quickCollector());
@@ -873,15 +825,12 @@ void ProgramTraysTest::pagesOfASecondary()
 {
     using State = CollectorStarter::State;
     const LeftOver left{*m_paths};
-    const QString folder = m_paths->dataFolder(App::Collector);
-    QVERIFY(ensurePrivateFolder(folder));
-    {
-        QFile config(QDir(folder).filePath(u"config.json"_s));
-        const QByteArray json = R"({"role": "secondary", "listen": "127.0.0.1", "port": 0,
-            "primary": {"name": "Home", "fingerprint": ")" +
-                                QByteArray(64, 'a') + R"("}})";
-        QVERIFY(config.open(QIODevice::WriteOnly) && config.write(json) == json.size());
-    }
+    QVERIFY(
+        configure(*m_paths, {{"role"_L1, "secondary"_L1},
+                             {"listen"_L1, "127.0.0.1"_L1},
+                             {"port"_L1, 0},
+                             {"primary"_L1, QJsonObject{{"name"_L1, "Home"_L1},
+                                                        {"fingerprint"_L1, QString(64, u'a')}}}}));
     Watcher watcher(*m_paths, Watcher::Options());
     QCOMPARE(watcher.start(), InstanceLock::Result::Taken);
     TestOwnCollector collector(*m_paths, quickCollector());
@@ -1007,7 +956,7 @@ void ProgramTraysTest::becomesASecondaryWhenPairing()
 {
     using State = CollectorStarter::State;
     const LeftOver left{*m_paths};
-    QVERIFY(makePrimary(*m_paths));
+    QVERIFY(configure(*m_paths, kPrimary));
     const TestFolder other;
     const AppPaths there(other.path());
     QVERIFY(configure(there, named(u"Home"_s)));
@@ -1086,7 +1035,7 @@ void ProgramTraysTest::becomesASecondaryOnThePage()
 {
     using State = CollectorStarter::State;
     const LeftOver left{*m_paths};
-    QVERIFY(makePrimary(*m_paths));
+    QVERIFY(configure(*m_paths, kPrimary));
     const TestFolder other;
     const AppPaths there(other.path());
     QVERIFY(configure(there, named(u"Home"_s)));
@@ -1179,7 +1128,7 @@ void ProgramTraysTest::makesThisThePrimary()
 {
     using State = CollectorStarter::State;
     const LeftOver left{*m_paths};
-    QVERIFY(makePrimary(*m_paths));
+    QVERIFY(configure(*m_paths, kPrimary));
     const TestFolder other;
     const AppPaths there(other.path());
     QVERIFY(configure(there, named(u"Home"_s)));
@@ -1319,7 +1268,7 @@ void ProgramTraysTest::asksTheOldPrimaryFirst()
 {
     using State = CollectorStarter::State;
     const LeftOver left{*m_paths};
-    QVERIFY(makePrimary(*m_paths));
+    QVERIFY(configure(*m_paths, kPrimary));
     const TestFolder other;
     const AppPaths there(other.path());
     QVERIFY(configure(there, named(u"Home"_s)));
@@ -1417,7 +1366,7 @@ void ProgramTraysTest::followsItsCollectorThatSteppedDown()
 {
     using State = CollectorStarter::State;
     const LeftOver left{*m_paths};
-    QVERIFY(makePrimary(*m_paths));
+    QVERIFY(configure(*m_paths, kPrimary));
     Watcher watcher(*m_paths, Watcher::Options());
     QCOMPARE(watcher.start(), InstanceLock::Result::Taken);
     OwnCollector::Options options = quickCollector();

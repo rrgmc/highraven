@@ -29,7 +29,7 @@ struct SharedSettings {
 
     // How a secondary's copying goes (docs/protocol.md, "Settings").
     struct Copy {
-        QString state; // "waiting", "copied", "failed", "upgrade", "no_token" or "revoked"
+        QString state; // "waiting", "copied", "failed", "no_token" or "revoked"
         QString error; // what went wrong, for people; empty when nothing did
         bool operator==(const Copy &) const = default;
     };

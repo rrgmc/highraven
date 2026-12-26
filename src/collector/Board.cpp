@@ -203,10 +203,6 @@ void Board::load()
         events.push_back(std::move(event));
     });
     finish();
-    // A row that says nothing: an older version left one when it was sent an event that it had,
-    // under another session. It is no session.
-    std::erase_if(m_members,
-                  [](const auto &entry) { return entry.second.timeline.session().id.isEmpty(); });
 
     const Time time = now();
     for (auto &[id, member] : m_members) {
@@ -225,7 +221,7 @@ void Board::load()
 }
 
 // A kind that was not on before starts with what begins from now on: what waits already was seen,
-// and an upgrade or a changed setting must not bring it all up at once.
+// and a changed setting must not bring it all up at once.
 void Board::watchKinds(Time now)
 {
     const QStringList before = m_store.watchedKinds();
@@ -455,11 +451,10 @@ SessionCategory Board::categoryOf(const Member &member) const
     return category;
 }
 
-// My name for it. Before it has one, the label that an older Watcher sent, if any.
+// My name for it.
 QString Board::accountOf(const Member &member) const
 {
-    const Session &session = member.timeline.session();
-    return m_accountNames.value(session.accountId, session.account);
+    return m_accountNames.value(member.timeline.session().accountId);
 }
 
 Session Board::labeled(const Member &member) const
@@ -1054,22 +1049,18 @@ SessionMark Board::markOf(const QString &id, const QString &name, const Store::A
     return mark;
 }
 
-Board::MarksPage Board::marksAfter(qint64 since, const QString &machine,
-                                   SessionMark::Kinds kinds) const
+Board::MarksPage Board::marksAfter(qint64 since, const QString &machine) const
 {
     MarksPage page;
     for (const auto &[id, member] : m_members) {
         if (!isOf(member, machine))
             continue;
-        QList<SessionMark> marks;
         if (member.marks.changed > since)
-            marks = marksOf(id, member, Store::Marks::Archive | Store::Marks::Category);
+            page.marks += marksOf(id, member, Store::Marks::Archive | Store::Marks::Category);
         for (const auto &[name, said] : member.attention.asKeyValueRange()) {
             if (said.changed > since)
-                marks.append(markOf(id, name, said));
+                page.marks.append(markOf(id, name, said));
         }
-        std::ranges::copy_if(marks, std::back_inserter(page.marks),
-                             [&](const SessionMark &mark) { return kinds.testFlag(mark.kind); });
     }
     page.newest = m_store.newestMarkNumber();
     return page;
@@ -1260,7 +1251,7 @@ void Board::applyAttention(const SessionMark &mark, Tie tie, Time now)
     changeAttention(mark.session, found, rows, now, mark.at);
 }
 
-QList<SessionMark> Board::pendingMarks(const QString &machine, SessionMark::Kinds kinds)
+QList<SessionMark> Board::pendingMarks(const QString &machine)
 {
     const Time oldest = now() - kMarkWait;
     QList<SessionMark> pending;
@@ -1277,13 +1268,11 @@ QList<SessionMark> Board::pendingMarks(const QString &machine, SessionMark::Kind
         // other computers").
         if (!isOf(member, machine) || member.isOtherComputers)
             continue;
-        QList<SessionMark> unsent = marksOf(id, member, marks.unsent);
+        pending += marksOf(id, member, marks.unsent);
         for (const auto &[name, said] : member.attention.asKeyValueRange()) {
             if (said.isUnsent)
-                unsent.append(markOf(id, name, said));
+                pending.append(markOf(id, name, said));
         }
-        std::ranges::copy_if(unsent, std::back_inserter(pending),
-                             [&](const SessionMark &mark) { return kinds.testFlag(mark.kind); });
     }
     if (!expired.empty()) {
         Store::Transaction transaction(m_store);

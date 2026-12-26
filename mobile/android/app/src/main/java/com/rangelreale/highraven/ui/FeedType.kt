@@ -142,7 +142,7 @@ private fun FeedView(desk: FeedDesk, shown: ShownView, settings: FeedSettings, o
     LaunchedEffect(desk) { desk.follow(atTop, wanted = count) }
 
     val feed = loaded.feed
-    val newest = remember(feed, zone) { feed?.rows(zone, onlyNotices).orEmpty() }
+    val newest = remember(feed, zone) { feed?.rows(zone).orEmpty() }
     Column(Modifier.fillMaxSize()) {
         if (!shown.search.isEmpty) {
             SmallText(stringResource(R.string.feed_no_search), Modifier.padding(horizontal = 16.dp, vertical = 8.dp), maxLines = Int.MAX_VALUE)

@@ -193,7 +193,7 @@ private slots:
 
     void groupEditor()
     {
-        GroupEditor editor({GroupLevel::Project, GroupLevel::Machine}, false);
+        GroupEditor editor({GroupLevel::Project, GroupLevel::Machine});
         const auto box = [&](int level) {
             return editor.findChild<QComboBox *>(QStringLiteral("groupLevel%1").arg(level));
         };
@@ -215,14 +215,6 @@ private slots:
         QCOMPARE(editor.group(), QList{GroupLevel::State});
         choose(0, "No groups");
         QVERIFY(editor.group().isEmpty());
-
-        // Attention is for a collector that has it, or for groups that go by it already.
-        QCOMPARE(box(0)->findText("Attention"), -1);
-        const GroupEditor offered({}, true);
-        QVERIFY(offered.findChild<QComboBox *>("groupLevel0")->findText("Attention") > 0);
-        const GroupEditor kept({GroupLevel::Attention}, false);
-        QCOMPARE(kept.findChild<QComboBox *>("groupLevel0")->currentText(),
-                 QStringLiteral("Attention"));
     }
 
     void settingsDialog()
@@ -472,14 +464,12 @@ private slots:
                  (QStringList{"Agent and work", "Project and machine"}));
     }
 
-    // An Hours panel of a dashboard saved before M19 has no count: it takes the new default, and
-    // told so in its settings.
-    void hoursSavedBeforeM19()
+    // A new Hours panel counts by the default, and says so in its settings, by which the dialog
+    // knows that it has the tab Time.
+    void newHoursPanel()
     {
         QVERIFY(live->connect());
-        const QJsonObject older{{"filter", only("project", "example/shop")},
-                                {"columns", QJsonArray{"machine"}}};
-        panel = live->make("hours", older);
+        panel = live->make("hours", {{"filter", only("project", "example/shop")}});
         show();
         const auto *model =
             qobject_cast<HoursModel *>(panel->findChild<RowListView *>("hoursList")->model());

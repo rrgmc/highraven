@@ -536,6 +536,8 @@ struct Pictures {
         server.board->addCategory("Side projects", "#22c55e");
         server.board->setProjectCategory("example/shop", 1);
         server.board->apply(samples::events(now));
+        for (const QString &account : samples::kAccounts)
+            server.board->setAccountName(account, account);
         server.board->setSessionCategory("claude:site", 2);
         server.board->tick();
 
@@ -1171,6 +1173,8 @@ struct Pictures {
         const Time now = currentTime();
         server.board.setTime(now);
         server.board->apply(samples::events(now));
+        for (const QString &account : samples::kAccounts)
+            server.board->setAccountName(account, account);
         server.board->tick();
         testing::RealPanels panels(server.place(), testing::kToken,
                                    testing::TestServer::identity().fingerprint());
@@ -1276,6 +1280,8 @@ struct Pictures {
         server.board->addCategory("Client work", "#3b82f6");
         server.board->setProjectCategory("example/shop", 1);
         server.board->apply(samples::events(now));
+        for (const QString &account : samples::kAccounts)
+            server.board->setAccountName(account, account);
         server.board->tick();
         testing::RealPanels panels(server.place(), testing::kToken,
                                    testing::TestServer::identity().fingerprint());

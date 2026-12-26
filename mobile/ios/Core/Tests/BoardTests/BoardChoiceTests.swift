@@ -58,13 +58,6 @@ import Testing
         #expect(stored.columns(of: all) == ["d", "a", "b"])
     }
 
-    /// Now was a page of the app once, and is a view since.
-    @Test func aColumnWithNowShowsTheViewOfThatName() {
-        let stored = BoardChoice(json: json(#"{"columns": ["view:a", "now"]}"#))
-        #expect(stored.columns(of: views("now", "a", "b")) == ["a", "now"])
-        #expect(stored.columns(of: views("a", "b")) == ["a"], "it was deleted")
-    }
-
     @Test func columnsAreAddedAndRemoved() {
         let all = views("a", "b", "c")
         var choice = BoardChoice()
@@ -110,8 +103,9 @@ import Testing
 
     @Test func whatIsNotKnownIsKept() throws {
         try FileManager.default.createDirectory(at: folder.url, withIntermediateDirectories: true)
-        try Data(#"{"version": 2, "board": {"on": true, "columns": ["view:a", "clock"], "later": 1}}"#.utf8)
-            .write(to: file)
+        try Data(
+            #"{"version": 2, "later": 2, "board": {"on": true, "columns": ["view:a", "clock"], "later": 1}}"#.utf8
+        ).write(to: file)
         let settings = AppSettings(file: file)
         settings.load()
         var choice = settings.board
@@ -121,7 +115,9 @@ import Testing
         #expect(
             jsonObject(of: try Data(contentsOf: file))
                 == json(
-                    #"{"version": 2, "board": {"on": false, "keep_screen_on": false, "columns": ["view:a"], "later": 1}}"#
-                ))
+                    """
+                    {"version": 2, "later": 2,
+                     "board": {"on": false, "keep_screen_on": false, "columns": ["view:a"], "later": 1}}
+                    """))
     }
 }

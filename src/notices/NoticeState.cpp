@@ -33,15 +33,6 @@ QJsonObject read(const QString &path)
                                           : QJsonObject();
 }
 
-// Up to 0.3 Watcher showed the notifications. What was set and shown there goes on here.
-QJsonObject readOfWatcher(const AppPaths &paths)
-{
-    QJsonObject json = read(paths.dataFolder(App::Watcher) + u"/notices.json"_s);
-    const QJsonObject config = read(paths.configFile(App::Watcher));
-    json.insert("machines"_L1, config["notifications"_L1]["machines"_L1]);
-    return json;
-}
-
 QStringList toTexts(const QJsonValue &list)
 {
     QStringList texts;
@@ -56,7 +47,7 @@ QStringList toTexts(const QJsonValue &list)
 NoticeState::NoticeState(const AppPaths &paths)
     : m_file(paths.dataFolder(App::Ui) + u"/notices.json"_s)
 {
-    const QJsonObject json = QFile::exists(m_file) ? read(m_file) : readOfWatcher(paths);
+    const QJsonObject json = read(m_file);
     m_off = json.value("off"_L1).toBool();
     m_always = json.value("always"_L1).toBool();
     m_machines = toTexts(json.value("machines"_L1));

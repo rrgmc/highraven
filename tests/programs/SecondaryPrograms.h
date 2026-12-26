@@ -1,7 +1,7 @@
 #pragma once
 
-// What the tests of secondaries with a Watcher as the real program share: the machine's list of
-// collectors, its tokens, a collector made a secondary, and what a collector says of sessions.
+// What the tests of secondaries as the real programs share: the machine's list of collectors, its
+// tokens, a collector made a secondary, and what a collector says of sessions.
 #include "CollectorPrograms.h"
 #include "paired/PairedList.h"
 #include "protocol/ProtocolVersion.h"
@@ -26,16 +26,21 @@ using namespace Qt::StringLiterals;
 inline const QJsonObject kGitHub{
     {"host"_L1, "github.com"_L1}, {"kind"_L1, "github"_L1}, {"token"_L1, "SECRET-1"_L1}};
 
-// The collector of that name in the machine's list.
-inline std::optional<KnownCollector> knownOf(const Machine &machine, const QString &name)
+// The machine's list of collectors.
+inline PairedList::Content listOf(const Machine &machine)
 {
     QString error;
     const auto content = PairedList(machine.paths()).load(&error);
-    if (!content) {
+    if (!content)
         qWarning("no list: %s", qPrintable(error));
-        return std::nullopt;
-    }
-    for (const KnownCollector &known : content->collectors) {
+    return content.value_or(PairedList::Content());
+}
+
+// The collector of that name in it.
+inline std::optional<KnownCollector> knownOf(const Machine &machine, const QString &name)
+{
+    const PairedList::Content content = listOf(machine);
+    for (const KnownCollector &known : content.collectors) {
         if (known.name == name)
             return known;
     }
@@ -62,15 +67,18 @@ inline PinnedAnswer askAs(const KnownCollector &known, const QByteArray &token,
     return answer;
 }
 
-inline QString allowSecondary(const CollectorProgram &collector, const QString &machine)
+// The owner's command, `machines allow-secondary` or `machines deny-secondary`. What it says when
+// it fails.
+inline QString allowSecondary(const CollectorProgram &collector, const QString &machine,
+                              bool isAllowed = true)
 {
-    Program allow(u"highraven-collector"_s,
-                  collector.command({u"machines"_s, u"allow-secondary"_s, machine}));
-    if (!allow.run())
+    const QString word = isAllowed ? u"allow-secondary"_s : u"deny-secondary"_s;
+    Program command(u"highraven-collector"_s, collector.command({u"machines"_s, word, machine}));
+    if (!command.run())
         return u"did not run"_s;
-    return allow.process().exitCode() == 0
+    return command.process().exitCode() == 0
                ? QString()
-               : QString::fromUtf8(allow.errorOutput() + allow.output());
+               : QString::fromUtf8(command.errorOutput() + command.output());
 }
 
 // What the machine's app does to let its collector be a secondary (docs/protocol.md, "A
@@ -176,8 +184,18 @@ inline QJsonObject fileOf(const CollectorProgram &collector)
                                           : QJsonObject();
 }
 
+// At the port that it had, which the app's config.json names, so that the others find it again.
+inline bool restart(CollectorProgram &collector)
+{
+    if (!collector.stop())
+        return false;
+    QJsonObject config = fileOf(collector);
+    config.insert("port"_L1, collector.port());
+    return write(collector.paths().configFile(App::Collector), config) && collector.startAsItIs();
+}
+
 // The switch, as the page Collector turns it with Save and Restart: through the owner's
-// /settings/own, then a restart. At the port that it had, which the app's config.json names.
+// /settings/own, then a restart.
 inline QString turnOthers(CollectorProgram &collector, bool on)
 {
     const PinnedAnswer answer =
@@ -185,13 +203,7 @@ inline QString turnOthers(CollectorProgram &collector, bool on)
     const QJsonObject json = answer.json().value_or(QJsonObject());
     if (answer.status != 200 || !json["restart"_L1].toBool())
         return u"not changed: %1 %2"_s.arg(answer.status).arg(QString::fromUtf8(answer.body));
-    if (!collector.stop())
-        return u"did not stop"_s;
-    QJsonObject config = fileOf(collector);
-    config.insert("port"_L1, collector.port());
-    if (!write(collector.paths().configFile(App::Collector), config) || !collector.startAsItIs())
-        return u"did not start again"_s;
-    return QString();
+    return restart(collector) ? QString() : u"did not start again"_s;
 }
 
 } // namespace highraven::testing

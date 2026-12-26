@@ -1,1 +1,0 @@
-- windows: the folding in `SessionParts.cpp` was not compiled with MSVC. `tst_sessionchoices` and `tst_branchcases` cover it.

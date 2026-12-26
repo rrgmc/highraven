@@ -3,12 +3,9 @@
 #include "ui/dashboard/DashboardStore.h"
 #include "ui/data/PanelSettings.h"
 
-#include <QCoreApplication>
 #include <QHash>
 #include <QJsonArray>
 #include <QSet>
-
-#include <vector>
 
 namespace highraven::listlayouts
 {
@@ -41,51 +38,19 @@ Dashboard toExport(Dashboard dashboard, const SessionLayoutSet &layouts)
     return dashboard;
 }
 
-void adopt(Dashboard &dashboard, SessionLayoutSet &layouts, SessionLook inSettings)
+void adopt(Dashboard &dashboard, SessionLayoutSet &layouts)
 {
-    if (const QJsonValue given = dashboard.extra.take(kExportKey); given.isArray()) {
-        QHash<QString, QString> here; // by the ID that they came with
-        const QJsonArray all = given.toArray();
-        for (const auto &one : all) {
-            const QString id = one.toObject().value(QLatin1StringView("id")).toString();
-            if (!here.contains(id))
-                here.insert(id, layouts.take(one.toObject()));
-        }
-        layout::forEachPanel(dashboard.layout, [&here](Panel &panel) {
-            if (const QString id = here.value(layoutOf(panel)); !id.isEmpty())
-                panel.settings.insert(kLayoutKey, id);
-        });
-        return;
+    QHash<QString, QString> here; // by the ID that they came with
+    const QJsonArray all = dashboard.extra.take(kExportKey).toArray();
+    for (const auto &one : all) {
+        const QString id = one.toObject().value(QLatin1StringView("id")).toString();
+        if (!here.contains(id))
+            here.insert(id, layouts.take(one.toObject()));
     }
-    layout::forEachPanel(dashboard.layout, [&](Panel &panel) {
-        if (panel.type != kSessionListType || layouts.find(layoutOf(panel)))
-            return;
-        const QString name = panel.title.isEmpty() ? dashboard.name : panel.title;
-        panel.settings.insert(kLayoutKey,
-                              layouts.withLook(lookOfSwitches(panel.settings, inSettings), name));
+    layout::forEachPanel(dashboard.layout, [&here](Panel &panel) {
+        if (const QString id = here.value(layoutOf(panel)); !id.isEmpty())
+            panel.settings.insert(kLayoutKey, id);
     });
-}
-
-void convert(DashboardStore &store, SessionLayouts &layouts, const SessionLook &inSettings)
-{
-    SessionLayoutSet set = layouts.set();
-    std::vector<Dashboard> all = store.dashboards();
-    for (Dashboard &dashboard : all)
-        adopt(dashboard, set, inSettings);
-    set.setDefault(
-        set.withLook(inSettings, QCoreApplication::translate("ListLayouts", "From Settings")));
-    // The layouts first, so that no list ever names one that was not written. When a file cannot be
-    // written, the next start tries again.
-    if (!layouts.change(set))
-        return;
-    for (const Dashboard &dashboard : all) {
-        layout::forEachPanel(dashboard.layout, [&](const Panel &panel) {
-            if (panel.type == kSessionListType)
-                store.setPanel(dashboard.id, panel);
-        });
-    }
-    if (store.flush())
-        layouts.setConverted();
 }
 
 QStringList chosenIn(const DashboardStore &store)

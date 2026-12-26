@@ -36,9 +36,8 @@ final class Following {
         // Nil for what did not come. Without these the board is still worth showing.
         var accounts: [Account]?
         var forgeTroubles: [ForgeTrouble]?
-        var looks: Answer
-        var attention: Answer
-        /// An older collector refuses them. Then only those of the stream have a mark.
+        var looks: PillLooks?
+        var attention: AttentionChoices?
         var notices: NoticeList?
     }
 
@@ -279,8 +278,10 @@ final class Following {
             Loaded(
                 sessions: Session.list(from: sessions), categories: Categories(json: known),
                 accounts: await accounts.json.map(Account.list(from:)),
-                forgeTroubles: await troubles.json.map(ForgeTrouble.list(from:)), looks: await looks,
-                attention: await attention, notices: await notices.json.map(NoticeList.init(json:))))
+                forgeTroubles: await troubles.json.map(ForgeTrouble.list(from:)),
+                looks: await looks.json.map(PillLooks.init(json:)),
+                attention: await attention.json.map(AttentionChoices.init(json:)),
+                notices: await notices.json.map(NoticeList.init(json:))))
     }
 
     private func show(_ loaded: Loaded) async {
@@ -294,16 +295,8 @@ final class Following {
         next.data.categories = loaded.categories
         if let accounts = loaded.accounts { next.data.accounts = accounts }
         if let troubles = loaded.forgeTroubles { next.data.forgeTroubles = troubles }
-        switch loaded.looks {
-        case .ok(let json): next.data.looks = PillLooks(json: json)
-        case .refused(status: 404, _): next.data.looks = nil
-        default: break
-        }
-        switch loaded.attention {
-        case .ok(let json): next.data.attention = AttentionChoices(json: json)
-        case .refused(status: 404, _): next.data.attention = AttentionChoices()
-        default: break
-        }
+        if let looks = loaded.looks { next.data.looks = looks }
+        if let attention = loaded.attention { next.data.attention = attention }
         putSessions(into: &next.data)
         lastHeard = board.clock()
         next.link = .connected
@@ -323,8 +316,7 @@ final class Following {
     private func sayItFollows() async {
         while !Task.isCancelled {
             switch await follow(true, limit: timing.answer) {
-            // An older collector answers 404, and one that has lost the stream meanwhile 409: then the
-            // next stream says it again.
+            // One that has lost the stream meanwhile answers 409: then the next stream says it again.
             case .ok, .nonsense: return
             case .refused(let status, _) where status < 500: return
             case .refused, .unreachable, .wrongKey, .notAllowed: try? await Task.sleep(for: timing.followAgain)

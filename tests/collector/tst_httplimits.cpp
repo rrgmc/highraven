@@ -54,10 +54,8 @@ public:
     static void initMain() { VirtualTime::install(); }
 
 private slots:
-    void stopsALargeBodyOfAStranger();
+    void takesALargeBodyOnlyWithAToken();
     void stopsABodyWithoutASize();
-    void tellsARemovedMachineAlsoWithALargeBody();
-    void takesALargeBodyWithAToken();
     void endsASlowStranger();
     void endsAnIdleStranger();
     void leavesASlowOneWithATokenAlone();
@@ -66,7 +64,7 @@ private slots:
     void takesOthersBesideUnfinishedHandshakes();
 };
 
-void HttpLimitsTest::stopsALargeBodyOfAStranger()
+void HttpLimitsTest::takesALargeBodyOnlyWithAToken()
 {
     TestServer server;
     for (const QString &path : {u"/events"_s, u"/pair"_s, u"/healthz"_s, u"/nowhere"_s}) {
@@ -77,6 +75,14 @@ void HttpLimitsTest::stopsALargeBodyOfAStranger()
         QVERIFY(answer.json.contains("error"_L1));
     }
     QTRY_COMPARE(server.server.connectionCount(), 0);
+
+    const QByteArray body = kLarge + R"({"events": []})";
+    for (int i = 0; i < 2; ++i) // on one connection
+        QCOMPARE(server.send("POST", server.request(u"/events"_s), body).status, 200);
+    server.machines.remove(1);
+    const auto answer = server.send("POST", server.request(u"/events"_s), kLarge);
+    QCOMPARE(answer.status, 401);
+    QCOMPARE(answer.json.value("error"_L1).toString(), u"removed"_s);
 }
 
 void HttpLimitsTest::stopsABodyWithoutASize()
@@ -86,23 +92,6 @@ void HttpLimitsTest::stopsABodyWithoutASize()
     socket->write("POST /pair HTTP/1.1\r\nHost: x\r\nTransfer-Encoding: chunked\r\n\r\n");
     QTRY_VERIFY(socket->bytesAvailable() > 0);
     QVERIFY(socket->readAll().startsWith("HTTP/1.1 400"));
-}
-
-void HttpLimitsTest::tellsARemovedMachineAlsoWithALargeBody()
-{
-    TestServer server;
-    server.machines.remove(1);
-    const auto answer = server.send("POST", server.request(u"/events"_s), kLarge);
-    QCOMPARE(answer.status, 401);
-    QCOMPARE(answer.json.value("error"_L1).toString(), u"removed"_s);
-}
-
-void HttpLimitsTest::takesALargeBodyWithAToken()
-{
-    TestServer server;
-    const QByteArray body = kLarge + R"({"events": []})";
-    for (int i = 0; i < 2; ++i) // on one connection
-        QCOMPARE(server.send("POST", server.request(u"/events"_s), body).status, 200);
 }
 
 void HttpLimitsTest::endsASlowStranger()

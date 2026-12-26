@@ -21,7 +21,6 @@ constexpr int longestRequestMs = 5000;
 constexpr unsigned long retryMs = 50;
 
 const QString kApp = QStringLiteral("app");
-const QString kPid = QStringLiteral("pid");
 const QString kDo = QStringLiteral("do");
 const QString kOk = QStringLiteral("ok");
 const QString kError = QStringLiteral("error");
@@ -102,8 +101,7 @@ void UiChannelServer::connected()
         connect(socket, &QLocalSocket::disconnected, socket, &QObject::deleteLater);
         // A caller that says nothing does not stay.
         QTimer::singleShot(longestRequestMs, socket, [socket] { socket->abort(); });
-        socket->write(line(
-            {{kApp, QStringLiteral("highraven")}, {kPid, QCoreApplication::applicationPid()}}));
+        socket->write(line({{kApp, QStringLiteral("highraven")}}));
 
         connect(socket, &QLocalSocket::readyRead, this, [this, socket] {
             if (!socket->canReadLine()) {

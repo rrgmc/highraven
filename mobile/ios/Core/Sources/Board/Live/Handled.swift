@@ -6,8 +6,6 @@ import Meaning
 extension CollectorList {
     /// One notice.
     public func tellCleared(_ notice: Int, of collector: Fingerprint, limit: Duration = .seconds(8)) async {
-        // One that an older version has shown does not say which it is.
-        guard notice > 0 else { return }
         await tellHandled(["notices": .list([.integer(notice)])], state[collector], limit)
     }
 

@@ -66,7 +66,7 @@ data class AttentionChoice(
     }
 }
 
-/** What the collector has, in the order of the menu. Empty for one from before there were levels. */
+/** What the collector has, in the order of the menu. Empty until it is loaded. */
 data class AttentionChoices(
     val levels: List<AttentionChoice> = emptyList(),
     val switches: List<AttentionChoice> = emptyList(),

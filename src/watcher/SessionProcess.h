@@ -16,8 +16,8 @@ struct HandOver;
 // (docs/watcher.md, "When the process ends").
 struct SessionProcess {
     enum class Kind {
-        NotSaid, // by an older hook, or one that had lost the processes above it: what was known
-                 // before still counts
+        NotSaid, // by a hook that had lost the processes above it: what was known before still
+                 // counts
         None,    // none whose end says anything of the session
         Known
     };

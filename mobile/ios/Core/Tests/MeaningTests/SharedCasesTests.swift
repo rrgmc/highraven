@@ -34,11 +34,6 @@ extension SharedCase {
 }
 
 @Suite struct SharedCasesTests {
-    @Test func theFolderIsTheRepositorys() {
-        #expect(FileManager.default.fileExists(atPath: Repository.folder.appending(path: "CMakeLists.txt").path))
-        #expect(!SharedCases.files().isEmpty)
-    }
-
     /// None is left out on a phone.
     @Test func everyFileHasItsTest() throws {
         let files = SharedCases.files().map { String($0.path.dropFirst(SharedCases.folder.path.count + 1)) }

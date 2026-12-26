@@ -369,54 +369,6 @@ private slots:
         }
     }
 
-    // What an older version had in File > Settings and in its lists is converted at the first
-    // start, once.
-    void afterTheUpdate()
-    {
-        const QTemporaryDir folder;
-        const AppPaths paths(folder.path());
-        QVERIFY(QDir(folder.path()).mkpath("ui/dashboards"));
-        const auto write = [&folder](const QString &name, const QByteArray &content) {
-            QFile file(folder.filePath(name));
-            return file.open(QIODevice::WriteOnly) && file.write(content) == content.size();
-        };
-        QVERIFY(write("ui/config.json", R"({"stateAsCircle": true, "titlesBelow": true})"));
-        Dashboard old;
-        old.name = "Main";
-        old.layout.panel = Panel{};
-        old.layout.panel->id = "list";
-        old.layout.panel->type = "sessions";
-        old.layout.panel->settings = {{"title_below", false}};
-        QVERIFY(write("ui/dashboards/main.json", QJsonDocument(dashboardToJson(old)).toJson()));
-        const auto open = [&] {
-            auto window = std::make_unique<MainWindow>(paths, live->registry, &live->data());
-            window->start();
-            return window;
-        };
-        const SessionLayoutSet &set = live->data().layouts().set();
-        const auto settings = [](const MainWindow &window) {
-            return window.store().find("main")->layout.panel->settings;
-        };
-        auto window = open();
-        const SessionLook inSettings{.state = Mark::Symbol, .title = SessionLook::Title::Below};
-        const SessionLook ofList{.state = Mark::Symbol, .stripes = false}; // it had none
-        QCOMPARE(set.standard().look, inSettings);
-        const QString own = settings(*window).value("layout").toString();
-        QCOMPARE(set.find(own)->look, ofList);
-        QCOMPARE(set.find(own)->name, "Main");
-
-        // The next start leaves what was changed since.
-        SessionLayoutSet changed = set;
-        changed.setDefault("full");
-        live->data().layouts().change(changed);
-        window.reset();
-        window = open();
-        QCOMPARE(set.standard().id, "full");
-        QCOMPARE(set.layouts().size(), changed.layouts().size());
-        QCOMPARE(settings(*window).value("layout").toString(), own);
-        window.reset();
-    }
-
 private:
     RowDrawing drawn(int width)
     {

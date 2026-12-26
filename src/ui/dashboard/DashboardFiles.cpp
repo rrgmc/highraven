@@ -81,7 +81,7 @@ QString read(DashboardStore &store, SessionLayouts *layouts, const QString &file
         return {};
     if (layouts) {
         SessionLayoutSet set = layouts->set();
-        listlayouts::adopt(*dashboard, set, set.standard().look);
+        listlayouts::adopt(*dashboard, set);
         layouts->change(set);
     }
     return store.add(withNewIds(*dashboard));

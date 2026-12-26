@@ -130,19 +130,11 @@ void TextTest::readsPullRequests()
     QTEST(parsed->number, "number");
 }
 
+// Beside those of tests/cases/link.json.
 void TextTest::refusesOtherAddresses_data()
 {
     QTest::addColumn<QString>("url");
-    QTest::newRow("empty") << u""_s;
-    QTest::newRow("a page below") << u"https://github.com/example/shop/pull/42/files"_s;
-    QTest::newRow("a query") << u"https://github.com/example/shop/pull/42?w=1"_s;
-    QTest::newRow("a line break") << u"https://github.com/example/shop/pull/42\n"_s;
-    QTest::newRow("an issue") << u"https://github.com/example/shop/issues/42"_s;
-    QTest::newRow("zero") << u"https://github.com/example/shop/pull/0"_s;
-    QTest::newRow("a huge number") << u"https://github.com/example/shop/pull/1234567890"_s;
     QTest::newRow("the folder above") << u"https://github.com/../shop/pull/1"_s;
-    QTest::newRow("another scheme") << u"javascript://github.com/example/shop/pull/1"_s;
-    QTest::newRow("a name and password") << u"https://me:pw@github.com/example/shop/pull/1"_s;
     QTest::newRow("only a project") << u"https://gitlab.com/shop/-/merge_requests/1"_s;
     QTest::newRow("very long") << u"https://github.com/example/%1/pull/1"_s.arg(QString(600, u'x'));
 }

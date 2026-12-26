@@ -67,7 +67,6 @@ private slots:
     void leavesAGuessThatWasWrongAlone();
     void aGuessCanStayQuiet();
     void tellsWhatIsAnnouncedAfterAGuess();
-    void errorsAndStuckOnlyWhenOn();
     void anErrorSaysWhy();
     void stuckOncePerSpell();
     void finishingATurnIsQuiet();
@@ -412,21 +411,6 @@ void NoticesTest::tellsWhatIsAnnouncedAfterAGuess()
     board->apply({s.call(kNoon), s.ask(kNoon + 1min, u"May I?"_s)});
     tickAt(board, kNoon + 2min);
     QCOMPARE(kinds(board), QStringList{u"needs_input"_s});
-}
-
-void NoticesTest::errorsAndStuckOnlyWhenOn()
-{
-    for (const bool on : {false, true}) {
-        TestBoard board({}, QTimeZone::UTC, on ? everyKind() : NoticeRules());
-        Script failed(u"s1"_s);
-        Script silent(u"s2"_s);
-        board->apply({failed.turn(kNoon), failed.event(EventType::TurnError, kNoon + 1s),
-                      silent.turn(kNoon)});
-        tickAt(board, kNoon + 2min);
-        QCOMPARE(kinds(board), on ? QStringList{u"error"_s} : QStringList());
-        tickAt(board, kNoon + 30min);
-        QCOMPARE(kinds(board), on ? QStringList({u"error"_s, u"stuck"_s}) : QStringList());
-    }
 }
 
 void NoticesTest::anErrorSaysWhy()

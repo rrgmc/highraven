@@ -100,7 +100,7 @@ data class FilterValues(private val known: Map<FilterField, List<String>>) {
     fun offers(field: FilterField, filter: SessionFilter): Boolean = field.of(filter) != SessionFilter.Field() || when (field) {
         // It only counts once there are several.
         FilterField.Agent -> known.getValue(field).size > 1
-        // An older collector has none.
+        // Empty until they are loaded, and then nothing offers them.
         FilterField.Attention, FilterField.Switches -> known.getValue(field).isNotEmpty()
         else -> true
     }

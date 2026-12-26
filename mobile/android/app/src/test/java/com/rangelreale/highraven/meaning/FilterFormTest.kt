@@ -64,7 +64,7 @@ class FilterFormTest {
     @Test
     fun attentionAndMarksAreTheCollectorsList() {
         val fields = listOf(FilterField.Attention, FilterField.Switches)
-        // An older collector has none, and then nothing of it shows, unless the filter has it already.
+        // Before it is loaded nothing of it shows, unless the filter has it already.
         assertTrue(fields.none { values.offers(it, SessionFilter()) })
         val stored = SessionFilter(attention = SessionFilter.Field(include = listOf("held")), switches = SessionFilter.Field(exclude = listOf("endless")))
         assertTrue(fields.all { values.offers(it, stored) })
@@ -116,7 +116,7 @@ class FilterFormTest {
         val group = listOf(GroupLevel.Category, GroupLevel.Project, GroupLevel.Machine)
         assertEquals(GroupLevel.entries, levelsAt(group, 0, hasAttention = true))
         assertEquals(GroupLevel.entries - GroupLevel.Category, levelsAt(group, 1, hasAttention = true))
-        assertEquals("an older collector has no levels", GroupLevel.entries - GroupLevel.Attention, levelsAt(group, 0, hasAttention = false))
+        assertEquals("the levels are not loaded", GroupLevel.entries - GroupLevel.Attention, levelsAt(group, 0, hasAttention = false))
         assertTrue("the groups go by it already", GroupLevel.Attention in levelsAt(group + GroupLevel.Attention, 0, hasAttention = false))
         assertEquals("one from further in comes out", listOf(GroupLevel.Machine, GroupLevel.Project), withLevel(group, 0, GroupLevel.Machine))
         assertEquals(group + GroupLevel.State, withLevel(group, 3, GroupLevel.State))

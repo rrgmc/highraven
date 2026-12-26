@@ -35,9 +35,9 @@ data class BoardData(
      * they are only asked for while something shows them, and are never on disk.
      */
     val archived: List<Session>? = null,
-    /** How pills look. Null for a collector that is too old for them. */
-    val looks: PillLooks? = null,
-    /** The levels and switches that a session can have. Empty for a collector that is too old for them. */
+    /** How pills look. */
+    val looks: PillLooks = PillLooks(),
+    /** The levels and switches that a session can have. Empty until they are loaded. */
     val attention: AttentionChoices = AttentionChoices(),
 ) {
     /** Also an archived one, while those are loaded. */
@@ -69,7 +69,7 @@ class LastCopies(
             Categories.fromJson(json.obj("categories")),
             accountsFrom(json),
             forgeTroublesFrom(json),
-            looks = if ("looks" in json) PillLooks.fromJson(json) else null,
+            looks = PillLooks.fromJson(json),
             attention = AttentionChoices.fromJson(json.obj("attention")),
         )
         return LastCopy(json.time("at") ?: return null, data)
@@ -101,7 +101,7 @@ private fun jsonOf(copy: LastCopy): JsonObject = buildJsonObject {
     put("accounts", JsonArray(copy.data.accounts.map(::jsonOf)))
     put("troubles", JsonArray(copy.data.forgeTroubles.map(::jsonOf)))
     if (!copy.data.attention.isEmpty) put("attention", copy.data.attention.toJson())
-    copy.data.looks?.toJson()?.forEach { (key, value) -> put(key, value) }
+    copy.data.looks.toJson().forEach { (key, value) -> put(key, value) }
 }
 
 private fun jsonOf(categories: Categories) = buildJsonObject {

@@ -4,7 +4,7 @@ Keeps every session's state, and everything worked out from it. The decisions ar
 
 ## Storage
 
-SQLite, in the collector's data folder. Times are stored so that they sort as text (UTC, fixed width). The schema changes only through numbered migrations, each applied once in its own transaction, so an older database upgrades in place.
+SQLite, in the collector's data folder. Times are stored so that they sort as text (UTC, fixed width). The database says its version (`user_version`, `src/collector/Schema.h`). A collector creates an empty one whole, and refuses one of another version: a change of the schema then has to bring the old one along.
 
 | Table | What |
 |---|---|
@@ -89,7 +89,7 @@ My own labels, such as "client work" or "side projects". Claude never sees them.
 
 A session that needs me can be [set aside](protocol.md#setting-a-session-aside), from a computer or a phone. It then no longer depends on me, until it asks something new.
 
-- **What is stored** is the ID of what it waited for, with the session (`aside_wait`, migration 17). The session is set aside for as long as it waits for just that. So nothing has to be cleared when it goes on, and it stays set aside after a restart.
+- **What is stored** is the ID of what it waited for, with the session (`aside_wait`). The session is set aside for as long as it waits for just that. So nothing has to be cleared when it goes on, and it stays set aside after a restart.
 - **It leaves** the count of the tray, the number on the Dock icon and on a phone's, [the key to the next session](design.md#the-next-session-that-needs-you), and the panels that list only what needs me.
 - **It handles the session's notices** until then, [on every device](#handled-on-one-device), and one that was still to come does not. Taking the session back notifies nothing. Its next question does.
 - **It has no end time.** It ends when the session asks something new or goes on, or when I take it back.
@@ -123,7 +123,7 @@ I can say [how much a session may disturb me](protocol.md#attention): it has a l
 - **When a level ends or changes,** nothing from before notifies. What is still open counts again at once.
 - **What On Hold sets aside** has the status `set_aside`, so an app that knows no levels shows it rightly too. **Take Back** makes it count again, and the level stays. What I [set aside](#set-aside) myself stays so when the level ends.
 - **The archive is apart from it:** archiving by hand works as ever, and the level is still there when the session comes back.
-- **A level that this version does not have,** such as one from [a newer collector](protocol.md#which-kinds-of-marks-a-collector-takes), is kept in the database, and counts as Normal.
+- **A level that this version does not have,** such as one from a newer collector, is kept in the database, and counts as Normal.
 - **The [hours](#hours-and-the-digest) and the [working time](#working-time) do not know of it.**
 - **A primary and its secondary have the same:** the level, its note and the switches are [marks](protocol.md#a-level-as-a-mark), and the later change by hand counts. That a level ended is no mark, as each collector works it out.
 
@@ -177,7 +177,6 @@ A watcher sends [an ID for the account](watcher.md#accounts) of a session, and t
 - **An account without a name shows none:** no pill, and the group "(no account)". Its config folder is no name, since the same one can be another account on the next machine.
 - **Two IDs can have one name.** They are then one in pills, groups and filters, as for an agent whose ID differs on each machine.
 - **Which accounts there are** comes from the sessions, so one shows with its first session. A name stays when the sessions go.
-- **A label from a watcher of 0.3 or older** is shown until the session has an ID with a name.
 
 ## Account usage
 
@@ -238,7 +237,7 @@ It comes from the same replay as the feed, so late events correct it, and nothin
 - **A merge from before the session's end is no news:** `all_merged` is not told of a session that ended after the last of its merges, and counts as told. Sessions often end with "Archive this session?", which hides that all is merged until I archive it, and I know of the merge then. A merge that comes after the end is told. It goes by the forge's time of the merge, or by the poll that found it when the forge gives none.
 - **Never:** archived and stale sessions, and those known only from a summary.
 - **[Its level](#attention)** can silence a kind for one session, or tell of it although it is off. What was silenced counts as notified.
-- **A restart repeats nothing:** what notified is stored with the session. A kind that is turned on, or that an upgrade adds, counts what is already waiting as notified. So does bringing a session back from the archive by hand.
+- **A restart repeats nothing:** what notified is stored with the session. A kind that is turned on counts what is already waiting as notified. So does bringing a session back from the archive by hand.
 - A notice is also an entry of the activity feed and of the session's history, with its kind and its question. The Notifications panel shows these entries alone, for as long as the log is kept.
 - Set in `config.json`: `"notify": {"needs_input": true, "may_need_input": true, "may_need_input_after": "3m", "error": false, "stuck": false, "ci_failed": false, "pr_merged": false, "pr_blocked": true, "ready_to_merge": true, "all_merged": true, "not_landed": false, "after": "5s", "can_wait_after": "1m", "computers": "in_use", "phones": "always", "away_after": "5m"}`, which shows the defaults.
 - The same question asked again after an answer is a new wait, and notifies again.
@@ -331,7 +330,6 @@ What it does not reach:
 - **An iPhone or iPad whose app is closed** takes its notifications away [once the app is open again](mobile.md#ios-only-while-the-app-is-open).
 - **Devices that follow another collector.** A [secondary](one-app.md#what-is-copied) does not copy it from its primary.
 - **A clear in the notification center of Windows,** of which [Windows tells nothing](platforms.md#windows). A click there counts.
-- **Notices from before the update** that brought this are not found by their session.
 
 ### ntfy
 
@@ -478,7 +476,7 @@ So that a machine whose address changes is still found. Watchers and the UI send
 ```
 
 - No file is needed. `name` is what people see in lists, and is the computer's name by default.
-- `role` is `"primary"`, `"secondary"` or `"off"`. The collector's app reads and writes it itself, so it knows the role while no collector runs, and starts the collector when it is not `"off"`; one started all the same works as a primary. Its first start [writes it](one-app.md#from-the-two-apps-of-today). The collector itself takes a file without a role for a primary's, which keeps servers and containers as they are.
+- `role` is `"primary"`, `"secondary"` or `"off"`. The collector's app reads and writes it itself, so it knows the role while no collector runs, and starts the collector when it is not `"off"`; one started all the same works as a primary. Its first start [writes it](one-app.md#the-first-start). The collector itself takes a file without a role for a primary's, which keeps servers and containers as they are.
 - A secondary needs `"primary": {"name": "Home", "fingerprint": "…"}`, the collector that it copies its settings from ([one-app.md](one-app.md#primary-and-secondary)), where the copying adds `"copied_at"`. It refuses every change of what it copies, as [the API](protocol.md#api) says, and sends nothing to ntfy. The collector's app makes a collector a secondary ([one-app.md](one-app.md#becoming-a-secondary)). It [copies](protocol.md#how-a-secondary-copies) `rules`, `notify` and `forges` into this file, and keeps the rules and notices that it does not know there without using them. The database's `settings` table keeps `categories_from`, the primary whose category IDs it has. Archiving a session and giving it a category stay open on a secondary: it [sends them to its primary, and takes the primary's](protocol.md#how-a-secondary-sends-and-takes-them), over the same connection, for the sessions of its computer by the name in the watcher's `config.json`, but never of a session that had an event with another computer's token. `status` says how that went last, in `marks`.
 - [**Make This the Primary…**](one-app.md#when-the-primary-is-gone-for-good) makes a secondary the primary: `role` `"primary"`, and `"replaces": {"name", "fingerprint", "since"}`, the one that it copied from, in place of `primary` and `other_computers`. With it the new primary tells the old one when it is back ([stepping down](protocol.md#stepping-down)). A collector that stepped down has `"replaced_by": {"name", "fingerprint", "since", "at"}`, written with its yes, with the role `secondary` and that one as its `primary`, or `off`. The rules and notices that it kept unused go, the copied tokens stay. Where there is no screen, the same change by hand does it. A collector that starts as the primary and still has what a secondary keeps, `categories_from` or the `since` of `GET /marks`, forgets both, and which of its marks the old primary had not taken, once.
 - `listen` is `"*"` for every address, which is the default, `"localhost"` for a collector that only serves its own computer, or one address. It always listens on loopback as well, for the programs beside it. A test copy (`--data`) keeps to loopback unless the file says otherwise. A secondary listens on loopback alone whatever it says, and discovery answers only its own computer, until `"other_computers": true` lets [other computers report to it](one-app.md#a-secondary-for-other-computers): then it listens as `listen` says, as a primary does. While it is off, the machines paired with it stay paired and their tokens are refused (503 `others_off`), and nobody else can pair. On or off, it is never copied from, and gives nobody [a secondary's token](protocol.md#a-secondarys-token).

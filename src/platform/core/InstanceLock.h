@@ -20,8 +20,6 @@ public:
     };
 
     InstanceLock(const AppPaths &paths, App app);
-    // The one in that folder, for an app of before (OldNames.h).
-    explicit InstanceLock(const QString &folder);
     ~InstanceLock();
     Q_DISABLE_COPY_MOVE(InstanceLock)
 

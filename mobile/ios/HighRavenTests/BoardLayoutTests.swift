@@ -2,7 +2,6 @@ import Board
 import Meaning
 import SwiftUI
 import Testing
-import UIKit
 
 @testable import HighRaven
 
@@ -14,36 +13,23 @@ extension WindowTests {
 
         /// With Now, By project and All.
         private func parts() -> BoardParts {
-            let folder = URL.temporaryDirectory.appending(path: UUID().uuidString)
-            let parts = BoardParts(
-                board: board,
-                views: ViewList(
-                    file: folder.appending(path: "views.json"), nowName: "Now", byProjectName: "By project"),
-                layouts: LayoutList(file: folder.appending(path: "layouts.json")),
-                settings: AppSettings(file: folder.appending(path: "settings.json")))
+            let parts = Sample.now.parts(board)
             parts.viewDesk.change { $0.add(SavedView(id: "2", name: "All", type: SavedView.sessions)) }
             parts.changeBoard { $0.isOn = true }
             return parts
         }
 
-        /// In a window of its own. The clock stands still, so that no minute ends in the middle.
+        /// The clock stands still, so that no minute ends in the middle.
         private func show(
             _ parts: BoardParts, width: Double, text: DynamicTypeSize = .large, _ look: () async throws -> Void
         ) async throws {
-            let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
-            let window = UIWindow(windowScene: scene)
-            window.frame = CGRect(x: 0, y: 0, width: width, height: 768)
             let shell = Shell(parts: parts).environment(\.fixedNow, SampleBoard.now).environment(
                 \.dynamicTypeSize, text)
-            let host = UIHostingController(rootView: shell)
-            host.traitOverrides.horizontalSizeClass = width < 600 ? .compact : .regular
-            window.rootViewController = host
-            window.isHidden = false
-            window.layoutIfNeeded()
-            // The lists find their places first.
-            try await Task.sleep(for: .milliseconds(800))
-            try await look()
-            window.isHidden = true
+            try await inWindow(shell, width: width, height: 768) { _ in
+                // The lists find their places first.
+                try await Task.sleep(for: .milliseconds(800))
+                try await look()
+            }
         }
 
         /// What was drawn since the last time, but for how often a row's place was worked out.
@@ -109,7 +95,6 @@ extension WindowTests {
 
         @Test func theOtherTypesOfAViewAreColumnsToo() async throws {
             let parts = parts()
-            board.feeds = { query, before, limit in SampleBoard.feed(query, before: before, limit: limit) }
             for (place, type) in [ViewType.activity, .notifications, .hours].enumerated() {
                 parts.viewDesk.change {
                     $0.add(
@@ -157,26 +142,22 @@ extension WindowTests {
             }
         }
 
-        @Test func aNarrowWindowKeepsWhatWasOpen() async throws {
+        /// Of turning an iPad, or giving it half of the screen: with the board, and with one view at a time.
+        @Test(arguments: [true, false]) func theOtherLayoutKeepsWhatWasOpen(_ hasBoard: Bool) async throws {
             let parts = parts()
-            parts.changeBoard { $0.show("2", at: 0, of: parts.views.views) }
-            let columns = parts.settings.board.columns(of: parts.views.views)
+            parts.changeBoard {
+                $0.isOn = hasBoard
+                $0.show("2", at: 0, of: parts.views.views)
+            }
+            let board = parts.settings.board
+            parts.look.view = "by-project"
             let target = SessionTarget("claude:search", of: SampleBoard.home.fingerprint)
             parts.open(target)
             for width in [1024.0, 380, 1024] {
                 try await show(parts, width: width) {}
-                #expect(parts.desk.open?.target == target)
-                #expect(parts.settings.board.isOn && parts.settings.board.columns(of: parts.views.views) == columns)
+                #expect(parts.desk.open?.target == target && parts.look.view == "by-project")
+                #expect(parts.settings.board == board)
             }
-        }
-
-        /// A tap on a notice comes while they are open.
-        @Test func theSettingsMakeRoomForASession() {
-            let parts = parts()
-            parts.look.showsScreenSettings = true
-            #expect(parts.hasPage)
-            parts.open(SessionTarget("claude:search"))
-            #expect(!parts.hasPage && !parts.look.showsScreenSettings)
         }
 
         /// Pairing comes and goes over the board.

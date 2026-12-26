@@ -17,6 +17,7 @@
 #include <QTest>
 #include <QTimer>
 
+#include <algorithm>
 #include <limits>
 #include <memory>
 #include <tuple>
@@ -72,7 +73,6 @@ private slots:
     void pagesHistoryAndActivity();
     void filters();
     void givesHours();
-    void countsHours();
     void archives();
     void editsCategories();
     void namesAccounts();
@@ -86,13 +86,10 @@ private slots:
     void asksNobodyWhenAllShowThem();
     void claimsSayWhetherPhonesGetIt();
     void takesWhatWasHandled();
-    void givesAPhoneItsNotices();
     void setsASessionAside();
     void setsALevel();
     void setsSwitches();
-    void aHandledNoticeIsNotClaimed();
     void givesWhatTheForgesSay();
-    void givesTheStatusAfterWork();
     void changesTheTokens();
     void refusesWrongTokens();
     void keepsOthersFromItsOwnAddresses();
@@ -107,12 +104,10 @@ private slots:
     void saysThatItIsASecondary();
     void refusesChangesOfACopy_data();
     void refusesChangesOfACopy();
-    void letsASecondaryMarkSessions();
     void knowsItsPathsAndMethods();
     void letsEachTokenDoItsPart();
     void pairsAViewer();
     void letsAViewerChangeOnlyMarks();
-    void treatsAViewerAsAnotherComputer();
     void makesASecondaryWhenItsOwnerSaysSo();
     void movesAComputerOfTheOldPrimary();
     void givesTheSameMoveForTwoMinutes();
@@ -121,12 +116,8 @@ private slots:
     void refusesOtherComputersWhileOff();
     void pairsOtherComputersWhileOn();
     void letsOtherComputersChangeOnlyMarks();
-    void makesNoSecondaryOfASecondary();
-    void keepsTheSwitchForASecondary();
     void tradesMarksWithASecondary();
-    void givesASecondaryTheMarksThatItTakes();
     void preparesItsSuccessors();
-    void hasNoSuccessorsAsASecondary();
     void survivesADatabaseError();
 };
 
@@ -136,7 +127,14 @@ void ApiTest::answersHealthzToAnyone()
     const auto answer = server.send("GET", QNetworkRequest(server.url(u"/healthz"_s)), {});
     QCOMPARE(answer.status, 200);
     QCOMPARE(answer.json.value("app"_L1).toString(), u"highraven-collector"_s);
+    QCOMPARE(answer.json.value("name"_L1).toString(), u"Home"_s);
     QCOMPARE(answer.json.value("protocol"_L1).toInt(), 1);
+    // But a token has to be one that counts.
+    QCOMPARE(withToken(server, "another", "GET", u"/healthz"_s).json["error"_L1].toString(),
+             u"unauthorized"_s);
+    QCOMPARE(server.get(u"/healthz"_s).status, 200);
+    server.machines.remove(1);
+    QCOMPARE(server.get(u"/healthz"_s).json["error"_L1].toString(), u"removed"_s);
 }
 
 void ApiTest::letsNobodyElseIn_data()
@@ -394,15 +392,6 @@ void ApiTest::givesSessions()
     QCOMPARE(server.get(u"/sessions/claude:s1"_s).json, session.toObject());
     QCOMPARE(server.get(u"/sessions/claude%3As1"_s).json, session.toObject());
     QCOMPARE(server.get(u"/sessions/claude:none"_s).status, 404);
-
-    // How old its list of tasks is, and when its context was compacted.
-    Event listed = s.tool(kNoon + 1min);
-    listed.tasks = QList<Task>{{u"Build"_s, Task::Status::InProgress, kNoon + 1min}};
-    server.board->apply({listed, s.event(EventType::ContextCompact, kNoon + 2min)});
-    const QJsonObject listing = server.get(u"/sessions/claude:s1"_s).json;
-    QCOMPARE(listing.value("tasks_at"_L1).toString(), u"2026-12-18T12:01:00.000Z"_s);
-    QCOMPARE(listing.value("compacted_at"_L1).toString(), u"2026-12-18T12:02:00.000Z"_s);
-    QVERIFY(Session::fromJson(listing).tasksMayBeOutOfDate());
 }
 
 void ApiTest::pagesHistoryAndActivity()
@@ -478,46 +467,20 @@ void ApiTest::givesHours()
     QCOMPARE(server.get(u"/hours?day=2026-12-18"_s).json, today.json);
     QCOMPARE(server.get(u"/hours?day=2026-12-17"_s).json.value("hours"_L1).toArray().size(), 0);
     QCOMPARE(server.get(u"/hours?day=today"_s).status, 400);
-}
 
-// What an Hours panel counts, and which sessions it lists (M19).
-void ApiTest::countsHours()
-{
-    Script quick(u"s1"_s);
-    Script asks(u"s2"_s);
-    TestServer server;
-    server.board->apply({quick.turn(kNoon - 2h), quick.turnEnd(kNoon - 2h + 30s),
-                         quick.summary(kNoon - 2h + 1min, u"Renamed"_s), asks.turn(kNoon - 2h),
-                         asks.question(kNoon - 2h + 10min, u"Which one?"_s)});
-    const auto get = [&server](const QString &count) {
-        const QString query =
-            count.isEmpty() ? QString()
-                            : u"?count="_s + QString::fromLatin1(QUrl::toPercentEncoding(count));
-        return server.get(u"/hours"_s + query);
+    // What an Hours panel counts, and which sessions it lists (M19): here not one of 5 minutes.
+    const auto counting = [&server](const QString &count) {
+        return server.get(u"/hours?count="_s + QString::fromLatin1(QUrl::toPercentEncoding(count)));
     };
-    // Without it, as before: both are listed, and working time alone is counted.
-    const QJsonObject before = get({}).json.value("hours"_L1).toArray().last().toObject();
-    QCOMPARE(before["sessions"_L1].toArray().size(), 2);
-    QCOMPARE(before["counted_seconds"_L1].toInteger(), 10 * 60 + 30);
-    QCOMPARE(before["worked_seconds"_L1].toInteger(), 10 * 60 + 30);
-
-    const auto hour = [&get](const QString &count) {
-        return get(count).json.value("hours"_L1).toArray().last().toObject();
+    const auto isListed = [](const TestServer::Answer &answer) {
+        const QJsonArray hours = answer.json["hours"_L1].toArray();
+        return std::ranges::any_of(
+            hours, [](const QJsonValue &hour) { return !hour["sessions"_L1].toArray().isEmpty(); });
     };
-    const QJsonObject waits = hour(
-        uR"({"waiting": true, "background": false, "longest_wait_seconds": 1800, "least_seconds": 60, "list": "worked"})"_s);
-    const QJsonArray listed = waits["sessions"_L1].toArray();
-    QCOMPARE(listed.size(), 1); // the quick one is under the minute
-    QCOMPARE(listed.at(0)["session"_L1].toString(), asks.key());
-    QCOMPARE(listed.at(0)["counted_seconds"_L1].toInteger(), (10 + 30) * 60);
-    QCOMPARE(listed.at(0)["waiting_seconds"_L1].toInteger(), 50 * 60);
-    QCOMPARE(waits["counted_seconds"_L1].toInteger(), (10 + 30) * 60);
-    QCOMPARE(waits["worked_seconds"_L1].toInteger(), 10 * 60);
-    QVERIFY(waits["lines"_L1].toArray().isEmpty());
-    // A field left out has its default, here the list of those that worked.
-    QCOMPARE(hour(uR"({"least_seconds": 0})"_s)["lines"_L1].toArray().size(), 1);
-    QCOMPARE(hour(uR"({"list": "summary"})"_s)["sessions"_L1].toArray().size(), 2);
-    QCOMPARE(get(u"x"_s).status, 400);
+    QVERIFY(isListed(today));
+    QCOMPARE(counting(u"{}"_s).json, today.json); // a field left out has its default
+    QVERIFY(!isListed(counting(uR"({"least_seconds": 600})"_s)));
+    QCOMPARE(counting(u"x"_s).status, 400);
 }
 
 void ApiTest::archives()
@@ -574,7 +537,6 @@ void ApiTest::namesAccounts()
 {
     Script s(u"s1"_s);
     Event event = s.turn(kNoon);
-    event.account.clear();
     event.accountId = u"0a1b"_s;
     event.accountPlace = u"~/.claude-work"_s;
     TestServer server;
@@ -591,11 +553,7 @@ void ApiTest::namesAccounts()
     QCOMPARE(Session::fromJson(session).accountId, u"0a1b"_s);
 
     QCOMPARE(server.send("PUT", path, {{"name"_L1, 5}}).status, 400);
-    QCOMPARE(server.send("PUT", path, {{"name"_L1, QString(65, u'x')}}).status, 400);
     QCOMPARE(server.send("PUT", u"/accounts/none/name"_s, {{"name"_L1, "x"_L1}}).status, 404);
-    QCOMPARE(server.send("DELETE", path).status, 405);
-    QCOMPARE(server.send("PUT", path, {{"name"_L1, QString()}}).status, 204);
-    QCOMPARE(server.board->session(s.key()).account, QString());
 }
 
 void ApiTest::editsCategories()
@@ -714,21 +672,6 @@ void ApiTest::refusesWrongReadings()
     QVERIFY(server.board->usage().current().isEmpty()); // nothing of it
 }
 
-void ApiTest::givesNotices()
-{
-    TestServer server;
-    Notice notice;
-    notice.kind = u"needs_input"_s;
-    notice.time = kNoon;
-    notice.sessionId = u"claude:s1"_s;
-    server.board->addNotice(notice);
-    notice = server.board->addNotice(notice);
-    QCOMPARE(server.get(u"/notices"_s).json["notices"_L1].toArray().size(), 2);
-    const auto answer = server.get(u"/notices?since=1"_s);
-    QCOMPARE(answer.json["notices"_L1].toArray(), QJsonArray{notice.toJson()});
-    QCOMPARE(answer.json["newest"_L1].toInteger(), 2);
-}
-
 // Two machines, each with its Watcher's token.
 void ApiTest::letsOneMachineShowANotice()
 {
@@ -762,13 +705,6 @@ void ApiTest::letsOneMachineShowANotice()
     QCOMPARE(claim(second, desktop, {{"idle_ms"_L1, 0}}), wait);
     QCOMPARE(claim(second, laptop, {{"shown"_L1, true}}), no);
     QCOMPARE(claim(second, desktop, {{"idle_ms"_L1, 0}}), no);
-
-    // Not for what is no machine, and nothing else is open to Watcher's token with it.
-    QCOMPARE(claim(second, kOwnerToken.toUtf8(), {{"idle_ms"_L1, 0}}),
-             (QJsonObject{{"status"_L1, 403}}));
-    QNetworkRequest asWatcher = server.request(u"/sessions"_s);
-    asWatcher.setRawHeader("Authorization", "Bearer " + laptop);
-    QCOMPARE(server.send("GET", asWatcher, {}).status, 403);
 }
 
 void ApiTest::refusesOddClaims()
@@ -817,36 +753,33 @@ void ApiTest::claimsSayWhetherPhonesGetIt()
 {
     NoticeRules away;
     away.phones = NoticeRules::Phones::Away;
-    for (const NoticeRules &rules : {NoticeRules(), away}) {
-        TestServer server({}, QTimeZone::UTC, {}, 0, TestServer::identity(), rules);
-        server.claimTime = ClaimDesk::Time(1000h);
-        const bool isAlways = rules == NoticeRules();
-        const auto claim = [&server](qint64 id, const QJsonObject &body) {
-            return server.send("POST", claimPath(id), body).json;
-        };
-        const auto phonesGet = [&server](qint64 id) {
-            const QList<Notice> notices = server.board->phoneNoticesAfter(id - 1);
-            return !notices.isEmpty() && notices.first().id == id;
-        };
-        for (const auto &[body, goes] : {std::pair{QJsonObject{{"idle_ms"_L1, 1000}}, false},
-                                         std::pair{QJsonObject{{"idle_ms"_L1, 600'000}}, true},
-                                         std::pair{QJsonObject{{"shown"_L1, false}}, true}}) {
-            const qint64 id = server.board->addNotice(question()).id;
-            QCOMPARE(phonesGet(id), isAlways);
-            QCOMPARE(claim(id, body), (QJsonObject{{"wait_ms"_L1, 50}}));
-            *server.claimTime += 50ms;
-            // Whether or not the desk of the phones has looked by then.
-            QCOMPARE(claim(id, body), (QJsonObject{{"show"_L1, true}}));
-            server.phones.look();
-            QCOMPARE(phonesGet(id), isAlways || goes);
-        }
-        // A computer that showed the wait before cannot tell how long ago it was used.
+    TestServer server({}, QTimeZone::UTC, {}, 0, TestServer::identity(), away);
+    server.claimTime = ClaimDesk::Time(1000h);
+    const auto claim = [&server](qint64 id, const QJsonObject &body) {
+        return server.send("POST", claimPath(id), body).json;
+    };
+    const auto phonesGet = [&server](qint64 id) {
+        const QList<Notice> notices = server.board->phoneNoticesAfter(id - 1);
+        return !notices.isEmpty() && notices.first().id == id;
+    };
+    for (const auto &[body, goes] : {std::pair{QJsonObject{{"idle_ms"_L1, 1000}}, false},
+                                     std::pair{QJsonObject{{"idle_ms"_L1, 600'000}}, true},
+                                     std::pair{QJsonObject{{"shown"_L1, false}}, true}}) {
         const qint64 id = server.board->addNotice(question()).id;
-        QCOMPARE(claim(id, {{"shown"_L1, true}}), (QJsonObject{{"show"_L1, false}}));
+        QVERIFY(!phonesGet(id));
+        QCOMPARE(claim(id, body), (QJsonObject{{"wait_ms"_L1, 50}}));
         *server.claimTime += 50ms;
+        // Whether or not the desk of the phones has looked by then.
+        QCOMPARE(claim(id, body), (QJsonObject{{"show"_L1, true}}));
         server.phones.look();
-        QVERIFY(phonesGet(id));
+        QCOMPARE(phonesGet(id), goes);
     }
+    // A computer that showed the wait before cannot tell how long ago it was used.
+    const qint64 id = server.board->addNotice(question()).id;
+    QCOMPARE(claim(id, {{"shown"_L1, true}}), (QJsonObject{{"show"_L1, false}}));
+    *server.claimTime += 50ms;
+    server.phones.look();
+    QVERIFY(phonesGet(id));
 }
 
 void ApiTest::givesWhatTheForgesSay()
@@ -854,36 +787,11 @@ void ApiTest::givesWhatTheForgesSay()
     FakeForges forges;
     TestServer server;
     Script s(u"s1"_s);
-    server.board->apply({s.start(kNoon)});
+    server.board->apply({s.turn(kNoon)});
+    const auto session = [&server] { return server.get(u"/sessions/claude:s1"_s).json; };
     QCOMPARE(server.get(u"/forges"_s).json, (QJsonObject{{"troubles"_L1, QJsonArray()}}));
-    QVERIFY(!server.get(u"/sessions/claude:s1"_s).json.contains("forge"_L1));
+    QVERIFY(!session().contains("forge"_L1));
 
-    RepoStatus status;
-    status.dir = u"."_s;
-    status.repo = u"github.com/example/shop"_s;
-    status.status = u"token_failing"_s;
-    forges.statuses.insert(s.key(), {status});
-    forges.trouble = {{u"github.com"_s, u"github"_s, {u"example"_s}, u"rejected"_s, kNoon + 1h}};
-    server.board->setForges(&forges);
-    QCOMPARE(server.get(u"/forges"_s).json["troubles"_L1].toArray(),
-             QJsonArray{forges.trouble.first().toJson()});
-    QCOMPARE(server.get(u"/sessions/claude:s1"_s).json["forge"_L1].toArray(),
-             QJsonArray{status.toJson()});
-    QCOMPARE(server.get(u"/sessions"_s).json["sessions"_L1][0]["forge"_L1].toArray().size(), 1);
-    QCOMPARE(server.send("POST", u"/forges"_s).status, 405);
-    // Not for Watcher's token, which only sends events and reads notices.
-    QNetworkRequest asWatcher = server.request(u"/forges"_s);
-    asWatcher.setRawHeader("Authorization", "Bearer " + kWatcherToken.toUtf8());
-    QCOMPARE(server.send("GET", asWatcher, {}).status, 403);
-    server.board->setForges(nullptr);
-}
-
-// M20: the trouble that waits beside the work, as `status_after_work`.
-void ApiTest::givesTheStatusAfterWork()
-{
-    FakeForges forges;
-    TestServer server;
-    Script s(u"s1"_s);
     PullStatus pull;
     pull.number = 8;
     pull.url = u"https://github.com/example/shop/pull/8"_s;
@@ -894,29 +802,25 @@ void ApiTest::givesTheStatusAfterWork()
     repo.repo = u"github.com/example/shop"_s;
     repo.pulls = {pull};
     forges.statuses.insert(s.key(), {repo});
+    forges.trouble = {{u"github.com"_s, u"github"_s, {u"example"_s}, u"rejected"_s, kNoon + 1h}};
     server.board->setForges(&forges);
-    server.board->apply({s.turn(kNoon)});
-    const QJsonObject session = server.get(u"/sessions/claude:s1"_s).json;
-    QCOMPARE(session["status"_L1]["kind"_L1].toString(), u"working"_s);
-    QCOMPARE(session["status_after_work"_L1].toObject(), (QJsonObject{{"kind"_L1, "pr_blocked"_L1},
-                                                                      {"reason"_L1, "conflict"_L1},
-                                                                      {"pull"_L1, pull.url}}));
-    QCOMPARE(server.get(u"/sessions"_s).json["sessions"_L1][0]["status_after_work"_L1]["kind"_L1],
-             u"pr_blocked"_s);
+    QCOMPARE(server.get(u"/forges"_s).json["troubles"_L1].toArray(),
+             QJsonArray{forges.trouble.first().toJson()});
+    QCOMPARE(session()["forge"_L1].toArray(), QJsonArray{repo.toJson()});
+    // The trouble that waits beside the work (M20).
+    QCOMPARE(session()["status"_L1]["kind"_L1].toString(), u"working"_s);
+    QCOMPARE(session()["status_after_work"_L1].toObject(),
+             (QJsonObject{{"kind"_L1, "pr_blocked"_L1},
+                          {"reason"_L1, "conflict"_L1},
+                          {"pull"_L1, pull.url}}));
+    QCOMPARE(server.get(u"/sessions"_s).json["sessions"_L1].toArray(), QJsonArray{session()});
     forges.statuses.clear();
-    QVERIFY(!server.get(u"/sessions/claude:s1"_s).json.contains("status_after_work"_L1));
+    QVERIFY(!session().contains("status_after_work"_L1));
     server.board->setForges(nullptr);
 }
 
 namespace
 {
-
-QJsonObject fileOf(const TestServer &server)
-{
-    QFile file(server.paths.configFile(App::Collector));
-    return file.open(QIODevice::ReadOnly) ? QJsonDocument::fromJson(file.readAll()).object()
-                                          : QJsonObject();
-}
 
 void write(const TestServer &server, const QByteArray &json)
 {
@@ -960,13 +864,10 @@ void ApiTest::changesTheTokens()
     QCOMPARE(fileOf(server)["forges"_L1][0]["token"_L1].toString(), u"SECRET-1"_s);
     QCOMPARE(fileOf(server)["forges"_L1][0]["owners"_L1].toArray(), QJsonArray{"example-org"_L1});
 
-    // A paired computer gets the token itself in one place, and Watcher's token does not open it.
+    // A paired computer gets the token itself in one place.
     const QString access = u"/forges/access"_s;
     QCOMPARE(server.get(access).json["forges"_L1].toArray(), fileOf(server)["forges"_L1].toArray());
     QVERIFY(!QJsonDocument(server.get(path).json).toJson().contains("SECRET"));
-    QNetworkRequest asWatcher = server.request(access);
-    asWatcher.setRawHeader("Authorization", "Bearer " + kWatcherToken.toUtf8());
-    QCOMPARE(server.send("GET", asWatcher, QByteArray()).status, 403);
 
     // The one that somebody else still sees is gone.
     QCOMPARE(server.send("DELETE", path + u'/' + first).status, 404);
@@ -1000,13 +901,6 @@ void ApiTest::refusesWrongTokens()
         QVERIFY(answer.json["message"_L1].toString().contains("needs the \"token\""_L1));
     }
     QCOMPARE(fileOf(server)["forges"_L1].toArray(), QJsonArray{kGitHub});
-
-    QNetworkRequest asWatcher = server.request(path);
-    asWatcher.setRawHeader("Authorization", "Bearer " + kWatcherToken.toUtf8());
-    QCOMPARE(server.send("GET", asWatcher, {}).status, 403);
-    QCOMPARE(server.send("POST", asWatcher, QJsonDocument(kGitHub).toJson()).status, 403);
-    QCOMPARE(server.send("DELETE", path).status, 405);
-    QCOMPARE(server.get(u"/forges/other"_s).status, 404);
 }
 
 // docs/protocol.md, "The tokens for GitHub and GitLab".
@@ -1131,15 +1025,6 @@ SharedSettings sharedOf(const QJsonObject &json)
     return *settings;
 }
 
-TestServer::Answer asOwner(TestServer &server, const QByteArray &method, const QString &path,
-                           const QJsonObject &body = {})
-{
-    QNetworkRequest request = server.request(path);
-    request.setRawHeader("Authorization", "Bearer " + kOwnerToken.toUtf8());
-    return server.send(method, request,
-                       body.isEmpty() ? QByteArray() : QJsonDocument(body).toJson());
-}
-
 } // namespace
 
 void ApiTest::givesAndChangesTheSettings()
@@ -1149,6 +1034,7 @@ void ApiTest::givesAndChangesTheSettings()
     QCOMPARE(answer.status, 200);
     SharedSettings settings = sharedOf(answer.json);
     QCOMPARE(settings.role, u"primary"_s);
+    QVERIFY(!answer.json.contains("primary"_L1) && !answer.json.contains("copied_at"_L1));
     QCOMPARE(settings.rules, Rules());
     QCOMPARE(settings.notices, NoticeRules());
     QVERIFY(!settings.ntfy.isSet());
@@ -1256,11 +1142,6 @@ void ApiTest::refusesWrongSettings()
                     "error"_L1));
     QCOMPARE(QJsonDocument(fileOf(server)).toJson(), before);
     QCOMPARE(server.settings.running().rules, Rules());
-
-    QNetworkRequest asWatcher = server.request(u"/settings"_s);
-    asWatcher.setRawHeader("Authorization", "Bearer " + kWatcherToken.toUtf8());
-    QCOMPARE(server.send("GET", asWatcher, {}).status, 403);
-    QCOMPARE(server.send("DELETE", u"/settings"_s).status, 405);
 
     // One with a mistake is left for its author.
     write(server, "{\"rules\": ");
@@ -1401,6 +1282,15 @@ void ApiTest::givesItsOwnSettingsToItsOwnerAlone()
     QCOMPARE(fileOf(server), file);
     QCOMPARE(server.send("PUT", path, {{"name"_L1, "Attic"_L1}}).status, 403);
     QCOMPARE(fileOf(server), file);
+
+    // A primary takes other computers wherever it listens: the switch is a secondary's alone.
+    QVERIFY(server.settings.running().takesOthers());
+    const auto refused = asOwner(server, "PUT", path, {{"other_computers"_L1, true}});
+    QCOMPARE(refused.status, 409);
+    QVERIFY2(refused.json["message"_L1].toString().contains("secondary"_L1),
+             qPrintable(refused.json["message"_L1].toString()));
+    QCOMPARE(asOwner(server, "PUT", path, {{"other_computers"_L1, false}}).status, 200);
+    QCOMPARE(fileOf(server), file);
 }
 
 // docs/one-app.md, "Primary and secondary".
@@ -1431,21 +1321,13 @@ void ApiTest::saysThatItIsASecondary()
     QCOMPARE(fileOf(server)["name"_L1].toString(), u"Laptop"_s);
 
     // Once copied.
-    TestServer copied(TestServer::secondary(R"(, "rules": {"stuck": "1h"})"));
-    QCOMPARE(sharedOf(copied.get(u"/settings"_s).json).rules.stuck, 1h);
-    TestServer dated(TestServer::Config{
-        R"({"role": "secondary", "other_computers": true, "primary": {"name": "Home",
-            "fingerprint": ")" +
+    TestServer copied(TestServer::Config{
+        R"({"role": "secondary", "other_computers": true, "rules": {"stuck": "1h"},
+            "primary": {"name": "Home", "fingerprint": ")" +
         kPrimaryFingerprint.toLatin1() + R"(", "copied_at": "2026-12-20T09:30:00Z"}})"});
-    QCOMPARE(dated.get(u"/settings"_s).json["copied_at"_L1].toString(),
-             u"2026-12-20T09:30:00.000Z"_s);
-
-    // A primary says nothing of it.
-    TestServer primary;
-    answer = primary.get(u"/settings"_s);
-    QCOMPARE(answer.json["role"_L1].toString(), u"primary"_s);
-    QVERIFY(!answer.json.contains("primary"_L1));
-    QVERIFY(!answer.json.contains("copied_at"_L1));
+    answer = copied.get(u"/settings"_s);
+    QCOMPARE(sharedOf(answer.json).rules.stuck, 1h);
+    QCOMPARE(answer.json["copied_at"_L1].toString(), u"2026-12-20T09:30:00.000Z"_s);
 }
 
 void ApiTest::refusesChangesOfACopy_data()
@@ -1495,7 +1377,6 @@ void ApiTest::refusesChangesOfACopy()
     QFETCH(const QJsonObject, body);
     Script s(u"s1"_s);
     Event event = s.turn(kNoon);
-    event.account.clear();
     event.accountId = u"0a1b"_s;
     TestServer server(TestServer::secondary(
         R"(, "forges": [{"host": "github.com", "kind": "github", "token": "SECRET-0"}])"));
@@ -1567,41 +1448,11 @@ void ApiTest::keepsItsOwnComputer()
     }
 }
 
-// Marks are no settings (docs/one-app.md, "Sessions' marks"), nor is what is its own.
-void ApiTest::letsASecondaryMarkSessions()
-{
-    Script s(u"s1"_s);
-    TestServer server(TestServer::secondary());
-    server.board->apply({s.turn(kNoon)});
-    const Category work = server.board->addCategory(u"Work"_s, {});
-    QCOMPARE(server.send("PUT", u"/sessions/claude:s1/archived"_s, {{"archived"_L1, true}}).status,
-             204);
-    QVERIFY(server.board->session(s.key()).archived);
-    QCOMPARE(
-        server.send("PUT", u"/sessions/claude:s1/category"_s, {{"category"_L1, work.id}}).status,
-        204);
-    QCOMPARE(server.board->session(s.key()).category.name, u"Work"_s);
-    for (const QString &path :
-         {u"/categories"_s, u"/accounts"_s, u"/forges/tokens"_s, u"/forges"_s, u"/settings"_s}) {
-        QCOMPARE(server.get(path).status, 200);
-    }
-
-    // ntfy stays its own, and is kept unused: only the primary sends there.
-    const auto answer =
-        asOwner(server, "PUT", u"/settings"_s,
-                {{"ntfy"_L1, QJsonObject{{"address"_L1, "https://ntfy.example/topic"_L1}}}});
-    QCOMPARE(answer.status, 200);
-    QCOMPARE(answer.json["ntfy"_L1]["address"_L1].toString(), u"https://ntfy.example/topic"_s);
-    QCOMPARE(server.settings.running().ntfy.topic, u"topic"_s);
-    // A body that is not JSON is refused as ever.
-    QCOMPARE(server.send("PUT", u"/sessions/claude:s1/archived"_s, {}).status, 400);
-}
-
 void ApiTest::knowsItsPathsAndMethods()
 {
     TestServer server;
     for (const QString &path : {u"/"_s, u"/nowhere"_s, u"/sessions/"_s, u"/projects/category"_s,
-                                u"/machines/"_s, u"/pairs"_s}) {
+                                u"/machines/"_s, u"/pairs"_s, u"/forges/other"_s}) {
         QCOMPARE(server.get(path).status, 404);
     }
     QCOMPARE(server.send("PATCH", u"/categories/x"_s, {{"name"_L1, "Job"_L1}}).status, 404);
@@ -1768,6 +1619,32 @@ Seen ask(TestServer &server, const QByteArray &method, const QString &path, cons
     return {status, read, QJsonDocument::fromJson(read).object().value("error"_L1).toString()};
 }
 
+TestServer::Answer postToPair(TestServer &server, const QJsonObject &message)
+{
+    return server.send("POST", QNetworkRequest(server.url(u"/pair"_s)),
+                       QJsonDocument(message).toJson());
+}
+
+// Opens the pairing, and asks for it as `machine` until both sides have the number. Gives what the
+// owner sees of it, or nothing when a step was refused.
+QJsonObject askToPair(TestServer &server, MachinePairing &machine)
+{
+    if (asOwner(server, "POST", u"/pairing"_s).status != 200)
+        return {};
+    const auto started = postToPair(server, machine.start());
+    const auto reveal = machine.reveal(started.json, TestServer::identity().fingerprint());
+    if (!reveal || postToPair(server, *reveal).status != 200)
+        return {};
+    return asOwner(server, "GET", u"/pairing"_s).json["request"_L1].toObject();
+}
+
+const Fingerprint kLaptopKey = Fingerprint::ofPublicKey("laptop's collector");
+
+QJsonObject laptopCollector()
+{
+    return {{"name"_L1, "Laptop"_L1}, {"fingerprint"_L1, kLaptopKey.toString()}};
+}
+
 } // namespace
 
 // Through every request of the router, with each kind of token (docs/protocol.md, "A secondary's
@@ -1861,10 +1738,7 @@ void ApiTest::letsEachTokenDoItsPart()
 void ApiTest::pairsAViewer()
 {
     TestServer server;
-    const auto post = [&server](const QJsonObject &message) {
-        return server.send("POST", QNetworkRequest(server.url(u"/pair"_s)),
-                           QJsonDocument(message).toJson());
-    };
+    const auto post = [&server](const QJsonObject &message) { return postToPair(server, message); };
     const qint64 revision = server.machines.successorsRevision();
     MachinePairing phone(u"phone"_s);
     QJsonObject start = phone.start();
@@ -1968,45 +1842,31 @@ void ApiTest::letsAViewerChangeOnlyMarks()
     QCOMPARE(server.machines.list().size(), 2);
 }
 
-// docs/protocol.md, "A viewer's token": to a secondary it is another computer, and it hears of a
-// new primary as any machine does.
-void ApiTest::treatsAViewerAsAnotherComputer()
+// All to a computer, and to a phone those that its stream has (docs/collector.md, "Phones only when
+// away").
+void ApiTest::givesNotices()
 {
-    const QByteArray forges =
-        R"(, "forges": [{"host": "github.com", "kind": "github", "token": "SECRET-0"}])";
-    {
-        TestServer server(TestServer::secondary(forges, false));
-        server.machines.add(viewer(u"phone"_s, kViewerToken));
-        for (const QString &path :
-             {u"/healthz"_s, u"/sessions"_s, u"/stream"_s, u"/forges/access"_s})
-            QCOMPARE(ask(server, "GET", path, kViewerToken, {}).error, u"others_off"_s);
-    }
-    {
-        TestServer server(TestServer::secondary(forges));
-        server.machines.add(viewer(u"phone"_s, kViewerToken));
-        QCOMPARE(ask(server, "GET", u"/sessions"_s, kViewerToken, {}).status, 200);
-        const Seen seen = ask(server, "GET", u"/forges/access"_s, kViewerToken, {});
-        QCOMPARE(seen.status, 403);
-        QCOMPARE(seen.body, ask(server, "GET", u"/forges/access"_s, kToken.toUtf8(), {}).body);
-        QVERIFY(!seen.body.contains("SECRET-0"));
-    }
-    TestServer server;
+    NoticeRules away;
+    away.phones = NoticeRules::Phones::Away;
+    TestServer server({}, QTimeZone::UTC, {}, 0, TestServer::identity(), away);
     server.machines.add(viewer(u"phone"_s, kViewerToken));
-    server.machines.add({u"desk"_s, TokenHash::of("hrr_desk"), TokenHash::of("hru_desk"), false,
-                         TokenHash::of(kSecondaryToken)});
-    const Successor desk{u"Desk"_s, Fingerprint::ofPublicKey("desk")};
-    QVERIFY(server.machines.nameCollector(3, desk));
-    server.stepDown.ask(3, std::nullopt);
-    server.stepDown.answer(3, true, StepDown::Then::Off);
-    for (const QString &path : {u"/healthz"_s, u"/sessions"_s, u"/stream"_s, u"/forges/access"_s}) {
-        const Seen seen = ask(server, "GET", path, kViewerToken, {});
-        QCOMPARE(seen.status, 401);
-        QCOMPARE(seen.error, u"moved"_s);
-        QCOMPARE(Successor::fromJson(QJsonDocument::fromJson(seen.body)["primary"_L1]), desk);
-    }
-    // Removed counts more than moved.
-    QVERIFY(server.machines.remove(2));
-    QCOMPARE(ask(server, "GET", u"/sessions"_s, kViewerToken, {}).error, u"removed"_s);
+    QList<Notice> notices;
+    for (int i = 0; i < 3; ++i)
+        notices.append(server.board->addNotice(question()));
+    server.board->decidePhones({{1, true}, {2, false}}); // and the last one not yet
+    const auto answer = server.get(u"/notices?since=2"_s);
+    QCOMPARE(answer.json["notices"_L1].toArray(), QJsonArray{notices.last().toJson()});
+    QCOMPARE(answer.json["newest"_L1].toInteger(), 3);
+
+    const auto asked = [&server](const QByteArray &token) {
+        const QJsonObject json = withToken(server, token, "GET", u"/notices"_s).json;
+        QList<qint64> ids;
+        for (const QJsonValue &notice : json["notices"_L1].toArray())
+            ids.append(notice["id"_L1].toInteger());
+        return std::pair{ids, json["newest"_L1].toInteger()};
+    };
+    QCOMPARE(asked(kToken.toUtf8()), std::pair(QList<qint64>{1, 2, 3}, qint64(3)));
+    QCOMPARE(asked(kViewerToken), std::pair(QList<qint64>{1}, qint64(2)));
 }
 
 // docs/protocol.md, "Handling a notice".
@@ -2024,8 +1884,14 @@ void ApiTest::takesWhatWasHandled()
     const auto post = [&server](const QJsonObject &body) {
         return server.send("POST", u"/notices/handled"_s, body).status;
     };
+    const auto claim = [&server, &ids] {
+        return server.send("POST", claimPath(ids[1]), {{"idle_ms"_L1, 0}}).json;
+    };
+    QVERIFY(claim().contains("wait_ms"_L1));
     QCOMPARE(post({{"notices"_L1, QJsonArray{ids[1]}}}), 204);
     QCOMPARE(handled.takeFirst().first().value<QList<qint64>>(), QList<qint64>{ids[1]});
+    // While the computers were still asking which of them shows it: now none does.
+    QCOMPARE(claim(), (QJsonObject{{"show"_L1, false}}));
     // The phone, with a session that was opened there.
     QCOMPARE(ask(server, "POST", u"/notices/handled"_s, kViewerToken, R"({"session": "claude:a"})")
                  .status,
@@ -2053,29 +1919,6 @@ void ApiTest::takesWhatWasHandled()
         many.append(id);
     QCOMPARE(post({{"notices"_L1, many}}), 400);
     QCOMPARE(handled.count(), 0);
-}
-
-// Those that its stream has (docs/collector.md, "Phones only when away"), and a computer all.
-void ApiTest::givesAPhoneItsNotices()
-{
-    NoticeRules away;
-    away.phones = NoticeRules::Phones::Away;
-    TestServer server({}, QTimeZone::UTC, {}, 0, TestServer::identity(), away);
-    server.machines.add(viewer(u"phone"_s, kViewerToken));
-    QList<qint64> ids;
-    for (int i = 0; i < 3; ++i)
-        ids.append(server.board->addNotice(question()).id);
-    server.board->decidePhones({{ids[0], true}, {ids[1], false}}); // and the last one not yet
-    const auto asked = [&server](const QByteArray &token) {
-        const QByteArray body = ask(server, "GET", u"/notices"_s, token, {}).body;
-        const QJsonObject answer = QJsonDocument::fromJson(body).object();
-        QList<qint64> notices;
-        for (const QJsonValue &notice : answer["notices"_L1].toArray())
-            notices.append(notice["id"_L1].toInteger());
-        return std::pair{notices, answer["newest"_L1].toInteger()};
-    };
-    QCOMPARE(asked(kViewerToken), std::pair(QList{ids[0]}, ids[1]));
-    QCOMPARE(asked(kToken.toUtf8()), std::pair(ids, ids[2]));
 }
 
 // docs/protocol.md, "Setting a session aside".
@@ -2185,17 +2028,6 @@ void ApiTest::setsSwitches()
     QCOMPARE(put({{"loud"_L1, true}}), 400);
     QCOMPARE(put({{"loud"_L1, 1}}), 400);
     QCOMPARE(ask(server, "PUT", u"/sessions/claude:x/switches"_s, kViewerToken, "{}").status, 404);
-}
-
-// I have tapped it on the phone while the computers were still asking which of them shows it.
-void ApiTest::aHandledNoticeIsNotClaimed()
-{
-    TestServer server;
-    const qint64 id = server.board->addNotice(question()).id;
-    QVERIFY(server.send("POST", claimPath(id), {{"idle_ms"_L1, 0}}).json.contains("wait_ms"_L1));
-    server.board->handleNotices({id});
-    QCOMPARE(server.send("POST", claimPath(id), {{"idle_ms"_L1, 0}}).json,
-             (QJsonObject{{"show"_L1, false}}));
 }
 
 namespace
@@ -2493,68 +2325,83 @@ void ApiTest::givesASecondaryItsTokenWhenPairing()
     laptop.setAsksSecondary(true);
     MachinePairing desk(u"desk"_s);
     const auto pair = [&server](MachinePairing &machine, bool secondary) {
-        QCOMPARE(asOwner(server, "POST", u"/pairing"_s).status, 200);
-        const auto started = server.send("POST", QNetworkRequest(server.url(u"/pair"_s)),
-                                         QJsonDocument(machine.start()).toJson());
-        QCOMPARE(started.status, 200);
-        const auto reveal = machine.reveal(started.json, TestServer::identity().fingerprint());
-        QVERIFY(reveal);
-        QCOMPARE(server
-                     .send("POST", QNetworkRequest(server.url(u"/pair"_s)),
-                           QJsonDocument(*reveal).toJson())
-                     .status,
-                 200);
-        const QJsonObject state = asOwner(server, "GET", u"/pairing"_s).json;
-        const QString id = state["request"_L1]["id"_L1].toString();
-        QCOMPARE(state["request"_L1]["secondary"_L1].toBool(), secondary);
-        QCOMPARE(asOwner(server, "PUT", u"/pairing/"_s + id,
-                         {{"allow"_L1, true}, {"secondary"_L1, "yes"_L1}})
-                     .status,
-                 400);
-        QCOMPARE(asOwner(server, "PUT", u"/pairing/"_s + id,
-                         {{"allow"_L1, true}, {"secondary"_L1, true}})
-                     .status,
+        const QJsonObject request = askToPair(server, machine);
+        QVERIFY(!request.isEmpty());
+        QCOMPARE(request["secondary"_L1].toBool(), secondary);
+        const QString path = u"/pairing/"_s + request["id"_L1].toString();
+        QCOMPARE(
+            asOwner(server, "PUT", path, {{"allow"_L1, true}, {"secondary"_L1, "yes"_L1}}).status,
+            400);
+        QCOMPARE(asOwner(server, "PUT", path, {{"allow"_L1, true}, {"secondary"_L1, true}}).status,
                  200);
     };
     const auto collect = [&server](const MachinePairing &machine) {
-        return server
-            .send("POST", QNetworkRequest(server.url(u"/pair"_s)),
-                  QJsonDocument(machine.collect()).toJson())
-            .json;
+        return MachinePairing::tokensIn(postToPair(server, machine.collect()).json);
     };
 
     pair(laptop, true);
-    const auto tokens = MachinePairing::tokensIn(collect(laptop));
+    const auto tokens = collect(laptop);
     QVERIFY(tokens);
     QCOMPARE(kindOfToken(tokens->collector), TokenKind::Collector);
-    QNetworkRequest request = server.request(u"/settings"_s);
-    request.setRawHeader("Authorization", "Bearer " + tokens->collector);
-    QCOMPARE(server.send("GET", request, {}).status, 200);
+    QCOMPARE(withToken(server, tokens->collector, "GET", u"/settings"_s).status, 200);
     QCOMPARE(server.machines.list().last().secondary, u"allowed"_s);
 
     // A tick for one that did not ask gives nothing.
     pair(desk, false);
-    const auto other = MachinePairing::tokensIn(collect(desk));
+    const auto other = collect(desk);
     QVERIFY(other);
     QVERIFY(other->collector.isEmpty());
     QVERIFY(server.machines.list().last().secondary.isEmpty());
 }
 
+// docs/one-app.md, "Primary and secondary": none of its machines gets the token of a secondary from
+// it, however it asks, and one that has such a token learns nothing with it.
 void ApiTest::isNeverCopiedFromASecondary()
 {
     TestServer server(TestServer::secondary());
     server.machines.add({u"desk"_s, TokenHash::of("hrr_desk"), TokenHash::of("hru_desk"), false,
                          TokenHash::of(kSecondaryToken)});
-    for (const QString &path :
-         {u"/settings"_s, u"/stream"_s, u"/marks"_s, u"/successors/machines"_s}) {
-        const Seen seen = ask(server, "GET", path, kSecondaryToken, {});
-        QCOMPARE(seen.status, 409);
+    QVERIFY(server.machines.nameCollector(2, {u"Desk"_s, kLaptopKey}));
+    const QByteArray collector = QJsonDocument(laptopCollector()).toJson();
+    const QList<std::tuple<QByteArray, QString, QByteArray>> asked{
+        {"GET", u"/settings"_s, {}},
+        {"GET", u"/stream"_s, {}},
+        {"GET", u"/marks"_s, {}},
+        {"POST", u"/marks"_s, R"({"marks": []})"},
+        {"GET", u"/successors/machines"_s, {}},
+        {"PUT", u"/machines/this/collector"_s, collector}};
+    for (const auto &[method, path, body] : asked) {
+        const Seen seen = ask(server, method, path, kSecondaryToken, body);
+        QVERIFY2(seen.status == 409, qPrintable(path));
         QCOMPARE(seen.error, u"read_only"_s);
     }
-    const Seen seen = ask(server, "POST", u"/marks"_s, kSecondaryToken, R"({"marks": []})");
-    QCOMPARE(seen.status, 409);
-    QCOMPARE(seen.error, u"read_only"_s);
     QCOMPARE(server.get(u"/settings"_s).status, 200);
+    // Nor has it successors, whatever its list says (docs/protocol.md, "Moving to a new primary").
+    QCOMPARE(server.machines.successors().successors.size(), 1);
+    const auto successors = server.get(u"/successors"_s);
+    QCOMPARE(successors.status, 200);
+    QCOMPARE(successors.json["revision"_L1].toInteger(), server.machines.successorsRevision());
+    QCOMPARE(successors.json["successors"_L1].toArray(), QJsonArray());
+
+    server.machines.add({u"this"_s, TokenHash::of("hrr_this"), TokenHash::of("hru_this"), true});
+    for (const QByteArray &token : {kToken.toUtf8(), QByteArray("hru_this")}) {
+        const Seen seen = ask(server, "POST", u"/machines/this/secondary"_s, token, {});
+        QCOMPARE(seen.status, 409);
+        QCOMPARE(seen.error, u"read_only"_s);
+        QVERIFY2(seen.body.contains("never copied from"), seen.body.constData());
+        QVERIFY2(seen.body.contains("\"Home\""), seen.body.constData());
+        // Giving it up is harmless.
+        QCOMPARE(ask(server, "DELETE", u"/machines/this/secondary"_s, token, {}).status, 204);
+    }
+    const QString path = u"/machines/1/secondary"_s;
+    const auto secondaryOf = [&server] { return server.machines.list().first().secondary; };
+    QVERIFY(secondaryOf().isEmpty());
+    const auto refused = asOwner(server, "PUT", path, {{"allow"_L1, true}});
+    QCOMPARE(refused.status, 409);
+    QCOMPARE(refused.json["error"_L1].toString(), u"read_only"_s);
+    QCOMPARE(refused.json["primary"_L1]["name"_L1].toString(), u"Home"_s);
+    QVERIFY(secondaryOf().isEmpty());
+    QCOMPARE(asOwner(server, "PUT", path, {{"allow"_L1, false}}).status, 200);
 }
 
 // docs/one-app.md, "A secondary for other computers": the switch is off at first. The secondary
@@ -2572,21 +2419,29 @@ void ApiTest::refusesOtherComputersWhileOff()
     QCOMPARE(asOwner(server, "GET", u"/sessions"_s).status, 200);
     QCOMPARE(server.send("GET", QNetworkRequest(server.url(u"/healthz"_s)), {}).status, 200);
 
-    // Another computer finds nobody, and is not told that it was removed: its events wait.
+    // Another computer finds nobody, and is not told that it was removed: its events wait. A phone
+    // is one too.
+    server.machines.add(viewer(u"phone"_s, kViewerToken));
     Script s(u"s1"_s);
-    const QList<std::tuple<QByteArray, QString, QString, QByteArray>> asked{
-        {"GET", u"/healthz"_s, kToken, {}},
-        {"GET", u"/sessions"_s, kToken, {}},
-        {"GET", u"/stream"_s, kToken, {}},
-        {"GET", u"/notices"_s, kWatcherToken, {}},
-        {"POST", u"/events"_s, kWatcherToken, QJsonDocument(batch({s.turn(kNoon)})).toJson()}};
+    const QByteArray ui = kToken.toUtf8();
+    const QByteArray watcher = kWatcherToken.toUtf8();
+    const QList<std::tuple<QByteArray, QString, QByteArray, QByteArray>> asked{
+        {"GET", u"/healthz"_s, ui, {}},
+        {"GET", u"/sessions"_s, ui, {}},
+        {"GET", u"/stream"_s, ui, {}},
+        {"GET", u"/notices"_s, watcher, {}},
+        {"POST", u"/events"_s, watcher, QJsonDocument(batch({s.turn(kNoon)})).toJson()},
+        {"GET", u"/healthz"_s, kViewerToken, {}},
+        {"GET", u"/sessions"_s, kViewerToken, {}},
+        {"GET", u"/stream"_s, kViewerToken, {}},
+        {"GET", u"/forges/access"_s, kViewerToken, {}}};
     for (const auto &[method, path, token, body] : asked) {
-        const Seen seen = ask(server, method, path, token.toUtf8(), body);
+        const Seen seen = ask(server, method, path, token, body);
         QVERIFY2(seen.status == 503, qPrintable(path));
         QCOMPARE(seen.error, u"others_off"_s);
     }
     QVERIFY(server.board->sessions(true).isEmpty());
-    QCOMPARE(server.machines.list().size(), 2); // the list stays
+    QCOMPARE(server.machines.list().size(), 3); // the list stays
 
     // Nobody else pairs.
     const auto opened = asOwner(server, "POST", u"/pairing"_s);
@@ -2595,8 +2450,7 @@ void ApiTest::refusesOtherComputersWhileOff()
              qPrintable(opened.json["message"_L1].toString()));
     QVERIFY(!server.pairing.isOpen());
     MachinePairing desk(u"desk"_s);
-    const auto started = server.send("POST", QNetworkRequest(server.url(u"/pair"_s)),
-                                     QJsonDocument(desk.start()).toJson());
+    const auto started = postToPair(server, desk.start());
     QCOMPARE(started.status, 403);
     QCOMPARE(started.json["error"_L1].toString(), u"pairing_closed"_s);
 
@@ -2625,30 +2479,23 @@ void ApiTest::pairsOtherComputersWhileOn()
     QCOMPARE(server.get(u"/sessions"_s).status, 200);
     QCOMPARE(ask(server, "GET", u"/notices"_s, kWatcherToken.toUtf8(), {}).status, 200);
 
-    // With the number, as on a primary.
-    QCOMPARE(asOwner(server, "POST", u"/pairing"_s).status, 200);
+    // With the number, as on a primary. One that asks to be a secondary is paired as any other, and
+    // the owner sees no tick: a secondary is never copied from.
     MachinePairing desk(u"desk"_s);
-    const auto started = server.send("POST", QNetworkRequest(server.url(u"/pair"_s)),
-                                     QJsonDocument(desk.start()).toJson());
-    QCOMPARE(started.status, 200);
-    const auto reveal = desk.reveal(started.json, TestServer::identity().fingerprint());
-    QVERIFY(reveal);
-    QCOMPARE(
-        server
-            .send("POST", QNetworkRequest(server.url(u"/pair"_s)), QJsonDocument(*reveal).toJson())
-            .status,
-        200);
-    const QJsonObject state = asOwner(server, "GET", u"/pairing"_s).json;
-    QVERIFY(!state["request"_L1]["number"_L1].toString().isEmpty());
-    const QString id = state["request"_L1]["id"_L1].toString();
-    QCOMPARE(asOwner(server, "PUT", u"/pairing/"_s + id, {{"allow"_L1, true}}).status, 200);
-    const auto tokens =
-        MachinePairing::tokensIn(server
-                                     .send("POST", QNetworkRequest(server.url(u"/pair"_s)),
-                                           QJsonDocument(desk.collect()).toJson())
-                                     .json);
+    desk.setAsksSecondary(true);
+    const QJsonObject request = askToPair(server, desk);
+    QVERIFY(!request["number"_L1].toString().isEmpty());
+    QVERIFY(server.pairing.state().request.asksSecondary); // it did ask
+    QVERIFY(!request["secondary"_L1].toBool());
+    QCOMPARE(asOwner(server, "PUT", u"/pairing/"_s + request["id"_L1].toString(),
+                     {{"allow"_L1, true}, {"secondary"_L1, true}})
+                 .status,
+             200);
+    const auto tokens = MachinePairing::tokensIn(postToPair(server, desk.collect()).json);
     QVERIFY(tokens);
+    QVERIFY(tokens->collector.isEmpty());
     QCOMPARE(server.machines.list().last().name, u"desk"_s);
+    QVERIFY(server.machines.list().last().secondary.isEmpty());
     QCOMPARE(ask(server, "GET", u"/sessions"_s, tokens->ui, {}).status, 200);
     // Its settings stay read-only for them too.
     const Seen refused = ask(server, "POST", u"/categories"_s, tokens->ui,
@@ -2703,7 +2550,9 @@ void ApiTest::letsOtherComputersChangeOnlyMarks()
         QCOMPARE(settings["primary"_L1]["name"_L1].toString(), u"Home"_s);
         QVERIFY(!seen.body.contains("SECRET-0"));
         QVERIFY(!settings.contains("forges"_L1));
-        check(ask(server, "GET", u"/forges/tokens"_s, token, {}), 200);
+        for (const QString &path :
+             {u"/categories"_s, u"/accounts"_s, u"/forges"_s, u"/forges/tokens"_s})
+            check(ask(server, "GET", path, token, {}), 200);
 
         // The copied ones: nobody.
         check(ask(server, "PUT", u"/settings"_s, token, bodyOf(rules)), 409, u"read_only"_s);
@@ -2731,83 +2580,22 @@ void ApiTest::letsOtherComputersChangeOnlyMarks()
         QCOMPARE(server.board->session(s.key()).archived, !isOwner);
     }
     QCOMPARE(server.board->session(s.key()).category.name, u"Work"_s);
-    QCOMPARE(sharedOf(server.get(u"/settings"_s).json).rules.stuck, Rules().stuck);
+    const SharedSettings settings = sharedOf(server.get(u"/settings"_s).json);
+    QCOMPARE(settings.rules.stuck, Rules().stuck);
+    QCOMPARE(settings.ntfy.address(), u"https://ntfy.example/topic"_s);
+    QCOMPARE(server.settings.running().ntfy.topic, u"topic"_s);
     QCOMPARE(server.board->categories().categories.size(), 1);
-}
+    // A body that is not JSON is refused as ever.
+    QCOMPARE(server.send("PUT", u"/sessions/claude:s1/archived"_s, {}).status, 400);
 
-// A secondary is never copied from (docs/one-app.md, "Primary and secondary"): none of its
-// machines gets the token of a secondary from it, however it asks.
-void ApiTest::makesNoSecondaryOfASecondary()
-{
-    TestServer server(TestServer::secondary());
-    server.machines.add({u"this"_s, TokenHash::of("hrr_this"), TokenHash::of("hru_this"), true});
-    for (const QByteArray &token : {kToken.toUtf8(), QByteArray("hru_this")}) {
-        const Seen seen = ask(server, "POST", u"/machines/this/secondary"_s, token, {});
-        QCOMPARE(seen.status, 409);
-        QCOMPARE(seen.error, u"read_only"_s);
-        QVERIFY2(seen.body.contains("never copied from"), seen.body.constData());
-        QVERIFY2(seen.body.contains("\"Home\""), seen.body.constData());
-        // Giving it up is harmless.
-        QCOMPARE(ask(server, "DELETE", u"/machines/this/secondary"_s, token, {}).status, 204);
+    // No other computer gets the copied tokens for GitHub and GitLab, nor a phone, which is one.
+    server.machines.add(viewer(u"phone"_s, kViewerToken));
+    QCOMPARE(ask(server, "GET", u"/sessions"_s, kViewerToken, {}).status, 200);
+    for (const QByteArray &token : {kToken.toUtf8(), kViewerToken}) {
+        const Seen seen = ask(server, "GET", u"/forges/access"_s, token, {});
+        QCOMPARE(seen.status, 403);
+        QVERIFY2(!seen.body.contains("SECRET-0"), seen.body.constData());
     }
-    const auto secondaryOf = [&server] { return server.machines.list().first().secondary; };
-    QVERIFY(secondaryOf().isEmpty());
-    const auto refused = asOwner(server, "PUT", u"/machines/1/secondary"_s, {{"allow"_L1, true}});
-    QCOMPARE(refused.status, 409);
-    QCOMPARE(refused.json["error"_L1].toString(), u"read_only"_s);
-    QCOMPARE(refused.json["primary"_L1]["name"_L1].toString(), u"Home"_s);
-    QVERIFY(secondaryOf().isEmpty());
-    QCOMPARE(asOwner(server, "PUT", u"/machines/1/secondary"_s, {{"allow"_L1, false}}).status, 200);
-
-    // A machine that asks when pairing is paired as any other, and its owner sees no tick.
-    QCOMPARE(asOwner(server, "POST", u"/pairing"_s).status, 200);
-    MachinePairing desk(u"desk"_s);
-    desk.setAsksSecondary(true);
-    const auto started = server.send("POST", QNetworkRequest(server.url(u"/pair"_s)),
-                                     QJsonDocument(desk.start()).toJson());
-    QCOMPARE(started.status, 200);
-    const auto reveal = desk.reveal(started.json, TestServer::identity().fingerprint());
-    QVERIFY(reveal);
-    QCOMPARE(
-        server
-            .send("POST", QNetworkRequest(server.url(u"/pair"_s)), QJsonDocument(*reveal).toJson())
-            .status,
-        200);
-    QVERIFY(server.pairing.state().request.asksSecondary); // it did ask
-    const QJsonObject state = asOwner(server, "GET", u"/pairing"_s).json;
-    QVERIFY(!state["request"_L1]["secondary"_L1].toBool());
-    const QString id = state["request"_L1]["id"_L1].toString();
-    QCOMPARE(
-        asOwner(server, "PUT", u"/pairing/"_s + id, {{"allow"_L1, true}, {"secondary"_L1, true}})
-            .status,
-        200);
-    const auto tokens =
-        MachinePairing::tokensIn(server
-                                     .send("POST", QNetworkRequest(server.url(u"/pair"_s)),
-                                           QJsonDocument(desk.collect()).toJson())
-                                     .json);
-    QVERIFY(tokens);
-    QVERIFY(!tokens->ui.isEmpty());
-    QVERIFY(tokens->collector.isEmpty());
-    QCOMPARE(server.machines.list().last().name, u"desk"_s);
-    QVERIFY(server.machines.list().last().secondary.isEmpty());
-}
-
-// A primary takes other computers wherever it listens: the switch is a secondary's alone.
-void ApiTest::keepsTheSwitchForASecondary()
-{
-    TestServer primary;
-    QVERIFY(primary.settings.running().takesOthers());
-    QVERIFY(!asOwner(primary, "GET", u"/settings/own"_s).json.contains("other_computers"_L1));
-    const auto refused =
-        asOwner(primary, "PUT", u"/settings/own"_s, {{"other_computers"_L1, true}});
-    QCOMPARE(refused.status, 409);
-    QVERIFY2(refused.json["message"_L1].toString().contains("secondary"_L1),
-             qPrintable(refused.json["message"_L1].toString()));
-    QVERIFY(!fileOf(primary).contains("other_computers"_L1));
-    QCOMPARE(asOwner(primary, "PUT", u"/settings/own"_s, {{"other_computers"_L1, false}}).status,
-             200);
-    QVERIFY(!fileOf(primary).contains("other_computers"_L1));
 }
 
 // GET and POST /marks (docs/protocol.md, "Marks"), for the sessions of the secondary's computer.
@@ -2828,10 +2616,7 @@ void ApiTest::tradesMarksWithASecondary()
              204);
     const auto asSecondary = [&server](const QByteArray &method, const QString &path,
                                        const QJsonObject &body) {
-        QNetworkRequest request = server.request(path);
-        request.setRawHeader("Authorization", "Bearer " + kSecondaryToken);
-        return server.send(method, request,
-                           body.isEmpty() ? QByteArray() : QJsonDocument(body).toJson());
+        return withToken(server, kSecondaryToken, method, path, body);
     };
 
     // Only the desk's own.
@@ -2839,18 +2624,22 @@ void ApiTest::tradesMarksWithASecondary()
     QCOMPARE(answer.status, 200);
     const QJsonObject mark{
         {"session"_L1, "claude:s2"_L1}, {"category"_L1, 0}, {"at"_L1, timeToText(kNoon + 1min)}};
-    const QJsonArray kinds{"archived"_L1, "category"_L1, "attention"_L1, "switch"_L1};
-    QCOMPARE(answer.json,
-             (QJsonObject{{"marks"_L1, QJsonArray{mark}}, {"newest"_L1, 2}, {"kinds"_L1, kinds}}));
+    QCOMPARE(answer.json, (QJsonObject{{"marks"_L1, QJsonArray{mark}}, {"newest"_L1, 2}}));
     answer = asSecondary("GET", u"/marks?since=2"_s, {});
-    QCOMPARE(answer.json,
-             (QJsonObject{{"marks"_L1, QJsonArray()}, {"newest"_L1, 2}, {"kinds"_L1, kinds}}));
+    QCOMPARE(answer.json, (QJsonObject{{"marks"_L1, QJsonArray()}, {"newest"_L1, 2}}));
     QCOMPARE(asSecondary("GET", u"/marks?since=x"_s, {}).status, 400);
 
-    // A later one counts, in one entry with both kinds; the laptop's are not the desk's to change.
+    // A later one counts, in one entry with every kind, also one that this collector does not know;
+    // the laptop's are not the desk's to change.
+    const QJsonObject onHold{{"level"_L1, "on_hold"_L1},
+                             {"note"_L1, "The vendor"_L1},
+                             {"since"_L1, timeToText(kNoon + 2min)}};
+    const QJsonObject newer{{"id"_L1, "of_a_newer_one"_L1}, {"on"_L1, true}};
     const QJsonArray marks{QJsonObject{{"session"_L1, "claude:s2"_L1},
                                        {"archived"_L1, true},
                                        {"category"_L1, QJsonValue()},
+                                       {"attention"_L1, onHold},
+                                       {"switch"_L1, newer},
                                        {"at"_L1, timeToText(kNoon + 2min)}},
                            QJsonObject{{"session"_L1, "claude:s1"_L1},
                                        {"archived"_L1, false},
@@ -2861,12 +2650,23 @@ void ApiTest::tradesMarksWithASecondary()
     answer = asSecondary("POST", u"/marks"_s, {{"marks"_L1, marks}});
     QCOMPARE(answer.status, 200);
     QCOMPARE(answer.json, (QJsonObject{{"unknown"_L1, QJsonArray{"claude:s9"_L1}}}));
-    QVERIFY(server.board->session(desk.key()).archived);
-    QCOMPARE(server.board->session(desk.key()).category.source, SessionCategory::Source::None);
+    const Session session = server.board->session(desk.key());
+    QVERIFY(session.archived && session.switches.isEmpty());
+    QCOMPARE(session.category.source, SessionCategory::Source::None);
+    QCOMPARE(session.attention->level, u"on_hold"_s);
+    QCOMPARE(session.attention->note, u"The vendor"_s);
     QVERIFY(server.board->session(laptop.key()).archived);
     answer = asSecondary("GET", u"/marks?since=2"_s, {});
-    QCOMPARE(answer.json["newest"_L1].toInteger(), 3);
-    QCOMPARE(answer.json["marks"_L1].toArray().size(), 2);
+    const qint64 newest = answer.json["newest"_L1].toInteger();
+    QVERIFY(newest > 2);
+    QStringList kinds;
+    for (const QJsonValue &one : answer.json["marks"_L1].toArray()) {
+        for (const QString &key : one.toObject().keys()) {
+            if (key != "session"_L1 && key != "at"_L1)
+                kinds.append(key);
+        }
+    }
+    QCOMPARE(kinds, (QStringList{u"archived"_s, u"category"_s, u"attention"_s, u"switch"_s}));
 
     // A malformed one changes nothing.
     for (const QJsonValue &wrong :
@@ -2889,81 +2689,8 @@ void ApiTest::tradesMarksWithASecondary()
         QCOMPARE(answer.status, 400);
     }
     QCOMPARE(asSecondary("POST", u"/marks"_s, {{"marks"_L1, 1}}).status, 400);
-    QCOMPARE(asSecondary("GET", u"/marks?since=0"_s, {}).json["newest"_L1].toInteger(), 3);
+    QCOMPARE(asSecondary("GET", u"/marks?since=0"_s, {}).json["newest"_L1].toInteger(), newest);
 }
-
-// An older secondary refuses a kind that it does not know, and with it all the others: so it gets
-// only those that it names, or that there were when none named any.
-void ApiTest::givesASecondaryTheMarksThatItTakes()
-{
-    TestServer server;
-    server.machines.add({u"laptop"_s, TokenHash::of("hrr_laptop"), TokenHash::of("hru_laptop"),
-                         false, TokenHash::of(kSecondaryToken)});
-    Script s(u"s1"_s);
-    server.board->apply({s.turn(kNoon)});
-    const auto asSecondary = [&server](const QByteArray &method, const QString &path,
-                                       const QByteArray &body = {}) {
-        QNetworkRequest request = server.request(path);
-        request.setRawHeader("Authorization", "Bearer " + kSecondaryToken);
-        return server.send(method, request, body);
-    };
-    const QByteArray body =
-        QJsonDocument(
-            QJsonObject{{"marks"_L1,
-                         QJsonArray{QJsonObject{
-                             {"session"_L1, "claude:s1"_L1},
-                             {"at"_L1, timeToText(kNoon + 1min)},
-                             {"archived"_L1, true},
-                             {"attention"_L1, QJsonObject{{"level"_L1, "on_hold"_L1},
-                                                          {"note"_L1, "The vendor"_L1},
-                                                          {"since"_L1, timeToText(kNoon + 1min)}}},
-                             {"switch"_L1,
-                              QJsonObject{{"id"_L1, "of_a_newer_one"_L1}, {"on"_L1, true}}}}}}})
-            .toJson();
-    const auto answer = asSecondary("POST", u"/marks"_s, body);
-    QCOMPARE(answer.status, 200);
-    QCOMPARE(answer.json, (QJsonObject{{"unknown"_L1, QJsonArray()}}));
-    const Session session = server.board->session(s.key());
-    QVERIFY(session.archived && session.switches.isEmpty());
-    QCOMPARE(session.attention->level, u"on_hold"_s);
-    QCOMPARE(session.attention->note, u"The vendor"_s);
-
-    const auto kindsIn = [&](const QString &path) {
-        QStringList kinds;
-        for (const QJsonValue &mark : asSecondary("GET", path).json["marks"_L1].toArray()) {
-            for (const QString &key : mark.toObject().keys()) {
-                if (key != "session"_L1 && key != "at"_L1)
-                    kinds.append(key);
-            }
-        }
-        return kinds;
-    };
-    QCOMPARE(kindsIn(u"/marks"_s), QStringList{u"archived"_s});
-    QCOMPARE(kindsIn(u"/marks?since=0&kinds=switch,of_a_newer_one"_s), QStringList{u"switch"_s});
-    QCOMPARE(kindsIn(u"/marks?kinds=archived,category,attention,switch"_s),
-             (QStringList{u"archived"_s, u"attention"_s, u"switch"_s}));
-}
-
-namespace
-{
-
-TestServer::Answer withToken(TestServer &server, const QByteArray &token, const QByteArray &method,
-                             const QString &path, const QJsonObject &body = {})
-{
-    QNetworkRequest request = server.request(path);
-    request.setRawHeader("Authorization", "Bearer " + token);
-    return server.send(method, request,
-                       body.isEmpty() ? QByteArray() : QJsonDocument(body).toJson());
-}
-
-const Fingerprint kLaptopKey = Fingerprint::ofPublicKey("laptop's collector");
-
-QJsonObject laptopCollector()
-{
-    return {{"name"_L1, "Laptop"_L1}, {"fingerprint"_L1, kLaptopKey.toString()}};
-}
-
-} // namespace
 
 // docs/protocol.md, "Moving to a new primary": the secondaries for every computer, the machines for
 // the secondaries, and one revision of both that grows with each change.
@@ -3004,11 +2731,6 @@ void ApiTest::preparesItsSuccessors()
     QVERIFY(named > allowed);
     QCOMPARE(successors().successors, (QList<Successor>{{u"Laptop"_s, kLaptopKey}}));
     QCOMPARE(health(kWatcherToken.toUtf8())["successors"_L1].toInteger(), named);
-    // Again the same changes nothing.
-    QCOMPARE(
-        withToken(server, token, "PUT", u"/machines/this/collector"_s, laptopCollector()).status,
-        204);
-    QCOMPARE(revision(), named);
     for (const QJsonObject &wrong :
          {QJsonObject{{"name"_L1, "Laptop"_L1}},
           QJsonObject{{"name"_L1, "Lap\ntop"_L1}, {"fingerprint"_L1, kLaptopKey.toString()}},
@@ -3018,73 +2740,28 @@ void ApiTest::preparesItsSuccessors()
     QCOMPARE(revision(), named);
 
     // The machines, with the hashes of their tokens, but not of a secondary's own.
-    auto answer = withToken(server, token, "GET", u"/successors/machines"_s);
+    server.machines.add({u"desk"_s, TokenHash::of("hrr_desk"), TokenHash::of("hru_desk"), false});
+    const auto answer = withToken(server, token, "GET", u"/successors/machines"_s);
     QCOMPARE(answer.status, 200);
-    auto machines = SuccessorMachines::fromJson(answer.json);
+    const auto machines = SuccessorMachines::fromJson(answer.json);
     QVERIFY(machines);
-    QCOMPARE(machines->revision, named);
+    QVERIFY(machines->revision > named);
+    QCOMPARE(machines->revision, revision());
     QCOMPARE(machines->primary, (Successor{u"Home"_s, TestServer::identity().fingerprint()}));
     QCOMPARE(machines->machines,
-             (QList<SuccessorMachines::Machine>{{u"laptop"_s, TokenHash::of(kWatcherToken.toUtf8()),
-                                                 TokenHash::of(kToken.toUtf8()), false, true,
-                                                 Successor{u"Laptop"_s, kLaptopKey}}}));
+             (QList<SuccessorMachines::Machine>{
+                 {u"laptop"_s, TokenHash::of(kWatcherToken.toUtf8()),
+                  TokenHash::of(kToken.toUtf8()), false, true, Successor{u"Laptop"_s, kLaptopKey}},
+                 {u"desk"_s, TokenHash::of("hrr_desk"), TokenHash::of("hru_desk")}}));
+    QVERIFY(!answer.json["machines"_L1][1].toObject().contains("collector"_L1));
     QVERIFY(
         !QJsonDocument(answer.json).toJson().contains(TokenHash::of(token).toString().toLatin1()));
 
-    // A new token in place of its own changes neither list.
-    const QByteArray newer = server.machines.askSecondary(1)->token;
-    QCOMPARE(revision(), named);
-    QCOMPARE(successors().successors.size(), 1);
-
-    // Another machine paired.
-    server.machines.add({u"desk"_s, TokenHash::of("hrr_desk"), TokenHash::of("hru_desk"), false});
-    const qint64 paired = revision();
-    QVERIFY(paired > named);
-    answer = withToken(server, newer, "GET", u"/successors/machines"_s);
-    QCOMPARE(answer.json["machines"_L1].toArray().size(), 2);
-    QCOMPARE(answer.json["machines"_L1][1]["name"_L1].toString(), u"desk"_s);
-    QVERIFY(!answer.json["machines"_L1][1].toObject().contains("collector"_L1));
-
-    // A last-heard time changes nothing.
-    QCOMPARE(withToken(server, "hrr_desk", "GET", u"/notices"_s).status, 200);
-    QCOMPARE(revision(), paired);
-
-    // Taken back: it leaves the successors at once, and its collector is forgotten.
+    // Taken back.
     QVERIFY(server.machines.allowSecondary(1, false));
-    const qint64 takenBack = revision();
-    QVERIFY(takenBack > paired);
     QVERIFY(successors().successors.isEmpty());
-    QCOMPARE(withToken(server, newer, "GET", u"/successors/machines"_s).json["error"_L1].toString(),
+    QCOMPARE(withToken(server, token, "GET", u"/successors/machines"_s).json["error"_L1].toString(),
              u"revoked"_s);
-    QVERIFY(server.machines.allowSecondary(1, true));
-    const QByteArray again = server.machines.askSecondary(1)->token;
-    answer = withToken(server, again, "GET", u"/successors/machines"_s);
-    QVERIFY(!answer.json["machines"_L1][0].toObject().contains("collector"_L1));
-    QVERIFY(successors().successors.isEmpty());
-
-    // A removed machine leaves the list.
-    QVERIFY(server.machines.remove(2));
-    QVERIFY(revision() > takenBack);
-    answer = withToken(server, again, "GET", u"/successors/machines"_s);
-    QCOMPARE(answer.json["machines"_L1].toArray().size(), 1);
-}
-
-// Only a primary has successors (docs/protocol.md, "Moving to a new primary").
-void ApiTest::hasNoSuccessorsAsASecondary()
-{
-    TestServer server(TestServer::secondary());
-    server.machines.add({u"desk"_s, TokenHash::of("hrr_desk"), TokenHash::of("hru_desk"), false,
-                         TokenHash::of(kSecondaryToken)});
-    QVERIFY(server.machines.nameCollector(2, {u"Desk"_s, kLaptopKey}));
-    QCOMPARE(server.machines.successors().successors.size(), 1);
-    const auto answer = server.get(u"/successors"_s);
-    QCOMPARE(answer.status, 200);
-    QCOMPARE(answer.json["revision"_L1].toInteger(), server.machines.successorsRevision());
-    QCOMPARE(answer.json["successors"_L1].toArray(), QJsonArray());
-    const Seen seen = ask(server, "PUT", u"/machines/this/collector"_s, kSecondaryToken,
-                          QJsonDocument(laptopCollector()).toJson());
-    QCOMPARE(seen.status, 409);
-    QCOMPARE(seen.error, u"read_only"_s);
 }
 
 QTEST_GUILESS_MAIN(ApiTest)

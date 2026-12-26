@@ -58,12 +58,10 @@ private slots:
     void countsSubagents();
     void findsWhereToOpenIt();
     void saysWhetherItIsInATerminal();
-    void repliesThatAsk();
     void heartbeatsStayHere();
     void anEndForgets();
     void theSkillsReply();
     void theProgressSkillsReply();
-    void theSkillThatOpensTheWindow();
     void theSkillsCommand();
     void theSkillWithoutItsName();
     void theAccountStays();
@@ -313,6 +311,7 @@ void SessionQueuesTest::aQuestionCanWaitForWork()
     endOf(u"s3"_s, {{"recap"_L1, "Done."_L1}}, u"Done. Shall I merge it?"_s);
     QTRY_VERIFY(isDone() && last().type == EventType::TurnEnd && last().sessionId == u"s3"_s);
     QCOMPARE(last().needs->message, u"Shall I merge it?"_s);
+    QCOMPARE(last().needs->reason, u"question"_s);
     QVERIFY(last().origin == EventOrigin::Text);
     QVERIFY(last().confidence == Confidence::Inferred);
     QVERIFY(last().needs->canWait);
@@ -612,14 +611,6 @@ void SessionQueuesTest::countsSubagents()
     QCOMPARE(m_fixture->sink.events[1].tokens->context, 10); // the session's own
 }
 
-void SessionQueuesTest::repliesThatAsk()
-{
-    take(hook(1, u"Stop"_s, {{"last_assistant_message"_L1, "Built it. Shall I merge?"_L1}}));
-    QTRY_VERIFY(isDone());
-    QVERIFY(m_fixture->sink.events[0].needs);
-    QCOMPARE(m_fixture->sink.events[0].needs->reason, u"question"_s);
-}
-
 void SessionQueuesTest::heartbeatsStayHere()
 {
     take(hook(1, u"UserPromptSubmit"_s));
@@ -684,17 +675,6 @@ void SessionQueuesTest::theProgressSkillsReply()
     QVERIFY(known && known->progressByHand.isValid()); // which holds automatic ones back
     QCOMPARE(known->progress, report.progress);
     QVERIFY(!report.accountId.isEmpty());
-}
-
-// It only opens the window, so its reply is neither a report nor work.
-void SessionQueuesTest::theSkillThatOpensTheWindow()
-{
-    take(hook(1, u"UserPromptSubmit"_s, {{"prompt"_L1, "/highraven-open"_L1}}));
-    take(hook(2, u"Stop"_s, {{"last_assistant_message"_L1, "opened in High Raven"_L1}}));
-    QTRY_VERIFY(isDone());
-    QCOMPARE(m_fixture->sink.types(), u"turn.start turn.end"_s);
-    QVERIFY(m_fixture->sink.events[0].forReport);
-    QCOMPARE(m_fixture->sink.events[0].title, QString());
 }
 
 void SessionQueuesTest::theSkillsCommand()

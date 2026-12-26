@@ -4,7 +4,6 @@
 #include "ui/PageLimits.h"
 #include "ui/data/GroupColors.h"
 #include "ui/data/LinkTemplates.h"
-#include "ui/data/SessionLook.h"
 
 #include <QColor>
 #include <QKeySequence>
@@ -35,8 +34,6 @@ struct UiSettings {
 
     // The defaults when there is no file, or it cannot be read.
     static UiSettings load(const QString &file);
-    // What a version without session layouts had in that file for every list. It stays there.
-    static SessionLook oldSessionLook(const QString &file);
     // Keeps what else the file holds, such as the settings of a newer version.
     bool save(const QString &file, QString *error = nullptr) const;
 

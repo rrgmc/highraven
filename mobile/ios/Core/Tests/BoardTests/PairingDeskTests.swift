@@ -78,24 +78,16 @@ import Testing
     }
 
     /// Each start costs the collector one of its few tries.
-    @Test func whatHadBegunIsNotTriedAgain() async throws {
+    @Test(arguments: [(isOpen: true, why: PairingFailure.unreachable), (isOpen: false, why: .notOpen)])
+    func whatReachedTheCollectorIsNotTriedAgain(isOpen: Bool, why: PairingFailure) async throws {
         let collector = try await FakeCollector()
+        collector.isOpen = isOpen
         collector.pairs = { $0 == "status" ? .broken : nil }
         desk.start(target(collector))
-        try await waitUntil("it fails") { desk.state == .failed(target(collector), .unreachable) }
+        try await waitUntil("it fails") { desk.state == .failed(target(collector), why) }
         desk.becameActive()
-        #expect(desk.state == .failed(target(collector), .unreachable))
+        #expect(desk.state == .failed(target(collector), why))
         #expect(collector.steps.count { $0 == "start" } == 1)
-        await collector.close()
-    }
-
-    @Test func aRefusalStays() async throws {
-        let collector = try await FakeCollector()
-        collector.isOpen = false
-        desk.start(target(collector))
-        try await waitUntil("it fails") { desk.state == .failed(target(collector), .notOpen) }
-        desk.becameActive()
-        #expect(desk.state == .failed(target(collector), .notOpen))
         await collector.close()
     }
 
@@ -158,6 +150,5 @@ import Testing
         let seen = scan.saw(link).map(OpenedLink.pair)
         #expect(OpenedLink(link) == seen)
         #expect(OpenedLink(link.replacing("v=1", with: "v=2")) == .otherVersion)
-        #expect(OpenedLink("https://example.com") == .nothing)
     }
 }

@@ -306,9 +306,6 @@ void CollectorPages::ask(const QByteArray &method, const QByteArray &path, const
                 QString problem;
                 if (answer.result != PinnedAnswer::Result::Answered)
                     problem = tr("The collector does not answer.");
-                else if (answer.status == 404)
-                    problem = tr("The collector is too old for this. Update it, or change its "
-                                 "config.json by hand.");
                 else if (answer.status >= 300)
                     problem = answer.json()
                                   .value_or(QJsonObject())

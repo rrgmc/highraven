@@ -130,8 +130,8 @@ extension Session {
         return RepoBrief(line: line, pull: line.pulls.first, others: max(0, count - 1))
     }
 
-    /// With only the pull requests and checks, or only the repositories, as the view's switches say. Nil
-    /// when nothing of it is left: a branch whose checks all passed is no news without its name.
+    /// With only the pull requests and checks, or only the repositories, as the layout says. Nil when nothing
+    /// of it is left: a branch whose checks all passed is no news without its name.
     public func repoBrief(repositories: Bool, pulls: Bool, now: Instant) -> RepoBrief? {
         if repositories && pulls { return repoBrief(now: now) }
         if repositories { return repoLines.first { !$0.isFaded }.map { RepoBrief(line: $0) } }

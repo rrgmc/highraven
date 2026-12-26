@@ -67,7 +67,7 @@ QJsonArray toJson(const QList<GroupLevel> &levels)
     return names;
 }
 
-// Written only when it is not the usual one, so that settings of older versions stay as they were.
+// Written only when it is not the usual one.
 void putUnless(QJsonObject &json, QLatin1StringView key, const QJsonValue &value,
                const QJsonValue &usual)
 {
@@ -285,10 +285,6 @@ SessionListSettings SessionListSettings::fromJson(const QJsonObject &json)
     settings.detailsBeside = json.value("details_beside"_L1).toBool(settings.detailsBeside);
     settings.detailsShare =
         std::clamp(json.value("details_share"_L1).toInt(settings.detailsShare), 10, 90);
-    // Once a switch hid the ended ones. Now the filter alone says it, and lets in the same.
-    if (const QString ended = highraven::toText(SessionState::Ended);
-        !json.value("ended"_L1).toBool(true) && !settings.filter.state.exclude.contains(ended))
-        settings.filter.state.exclude.append(ended);
     settings.archived = json.value("archived"_L1).toBool(settings.archived);
     settings.onlyArchived = settings.archived && json.value("archived_only"_L1).toBool();
     settings.collapsed = textsAt(json, "collapsed"_L1);
@@ -303,17 +299,13 @@ QJsonObject SessionListSettings::toJson() const
     json.insert("group"_L1, highraven::toJson(group));
     json.insert("needs_input_first"_L1, needsInputFirst);
     json.insert("order"_L1, toText(order));
-    if (reversed) // not written otherwise, so that the settings of older versions stay as they were
-        json.insert("reversed"_L1, true);
-    else
-        json.remove("reversed"_L1);
+    putUnless(json, "reversed"_L1, reversed, false);
     putUnless(json, kLayoutKey, layout, QString());
     const SessionListSettings usual;
     putUnless(json, "group_colouring"_L1, toText(groupColoring), toText(usual.groupColoring));
     putUnless(json, "group_colour"_L1, groupColor, QString());
     putUnless(json, "details_beside"_L1, detailsBeside, usual.detailsBeside);
     putUnless(json, "details_share"_L1, detailsShare, usual.detailsShare);
-    json.remove("ended"_L1); // see fromJson()
     json.insert("archived"_L1, archived);
     putUnless(json, "archived_only"_L1, archived && onlyArchived, false);
     if (collapsed.isEmpty())

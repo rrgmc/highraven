@@ -144,9 +144,6 @@ void AntigravityHooksTest::leavesTheRestAsItIs()
 void AntigravityHooksTest::leavesABrokenFileAlone_data()
 {
     QTest::addColumn<QByteArray>("text");
-    QTest::newRow("cut off") << QByteArray("{\"lint\": {");
-    QTest::newRow("with a comment") << QByteArray("{\n  // mine\n  \"lint\": {}\n}\n");
-    QTest::newRow("a list") << QByteArray("[]");
     QTest::newRow("our group is a text") << QByteArray("{\"highraven\": \"on\"}");
     QTest::newRow("our group twice") << QByteArray("{\"highraven\": {}, \"highraven\": {}}");
     QTest::newRow("an event of another shape") << QByteArray("{\"highraven\": {\"Stop\": {}}}");

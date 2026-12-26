@@ -52,8 +52,7 @@ bool isOldMerge(const PullStatus &pull, Time prompt)
 {
     if (!isSet(pull.mergedAt))
         return true; // at a time that is not known, which is never "just now"
-    return (isSet(pull.mergeSeenAt) && prompt > pull.mergeSeenAt) ||
-           prompt > pull.mergedAt + kFoundLate;
+    return prompt > pull.mergeSeenAt || prompt > pull.mergedAt + kFoundLate;
 }
 
 } // namespace

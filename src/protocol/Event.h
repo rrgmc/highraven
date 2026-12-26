@@ -54,7 +54,7 @@ SummarySource summarySourceFromText(QStringView text);
 
 // Where an event comes from (docs/protocol.md, "How it is known").
 enum class EventOrigin {
-    NotSaid,  // by an older Watcher
+    NotSaid,
     Hook,     // the agent's own hook
     Protocol, // the agent's protocol, as a side source
     Timer,    // silence for too long
@@ -158,7 +158,6 @@ struct Event {
     // where that account is signed in on this one, for people. The collector has its name.
     QString accountId;
     QString accountPlace;
-    QString account;      // a label, only from a Watcher of 0.3 or older
     QString sessionId;    // the agent's own
     QString subagentId;   // for events from inside a subagent, and its start and end
     QString subagentType; // on its start and end
@@ -208,7 +207,7 @@ struct Event {
     // TurnStart: it only asks for one of our reports, and is no prompt about the work.
     bool forReport = false;
     // TurnStart: the agent's own prompt, not mine, such as the one with which it goes on after work
-    // in the background. An older watcher does not say so, and then it counts as mine.
+    // in the background.
     bool isOwnPrompt = false;
     QJsonObject agentData; // the agent's own data, written under the agent's name
 

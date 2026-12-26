@@ -44,21 +44,7 @@ public struct SessionListSettings: ViewSettings {
     public var order = SessionOrder.lastActivity
     /// The oldest first, or Z to A. Kept with an order that cannot go the other way.
     public var reversed = false
-    // How a session looks is said by the layout. These switches are from before there were any: only
-    // `convertLooks` reads them, and they stay for an older version.
-    /// Whether the step that a session works on shows.
-    public var tasks = true
-    public var summaries = true
-    public var repositories = true
-    /// The pull requests and checks, with the repositories or without.
-    public var pulls = true
-    /// How full its context is.
-    public var context = true
-    /// How long ago it was active. On the desktop also how long it worked, which no row here has.
-    public var times = true
-    /// How the state and the status show. Written only when it was chosen for this view.
-    public var symbols = SymbolChoice()
-    /// The ID of its `SessionLayout`; empty to follow the default.
+    /// The ID of the `SessionLayout` that says how a session looks; empty to follow the default.
     public var layout = ""
     public var archived = false
     /// Only the archived ones, and those with the work statuses that the filter asks for. Counts only with
@@ -77,26 +63,12 @@ public struct SessionListSettings: ViewSettings {
 
     public init(json: JSONObject) {
         filter = SessionFilter(json: json.object("filter"))
-        // Once there was a switch of its own for the ended ones. Off, it was the same as leaving them
-        // out here.
-        let ended = SessionState.ended.rawValue
-        if json.flagOrNil("ended") == false && !filter.state.exclude.contains(ended) {
-            filter.state.exclude.append(ended)
-        }
         if case .list = json["group"] { group = GroupLevel.levels(json.texts("group")) }
         let known: SessionOrder? = json.named("order")
         order = known ?? order
         needsInputFirst = json.flagOrNil("needs_input_first") ?? (known == nil)
         // The old order had no other way, whatever was kept beside it.
         if !Self.hasOldOrder(json) { reversed = json.flagOrNil("reversed") ?? reversed }
-        tasks = json.flagOrNil("tasks") ?? tasks
-        summaries = json.flagOrNil("summaries") ?? summaries
-        repositories = json.flagOrNil("repositories") ?? repositories
-        // Before this switch, a view without the repositories had none of these either.
-        pulls = json.flagOrNil("pulls") ?? repositories
-        context = json.flagOrNil("context") ?? context
-        times = json.flagOrNil("times") ?? times
-        symbols = SymbolChoice(json: json)
         layout = json.text(Self.layoutKey)
         archived = json.flagOrNil("archived") ?? archived
         onlyArchived = archived && json.flagOrNil("archived_only") == true
@@ -132,19 +104,9 @@ public struct SessionListSettings: ViewSettings {
             json["order"] = .text(order.rawValue)
         }
         json["needs_input_first"] = .bool(needsInputFirst)
-        // The filter says it now.
-        json["ended"] = nil
         json["reversed"] = reversed ? .bool(true) : nil
-        json["tasks"] = .bool(tasks)
-        json["summaries"] = .bool(summaries)
-        json["repositories"] = .bool(repositories)
-        json["pulls"] = .bool(pulls)
-        json["context"] = .bool(context)
-        json["times"] = .bool(times)
-        symbols.write(to: &json)
         if layout != before.layout { json[Self.layoutKey] = layout.isEmpty ? nil : .text(layout) }
         json["archived"] = .bool(archived)
-        // Apart, so that an older version shows them with the others.
         json["archived_only"] = archived && onlyArchived ? .bool(true) : nil
         json["collapsed"] = collapsed.isEmpty ? nil : .texts(collapsed)
         json["pinned"] = pinned.isEmpty ? nil : .texts(pinned)
@@ -230,12 +192,6 @@ public struct SavedViews: Hashable, Sendable {
     public init(json: JSONObject) {
         views = json.objects("views").map(SavedView.init(json:))
         stored = json
-    }
-
-    /// Whether the view Now was once among them, so that it does not come back after it was deleted.
-    public var hadNow: Bool {
-        get { stored.flag("has_now") }
-        set { stored["has_now"] = .bool(newValue) }
     }
 
     /// Setting changes one that is there, and nothing else.

@@ -57,7 +57,6 @@ class HandledWordTest {
 
     @Test
     fun saysNothingWhereThereIsNothingToSay() = test {
-        word.cleared(home.fingerprint.text, 0) // shown by an older version
         word.cleared("ab".repeat(32), 7) // not paired any more
         word.cleared("", 7)
         word.opened(null, "")
@@ -70,7 +69,7 @@ class HandledWordTest {
     }
 
     @Test
-    fun anOlderCollectorIsAskedOnce() = test {
+    fun oneThatRefusesIsAskedOnce() = test {
         home.refuses = refusal(403, "forbidden")
         word.cleared(home.fingerprint.text, 7)
         assertEquals(listOf("POST /notices/handled"), home.asked.toList())

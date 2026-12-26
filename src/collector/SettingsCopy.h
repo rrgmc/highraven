@@ -24,9 +24,8 @@ class SettingsDesk;
 struct CopiedSettings {
     Categories categories; // with the primary's IDs, in its order
     QHash<QString, QString> accountNames;
-    PillLooks looks; // none from a primary that is too old for them
-    // As the primary gives them, with what this collector is too old to know: that is kept and not
-    // used.
+    PillLooks looks;
+    // As the primary gives them, with what only a newer collector knows: that is kept and not used.
     QJsonObject rules;
     QJsonObject notify;
     QJsonArray forges; // the entries as config.json has them, with their tokens

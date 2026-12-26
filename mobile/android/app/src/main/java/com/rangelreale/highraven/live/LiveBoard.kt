@@ -63,7 +63,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
-import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 
@@ -218,8 +217,6 @@ class LiveBoard(
         return when {
             answer is Answer.Ok -> LookAnswer.Done
             answer is Answer.Refused && answer.refusal.code == "read_only" -> LookAnswer.ReadOnly
-            // 403 is one that has looks, and lets only computers change them.
-            answer is Answer.Refused && answer.status in setOf(403, 404) -> LookAnswer.TooOld
             answer is Answer.Refused -> LookAnswer.Refused
             else -> LookAnswer.NoAnswer
         }
@@ -437,7 +434,7 @@ class LiveBoard(
             val list = get("sessions", if (hasArchived) mapOf("archived" to "1") else emptyMap())
             val all = (list as? Answer.Ok)?.json?.let(::sessionsFrom) ?: throw Lost(list)
             val mine = categories.await().let { (it as? Answer.Ok)?.json?.let(Categories::fromJson) ?: throw Lost(it) }
-            // An older collector refuses them. Then only those of the stream have a mark.
+            // Without them only those of the stream have a mark.
             val listed = (notices.await() as? Answer.Ok)?.json?.let(NoticeList::fromJson)
             sessions.clear()
             all.forEach(::keep)
@@ -447,8 +444,8 @@ class LiveBoard(
                 // Without these the board is still worth showing.
                 accounts = (accounts.await() as? Answer.Ok)?.json?.let(::accountsFrom) ?: before.accounts,
                 forgeTroubles = (troubles.await() as? Answer.Ok)?.json?.let(::forgeTroublesFrom) ?: before.forgeTroubles,
-                looks = looks.await().orOlder(before.looks, null, PillLooks::fromJson),
-                attention = attention.await().orOlder(before.attention, AttentionChoices(), AttentionChoices::fromJson),
+                looks = (looks.await() as? Answer.Ok)?.json?.let(PillLooks::fromJson) ?: before.looks,
+                attention = (attention.await() as? Answer.Ok)?.json?.let(AttentionChoices::fromJson) ?: before.attention,
             ).withSessions()
             lastHeard = clock()
             connection = place?.let { Connection(collector.fingerprint, client, it, token) }
@@ -470,8 +467,7 @@ class LiveBoard(
             while (true) {
                 when (val answer = follow(true, timing.answer)) {
                     is Answer.Ok, Answer.Nonsense -> return
-                    // An older collector answers 404, and one that has lost the stream meanwhile
-                    // 409: then the next stream says it again.
+                    // One that has lost the stream meanwhile answers 409: then the next stream says it again.
                     is Answer.Refused -> if (answer.status < 500) return
                     Answer.Unreachable, Answer.WrongKey -> Unit
                 }
@@ -509,13 +505,6 @@ class LiveBoard(
             withContext(NonCancellable) { collectors.end(collector.fingerprint, ended) }
         }
     }
-}
-
-/** What an older collector does not have, and [before] when it could not say now. */
-private fun <Value> Answer.orOlder(before: Value, none: Value, read: (JsonObject) -> Value): Value = when {
-    this is Answer.Ok -> read(json)
-    this is Answer.Refused && status == 404 -> none
-    else -> before
 }
 
 private fun troubleOf(why: Answer?): Trouble = when (why) {

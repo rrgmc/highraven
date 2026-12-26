@@ -130,7 +130,7 @@ void HoursPanel::chooseDay()
 void HoursPanel::setSettings(const QJsonObject &settings)
 {
     m_settings = FilterSettings::fromJson(settings);
-    if (!m_settings.count) // saved before M19
+    if (!m_settings.count) // a new panel
         m_settings.count.emplace();
     applyFilter();
     m_model->setCount(*m_settings.count);

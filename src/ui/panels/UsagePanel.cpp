@@ -90,11 +90,6 @@ bool UsagePanel::isLoaded() const
 DataPanel::Message UsagePanel::emptyMessage() const
 {
     switch (collector().usageState()) {
-    case CollectorData::UsageState::TooOld:
-        return {tr("%1 is too old for this").arg(collector().collectorName()),
-                tr("It does not keep how much of each account's plan is used. Update it to see "
-                   "that here."),
-                false};
     case CollectorData::UsageState::Failed:
         return {tr("The usage of the accounts cannot be loaded"), {}, false};
     case CollectorData::UsageState::Loading:

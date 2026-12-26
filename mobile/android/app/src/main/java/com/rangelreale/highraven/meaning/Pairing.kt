@@ -95,34 +95,7 @@ class PairingStarted(val id: String, val collectorName: String, val collectorRan
 /** Whether the answer to `reveal` or `status` says that the collector's user clicked Allow. */
 fun isPairingAllowed(answer: JsonObject): Boolean = answer.text("state") == "allowed"
 
-/** The collector's answer to `collect`. */
-sealed interface PairingCollected {
-    /** This device's one token. */
-    data class Viewer(val token: String) : PairingCollected {
-        override fun toString() = "Viewer" // never the token, in a log or anywhere else
-    }
-
-    /**
-     * From a collector that does not know viewers and took this device for a computer. The token is
-     * good for one thing: to remove itself again, with `DELETE /machines/this`.
-     */
-    data class TooOld(val uiToken: String) : PairingCollected {
-        override fun toString() = "TooOld"
-    }
-
-    companion object {
-        /** Null when it has neither. */
-        fun fromJson(json: JsonObject): PairingCollected? {
-            val viewer = json.text("viewer_token")
-            val ui = json.text("ui_token")
-            return when {
-                ViewerToken.matches(viewer) -> Viewer(viewer)
-                UiToken.matches(ui) -> TooOld(ui)
-                else -> null
-            }
-        }
-    }
-}
+/** This device's one token, in the collector's answer to `collect`. Null when it has none. */
+fun viewerTokenOf(answer: JsonObject): String? = answer.text("viewer_token").takeIf(ViewerToken::matches)
 
 private val ViewerToken = Regex("hrv_[A-Za-z0-9_-]{43}")
-private val UiToken = Regex("hru_[A-Za-z0-9_-]{43}")

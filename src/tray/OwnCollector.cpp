@@ -162,39 +162,23 @@ OwnCollector::OwnCollector(const AppPaths &paths, Options options, QObject *pare
     startIfWanted();
 }
 
-// docs/one-app.md, "From the two apps of today".
+// docs/one-app.md, "The first start".
 void OwnCollector::firstStart()
 {
-    const std::unique_ptr<Autostart> entry =
-        m_options.oldSignIn ? m_options.oldSignIn() : systemAutostart(m_paths, App::Collector);
-    const Autostart::State atSignIn = entry ? entry->state() : Autostart::State::Off;
-    CollectorBefore before;
-    // The app of today has the same entry, so on a new computer it says nothing.
-    const bool wasThere = QFile::exists(m_paths.configFile(App::Collector)) || wasUsed();
-    before.startsAtSignIn =
-        wasThere && (atSignIn == Autostart::State::On || atSignIn == Autostart::State::Other);
-    before.service = m_options.starter.hasService ? m_options.starter.hasService()
-                                                  : hasCollectorService(m_paths);
-    // As one that the collector's own app of 0.4.0 runs still.
-    before.runs = !before.service && isProgramRunning(m_paths, App::Collector);
-    const CollectorRole role = roleFromBefore(before);
-    qInfo("the first start: this computer's collector %s, so it is %s",
-          before.service          ? "is a service"
-          : before.startsAtSignIn ? "started at sign-in"
-          : before.runs           ? "runs"
-                                  : "did not start by itself",
-          role == CollectorRole::Off ? "off" : "the primary");
+    const bool isService = m_options.starter.hasService ? m_options.starter.hasService()
+                                                        : hasCollectorService(m_paths);
+    const bool runs = !isService && isProgramRunning(m_paths, App::Collector);
+    const CollectorRole role = runs ? CollectorRole::Primary : CollectorRole::Off;
+    qInfo("the first start: this computer's collector %s",
+          runs ? "runs, so it is the primary" : "is off");
     QString error;
     if (!writeCollectorRole(m_paths, role, &error, RoleWrite::Always)) {
-        // For now; the next start tries again, with the entry still there.
+        // For now; the next start tries again.
         qWarning("cannot keep the collector's role: %s", qPrintable(error));
         m_role.role = role;
         return;
     }
     m_role = readCollectorRole(m_paths);
-    if (role != CollectorRole::Off && before.startsAtSignIn && m_options.appToSignIn &&
-        !m_options.appToSignIn(&error))
-        qWarning("cannot start the app at sign-in: %s", qPrintable(error));
 }
 
 void OwnCollector::startIfWanted()

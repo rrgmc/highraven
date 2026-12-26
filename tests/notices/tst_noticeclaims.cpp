@@ -362,7 +362,7 @@ void NoticeClaimsTest::showsItWithoutAVerdict_data()
     QTest::addColumn<int>("status"); // 0: no answer at all
     QTest::addColumn<QByteArray>("body");
     QTest::newRow("no answer") << 0 << QByteArray();
-    QTest::newRow("an older collector") << 404 << QByteArray(R"({"error":"not_found"})");
+    QTest::newRow("a notice that is gone") << 404 << QByteArray(R"({"error":"not_found"})");
     QTest::newRow("its database fails") << 500 << QByteArray(R"({"error":"store"})");
     QTest::newRow("another answer") << 200 << QByteArray(R"({"show":"yes"})");
     QTest::newRow("no JSON") << 200 << QByteArray("<html>");

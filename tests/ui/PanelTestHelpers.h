@@ -95,7 +95,8 @@ inline SessionLook everyPart()
 inline void useLook(CollectorData &data, const SessionLook &look)
 {
     SessionLayoutSet set;
-    set.setDefault(set.withLook(look, QStringLiteral("Test")));
+    set.setDefault(look == SessionLook() ? QString(SessionLayoutSet::kFull)
+                                         : set.add(QStringLiteral("Test"), look));
     data.layouts().change(set);
 }
 

@@ -112,7 +112,7 @@ public struct AttentionChoices: Hashable, Sendable {
         ["levels": .list(levels.map { .object($0.json) }), "switches": .list(switches.map { .object($0.json) })]
     }
 
-    /// So is that of a collector that is too old to have levels.
+    /// So it is until they are loaded.
     public var isEmpty: Bool { levels.isEmpty && switches.isEmpty }
 
     /// Where the level is in the list: for "" the default one. Nil for one that is not in it.

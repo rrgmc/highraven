@@ -47,7 +47,7 @@ public:
         Asked,   // the old primary asks its owner
         Told,    // it stepped down for this one: done
         Other,   // it names another one in its place: done
-        Refused, // it does not take the token, is too old, or is a secondary itself: done
+        Refused, // it does not take the token, or is a secondary itself: done
         Over,    // the 30 days are over
     };
 

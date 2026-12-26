@@ -21,42 +21,21 @@ class TimelineTest {
     private val Timeline.cursors get() = entries.map { it.cursor.toInt() }
 
     @Test
-    fun olderPagesFollowTheNewestOne() {
-        val first = Timeline().withNewest(page(9 downTo 7, more = "7"))
-        val both = first.withOlder(page(6 downTo 4))
-        assertEquals((9 downTo 4).toList(), both.cursors)
-        assertEquals("", both.more)
-    }
-
-    @Test
-    fun whatWasLoadedStaysWhenTheNewestPageIsAskedForAgain() {
-        val loaded = Timeline().withNewest(page(9 downTo 7, more = "7")).withOlder(page(6 downTo 4, more = "4"))
-        val again = loaded.withNewest(page(11 downTo 8, more = "8"))
-        assertEquals((11 downTo 4).toList(), again.cursors)
-        assertEquals("4", again.more)
-    }
-
-    /** A late event writes the entries of its session anew. */
-    @Test
-    fun whatTheNewestPageNoLongerHasIsGone() {
-        val loaded = Timeline().withNewest(page(9 downTo 7, more = "7")).withOlder(page(6 downTo 4))
-        assertEquals(listOf(10, 9, 7, 6, 5, 4), loaded.withNewest(page(listOf(10, 9, 7, 6), more = "6")).cursors)
-        assertEquals(listOf(9, 7), Timeline().withNewest(page(9 downTo 7)).withNewest(page(listOf(9, 7))).cursors)
-    }
-
-    /** With a hole between them, what is below it would have no way to be filled. */
-    @Test
-    fun olderPagesGoWhenTheyNoLongerMeetTheNewestOne() {
-        val loaded = Timeline().withNewest(page(9 downTo 7, more = "7"))
-        val again = loaded.withNewest(page(30 downTo 20, more = "20"))
-        assertEquals((30 downTo 20).toList(), again.cursors)
-        assertEquals("20", again.more)
-    }
-
-    @Test
-    fun anEntryIsThereOnce() {
-        val loaded = Timeline().withNewest(page(9 downTo 7, more = "7")).withOlder(page(8 downTo 5))
-        assertEquals((9 downTo 5).toList(), loaded.cursors)
+    fun theNewestPageGoesAboveWhatWasLoaded() {
+        val newest = Timeline().withNewest(page(9 downTo 7, more = "7"))
+        val loaded = newest.withOlder(page(6 downTo 4, more = "4"))
+        fun check(what: String, cursors: Iterable<Int>, more: String, next: Timeline) =
+            assertEquals(what, cursors.toList() to more, next.cursors to next.more)
+        check("an older page follows it", 9 downTo 4, "4", loaded)
+        check("an entry is there once", 9 downTo 5, "", newest.withOlder(page(8 downTo 5)))
+        check("what was loaded stays", 11 downTo 4, "4", loaded.withNewest(page(11 downTo 8, more = "8")))
+        check(
+            "a late event wrote the entries of its session anew", listOf(10, 9, 7, 6, 5, 4), "4",
+            loaded.withNewest(page(listOf(10, 9, 7, 6), more = "6")),
+        )
+        check("the page is all that there is", listOf(9, 7), "", newest.withNewest(page(listOf(9, 7))))
+        // With a hole between them, what is below it would have no way to be filled.
+        check("the two do not meet", 30 downTo 20, "20", loaded.withNewest(page(30 downTo 20, more = "20")))
     }
 
     @Test

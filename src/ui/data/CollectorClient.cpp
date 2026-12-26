@@ -283,8 +283,8 @@ void CollectorClient::tellNext(const QString &id)
         client->send("PUT", "/following", {{"following"_L1, following}}, m_timing.request);
     connect(reply, &PinnedReply::finished, this, [this, id, following](const PinnedAnswer &answer) {
         m_telling.remove(id);
-        // An older collector answers 404, and one that has lost the stream meanwhile 409: then the
-        // next stream says it again. After no answer or a failure this stream has to.
+        // One that has lost the stream meanwhile answers 409: then the next stream says it again.
+        // After no answer or a failure this stream has to.
         const bool failed = answer.result != PinnedAnswer::Result::Answered || answer.status >= 500;
         if (following && failed && id == m_followed)
             m_tellAgain.start(m_timing.lastRetry);

@@ -229,7 +229,7 @@ void CollectorLink::found(const HostPort &place, const PinnedAnswer &answer)
     if (answer.status == 200) {
         m_next.start(m_timing.lookEvery);
         setState(State::Answering);
-        // An older collector, or a token that may not ask, says nothing of them.
+        // To a token that may not ask it says nothing of them.
         m_announced = body.value("successors"_L1).toInteger(0);
         askSuccessors();
         return;
