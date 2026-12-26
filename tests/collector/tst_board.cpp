@@ -344,6 +344,8 @@ void BoardTest::endsTheGraceByTheClock()
     QVERIFY(!dependsOnMe(session));
 
     board->apply({s.turnEnd(kNoon + 1min)});
+    board.setTime(kNoon + 1min + 15s);
+    board->tick(); // the finished turn is news, which is a change of its own
     QSignalSpy sessions(&*board, &Board::sessionsChanged);
     board.setTime(kNoon + 1min + 59s);
     board->tick();
