@@ -76,7 +76,6 @@ CollectorData::CollectorData(CollectorChoice &choice, std::unique_ptr<CollectorC
             });
     connect(m_client.get(), &CollectorClient::looksChanged, this, [this](const PillLooks &looks) {
         CollectorClient::cancel(std::exchange(m_looksReply, nullptr)); // this is newer
-        m_hasLooks = true;
         setLooks(looks);
     });
     connect(m_client.get(), &CollectorClient::accountsChanged, this,
@@ -289,7 +288,6 @@ void CollectorData::loadLooks()
     m_looksReply = m_client->get(u"/looks"_s, {}, this, [this](const auto &answer) {
         m_looksReply = nullptr;
         if (answer.ok()) {
-            m_hasLooks = true;
             setLooks(PillLooks::fromJson(answer.json.value("looks"_L1).toArray()));
         } else {
             qWarning("cannot load the looks of the pills: %s", qPrintable(answer.error));
@@ -389,9 +387,10 @@ void CollectorData::setAttentionChoices(const AttentionChoices &choices)
         emit attentionChanged();
 }
 
-void CollectorData::setLooks(const PillLooks &looks)
+void CollectorData::setLooks(const PillLooks &looks, bool areLoaded)
 {
-    if (std::exchange(m_looks, looks) != looks)
+    const bool isOther = std::exchange(m_looks, looks) != looks;
+    if (std::exchange(m_hasLooks, areLoaded) != areLoaded || isOther)
         emit looksChanged();
 }
 
@@ -508,8 +507,7 @@ void CollectorData::forget()
     m_loadedAt = m_lostAt = kNoTime;
     setForgeTroubles({});
     setCopiedFrom({});
-    m_hasLooks = false;
-    setLooks({});
+    setLooks({}, false);
     setAccounts({});
     setAttentionChoices({}); // the next collector has its own
     m_notices = {};          // and its own IDs

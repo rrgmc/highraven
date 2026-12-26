@@ -1091,9 +1091,16 @@ private slots:
             else if (!action->objectName().isEmpty())
                 names << action->objectName();
         }
-        QStringList expected{"toolbarPause",          "toolbarAccounts", "toolbarUsage",
-                             "toolbarSessionLayouts", "settings",        "|",
-                             "toolbarFoldBranches",   "stayOnTop",       "|"};
+        QStringList expected{"toolbarPause",
+                             "toolbarAccounts",
+                             "toolbarUsage",
+                             "toolbarSessionLayouts",
+                             "toolbarCustomizePills",
+                             "settings",
+                             "|",
+                             "toolbarFoldBranches",
+                             "stayOnTop",
+                             "|"};
         if (!desktop::canStayOnTop())
             expected.removeOne("stayOnTop");
         QCOMPARE(names, expected);
@@ -1104,7 +1111,8 @@ private slots:
                 view = menu->menu();
         }
         QVERIFY(view);
-        for (const char *name : {"toolbarAccounts", "toolbarUsage", "toolbarFoldBranches"}) {
+        for (const char *name :
+             {"toolbarAccounts", "toolbarUsage", "toolbarCustomizePills", "toolbarFoldBranches"}) {
             auto *action = window.findChild<QAction *>(name);
             QVERIFY2(view->actions().contains(action), name);
             QVERIFY(!action->isIconVisibleInMenu());
@@ -1188,6 +1196,16 @@ private slots:
         QVERIFY(live->data().search().isEmpty());
         QTRY_VERIFY(list->model()->rowCount() > 10);
         window.putBack(dashboard);
+        // The button for the pills works once their looks are loaded.
+        auto *pills = window.findChild<QAction *>("toolbarCustomizePills");
+        QTRY_VERIFY(pills->isEnabled());
+        bool isOpened = false;
+        inDialog("pillsDialog", [&isOpened](QWidget *dialog) {
+            isOpened = true;
+            dialog->close();
+        });
+        pills->trigger();
+        QVERIFY(isOpened);
         // The button for the session layouts.
         QString chosen;
         inDialog("sessionLayoutsDialog", [&chosen](QWidget *dialog) {
