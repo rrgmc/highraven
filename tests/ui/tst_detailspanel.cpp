@@ -1,0 +1,331 @@
+// The panel with the details of the session that is selected in a session list of its dashboard.
+#include "InMemoryPanels.h"
+#include "samples/SampleSessions.h"
+#include "ui/MainWindow.h"
+#include "ui/dashboard/DashboardPage.h"
+#include "ui/dashboard/DashboardStore.h"
+#include "ui/panels/PanelDialog.h"
+#include "ui/panels/SessionDetailsPanel.h"
+#include "ui/panels/SessionListPanel.h"
+#include "ui/rows/RowListView.h"
+#include "ui/sessions/SessionDetails.h"
+#include "ui/sessions/SessionSide.h"
+
+#include <QComboBox>
+#include <QJsonArray>
+#include <QLabel>
+#include <QPushButton>
+#include <QTemporaryDir>
+#include <QToolButton>
+
+#include <algorithm>
+
+using namespace highraven;
+using namespace highraven::testing;
+using namespace std::chrono_literals;
+
+class DetailsPanelTest : public QObject
+{
+    Q_OBJECT
+
+private slots:
+    void initTestCase() { QApplication::setStyle(new AppStyle); }
+
+    void init()
+    {
+        live = std::make_unique<InMemoryPanels>();
+        folder = std::make_unique<QTemporaryDir>();
+        shop = std::make_unique<Script>("shop");
+        site = std::make_unique<Script>("site", "example/site");
+        const auto titled = [](Event event, const QString &title) {
+            event.title = title;
+            event.titleSource = TitleSource::Custom;
+            return event;
+        };
+        live->board().apply({titled(shop->start(live->now() - 9min), "Shop"),
+                             titled(site->start(live->now() - 5min), "Site")});
+        window =
+            std::make_unique<MainWindow>(AppPaths(folder->path()), live->registry, &live->data());
+        window->resize(1500, 800);
+        window->start();
+        QVERIFY(live->connect());
+        window->show();
+        QVERIFY(waitForWindowExposed(window.get()));
+        window->closeTab(window->current());
+    }
+
+    void cleanup()
+    {
+        window.reset();
+        live.reset();
+    }
+
+    void followsTheSelection()
+    {
+        add({cell("a"), cell("d", {}, "details")});
+        QCOMPARE(details()->session(), QString());
+        QVERIFY(says("No session selected"));
+        QVERIFY(!windowButton()->isEnabled());
+
+        click("Shop");
+        QCOMPARE(details()->session(), shop->key());
+        QCOMPARE(details()->findChild<QLabel *>("sessionTitle")->text(), QStringLiteral("Shop"));
+        click("Site");
+        QCOMPARE(details()->session(), site->key());
+        QTest::keyClick(view(), Qt::Key_Up);
+        QTest::keyClick(view(), Qt::Key_Down);
+        QCOMPARE(details()->session(), site->key());
+
+        // Below the last row.
+        const QPoint below(20, view()->viewport()->height() - 5);
+        QVERIFY(!view()->indexAt(below).isValid());
+        QTest::mouseClick(view()->viewport(), Qt::LeftButton, Qt::NoModifier, below);
+        QCOMPARE(details()->session(), QString());
+        QVERIFY(says("No session selected"));
+        QVERIFY(!windowButton()->isEnabled());
+
+        click("Shop");
+        click("Shop", Qt::ControlModifier); // takes it out of the selection
+        QCOMPARE(details()->session(), QString());
+    }
+
+    void aGroupIsNoSession()
+    {
+        add({cell("a"), cell("d", {}, "details")});
+        click("Shop");
+        QCOMPARE(details()->session(), shop->key());
+        QTest::mouseClick(view()->viewport(), Qt::LeftButton, Qt::NoModifier,
+                          view()->visualRect(view()->model()->index(0, 0)).center());
+        QCOMPARE(details()->session(), QString());
+    }
+
+    void severalKeepTheFirst()
+    {
+        add({cell("a"), cell("d", {}, "details")});
+        click("Shop");
+        click("Site", Qt::ControlModifier);
+        QCOMPARE(details()->session(), shop->key());
+        click("Shop", Qt::ControlModifier);
+        QCOMPARE(details()->session(), site->key());
+    }
+
+    // The selection goes with the row.
+    void aSessionThatLeavesTheList()
+    {
+        add({cell("a"), cell("d", {}, "details")});
+        click("Shop");
+        QCOMPARE(details()->session(), shop->key());
+        live->data().setArchived(QStringList{shop->key()}, true);
+        QTRY_COMPARE(rowOf(view(), "Shop"), -1);
+        QCOMPARE(details()->session(), QString());
+        QVERIFY(says("No session selected"));
+    }
+
+    // The only list is taken, and stays when another one comes.
+    void takesTheOnlyList()
+    {
+        const QString id = add({cell("a"), cell("d", {}, "details")});
+        QCOMPARE(linkOf(id, "d"), QStringLiteral("a"));
+        LayoutNode more = *window->store().layout(id);
+        more.children.insert(more.children.begin(), cell("b"));
+        more.sizes.assign(3, 1.0);
+        window->store().setLayout(id, more);
+        QCOMPARE(linkOf(id, "d"), QStringLiteral("a"));
+        click("Shop", {}, "a");
+        QCOMPARE(details()->session(), shop->key());
+        click("Site", {}, "b"); // another list
+        QCOMPARE(details()->session(), shop->key());
+    }
+
+    void choosesAmongSeveral()
+    {
+        LayoutNode named = cell("c");
+        named.panel->title = "Mine";
+        const QString id = add({cell("a"), cell("b"), named, cell("d", {}, "details")});
+        QCOMPARE(linkOf(id, "d"), QString());
+        QVERIFY(!details()->list());
+        click("Shop", {}, "a");
+        QCOMPARE(details()->session(), QString());
+        QVERIFY(says("Which session list?"));
+
+        QStringList names;
+        inDialog("panelDialog", [&](QWidget *dialog) {
+            auto *choice = dialog->findChild<QComboBox *>("sessionList");
+            QCOMPARE(choice->currentIndex(), -1);
+            for (int i = 0; i < choice->count(); ++i)
+                names << choice->itemText(i);
+            choice->setCurrentIndex(0);
+            qobject_cast<QDialog *>(dialog)->accept();
+        });
+        details()->findChild<QPushButton *>("chooseList")->click();
+        QTRY_COMPARE(linkOf(id, "d"), QStringLiteral("a"));
+        QCOMPARE(names, (QStringList{"Sessions (1)", "Sessions (2)", "Mine"}));
+        QCOMPARE(details()->session(), shop->key()); // what is selected there already
+
+        inDialog("panelDialog", [](QWidget *dialog) {
+            auto *choice = dialog->findChild<QComboBox *>("sessionList");
+            QCOMPARE(choice->currentIndex(), 0);
+            choice->setCurrentIndex(2);
+            qobject_cast<QDialog *>(dialog)->accept();
+        });
+        details()->edit();
+        QCOMPARE(linkOf(id, "d"), QStringLiteral("c"));
+        QCOMPARE(details()->session(), QString()); // nothing is selected in that one
+    }
+
+    void withoutItsList()
+    {
+        const QString id = add({cell("a"), cell("d", {}, "details")});
+        click("Shop");
+        const LayoutNode both = *window->store().layout(id);
+        window->store().setLayout(id, cell("d", {{"list", "a"}}, "details"));
+        QCOMPARE(details()->session(), QString());
+        QVERIFY(says("No session list"));
+        window->store().undo(id);
+        QVERIFY(details()->list());
+        click("Shop");
+        QCOMPARE(details()->session(), shop->key());
+    }
+
+    // With such a panel, the details do not open beside the list too.
+    void inPlaceOfThoseBeside()
+    {
+        const QString id = add({cell("a", {{"details_beside", true}}), cell("d", {}, "details")});
+        click("Shop");
+        QCOMPARE(details()->session(), shop->key());
+        QVERIFY(!side()->isOpen());
+        window->store().setLayout(id, cell("a", {{"details_beside", true}}));
+        click("Site");
+        QTRY_COMPARE(side()->session(), site->key());
+    }
+
+    // In a tab that nobody sees, it loads nothing until it is shown.
+    void inAHiddenTab()
+    {
+        LayoutNode tabs;
+        tabs.kind = LayoutNode::Kind::Tabs;
+        tabs.children = {cell("x", {}, "activity"), cell("d", {}, "details")};
+        tabs.titles = {"One", "Two"};
+        const QString id = add({cell("a"), tabs});
+        click("Shop");
+        QCOMPARE(details()->session(), QString());
+        LayoutNode turned = *window->store().layout(id);
+        turned.children[1].current = 1;
+        window->store().setLayout(id, turned);
+        QTRY_COMPARE(details()->session(), shop->key());
+    }
+
+    void aClickOnANotification()
+    {
+        live->windows.setSelectInList(
+            [this](const QString &id) { return window->selectSession(id); });
+        add({cell("a"), cell("d", {}, "details")});
+        live->windows.show(site->key());
+        QCOMPARE(details()->session(), site->key());
+        QVERIFY(!windowNamed("sessionDetails"));
+    }
+
+    void opensAWindow()
+    {
+        add({cell("a"), cell("d", {}, "details")});
+        click("Shop");
+        windowButton()->click();
+        auto *opened = qobject_cast<SessionDetails *>(windowNamed("sessionDetails"));
+        QVERIFY(opened);
+        QCOMPARE(opened->session(), shop->key());
+        QCOMPARE(details()->session(), shop->key());
+        opened->close();
+    }
+
+    // The copy goes by its own list.
+    void inACopyOfTheDashboard()
+    {
+        const QString id = add({cell("a"), cell("b"), cell("d", {{"list", "b"}}, "details")});
+        const QString copy = window->store().duplicate(id);
+        const LayoutNode &made = *window->store().layout(copy);
+        const Panel &list = *made.children[1].panel;
+        QVERIFY(list.id != "b");
+        QCOMPARE(made.children[2].panel->settings.value("list").toString(), list.id);
+    }
+
+private:
+    static LayoutNode cell(const QString &id, const QJsonObject &settings = {},
+                           const QString &type = "sessions")
+    {
+        LayoutNode node;
+        node.panel = Panel{id, type, QString(), settings};
+        return node;
+    }
+    QString add(const std::vector<LayoutNode> &cells)
+    {
+        Dashboard dashboard;
+        dashboard.name = "Work";
+        dashboard.layout.kind = LayoutNode::Kind::Split;
+        dashboard.layout.children = cells;
+        dashboard.layout.sizes.assign(cells.size(), 1.0);
+        const QString id = window->store().add(dashboard);
+        window->openDashboard(id);
+        m_dashboard = id;
+        return id;
+    }
+    QString linkOf(const QString &dashboard, const QString &panel) const
+    {
+        const Panel *found = layout::findPanel(*window->store().layout(dashboard), panel);
+        return found ? found->settings.value("list").toString() : QString();
+    }
+    DashboardPage *page() const
+    {
+        for (DashboardPage *page : window->findChildren<DashboardPage *>()) {
+            if (page->isVisible())
+                return page;
+        }
+        return nullptr;
+    }
+    SessionDetailsPanel *details() const { return page()->findChild<SessionDetailsPanel *>(); }
+    // The session list with this ID, or the first one. They are side by side.
+    SessionListPanel *list(const QString &id = {}) const
+    {
+        QStringList ids;
+        layout::forEachPanel(*window->store().layout(m_dashboard), [&ids](const Panel &panel) {
+            if (panel.type == "sessions")
+                ids << panel.id;
+        });
+        QList<SessionListPanel *> lists = page()->findChildren<SessionListPanel *>();
+        std::ranges::sort(lists, {}, [this](const SessionListPanel *panel) {
+            return panel->mapTo(page(), QPoint()).x();
+        });
+        return lists.value(std::max<qsizetype>(ids.indexOf(id), 0));
+    }
+    RowListView *view(const QString &id = {}) const
+    {
+        return list(id)->findChild<RowListView *>("sessionList");
+    }
+    SessionSide *side() const { return list()->findChild<SessionSide *>("sessionSide"); }
+    QToolButton *windowButton() const
+    {
+        return qobject_cast<QToolButton *>(details()->headerWidget());
+    }
+    void click(const QString &title, Qt::KeyboardModifiers modifiers = {},
+               const QString &id = {}) const
+    {
+        QTest::mouseClick(view(id)->viewport(), Qt::LeftButton, modifiers,
+                          middleOf(view(id), title));
+    }
+    bool says(const QString &title) const
+    {
+        const auto labels = details()->findChildren<QLabel *>();
+        return std::ranges::any_of(labels, [&](const QLabel *label) {
+            return label->isVisible() && label->text().contains(title);
+        });
+    }
+
+    std::unique_ptr<InMemoryPanels> live;
+    std::unique_ptr<QTemporaryDir> folder;
+    std::unique_ptr<Script> shop;
+    std::unique_ptr<Script> site;
+    std::unique_ptr<MainWindow> window;
+    QString m_dashboard;
+};
+
+QTEST_MAIN(DetailsPanelTest)
+#include "tst_detailspanel.moc"

@@ -109,6 +109,10 @@ SessionListPanel::SessionListPanel(const PanelServices &services, QWidget *paren
         fillMenu(&menu, m_view->indexAt(position));
         menu.exec(m_view->viewport()->mapToGlobal(position));
     });
+    connect(m_view->selectionModel(), &QItemSelectionModel::selectionChanged, this,
+            &SessionListPanel::takeSelection);
+    // When the model starts again, a selected row that is gone tells nothing.
+    connect(m_model, &RowModel::updated, this, &SessionListPanel::takeSelection);
     connect(m_model, &SessionListModel::countsChanged, this, &PanelWidget::countsChanged);
     connect(m_model, &RowModel::updated, this, &SessionListPanel::updateState);
     // The ages go on in the rows that are in sight, and stand still without a collector.
@@ -239,7 +243,7 @@ void SessionListPanel::click(const QModelIndex &index)
 {
     toggle(index);
     const SessionRow *row = m_model->at(index);
-    if (!row || !row->session || !m_model->settings().detailsBeside || m_view->isOnLink())
+    if (!row || !row->session || !showsBeside() || m_view->isOnLink())
         return;
     // Over the list they would take the second click of a double click.
     m_clicked = row->session->session.id;
@@ -309,7 +313,7 @@ void SessionListPanel::showSession(const QString &session)
     m_view->selectionModel()->setCurrentIndex(index, QItemSelectionModel::ClearAndSelect);
     m_view->scrollTo(index);
     m_view->setFocus();
-    if (m_model->settings().detailsBeside)
+    if (showsBeside())
         showBeside(session);
 }
 
@@ -330,6 +334,25 @@ QList<SessionPointer> SessionListPanel::selected() const
             sessions << row->session;
     }
     return sessions;
+}
+
+void SessionListPanel::takeSelection()
+{
+    const QList<SessionPointer> sessions = selected();
+    if (sessions.size() > 1)
+        return;
+    const QString session = sessions.isEmpty() ? QString() : sessions.first()->session.id;
+    if (session == m_selectedSession)
+        return;
+    m_selectedSession = session;
+    emit selectedSessionChanged();
+}
+
+void SessionListPanel::addDetailsPanel()
+{
+    ++m_detailsPanels;
+    m_besideSoon.stop();
+    m_side->close();
 }
 
 void SessionListPanel::fillMenu(QMenu *menu, const QModelIndex &index)

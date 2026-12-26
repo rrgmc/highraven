@@ -1,9 +1,11 @@
 #include "ui/panels/DataPanelTypes.h"
 
+#include "ui/data/PanelSettings.h"
 #include "ui/panels/ActivityPanel.h"
 #include "ui/panels/HoursPanel.h"
 #include "ui/panels/NotificationsPanel.h"
 #include "ui/panels/PanelRegistry.h"
+#include "ui/panels/SessionDetailsPanel.h"
 #include "ui/panels/SessionListPanel.h"
 #include "ui/panels/UsagePanel.h"
 #include "ui/style/Icons.h"
@@ -60,6 +62,10 @@ void addDataPanels(PanelRegistry &registry, const PanelServices &services)
     registry.add(std::make_unique<DataPanelType<SessionListPanel>>(
         services, u"sessions"_s, tr("Sessions"), tr("The sessions of every computer, in groups"),
         icons::Icon::Sessions));
+    registry.add(std::make_unique<DataPanelType<SessionDetailsPanel>>(
+        services, kSessionDetailsType, tr("Session details"),
+        tr("The details of the session that is selected in a session list"),
+        icons::Icon::SessionDetails));
     registry.add(std::make_unique<DataPanelType<ActivityPanel>>(
         services, u"activity"_s, tr("Activity"), tr("What happened, the newest first"),
         icons::Icon::Activity));

@@ -331,10 +331,14 @@ QWidget *SessionView::makeHeader()
     connect(m_fields, &QWidget::customContextMenuRequested, this, [this](const QPoint &position) {
         if (!m_known)
             return;
-        QMenu menu(this);
-        SessionCommands::addLooks(&menu, m_data, FieldPills::fieldsOf(m_known->session));
-        if (!menu.isEmpty())
-            menu.exec(m_fields->mapToGlobal(position));
+        // Not exec(): the view can go while the menu is open, when its session leaves the list.
+        auto *menu = new QMenu(this);
+        menu->setAttribute(Qt::WA_DeleteOnClose);
+        SessionCommands::addLooks(menu, m_data, FieldPills::fieldsOf(m_known->session));
+        if (menu->isEmpty())
+            delete menu;
+        else
+            menu->popup(m_fields->mapToGlobal(position));
     });
     column->addWidget(m_fields);
     m_header->addLayout(column, 1);

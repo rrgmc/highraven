@@ -240,6 +240,13 @@ void draw(QPainter *p, Icon which)
             p->drawLine(QPointF(6.6, y), QPointF(13.4, y));
         }
         break;
+    case Icon::SessionDetails: // a card with a title and its text
+        p->drawRoundedRect(QRectF(2.2, 2.6, 11.6, 10.8), 1.8, 1.8);
+        dot(p, QPointF(5.2, 5.8), 1.0);
+        p->drawLine(QPointF(7.8, 5.8), QPointF(11, 5.8));
+        p->drawLine(QPointF(5, 8.6), QPointF(11, 8.6));
+        p->drawLine(QPointF(5, 10.9), QPointF(9, 10.9));
+        break;
     case Icon::Activity:
         p->drawPolyline(
             line({{1.8, 8.4}, {4.8, 8.4}, {6.6, 3.4}, {9.4, 12.8}, {11.2, 8.4}, {14.2, 8.4}}));

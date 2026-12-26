@@ -62,6 +62,7 @@ DashboardPage::DashboardPage(const DashboardServices &services, const QString &d
             restore();
         m_view->setTree(*tree);
         showFocus();
+        m_factory->tellPanels(); // last, as a panel may change its settings now
     });
     connect(&services.locks, &LockState::changed, this, [this](const QString &id, bool unlocked) {
         if (id != m_dashboard)
@@ -93,6 +94,7 @@ DashboardPage::DashboardPage(const DashboardServices &services, const QString &d
 
     connect(qApp, &QApplication::focusChanged, this,
             [this](QWidget * /*old*/, QWidget *now) { focusMovedTo(now); });
+    m_factory->tellPanels();
 }
 
 DashboardPage::~DashboardPage()

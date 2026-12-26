@@ -436,6 +436,7 @@ The lock protects only the layout: a panel's filter, grouping and order can be c
 | Panel | Shows | Filter | Grouping | Order |
 |---|---|---|---|---|
 | **Session list** | collapsible groups, one line per session with its badges, and an optional summary line | yes | any of category, project, machine, account, status, state (and agent), in any order, or none | status, finishes soonest, last activity, start, or title; the last three either way (newest or oldest first, A to Z or Z to A). With any of them, what needs input first or not |
+| [**Session details**](#the-details-in-a-panel) | the details of the session that is selected in one session list of the dashboard | that list's | none | none |
 | **Activity** | the [activity feed](collector.md#activity): starts, turns, summaries, notices and ends | yes | none | newest first |
 | **Notifications** | the last [notices](collector.md#notifications), with their question: what the collector sent, whichever computer showed it, and not what the watcher says by itself | yes | none | newest first |
 | **Hours** | the [hourly digests](collector.md#hours-and-the-digest) with each session's time, and a day picker. Its tab **Time** says what it counts and which sessions an hour lists ([M19](milestones.md#hours-settings)) | yes | by hour | newest first |
@@ -448,7 +449,7 @@ The lock protects only the layout: a panel's filter, grouping and order can be c
 - **Status goes one way only,** for the same reason. A direction chosen for another order is kept, and counts again with it.
 - **Finishes soonest** puts first the session whose [list of tasks](protocol.md#when-a-list-of-tasks-may-end) may end soonest, at the pace of the steps that it finished, and after them those that it cannot tell of (no list, nothing done yet, a list that is over or may be out of date), by last activity. It goes one way only: the longest first is of no use. The estimate is in the steps' tooltip and the details window ("Its steps may end in about 20 min, at the pace so far"). It counts the time on the clock, waits for me included, since the agent's list does not say what each step spent.
 - **A group can be pinned to the top** from its menu (**Pin to Top**): it goes before the others at its level, whatever their order, with a pin beside its name. An inner group is pinned within the group that holds it. Pinned groups keep the level's order among themselves.
-- **Panel types are classes behind one interface** (create the widget, read and write settings, describe the filter), listed in a registry, so a new type touches no layout code. Session details, and pull requests with CI, are the likely next ones.
+- **Panel types are classes behind one interface** (create the widget, read and write settings, describe the filter), listed in a registry, so a new type touches no layout code. Pull requests with CI are the likely next one.
 - **A panel of an unknown type,** from a dashboard made by a newer version, shows as unknown and keeps its settings.
 
 ### Accounts
@@ -656,9 +657,19 @@ With **One click shows the details beside the list**, off at first, a click on a
 - **In a panel narrower than 720 pixels** they cover the list until they are closed. They come a moment after the click there, once it cannot become a double click.
 - **Their width** is saved with the panel, as a share of it.
 
+### The details in a panel
+
+A panel **Session details** shows [the details](#session-details) of the session that is selected in one session list of the same dashboard. One click there is enough, and the arrow keys do it too.
+
+- **Which list:** a new panel takes the only session list of the dashboard. With several it asks, and **Edit Panel…** changes the choice. Lists without a title are numbered in the order of the layout: "Sessions (1)". The link is the ID of the list's panel, in the settings of the details panel. A copy or an import of the dashboard links the copies.
+- **Nothing selected, nothing shown:** the panel empties when the list has no session selected any more. That is after a click on the empty part of the list or on a group, and when the session leaves the list. While several are selected, it keeps the one that it shows.
+- **The button in its header** opens the same details in a window.
+- **They do not open beside the list too:** while a panel goes by a list, [the list's own switch](#the-details-beside-the-list) for that waits. A double click opens the window, as ever.
+- **When the list is removed,** the panel goes by the only other one, or asks again. Undo brings the link back.
+
 ### A click on a notification
 
-It selects the session in a session list, and brings that list to the front. It looks in the dashboard in front first, then in the dashboards in windows of their own, then in the other tabs. There it goes before the others to a list that is in sight, opens the tab that the list is in, and opens the session's group when it is closed. A list with the details beside it shows them. When no list lets the session in, its details window opens. A click that starts the program waits up to 5 s for the sessions first.
+It selects the session in a session list, and brings that list to the front. It looks in the dashboard in front first, then in the dashboards in windows of their own, then in the other tabs. There it goes before the others to a list that is in sight, opens the tab that the list is in, and opens the session's group when it is closed. A list with the details beside it shows them, and so does [a panel that goes by the list](#the-details-in-a-panel). When no list lets the session in, its details window opens. A click that starts the program waits up to 5 s for the sessions first.
 
 ### Session details
 
@@ -812,7 +823,7 @@ Each dashboard is a JSON file in the app's own folder, `ui/dashboards/<id>.json`
   "version": 1, "id": "…", "name": "Work", "colour": "#4a7bd0", "order": 0,
   "filter": { "account": { "include": ["office"] } }, // of all its panels; left out when empty
   "layout": {
-    "type": "split", "dir": "h", "sizes": [2, 1],
+    "type": "split", "dir": "h", "sizes": [2, 1, 1],
     "children": [
       { "type": "cell", "panel": {
           "id": "…", "type": "sessions", "title": "", "colour": "#ec4899",
@@ -823,6 +834,7 @@ Each dashboard is a JSON file in the app's own folder, `ui/dashboards/<id>.json`
             "group_colouring": "one", "group_colour": "#3b82f6", // or "each", without a color; only when not as at first, as all below
             "details_beside": true, "details_share": 40, // percent of the panel's width
             "group": ["project"], "order": "needs_input" } } },
+      { "type": "cell", "panel": { "id": "…", "type": "details", "settings": { "list": "…" } } }, // the ID of a session list's panel
       { "type": "tabs", "current": 0, "tabs": [
           { "title": "Activity", "node": { "type": "cell", "panel": { "id": "…", "type": "activity", "settings": {} } } },
           { "title": "Hours", "node": { "type": "cell", "panel": { "id": "…", "type": "hours", "settings": {} } } }
