@@ -76,16 +76,6 @@ Seen in [claudeMon](https://github.com/todddube/claudeMon), a terminal dashboard
 - **To decide:** whether to show one estimate or a range, and whether it comes before or with the notice of [M13](milestones.md#later) for a limit that is nearly used up.
 - **Why it waits:** M13 needs its day of use with real accounts first.
 
-## Seen and unseen
-
-A session counts as unseen from the moment it starts to need me, finishes its turn or fails, until I open it, click its notice or prompt it. A mark on its line shows it. The collector already knows which [notices were handled](collector.md#handled-on-one-device), on any device. So I can tell what is new since I last looked, which matters more as the board fills up.
-
-Coral has a dot on each finished run of its automations that was not opened yet. Opening the run on one device clears the dot on all of them.
-
-- **To decide:** what counts as opening it: the details window, the session's own app, or also selecting its line.
-- **To keep in mind:** the collector has to keep it, so that what I saw on one computer is seen on all.
-- **To keep in mind:** it says what is new, and never whose move it is. The status and the counts do not change with it.
-
 ## Where merged work is now
 
 A session whose pull requests are all merged reads "Merged", and that is the last that its line says. In a repository where work goes through an integration branch, it may still wait for its promotion and its release. The pull request could say how far it came: merged into `next`, on `master`, or in `v1.3.1`.
