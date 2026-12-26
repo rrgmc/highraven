@@ -92,7 +92,7 @@ class PillPageTest {
     private fun choose(shows: String) = compose.onNode(hasText(shows) and isSelectable()).performScrollTo().performClick()
 
     @Test
-    fun aMachineGetsAnIconAndAShortText() {
+    fun aMachineAndAnAgentGetALook() {
         answer(LookAnswer.Done)
         show()
         text("laptop").assertIsDisplayed()
@@ -115,20 +115,15 @@ class PillPageTest {
         text("Add a search field").assertIsDisplayed()
         text("Lap").assertIsDisplayed()
         compose.onNodeWithContentDescription("Machine: laptop", useUnmergedTree = true).assertIsDisplayed()
-    }
 
-    /** A layout can show the agent, so its pill can be customized too. */
-    @Test
-    fun theAgentHasALookToo() {
-        answer(LookAnswer.Done)
-        show()
+        // A layout can show the agent, so its pill can be customized too.
         press("Add a search field")
         inMenu("Customize pills…").performClick()
         inMenu("Agent: Claude").performClick()
         choose("Short text")
         compose.onNode(hasSetTextAction()).performScrollTo().performTextInput("Cl")
         compose.onNodeWithText("Save").performClick()
-        assertEquals(listOf(ChosenLook("agent", "claude", PillLook(shows = Shows.Text, text = "Cl"))), asked)
+        assertEquals(ChosenLook("agent", "claude", PillLook(shows = Shows.Text, text = "Cl")), asked.last())
     }
 
     @Test

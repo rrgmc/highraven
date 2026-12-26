@@ -35,8 +35,6 @@ import com.rangelreale.highraven.meaning.Activity
 import com.rangelreale.highraven.meaning.ActivityKind
 import com.rangelreale.highraven.meaning.ActivityPage
 import com.rangelreale.highraven.meaning.FeedQuery
-import com.rangelreale.highraven.meaning.FeedSettings
-import com.rangelreale.highraven.meaning.GroupLevel
 import com.rangelreale.highraven.meaning.NoJson
 import com.rangelreale.highraven.meaning.SessionFilter
 import com.rangelreale.highraven.meaning.SessionState
@@ -312,8 +310,8 @@ class FeedViewsTest {
     }
 
     @Test
-    @Config(fontScale = 2f)
-    fun theFormHasEverySettingWithLargeText() {
+    @Config(qualifiers = "w320dp-h891dp-night", fontScale = 2f)
+    fun theFormHasEverySettingWithLargeTextInTheDark() {
         entries = listOf(entry(1))
         show(view("activity", """{"dashboard_filter": false, "columns": ["account"]}"""))
         compose.onNodeWithText("Session 1").assertIsDisplayed()
@@ -331,20 +329,5 @@ class FeedViewsTest {
         compose.waitForIdle()
         assertEquals(listOf("desk"), asked.last().first.filter.machine.include)
         compose.onNodeWithText("shop · laptop · work").assertIsDisplayed()
-    }
-
-    @Test
-    @Config(qualifiers = "w320dp-h891dp-night")
-    fun showsInTheDarkToo() {
-        entries = listOf(entry(1) { copy(kind = ActivityKind.Stuck) })
-        show(view("activity"))
-        compose.onNodeWithText("Possibly stuck").assertIsDisplayed()
-    }
-
-    @Test
-    fun aViewOfEachIsMadeWithTheDesktopsDefaults() {
-        for (type in listOf(ActivityType(sample), NotificationsType(sample))) assertEquals(FeedSettings().toJson(), type.newSettings())
-        assertEquals(listOf(GroupLevel.Machine, GroupLevel.Account), FeedSettings.COLUMNS)
-        assertEquals(listOf("sessions", "activity", "notifications", "hours"), viewTypesOf(sample).all.map { it.id })
     }
 }

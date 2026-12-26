@@ -155,6 +155,7 @@ class SessionMenuTest {
         obey()
         show()
         press("Speed up the tests")
+        inMenu("Set aside").assertDoesNotExist() // It does not need me.
         inMenu("Attention…").assertDoesNotExist() // Its levels are not loaded yet.
         inMenu("Hide").performClick()
         text("Hidden: Speed up the tests").assertIsDisplayed()
@@ -183,28 +184,11 @@ class SessionMenuTest {
     }
 
     @Test
-    fun onlyWhatNeedsMeCanBeSetAside() {
-        show()
-        press("Speed up the tests")
-        inMenu("Hide").assertIsDisplayed()
-        inMenu("Set aside").assertDoesNotExist()
-    }
-
-    @Test
     fun theDetailsSayThatItIsSetAside() {
         val session = board.state.value.data.sessions.first()
         show(details = session.copy(status = SessionStatus(StatusKind.SetAside)))
         text("Set aside for later").assertIsDisplayed()
         text("Should the search also look in old orders?").assertIsDisplayed()
-    }
-
-    @Test
-    fun theMenuLeadsToTheCategory() {
-        show()
-        press("Add a search field")
-        inMenu("Hide").assertIsDisplayed()
-        inMenu("Category…").performClick()
-        text("For this session alone").assertIsDisplayed()
     }
 
     @Test
@@ -253,6 +237,7 @@ class SessionMenuTest {
         show()
         press("Speed up the tests")
         inMenu("Category…").performClick()
+        text("For this session alone").assertIsDisplayed()
         inMenu("The project's default").assertIsSelected()
         text("example/shop: Client work").assertIsDisplayed()
         inMenu("Uncategorized").assertIsDisplayed()
