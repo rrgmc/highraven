@@ -11,8 +11,6 @@ using namespace highraven::testing;
 using namespace Qt::StringLiterals;
 using namespace std::chrono_literals;
 
-using Kind = SessionMark::Kind;
-
 namespace
 {
 
