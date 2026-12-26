@@ -11,6 +11,8 @@ import android.graphics.PorterDuff
 import android.graphics.PorterDuffXfermode
 import android.graphics.RectF
 import android.graphics.Typeface
+import androidx.core.graphics.createBitmap
+import androidx.core.graphics.toColorInt
 import androidx.core.graphics.withClip
 import androidx.core.graphics.withTranslation
 import com.rangelreale.highraven.meaning.LibraryIcon
@@ -29,7 +31,7 @@ class NoticePicture(private val assets: AssetManager) {
     private class Sign(val color: Int, val letter: String = "", val icon: String = "", val isGuess: Boolean = false)
 
     fun draw(notice: Notice, looks: PillLooks): Bitmap {
-        val bitmap = Bitmap.createBitmap(SIDE, SIDE, Bitmap.Config.ARGB_8888)
+        val bitmap = createBitmap(SIDE, SIDE)
         val canvas = Canvas(bitmap)
         val sign = signOf(notice.kind)
         if (notice.project.isEmpty()) {
@@ -55,7 +57,7 @@ class NoticePicture(private val assets: AssetManager) {
         }
         val icon = if (chosen.isEmpty()) null else PillIcons.now(assets).find(chosen)
         // A logo has its own color for the tile, as its app's icon mostly has.
-        val color = Color.parseColor(icon?.color?.takeIf { it.length == 6 }?.let { "#$it" } ?: ProjectSign.colorOf(project))
+        val color = (icon?.color?.takeIf { it.length == 6 }?.let { "#$it" } ?: ProjectSign.colorOf(project)).toColorInt()
         val ink = if (isPale(color)) Color.BLACK else Color.WHITE
         tile(PROJECT, color)
         // Up and to the left, away from the badge.
