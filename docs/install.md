@@ -13,7 +13,7 @@ Windows 10 (version 1809) or newer, 64 bits.
 
 It installs for your user alone, in `%LOCALAPPDATA%\Programs\HighRaven`, and needs no administrator. Start it from Explorer or from a terminal of your own, not from a session of the Claude Desktop app, whose programs [see folders and a registry of their own](platforms.md).
 
-High Raven tells you when a newer version is out, and **Help > Check for Updates…** looks at once. To upgrade, start the setup of the new version. It stops what runs, keeps your choices, and starts it again. Sessions go on, and their events wait until then. The window opens again when you press **Finish** with **Start High Raven** ticked. Up to version 0.3 the icon showed the notifications; now High Raven does, so turn on **Start High Raven when I sign in** in its settings after that upgrade. Up to version 0.5 a part of the collector was called Reporter: see [From Reporter](#from-reporter).
+High Raven tells you when a newer version is out, and **Help > Check for Updates…** looks at once. To upgrade, start the setup of the new version. It stops what runs, keeps your choices, and starts it again. Sessions go on, and their events wait until then. The window opens again when you press **Finish** with **Start High Raven** ticked.
 
 The collector can also run as a [Windows service](#the-collector-as-a-windows-service), with nobody signed in.
 
@@ -43,7 +43,7 @@ macOS 13 or newer, Apple silicon or Intel.
 3. Leave **Start High Raven when I sign in** ticked: notifications show only while it runs. It starts without its window, in the menu bar.
 4. High Raven starts. Allow its notifications, and the connections to the local network.
 
-To upgrade, open the new one. It stops what runs, keeps your choices, and starts it again. What starts at sign-in is changed in the settings of each app. After an upgrade from version 0.3 or older, turn it on for High Raven, which now shows the notifications. Up to version 0.5 a part of the collector was called Reporter: see [From Reporter](#from-reporter).
+To upgrade, open the new one. It stops what runs, keeps your choices, and starts it again. What starts at sign-in is changed in the settings of each app.
 
 To remove it, open **Uninstall High Raven** in the folder `/Library/Application Support/High Raven`. In the Finder, **Go > Go to Folder…** takes you there. It takes the hooks out of the settings of Claude Code, Codex and Antigravity, and the apps out of the sign-in entries first. Without that, every session shows an error for the missing program, so do not just drag the apps to the Trash.
 
@@ -287,22 +287,6 @@ A tap on a notice opens its session in High Raven, which has to show the collect
 **To check the file,** compare it with its line in `SHA256SUMS.txt`, [as on Android](#upgrade-and-removal).
 
 **To remove it,** remove the collector in the app under **Collectors** first, so that the collector forgets the device too, and then delete the app. A device that is lost is taken off under **Paired Machines…** on the collector's computer.
-
-## From Reporter
-
-Up to version 0.5, the part that watches the agents was called Reporter, and had programs, a folder and an icon of its own name. Now it is all the collector. The upgrade does this by itself:
-
-- the folder `.highraven/reporter` becomes `.highraven/watcher`, so every computer stays paired and nothing that waits is lost;
-- the entry at sign-in, the hooks and the two commands for sessions name the new program;
-- where version 0.4 or older had the collector as an app of its own, which ran or started at sign-in, this computer becomes the primary.
-
-What is left to you:
-
-- **Scripts, and rules of an agent that allow a command:** `highraven-reporter` is now `highraven-collector`, with the same commands. Only `highraven-reporter pair` has another name, `highraven-collector connect`, as `highraven-collector pair` lets another computer in.
-- **macOS** may ask again for the local network, and lists the app under its new name.
-- **Windows** may ask again whether other computers may reach it.
-- **On Linux**, unpack `highraven-collector` in place of `highraven-reporter`. It takes over from the old folder beside it, and says when that can be deleted. Codex asks to trust its hooks once more, as their path has changed.
-- **All computers need not be upgraded at once.** An older one goes on sending to a newer one, and the other way round.
 
 ## The hooks
 

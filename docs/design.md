@@ -322,7 +322,7 @@ A computer with the UI and the [collector's app](watcher.md#the-tray) shows one 
 - **The UI adds nothing while no tray option is on.** Then it needs no icon, and the collector's menu is as it is without the UI.
 - **How they talk:** the UI asks the collector's app over its [local socket](watcher.md#commands), and the connection stays open (`src/platform/channel/SharedIcon.h`). The end of the connection tells each side that the other is gone. The collector asks for the entries again each time the menu opens, and waits 200 ms at most.
 - **Each data folder has its own.** A test copy (`--data`) uses the icon of its own collector, or else one of its own. It never uses the installed collector's, so one icon never has the menus of two UIs.
-- A headless watcher, or a collector's app of before, refuses, and the UI shows its own icon.
+- A headless watcher refuses, and the UI shows its own icon.
 
 ### The next session that needs you
 
@@ -342,7 +342,6 @@ For a question that I have read and will answer later. **Set Aside** is in the m
 - **It leaves what counts or lists only what needs me:** the tray, the Dock icon, the key above, the counts of the groups, and a panel whose filter asks only for "Needs input" or "Error", or only for "Needs you".
 - **When it asks something new, it counts again.** So it does when a new question came just before the click: then nothing is set aside, and the list shows the new question.
 - **With several sessions selected,** the menu has both commands, each for those that it fits.
-- With an older collector there is no such command.
 
 Set Aside puts off one question. A **level** is about the session, and lasts: **On Hold** for one that waits for something outside, and **Muted** for one that I want nothing of now. [The collector](collector.md#attention) decides what each does, and ends both at my next prompt.
 
@@ -353,7 +352,6 @@ Set Aside puts off one question. A **level** is about the session, and lasts: **
 - **In the menu of a session and in its details:** **Attention** has the levels, with a tick at the current one, and **Note…** under them, one line of at most 200 characters on why. The default level has no note. Each switch is a command of its own with a tick. A click counts at once.
 - **With several sessions selected** a click counts for all of them. What only some of them have shows no tick. Those that have the level already keep their note and their time. The window for the note is empty when their notes differ, and changes nothing until something is written.
 - **All of it is [the collector's list](protocol.md#attention):** the names, the explanations, the icons and the order. The app names no level and no switch itself, so one that a newer collector adds can be chosen, shows and counts with no new app. A plain flag stands for an icon that this version does not have.
-- **An older collector** has no such list. Then the menu, the details, the filter and the groups offer none of it.
 - **What is out of my way:** a session that is dimmed and does not count, as a muted one, goes [after the others](#a-sessions-line), and into a group of its own where the groups are by status. The app reads that from the session's `dimmed` and `counts`, not from the level.
 - **It leaves what counts or lists only what needs me** while its level leaves out what it waits for, in the same places as a session that is set aside.
 
@@ -590,7 +588,6 @@ The layouts are in `ui/layouts.json`, one file for the program. Choices are save
 ```jsonc
 {
   "version": 1, "default": "…", // the ID of a layout; built in are "full", "compact", "calm" and "pull_requests"
-  "converted": true, // the lists of an older version have their layouts
   "layouts": [ // with the built-in ones only when they were changed
     { "id": "…", "name": "Mine", "choices": {
         "state": "symbol", "status": "label", // or "hidden"
@@ -611,13 +608,10 @@ The layouts are in `ui/layouts.json`, one file for the program. Choices are save
 }
 ```
 
-- **An older `times`** stood for the working time and the last activity together. It is read as both, and goes when the layout is changed.
 - **A built-in layout that was not changed** is not in the file, so a new version can improve it. One that was changed stays as it is.
-- **Names are unique.** A layout of mine that is named like a built-in one, as "Calm" from before there was one, becomes "Calm 2" when it is read or imported. Its ID stays, so the lists keep it. An imported layout that has the name and the choices of a built-in one is that one.
+- **Names are unique.** A layout of mine that is named like a built-in one, as a "Calm" that a file brings, becomes "Calm 2" when it is read or imported. Its ID stays, so the lists keep it. An imported layout that has the name and the choices of a built-in one is that one.
 - **An exported dashboard** has the layouts that its lists use, under `layouts`. A list that follows the default names it there, so that it looks the same on the other computer. An import adds the layouts that are missing, and uses the one that is there when it has the same choices, and the same ID or name. When only the ID is the same, both stay.
 - **A built-in layout in an export** has `"built_in": true`, and `"changed": true` when it was changed. Where neither computer changed it, the import uses the one that is there, whatever the versions choose. Otherwise a difference brings it as a copy, such as "Full 2".
-- **Before there were layouts,** each list had switches of its own, and File > Settings had three choices for all. The first start of a version with layouts gives each list a layout that looks the same, so without stripes where it had none: Full, or one named after the first panel that has it, or after the dashboard when the panel has no title. Equal choices share a layout. Those of File > Settings become the default. A dashboard exported by such a version is converted when it is imported. What it does not say then comes from the default layout here.
-- **The old keys stay** in the settings of the panels and in `ui/config.json`, for an older version.
 
 ### A line of Activity, Notifications and Hours
 
