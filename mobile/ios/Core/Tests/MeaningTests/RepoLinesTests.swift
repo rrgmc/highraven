@@ -2,6 +2,7 @@ import Meaning
 import TestSupport
 import Testing
 
+/// Beside the shared cases of the branches and of the layouts.
 @Suite struct RepoLinesTests {
     private func session(_ text: String) -> Session { Session(json: json(text)) }
 
@@ -45,55 +46,6 @@ import Testing
         #expect(shown(several.activeRepoLines(now: noon)) == ["shop search [3, 9]", "docs 0123456 [7]", "api [1]"])
     }
 
-    @Test func aRowHasTheFirstPullRequestAndCountsTheOthers() throws {
-        let brief = try #require(several.repoBrief(now: noon))
-        #expect(brief.line.name == "shop" && brief.pull?.number == 3 && brief.others == 3)
-        #expect(session(#"{"id": "a"}"#).repoBrief(now: noon) == nil)
-    }
-
-    @Test func aRowCanHaveOnlyTheRepositoryOrOnlyThePullRequest() throws {
-        #expect(several.repoBrief(repositories: true, pulls: true, now: noon) == several.repoBrief(now: noon))
-        #expect(several.repoBrief(repositories: false, pulls: false, now: noon) == nil)
-        #expect(several.repoBrief(repositories: false, pulls: true, now: noon)?.pull?.number == 3)
-        let place = try #require(several.repoBrief(repositories: true, pulls: false, now: noon))
-        #expect(place.line.name == "shop" && place.pull == nil && place.others == 0)
-
-        // A branch without a pull request: its checks only while they run or when they failed.
-        func branch(_ checks: String) -> String? {
-            session(
-                """
-                {"id": "a", "repos": [{"dir": ".", "repo": "github.com/example/shop", "branch": "main"}],
-                 "forge": [{"dir": ".", "repo": "github.com/example/shop", "commit": {"sha": "a", "checks": \(checks)}}]}
-                """
-            ).repoBrief(repositories: false, pulls: true, now: noon)?.line.name
-        }
-        #expect(branch(#"{"total": 2, "passed": 1, "running": 1}"#) == "shop")
-        #expect(branch(#"{"total": 2, "passed": 1, "failed": 1}"#) == "shop")
-        #expect(branch(#"{"total": 2, "passed": 2}"#) == nil)
-    }
-
-    @Test func aRepositoryWithoutAPullRequestGivesWayToOneThatHasIt() {
-        let brief = session(
-            """
-            {"id": "a", "repos": [{"dir": "docs", "repo": "github.com/example/docs", "branch": "main"}],
-             "pulls": [{"url": "https://github.com/example/shop/pull/3", "repo": "github.com/example/shop", "number": 3}]}
-            """
-        ).repoBrief(now: noon)
-        #expect(brief?.line.name == "shop" && brief?.others == 0)
-    }
-
-    @Test func theMainCheckoutIsLeftOutWhileAWorktreeOfItIsWorkedIn() {
-        let session = session(
-            """
-            {"id": "a", "last_prompt_at": "2026-12-01T12:00:00Z", "repos": [
-              {"dir": ".", "repo": "github.com/example/shop", "branch": "main", "touched_at": "2026-12-01T12:05:00Z"},
-              {"dir": "wt", "repo": "github.com/example/shop", "branch": "fix", "worktree": true,
-               "touched_at": "2026-12-01T12:04:00Z"}]}
-            """)
-        #expect(shown(session.activeRepoLines(now: noon)) == ["shop fix []"])
-        #expect(session.repoLines.count == 2)
-    }
-
     /// A session that goes on for weeks would fill its row with them.
     @Test func aRowLeavesOutOldPullRequestsThatAreNotOpen() {
         func link(_ number: Int, _ linkedAt: String) -> String {
@@ -126,16 +78,6 @@ import Testing
         let left = self.session(#"{"id": "a", "pulls": [\#(link(4, at))]}"#)
         #expect(left.activeRepoLines(now: noon.adding(seconds: 71 * 3600)).count == 1)
         #expect(left.activeRepoLines(now: noon.adding(seconds: 72 * 3600)).isEmpty)
-    }
-
-    /// The collector says when it was merged, which this app does not show.
-    @Test func theTimeOfTheMergeChangesNothing() {
-        func pulls(_ more: String) -> [PullStatus] {
-            session(#"{"id": "a", "forge": [{"dir": ".", "pulls": [{"number": 4, "state": "merged"\#(more)}]}]}"#)
-                .forge.flatMap(\.pulls)
-        }
-        #expect(pulls("").map(\.state) == ["merged"])
-        #expect(pulls(#", "merged_at": "2026-12-01T12:00:00.000Z""#) == pulls(""))
     }
 
     @Test func aFolderWithoutARepositoryHasTheNameOfTheProject() {

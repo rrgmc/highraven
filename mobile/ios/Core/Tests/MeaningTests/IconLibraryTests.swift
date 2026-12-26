@@ -5,7 +5,8 @@ import Testing
 
 /// The icon set as the app will have it.
 @Suite struct IconLibraryTests {
-    private static let library = Result {
+    /// Read once, as it is large.
+    static let library = Result {
         IconLibrary(tsv: try Data(contentsOf: Repository.folder.appending(path: "resources/icons/icons.tsv")))
     }
 

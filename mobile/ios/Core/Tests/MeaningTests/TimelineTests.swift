@@ -22,38 +22,15 @@ import Testing
 
     private func cursors(_ timeline: Timeline) -> [Int] { timeline.entries.compactMap { Int($0.cursor) } }
 
-    @Test func olderPagesFollowTheNewestOne() {
-        let both = Timeline().withNewest(page((7...9).reversed(), more: "7")).withOlder(page((4...6).reversed()))
-        #expect(cursors(both) == (4...9).reversed())
-        #expect(both.more == "")
-    }
-
-    @Test func whatWasLoadedStaysWhenTheNewestPageIsAskedForAgain() {
+    /// How two pages are put together is tested with the feed.
+    @Test func whatWasLoadedStaysWhileItMeetsTheNewestPage() {
         let loaded = Timeline().withNewest(page((7...9).reversed(), more: "7"))
-            .withOlder(page((4...6).reversed(), more: "4"))
+            .withOlder(page((4...7).reversed(), more: "4"))
+        #expect(cursors(loaded) == (4...9).reversed() && loaded.more == "4")
         let again = loaded.withNewest(page((8...11).reversed(), more: "8"))
-        #expect(cursors(again) == (4...11).reversed())
-        #expect(again.more == "4")
-    }
-
-    /// A late event writes the entries of its session anew.
-    @Test func whatTheNewestPageNoLongerHasIsGone() {
-        let loaded = Timeline().withNewest(page((7...9).reversed(), more: "7")).withOlder(page((4...6).reversed()))
-        #expect(cursors(loaded.withNewest(page([10, 9, 7, 6], more: "6"))) == [10, 9, 7, 6, 5, 4])
-        #expect(cursors(Timeline().withNewest(page([9, 8, 7])).withNewest(page([9, 7]))) == [9, 7])
-    }
-
-    /// With a hole between them, what is below it would have no way to be filled.
-    @Test func olderPagesGoWhenTheyNoLongerMeetTheNewestOne() {
-        let loaded = Timeline().withNewest(page((7...9).reversed(), more: "7"))
-        let again = loaded.withNewest(page((20...30).reversed(), more: "20"))
-        #expect(cursors(again) == (20...30).reversed())
-        #expect(again.more == "20")
-    }
-
-    @Test func anEntryIsThereOnce() {
-        let loaded = Timeline().withNewest(page((7...9).reversed(), more: "7")).withOlder(page((5...8).reversed()))
-        #expect(cursors(loaded) == (5...9).reversed())
+        #expect(cursors(again) == (4...11).reversed() && again.more == "4")
+        let apart = loaded.withNewest(page((20...30).reversed(), more: "20"))
+        #expect(cursors(apart) == (20...30).reversed() && apart.more == "20")
     }
 
     @Test func saysThatTheLogBeganLaterOnlyAtItsEnd() {

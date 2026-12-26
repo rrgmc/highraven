@@ -97,19 +97,4 @@ import Testing
         #expect(SessionAttention.fitting(String(repeating: "x", count: 197) + family).count == 197)
         #expect(SessionAttention.fitting(String(repeating: "x", count: 195) + family).hasSuffix(family))
     }
-
-    /// Those of the desktop.
-    @Test func aViewKeepsItsFilterAndItsGroups() {
-        let stored = json(
-            """
-            {"filter": {"attention": {"include": ["", "later_on"]}, "switches": {"exclude": ["starred"]}},
-             "group": ["attention", "project"]}
-            """)
-        let settings = SessionListSettings(json: stored)
-        #expect(settings.filter.attention.include == ["", "later_on"])
-        #expect(settings.filter.switches.exclude == ["starred"])
-        #expect(settings.group == [.attention, .project])
-        let again = SessionListSettings(json: settings.json)
-        #expect(again.filter == settings.filter && again.group == settings.group)
-    }
 }
