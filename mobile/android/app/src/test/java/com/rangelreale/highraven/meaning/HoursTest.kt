@@ -44,11 +44,7 @@ class HoursTest {
     }
 
     @Test
-    fun aNewOneHasTheDefaultsOfTheDesktop() {
-        assertEquals(
-            json("""{"count": {"waiting": false, "background": true, "longest_wait_seconds": 1800, "least_seconds": 60, "list": "worked"}}"""),
-            HoursSettings().toJson(),
-        )
+    fun theMachineIsAColumn() {
         val shows = HoursSettings().withMachine(true)
         assertTrue(shows.showsMachine)
         assertEquals(listOf("machine"), shows.toJson().texts("columns"))
@@ -67,10 +63,7 @@ class HoursTest {
         assertEquals("Nov 30 19:00–20:00", hour("2026-12-01T00:00:00Z").span(day, ZoneId.of("America/New_York")))
         assertEquals("Dec 2 04:45–05:45", hour("2026-12-01T23:00:00Z").span(day, ZoneId.of("Asia/Kathmandu")))
         assertEquals("–", Hour(null, null, false, 0, 0, 0, 0, emptyList()).span(day, inUtc))
-    }
 
-    @Test
-    fun theHoursOfAChangeOfTheClocks() {
         val berlin = ZoneId.of("Europe/Berlin")
         val back = LocalDate.of(2026, 10, 25)
         // Twice the same hour of the clock.

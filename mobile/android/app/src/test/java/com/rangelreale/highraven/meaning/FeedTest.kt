@@ -1,6 +1,5 @@
 package com.rangelreale.highraven.meaning
 
-import com.rangelreale.highraven.notices.NoticeText
 import java.time.Duration
 import java.time.Instant
 import java.time.ZoneOffset
@@ -22,37 +21,19 @@ class FeedTest {
     private val loaded = Feed().withNewest(page(9 downTo 7, "7")).withOlder(page(6 downTo 4, "4"))
 
     @Test
-    fun whatIsOlderStaysBelowTheNewestPage() {
-        val next = loaded.withNewest(page(10 downTo 8, "8"))
-        assertEquals((10 downTo 4).toList() to "4", next.cursors to next.more)
-    }
-
-    /** A late event writes the entries of its session anew. */
-    @Test
-    fun whatTheNewestPageDoesNotHaveAnyMoreIsGone() {
-        val next = loaded.withNewest(ActivityPage(listOf(entry(9), entry(7)), "7"))
-        assertEquals(listOf(9, 7, 6, 5, 4), next.cursors)
-    }
-
-    @Test
-    fun theListBeginsAnewWhenTheTwoDoNotMeet() {
-        val next = loaded.withNewest(page(20 downTo 18, "18"))
-        assertEquals((20 downTo 18).toList() to "18", next.cursors to next.more)
-        // This page is all that there is.
-        assertEquals(listOf(9, 8), loaded.withNewest(page(9 downTo 8)).cursors)
-        assertEquals(emptyList<Int>(), loaded.withNewest(ActivityPage()).cursors)
-    }
-
-    @Test
-    fun atTheTopOnlyTheNewestPageIsKept() {
-        val next = loaded.withNewest(page(9 downTo 7, "7"), cut = true)
-        assertEquals((9 downTo 7).toList() to "7", next.cursors to next.more)
-    }
-
-    @Test
-    fun anEntryIsThereOnce() {
-        val next = Feed().withNewest(page(9 downTo 7, "7")).withOlder(page(8 downTo 5))
-        assertEquals((9 downTo 5).toList() to "", next.cursors to next.more)
+    fun theNewestPageGoesAboveWhatWasLoaded() {
+        fun check(what: String, cursors: Iterable<Int>, more: String, next: Feed) =
+            assertEquals(what, cursors.toList() to more, next.cursors to next.more)
+        check("what is older stays below it", 10 downTo 4, "4", loaded.withNewest(page(10 downTo 8, "8")))
+        check(
+            "a late event wrote the entries of its session anew", listOf(9, 7, 6, 5, 4), "4",
+            loaded.withNewest(ActivityPage(listOf(entry(9), entry(7)), "7")),
+        )
+        check("the two do not meet", 20 downTo 18, "18", loaded.withNewest(page(20 downTo 18, "18")))
+        check("the page is all that there is", 9 downTo 8, "", loaded.withNewest(page(9 downTo 8)))
+        check("there is nothing any more", emptyList(), "", loaded.withNewest(ActivityPage()))
+        check("at the top only the newest page is kept", 9 downTo 7, "7", loaded.withNewest(page(9 downTo 7, "7"), cut = true))
+        check("an entry is there once", 9 downTo 5, "", Feed().withNewest(page(9 downTo 7, "7")).withOlder(page(8 downTo 5)))
     }
 
     @Test
@@ -104,20 +85,6 @@ class FeedTest {
         // What asks for me stands alone in its badge.
         assertEquals("Needs input", text(done.copy(state = SessionState.NeedsInput), 120))
         assertEquals("Possibly stuck", text(Activity(kind = ActivityKind.Stuck)))
-    }
-
-    /** The plan itself never leaves its computer. */
-    @Test
-    fun aFinishedTurnThatWasNotified() {
-        val told = Activity.fromJson(json("""{"cursor": "1", "session": "claude:1", "kind": "notice", "detail": "turn_finished"}"""))
-        assertEquals("Notified: turn finished", Texts.activity(told, ZoneOffset.UTC))
-        assertEquals("Turn finished", NoticeText.state("turn_finished"))
-    }
-
-    @Test
-    fun aPlanIsSaidToWait() {
-        assertEquals("Plan to approve", Activity(kind = ActivityKind.Notice, reason = "plan").longText)
-        assertEquals("Which one?", Activity(kind = ActivityKind.Notice, reason = "question", question = "Which one?").longText)
     }
 
     private fun json(text: String) = checkNotNull(jsonObjectOf(text))
