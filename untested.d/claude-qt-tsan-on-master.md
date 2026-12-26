@@ -1,0 +1,1 @@
+- sanitizers: `sanitizers.yml` has a new trigger, concurrency group and condition, and none of them ran on GitHub. With the label `ci:sanitizers`, a promotion shows whether `linux-asan` and `linux-tsan` still start there. Only a push to `master` that changes one of the four files in its `paths` shows whether `qt-tsan` then runs alone and keeps its Qt.
