@@ -290,7 +290,7 @@ void SettingsCopyTest::knowsWhoseForgesTheyAre()
     SettingsCopy copy(server.paths, kPrimary, *server.board, server.settings, server.forges);
     QString error;
     QJsonObject set = primarySet();
-    QVERIFY2(copy.take(set, kNoon, error), qPrintable(error)); // one that is older
+    QVERIFY2(copy.take(set, kNoon, error), qPrintable(error)); // it names none
     QVERIFY(server.forges.byOthers().isEmpty());
     set.insert("forges_of_others"_L1, QJsonArray{0});
     QVERIFY2(copy.take(set, kNoon, error), qPrintable(error));

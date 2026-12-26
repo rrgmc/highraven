@@ -152,16 +152,11 @@ void forEachChoice(Look &look, Visit visit)
     visit("stripes"_L1, look.stripes);
 }
 
-// The first files had one choice for the working time and the last activity.
-constexpr QLatin1StringView kBothTimes{"times"};
-
 } // namespace
 
 SessionLook SessionLook::fromJson(const QJsonObject &json)
 {
     SessionLook look;
-    if (const QJsonValue both = json.value(kBothTimes); both.isBool())
-        look.workingTime = look.lastActivity = both.toBool();
     forEachChoice(look,
                   [&json](QLatin1StringView key, auto &choice) { read(json.value(key), choice); });
     return look;
@@ -170,7 +165,6 @@ SessionLook SessionLook::fromJson(const QJsonObject &json)
 QJsonObject SessionLook::toJson(const QJsonObject &stored) const
 {
     QJsonObject json = stored;
-    json.remove(kBothTimes);
     // What reads as the same choice stays: it can be a value of a newer version.
     const SessionLook before = fromJson(stored);
     QJsonObject same;
@@ -183,38 +177,6 @@ QJsonObject SessionLook::toJson(const QJsonObject &stored) const
             json.insert(key, value);
     });
     return json;
-}
-
-SessionLook lookOfSwitches(const QJsonObject &listSettings, const SessionLook &inSettings)
-{
-    const auto isOn = [&listSettings](QLatin1StringView key, bool usual) {
-        return listSettings.value(key).toBool(usual);
-    };
-    using Mark = SessionLook::Mark;
-    using Title = SessionLook::Title;
-    SessionLook look;
-    look.state =
-        isOn("state_as_circle"_L1, inSettings.state == Mark::Symbol) ? Mark::Symbol : Mark::Label;
-    look.status =
-        isOn("status_as_square"_L1, inSettings.status == Mark::Symbol) ? Mark::Symbol : Mark::Label;
-    look.title =
-        isOn("title_below"_L1, inSettings.title == Title::Below) ? Title::Below : Title::Beside;
-    if (!isOn("tasks"_L1, true))
-        look.progress = SessionLook::Progress::Hidden;
-    look.summary = isOn("summaries"_L1, look.summary);
-    const bool hasRepositories = isOn("repositories"_L1, true);
-    if (!hasRepositories)
-        look.repositories = SessionLook::Repositories::Hidden;
-    // Before this switch, a list without the repositories had none of these either.
-    if (!isOn("pulls"_L1, hasRepositories))
-        look.pulls = SessionLook::Pulls::Hidden;
-    if (!isOn("context"_L1, true))
-        look.context = SessionLook::Context::Hidden;
-    if (const QJsonValue both = listSettings.value("times"_L1); both.isBool())
-        look.workingTime = look.lastActivity = both.toBool();
-    look.highlightsLatest = isOn("highlight_latest"_L1, look.highlightsLatest);
-    look.stripes = isOn("stripes"_L1, false); // a new layout has them
-    return look;
 }
 
 } // namespace highraven

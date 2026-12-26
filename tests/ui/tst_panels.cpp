@@ -111,10 +111,10 @@ private slots:
              summed.turnEnd(hour + 30s), summed.summary(hour + 2min, u"Renamed a file"_s)});
         QVERIFY(live.connect());
 
-        // As before M19, and with waiting counted and the background left out.
-        HoursCount before;
-        before.list = HoursCount::List::SummaryOrWorked;
-        before.least = 0s;
+        // Every session with a summary, and with waiting counted and the background left out.
+        HoursCount all;
+        all.list = HoursCount::List::SummaryOrWorked;
+        all.least = 0s;
         HoursCount waits;
         waits.waiting = true;
         waits.background = false;
@@ -128,7 +128,7 @@ private slots:
             return qobject_cast<HoursModel *>(
                 panel.findChild<RowListView *>(u"hoursList"_s)->model());
         };
-        const auto first = make(before);
+        const auto first = make(all);
         const auto second = make(waits);
         HoursModel *today = modelOf(*first);
         HoursModel *counted = modelOf(*second);

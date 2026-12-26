@@ -18,12 +18,10 @@ namespace
 
 // How a file of ours is known.
 const QString kMark = QStringLiteral("Written by highraven-collector skill");
-// And one that a version before 0.6.0 wrote.
-const QString kOldMark = QStringLiteral("Written by highraven-reporter skill");
 
 bool isOurs(const QString &text)
 {
-    return text.contains(kMark) || text.contains(kOldMark);
+    return text.contains(kMark);
 }
 
 const QString kSummaryText = QStringLiteral(R"(---

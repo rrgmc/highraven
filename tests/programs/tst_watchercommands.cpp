@@ -530,10 +530,9 @@ void WatcherCommandsTest::summaryWithoutWatcher()
     QCOMPARE(run({u"stop"_s}).code, 0);
     QVERIFY(run({u"summary"_s, u"--text"_s, u"x"_s}).error.contains("no session"_L1));
     QCOMPARE(spooled().size(), 0);
-    // With a label, as the skill of an older version has it.
-    const Said said = run({u"summary"_s, u"--account"_s, u"work"_s, u"--text"_s,
-                           u"The cart works;\n tests are in /home/someone/shop"_s},
-                          u"s1"_s);
+    const Said said =
+        run({u"summary"_s, u"--text"_s, u"The cart works;\n tests are in /home/someone/shop"_s},
+            u"s1"_s);
     QVERIFY2(said.code == 0, qPrintable(said.error));
     QCOMPARE(said.output, u"summary kept until the collector runs"_s);
     const QList<Spool::File> files = spooled();

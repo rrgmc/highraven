@@ -228,14 +228,12 @@ void ViewCasesTest::levelsOfAttention_data()
 
 void ViewCasesTest::foldsTheFeed_data()
 {
-    addSharedCases(u"feed.json"_s, {u"entries"_s, u"shows"_s, u"utc_offset"_s});
+    addSharedCases(u"feed.json"_s, {u"entries"_s, u"utc_offset"_s});
 }
 
 void ViewCasesTest::foldsTheFeed()
 {
     const QJsonObject input = caseInput();
-    const QString shows = input.value("shows"_L1).toString();
-    QVERIFY(shows == "activity"_L1 || shows == "notifications"_L1);
     QList<Activity> entries;
     const QJsonArray given = input.value("entries"_L1).toArray();
     for (const auto &value : given)
@@ -243,8 +241,7 @@ void ViewCasesTest::foldsTheFeed()
     const TimeZoneOf here(input.value("utc_offset"_L1).toString());
     QJsonArray lines;
     const std::vector<ActivityRow> rows =
-        feedRows(entries, shows == "activity"_L1 ? ActivityModel::Shows::Everything
-                                                 : ActivityModel::Shows::Notices);
+        feedRows(entries);
     for (const ActivityRow &row : rows) {
         if (row.isDay()) {
             lines.append(QJsonObject{{"day"_L1, row.day.toString(Qt::ISODate)}});

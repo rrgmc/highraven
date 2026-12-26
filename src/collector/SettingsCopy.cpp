@@ -136,7 +136,6 @@ std::optional<CopiedSettings> CopiedSettings::fromJson(const QJsonObject &json, 
     if (!config)
         return std::nullopt;
     copy.forges = forges.toArray();
-    // A primary that is older says nothing of it.
     const QJsonArray places = json.value("forges_of_others"_L1).toArray();
     for (const QJsonValue &place : places) {
         const qint64 index = place.toInteger(-1);

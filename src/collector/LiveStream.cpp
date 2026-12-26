@@ -64,7 +64,7 @@ LiveStream::LiveStream(Board &board, const Timing &timing, QObject *parent)
         for (const auto &client : m_clients)
             client->waiting = client->waiting || client->hearsWaiting();
     });
-    // No event names a session that is gone, so that older clients forget it too.
+    // No event names a session that is gone, so the clients ask for all of them again.
     connect(&board, &Board::sessionsDeleted, this, [this] {
         note([](Client &client) {
             client.sessions.clear();

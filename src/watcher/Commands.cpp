@@ -8,7 +8,6 @@
 #include "platform/core/ChildProcess.h"
 #include "platform/core/Console.h"
 #include "platform/core/InstanceLock.h"
-#include "platform/core/OldNames.h"
 #include "platform/core/Programs.h"
 #include "platform/core/StartOptions.h"
 #include "platform/terminal/Terminal.h"
@@ -547,8 +546,6 @@ void addSessionOptions(Command &command)
 {
     command.option(u"session"_s, u"id"_s);
     command.option(u"agent"_s, agentNames(u"|"_s));
-    // In the skills that an older version wrote. The collector names the accounts now.
-    command.option(u"account"_s, u"unused"_s);
 }
 
 // The one whose shell this runs in, when nothing is given.
@@ -729,10 +726,6 @@ int runWatcherCommand(const QString &program, const AppPaths &paths, const QStri
 {
     if (arguments.value(0) == "autostart"_L1) {
         const auto autostart = systemAutostart(paths, App::Watcher);
-        if (const auto old = oldSignIn(paths); old && autostart) {
-            if (QString error; !moveSignIn(*old, *autostart, &error))
-                printErrorLine(program + u": "_s + error);
-        }
         // The headless package of Linux has no version with an icon.
         if (autostart && arguments.value(1) == "on"_L1 && !QFileInfo(trayProgram()).isFile()) {
             printErrorLine(program +

@@ -94,14 +94,12 @@ private:
     QTimer m_every;
     QPointer<PinnedReply> m_reply;
     bool m_isRunning = false;
-    bool m_again = false;     // something asked for a round while one ran
-    bool m_isFetched = false; // the primary's marks, after all that this round sent
-    std::optional<SessionMark::Kinds> m_kinds; // that the primary takes, once it said so
-    QList<SessionMark> m_toSend;               // of this round, after the batch that is on its way
-    QList<SessionMark> m_sending;              // that batch
-    qsizetype m_sent = 0;                      // in this round
-    qsizetype m_unknown = 0;                   // sessions that the primary does not know yet
-    qsizetype m_taken = 0;                     // of the primary's, in this round
+    bool m_again = false;         // something asked for a round while one ran
+    QList<SessionMark> m_toSend;  // of this round, after the batch that is on its way
+    QList<SessionMark> m_sending; // that batch
+    qsizetype m_sent = 0;         // in this round
+    qsizetype m_unknown = 0;      // sessions that the primary does not know yet
+    qsizetype m_taken = 0;        // of the primary's, in this round
     QString m_error;                           // of the last round
     Time m_syncedAt = kNoTime;
 };

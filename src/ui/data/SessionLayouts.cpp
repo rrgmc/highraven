@@ -261,16 +261,6 @@ void SessionLayoutSet::setDefault(const QString &id)
         m_default = id;
 }
 
-QString SessionLayoutSet::withLook(const SessionLook &look, const QString &name)
-{
-    const QJsonObject choices = look.toJson();
-    for (const SessionLayout &layout : m_layouts) {
-        if (layout.choices() == choices)
-            return layout.id;
-    }
-    return add(name, look);
-}
-
 QString SessionLayoutSet::take(const QJsonObject &exported)
 {
     SessionLayout given = SessionLayout::fromJson(exported);
@@ -347,7 +337,6 @@ QString SessionLayouts::load(const QString &file)
     m_file = file;
     m_unusable.clear();
     m_set = {};
-    m_isConverted = false;
     QFile input(file);
     QJsonParseError error;
     if (!input.exists()) {
@@ -361,7 +350,6 @@ QString SessionLayouts::load(const QString &file)
         m_unusable = tr("A newer version of High Raven made it.");
     } else {
         m_set = SessionLayoutSet::fromJson(document.object());
-        m_isConverted = document.object().value("converted"_L1).toBool();
     }
     emit changed();
     return m_unusable;
@@ -377,12 +365,6 @@ bool SessionLayouts::change(const SessionLayoutSet &set)
     return isSaved;
 }
 
-void SessionLayouts::setConverted()
-{
-    m_isConverted = true;
-    save();
-}
-
 bool SessionLayouts::save()
 {
     if (m_file.isEmpty())
@@ -396,9 +378,7 @@ bool SessionLayouts::save()
     QString error;
     if (!ensurePrivateFolder(QFileInfo(m_file).path(), &error))
         return fail(error);
-    QJsonObject json = m_set.toJson();
-    json.insert("converted"_L1, m_isConverted);
-    const QByteArray data = QJsonDocument(json).toJson();
+    const QByteArray data = QJsonDocument(m_set.toJson()).toJson();
     QSaveFile output(m_file);
     if (output.open(QIODevice::WriteOnly) && output.write(data) == data.size() && output.commit())
         return true;

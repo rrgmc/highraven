@@ -161,12 +161,6 @@ void SessionTest::hoursGoBothWays()
                                "counted_seconds":360}]}]})");
     QCOMPARE(HoursDay::fromJson(json).toJson(), json);
 
-    // A collector from before M19 counted working time alone.
-    const Hour older = Hour::fromJson(parse(R"({"worked_seconds":600,
-        "sessions":[{"session":"claude:s1","worked_seconds":600}]})"));
-    QCOMPARE(older.countedSeconds, 600);
-    QCOMPARE(older.sessions.first().countedSeconds, 600);
-
     // What an Hours panel asks to count: each field has its default.
     HoursCount count;
     count.waiting = true;
@@ -217,8 +211,6 @@ void SessionTest::knowsTasksThatMayBeOutOfDate()
     QVERIFY(session.tasksMayBeOutOfDate());
     session.tasksAt = session.compactedAt + 1ms;
     QVERIFY(!session.tasksMayBeOutOfDate());
-    session.tasksAt = kNoTime; // from before the collector kept it
-    QVERIFY(session.tasksMayBeOutOfDate());
     session.compactedAt = kNoTime; // its agent never said
     QVERIFY(!session.tasksMayBeOutOfDate());
     session.compactedAt = session.lastEventAt;

@@ -979,6 +979,5 @@ void AttentionTest::aSwitchBringsUpNothingOld()
     QCOMPARE(kindsIn(board), QStringList());
 }
 
-// A primary of an older version would not know them.
 QTEST_GUILESS_MAIN(AttentionTest)
 #include "tst_attention.moc"

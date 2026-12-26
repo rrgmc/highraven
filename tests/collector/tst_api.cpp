@@ -124,7 +124,7 @@ private slots:
     void makesNoSecondaryOfASecondary();
     void keepsTheSwitchForASecondary();
     void tradesMarksWithASecondary();
-    void givesASecondaryTheMarksThatItTakes();
+    void givesASecondaryEveryKindOfMark();
     void preparesItsSuccessors();
     void hasNoSuccessorsAsASecondary();
     void survivesADatabaseError();
@@ -2892,9 +2892,8 @@ void ApiTest::tradesMarksWithASecondary()
     QCOMPARE(asSecondary("GET", u"/marks?since=0"_s, {}).json["newest"_L1].toInteger(), 3);
 }
 
-// An older secondary refuses a kind that it does not know, and with it all the others: so it gets
-// only those that it names, or that there were when none named any.
-void ApiTest::givesASecondaryTheMarksThatItTakes()
+// Also when one mark has them all.
+void ApiTest::givesASecondaryEveryKindOfMark()
 {
     TestServer server;
     server.machines.add({u"laptop"_s, TokenHash::of("hrr_laptop"), TokenHash::of("hru_laptop"),
@@ -2928,20 +2927,15 @@ void ApiTest::givesASecondaryTheMarksThatItTakes()
     QCOMPARE(session.attention->level, u"on_hold"_s);
     QCOMPARE(session.attention->note, u"The vendor"_s);
 
-    const auto kindsIn = [&](const QString &path) {
-        QStringList kinds;
-        for (const QJsonValue &mark : asSecondary("GET", path).json["marks"_L1].toArray()) {
-            for (const QString &key : mark.toObject().keys()) {
-                if (key != "session"_L1 && key != "at"_L1)
-                    kinds.append(key);
-            }
+    QStringList kinds;
+    const QJsonArray marks = asSecondary("GET", u"/marks"_s).json["marks"_L1].toArray();
+    for (const QJsonValue &mark : marks) {
+        for (const QString &key : mark.toObject().keys()) {
+            if (key != "session"_L1 && key != "at"_L1)
+                kinds.append(key);
         }
-        return kinds;
-    };
-    QCOMPARE(kindsIn(u"/marks"_s), QStringList{u"archived"_s});
-    QCOMPARE(kindsIn(u"/marks?since=0&kinds=switch,of_a_newer_one"_s), QStringList{u"switch"_s});
-    QCOMPARE(kindsIn(u"/marks?kinds=archived,category,attention,switch"_s),
-             (QStringList{u"archived"_s, u"attention"_s, u"switch"_s}));
+    }
+    QCOMPARE(kinds, (QStringList{u"archived"_s, u"attention"_s, u"switch"_s}));
 }
 
 namespace

@@ -69,9 +69,6 @@ public:
 
     // Says how to reach the app that runs (platform/channel/Channel.h).
     QString channelFile(App app) const;
-    // The name of an app's QLocalServer up to 1.0.0. The whole machine shares such names, and any
-    // user could take one first. Only for reaching a program of then that still runs.
-    QString oldSocketName(App app) const;
     // Tells this root from any other, whatever way its path is written, for a name that the whole
     // machine shares: 16 characters.
     QString folderMark() const;

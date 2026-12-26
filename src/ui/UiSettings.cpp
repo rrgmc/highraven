@@ -21,9 +21,6 @@ const QString CloseToTrayKey = QStringLiteral("closeToTray");
 const QString MinimizeToTrayKey = QStringLiteral("minimiseToTray");
 const QString GlobalKeyKey = QStringLiteral("globalKey");
 const QString NextKeyKey = QStringLiteral("nextKey");
-const QString StateAsCircleKey = QStringLiteral("stateAsCircle");
-const QString StatusAsSquareKey = QStringLiteral("statusAsSquare");
-const QString TitlesBelowKey = QStringLiteral("titlesBelow");
 const QString DockKey = QStringLiteral("dock");
 const QString CheckForUpdatesKey = QStringLiteral("checkForUpdates");
 const QString ConfirmCloseTabKey = QStringLiteral("confirmCloseTab");
@@ -67,19 +64,6 @@ UiSettings UiSettings::load(const QString &file)
     settings.windowColor = QColor(json.value(WindowColorKey).toString());
     settings.groupColors = GroupColors::fromJson(json.value(GroupColorsKey).toObject());
     return settings;
-}
-
-SessionLook UiSettings::oldSessionLook(const QString &file)
-{
-    const QJsonObject json = read(file);
-    SessionLook look;
-    if (json.value(StateAsCircleKey).toBool())
-        look.state = SessionLook::Mark::Symbol;
-    if (json.value(StatusAsSquareKey).toBool())
-        look.status = SessionLook::Mark::Symbol;
-    if (json.value(TitlesBelowKey).toBool())
-        look.title = SessionLook::Title::Below;
-    return look;
 }
 
 bool UiSettings::save(const QString &file, QString *error) const

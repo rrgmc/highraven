@@ -66,7 +66,7 @@ struct CachedSession {
     QDateTime progressByHand;
     std::optional<Progress> progress; // the last one of either
     // One of our skills ran: its turn's reply is that report, unless a command sent a summary
-    // first, which the skill of older versions runs.
+    // first.
     Report reportAsked = Report::None;
     bool reportTurn = false; // the turn of that prompt, whose reply is no work of the session
     QString reportTurnId;    // empty for an agent that names no turns

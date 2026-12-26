@@ -193,11 +193,11 @@ void HookJsonTest::givesEachAgentsOwnVariables()
 void HookJsonTest::readsOptions()
 {
     const HookOptions options = HookOptions::parse(
-        {"--agent", "claude", "--account", "my work", "--spool-first", "--data", "folder"});
+        {"--agent", "claude", "--spool-first", "--data", "folder"});
     QCOMPARE(options.agent, std::string("claude"));
     QVERIFY(options.spoolFirst);
     QCOMPARE(options.dataFolder, std::string("folder"));
-    QCOMPARE(HookOptions::parse({"--agent", "claude", "--account"}).agent, std::string("claude"));
+    QCOMPARE(HookOptions::parse({"--agent", "claude", "--later"}).agent, std::string("claude"));
 
     // A longer hand-over is for a test copy only, and still ends long before the hook does.
     constexpr std::int64_t ms = 1000;

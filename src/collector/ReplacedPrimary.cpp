@@ -164,10 +164,6 @@ void ReplacedPrimary::heard(const PinnedAnswer &answer)
         m_next.start(m_timing.askEvery);
         return;
     }
-    if (answer.status == 404) {
-        end(State::Refused, u"\"%1\" is too old to step down"_s.arg(m_replaces.name));
-        return;
-    }
     const auto state = answer.status == 200 ? StepDownAnswer::fromJson(json) : std::nullopt;
     if (!state) {
         // Such as a collector that has not named itself to it yet, or one that is a secondary of

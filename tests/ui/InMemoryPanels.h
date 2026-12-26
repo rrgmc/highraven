@@ -384,7 +384,7 @@ private:
         using namespace Qt::StringLiterals;
         const QString text = parameter(query, u"count"_s);
         if (text.isEmpty())
-            return HoursCount::asBefore();
+            return {};
         const QJsonDocument doc = QJsonDocument::fromJson(text.toUtf8());
         if (!doc.isObject())
             throw RequestError(RequestError::Kind::Invalid, u"\"count\" is not a JSON object"_s);

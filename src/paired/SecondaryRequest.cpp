@@ -90,10 +90,6 @@ CopiedFromAsk::CopiedFromAsk(const KnownCollector &collector, std::chrono::milli
                                   tr("\"%1\" does not answer now.").arg(collector.name));
                 } else if (isOfASecondary(answer)) {
                     emit answered(CopiedFrom::Secondary, secondaryWords(collector));
-                } else if (answer.status == 404) {
-                    emit answered(CopiedFrom::TooOld,
-                                  tr("\"%1\" is too old to be copied from. Update it first.")
-                                      .arg(collector.name));
                 } else if (answer.status >= 300) {
                     emit answered(CopiedFrom::Refused, refusalOf(collector, answer));
                 } else {
@@ -142,7 +138,6 @@ void SecondaryRequest::check()
                     again(why);
                     return;
                 case CopiedFrom::Secondary:
-                case CopiedFrom::TooOld:
                 case CopiedFrom::Refused:
                     break;
                 }
@@ -167,10 +162,7 @@ void SecondaryRequest::ask()
                     return;
                 }
                 if (answer.status >= 300) {
-                    emit failed(answer.status == 404 ? tr("\"%1\" is too old for a secondary. "
-                                                          "Update it first.")
-                                                           .arg(m_primary.name)
-                                                     : refusalOf(m_primary, answer));
+                    emit failed(refusalOf(m_primary, answer));
                     return;
                 }
                 const QJsonObject json = answer.json().value_or(QJsonObject());

@@ -12,7 +12,7 @@ namespace highraven
 struct HoursCount {
     enum class List {
         Worked,          // "worked": those whose counted time in it is at least `least`
-        SummaryOrWorked, // "summary": those too whose summary changed in it, as before M19
+        SummaryOrWorked, // "summary": those too whose summary changed in it
     };
 
     bool waiting = false;   // the time that it waited for my answer counts too
@@ -20,10 +20,6 @@ struct HoursCount {
     std::chrono::seconds longestWait{30 * 60}; // that a wait counts for; 0 for no limit
     std::chrono::seconds least{60};            // of counted time in an hour, to be listed
     List list = List::Worked;
-
-    // What an answer counts without `count`: working time, with any of it to be listed, and those
-    // whose summary changed.
-    static HoursCount asBefore();
 
     QJsonObject toJson() const;
     static HoursCount fromJson(const QJsonObject &json);

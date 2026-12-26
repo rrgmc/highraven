@@ -17,16 +17,7 @@ namespace highraven
 // /marks carries it between a primary and its secondary (docs/protocol.md, "Marks"). Of each kind
 // the latest one counts, and of each switch for itself.
 struct SessionMark {
-    enum class Kind { Archived = 1, Category = 2, Attention = 4, Switch = 8 };
-    Q_DECLARE_FLAGS(Kinds, Kind)
-
-    // Those that this version knows.
-    static Kinds allKinds();
-    // Those of a collector that does not say which it takes, as it is from before the others.
-    static Kinds firstKinds() { return Kinds(Kind::Archived) | Kind::Category; }
-    // As /marks names them. A name that this version does not know is left out.
-    static QStringList namesOf(Kinds kinds);
-    static Kinds kindsOf(const QStringList &names);
+    enum class Kind { Archived, Category, Attention, Switch };
 
     QString session; // its ID, as Session::id
     Kind kind = Kind::Archived;
@@ -51,6 +42,4 @@ struct SessionMark {
     static QList<SessionMark> fromJson(const QJsonObject &json, QString *error = nullptr);
     bool operator==(const SessionMark &) const = default;
 };
-Q_DECLARE_OPERATORS_FOR_FLAGS(SessionMark::Kinds)
-
 } // namespace highraven

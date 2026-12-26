@@ -60,7 +60,6 @@ private slots:
     void hasANewNameEachTime();
     void takesALongPath();
     void takesThePlaceOfOneThatCrashed();
-    void reachesAnOlderVersion();
     void saysNothingToAnotherUser();
     void knowsTheProcess();
     void endsALongAnswer();
@@ -139,30 +138,6 @@ void ChannelTest::takesThePlaceOfOneThatCrashed()
             QVERIFY(!QFileInfo::exists(QFileInfo(left).path()));
         stopListening(server);
     }
-}
-
-void ChannelTest::reachesAnOlderVersion()
-{
-    QLocalServer old;
-    old.setSocketOptions(QLocalServer::UserAccessOption);
-    QLocalServer::removeServer(m_paths->oldSocketName(App::Watcher));
-    QVERIFY(old.listen(m_paths->oldSocketName(App::Watcher)));
-    // Nothing of ours runs, so whoever has that name is not asked.
-    QVERIFY(!reaches(*m_paths));
-    QVERIFY(!old.waitForNewConnection(0));
-
-    InstanceLock lock(*m_paths, App::Watcher);
-    QCOMPARE(lock.take(), InstanceLock::Result::Taken);
-    QVERIFY(reaches(*m_paths));
-    QVERIFY(old.waitForNewConnection(10000));
-    delete old.nextPendingConnection();
-
-    // Nor when the one that runs has a new name.
-    QLocalServer server;
-    QVERIFY(listenForPrograms(server, *m_paths, App::Watcher, nullptr));
-    QVERIFY(reaches(*m_paths));
-    QVERIFY(!old.waitForNewConnection(0));
-    stopListening(server);
 }
 
 void ChannelTest::saysNothingToAnotherUser()

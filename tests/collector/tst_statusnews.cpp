@@ -27,7 +27,7 @@ private slots:
     void tellsOfWorkWithoutAPull();
     void tellsOfWorkLeftByAnEndedSession();
     void isSilentAtAFirstSight();
-    void isSilentAfterAnUpgrade();
+    void isSilentWhenTurnedOnLater();
     void repeatsNothingAfterARestart();
     void tellsWhatChangedInAShortQuietSpell();
     void isSilentAfterALongQuietSpell();
@@ -377,13 +377,12 @@ void StatusNewsTest::isSilentAtAFirstSight()
     QCOMPARE(kinds(), QStringList());
 }
 
-void StatusNewsTest::isSilentAfterAnUpgrade()
+void StatusNewsTest::isSilentWhenTurnedOnLater()
 {
     Script s(u"s1"_s);
     makeAPull(s);
     merge();
     m_rig->itemsAfter(1min);
-    // As an older version left it, which did not know the kind.
     m_rig->notices.allMerged = false;
     m_rig->reopen();
     pass(3min);

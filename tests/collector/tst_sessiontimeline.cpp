@@ -86,7 +86,6 @@ private slots:
     void knowsMyLastPrompt_data();
     void knowsMyLastPrompt();
     void aSubagentsPromptIsNotMine();
-    void anOlderBaseCountsEveryPromptAsMine();
     void asidesLeaveTheClocksAlone();
     void keepsTheRightTitle();
     void keepsTheNewestOfEverythingElse();
@@ -706,23 +705,6 @@ void SessionTimelineTest::aSubagentsPromptIsNotMine()
     Event ofSubagent = s.turn(kNoon + 1min);
     ofSubagent.subagentId = u"a1"_s;
     QCOMPARE(after({s.turn(kNoon), ofSubagent}).session().myPromptAt, kNoon);
-}
-
-// One from before M25 has only the last prompt of all, which may be the agent's own.
-void SessionTimelineTest::anOlderBaseCountsEveryPromptAsMine()
-{
-    Script s(u"s1"_s);
-    QJsonObject base = after({s.turn(kNoon)}).toBase();
-    QJsonObject session = base.value("session"_L1).toObject();
-    QVERIFY(session.contains("my_prompt_at"_L1));
-    session.remove("my_prompt_at"_L1);
-    base.insert("session"_L1, session);
-    SessionTimeline timeline = SessionTimeline::fromBase(base);
-    QCOMPARE(timeline.session().myPromptAt, kNoon);
-    Event own = s.turn(kNoon + 1min);
-    own.isOwnPrompt = true;
-    timeline.apply(own, {});
-    QCOMPARE(timeline.session().myPromptAt, kNoon);
 }
 
 void SessionTimelineTest::asidesLeaveTheClocksAlone()

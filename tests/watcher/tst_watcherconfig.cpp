@@ -61,7 +61,6 @@ void WatcherConfigTest::everything()
 {
     const auto config = load(R"({
         "machine": "laptop",
-        "accounts": {"/config/work": "work"},
         "heartbeat_seconds": 0,
         "summaries": {"automatic": true, "interval_minutes": 5, "model": "small",
                       "claude": "/opt/claude", "prompts": 3},
@@ -69,7 +68,7 @@ void WatcherConfigTest::everything()
         "usage": {"read": false, "interval_minutes": 60},
         "ecapplog": "127.0.0.1:14200",
         "from_the_future": 1})");
-    QVERIFY2(config, qPrintable(m_error)); // "accounts" was for an older version
+    QVERIFY2(config, qPrintable(m_error));
     QCOMPARE(config->machine, u"laptop"_s);
     QCOMPARE(config->heartbeat, 0s);
     QVERIFY(config->summaries.automatic);

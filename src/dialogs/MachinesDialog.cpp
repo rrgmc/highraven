@@ -93,7 +93,7 @@ void MachinesDialog::showEvent(QShowEvent *event)
 }
 
 // A secondary is never copied from (docs/one-app.md, "Primary and secondary"), so its owner has no
-// machine to allow as one. A collector too old to say keeps the button.
+// machine to allow as one.
 void MachinesDialog::askRole()
 {
     if (!m_secondary || !m_client)

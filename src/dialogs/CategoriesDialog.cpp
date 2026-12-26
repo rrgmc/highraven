@@ -109,7 +109,6 @@ void CategoriesDialog::askRole()
         return;
     connect(m_client->send("GET", "/settings", {}, 10s), &PinnedReply::finished, this,
             [this](const PinnedAnswer &answer) {
-                // One too old to know it is no secondary.
                 if (answer.result != PinnedAnswer::Result::Answered || answer.status != 200)
                     return;
                 const QJsonObject json = answer.json().value_or(QJsonObject());

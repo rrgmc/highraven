@@ -102,12 +102,6 @@ void MachinesCopy::named(const PinnedAnswer &answer)
         note(u"cannot name this collector to \"%1\" now: %2"_s.arg(m_name, answer.error));
         return;
     }
-    if (answer.status == 404) {
-        // It does not know of successors at all, so there is no list to ask for.
-        m_mustAsk = false;
-        note(u"\"%1\" is too old to prepare for a new primary"_s.arg(m_name));
-        return;
-    }
     if (answer.status == 401) {
         m_connection.lookNow(); // it learns whether it was taken back
         return;

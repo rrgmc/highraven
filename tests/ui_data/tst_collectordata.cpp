@@ -463,8 +463,8 @@ private slots:
         QTRY_COMPARE(collector.following, QList<bool>{true});
         collector.answer(500);
         QTRY_COMPARE(collector.following, (QList<bool>{true, true}));
-        // One that is too old to know it is not asked again.
-        collector.answer(404);
+        // One that lost the stream meanwhile is not asked again.
+        collector.answer(409);
         QVERIFY(staysFalse([&] { return collector.following.size() > 2; }, 300ms));
         QCOMPARE(collector.streams, 1);
     }

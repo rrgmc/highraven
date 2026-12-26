@@ -34,7 +34,7 @@ struct FilterSettings {
     // ["machine"]}.
     QList<GroupLevel> columns;
     // Of an Hours panel: what it counts as time, and which sessions an hour lists, as GET /hours
-    // takes it: {"count": {...}}. One saved before M19 has none, and takes the default.
+    // takes it: {"count": {...}}. One without it takes the default.
     std::optional<HoursCount> count;
     QJsonObject stored; // as it was read
 
@@ -70,9 +70,7 @@ QString toText(GroupColoring coloring);
 inline constexpr QLatin1StringView kSessionListType{"sessions"};
 inline constexpr QLatin1StringView kLayoutKey{"layout"};
 
-// The settings of a session list (docs/design.md, "Panel types"). Before there were layouts, each
-// had switches for how its sessions look. Their keys stay as they were, for an older version
-// (lookOfSwitches()).
+// The settings of a session list (docs/design.md, "Panel types").
 struct SessionListSettings {
     SessionFilter filter;
     bool usesDashboardFilter = true;              // as in FilterSettings
@@ -93,8 +91,8 @@ struct SessionListSettings {
     bool detailsBeside = false; // a click on a session shows its details at the right of the list
     int detailsShare = 50;      // how much of the width they have there, in percent
     bool archived = false;      // whether they show
-    // Then only they do, beside those with the statuses that the filter asks for. An older version
-    // shows them with the others: {"archived": true, "archived_only": true}.
+    // Then only they do, beside those with the statuses that the filter asks for: {"archived":
+    // true, "archived_only": true}.
     bool onlyArchived = false;
     QStringList collapsed; // the paths of groups; the newest last
     QStringList pinned;    // the paths of groups that go before the others at their level

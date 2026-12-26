@@ -136,7 +136,6 @@ void ForgeTokensDialog::askRole()
         return;
     connect(m_client->send("GET", "/settings", {}, 10s), &PinnedReply::finished, this,
             [this](const PinnedAnswer &answer) {
-                // One too old to know it is no secondary.
                 if (answer.result != PinnedAnswer::Result::Answered || answer.status != 200)
                     return;
                 const QJsonObject json = answer.json().value_or(QJsonObject());
@@ -168,9 +167,6 @@ void ForgeTokensDialog::ask(const QByteArray &method, const QByteArray &path)
                 const QJsonObject json = answer.json().value_or(QJsonObject());
                 if (answer.result != PinnedAnswer::Result::Answered)
                     say(tr("The collector does not answer."));
-                else if (answer.status == 404 && isList)
-                    say(tr("That collector is too old for this. Update it, or write the tokens in "
-                           "its config.json."));
                 else if (answer.status >= 300 && answer.status != 404)
                     say(json.value("message"_L1).toString());
                 else

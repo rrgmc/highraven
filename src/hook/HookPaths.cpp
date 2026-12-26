@@ -45,15 +45,9 @@ std::filesystem::path HookPaths::spoolFolder() const
     return m_root / "spool";
 }
 
-// Until a program of this version has moved the folder of before 0.6.0 (platform/core/OldNames.h),
-// that one says whether tracking is paused.
 std::filesystem::path HookPaths::watcherFolder() const
 {
-    const std::filesystem::path folder = m_root / "watcher";
-    const std::filesystem::path old = m_root / "reporter";
-    std::error_code error;
-    return !std::filesystem::exists(folder, error) && std::filesystem::exists(old, error) ? old
-                                                                                          : folder;
+    return m_root / "watcher";
 }
 
 std::filesystem::path HookPaths::watcherEndpointFile() const

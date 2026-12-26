@@ -33,11 +33,11 @@ public:
     static QString asideText();
     static QString takeBackText();
     static QString asideToolTip(bool isSetAside);
-    // Whether it can be set aside: it needs me, and its collector knows how.
+    // Whether it can be set aside: it needs me.
     static bool canSetAside(const Session &session);
     // "Attention", a menu of the levels that the collector has, with "Note..." under them, and
     // then its switches as commands of their own (docs/protocol.md, "Attention"). A tick is what
-    // all of these sessions have. Adds nothing for a collector that is too old for it.
+    // all of these sessions have. Adds nothing before the levels are loaded.
     static void addAttention(QMenu *menu, CollectorData &data,
                              const QList<SessionPointer> &sessions);
     // The levels and "Note...", and the switches, without a menu around them.
@@ -49,7 +49,7 @@ public:
                             const QList<SessionPointer> &sessions);
     static void addProjectCategory(QMenu *menu, CollectorData &data, const QString &project);
     // "Customize Pills...", which begins with these (docs/pills.md): fields that have a pill, of a
-    // session or a group. Adds nothing for a collector that is too old to keep looks.
+    // session or a group. Adds nothing before the looks are loaded.
     static void addLooks(QMenu *menu, CollectorData &data, const std::vector<SessionField> &fields);
     // "Group Color", for the row of this group in every session list.
     static void addGroupColor(QMenu *menu, CollectorData &data, GroupLevel level,

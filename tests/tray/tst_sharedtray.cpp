@@ -247,7 +247,7 @@ void SharedTrayTest::waitsForTheIcon()
     QTRY_VERIFY(ui->isJoined());
 }
 
-// A headless Watcher, or one of an older version.
+// A headless Watcher.
 void SharedTrayTest::withoutAnIcon()
 {
     IconApp app(*m_paths, false);

@@ -25,14 +25,6 @@ std::chrono::seconds secondsAt(const QJsonObject &json, QLatin1StringView key,
 
 } // namespace
 
-HoursCount HoursCount::asBefore()
-{
-    HoursCount count;
-    count.least = std::chrono::seconds(0);
-    count.list = List::SummaryOrWorked;
-    return count;
-}
-
 QJsonObject HoursCount::toJson() const
 {
     return {{"waiting"_L1, waiting},
@@ -95,14 +87,12 @@ QJsonObject HourSession::toJson() const
 
 HourSession HourSession::fromJson(const QJsonObject &json)
 {
-    const WorkTimes times = WorkTimes::readFrom(json);
-    // A collector from before M19 counted working time alone.
     return {json.value("session"_L1).toString(),
             json.value("title"_L1).toString(),
             json.value("project"_L1).toString(),
             json.value("machine"_L1).toString(),
-            times,
-            json.value("counted_seconds"_L1).toInteger(times.worked)};
+            WorkTimes::readFrom(json),
+            json.value("counted_seconds"_L1).toInteger()};
 }
 
 QJsonObject Hour::toJson() const

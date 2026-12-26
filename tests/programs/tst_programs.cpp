@@ -95,9 +95,7 @@ private slots:
     void opensASessionsAddress();
     void oneOfEachApp_data();
     void oneOfEachApp();
-    void theTrayTakesOver_data();
     void theTrayTakesOver();
-    void theOldCollectorAppCannotTakeOver();
     void hooksStartTheLogonEntry();
     void testCopiesDoNotStartAtLogon();
     void stopsWhenAsked_data();
@@ -107,7 +105,6 @@ private slots:
     void theAppStartsTheCollector();
     void runsTheWantedParts_data();
     void runsTheWantedParts();
-    void movesTheFolderOfBefore();
     void keepsItsFilesInOneFolder();
     void collectorTellsItsStatus();
     void serviceCommands_data();
@@ -301,52 +298,20 @@ void ProgramsTest::oneOfEachApp()
 }
 
 // At sign-in the hooks can be faster than the logon entries.
-void ProgramsTest::theTrayTakesOver_data()
-{
-    QTest::addColumn<QString>("headless");
-    QTest::addColumn<QString>("tray");
-    QTest::addColumn<App>("app");
-    QTest::newRow("watching") << kWatcher << kWatcherTray << App::Watcher;
-}
-
-// The collector's own app of 0.4.0 asked the headless one to give way, and took its place. Now that
-// the one app runs that one, it stays (docs/one-app.md, "From the two apps of today").
-void ProgramsTest::theOldCollectorAppCannotTakeOver()
-{
-    const TestFolder folder;
-    const AppPaths paths(folder.path());
-    Program collector(fileOf(kCollector), toRun(kCollector, folder.path()));
-    collector.start();
-    QVERIFY2(collector.waitForOutput("running for"), collector.errorOutput().constData());
-    const auto answer =
-        askProgram(paths, App::Collector, {{"do", "giveWay"}}, std::chrono::seconds(30));
-    QVERIFY(answer);
-    QCOMPARE(answer->value(QLatin1String("ok")), QJsonValue(false));
-    const auto status =
-        askProgram(paths, App::Collector, {{"do", "status"}}, std::chrono::seconds(30));
-    QVERIFY(status);
-    QCOMPARE(status->value(QLatin1String("pid")).toInteger(), collector.process().processId());
-    QCOMPARE(status->value(QLatin1String("tray")), QJsonValue(false));
-    QVERIFY(collector.stop());
-}
-
 void ProgramsTest::theTrayTakesOver()
 {
-    QFETCH(QString, headless);
-    QFETCH(QString, tray);
-    QFETCH(App, app);
     const TestFolder folder;
-    Program first(fileOf(headless), toRun(headless, folder.path()));
+    Program first(fileOf(kWatcher), toRun(kWatcher, folder.path()));
     first.start();
     QVERIFY2(first.waitForOutput("running for"), first.errorOutput().constData());
-    Program second(fileOf(tray), toRun(tray, folder.path()));
+    Program second(fileOf(kWatcherTray), toRun(kWatcherTray, folder.path()));
     second.start();
     QVERIFY2(second.waitForOutput("running for"), second.errorOutput().constData());
     QVERIFY(first.process().state() == QProcess::NotRunning || first.process().waitForFinished());
     QCOMPARE(first.process().exitStatus(), QProcess::NormalExit);
     QCOMPARE(first.process().exitCode(), 0);
     const auto status =
-        askProgram(AppPaths(folder.path()), app, {{"do", "status"}}, std::chrono::seconds(30));
+        askProgram(AppPaths(folder.path()), App::Watcher, {{"do", "status"}}, std::chrono::seconds(30));
     QVERIFY(status);
     QCOMPARE(status->value(QLatin1String("pid")).toInteger(), second.process().processId());
     QCOMPARE(status->value(QLatin1String("tray")), QJsonValue(true));
@@ -539,25 +504,6 @@ void ProgramsTest::runsTheWantedParts()
     QCOMPARE(both.process().exitCode(), 0);
     QVERIFY(!isProgramRunning(paths, App::Collector));
     QVERIFY(!isProgramRunning(paths, App::Watcher));
-}
-
-// docs/one-app.md, "From before 0.6.0".
-void ProgramsTest::movesTheFolderOfBefore()
-{
-    const TestFolder folder;
-    const AppPaths paths(folder.path());
-    const QString old = folder.path() + QStringLiteral("/reporter");
-    QVERIFY(ensurePrivateFolder(old));
-    QFile config(old + QStringLiteral("/config.json"));
-    QVERIFY(config.open(QIODevice::WriteOnly));
-    config.write(R"({"machine": "attic"})");
-    config.close();
-    Program watching(fileOf(kWatcher), toRun(kWatcher, folder.path()));
-    watching.start();
-    QVERIFY2(watching.waitForOutput("running for"), watching.errorOutput().constData());
-    QVERIFY(!QFile::exists(old));
-    QVERIFY(QFile::exists(paths.configFile(App::Watcher)));
-    QVERIFY(watching.stop());
 }
 
 void ProgramsTest::keepsItsFilesInOneFolder()

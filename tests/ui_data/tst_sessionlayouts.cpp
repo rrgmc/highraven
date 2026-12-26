@@ -300,58 +300,6 @@ private slots:
         same.insert("id", "same");
         same.insert("choices", set.find("compact")->choices());
         QCOMPARE(set.take(same), "compact");
-        // A list of an older version that looks like a built-in one gets that.
-        QCOMPARE(set.withLook(set.find("calm")->look, "Work"), "calm");
-    }
-
-    // Each switch that a list had, and what File > Settings had for every list.
-    void switches()
-    {
-        using enum SessionLook::Title;
-        const SessionLook full;
-        const auto look = [&](const QJsonObject &settings, const SessionLook &inSettings = {}) {
-            QJsonObject striped = settings;
-            if (!striped.contains("stripes"))
-                striped.insert("stripes", true); // as in Full
-            return lookOfSwitches(striped, inSettings);
-        };
-        QVERIFY(!lookOfSwitches({}, {}).stripes); // there were none unless the list said so
-        QCOMPARE(look({}), full);
-        QCOMPARE(look({{"tasks", false}}),
-                 (SessionLook{.progress = SessionLook::Progress::Hidden}));
-        QCOMPARE(look({{"summaries", false}}), (SessionLook{.summary = false}));
-        const SessionLook noPulls{.pulls = SessionLook::Pulls::Hidden};
-        QCOMPARE(look({{"pulls", false}}), noPulls);
-        const SessionLook onlyPulls{.repositories = SessionLook::Repositories::Hidden};
-        QCOMPARE(look({{"repositories", false}, {"pulls", true}}), onlyPulls);
-        // Before the switch for them there were none without the repositories.
-        SessionLook neither = onlyPulls;
-        neither.pulls = SessionLook::Pulls::Hidden;
-        QCOMPARE(look({{"repositories", false}}), neither);
-        QCOMPARE(look({{"context", false}}),
-                 (SessionLook{.context = SessionLook::Context::Hidden}));
-        QCOMPARE(look({{"times", false}}), (SessionLook{.lastActivity = false}));
-        QCOMPARE(look({{"times", true}}), (SessionLook{.workingTime = true}));
-        QCOMPARE(look({{"highlight_latest", false}}), (SessionLook{.highlightsLatest = false}));
-        QCOMPARE(look({{"stripes", false}}), (SessionLook{.stripes = false}));
-
-        // As in Settings, unless the list says it.
-        const SessionLook inSettings{.state = Mark::Symbol, .status = Mark::Symbol, .title = Below};
-        QCOMPARE(look({}, inSettings), inSettings);
-        for (const bool isOn : {false, true}) {
-            const Mark mark = isOn ? Mark::Symbol : Mark::Label;
-            for (const SessionLook &all : {SessionLook(), inSettings}) {
-                SessionLook expected = all;
-                expected.state = mark;
-                QCOMPARE(look({{"state_as_circle", isOn}}, all), expected);
-                expected = all;
-                expected.status = mark;
-                QCOMPARE(look({{"status_as_square", isOn}}, all), expected);
-                expected = all;
-                expected.title = isOn ? Below : Beside;
-                QCOMPARE(look({{"title_below", isOn}}, all), expected);
-            }
-        }
     }
 
     void editing()
@@ -386,17 +334,6 @@ private slots:
         set.remove(copy); // a list that had it follows the default
         QCOMPARE(set.standard().id, "full");
         QCOMPARE(set.used(copy).id, "full");
-    }
-
-    void equalLooksShareALayout()
-    {
-        SessionLayoutSet set;
-        QCOMPARE(set.withLook({}, "Work"), "full");
-        const QString first = set.withLook({.stripes = false}, "Work");
-        QCOMPARE(set.withLook({.stripes = false}, "Other"), first);
-        const QString second = set.withLook({.workingTime = true}, "Work");
-        QVERIFY(second != first);
-        QCOMPARE(namesOf(set), (QStringList{"Work", "Work 2"}));
     }
 
     void takesWhatIsMissing()
@@ -442,7 +379,6 @@ private slots:
         {
             SessionLayouts layouts;
             QVERIFY(layouts.load(path).isEmpty());
-            QVERIFY(!layouts.isConverted());
             QVERIFY(!QFile::exists(path));
             const QSignalSpy changed(&layouts, &SessionLayouts::changed);
             SessionLayoutSet set = layouts.set();
@@ -451,7 +387,6 @@ private slots:
             QVERIFY(layouts.change(set));
             QVERIFY(layouts.change(set)); // the same
             QCOMPARE(changed.count(), 1);
-            layouts.setConverted();
         }
         QJsonObject json = jsonOf(contentOf(path));
         QCOMPARE(json.value("version").toInt(), 1);
@@ -468,7 +403,6 @@ private slots:
 
         SessionLayouts layouts;
         QVERIFY(layouts.load(path).isEmpty());
-        QVERIFY(layouts.isConverted());
         QCOMPARE(layouts.set().standard().id, work);
         QCOMPARE(layouts.set().standard().look, (SessionLook{.stripes = false}));
         SessionLayoutSet set = layouts.set();
@@ -476,7 +410,6 @@ private slots:
         QVERIFY(layouts.change(set));
         const QJsonObject written = jsonOf(contentOf(path));
         QCOMPARE(written.value("later").toInt(), 2);
-        QCOMPARE(written.value("converted"), QJsonValue(true));
         layout = written.value("layouts").toArray().first().toObject();
         QCOMPARE(layout.value("later").toInt(), 1);
         choices = layout.value("choices").toObject();

@@ -30,7 +30,6 @@ constexpr auto kSameCompaction = 10min;
 // bring other names; and an end that never comes leaves its subagent for an hour.
 constexpr qsizetype kMaxAgentData = 16 * 1024; // of JSON
 constexpr qsizetype kMaxSubagents = 1000;
-constexpr QLatin1StringView kMyPromptAt = "my_prompt_at"_L1; // as in Session::toJson()
 
 // `before` with what the event says instead. It stays as it is when that would be too much.
 QJsonObject withAgentData(const QJsonObject &before, const QJsonObject &said)
@@ -141,8 +140,6 @@ QJsonObject SessionTimeline::toBase() const
             QJsonObject{{"unseen"_L1, m_unseenSubagents}, {"last_at"_L1, timeToText(m_unseenAt)}});
     }
     QJsonObject session = m_session.toJson();
-    if (!isSet(m_session.myPromptAt))
-        session.insert(kMyPromptAt, QJsonValue::Null); // there was none, as fromBase() asks
     QJsonObject base{{"session"_L1, session},
                      {"subagents"_L1, subagents},
                      {"last_id"_L1, m_last.id},
@@ -191,18 +188,13 @@ QJsonObject SessionTimeline::toBase() const
 SessionTimeline SessionTimeline::fromBase(const QJsonObject &base)
 {
     SessionTimeline timeline;
-    const QJsonObject session = base.value("session"_L1).toObject();
-    timeline.m_session = Session::fromJson(session);
-    // One of an older version did not tell the prompts apart, and then each counts as mine.
-    if (!session.contains(kMyPromptAt))
-        timeline.m_session.myPromptAt = timeline.m_session.lastPromptAt;
+    timeline.m_session = Session::fromJson(base.value("session"_L1).toObject());
     // Worked out when it is asked for, and never kept.
     timeline.m_session.status = {};
     timeline.m_session.statusAfterWork.reset();
     timeline.m_asked = base.value("asked"_L1).toBool();
     timeline.m_stateEventId = base.value("state_event_id"_L1).toString();
-    // One of an older version has only the first of several questions.
-    timeline.m_askEventId = base.value("ask_event_id"_L1).toString(timeline.m_stateEventId);
+    timeline.m_askEventId = base.value("ask_event_id"_L1).toString();
     timeline.m_askedAt = timeAt(base, "asked_at"_L1);
     if (!isSet(timeline.m_askedAt))
         timeline.m_askedAt = timeline.m_session.stateSince;
@@ -437,8 +429,6 @@ void SessionTimeline::describe(const Event &event)
         m_session.accountId = event.accountId;
         m_session.accountPlace = event.accountPlace;
     }
-    if (!event.account.isEmpty())
-        m_session.account = event.account;
     if (!event.project.isEmpty())
         m_session.project = event.project;
     if (!event.cwd.isEmpty())

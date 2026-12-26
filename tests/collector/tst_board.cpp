@@ -50,8 +50,7 @@ class BoardTest : public QObject
 private slots:
     void theSameEventTwiceChangesNothing();
     void aKnownEventMakesNoSession();
-    void goesOnFromAnEmptySession();
-    void theFirstMachineGetsAnOldSession();
+    void theFirstMachineGetsASessionOfNone();
     void aClockAheadCountsAsNow();
     void keepsTheOrderOfAClockAhead();
     void lateEventsTakeTheirPlace();
@@ -130,32 +129,8 @@ void BoardTest::aKnownEventMakesNoSession()
     QCOMPARE(everything(board), before);
 }
 
-// A database in which an older version left the row of such a session.
-void BoardTest::goesOnFromAnEmptySession()
-{
-    Script s(u"s1"_s);
-    TestBoard board;
-    board.run(u"INSERT INTO sessions (id, archived) VALUES ('claude:s1', 1)"_s);
-    // While the board that left it still runs, and after a restart.
-    for (int i = 0; i < 2; ++i) {
-        QVERIFY(board->sessions(true).isEmpty());
-        QVERIFY_THROWS_EXCEPTION(RequestError, board->session(s.key()));
-        if (i == 0)
-            board.reopen();
-    }
-    board->apply({s.turn(kNoon)});
-    QCOMPARE(ids(board->sessions(false)), QStringList{s.key()});
-    board.reopen();
-    QCOMPARE(board->session(s.key()).state, State::Working);
-
-    TestBoard running;
-    running.run(u"INSERT INTO sessions (id, archived) VALUES ('claude:s1', 1)"_s);
-    running->apply({s.turn(kNoon)});
-    QCOMPARE(ids(running->sessions(false)), QStringList{s.key()});
-}
-
-// One from before sessions had an owner.
-void BoardTest::theFirstMachineGetsAnOldSession()
+// Such as one whose machine was removed.
+void BoardTest::theFirstMachineGetsASessionOfNone()
 {
     Script s(u"s1"_s);
     TestBoard board;

@@ -176,8 +176,6 @@ void WatcherSettingsDialog::addCollector(const AppPaths &paths)
     m_roleChange = dialogs::makeText(page, u"roleChange"_s);
     m_roleChange->hide();
     form->addRow(m_roleChange);
-    // As the first start leaves a collector that did not start by itself (docs/one-app.md, "From
-    // the two apps of today").
     if (m_collector->role() == CollectorRole::Off && m_collector->wasUsed())
         form->addRow(dialogs::makeText(
             page, u"collectorData"_s,

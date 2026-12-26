@@ -69,25 +69,6 @@ private slots:
         QCOMPARE(sent(*m_home), (QStringList{u"a:1"_s, u"b:3"_s}));
     }
 
-    void leavesAnOlderCollectorAlone()
-    {
-        m_status = 404;
-        start({m_home->known()});
-        m_sender->send(reading(u"a"_s, 1));
-        QTRY_COMPARE(sent(*m_home).size(), 1);
-        m_sender->send(reading(u"a"_s, 2));
-        QVERIFY(staysFalse([this] { return sent(*m_home).size() > 1; }, 100ms));
-        // Until it connects again: it can have been upgraded.
-        m_home->close();
-        m_watch->lookNow();
-        QTRY_VERIFY(!m_watch->links().front()->isAnswering());
-        m_status = 204;
-        m_home->requests.clear();
-        m_home->listen();
-        m_watch->lookNow();
-        QTRY_COMPARE(sent(*m_home), QStringList{u"a:2"_s});
-    }
-
     void triesAgain()
     {
         m_status = 500;

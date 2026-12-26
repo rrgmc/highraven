@@ -244,13 +244,6 @@ void ClaudeHooksTest::putsWrongOnesRight()
     }
     QVERIFY(!text.contains("PreToolUse"));
     QVERIFY(text.contains("say done"));
-
-    // So is a label for the account, which older versions wrote.
-    write(QByteArray(text).replace("\"claude\"", "\"claude\", \"--account\", \"work\""));
-    QCOMPARE(hooks().state(), State::Outdated);
-    QVERIFY(hooks().install().changed);
-    QVERIFY(!read().contains("--account"));
-    QCOMPARE(ours(read(), "Stop").size(), 1);
 }
 
 void ClaudeHooksTest::leavesATestCopyAlone()

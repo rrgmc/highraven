@@ -28,7 +28,7 @@ highraven_add_library(highraven_collector_core
     Machines.cpp Machines.h
     MachinesCopy.cpp MachinesCopy.h
     MachineStore.cpp MachineStore.h
-    Migrations.cpp Migrations.h
+    Schema.cpp Schema.h
     MoveDesk.cpp MoveDesk.h
     Ntfy.cpp Ntfy.h
     OwnerConnection.cpp OwnerConnection.h

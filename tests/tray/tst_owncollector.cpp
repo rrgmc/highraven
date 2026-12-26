@@ -4,7 +4,6 @@
 #include "platform/channel/StopProgram.h"
 #include "platform/core/AppPaths.h"
 #include "platform/core/PrivateFiles.h"
-#include "platform/core/XdgAutostart.h"
 #include "support/Program.h"
 #include "support/TestFolder.h"
 #include "support/Wait.h" // above the first QTRY_*
@@ -58,13 +57,6 @@ QJsonObject config(const AppPaths &paths)
     QFile file(paths.configFile(App::Collector));
     return file.open(QIODevice::ReadOnly) ? QJsonDocument::fromJson(file.readAll()).object()
                                           : QJsonObject();
-}
-
-// The entry at sign-in of the collector's own app of 0.4.0, in a folder of the test: the one of
-// Linux, which every system can write.
-std::unique_ptr<Autostart> oldEntry(const QString &folder)
-{
-    return std::make_unique<XdgAutostart>(autostartEntry(App::Collector), folder);
 }
 
 bool hasLine(const TrayView &view, QLatin1StringView part)
@@ -232,57 +224,27 @@ void OwnCollectorTest::writesThePrimaryRole()
     QCOMPARE(config(paths), wanted);
 }
 
-// docs/one-app.md, "From the two apps of today".
+// docs/one-app.md, "The first start".
 void OwnCollectorTest::firstStart_data()
 {
-    using Entry = Autostart::State;
-    QTest::addColumn<Entry>("entry"); // of the collector's own app
     QTest::addColumn<bool>("runs");
     QTest::addColumn<bool>("service");
     QTest::addColumn<CollectorRole>("role");
-    QTest::addColumn<bool>("appAtSignIn");
-    QTest::newRow("no collector") << Entry::Off << false << false << CollectorRole::Off << false;
-    QTest::newRow("starts at sign-in")
-        << Entry::On << false << false << CollectorRole::Primary << true;
-    QTest::newRow("another copy starts at sign-in")
-        << Entry::Other << false << false << CollectorRole::Primary << true;
-    QTest::newRow("turned off at sign-in")
-        << Entry::Refused << false << false << CollectorRole::Off << false;
-    // Such as one that the app of 0.4.0 runs still.
-    QTest::newRow("runs") << Entry::Off << true << false << CollectorRole::Primary << false;
-    // The app of today, which has the same entry.
-    QTest::newRow("a new computer, with the app at sign-in")
-        << Entry::On << false << false << CollectorRole::Off << false;
-    QTest::newRow("a service") << Entry::On << false << true << CollectorRole::Off << false;
+    QTest::newRow("no collector") << false << false << CollectorRole::Off;
+    QTest::newRow("runs, started by hand") << true << false << CollectorRole::Primary;
+    QTest::newRow("a service") << false << true << CollectorRole::Off;
 }
 
 void OwnCollectorTest::firstStart()
 {
-    QFETCH(Autostart::State, entry);
     QFETCH(bool, runs);
     QFETCH(bool, service);
     QFETCH(CollectorRole, role);
-    QFETCH(bool, appAtSignIn);
     const TestFolder folder;
     const AppPaths paths(folder.path());
     const LeftOver left{paths};
-    const QString signIn = QDir(folder.path()).filePath(u"autostart"_s);
-    const QByteArray before = R"({"name": "Attic", "listen": "127.0.0.1", "port": 0})";
-    const bool isNew = QByteArrayView(QTest::currentDataTag()).startsWith("a new computer");
-    if ((entry != Autostart::State::Off || runs) && !isNew)
-        writeConfig(paths, before);
-    if (entry != Autostart::State::Off)
-        QVERIFY(oldEntry(signIn)->setOn(true, nullptr));
-    const QString file = XdgAutostart(autostartEntry(App::Collector), signIn).file();
-    if (entry == Autostart::State::Other || entry == Autostart::State::Refused) {
-        QFile desktop(file);
-        QVERIFY(desktop.open(QIODevice::WriteOnly | QIODevice::Truncate));
-        desktop.write(entry == Autostart::State::Other
-                          ? "[Desktop Entry]\nExec=/elsewhere/highraven-collector-tray\n"
-                          : "[Desktop Entry]\nExec=/elsewhere/highraven-collector-tray\n"
-                            "Hidden=true\n");
-    }
-    QCOMPARE(oldEntry(signIn)->state(), entry);
+    if (runs || service)
+        writeConfig(paths, R"({"name": "Attic", "listen": "127.0.0.1", "port": 0})");
     Program running(u"highraven-collector"_s, {u"--data"_s, folder.path(), u"run"_s, u"storing"_s});
     if (runs) {
         running.start();
@@ -291,56 +253,35 @@ void OwnCollectorTest::firstStart()
 
     OwnCollector::Options options = quickOptions();
     options.starter.hasService = [service] { return service; };
-    options.oldSignIn = [signIn] { return oldEntry(signIn); };
-    int putAtSignIn = 0;
-    options.appToSignIn = [&putAtSignIn](QString *) {
-        ++putAtSignIn;
-        return true;
-    };
     TestOwnCollector collector(paths, options);
     QCOMPARE(collector.role(), role);
     // Written, so that this happens once, with the rest of the file as it was.
     const QJsonObject written = config(paths);
     QCOMPARE(written.value("role"_L1).toString(),
              role == CollectorRole::Off ? u"off"_s : u"primary"_s);
-    if (written.size() > 1)
-        QCOMPARE(written.value("name"_L1).toString(), u"Attic"_s);
-    // The app has the same one.
-    QCOMPARE(QFile::exists(file), entry != Autostart::State::Off);
-    QCOMPARE(putAtSignIn, appAtSignIn ? 1 : 0);
+    QCOMPARE(written.value("name"_L1).toString(), runs || service ? u"Attic"_s : QString());
     if (role == CollectorRole::Off) {
         QCOMPARE(collector.starter().state(), State::Off);
     } else {
         // The one that runs is used as it is.
-        const State wanted = runs ? State::Found : State::Running;
-        QTRY_COMPARE_WITH_TIMEOUT(collector.starter().state(), wanted, kLimitMs);
+        QTRY_COMPARE_WITH_TIMEOUT(collector.starter().state(), State::Found, kLimitMs);
     }
     collector.stopNow();
 }
 
-// What the first start wrote counts from then on, whatever there is later.
+// What the file says counts, whatever runs beside it.
 void OwnCollectorTest::firstStartIsOnce()
 {
     const TestFolder folder;
     const AppPaths paths(folder.path());
     const LeftOver left{paths};
-    const QString signIn = QDir(folder.path()).filePath(u"autostart"_s);
-    OwnCollector::Options options = quickOptions();
-    options.oldSignIn = [signIn] { return oldEntry(signIn); };
-    {
-        const TestOwnCollector first(paths, options);
-        QCOMPARE(first.role(), CollectorRole::Off);
-    }
-    QVERIFY(readCollectorRole(paths).stated);
     writeConfig(paths, R"({"role": "off", "listen": "127.0.0.1", "port": 0})");
-    QVERIFY(oldEntry(signIn)->setOn(true, nullptr));
     Program running(u"highraven-collector"_s, {u"--data"_s, folder.path(), u"run"_s, u"storing"_s});
     running.start();
     QVERIFY2(running.waitForOutput("running for"), running.errorOutput().constData());
-    TestOwnCollector collector(paths, options);
+    TestOwnCollector collector(paths, quickOptions());
     QCOMPARE(collector.role(), CollectorRole::Off);
     QCOMPARE(collector.starter().state(), State::Off);
-    QCOMPARE(oldEntry(signIn)->state(), Autostart::State::On);
     QCOMPARE(config(paths).value("role"_L1).toString(), u"off"_s);
     QVERIFY(running.stop());
 }

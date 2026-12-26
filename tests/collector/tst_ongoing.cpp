@@ -147,9 +147,6 @@ void OngoingTest::whichMergeIsNews_data()
     QTest::newRow("after it was found") << merged << seen << seen + 1ms << false;
     QTest::newRow("found late") << merged << merged + 1h << merged + 20min << true;
     QTest::newRow("found much later") << merged << merged + 24h << merged + 21min << false;
-    // As one that an older version stored.
-    QTest::newRow("found at an unknown time") << merged << kNoTime << merged + 20min << true;
-    QTest::newRow("and long ago") << merged << kNoTime << merged + 21min << false;
     // The forge's clock is ahead.
     QTest::newRow("merged after it was found") << seen + 2min << seen << seen + 1min << false;
     QTest::newRow("merged at an unknown time") << kNoTime << seen << merged << false;
