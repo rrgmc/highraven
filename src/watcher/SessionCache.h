@@ -137,9 +137,9 @@ struct CachedSession {
     // Whether one of our skills was typed into a turn that works on something else, so that its
     // reply is that work's.
     bool isInOtherTurn(const AgentEvent &event) const;
-    // The session worked in these repositories, the most important one first. Of those, it edited
-    // or committed in `changed`.
-    void touch(const QStringList &touched, const QDateTime &at, const QStringList &changed = {});
+    // The session worked in these repositories, the most important one first. In those
+    // of them that are in `edited`, it edited or committed.
+    void touch(const QStringList &touched, const QDateTime &at, const QStringList &edited = {});
     // These repositories are no longer there.
     void forget(const QStringList &gone);
 

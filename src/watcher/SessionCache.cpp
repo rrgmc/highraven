@@ -329,7 +329,7 @@ void CachedSession::noteTurn(const AgentEvent &read)
 }
 
 void CachedSession::touch(const QStringList &touched, const QDateTime &at,
-                          const QStringList &changed)
+                          const QStringList &edited)
 {
     repositories.removeIf([&at](const Repository &known) { return known.touched + kKeep < at; });
     // Backwards, so that the first one ends up in front.
@@ -341,7 +341,7 @@ void CachedSession::touch(const QStringList &touched, const QDateTime &at,
         Repository its{*root, at};
         if (known != repositories.end())
             its.changed = known->changed;
-        if (changed.contains(*root, kPathCase) &&
+        if (edited.contains(*root, kPathCase) &&
             (!its.changed.isValid() || its.changed + kTouchAgain <= at))
             its.changed = at;
         if (known != repositories.end()) {
