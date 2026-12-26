@@ -1,0 +1,1 @@
+- The desktop app's notice of a new version shows what changed in every version since yours, not only in the newest, and no longer hides it behind a button.

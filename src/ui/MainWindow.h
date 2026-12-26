@@ -83,6 +83,7 @@ public:
 
 signals:
     void checkForUpdatesRequested(); // Help > Check for Updates...
+    void changelogRequested();       // Help > Changelog...
     // The other key: to the next session that needs the user.
     void nextWanted();
 
