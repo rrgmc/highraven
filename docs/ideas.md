@@ -216,7 +216,7 @@ A mod is a plugin whose module runs inside the session, unlike a hook, which is 
 
 Seen in agent-supervisor too, which connects to its sessions through one.
 
-What follows is from the types that come with Claude Code 2.1.358, read in December 2026. Nothing was tried.
+What follows is from the types that come with Claude Code 2.1.358. A small mod that only logs was tried with `claude -p`, and saw all of it but a parent: [what it saw](claude-code.md#mods).
 
 | The mod's event or call | What it says | What it would help |
 |---|---|---|
@@ -228,9 +228,11 @@ What follows is from the types that come with Claude Code 2.1.358, read in Decem
 | `turn.step` | the model and the effort of each request | [the idea about the effort](#the-effort-beside-the-model) |
 
 - **Beside the hooks, not in their place:** other agents have no mods, and an older Claude Code may not either.
-- **To check:** from which version on mods load, and whether they do in the desktop app, in the IDE extensions and in `claude -p`.
-- **To check:** whether a mod can slow down or break a session. By the types, a hook that fails is skipped, and nothing waits for `session.state`. The first request of a subagent waits for `turn.start`, for 3 seconds at most.
-- **To check:** how it reaches the watcher. agent-supervisor posts to a port on loopback, with a key from a file. With nothing listening, the event would be lost or need the spool.
+- **The version:** mods came with 2.1.287, and `session.state` and `promptCache` with 2.1.333.
+- **To check:** whether it loads in the desktop app, the IDE extensions and a terminal session, and on Windows.
+- **To check:** an approval that I give. Only refused ones were tried.
+- **To keep in mind:** a mod can hold a session up. A watcher that took the connection and never answered kept `claude -p` from ending for about 31 s, and for about 2 s with a limit of 200 ms on each request. Even that is too long for a rule that says a session is never slowed down.
+- **To check:** how it reaches the watcher. agent-supervisor posts to a port on loopback, with a key from a file. With nothing listening the event is lost, unless the mod can use the spool.
 - **To decide:** how it is installed. A mod is a plugin, so each config folder needs it, and the user would see it in their list of plugins.
 - **To decide:** a subagent's task, the effort and the time of the cache would leave the machine, as in the ideas above.
 - **To keep in mind:** it only watches. A mod can also answer approvals and send prompts, which is [answering from the board](running-sessions.md#answering-from-the-board) and a decision of its own.
