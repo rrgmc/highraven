@@ -198,7 +198,7 @@ class LayoutsScreenTest {
         all("Agent state", SessionLook.Mark.entries.zip(listOf("Label", "Colored circle", "Hidden")).map { (it, text) -> text to full.copy(state = it) })
         all("Work status", SessionLook.Mark.entries.zip(listOf("Label", "Colored square", "Hidden")).map { (it, text) -> text to full.copy(status = it) })
         all("Space between the rows", SessionLook.Spacing.entries.zip(listOf("Small", "Medium", "Large")).map { (it, text) -> text to full.copy(spacing = it) })
-        val fields = SessionLook.Field.entries.zip(listOf("Always", "When the sessions differ", "As an icon", "Hidden"))
+        val fields = SessionLook.Field.entries.zip(listOf("Always", "Unless grouped by it", "As an icon", "Hidden"))
         all("Project", fields.map { (it, text) -> text to full.copy(project = it) })
         val ofAccount = SessionLook.Field.entries.zip(listOf("Always", "With more than one account", "As an icon", "Hidden"))
         all("Account", ofAccount.map { (it, text) -> text to full.copy(account = it) })

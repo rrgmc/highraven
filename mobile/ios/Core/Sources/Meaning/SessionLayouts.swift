@@ -51,7 +51,7 @@ private let builtIn = [
     // As many sessions as fit: two lines for most of them.
     SessionLayout(builtIn: "compact", "Compact") {
         ($0.state, $0.status) = (.symbol, .symbol)
-        ($0.project, $0.account, $0.machine) = (.whenDifferent, .hidden, .whenDifferent)
+        ($0.project, $0.account, $0.machine) = (.unlessGrouped, .hidden, .unlessGrouped)
         $0.progress = .count
         $0.summary = false
         ($0.repositories, $0.pulls, $0.checks) = (.hidden, .problems, .unlessPassed)
@@ -60,7 +60,7 @@ private let builtIn = [
     // What matters now. A pull request with a problem is told by the status, which stays in words.
     SessionLayout(builtIn: "calm", "Calm") {
         $0.state = .symbol
-        ($0.project, $0.account, $0.machine) = (.whenDifferent, .hidden, .hidden)
+        ($0.project, $0.account, $0.machine) = (.unlessGrouped, .hidden, .hidden)
         $0.progress = .hidden
         ($0.repositories, $0.pulls) = (.hidden, .hidden)
         $0.context = .from80
@@ -69,7 +69,7 @@ private let builtIn = [
     // The branches and their checks, those with a problem first.
     SessionLayout(builtIn: "pull_requests", "Pull requests") {
         $0.state = .symbol
-        ($0.project, $0.account, $0.machine) = (.whenDifferent, .hidden, .hidden)
+        ($0.project, $0.account, $0.machine) = (.unlessGrouped, .hidden, .hidden)
         $0.progress = .hidden
         $0.summary = false
         ($0.repositories, $0.mostRepositories) = (.atMost, 5)

@@ -25,12 +25,12 @@ import Testing
         let look = SessionLook(json: one.input.object("choices"))
         let list = SessionList(
             one.input.objects("sessions").map(Session.init(json:)), categories: Categories(json: [:]),
-            settings: settings, now: try #require(one.input.time("now")),
-            accounts: Account.list(from: one.input))
+            settings: settings, now: try #require(one.input.time("now")))
+        let accounts = Account.list(from: one.input)
         var pills: JSONObject = [:]
         for case .session(let session, _) in list.rows {
             pills[session.id] = .texts(
-                session.pills(look, group: settings.group, differing: list.differing).map {
+                session.pills(look, group: settings.group, hasSeveralAccounts: accounts.areSeveral).map {
                     ($0.isIcon ? "icon:" : "") + $0.level.rawValue
                 })
         }
@@ -125,6 +125,7 @@ extension SharedCase {
         let tags = line.status?.tags ?? []
         var json: JSONObject = ["name": .text(line.name)]
         json.say("branch", line.branch)
+        json.say("faded", line.isFaded)
         if !line.pulls.isEmpty { json["pulls"] = .list(line.pulls.map { .integer($0.number) }) }
         json.say("tags", tags.map(\.name))
         json.say(

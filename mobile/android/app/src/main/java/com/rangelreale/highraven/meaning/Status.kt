@@ -117,5 +117,11 @@ internal fun isWorkedIn(session: Session, repo: Int): Boolean =
     repo == 0 || (session.lastPromptAt != null &&
         session.repos[repo].touchedAt.orOldest() + TouchAgain > session.lastPromptAt)
 
+/** Whether it edited a file or committed there since its last prompt. Never when that is not known. */
+internal fun isChangedIn(session: Session, repo: Int): Boolean {
+    val changedAt = session.repos[repo].changedAt ?: return false
+    return session.lastPromptAt != null && changedAt + TouchAgain > session.lastPromptAt
+}
+
 /** A touch is told again only after this long, so the last one can be up to this much later. */
 private val TouchAgain = Duration.ofMinutes(10)

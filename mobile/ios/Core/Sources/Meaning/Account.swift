@@ -40,5 +40,5 @@ public struct Account: Hashable, Sendable {
 extension [Account] {
     /// Whether these are more than one as pills show them: those of one name are one, and so are all those without a
     /// name.
-    var areSeveral: Bool { Set(map { Letters($0.name) }).count > 1 }
+    public var areSeveral: Bool { Set(map { Letters($0.name) }).count > 1 }
 }

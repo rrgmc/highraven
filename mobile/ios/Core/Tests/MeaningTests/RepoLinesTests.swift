@@ -41,6 +41,26 @@ import Testing
         #expect(shown(several.repoLines) == ["shop search [3, 9]", "docs 0123456 [7]", "old main []", "api [1]"])
     }
 
+    /// Worked in, then an open pull request, then the rest: of each, the one that was changed last.
+    @Test func theMostImportantComesFirstAndTheOthersAreFaded() {
+        let lines = session(
+            """
+            {"id": "a", "last_prompt_at": "2026-12-01T12:00:00Z", "repos": [
+              {"dir": "../docs", "repo": "github.com/example/docs", "touched_at": "2026-12-01T12:30:00Z"},
+              {"dir": "../shop", "repo": "github.com/example/shop", "touched_at": "2026-12-01T12:20:00Z",
+               "changed_at": "2026-12-01T12:20:00Z"},
+              {"dir": "../old", "repo": "github.com/example/old", "touched_at": "2026-12-01T10:00:00Z"},
+              {"dir": "../tools", "repo": "github.com/example/tools", "touched_at": "2026-12-01T09:00:00Z",
+               "changed_at": "2026-12-01T09:00:00Z"},
+              {"dir": "../api", "repo": "github.com/example/api", "touched_at": "2026-12-01T08:00:00Z"}],
+             "forge": [{"dir": "../api", "repo": "github.com/example/api", "pulls": [
+               {"url": "https://github.com/example/api/pull/1", "number": 1, "state": "open"}]}]}
+            """
+        ).repoLines
+        #expect(lines.map(\.name) == ["shop", "docs", "api", "tools", "old"])
+        #expect(lines.filter { !$0.isFaded }.map(\.name) == ["shop"])
+    }
+
     /// One that was not worked in since the prompt shows only for a pull request that is not over.
     @Test func theActiveOnesAreWorkedInOrHaveAnOpenPullRequest() {
         #expect(shown(several.activeRepoLines(now: noon)) == ["shop search [3, 9]", "docs 0123456 [7]", "api [1]"])

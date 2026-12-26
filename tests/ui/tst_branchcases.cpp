@@ -51,6 +51,8 @@ Drawn drawnOf(const std::vector<RowPart> &parts)
     drawn.line.insert("name"_L1, title.value(0));
     if (title.size() > 1)
         drawn.line.insert("branch"_L1, title.at(1));
+    if (!parts.empty() && parts.front().look == Look::SmallFaint)
+        drawn.line.insert("faded"_L1, true);
     for (const auto &[key, values] :
          {std::pair{"pulls"_L1, pulls}, std::pair{"tags"_L1, tags}, std::pair{"bars"_L1, bars}}) {
         if (!values.isEmpty())

@@ -24,7 +24,8 @@ import Testing
     }
 
     @Test func differInProjectAndMachineAlone() {
-        #expect(list.differing == [.project, .machine])
+        #expect(Set(sessions.map(\.project)).count > 1 && Set(sessions.map(\.machine)).count > 1)
+        #expect(Set(sessions.map(\.account)).count == 1 && Set(sessions.map(\.agent)).count == 1)
         #expect(sessions.allSatisfy { !$0.account.isEmpty && !$0.agent.isEmpty })
     }
 

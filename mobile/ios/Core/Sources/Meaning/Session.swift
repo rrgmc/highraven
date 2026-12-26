@@ -142,6 +142,8 @@ public struct Repo: Hashable, Sendable {
     public var branch = ""
     public var headSha = ""
     public var touchedAt: Instant?
+    /// When the session last edited a file or committed there, not only looked.
+    public var changedAt: Instant?
     /// Not the main checkout, as far as is known.
     public var isWorktree = false
     /// Where the head was at first: while it is still there, the session has committed nothing.
@@ -155,6 +157,7 @@ public struct Repo: Hashable, Sendable {
         branch = cleanName(json.text("branch"), maxLength: maxRepo)
         headSha = cleanName(json.text("head_sha"), maxLength: maxSha)
         touchedAt = json.time("touched_at")
+        changedAt = json.time("changed_at")
         isWorktree = json.flag("worktree")
         firstSha = cleanName(json.text("first_sha"), maxLength: maxSha)
     }
@@ -166,6 +169,7 @@ public struct Repo: Hashable, Sendable {
         json.say("branch", branch)
         json.say("head_sha", headSha)
         json.say("touched_at", touchedAt)
+        json.say("changed_at", changedAt)
         json.say("worktree", isWorktree)
         json.say("first_sha", firstSha)
         return json

@@ -116,9 +116,9 @@ data class SessionLayouts(
                 SessionLook(
                     state = SessionLook.Mark.Symbol,
                     status = SessionLook.Mark.Symbol,
-                    project = SessionLook.Field.WhenDifferent,
+                    project = SessionLook.Field.UnlessGrouped,
                     account = SessionLook.Field.Hidden,
-                    machine = SessionLook.Field.WhenDifferent,
+                    machine = SessionLook.Field.UnlessGrouped,
                     progress = SessionLook.Progress.Count,
                     summary = false,
                     repositories = SessionLook.Repositories.Hidden,
@@ -134,7 +134,7 @@ data class SessionLayouts(
                 "Calm",
                 SessionLook(
                     state = SessionLook.Mark.Symbol,
-                    project = SessionLook.Field.WhenDifferent,
+                    project = SessionLook.Field.UnlessGrouped,
                     account = SessionLook.Field.Hidden,
                     machine = SessionLook.Field.Hidden,
                     progress = SessionLook.Progress.Hidden,
@@ -151,7 +151,7 @@ data class SessionLayouts(
                 "Pull requests",
                 SessionLook(
                     state = SessionLook.Mark.Symbol,
-                    project = SessionLook.Field.WhenDifferent,
+                    project = SessionLook.Field.UnlessGrouped,
                     account = SessionLook.Field.Hidden,
                     machine = SessionLook.Field.Hidden,
                     progress = SessionLook.Progress.Hidden,

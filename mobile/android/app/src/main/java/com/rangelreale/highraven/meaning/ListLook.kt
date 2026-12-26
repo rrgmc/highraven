@@ -6,12 +6,12 @@ import kotlin.time.Duration.Companion.seconds
 /** How the rows of one list look: worked out once for the list, and not for each row. */
 data class ListLook(
     val look: SessionLook = SessionLook(),
-    /** The groups of the list. What they name has no pill, and no category. */
+    /** The groups of the list. What they name has no category, and no pill unless it always shows. */
     val group: List<GroupLevel> = emptyList(),
-    /** In what the sessions of the list are not all alike: [SessionList.differing]. */
-    val differing: Set<GroupLevel> = emptySet(),
+    /** Whether the collector has them, which says if a session's account needs its pill. */
+    val hasSeveralAccounts: Boolean = false,
 ) {
-    fun pillsOf(session: Session): List<RowPill> = pillsOf(session, look, group, differing)
+    fun pillsOf(session: Session): List<RowPill> = pillsOf(session, look, group, hasSeveralAccounts)
 }
 
 /** What is behind a row, besides the plain ones. */

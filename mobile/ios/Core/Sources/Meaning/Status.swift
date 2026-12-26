@@ -125,4 +125,10 @@ extension Session {
         guard let lastPromptAt else { return false }
         return repos[repo].touchedAt.orOldest.adding(seconds: touchAgain) > lastPromptAt
     }
+
+    /// Whether it edited a file or committed there since its last prompt. Never when that is not known.
+    func isChangedIn(_ repo: Int) -> Bool {
+        guard let lastPromptAt, let changedAt = repos[repo].changedAt else { return false }
+        return changedAt.adding(seconds: touchAgain) > lastPromptAt
+    }
 }

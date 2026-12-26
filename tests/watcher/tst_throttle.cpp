@@ -104,6 +104,7 @@ void ThrottleTest::repositories()
     QVERIFY(throttle.passes(toolIn(kStart + 4s, u"fix"_s, u"abc"_s)));
     Event touched = toolIn(kStart + 5s, u"fix"_s, u"abc"_s);
     touched.repos->first().touchedAt = kStart + 5s; // nor when it was last touched
+    touched.repos->first().changedAt = kStart + 5s; // or changed
     QVERIFY(!throttle.passes(touched));
 }
 

@@ -139,6 +139,8 @@ data class Repo(
     val branch: String = "",
     val headSha: String = "",
     val touchedAt: Instant? = null,
+    /** When the session last edited a file or committed there, not only looked. */
+    val changedAt: Instant? = null,
     /** Not the main checkout, as far as is known. */
     val isWorktree: Boolean = false,
     /** Where the head was at first: while it is still there, the session has committed nothing. */
@@ -150,6 +152,7 @@ data class Repo(
         say("branch", branch)
         say("head_sha", headSha)
         say("touched_at", touchedAt)
+        say("changed_at", changedAt)
         say("worktree", isWorktree)
         say("first_sha", firstSha)
     }
@@ -161,6 +164,7 @@ data class Repo(
             cleanName(json.text("branch"), MAX_REPO),
             cleanName(json.text("head_sha"), MAX_SHA),
             json.time("touched_at"),
+            json.time("changed_at"),
             json.flag("worktree"),
             cleanName(json.text("first_sha"), MAX_SHA),
         )

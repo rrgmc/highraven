@@ -680,7 +680,7 @@ ClaudeSessionMonitor shows how little can be enough: a dot and the title, the st
 - **Always there:** the title, a question that waits for me, why a session failed, the badges such as "possibly stuck", and the colored edge of a row. No layout can hide what needs me. The state must not be told by its color alone, so a symbol keeps its shape and its tooltip.
 - **With a limit on the branches,** those with a problem come first, then the order of today. The last line ends with "+5 more", which has their names in its tooltip, and says so when one of them has a problem.
 - **A problem** of a pull request is a conflict, a request for changes, or a failed check.
-- **"Only when the sessions differ"** looks at all sessions of the list, also those in collapsed groups, so that a pill does not come and go with a click. A field that the list is grouped by stays hidden, as today.
+- **"Only when the sessions differ"** looks at all sessions of the list, also those in collapsed groups, so that a pill does not come and go with a click. A field that the list is grouped by stays hidden, as today. Changed since: the choice is now "Unless grouped by it" ([the design](design.md#session-layouts)).
 - **What a layout hides** is still in the [details window](design.md#session-details).
 - **Narrow panels keep their own form** of the line, with the same layout.
 - **The order of the parts is fixed.** The columns and the narrow form depend on it, so parts cannot be dragged to other places.

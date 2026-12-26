@@ -11,8 +11,6 @@ extension WindowTests {
     @MainActor
     @Suite(.serialized) struct SessionRowTests {
         private let moment = Moment(now: SampleBoard.now, zone: .gmt)
-        /// The busy sample is alike in none of these.
-        private let differing: Set<GroupLevel> = [.project, .account, .agent, .machine]
 
         private func session(_ id: String) throws -> Session { try #require(SampleBoard.busy.data.session(id)) }
 
@@ -33,7 +31,7 @@ extension WindowTests {
         private func listLook(_ change: (inout SessionLook) -> Void) -> ListLook {
             var look = SessionLook()
             change(&look)
-            return ListLook(look, differing: differing)
+            return ListLook(look, hasSeveralAccounts: true)
         }
 
         private func said(_ id: String, _ change: (inout SessionLook) -> Void) async throws -> String {
@@ -83,22 +81,19 @@ extension WindowTests {
             #expect(try picture(asks, .symbol, .label) != picture(asks, .label, .label))
         }
 
-        @Test func aPillIsThereAlwaysWhenItDiffersAsAnIconOrNever() async throws {
-            for look: SessionLook.Field in [.always, .whenDifferent, .icon] {
-                let text = try await said("codex:docs") { ($0.project, $0.agent, $0.machine) = (look, look, look) }
+        @Test func aPillIsThereAlwaysUnlessGroupedAsAnIconOrNever() async throws {
+            let docs = try session("codex:docs")
+            for field in SessionLook.Field.allCases {
+                var list = listLook { ($0.project, $0.agent, $0.machine) = (field, field, field) }
+                let text = try await said(docs, list)
+                // The groups name them already.
+                list.group = [.project, .agent, .machine]
+                let grouped = try await said(docs, list)
                 for pill in ["Project: example/docs", "Agent: Codex", "Machine: desk"] {
-                    #expect(text.contains(pill), "\(look): \(text)")
+                    #expect(text.contains(pill) == (field != .hidden), "\(field): \(text)")
+                    #expect(grouped.contains(pill) == (field == .always), "\(field): \(grouped)")
                 }
             }
-            let docs = try session("codex:docs")
-            let alike = ListLook(
-                listLook { ($0.project, $0.agent, $0.machine) = (.whenDifferent, .hidden, .always) }.look)
-            let text = try await said(docs, alike)
-            #expect(!text.contains("Project:") && !text.contains("Agent:"), "\(text)")
-            #expect(text.contains("Machine: desk"))
-            // The groups name it already.
-            let grouped = ListLook(alike.look, group: [.machine], differing: differing)
-            #expect(!(try await said(docs, grouped).contains("Machine:")))
         }
 
         @Test func theProgressIsABarACountOrNothing() async throws {

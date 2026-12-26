@@ -506,7 +506,7 @@ This is the line with the [layout](#session-layouts) Full, which has every part.
 - **The summary,** under the title, cut to the row's width with the full text in the tooltip, then its age and a **manual** badge for an on-demand one. A summary older than the session's last prompt is dimmed: the session has moved on.
 - **Context size** ("252k"), with a bar against the window when it is known: amber from 80%, red from 90%. The tooltip has the totals and the model.
 - **Working time** beside the age, with the waiting and idle times in its tooltip.
-- **One line per active repository,** most recently touched first. Active are those that the session worked in since its last prompt, else the one that it worked in last, and any with a pull request that is not merged or closed. A repository's main checkout is left out while the session or its subagents work in a worktree of the same repository: it is only where the work starts from. The [details window](#session-details) has them all. The line: `shop · fix-login`, the pull request's chip (`#123` in its state's color, with "approved" or "changes requested", "conflict", "queue 2"), and for an open one a thin bar of its checks, sized by count (passed, failed, running, queued), with "~3 min" when the time left is known. Skipped checks get no segment. Pull requests that do not fit are counted at the end ("+2"), with their names in the tooltip.
+- **One line per active repository,** [the most important first](#the-order-of-repositories). Active are those that the session worked in since its last prompt, else the one that it worked in last, and any with a pull request that is not merged or closed. One that it only looked at is left out while it changes another, unless it has such a pull request. A repository's main checkout is left out while the session or its subagents work in a worktree of the same repository: it is only where the work starts from. The [details window](#session-details) has them all. The line: `shop · fix-login`, the pull request's chip (`#123` in its state's color, with "approved" or "changes requested", "conflict", "queue 2"), and for an open one a thin bar of its checks, sized by count (passed, failed, running, queued), with "~3 min" when the time left is known. Skipped checks get no segment. Pull requests that do not fit are counted at the end ("+2"), with their names in the tooltip.
 - **Old pull requests leave the list,** or a session that goes on for weeks would fill its row with them: a merged or closed one a day after the session last linked it, and one that no forge told of after three days, as it can still be open. An open one always stays, and the [details window](#session-details) has them all. Without the repositories and branches the same ones are left out.
 - **Without the repositories and branches,** the pull requests and checks are a choice of their own, and go beside the title, before the pills, so that a session can still be one line: the chips of those that are not over, or else of one that is, with "+2" for the others. A tag or a branch with no pull request shows only while its checks run or when one failed. With the repositories but without the pull requests, the lines have only the names.
 - **Attention:** a blocked pull request gives the row the same edge as an error, and a failing check on an open one also a "checks failing" badge, without changing the state. Not while the trouble is only beside the work: then neither the edge, nor the badge where the second badge says the same. The exception is a head commit on the default branch: that failure is the branch's, and would mark every session whose checkout sits on it. A tag that the session pushed, such as a release, counts on any branch, and shows as a chip with its own checks.
@@ -517,6 +517,18 @@ This is the line with the [layout](#session-layouts) Full, which has every part.
 Default grouping: by project alone. Groups holding a session that needs input come first, then by name; status groups go needs you, PR blocked, ready to merge, draft or no checks, not landed, set aside, merged, waiting, working, idle, ended; state groups go needs input, error, working, background, idle (a finished turn with it), ended; category groups follow my own order, with Uncategorized last. Groups by attention are in the order of the collector's list. Group headers count their sessions, and those needing input or possibly stuck, without the ones that are set aside or that their level leaves out.
 
 A session that is [out of my way](#setting-a-session-aside) comes after the others of its group in any order, and before the ended ones where what needs input is first. By status, it is in a group with the name of its level, after "Set aside", whatever its status is.
+
+#### The order of repositories
+
+The list, the details window and the phone apps have the same order:
+
+1. those that the session works in: since its last prompt, or else the last one it worked in;
+2. those with an open pull request, or a pushed tag whose checks run;
+3. the rest, such as the main checkout while the session works in a worktree of it.
+
+Within each, the one that the session changed last comes first, then those that it only looked at, the last one first. To change is to edit a file with a tool or to commit or push there (`changed_at`, [watcher.md](watcher.md#repositories)). So a look at another repository does not move it above the one that the work is in. A layout with "at most" a number of branches still puts those with a problem before all others.
+
+**The name is faded** when the session is not busy with the repository: it was not worked in since the last prompt, or it was only looked at while another was changed. When none was changed, as in a session that only answers questions, none of those worked in is faded. The tooltip says why, and when it was last changed. What the forges say of it, such as a failed check, is never faded. The list has a faded one only for a pull request that is not over, or a tag whose checks run. The details have them all.
 
 ### Session layouts
 
@@ -548,7 +560,7 @@ It opens from **Edit…** beside the choice in a panel's settings and from **Edi
 |---|---|
 | Agent state, and work status | a label, a symbol, or hidden, for each |
 | Title | beside the status, or on a line of its own |
-| Project, account, agent, machine | for each: always, only when the sessions differ in it (the account: only with more than one), as an icon, or hidden |
+| Project, account, agent, machine | for each: always, unless the list is grouped by it (the account: also only with more than one), as an icon, or hidden |
 | Place of the pills | at the right, or at the left |
 | Progress | bar and step, only the count beside the title, or hidden |
 | Summary | shown or hidden |
@@ -564,8 +576,8 @@ It opens from **Edit…** beside the choice in a panel's settings and from **Edi
 - **A problem** is an open pull request with a conflict, a request for changes or a failed check, or a failed check of a tag or of a branch with no pull request. The default branch does not count, as for the badge "checks failing".
 - **Only with a problem:** the other pull requests and tags have no chip. The repositories that the session works in keep their lines.
 - **Hidden checks** leave out the bars. A failed check is then in the tooltip of its pull request's chip. "Unless all passed" shows those that run or failed.
-- **"Only when the sessions differ"** looks at all sessions that the list lets in, also those in closed groups, so that a pill does not come and go with a click. `rowsOf()` works it out once for the list. A field that the groups name stays hidden.
-- **The account goes by the accounts that the collector has,** not by the sessions of the list, and the choice is called "With more than one account". So its pill also shows while a single one of several is at work. Accounts with one name count as one, and so do all those without a name.
+- **"Unless grouped by it"** leaves out what the groups of the list name, at any level, as the heading says it already. It does not go by the sessions: a pill shows also when all of them have the same one. "As an icon" leaves it out too. Only "Always" repeats it.
+- **The account also goes by the accounts that the collector has,** and the choice is called "With more than one account". So its pill shows while a single one of several is at work, unless the list is grouped by it. Accounts with one name count as one, and so do all those without a name.
 - **Pills at the left** follow the status, or the title when that is beside the status. The numbers stay at the right.
 - **With the title on a line of its own,** pills at the left start at one place in all rows. It is the width of the widest usual label of a status, so that it is known before a session has it. A wider one moves the place for all rows, and it does not move back while the list is open. It is never past half of the row. A narrow panel has its pills at the left with either choice, and the common start only with "left".
 - **As an icon,** a pill has no name. Its tooltip has it.
@@ -576,7 +588,7 @@ It opens from **Edit…** beside the choice in a panel's settings and from **Edi
 #### The built-in layouts
 
 - **All four shade every other row,** as a new layout does, and none has the working time. That is in the [details window](#session-details).
-- **Full** has every other part. Its pills show when the sessions differ in them, and the account's when there are several. A new layout begins with the same choices.
+- **Full** has every other part. Its pills show unless the list is grouped by them, and the account's when there are also several. A new layout begins with the same choices.
 - **Compact** has the most in the fewest lines. The state and the status are symbols. The progress is a count beside the title, and the context a number. The pills are those of Full. There is no summary. At most two branches show, and no checks that all passed, so a session with nine branches takes three lines.
 - **Calm** is a dot and the title, the last activity at the right, and one dim line with the summary. A status that says more than the state stays in words, such as "PR blocked", as the branches and pull requests are hidden. The context shows from 80%. There is more space between the rows.
 - **Pull requests** is for following branches and checks: at most five branches, those with a problem first, with all their pull requests and checks. There are no pills but the project, no progress, summary or context.
@@ -592,7 +604,7 @@ The layouts are in `ui/layouts.json`, one file for the program. Choices are save
     { "id": "…", "name": "Mine", "choices": {
         "state": "symbol", "status": "label", // or "hidden"
         "title": "beside", // or "below"
-        "project": "when_different", "account": "always", "agent": "icon", "machine": "hidden", // each: one of these
+        "project": "unless_grouped", "account": "always", "agent": "icon", "machine": "hidden", // each: one of these
         "pills": "right", // or "left"
         "progress": "bar", // or "count", "hidden"
         "summary": false,

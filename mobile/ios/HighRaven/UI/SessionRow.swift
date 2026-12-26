@@ -359,7 +359,7 @@ private struct BranchLines: View {
 private struct BranchName: View {
     let line: RepoLine
 
-    var body: some View { Text(joined(line.name, line.branch)).quiet().padding(.vertical, 1) }
+    var body: some View { Text(joined(line.name, line.branch)).quiet().padding(.vertical, 1).faded(line.isFaded) }
 }
 
 /// A branch with all its pull requests, its tags and its checks: "shop · search  #12 open  3 passed  +5 more".

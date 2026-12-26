@@ -1317,7 +1317,7 @@ struct Pictures {
     void layoutsWindow() const
     {
         SessionLayoutSet set;
-        const QString own = set.add("Quiet", {.account = SessionLook::Field::WhenDifferent,
+        const QString own = set.add("Quiet", {.account = SessionLook::Field::UnlessGrouped,
                                               .agent = SessionLook::Field::Icon,
                                               .repositories = SessionLook::Repositories::AtMost,
                                               .checks = SessionLook::Checks::UnlessPassed,

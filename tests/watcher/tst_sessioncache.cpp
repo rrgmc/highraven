@@ -66,6 +66,7 @@ private slots:
     void theAgentGoesOnByItself();
     void theSkillsTurnIsNoWork();
     void repositories();
+    void changedRepositories();
     void whenASummaryIsDue();
     void whenItsProgressIsDue();
     void survivesARestart();
@@ -201,6 +202,29 @@ void SessionCacheTest::repositories()
     QCOMPARE(folders(session), many.first(10));
     session.forget({u"/r0"_s, u"/r2"_s, u"/r11"_s});
     QCOMPARE(folders(session), QStringList{u"/r1"_s} + many.sliced(3, 7));
+}
+
+// A look at a repository says nothing of when it was changed.
+void SessionCacheTest::changedRepositories()
+{
+    CachedSession session;
+    const QStringList both{u"/shop"_s, u"/tools"_s};
+    session.touch(both, kMorning);
+    QVERIFY(!session.repositories[0].changed.isValid());
+    // The first change counts, however short after the last look.
+    session.touch(both, kMorning.addSecs(60), {u"/tools"_s});
+    QCOMPARE(folders(session), both);
+    QVERIFY(!session.repositories[0].changed.isValid());
+    QCOMPARE(session.repositories[1].changed, kMorning.addSecs(60));
+    // The next one only a while after it, as with a look.
+    session.touch(both, kMorning.addSecs(120), {u"/tools"_s});
+    QCOMPARE(session.repositories[1].changed, kMorning.addSecs(60));
+    session.touch({u"/tools"_s}, kMorning.addSecs(600));
+    QCOMPARE(session.repositories[0].folder, u"/tools"_s);
+    QCOMPARE(session.repositories[0].changed, kMorning.addSecs(60));
+    session.touch({u"/tools"_s}, kMorning.addSecs(660), {u"/tools"_s});
+    QCOMPARE(session.repositories[0].changed, kMorning.addSecs(660));
+    QCOMPARE(CachedSession::fromJson(session.toJson()).repositories, session.repositories);
 }
 
 void SessionCacheTest::whenItsProgressIsDue()

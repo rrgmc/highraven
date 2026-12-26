@@ -12,7 +12,7 @@
 namespace highraven
 {
 
-// What a session belongs to, at a level that its groups do not name.
+// What a session belongs to, at one of the kPillLevels.
 struct SessionField {
     GroupLevel level = GroupLevel::Project;
     QString text;         // of an agent, its name in the protocol
@@ -69,9 +69,6 @@ struct SessionRows {
     std::vector<SessionRow> rows;
     int sessionCount = 0;
     int needsInputCount = 0;
-    // The kPillLevels in which these sessions are not all alike. Of the account: whether the
-    // collector has several, whichever these sessions have.
-    std::vector<GroupLevel> differing;
 };
 
 // The rule of the session list, for every app: which of the sessions show at `now`, in which groups
@@ -80,11 +77,12 @@ struct SessionRows {
 SessionRows rowsOf(const QHash<QString, SessionPointer> &sessions, const Categories &categories,
                    const SessionListSettings &settings, const SessionSearch &search, Time now,
                    const SessionFilter &outer = {}, // what is around the panel
-                   const AttentionChoices &attention = {},
-                   const QList<Account> &accounts = {}); // all that the collector has
+                   const AttentionChoices &attention = {});
 
-// Leaves the fields that the look shows, once rowsOf() has made the rows.
-void takeFields(SessionRows &built, const SessionLook &look);
+// Leaves the fields that the look shows in a list with these groups, once rowsOf() has made the
+// rows. The accounts are all that the collector has.
+void takeFields(SessionRows &built, const SessionLook &look, const QList<GroupLevel> &group,
+                const QList<Account> &accounts);
 
 // The rows of a session list, and what their drawing goes by, wherever the sessions are from.
 class SessionRowModel : public RowModelOf<SessionRow>
