@@ -20,6 +20,7 @@ import Testing
         #expect(!isSettled(kind, session(.needsInput)))
         // It asked, and goes on without the answer for now.
         #expect(!isSettled(kind, changed(session(.background)) { $0.needs = Needs() }))
+        #expect(!isSettled(kind, changed(session(.working)) { $0.stillAsks = true }))
         #expect(isSettled(kind, session(.working)))
         #expect(isSettled(kind, session(.ended)))
     }

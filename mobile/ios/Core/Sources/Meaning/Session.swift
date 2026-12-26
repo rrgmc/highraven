@@ -330,6 +330,8 @@ public struct Session: Hashable, Sendable, Identifiable {
     public var stateEventAt: Instant?
     /// While it needs input, and in the background for a question that can wait.
     public var needs: Needs?
+    /// It works only on a report, and the question that it waited with is still open.
+    public var stillAsks = false
     /// Why its last turn failed, while the state is an error and its agent says why.
     public var failure: Failure?
     /// Running now.
@@ -412,6 +414,7 @@ public struct Session: Hashable, Sendable, Identifiable {
         stateConfidence = json.named("state_confidence") ?? .notSaid
         stateEventAt = json.time("state_event_at")
         needs = json.objectOrNil("needs").map(Needs.init(json:))
+        stillAsks = json.flag("still_asks")
         failure = json.objectOrNil("failure").map(Failure.init(json:))
         subagents = json.int("subagents")
         waitPr = json.text("wait_pr")
@@ -478,6 +481,7 @@ public struct Session: Hashable, Sendable, Identifiable {
         json.say("state_confidence", stateConfidence.rawValue)
         json.say("state_event_at", stateEventAt)
         json["needs"] = needs.map { .object($0.json) }
+        json.say("still_asks", stillAsks)
         json["failure"] = failure.map { .object($0.json) }
         json.say("subagents", subagents)
         json.say("wait_pr", waitPr)

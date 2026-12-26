@@ -157,6 +157,7 @@ QJsonObject Session::toJson() const
     put(json, "state_event_at"_L1, stateEventAt);
     if (needs)
         json.insert("needs"_L1, needs->toJson());
+    put(json, "still_asks"_L1, stillAsks);
     if (failure)
         json.insert("failure"_L1, failure->toJson());
     put(json, "stop_reason"_L1, stopReason);
@@ -241,6 +242,7 @@ Session Session::fromJson(const QJsonObject &json)
     session.stateEventAt = timeAt(json, "state_event_at"_L1);
     if (json.value("needs"_L1).isObject())
         session.needs = Needs::fromJson(json.value("needs"_L1).toObject());
+    session.stillAsks = json.value("still_asks"_L1).toBool();
     if (json.value("failure"_L1).isObject())
         session.failure = Failure::fromJson(json.value("failure"_L1).toObject());
     session.stopReason = json.value("stop_reason"_L1).toString();
